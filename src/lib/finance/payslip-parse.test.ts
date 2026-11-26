@@ -406,6 +406,12 @@ describe('parsePayslipText — student loan vocabulary', () => {
   it('does not crash on a bare "SL" with nothing after it', () => {
     expect(parsePayslipText('SL').studentLoan).toBeUndefined();
   });
+
+  it('does not mistake an NI number starting with SL for a student loan', () => {
+    const parsed = parsePayslipText('NI Number SL 111111A Net Pay 1,111.11');
+    expect(parsed.studentLoan).toBeUndefined();
+    expect(parsed.net).toBe(1111.11);
+  });
 });
 
 describe('parsePayslipText — a Total Pay gross and a Net Payable', () => {
@@ -642,5 +648,35 @@ describe('parsePayslipText — benefit deductions', () => {
     const parsed = parsePayslipText(text);
     expect(parsed.otherDeductions).toBeUndefined();
     expect(parsed.lines).toBeUndefined();
+  });
+
+  it('parses payrolled BIKs (same benefit in Payments and Deductions) and Ers Pension beside YTD', () => {
+    const harbourRobotics = `
+      Salary 1,111.11 Tax 111.11
+      Pension Salary Sacr... -111.11 National Insurance 111.11
+      Dental Insurance 11.11 Dental Insurance 11.11
+      Medical Insurance 111.11 Medical Insurance 111.11
+      Travel Insurance 7.78 Travel Insurance 7.78
+      Student Loan Plan 2 111.11
+      Taxable Pay 1,111.11 Taxable Pay 11,111.11
+      Ers NIC TP: 111.11 Ers NIC YTD: 1,111.11
+      Ers Pension TP: 111.11 Ers Pension YTD: 1,111.11
+      Pay Date 30/11/2026 Net Pay 1,111.11
+    `;
+    const parsed = parsePayslipText(harbourRobotics);
+    expect(parsed.payDate).toBe('2026-11-30');
+    expect(parsed.gross).toBe(1111.11);
+    expect(parsed.incomeTax).toBe(111.11);
+    expect(parsed.nationalInsurance).toBe(111.11);
+    expect(parsed.pensionEmployee).toBe(111.11);
+    expect(parsed.pensionEmployer).toBe(111.11);
+    expect(parsed.studentLoan).toBe(111);
+    expect(parsed.otherDeductions).toBeUndefined();
+    expect(parsed.net).toBe(1111.11);
+    expect(parsed.payrolledBenefits).toEqual([
+      { label: 'Dental Insurance', monthlyAmount: 11.11 },
+      { label: 'Medical Insurance', monthlyAmount: 111 },
+      { label: 'Travel Insurance', monthlyAmount: 7.78 },
+    ]);
   });
 });
