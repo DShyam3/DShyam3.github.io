@@ -652,6 +652,7 @@ describe('parsePayslipText — benefit deductions', () => {
 
   it('parses payrolled BIKs (same benefit in Payments and Deductions) and Ers Pension beside YTD', () => {
     const harbourRobotics = `
+      Company Name : Harbour Robotics Ltd Department : 1111 Robotics
       Salary 1,111.11 Tax 111.11
       Pension Salary Sacr... -111.11 National Insurance 111.11
       Dental Insurance 11.11 Dental Insurance 11.11
@@ -664,6 +665,7 @@ describe('parsePayslipText — benefit deductions', () => {
       Pay Date 30/11/2026 Net Pay 1,111.11
     `;
     const parsed = parsePayslipText(harbourRobotics);
+    expect(parsed.employer).toBe('Harbour Robotics Ltd');
     expect(parsed.payDate).toBe('2026-11-30');
     expect(parsed.gross).toBe(1111.11);
     expect(parsed.incomeTax).toBe(111.11);
