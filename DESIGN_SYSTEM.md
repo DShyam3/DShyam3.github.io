@@ -311,9 +311,17 @@ legacy ones down (`src/theme/spacing-grid-baseline.json`).
 
 - No Tailwind half steps (`*-0.5`, `*-1.5`, `*-2.5`, `*-3.5`) and no odd rem
   lengths (`0.85rem`, `0.6rem`) in spacing.
-- A chip, kbd or compact control gets a fixed height (`h-5`, `h-8`) with
-  `items-center` and horizontal padding only. Odd vertical padding was what
-  landed `text-xs` + `py-0.5` on 20px; a height does that on the grid.
+- A chip, kbd or compact control gets its height from a height, not from odd
+  vertical padding: `items-center`, horizontal padding, and `h-5`/`h-8` where
+  the text is fixed (a kbd, a nav link). Where a caller's text can wrap -- a
+  `Badge`, a menu or select item -- use `min-h-*` instead (`min-h-5` on a chip,
+  `min-h-8 py-1` on a row), so a second line grows the box instead of
+  overflowing it. `py-0.5` on bordered `text-xs` used to make 22px; `min-h-5`
+  makes 20px.
+- A border counts toward a `min-h-*`: `Button` `sm` is `min-h-9 py-1` so its
+  outline variant is 36px like the rest; `py-2` plus the 1px border made 38px.
+- A menu or select row is 44px on a coarse pointer
+  (`[@media(pointer:coarse)]:min-h-11`), like every other touch target.
 - Fluid spacing snaps: `clamp(1rem, round(2vw, 4px), 2rem)`, with a plain
   fallback for browsers before `round()`. The one bare `vw` is
   `.record-inspector`'s `right`, which tracks the centred page edge and stays
