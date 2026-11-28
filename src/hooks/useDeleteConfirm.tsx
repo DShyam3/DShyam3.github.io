@@ -108,7 +108,7 @@ export function useDeleteConfirm() {
           <Button
             variant="destructive"
             onClick={confirm}
-            className="flex-1 gap-1.5"
+            className="flex-1"
             disabled={busy}
           >
             <Trash2 className="h-4 w-4" />

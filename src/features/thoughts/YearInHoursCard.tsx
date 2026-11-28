@@ -24,7 +24,7 @@ export function YearInHoursCard() {
           {HOURS_IN_YEAR.toLocaleString('en-GB')} hours
         </span>
         <div className="absolute top-2 left-2 pointer-events-none">
-          <span className="block text-xs font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-background/80 text-muted-foreground backdrop-blur-sm shadow-sm border border-border/40">
+          <span className="block truncate text-xs font-mono uppercase tracking-wider px-2 leading-5 rounded bg-background/80 text-muted-foreground backdrop-blur-sm shadow-sm border border-border/40">
             Interactive
           </span>
         </div>

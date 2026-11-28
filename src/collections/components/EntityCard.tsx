@@ -164,7 +164,7 @@ function MediaFace({
 
         {badge && (
           <div className="absolute top-2 left-2 z-10 max-w-[calc(100%-1rem)] pointer-events-none">
-            <span className="block truncate text-xs font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-background/80 text-muted-foreground backdrop-blur-sm shadow-sm border border-border/40">
+            <span className="block truncate text-xs font-mono uppercase tracking-wider px-2 leading-5 rounded bg-background/80 text-muted-foreground backdrop-blur-sm shadow-sm border border-border/40">
               {badge}
             </span>
           </div>
@@ -235,7 +235,7 @@ function TextFace({ title, subtitle, badge, actions, onOpen, openable }: FacePro
     >
       <Quote className="h-5 w-5 text-primary mb-4 shrink-0" aria-hidden="true" />
       {badge && (
-        <span className="absolute top-4 right-4 text-xs font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-secondary text-muted-foreground">
+        <span className="absolute top-4 right-4 inline-flex min-h-5 items-center text-xs font-mono uppercase tracking-wider px-2 rounded bg-secondary text-muted-foreground">
           {badge}
         </span>
       )}
@@ -355,7 +355,7 @@ export function EntityCard<T extends CollectionRow, R>({
         <Button
           variant="ghost"
           size="sm"
-          className="gap-1.5 text-muted-foreground hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground"
         >
           <Pencil className="h-4 w-4" />
           Edit

@@ -80,7 +80,7 @@ export const CountryCityPanel: React.FC<CountryCityPanelProps> = ({
       {isAdmin && (
         <div className="city-panel-search p-3 border-b relative">
           <div className="relative">
-            <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               aria-label="Search cities"
               type="text"
@@ -125,7 +125,7 @@ export const CountryCityPanel: React.FC<CountryCityPanelProps> = ({
             <span className="text-xs uppercase italic">NO CITIES ADDED YET</span>
           </div>
         ) : (
-          <ul className="city-list space-y-0.5">
+          <ul className="city-list space-y-1">
             {[...visitedCities].sort((a,b) => a.city_name.localeCompare(b.city_name)).map((city) => (
               <li key={city.id} className="city-list-row group flex items-center gap-3 px-3 py-2 hover:bg-accent/30 rounded-md transition-colors">
                 <MapPin className="w-3 h-3 text-amber-500/70" />

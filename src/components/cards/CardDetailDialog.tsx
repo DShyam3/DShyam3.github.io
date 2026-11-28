@@ -102,7 +102,7 @@ export function CardDetailDialog({
             />
           ) : null}
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex items-start justify-between gap-2">
               {/* A flex item keeps its longest word as a floor, so a title that
                   is one long word or URL would run past the panel, which no
@@ -113,7 +113,7 @@ export function CardDetailDialog({
                     href={link}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="hover:text-primary transition-colors inline-flex items-center gap-1.5"
+                    className="hover:text-primary transition-colors inline-flex items-center gap-2"
                   >
                     <span>{title}</span>
                     <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />
@@ -144,7 +144,7 @@ export function CardDetailDialog({
                   <span className="text-xs text-muted-foreground">{subtitle}</span>
                 ) : null}
                 {badge ? (
-                  <span className="text-xs font-medium uppercase tracking-wider px-2 py-0.5 rounded bg-secondary text-muted-foreground">
+                  <span className="text-xs font-medium uppercase tracking-wider inline-flex min-h-5 items-center px-2 rounded bg-secondary text-muted-foreground">
                     {badge}
                   </span>
                 ) : null}
@@ -170,7 +170,7 @@ export function CardDetailDialog({
                   variant="ghost"
                   size="sm"
                   onClick={onDelete}
-                  className="gap-1.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                  className="text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Delete
@@ -277,7 +277,7 @@ function DownloadLink({ href, name }: { href: string; name: string }) {
     <button
       type="button"
       onClick={() => openAndDownload(href, name)}
-      className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+      className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
     >
       <Download className="h-3.5 w-3.5" />
       Download

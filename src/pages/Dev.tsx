@@ -65,7 +65,7 @@ function HealthIcon({ health, className }: { health: ApiHealth; className?: stri
 
 function HealthPill({ health }: { health: ApiHealth }) {
   return (
-    <span className={cn('inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-mono', TONE_STYLES[HEALTH_TONE[health]])}>
+    <span className={cn('inline-flex min-h-5 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-mono', TONE_STYLES[HEALTH_TONE[health]])}>
       <HealthIcon health={health} className="h-3 w-3" />
       {HEALTH_LABELS[health]}
     </span>
@@ -112,10 +112,10 @@ function BucketTooltip({ active, payload }: { active?: boolean; payload?: Array<
       <p className="font-medium">{point.span}</p>
       <p className="text-muted-foreground">{total.toLocaleString()} call{total === 1 ? '' : 's'}</p>
       {total > 0 && (
-        <ul className="mt-1 space-y-0.5">
+        <ul className="mt-1 space-y-1">
           {OUTCOME_SERIES.map(series => (
             <li key={series.key} className="flex items-center justify-between gap-4">
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-2">
                 <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: series.color }} />
                 {series.label}
               </span>
@@ -301,11 +301,11 @@ export default function Dev() {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <Button type="button" size="sm" variant="outline" onClick={() => openHistoryFor('all')} className="gap-1.5">
+            <Button type="button" size="sm" variant="outline" onClick={() => openHistoryFor('all')}>
               <History className="h-3.5 w-3.5" aria-hidden="true" />
               History
             </Button>
-            <Button type="button" size="sm" variant="outline" onClick={() => void handleRefresh()} disabled={refreshing} className="gap-1.5">
+            <Button type="button" size="sm" variant="outline" onClick={() => void handleRefresh()} disabled={refreshing}>
               <RefreshCw className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} aria-hidden="true" />
               Refresh
             </Button>
@@ -388,7 +388,7 @@ export default function Dev() {
                     variant={historyService === id ? 'secondary' : 'ghost'}
                     aria-pressed={historyService === id}
                     onClick={() => setHistoryService(id)}
-                    className="min-h-8 h-auto px-2.5 text-xs"
+                    className="min-h-8 h-auto px-3 text-xs"
                   >
                     {name}
                   </Button>
@@ -416,7 +416,7 @@ export default function Dev() {
                   ] as const).map(([label, value]) => (
                     <div key={label} className="rounded-lg border border-border/60 bg-card/40 px-3 py-2">
                       <dt className="text-xs text-muted-foreground">{label}</dt>
-                      <dd className="mt-0.5 text-lg font-mono font-semibold tabular-nums">{historyQuery.isPending ? '…' : value}</dd>
+                      <dd className="mt-1 text-lg font-mono font-semibold tabular-nums">{historyQuery.isPending ? '…' : value}</dd>
                     </div>
                   ))}
                 </dl>
@@ -531,25 +531,25 @@ export default function Dev() {
                     <table className="w-full text-left text-xs font-mono">
                       <thead className="border-b border-border/60 text-muted-foreground">
                         <tr>
-                          <th className="py-1.5 pr-3 font-medium">Time</th>
-                          <th className="py-1.5 pr-3 font-medium">API</th>
-                          <th className="py-1.5 pr-3 font-medium">Endpoint</th>
-                          <th className="py-1.5 pr-3 font-medium">Result</th>
-                          <th className="py-1.5 pr-3 text-right font-medium">Calls</th>
-                          <th className="py-1.5 text-right font-medium">Time taken</th>
+                          <th className="py-2 pr-3 font-medium">Time</th>
+                          <th className="py-2 pr-3 font-medium">API</th>
+                          <th className="py-2 pr-3 font-medium">Endpoint</th>
+                          <th className="py-2 pr-3 font-medium">Result</th>
+                          <th className="py-2 pr-3 text-right font-medium">Calls</th>
+                          <th className="py-2 text-right font-medium">Time taken</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/40">
                         {historyRows.slice(0, CALL_LOG_ROWS).map(row => (
                           <tr key={row.id}>
-                            <td className="py-1.5 pr-3 whitespace-nowrap text-muted-foreground">{callTime(row.occurred_at)}</td>
-                            <td className="py-1.5 pr-3 whitespace-nowrap">{labelForProvider(row.provider)}</td>
-                            <td className="py-1.5 pr-3 break-all">{row.endpoint}</td>
-                            <td className={cn('py-1.5 pr-3 whitespace-nowrap', row.outcome === 'error' ? 'text-destructive' : row.outcome === 'rate_limited' ? 'text-chart-4' : '')}>
+                            <td className="py-2 pr-3 whitespace-nowrap text-muted-foreground">{callTime(row.occurred_at)}</td>
+                            <td className="py-2 pr-3 whitespace-nowrap">{labelForProvider(row.provider)}</td>
+                            <td className="py-2 pr-3 break-all">{row.endpoint}</td>
+                            <td className={cn('py-2 pr-3 whitespace-nowrap', row.outcome === 'error' ? 'text-destructive' : row.outcome === 'rate_limited' ? 'text-chart-4' : '')}>
                               {describeResult(row, historyTimeoutMs(row))}
                             </td>
-                            <td className="py-1.5 pr-3 text-right tabular-nums">{callsIn(row)}</td>
-                            <td className="py-1.5 text-right tabular-nums whitespace-nowrap text-muted-foreground">{formatDuration(row.duration_ms) || '—'}</td>
+                            <td className="py-2 pr-3 text-right tabular-nums">{callsIn(row)}</td>
+                            <td className="py-2 text-right tabular-nums whitespace-nowrap text-muted-foreground">{formatDuration(row.duration_ms) || '—'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -571,22 +571,22 @@ export default function Dev() {
                     <table className="w-full text-left text-xs font-mono">
                       <thead className="border-b border-border/60 text-muted-foreground">
                         <tr>
-                          <th className="py-1.5 pr-3 font-medium">Time</th>
-                          <th className="py-1.5 pr-3 font-medium">API</th>
-                          <th className="py-1.5 pr-3 font-medium">Endpoint</th>
-                          <th className="py-1.5 pr-3 text-right font-medium">Status</th>
-                          <th className="py-1.5 text-right font-medium">Time taken</th>
+                          <th className="py-2 pr-3 font-medium">Time</th>
+                          <th className="py-2 pr-3 font-medium">API</th>
+                          <th className="py-2 pr-3 font-medium">Endpoint</th>
+                          <th className="py-2 pr-3 text-right font-medium">Status</th>
+                          <th className="py-2 text-right font-medium">Time taken</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/40">
                         {sessionSamples.map((sample, idx) => (
                           <tr key={`${sample.occurredAt}-${idx}`}>
-                            <td className="py-1.5 pr-3 whitespace-nowrap text-muted-foreground">{callTime(sample.occurredAt)}</td>
-                            <td className="py-1.5 pr-3 whitespace-nowrap">{labelForProvider(sample.provider)}</td>
-                            <td className="py-1.5 pr-3 break-all">{sample.endpoint}</td>
+                            <td className="py-2 pr-3 whitespace-nowrap text-muted-foreground">{callTime(sample.occurredAt)}</td>
+                            <td className="py-2 pr-3 whitespace-nowrap">{labelForProvider(sample.provider)}</td>
+                            <td className="py-2 pr-3 break-all">{sample.endpoint}</td>
                             <td
                               className={cn(
-                                'py-1.5 pr-3 text-right tabular-nums whitespace-nowrap',
+                                'py-2 pr-3 text-right tabular-nums whitespace-nowrap',
                                 sample.outcome === 'error'
                                   ? 'text-destructive'
                                   : sample.outcome === 'rate_limited'
@@ -603,7 +603,7 @@ export default function Dev() {
                                 serviceForProvider(sample.provider)?.timeoutMs ?? null,
                               )}
                             </td>
-                            <td className="py-1.5 text-right tabular-nums text-muted-foreground">{formatDuration(sample.durationMs)}</td>
+                            <td className="py-2 text-right tabular-nums text-muted-foreground">{formatDuration(sample.durationMs)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -649,9 +649,9 @@ function ServiceCard({ svc, live, state, status, nowMs, onHistory }: ServiceCard
           <div className="flex flex-wrap items-center gap-2">
             <h3 id={`api-${svc.id}`} className="text-sm font-medium">{svc.name}</h3>
             {state === 'pending' ? (
-              <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-mono text-muted-foreground">Checking…</span>
+              <span className="inline-flex min-h-5 items-center rounded-full bg-secondary px-2 text-xs font-mono text-muted-foreground">Checking…</span>
             ) : state === 'error' ? (
-              <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-mono text-muted-foreground">Unknown</span>
+              <span className="inline-flex min-h-5 items-center rounded-full bg-secondary px-2 text-xs font-mono text-muted-foreground">Unknown</span>
             ) : (
               <HealthPill health={status.health} />
             )}
@@ -665,7 +665,7 @@ function ServiceCard({ svc, live, state, status, nowMs, onHistory }: ServiceCard
           size="sm"
           variant="ghost"
           onClick={onHistory}
-          className="h-8 shrink-0 gap-1.5 px-2 text-xs"
+          className="h-8 shrink-0 px-2 text-xs"
           aria-label={`${svc.name} history`}
         >
           <History className="h-3.5 w-3.5" aria-hidden="true" />
@@ -673,7 +673,7 @@ function ServiceCard({ svc, live, state, status, nowMs, onHistory }: ServiceCard
         </Button>
       </div>
 
-      <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 border-t border-border/40 pt-3 text-xs font-mono">
+      <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-border/40 pt-3 text-xs font-mono">
         <dt className="text-muted-foreground">Last call</dt>
         <dd className="break-words">{lastCall ? callLine(lastCall) : 'None recorded'}</dd>
 
@@ -717,7 +717,7 @@ function ServiceCard({ svc, live, state, status, nowMs, onHistory }: ServiceCard
 
       <details className="text-xs text-muted-foreground">
         <summary className="cursor-pointer select-none font-mono hover:text-foreground">How and why it’s used</summary>
-        <div className="mt-1.5 space-y-1 rounded-md border border-border/40 bg-background/40 p-2 leading-relaxed">
+        <div className="mt-2 space-y-1 rounded-md border border-border/40 bg-background/40 p-2 leading-relaxed">
           <p>{svc.description}</p>
           <p><span className="font-mono text-foreground/85">How:</span> {svc.howUsed}</p>
           <p><span className="font-mono text-foreground/85">Why:</span> {svc.whyUsed}</p>

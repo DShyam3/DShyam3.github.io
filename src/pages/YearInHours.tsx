@@ -15,7 +15,7 @@ const YearInHoursPage = () => (
     <div className="px-4 md:px-0 py-3 space-y-4">
       <Link
         to="/thoughts"
-        className="inline-flex min-h-11 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
+        className="inline-flex min-h-11 items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
       >
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
         All thoughts

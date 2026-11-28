@@ -97,7 +97,7 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
       )}
       {photo.location && (
         <DetailSection label="Location">
-          <p className="flex items-center gap-1.5">
+          <p className="flex items-center gap-2">
             <MapPin className="h-3.5 w-3.5" />
             {photo.location}
           </p>

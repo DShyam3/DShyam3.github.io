@@ -1829,7 +1829,7 @@ export function DotMatrixGlobe({
                             <DropdownMenuLabel className="text-xs text-muted-foreground">Map appearance</DropdownMenuLabel>
                             <DropdownMenuRadioGroup value={look} onValueChange={chooseLook}>
                                 {Object.entries(MAP_SURFACES).map(([value, label]) => (
-                                    <DropdownMenuRadioItem key={value} value={value} className="dot-matrix-surface-option gap-2.5">
+                                    <DropdownMenuRadioItem key={value} value={value} className="dot-matrix-surface-option gap-2">
                                         <span aria-hidden="true" className={`dot-matrix-surface-chip dot-matrix-surface-chip--${value}`} />
                                         {label}
                                     </DropdownMenuRadioItem>
@@ -1905,7 +1905,7 @@ export function DotMatrixGlobe({
                         on a phone, where the map has no room to spare. */}
                     <DropdownMenu modal={false}>
                         <DropdownMenuTrigger
-                            className={`dot-matrix-floating-pill hidden sm:flex min-h-9 items-center gap-1.5 px-3 py-1.5 rounded-full bg-background/80 backdrop-blur-md border border-border/50 shadow-sm hover:bg-muted text-xs font-semibold tracking-wider text-muted-foreground whitespace-nowrap transition-[opacity,background-color] duration-500 ${
+                            className={`dot-matrix-floating-pill hidden sm:flex min-h-9 items-center gap-2 px-3 py-1 rounded-full bg-background/80 backdrop-blur-md border border-border/50 shadow-sm hover:bg-muted text-xs font-semibold tracking-wider text-muted-foreground whitespace-nowrap transition-[opacity,background-color] duration-500 ${
                                 mode === '3d' ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
                             }`}
                             title={projection.note}
@@ -1919,7 +1919,7 @@ export function DotMatrixGlobe({
                         <DropdownMenuContent align="start" side="top" className="w-72">
                             <DropdownMenuRadioGroup value={projectionId} onValueChange={chooseProjection}>
                                 {MAP_PROJECTIONS.map((option) => (
-                                    <DropdownMenuRadioItem key={option.id} value={option.id} className="flex-col items-start gap-0.5">
+                                    <DropdownMenuRadioItem key={option.id} value={option.id} className="flex-col items-start gap-1">
                                         <span className="font-semibold">{option.label}</span>
                                         <span className="text-xs text-muted-foreground">{option.note}</span>
                                     </DropdownMenuRadioItem>
@@ -1981,7 +1981,7 @@ export function DotMatrixGlobe({
                             <DropdownMenuContent align="end" side="top" className="w-72">
                                 <DropdownMenuRadioGroup value={String(hexSize)} onValueChange={chooseHexSize}>
                                     {HEX_SIZE_CHOICES.map((option) => (
-                                        <DropdownMenuRadioItem key={option.value} value={String(option.value)} className="flex-col items-start gap-0.5">
+                                        <DropdownMenuRadioItem key={option.value} value={String(option.value)} className="flex-col items-start gap-1">
                                             <span className="font-semibold">{option.label}</span>
                                             <span className="text-xs text-muted-foreground">{option.note}</span>
                                         </DropdownMenuRadioItem>
@@ -2000,7 +2000,7 @@ export function DotMatrixGlobe({
                     </div>
                     <button
                         onClick={() => setMode(m => m === '2d' ? '3d' : '2d')}
-                        className="dot-matrix-floating-pill flex min-h-9 items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-full bg-background/80 backdrop-blur-md border border-border/50 shadow-sm hover:bg-muted text-xs font-semibold tracking-wider text-muted-foreground transition-[background-color,color] duration-300 pointer-events-auto"
+                        className="dot-matrix-floating-pill flex min-h-9 items-center gap-2 px-2 sm:px-3 py-1 rounded-full bg-background/80 backdrop-blur-md border border-border/50 shadow-sm hover:bg-muted text-xs font-semibold tracking-wider text-muted-foreground transition-[background-color,color] duration-300 pointer-events-auto"
                         aria-label="Toggle 3D View"
                         aria-pressed={mode === '3d'}
                     >

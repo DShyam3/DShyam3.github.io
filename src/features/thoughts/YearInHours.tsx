@@ -136,7 +136,7 @@ function PillGroup<T extends string>({ label, options, isSelected, onSelect, cla
       role="group"
       aria-label={label}
       className={cn(
-        'flex flex-wrap items-center gap-1 p-0.5 bg-background/80 rounded-lg border border-border/40 w-fit max-w-full',
+        'flex flex-wrap items-center gap-1 p-1 bg-background/80 rounded-lg border border-border/40 w-fit max-w-full',
         className,
       )}
     >
@@ -149,7 +149,7 @@ function PillGroup<T extends string>({ label, options, isSelected, onSelect, cla
             aria-pressed={selected}
             onClick={() => onSelect(option.value)}
             className={cn(
-              't-press relative isolate px-2.5 py-1 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border',
+              't-press relative isolate px-3 py-1 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border',
               selected
                 ? 'text-primary border-transparent font-semibold'
                 : 'border-transparent text-muted-foreground hover:text-foreground',
@@ -196,9 +196,9 @@ interface SliderRowProps {
 function SliderRow({ label, emoji, hint, display, value, min, max, step, nested, disabled, onChange }: SliderRowProps) {
   return (
     <div className={nested ? 'space-y-2 pl-3 border-l-2 border-border/40' : 'space-y-2'}>
-      <div className="space-y-0.5">
+      <div className="space-y-1">
         <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1 text-xs font-mono">
-          <span className="text-muted-foreground flex items-center gap-1.5">
+          <span className="text-muted-foreground flex items-center gap-2">
             {emoji && <span aria-hidden="true">{emoji}</span>} <span className="text-foreground font-medium">{label}</span>
           </span>
           <span className="text-foreground font-semibold tabular-nums">{display}</span>
@@ -287,7 +287,7 @@ export function YearInHours() {
 
   const row = (a: YearActivity) => (
     <tr key={a.key} className="hover:bg-muted/10 transition-colors">
-      <th scope="row" className="py-2.5 px-3 text-left font-medium">
+      <th scope="row" className="py-3 px-3 text-left font-medium">
         <span className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: colorOf(a.key) }} />
           <span>
@@ -295,22 +295,22 @@ export function YearInHours() {
           </span>
         </span>
       </th>
-      <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{inUnit(a.hoursPerDay)}</td>
-      <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{inUnit(a.hoursPerWeek)}</td>
-      <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{inUnit(a.hoursPerYear)}</td>
-      <td className="py-2.5 px-3 text-right text-muted-foreground tabular-nums">{percent(a.share)}</td>
+      <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">{inUnit(a.hoursPerDay)}</td>
+      <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">{inUnit(a.hoursPerWeek)}</td>
+      <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">{inUnit(a.hoursPerYear)}</td>
+      <td className="py-3 px-3 text-right text-muted-foreground tabular-nums">{percent(a.share)}</td>
     </tr>
   );
 
   const subtotal = (label: string, sum: YearTotal) => (
     <tr className="font-semibold bg-muted/10">
-      <th scope="row" className="py-2.5 px-3 text-left font-semibold">
+      <th scope="row" className="py-3 px-3 text-left font-semibold">
         {label}
       </th>
-      <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{inUnit(sum.hoursPerDay)}</td>
-      <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{inUnit(sum.hoursPerWeek)}</td>
-      <td className="py-2.5 px-3 text-right tabular-nums whitespace-nowrap">{inUnit(sum.hoursPerYear)}</td>
-      <td className="py-2.5 px-3 text-right tabular-nums">{percent(sum.share)}</td>
+      <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">{inUnit(sum.hoursPerDay)}</td>
+      <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">{inUnit(sum.hoursPerWeek)}</td>
+      <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">{inUnit(sum.hoursPerYear)}</td>
+      <td className="py-3 px-3 text-right tabular-nums">{percent(sum.share)}</td>
     </tr>
   );
 
@@ -322,7 +322,7 @@ export function YearInHours() {
           <h3 className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
             <Clock className="h-4 w-4 text-primary shrink-0" /> A year in hours
           </h3>
-          <p className="text-xs text-muted-foreground font-mono mt-0.5">
+          <p className="text-xs text-muted-foreground font-mono mt-1">
             A year has {wholeHours(HOURS_IN_YEAR)} hours. The needs come first; what they leave is your free time. It
             opens on mine; move the sliders to see where yours go.
           </p>
@@ -441,7 +441,7 @@ export function YearInHours() {
       </div>
 
       {result.overAllocatedHours > 0 && (
-        <div className="bg-destructive/10 border border-destructive/20 text-destructive rounded-lg p-4 text-xs font-mono flex items-start gap-2.5">
+        <div className="bg-destructive/10 border border-destructive/20 text-destructive rounded-lg p-4 text-xs font-mono flex items-start gap-2">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <p>
             You have entered {wholeHours(result.allocatedHours)} hours, {wholeHours(result.overAllocatedHours)} more than a
@@ -539,7 +539,7 @@ export function YearInHours() {
                 step={1}
                 onChange={set('workingDaysPerWeek')}
               />
-              <div className="space-y-0.5 text-xs font-mono">
+              <div className="space-y-1 text-xs font-mono">
                 <div className="flex flex-wrap justify-between items-center gap-x-3 gap-y-1">
                   <span className="text-foreground font-medium">Days off a year</span>
                   <span className="text-foreground font-semibold tabular-nums">{count(result.daysOff, 'day')}</span>
@@ -743,7 +743,7 @@ export function YearInHours() {
                         if (active && payload && payload.length) {
                           const slice = payload[0].payload as (typeof slices)[number];
                           return (
-                            <div className="bg-popover text-popover-foreground border border-border/40 rounded-lg p-2.5 shadow-md font-mono text-xs space-y-1 max-w-56">
+                            <div className="bg-popover text-popover-foreground border border-border/40 rounded-lg p-3 shadow-md font-mono text-xs space-y-1 max-w-56">
                               <div className="font-bold">{slice.label}</div>
                               <div className="text-muted-foreground">
                                 <span className="text-foreground font-semibold tabular-nums">{inUnit(slice.hoursPerYear)}</span>{' '}
@@ -786,7 +786,7 @@ export function YearInHours() {
                 {tiles.map((tile) => {
                   const tileValue = hoursIn(tile.hours, unit);
                   return (
-                    <div key={tile.label} className="bg-card/40 border border-border/40 rounded-lg p-3.5 text-center space-y-1">
+                    <div key={tile.label} className="bg-card/40 border border-border/40 rounded-lg p-4 text-center space-y-1">
                       <span className="text-xs font-mono text-muted-foreground block">{tile.label}</span>
                       <span className="font-mono text-xl font-bold tracking-tight text-foreground block tabular-nums">
                         <AnimatedNumber value={tileValue} format={amountFormat(tileValue)} />{' '}
@@ -802,13 +802,13 @@ export function YearInHours() {
             {/* 24h Day Timeline Bar */}
             <div className="border-t border-border/40 pt-5 space-y-3">
               <div className="flex justify-between items-center text-xs font-mono font-semibold text-muted-foreground">
-                <span className="flex items-center gap-1.5 text-xs">
+                <span className="flex items-center gap-2 text-xs">
                   <Clock className="h-3.5 w-3.5 text-primary" /> An average day
                 </span>
                 <span className="tabular-nums">{total.hoursPerDay.toFixed(1)} hrs accounted for</span>
               </div>
 
-              <div className="w-full h-3 rounded-full overflow-hidden flex bg-muted/20 border border-border/30 gap-0.5 p-0.5">
+              <div className="w-full h-3 rounded-full overflow-hidden flex bg-muted/20 border border-border/30 gap-1 p-px">
                 {drawnSlices.map((slice) => (
                   <TooltipProvider key={slice.key}>
                     <Tooltip>
@@ -818,9 +818,9 @@ export function YearInHours() {
                           className="h-full rounded-full transition-[width,opacity] duration-200 ease-out hover:opacity-80 cursor-pointer"
                         />
                       </TooltipTrigger>
-                      <TooltipContent className="bg-popover text-popover-foreground border border-border/40 rounded-lg p-2.5 shadow-md font-mono text-xs max-w-56">
+                      <TooltipContent className="bg-popover text-popover-foreground border border-border/40 rounded-lg p-3 shadow-md font-mono text-xs max-w-56">
                         <div className="font-bold mb-1">{slice.label}</div>
-                        <div className="space-y-0.5 text-muted-foreground text-xs">
+                        <div className="space-y-1 text-muted-foreground text-xs">
                           <p>Daily: <span className="text-foreground font-semibold tabular-nums">{slice.hoursPerDay.toFixed(1)} hrs</span></p>
                           <p>Weekly: <span className="text-foreground font-semibold tabular-nums">{slice.hoursPerWeek.toFixed(1)} hrs</span></p>
                           <p>Yearly: <span className="text-foreground font-semibold tabular-nums">{slice.hoursPerYear.toFixed(0)} hrs</span></p>
@@ -834,7 +834,7 @@ export function YearInHours() {
 
               <div className="flex flex-wrap gap-x-4 gap-y-2 pt-1">
                 {slices.map((slice) => (
-                  <div key={slice.key} className="flex items-center gap-1.5 text-xs font-mono text-muted-foreground">
+                  <div key={slice.key} className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: slice.color }} />
                     <span className="text-foreground font-medium">{slice.label}</span>
                     <span className="text-muted-foreground/70 tabular-nums">({slice.hoursPerDay.toFixed(1)}h)</span>
@@ -864,7 +864,7 @@ export function YearInHours() {
             </div>
             <ul className="space-y-3">
               {freeTime.map((a) => (
-                <li key={a.key} className="space-y-1.5">
+                <li key={a.key} className="space-y-2">
                   <div className="flex flex-wrap justify-between gap-x-3 text-xs">
                     <span className="text-foreground font-medium">
                       <span aria-hidden="true">{ACTIVITY[a.key].emoji}</span> {ACTIVITY[a.key].label}
@@ -890,18 +890,18 @@ export function YearInHours() {
 
           {/* Detailed Statistics Table */}
           <Card className={cn(CARD, 'p-4 sm:p-6 font-mono')}>
-            <h4 className="text-xs uppercase tracking-wider font-semibold text-foreground mb-4 flex items-center gap-1.5">
+            <h4 className="text-xs uppercase tracking-wider font-semibold text-foreground mb-4 flex items-center gap-2">
               The full breakdown
             </h4>
             <div className="overflow-x-auto -mx-4 sm:mx-0">
               <table className="w-full text-xs text-left border-collapse font-mono">
                 <thead>
                   <tr className="border-b border-border/40 text-muted-foreground font-semibold text-xs">
-                    <th className="py-2.5 px-3">Activity</th>
-                    <th className="py-2.5 px-3 text-right">Average day</th>
-                    <th className="py-2.5 px-3 text-right">Average week</th>
-                    <th className="py-2.5 px-3 text-right">A year</th>
-                    <th className="py-2.5 px-3 text-right">% of Year</th>
+                    <th className="py-3 px-3">Activity</th>
+                    <th className="py-3 px-3 text-right">Average day</th>
+                    <th className="py-3 px-3 text-right">Average week</th>
+                    <th className="py-3 px-3 text-right">A year</th>
+                    <th className="py-3 px-3 text-right">% of Year</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/20 text-foreground font-medium">

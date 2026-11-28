@@ -79,7 +79,7 @@ export function LinkCheckStatus({ links }: { links: CheckedLink[] }) {
                 href={safeHref(link.url)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block min-h-11 rounded-md px-2 py-1.5 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="block min-h-11 rounded-md px-2 py-1 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <span className="block break-words font-medium">{link.name}</span>
                 <span className="block break-words text-sm text-muted-foreground">

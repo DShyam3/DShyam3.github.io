@@ -559,10 +559,10 @@ const TravelContent = () => {
                                 </div>
 
                                 {showStats && (
-                                    <div className="rounded-lg border border-border bg-card/60 px-3 py-2 space-y-1.5">
+                                    <div className="rounded-lg border border-border bg-card/60 px-3 py-2 space-y-2">
                                         {/* Say where the headline denominator comes from, since
                                             250 is not a number anyone recognises on sight. */}
-                                        <div className="flex items-baseline justify-between gap-3 pb-1.5 border-b border-border/50">
+                                        <div className="flex items-baseline justify-between gap-3 pb-2 border-b border-border/50">
                                             <span
                                                 className="text-xs text-muted-foreground"
                                                 title="Every country and territory with an ISO 3166-1 alpha-2 code, including dependencies like Gibraltar and Hong Kong, plus Kosovo."
@@ -571,7 +571,7 @@ const TravelContent = () => {
                                             </span>
                                             <span className="text-xs tabular-nums">
                                                 <AnimatedNumber value={places.visited} />/{places.total}
-                                                <span className="text-muted-foreground/60 ml-1.5">
+                                                <span className="text-muted-foreground/60 ml-2">
                                                     <AnimatedNumber value={placesPercent} suffix="%" />
                                                 </span>
                                             </span>
@@ -583,7 +583,7 @@ const TravelContent = () => {
                                                 </span>
                                                 <span className="text-xs tabular-nums">
                                                     <AnimatedNumber value={visited} />/{body.total}
-                                                    <span className="text-muted-foreground/60 ml-1.5">
+                                                    <span className="text-muted-foreground/60 ml-2">
                                                         <AnimatedNumber value={Math.round((visited / body.total) * 100)} suffix="%" />
                                                     </span>
                                                 </span>
@@ -626,7 +626,7 @@ const TravelContent = () => {
                                             {!selectedCountry && (
                                                 <div className="p-3 border-b border-border/30 relative bg-muted/10">
                                                     <div className="relative">
-                                                        <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                                                        <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                                         <Input
                                                             type="text"
                                                             placeholder="SEARCH COUNTRIES..."
