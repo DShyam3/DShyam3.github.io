@@ -746,7 +746,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   Category rule
                 </span>
                 {activeRule && (
-                  <Badge variant="outline" className="text-xs h-4 font-mono px-1 border-primary/30 text-primary">
+                  <Badge variant="outline" className="text-xs font-mono px-1 border-primary/30 text-primary">
                     Active
                   </Badge>
                 )}
@@ -1000,7 +1000,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 <Sparkles className="h-3.5 w-3.5 text-primary" />
                 <span>Rules</span>
                 {categoryRules.length > 0 && (
-                  <Badge variant="secondary" className="h-4 px-1 text-xs font-mono ml-0.5">
+                  <Badge variant="secondary" className="px-1 text-xs font-mono ml-0.5">
                     {categoryRules.length}
                   </Badge>
                 )}
@@ -1414,7 +1414,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                               <Badge
                                 variant="outline"
                                 className={cn(
-                                  "hidden md:inline-flex text-xs font-medium tracking-wide uppercase px-2 py-0.5 border rounded-full font-mono",
+                                  "hidden md:inline-flex text-xs font-medium tracking-wide uppercase font-mono",
                                   getCategoryColor(tx.category)
                                 )}
                               >

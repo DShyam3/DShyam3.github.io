@@ -665,7 +665,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
     <div className="lg:col-span-8 space-y-6">
 
       <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors">
-        <CardHeader className="p-0 pb-4 border-b border-border/30 flex flex-row items-center justify-between">
+        <CardHeader className="p-0 pb-4 border-b border-border/30 flex flex-row items-center justify-between space-y-0">
           <div>
             <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-1.5">
               <CheckCircle2 className="h-4 w-4 text-primary" />
@@ -877,7 +877,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
 
       {/* Top Spending Categories gauge */}
       <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors">
-        <CardHeader className="p-0 pb-4 border-b border-border/30 flex flex-row items-center justify-between">
+        <CardHeader className="p-0 pb-4 border-b border-border/30 flex flex-row items-center justify-between space-y-0">
           <div>
             <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">Top Spending Categories</CardTitle>
             <CardDescription className="text-xs text-muted-foreground font-mono mt-0.5">Highest spend across your active budget groups</CardDescription>
