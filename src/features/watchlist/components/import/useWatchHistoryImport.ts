@@ -47,7 +47,7 @@ const asCount = (value: unknown) => typeof value === 'number' ? value : 0;
 
 export function useWatchHistoryImport() {
   const queryClient = useQueryClient();
-  const { watchlist, addWatchlistItem, fetchData } = useWatchlistContext();
+  const { addWatchlistItem, fetchData } = useWatchlistContext();
   const { searchTitles, getPosterUrl, getMovieDetails } = useTMDB();
   const [stage, setStage] = useState<ImportStage>('pick');
   const [parsed, setParsed] = useState<ParsedImport | null>(null);
@@ -150,8 +150,19 @@ export function useWatchHistoryImport() {
   const startMatching = async () => {
     if (!parsed) return;
     const myRun = ++runId.current;
-    setStage('matching'); setFailure(null);
-    const index = buildLibraryIndex(watchlist);
+    setStage('matching'); setFailure(null); setParseError(null);
+    // The provider's list is empty until its first read lands, or for good if
+    // that read failed; matched against it, every library title would be added again.
+    let index: LibraryIndex;
+    try {
+      index = buildLibraryIndex((await queryClient.fetchQuery(watchlistLibraryQuery)).watchlist);
+    } catch {
+      if (runId.current !== myRun) return;
+      setStage('pick');
+      setParseError('Your library could not be read, so nothing was matched. Try again.');
+      return;
+    }
+    if (runId.current !== myRun) return;
     const films = parsed.films.map(film => ({ film, resolution: matchFilm(film, index) }));
     const shows = parsed.shows.map(ref => ({ ref, resolution: matchShow(ref, index) }));
     const total = films.filter(f => !f.resolution).length + shows.filter(s => !s.resolution).length;
@@ -198,12 +209,9 @@ export function useWatchHistoryImport() {
     if (!plan) return;
     const myRun = ++runId.current;
     setStage('applying'); setFailure(null);
-    // Titles the library already holds are not added again, so "added" counts real adds.
-    const index = buildLibraryIndex(watchlist);
-    const adds = titlesToAdd(plan).filter(entry => !(entry.category === 'Movies' ? index.filmByTmdb : index.showByTmdb).has(entry.tmdbId));
     const failedAdds: string[] = [];
     let added = 0;
-    let step = 'Adding new titles';
+    let step = 'Reading your library';
     let marked = { episodes_marked: 0, movies_marked: 0, movies_dated: 0, episodes_dated: 0, ratings_set: 0 };
     const savedText = () => [
       `${added} title${added === 1 ? '' : 's'} added to your library`,
@@ -212,6 +220,11 @@ export function useWatchHistoryImport() {
       `${marked.ratings_set} rating${marked.ratings_set === 1 ? '' : 's'} set`,
     ].join('; ');
     try {
+      // Titles the library already holds are not added again, so "added" counts real adds.
+      const index = buildLibraryIndex((await queryClient.fetchQuery(watchlistLibraryQuery)).watchlist);
+      assertLive(myRun);
+      const adds = titlesToAdd(plan).filter(entry => !(entry.category === 'Movies' ? index.filmByTmdb : index.showByTmdb).has(entry.tmdbId));
+      step = 'Adding new titles';
       for (const [i, entry] of adds.entries()) {
         setProgress({ label: `Adding ${entry.title}`, done: i, total: adds.length });
         const type = entry.category === 'Movies' ? 'movie' : 'tv';

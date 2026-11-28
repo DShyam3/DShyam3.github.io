@@ -30,7 +30,9 @@ export function EdcProductCard({ item, config }: EdcProductCardProps) {
         className="item-card group flex flex-col overflow-hidden rounded-lg border border-border bg-card text-left transition-shadow hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         <div
-          className={cn('flex aspect-square w-full items-center justify-center p-4', cutout ? 'media-stage' : plate ? plate.className : 'bg-muted/40')}
+          // overflow-hidden drops the frame's minimum height to zero: otherwise a
+          // tall picture (a trimmed cut-out) outgrows the square and stretches the card.
+          className={cn('flex aspect-square w-full items-center justify-center overflow-hidden p-4', cutout ? 'media-stage' : plate ? plate.className : 'bg-muted/40')}
           style={plate?.style}
         >
           {shown.pending ? null : image && failedImage !== image ? (
@@ -38,8 +40,9 @@ export function EdcProductCard({ item, config }: EdcProductCardProps) {
           ) : <Package className="h-10 w-10 text-muted-foreground" aria-hidden="true" />}
         </div>
         <div className="w-full space-y-1 p-3">
-          <h3 className="text-sm font-medium">{item.name}</h3>
-          {item.brand && <p className="text-xs text-muted-foreground">{item.brand}</p>}
+          {/* Room for two title lines and a brand whether used or not, so every card is one height. */}
+          <h3 className="text-sm font-medium line-clamp-2 min-h-[2.5rem]">{item.name}</h3>
+          <p className="text-xs text-muted-foreground line-clamp-1 min-h-[1rem]">{item.brand}</p>
         </div>
       </button>
       <CardDetailDialog
