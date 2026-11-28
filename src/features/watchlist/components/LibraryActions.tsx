@@ -94,6 +94,7 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
         <label className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           Library visibility
           <NativeSelect
+            aria-label="Library visibility"
             wrapperClassName="min-w-0 max-w-full"
             className="rounded-lg border border-border bg-background text-sm text-foreground"
             value={item.library_state ?? 'active'}
