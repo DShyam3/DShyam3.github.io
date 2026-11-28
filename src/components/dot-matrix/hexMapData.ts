@@ -67,6 +67,7 @@ export const HIDE_BEYOND_CUT = 0.85;
  */
 export interface HexPatchData {
     count: number;
+    globeBounds?: { center: UnitVector; radius: number };
     /** Unit vectors, 3 per cell. */
     centre3: Float32Array;
     /** Flat-map positions in the patch's projection, 2 per cell. */

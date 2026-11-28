@@ -24,7 +24,7 @@ const CommandInput = React.forwardRef<
     trailing?: React.ReactNode;
   }
 >(({ className, trailing, ...props }, ref) => (
-  <div className="flex items-center gap-2.5 border-b border-border/50 px-4 py-3" cmdk-input-wrapper="">
+  <div className="flex items-center gap-2 border-b border-border/50 px-4 py-3" cmdk-input-wrapper="">
     <SFMagnifyingglass className="h-4 w-4 shrink-0 text-primary" />
     <CommandPrimitive.Input
       ref={ref}

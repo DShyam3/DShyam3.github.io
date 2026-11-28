@@ -1,7 +1,8 @@
-import { gridDisk, latLngToCell } from 'h3-js';
+import { cellToParent, gridDisk, latLngToCell } from 'h3-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildHexTier } from './hexMapData';
-import { CELL_STYLE, STYLE_CSS, cellStyle, drawCellsCanvas } from './globeHelpers';
+import { CELL_STYLE, STYLE_CSS, cellStyle, detailMarksByPatch, drawCellsCanvas } from './globeHelpers';
+import { latToMercatorY, lonToMercatorX } from './slippyTileAtlas';
 
 beforeEach(() => {
     vi.stubGlobal('Path2D', class {
@@ -52,6 +53,14 @@ describe('canvas hex surfaces', () => {
 });
 
 describe('city markers and visited country borders', () => {
+    it('keeps the selected city in its 6 km patch and ignores a hover from the outgoing tier', () => {
+        const city = latLngToCell(39.74, -104.99, 6);
+        const marks = detailMarksByPatch(6, {
+            cityHexes: new Set([city]), selected: city, hoveredKey: cellToParent(city, 5), focusedDot: null,
+        });
+        expect(marks).toEqual(new Map([[cellToParent(city, 2), new Map([[city, CELL_STYLE.selected]])]]));
+    });
+
     it('styles only a city, the focused dot or a single hovered cell, with selection taking precedence', () => {
         const inputs = { cityHexes: new Set(['city']), hoveredKey: 'one', selected: null, focusedDot: 'focus' };
         expect(cellStyle('country-interior', inputs)).toBe(CELL_STYLE.unvisited);
@@ -81,5 +90,13 @@ describe('city markers and visited country borders', () => {
             flatW: 1000, flatH: 600, flatX: 0, flatY: 0,
         }, { color: 'black', alpha: 0.3, width: 1, visited: new Set(['GH']), accent: 'gold' });
         expect(strokes.filter(stroke => stroke.color === 'gold')).toEqual([{ color: 'gold', segments: 10, width: 1.8 }]);
+    });
+
+    it('projects geographic coordinates into Web Mercator slippy-tile indices', () => {
+        // Amsterdam (52.3676° N, 4.9041° E) at zoom 10 sits in tile x=525, y=336.
+        const lon = (4.9041 * Math.PI) / 180;
+        const lat = (52.3676 * Math.PI) / 180;
+        expect(Math.floor(lonToMercatorX(lon, 10))).toBe(525);
+        expect(Math.floor(latToMercatorY(lat, 10))).toBe(336);
     });
 });

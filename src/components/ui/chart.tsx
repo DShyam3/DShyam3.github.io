@@ -138,7 +138,7 @@ export const ChartTooltipContent = React.forwardRef<HTMLDivElement, ChartTooltip
       <div
         ref={ref}
         className={cn(
-          'grid min-w-[9rem] items-start gap-1.5 rounded-lg border border-border/75 bg-popover/95 px-3 py-2 font-mono text-xs text-popover-foreground shadow-lg tabular-nums',
+          'grid min-w-[9rem] items-start gap-2 rounded-lg border border-border/75 bg-popover/95 px-3 py-2 font-mono text-xs text-popover-foreground shadow-lg tabular-nums',
           className,
         )}
         {...props}
@@ -221,7 +221,7 @@ export const ChartLegendContent = React.forwardRef<HTMLDivElement, ChartLegendCo
       <div
         ref={ref}
         className={cn(
-          'flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 pt-2 font-mono text-xs text-muted-foreground',
+          'flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-2 font-mono text-xs text-muted-foreground',
           className,
         )}
         {...props}
@@ -232,7 +232,7 @@ export const ChartLegendContent = React.forwardRef<HTMLDivElement, ChartLegendCo
           const color = itemConfig?.color ?? item.color ?? 'hsl(var(--primary))';
 
           return (
-            <div key={`${key}-${idx}`} className="flex items-center gap-1.5">
+            <div key={`${key}-${idx}`} className="flex items-center gap-2">
               {!hideIcon && (
                 <span
                   aria-hidden="true"

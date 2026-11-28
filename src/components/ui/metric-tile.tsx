@@ -171,7 +171,7 @@ export function MetricTile({
           {delta ? (
             <span
               className={cn(
-                'inline-flex items-center rounded-sm border px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums',
+                'inline-flex items-center rounded-sm border min-h-5 px-2 font-mono text-xs font-medium tabular-nums',
                 DELTA_TONE[delta.tone ?? 'neutral'],
               )}
             >

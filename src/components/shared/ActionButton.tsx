@@ -45,7 +45,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(
       ref={ref}
       variant={variant}
       size={size}
-      className={cn('gap-1.5 h-8 sm:h-9', className)}
+      className={cn('gap-2 h-8 sm:h-9', className)}
       {...props}
     >
       {Icon && <Icon className={cn('h-4 w-4 shrink-0', iconClassName)} />}

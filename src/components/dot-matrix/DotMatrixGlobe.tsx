@@ -1,5 +1,5 @@
 import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
-import { ChevronDown, Globe, Layers, Lock, LockOpen, Map as MapIcon, Minus, Plus } from 'lucide-react';
+import { ChevronDown, Globe, Layers, LocateFixed, Lock, LockOpen, Map as MapIcon, Minus, Plus } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { cellToLatLng, getResolution, latLngToCell } from 'h3-js';
 import {
@@ -30,7 +30,16 @@ import {
 } from './hexMapData';
 import { mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
 import { createHexGlRenderer, type HexGlRenderer } from './hexGlRenderer';
-import { MAP_SURFACES, useMapSurface } from './mapSurface';
+import {
+    MAP_SURFACES,
+    surfaceStyleId,
+    isPerPixelTileSurface,
+    surfaceAccentColor,
+    surfaceColorLegend,
+    surfaceOceanColors,
+    useMapSurface,
+} from './mapSurface';
+import { SlippyTileAtlas, type TileLook } from './slippyTileAtlas';
 import {
     cellHideBelow,
     codeOf,
@@ -42,11 +51,20 @@ import {
 } from './hexDetail';
 import { hexPlaceLabel, loadRegionLevel } from './hexRegions';
 import type { PlaceRequest, PlaceResult } from './hexRegionWorker';
-import { HEX_KM, HexLevels, LOCKED_LEVEL4_MIN_PX, LOCKED_LEVEL5_MIN_PX, LOCKED_LEVEL6_MIN_PX, type HexSizeLock, type ShownRes } from './hexLevels';
+import {
+    HEX_KM,
+    HexLevels,
+    LOCKED_LEVEL4_MIN_PX,
+    LOCKED_LEVEL5_MIN_PX,
+    LOCKED_LEVEL6_MIN_PX,
+    LOCKED_LEVEL7_MIN_PX,
+    LOCKED_LEVEL8_MIN_PX,
+    type HexSizeLock,
+    type ShownRes,
+} from './hexLevels';
 import {
     BORDER_ALPHA,
     BORDER_ALPHA_ZOOMED,
-    CELL_STYLE,
     CELL_STYLES,
     DOT_PALETTE,
     DRAG_RAD_PER_PX,
@@ -70,7 +88,7 @@ import {
     WHEEL_ZOOM_PER_PX,
     ZOOM_BUTTON_STEP,
     cachedCountryNames,
-    cellStyle,
+    detailMarksByPatch,
     drawCellsCanvas,
     easeOver,
     fillCellStyles,
@@ -85,7 +103,6 @@ import {
     settlePan,
     type HexSizeChoice,
     type SelectedHex,
-    type StyleInputs,
 } from './globeHelpers';
 
 export { warmGlobeData } from './globeHelpers';
@@ -161,19 +178,26 @@ export function DotMatrixGlobe({
     const styleVersionRef = useRef(0);
     // The finer hex levels and their patches (see hexLevels.ts).
     const [levels] = useState(() => new HexLevels());
+    const [tileAtlas] = useState(() => new SlippyTileAtlas(() => requestDrawRef.current()));
     const [hexSize, setHexSize] = useState<HexSizeChoice>('auto');
     // The size on screen, for the control's readout; set from the frame when it changes.
     const [shownRes, setShownRes] = useState<ShownRes>(3);
-    const { look, chooseLook, surface, loading: loadingSurface, failed: surfaceFailed, detailFailed, retry: retrySurface } = useMapSurface(shownRes === 6);
     const shownResRef = useRef<ShownRes>(3);
     // Whether the WebGL renderer is up: the finer sizes, and so the size menu, need it.
     const [glReady, setGlReady] = useState(false);
+    const wantsFineSurface = glReady && (shownRes >= 6 || (hexSize !== 'auto' && hexSize >= 6));
+    const { look, chooseLook, surface, loading: loadingSurface, failed: surfaceFailed, detailFailed, retry: retrySurface } = useMapSurface(wantsFineSurface);
     // The lock button: until this time (performance.now) the globe does not
     // spin by itself or ease back level; 0 when unlocked.
     const spinLockUntilRef = useRef(0);
     const [spinLocked, setSpinLocked] = useState(false);
+    // Live browser geolocation (lat/lon in degrees) snapped to the corresponding H3 hex at every resolution level (res 3..8).
+    const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null);
+    const [locating, setLocating] = useState(false);
+    const [locationDenied, setLocationDenied] = useState(false);
     // The hovered cell's outline at a finer level, kept between frames.
     const hoverCellRef = useRef<{ key: string; projection: string; cell: HexCell } | null>(null);
+    const userCellRef = useRef<{ key: string; projection: string; cell: HexCell } | null>(null);
     // The last frame's view, so a pointer can be worked back to a place.
     const viewRef = useRef<GlobeView | null>(null);
     // Off screen, the loop sleeps rather than drawing what nobody can see.
@@ -235,6 +259,7 @@ export function DotMatrixGlobe({
     // hands them the current version without re-running them every time draw
     // is rebuilt.
     const drawRef = useRef<(time: number) => void>(() => {});
+    const requestDrawRef = useRef<() => void>(() => {});
 
     /**
      * Asks for one frame. The loop runs only while something moves -- a drag,
@@ -248,6 +273,7 @@ export function DotMatrixGlobe({
             drawRef.current(t);
         });
     }, []);
+    requestDrawRef.current = requestDraw;
 
     // Turning reduced motion off has to wake a resting globe, or its idle spin
     // waits for an interaction.
@@ -333,6 +359,49 @@ export function DotMatrixGlobe({
         requestDraw();
     }, [requestDraw]);
 
+    /** Requests the user's current coordinates and flies the globe / flat map to their live H3 hex. */
+    const locateUser = useCallback(() => {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) {
+            setLocationDenied(true);
+            return;
+        }
+        const flyTo = (latDeg: number, lonDeg: number) => {
+            const lon = (lonDeg * Math.PI) / 180;
+            const lat = (latDeg * Math.PI) / 180;
+            const drag = dragRef.current;
+            drag.holding = true;
+            drag.lastInteractionTime = performance.now();
+            drag.zoomCursorX = 0;
+            drag.zoomCursorY = 0;
+            drag.targetRotation = lon;
+            drag.targetOffsetLat = -lat;
+            const flat = projectionRef.current;
+            const flatCentre = lat >= flat.minLat && lat <= flat.maxLat ? flat.project(lon, lat) : null;
+            drag.targetPanXNorm = flatCentre?.nx ?? null;
+            drag.targetPanYNorm = flatCentre?.ny ?? null;
+            stylesDirtyRef.current = true;
+            requestDraw();
+        };
+        if (userLocation) {
+            flyTo(userLocation.lat, userLocation.lon);
+        }
+        setLocating(true);
+        setLocationDenied(false);
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                const next = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+                setUserLocation(next);
+                setLocating(false);
+                flyTo(next.lat, next.lon);
+            },
+            () => {
+                setLocating(false);
+                setLocationDenied(true);
+            },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+        );
+    }, [requestDraw, userLocation]);
+
     // Unlocks the button once its two minutes are up.
     useEffect(() => {
         if (!spinLocked) return;
@@ -360,13 +429,21 @@ export function DotMatrixGlobe({
      * in to where they do, in the mode showing, whose scale at a given zoom
      * differs (the globe is larger than the flat map at the same zoom).
      */
-    const zoomToFineLevel = useCallback((targetRes: 4 | 5 | 6) => {
+    const zoomToFineLevel = useCallback((targetRes: 4 | 5 | 6 | 7 | 8) => {
         const view = viewRef.current;
         if (!view) return;
         const base = mode === '3d' ? Math.min(view.width, view.height) * 0.45 : fitFlatMap(view.width, view.height, projection.aspect).mapW / (2 * Math.PI);
         if (base <= 0) return;
         const drag = dragRef.current;
-        const minPx = targetRes === 6 ? LOCKED_LEVEL6_MIN_PX : targetRes === 5 ? LOCKED_LEVEL5_MIN_PX : LOCKED_LEVEL4_MIN_PX;
+        const minPx = targetRes === 8
+            ? LOCKED_LEVEL8_MIN_PX
+            : targetRes === 7
+                ? LOCKED_LEVEL7_MIN_PX
+                : targetRes === 6
+                    ? LOCKED_LEVEL6_MIN_PX
+                    : targetRes === 5
+                        ? LOCKED_LEVEL5_MIN_PX
+                        : LOCKED_LEVEL4_MIN_PX;
         const needed = (minPx * 1.5) / (hexSpacingRad(targetRes) * base);
         if (drag.targetZoom >= needed) return;
         drag.targetZoom = Math.min(MAX_ZOOM, needed);
@@ -385,14 +462,14 @@ export function DotMatrixGlobe({
         } catch {
             // Storage refused (a private window): the choice lasts the visit.
         }
-        if (next === 4 || next === 5 || next === 6) zoomToFineLevel(next);
+        if (next === 4 || next === 5 || next === 6 || next === 7 || next === 8) zoomToFineLevel(next);
         requestDraw();
     }, [requestDraw, zoomToFineLevel]);
 
     // Holding a fine size and switching between globe and flat map: the flat
     // map is smaller at the same zoom, so it zooms in again to keep them showing.
     useEffect(() => {
-        if (hexSize === 4 || hexSize === 5 || hexSize === 6) zoomToFineLevel(hexSize);
+        if (hexSize === 4 || hexSize === 5 || hexSize === 6 || hexSize === 7 || hexSize === 8) zoomToFineLevel(hexSize);
     }, [hexSize, zoomToFineLevel]);
 
     const visitedCityHexes = useMemo(
@@ -400,10 +477,16 @@ export function DotMatrixGlobe({
         [visitedCities, activeTier],
     );
 
+    // The user's live location hex in the base tier (res 3).
+    const userBaseHex = useMemo(() => {
+        if (!userLocation || !activeTier) return null;
+        return resolveCityHex(userLocation.lat, userLocation.lon, activeTier) ?? latLngToCell(userLocation.lat, userLocation.lon, activeTier.res);
+    }, [userLocation, activeTier]);
+
     const visitedCityNames = useMemo(() => {
         const byHex = new Map<string, string[]>();
-        if (!visitedCities || !activeTier) return byHex;
-        for (const city of visitedCities) {
+        if (!activeTier) return byHex;
+        for (const city of visitedCities ?? []) {
             if (!city.name) continue;
             const hex = resolveCityHex(city.lat, city.lon, activeTier, city.countryCode);
             if (!hex) continue;
@@ -411,8 +494,16 @@ export function DotMatrixGlobe({
             if (list) list.push(city.name);
             else byHex.set(hex, [city.name]);
         }
+        if (userLocation && userBaseHex) {
+            const list = byHex.get(userBaseHex);
+            if (list) {
+                if (!list.includes('You are here')) list.unshift('You are here');
+            } else {
+                byHex.set(userBaseHex, ['You are here']);
+            }
+        }
         return byHex;
-    }, [visitedCities, activeTier]);
+    }, [visitedCities, activeTier, userLocation, userBaseHex]);
 
     const hexSpacing = useMemo(() => (baseTier ? hexSpacingRad(baseTier.res) : 0), [baseTier]);
 
@@ -454,8 +545,8 @@ export function DotMatrixGlobe({
     // The finer levels' visited cities and selection, worked out per level the
     // first time it draws after any of these change.
     const detailInputs = useMemo(
-        () => ({ visitedCities, focusLat, focusLon, focusCityCountry, markerPoint }),
-        [visitedCities, focusLat, focusLon, focusCityCountry, markerPoint],
+        () => ({ visitedCities, focusLat, focusLon, focusCityCountry, markerPoint, userLocation }),
+        [visitedCities, focusLat, focusLon, focusCityCountry, markerPoint, userLocation],
     );
     const detailInfoRef = useRef(new Map<DetailRes, {
         level: HexDetailLookup;
@@ -463,6 +554,7 @@ export function DotMatrixGlobe({
         cities: Set<string>;
         cityNames: Map<string, string[]>;
         selected: string | null;
+        userHex: string | null;
     }>());
     const detailInfo = useCallback((res: DetailRes) => {
         const level = levels.level(res);
@@ -490,7 +582,18 @@ export function DotMatrixGlobe({
             const key = latLngToCell((lat * 180) / Math.PI, (lon * 180) / Math.PI, res);
             selected = codeOf(level, key) !== undefined ? key : null;
         }
-        const info = { level, inputs: detailInputs, cities, cityNames, selected };
+        let userHex: string | null = null;
+        if (detailInputs.userLocation) {
+            userHex = resolveDetailCityHex(detailInputs.userLocation.lat, detailInputs.userLocation.lon, level)
+                ?? latLngToCell(detailInputs.userLocation.lat, detailInputs.userLocation.lon, res);
+            const list = cityNames.get(userHex);
+            if (list) {
+                if (!list.includes('You are here')) list.unshift('You are here');
+            } else {
+                cityNames.set(userHex, ['You are here']);
+            }
+        }
+        const info = { level, inputs: detailInputs, cities, cityNames, selected, userHex };
         detailInfoRef.current.set(res, info);
         return info;
     }, [levels, detailInputs]);
@@ -621,11 +724,19 @@ export function DotMatrixGlobe({
                 // Slower as it zooms in, so the spin crosses the screen at the same pace.
                 anim.rotation += (dt * 0.00008 * anim.progress * ease) / drag.zoom;
 
-                // Spring back latitude offset towards 0 gently, on the same ramp
+                // Spring back latitude offset towards 0 and zoom out towards 1.0 gently, on the same ramp
                 if (Math.abs(drag.offsetLat) > 0.001) {
                     drag.offsetLat -= drag.offsetLat * easeOver(0.015 * ease, dt);
                 } else {
                     drag.offsetLat = 0;
+                }
+                if (Math.abs(drag.targetZoom - 1) > 0.001) {
+                    const zoomEase = easeOver(0.015 * ease, dt);
+                    // Ease exponentially (log-scale) so zooming out from 960x -> 1x feels smooth rather than dropping in one frame.
+                    drag.targetZoom = Math.exp(Math.log(Math.max(0.98, drag.targetZoom)) * (1 - zoomEase));
+                    if (Math.abs(drag.targetZoom - 1) < 0.002) drag.targetZoom = 1;
+                } else {
+                    drag.targetZoom = 1;
                 }
             }
         }
@@ -830,7 +941,7 @@ export function DotMatrixGlobe({
             oceanCtx.setTransform(1, 0, 0, 1, 0, 0);
             oceanCtx.clearRect(0, 0, ocean.width, ocean.height);
             oceanCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            const sea = surface ? { ocean: '#254e67', oceanEdge: '#17364d' } : isDark ? DOT_PALETTE.dark : DOT_PALETTE.light;
+            const sea = surface ? surfaceOceanColors(surface.look, isDark) : isDark ? DOT_PALETTE.dark : DOT_PALETTE.light;
             // Only with WebGL, which lays the land under its hexes: canvas 2D
             // does not, and its translucent hexes would take the sea's colour.
             if ((gl || surface) && progress > 0) {
@@ -912,26 +1023,41 @@ export function DotMatrixGlobe({
         }
 
         let levelsFading = false;
-        const frameSurface = surface && { ...surface, zoom: curZoom };
+        const tileLook: TileLook | null = surface ? surface.look : null;
+        const activeTileAtlas = tileAtlas.update(view, projection, tileLook, levels.requestedRes);
+        const frameSurface = surface && {
+            ...surface,
+            zoom: curZoom,
+            styleMode: surfaceStyleId(surface.look, isDark),
+            tileAtlas: activeTileAtlas
+                ? {
+                    canvas: activeTileAtlas.canvas,
+                    bounds: activeTileAtlas.bounds,
+                    version: activeTileAtlas.version,
+                    streetMode: isPerPixelTileSurface(surface.look),
+                }
+                : undefined,
+        };
+        const borderAccent = surfaceAccentColor(surface?.look, isDark, palette.visited);
         if (gl) {
             const hoveredKey = drag.hoveredDotKey;
-            const inputsByRes = new Map<DetailRes, StyleInputs>();
+            const marksByRes = new Map<DetailRes, ReturnType<typeof detailMarksByPatch>>();
             const frame = levels.frame(view, dt, progress >= 0.5 ? R : W_zoom / (2 * Math.PI), {
                 version: styleVersionRef.current,
                 base: styles,
-                detail: (res, key) => {
-                    let inputs = inputsByRes.get(res);
-                    if (!inputs) {
+                detail: (res, patch) => {
+                    let marks = marksByRes.get(res);
+                    if (!marks) {
                         const info = detailInfo(res);
-                        inputs = {
+                        marks = detailMarksByPatch(res, {
                             cityHexes: info?.cities ?? NO_CELLS,
                             hoveredKey,
                             selected: info?.selected ?? null,
                             focusedDot: null,
-                        };
-                        inputsByRes.set(res, inputs);
+                        });
+                        marksByRes.set(res, marks);
                     }
-                    return cellStyle(key, inputs);
+                    return marks.get(patch);
                 },
             }, reduced);
             levelsFading = frame.fading;
@@ -940,20 +1066,26 @@ export function DotMatrixGlobe({
                 setShownRes(levels.shownRes);
             }
             const glPalette = isDark ? STYLE_GL.dark : STYLE_GL.light;
-            gl.render(view, frameSurface ? { ...glPalette, surface: frameSurface } : glPalette, {
-                shade: isDark ? 1 : 0,
+            const borderShade = surface?.look === 'night' || surface?.look === 'recon'
+                ? 1
+                : surface?.look === 'military'
+                    ? 0
+                    : (isDark ? 1 : 0);
+            const uploadingSurface = gl.render(view, frameSurface ? { ...glPalette, surface: frameSurface } : glPalette, {
+                shade: borderShade,
                 alpha: borderAlpha,
                 halfWidth: borderWidthCss / 2,
                 visited: visitedSet,
-                accent: surface ? [1, 87 / 255, 31 / 255] : isDark ? [196 / 255, 155 / 255, 80 / 255] : [150 / 255, 112 / 255, 45 / 255],
+                accent: borderAccent.rgb,
             }, frame.draws);
+            if (uploadingSurface) levelsFading = true;
         } else {
             drawCellsCanvas(ctx, baseTier, styles, isDark ? STYLE_CSS.dark : STYLE_CSS.light, view, {
                 color: isDark ? '#ffffff' : '#000000',
                 alpha: borderAlpha,
                 width: borderWidthCss,
                 visited: visitedSet,
-                accent: surface ? '#ff571f' : palette.visited,
+                accent: borderAccent.css,
             }, frameSurface);
         }
 
@@ -986,7 +1118,7 @@ export function DotMatrixGlobe({
             // from the base cell, over the next patch.
             let cell = baseTier.cells[selectedIndex];
             let res = 3;
-            for (const r of gl ? ([6, 5, 4] as DetailRes[]) : []) {
+            for (const r of gl ? ([8, 7, 6, 5, 4] as DetailRes[]) : []) {
                 const key = detailInfo(r)?.selected;
                 if (!key) continue;
                 const kept = selectedCellRef.current;
@@ -1035,6 +1167,46 @@ export function DotMatrixGlobe({
                 ctx.closePath();
                 ctx.fill();
                 ctx.restore();
+            }
+        }
+
+        // The user's live location hex, fitted to whichever H3 level (res 3..8)
+        // its part of the map is currently showing: the exact 120 km -> 45 km -> 17 km -> 6 km -> 2 km -> 1 km hex lights up.
+        if (userLocation && userBaseHex) {
+            let uCell: HexCell | undefined;
+            const baseIdx = baseTier.cellIndexByH3.get(userBaseHex);
+            uCell = baseIdx !== undefined ? baseTier.cells[baseIdx] : hexCellOf(userBaseHex, projection);
+            let uRes: ShownRes = 3;
+            for (const r of gl ? ([8, 7, 6, 5, 4] as DetailRes[]) : []) {
+                const key = detailInfo(r)?.userHex ?? latLngToCell(userLocation.lat, userLocation.lon, r);
+                const kept = userCellRef.current;
+                const detailCell = kept && kept.key === key && kept.projection === projection.id ? kept.cell : hexCellOf(key, projection);
+                if (levels.shownAt(detailCell.lat, detailCell.lon) === r) {
+                    userCellRef.current = { key, projection: projection.id, cell: detailCell };
+                    uCell = detailCell;
+                    uRes = r;
+                    break;
+                }
+            }
+            if (uCell) {
+                const scale = hexSpacingRad(uRes) / hexSpacingRad(3);
+                const hex = placeSelectedHex(uCell, view, (mapW / 135) * curZoom * scale);
+                if (hex) {
+                    ctx.save();
+                    ctx.globalAlpha = hex.opacity;
+                    ctx.shadowColor = '#38bdf8';
+                    ctx.shadowBlur = Math.max(4, hex.radius * 1.4) * dpr;
+                    // Lit solid across 120 km..6 km; gently translucent at street scale (2 km..1 km) when huge so streets/labels remain readable inside the lit hex.
+                    ctx.fillStyle = hex.radius > 24 ? 'rgba(56, 189, 248, 0.52)' : 'rgba(56, 189, 248, 0.92)';
+                    ctx.strokeStyle = '#7dd3fc';
+                    ctx.lineWidth = Math.max(1.25, Math.min(2.5, hex.radius * 0.14));
+                    ctx.lineJoin = 'round';
+                    ctx.beginPath();
+                    traceHexIntoPath(hex.x, hex.y, hex.vertsX, hex.vertsY, 0.94);
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                }
             }
         }
 
@@ -1102,7 +1274,7 @@ export function DotMatrixGlobe({
             );
             spinTimerRef.current = window.setTimeout(requestDraw, Math.max(0, wait) + 16);
         }
-    }, [baseTier, projection, levels, detailInfo, visitedSet, visitedCityHexes, mode, stars, focusedDotKey, selectedKey, markerCell, requestDraw, surface]);
+    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, stars, focusedDotKey, selectedKey, markerCell, userLocation, userBaseHex, requestDraw, surface]);
 
     drawRef.current = draw;
 
@@ -1599,10 +1771,14 @@ export function DotMatrixGlobe({
             ? `${HEX_KM[hexSize]} km · zoom in`
             : `${HEX_KM[hexSize]} km · held`;
 
+    const legendAccent = surfaceAccentColor(surface?.look, resolvedTheme === 'dark', legendPalette.visited).css;
     const legendPill = (
         <div className="dot-matrix-legend dot-matrix-floating-pill" role="group" aria-label="Visited places">
-            <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: surface ? '#ff571f' : legendPalette.city }} />Cities{visitedCities?.length ? ` (${visitedCities.length})` : ''}</span>
-            <span><i aria-hidden="true" className="dot-matrix-legend-boundary" style={{ borderColor: surface ? '#ff571f' : legendPalette.visited }} />Countries</span>
+            <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: surface ? legendAccent : legendPalette.city }} />Cities{visitedCities?.length ? ` (${visitedCities.length})` : ''}</span>
+            <span><i aria-hidden="true" className="dot-matrix-legend-boundary" style={{ borderColor: surface ? legendAccent : legendPalette.visited }} />Countries</span>
+            {userLocation && (
+                <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: '#38bdf8' }} />You</span>
+            )}
             <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer" className="dot-matrix-legend-link pointer-events-auto underline-offset-2 hover:underline">GeoNames</a>
         </div>
     );
@@ -1661,16 +1837,51 @@ export function DotMatrixGlobe({
                             </DropdownMenuRadioGroup>
                         </DropdownMenuContent>
                     </DropdownMenu>
+                    {surface && (() => {
+                        const colorKey = surfaceColorLegend(surface.look);
+                        return colorKey ? (
+                            <div className="dot-matrix-surface-key dot-matrix-floating-pill" role="group" aria-label={`${MAP_SURFACES[surface.look]} colour scale`}>
+                                {colorKey.map((item) => (
+                                    <span key={item.label} className="dot-matrix-surface-key-item">
+                                        <i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: item.color }} />
+                                        {item.label}
+                                    </span>
+                                ))}
+                            </div>
+                        ) : null;
+                    })()}
                     {surface && (
                         <a
                             className="dot-matrix-surface-source pointer-events-auto"
-                            href={surface.look === 'satellite'
-                                ? 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/'
-                                : 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/'}
+                            href={surface.look === 'classic' || surface.look === 'street'
+                                ? 'https://www.openstreetmap.org/copyright'
+                                : surface.look === 'military' || surface.look === 'recon'
+                                    ? 'https://opentopomap.org/about'
+                                    : surface.look === 'night'
+                                        ? 'https://earthobservatory.nasa.gov/features/NightLights'
+                                        : surface.look === 'topographic' && shownRes >= 6
+                                            ? 'https://registry.opendata.aws/terrain-tiles/'
+                                            : shownRes >= 6
+                                                ? 'https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9'
+                                                : surface.look === 'satellite' || surface.look === 'tabletop'
+                                                    ? 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/'
+                                                    : 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/'}
                             target="_blank"
                             rel="noopener noreferrer"
                         >
-                            {surface.look === 'satellite' ? 'NASA Blue Marble' : 'NASA / GEBCO'}
+                            {surface.look === 'classic' || surface.look === 'street'
+                                ? 'OpenStreetMap'
+                                : surface.look === 'military'
+                                    ? 'OpenTopoMap / OSM'
+                                    : surface.look === 'night'
+                                        ? 'NASA Black Marble / OSM'
+                                        : surface.look === 'recon'
+                                            ? 'OpenTopoMap / FLIR Recon'
+                                            : surface.look === 'tabletop'
+                                                ? 'NASA / Biome Tiles'
+                                                : shownRes >= 6
+                                                    ? (surface.look === 'satellite' ? 'Esri World Imagery' : 'AWS Terrarium DEM')
+                                                    : (surface.look === 'satellite' ? 'NASA Blue Marble' : 'NASA / GEBCO')}
                         </a>
                     )}
                     {loadingSurface && <span role="status" className="dot-matrix-surface-note pointer-events-auto">Loading map colours…</span>}
@@ -1718,6 +1929,19 @@ export function DotMatrixGlobe({
                     </DropdownMenu>
                     {/* The map's own controls, kept together on the right. */}
                     <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+                    <button
+                        type="button"
+                        onClick={locateUser}
+                        disabled={locating}
+                        className={`dot-matrix-floating-pill flex h-9 w-9 items-center justify-center rounded-full bg-background/80 backdrop-blur-md border border-border/50 shadow-sm hover:bg-muted pointer-events-auto ${
+                            userLocation ? 'text-sky-500' : locationDenied ? 'text-destructive' : 'text-muted-foreground'
+                        }`}
+                        aria-label={userLocation ? 'Center on your current location hex' : locationDenied ? 'Location access unavailable. Try again' : 'Find your current location hex'}
+                        aria-pressed={userLocation !== null}
+                        title={userLocation ? 'Your live location hex (fits all zoom levels)' : locationDenied ? 'Location access was declined or unavailable' : 'Show your current location hex'}
+                    >
+                        <LocateFixed aria-hidden="true" className={`w-3.5 h-3.5 ${locating ? 'animate-pulse' : ''}`} />
+                    </button>
                     {/* Holds the globe still for two minutes: no idle spin, no easing
                         back level. Only over the globe, which is all that turns. */}
                     {mode === '3d' && (

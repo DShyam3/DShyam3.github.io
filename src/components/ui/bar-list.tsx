@@ -62,7 +62,7 @@ export function BarList({
 
         const rowBody = (
           <div className="flex w-full items-center justify-between gap-3">
-            <div className="relative min-w-0 flex-1 overflow-hidden rounded-sm bg-muted/35 px-2.5 py-1.5">
+            <div className="relative min-w-0 flex-1 overflow-hidden rounded-sm bg-muted/35 px-2 py-1">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-y-0 left-0 rounded-sm transition-[width] duration-300"
@@ -72,7 +72,7 @@ export function BarList({
                   borderRight: pct > 0 ? `2px solid ${fill}` : undefined,
                 }}
               />
-              <div className="relative flex items-center gap-2 min-w-0">
+              <div className="relative flex min-h-5 items-center gap-2 min-w-0">
                 {item.icon ? <span className="shrink-0">{item.icon}</span> : null}
                 <span className="truncate font-mono text-xs font-medium text-foreground">
                   {item.name}
@@ -193,7 +193,7 @@ export function CategoryBar({
               ? valueFormatter(seg.value, pct)
               : `${pct.toFixed(0)}%`;
             return (
-              <span key={`${seg.label}-${idx}`} className="inline-flex items-center gap-1.5">
+              <span key={`${seg.label}-${idx}`} className="inline-flex items-center gap-2">
                 <span
                   aria-hidden="true"
                   className="h-2 w-2 shrink-0 rounded-full"

@@ -17,10 +17,13 @@ describe('hex regions', () => {
         expect(regionOf(r5, latLngToCell(36.17, -115.14, 5))).toBe('Nevada');
     });
 
-    it('leads with the largest town in the hex, then its state', () => {
+    it('leads with the largest town in the hex, then its state, including at finer sub-6km cells', () => {
         const label = hexPlaceLabel(latLngToCell(12.97, 77.59, 5), 'India', r5);
         expect(label).toMatch(/, Karnataka$/);
         expect(label?.split(', ')[0]).not.toBe('Karnataka');
+        const r6 = level(6);
+        expect(hexPlaceLabel(latLngToCell(52.3676, 4.9041, 7), 'Netherlands', r6)).toMatch(/^Amsterdam(-Oost)?, North Holland$/);
+        expect(hexPlaceLabel(latLngToCell(52.3676, 4.9041, 8), 'Netherlands', r6)).toMatch(/^Amsterdam(-Oost)?, North Holland$/);
     });
 
     it('falls back to the nearest town, then the state and country', () => {

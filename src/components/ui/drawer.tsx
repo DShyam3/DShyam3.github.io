@@ -54,7 +54,7 @@ const DrawerContent = React.forwardRef<
       {!hideHandle && (
         <div
           aria-hidden="true"
-          className="mx-auto mt-2.5 mb-1 h-1.5 w-11 shrink-0 rounded-full bg-muted-foreground/35"
+          className="mx-auto mt-3 mb-1 h-1.5 w-11 shrink-0 rounded-full bg-muted-foreground/35"
         />
       )}
       {children}
@@ -64,7 +64,7 @@ const DrawerContent = React.forwardRef<
 DrawerContent.displayName = 'DrawerContent';
 
 const DrawerHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn('grid gap-1.5 p-4 text-center sm:text-left', className)} {...props} />
+  <div className={cn('grid gap-2 p-4 text-center sm:text-left', className)} {...props} />
 );
 DrawerHeader.displayName = 'DrawerHeader';
 

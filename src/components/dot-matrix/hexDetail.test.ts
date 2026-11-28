@@ -6,11 +6,14 @@ import { getMapProjection } from '@/lib/mapProjections';
 import {
     PATCH_RES,
     buildDetailLevel,
+    buildFineDetailLevel,
     buildPatch,
     codeOf,
     decodeDetailLevelBin,
     decodeDetailLookupBin,
+    decodeFineVectorsBin,
     detailHexAtPoint,
+    patchResFor,
     resolveDetailCityHex,
     type HexDetailLevel,
 } from './hexDetail';
@@ -100,6 +103,30 @@ describe('buildPatch', () => {
             expect(fromBin.data.borderCount).toBe(fromJson.data.borderCount);
             expect([...fromBin.data.borderCountries]).toEqual([...fromJson.data.borderCountries]);
         }
+    });
+
+    it('synthesizes level 7 (~2 km) and level 8 (~900 m) patches on demand from level 6 and 1:10m vectors', () => {
+        const buf6 = readFileSync(resolve(__dirname, '../../../public/data/hex-map-v2-r6.bin'));
+        const level6 = decodeDetailLevelBin(buf6.buffer.slice(buf6.byteOffset, buf6.byteOffset + buf6.byteLength));
+        const vBuf = readFileSync(resolve(__dirname, '../../../public/data/hex-vector-10m.bin'));
+        const vectors = decodeFineVectorsBin(vBuf.buffer.slice(vBuf.byteOffset, vBuf.byteOffset + vBuf.byteLength));
+
+        const level7 = buildFineDetailLevel(7, level6, vectors);
+        const level8 = buildFineDetailLevel(8, level6, vectors);
+
+        // Texel / De Koog (coastal island) and Amsterdam (mainland) at res 7 and res 8
+        const ams7 = latLngToCell(52.3676, 4.9041, 7);
+        const ams8 = latLngToCell(52.3676, 4.9041, 8);
+        expect(codeOf(level7, ams7)).toBe('NL');
+        expect(codeOf(level8, ams8)).toBe('NL');
+
+        const patch7 = buildPatch(level7, cellToParent(ams7, patchResFor(7)), equalEarth);
+        expect(patch7.h3).toContain(ams7);
+        expect(patch7.data.borderCount).toBeGreaterThan(0);
+
+        const patch8 = buildPatch(level8, cellToParent(ams8, patchResFor(8)), equalEarth);
+        expect(patch8.h3).toContain(ams8);
+        expect(patch8.data.count).toBeGreaterThan(50);
     });
 });
 

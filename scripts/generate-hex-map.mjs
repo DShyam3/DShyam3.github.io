@@ -338,6 +338,231 @@ function writeBinaryLevels() {
     console.log(`Built binary levels in ${((Date.now() - t0) / 1000).toFixed(2)}s`);
 }
 
+function rdpRing(pts, eps) {
+    if (pts.length <= 4) return pts;
+    const eps2 = eps * eps;
+    const keep = new Uint8Array(pts.length);
+    keep[0] = 1;
+    keep[pts.length - 1] = 1;
+    const stack = [[0, pts.length - 1]];
+    while (stack.length > 0) {
+        const [s, e] = stack.pop();
+        let maxD2 = 0;
+        let idx = -1;
+        const x1 = pts[s][0];
+        const y1 = pts[s][1];
+        const x2 = pts[e][0];
+        const y2 = pts[e][1];
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const len2 = dx * dx + dy * dy;
+        for (let i = s + 1; i < e; i++) {
+            const px = pts[i][0] - x1;
+            const py = pts[i][1] - y1;
+            let d2;
+            if (len2 === 0) {
+                d2 = px * px + py * py;
+            } else {
+                const t = Math.max(0, Math.min(1, (px * dx + py * dy) / len2));
+                const projX = t * dx - px;
+                const projY = t * dy - py;
+                d2 = projX * projX + projY * projY;
+            }
+            if (d2 > maxD2) {
+                maxD2 = d2;
+                idx = i;
+            }
+        }
+        if (maxD2 > eps2 && idx !== -1) {
+            keep[idx] = 1;
+            stack.push([s, idx], [idx, e]);
+        }
+    }
+    const simplified = pts.filter((_, i) => keep[i]);
+    if (simplified.length >= 4) return simplified;
+    return pts.slice(0, 4);
+}
+
+function clipRingBox(ring, minLon, minLat, maxLon, maxLat) {
+    let inCount = 0;
+    for (let i = 0; i < ring.length; i++) {
+        const x = ring[i][0];
+        const y = ring[i][1];
+        if (x >= minLon && x <= maxLon && y >= minLat && y <= maxLat) inCount++;
+    }
+    if (inCount === ring.length) return ring;
+    const clipEdge = (pts, inside, intersect) => {
+        const out = [];
+        const n = pts.length;
+        if (n === 0) return out;
+        for (let i = 0; i < n; i++) {
+            const a = pts[i];
+            const b = pts[(i + 1) % n];
+            const inA = inside(a);
+            const inB = inside(b);
+            if (inA && inB) out.push(b);
+            else if (inA && !inB) out.push(intersect(a, b));
+            else if (!inA && inB) {
+                out.push(intersect(a, b));
+                out.push(b);
+            }
+        }
+        return out;
+    };
+    let pts =
+        ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]
+            ? ring.slice(0, -1)
+            : ring;
+    pts = clipEdge(
+        pts,
+        (p) => p[0] >= minLon,
+        (a, b) => [minLon, a[1] + ((b[1] - a[1]) * (minLon - a[0])) / (b[0] - a[0])],
+    );
+    pts = clipEdge(
+        pts,
+        (p) => p[0] <= maxLon,
+        (a, b) => [maxLon, a[1] + ((b[1] - a[1]) * (maxLon - a[0])) / (b[0] - a[0])],
+    );
+    pts = clipEdge(
+        pts,
+        (p) => p[1] >= minLat,
+        (a, b) => [a[0] + ((b[0] - a[0]) * (minLat - a[1])) / (b[1] - a[1]), minLat],
+    );
+    pts = clipEdge(
+        pts,
+        (p) => p[1] <= maxLat,
+        (a, b) => [a[0] + ((b[0] - a[0]) * (maxLat - a[1])) / (b[1] - a[1]), maxLat],
+    );
+    if (pts.length < 3) return null;
+    pts.push(pts[0]);
+    return pts;
+}
+
+/**
+ * Pre-bakes public/data/hex-vector-10m.bin: 1:10m Natural Earth country polygons
+ * subdivided into 4x4 degree chunks and simplified to ~250m precision (0.0025 deg),
+ * quantized to Int16 so on-demand worker subdivision at res 7 (~2.4 km), res 8 (~900 m),
+ * and finer future tiers can test any coastal/border point in microseconds without
+ * storing tens of megabytes of pre-expanded hex binaries.
+ */
+async function writeFineVectors() {
+    const t0 = Date.now();
+    const admin0 = await naturalEarth('ne_10m_admin_0_countries');
+    const known = new Set(
+        JSON.parse(readFileSync(resolve(ROOT, 'public/countries.json'), 'utf8')).map((c) => c.cca2),
+    );
+    const quantLon = (lon) => Math.max(-32767, Math.min(32767, Math.round((lon / 180) * 32767)));
+    const quantLat = (lat) => Math.max(-32767, Math.min(32767, Math.round((lat / 90) * 32767)));
+
+    const polyCountries = [];
+    const polyBboxes = [];
+    const polyRingStarts = [];
+    const ringPointStarts = [];
+    const coords = [];
+
+    const addPolygonChunk = (code, rings) => {
+        const sOuter = rdpRing(rings[0], 0.0025);
+        if (sOuter.length < 4) return;
+        const cIdx = countryStyleIndex(code);
+        if (cIdx <= 0) return;
+        const validRings = [sOuter];
+        for (let h = 1; h < rings.length; h++) {
+            const sHole = rdpRing(rings[h], 0.0025);
+            if (sHole.length >= 4) validRings.push(sHole);
+        }
+        let minLon = 32767;
+        let minLat = 32767;
+        let maxLon = -32767;
+        let maxLat = -32767;
+        polyCountries.push(cIdx);
+        polyRingStarts.push(ringPointStarts.length);
+        for (const ring of validRings) {
+            ringPointStarts.push(coords.length / 2);
+            for (const [lon, lat] of ring) {
+                const qx = quantLon(lon);
+                const qy = quantLat(lat);
+                if (qx < minLon) minLon = qx;
+                if (qx > maxLon) maxLon = qx;
+                if (qy < minLat) minLat = qy;
+                if (qy > maxLat) maxLat = qy;
+                coords.push(qx, qy);
+            }
+        }
+        polyBboxes.push(minLon, minLat, maxLon, maxLat);
+    };
+
+    for (const feature of admin0.features) {
+        const p = feature.properties ?? {};
+        let iso = String(p.ISO_A2_EH ?? p.iso_a2_eh ?? p.ISO_A2 ?? p.iso_a2 ?? '').trim().toUpperCase();
+        if (!/^[A-Z]{2}$/.test(iso)) iso = String(p.ADM0_ISO ?? '').slice(0, 2).toUpperCase();
+        if (!/^[A-Z]{2}$/.test(iso) || !known.has(iso)) continue;
+        for (const rings of polygonsOf(feature.geometry)) {
+            const outer = rings[0];
+            if (!outer || outer.length < 4) continue;
+            const code = polygonIso(iso, outer);
+            if (!known.has(code)) continue;
+            let minLon = Infinity;
+            let maxLon = -Infinity;
+            let minLat = Infinity;
+            let maxLat = -Infinity;
+            for (const [x, y] of outer) {
+                if (x < minLon) minLon = x;
+                if (x > maxLon) maxLon = x;
+                if (y < minLat) minLat = y;
+                if (y > maxLat) maxLat = y;
+            }
+            if (maxLon - minLon > 4 || maxLat - minLat > 4) {
+                for (let x0 = Math.floor(minLon); x0 < maxLon; x0 += 4) {
+                    for (let y0 = Math.floor(minLat); y0 < maxLat; y0 += 4) {
+                        const cOuter = clipRingBox(outer, x0, y0, x0 + 4, y0 + 4);
+                        if (!cOuter) continue;
+                        const cHoles = rings
+                            .slice(1)
+                            .map((h) => clipRingBox(h, x0, y0, x0 + 4, y0 + 4))
+                            .filter(Boolean);
+                        addPolygonChunk(code, [cOuter, ...cHoles]);
+                    }
+                }
+            } else {
+                addPolygonChunk(code, rings);
+            }
+        }
+    }
+
+    const polyCount = polyCountries.length;
+    const ringCount = ringPointStarts.length;
+    const pointCount = coords.length / 2;
+    polyRingStarts.push(ringCount);
+    ringPointStarts.push(pointCount);
+
+    const offPolyCountry = 16;
+    const offPolyBbox = align4(offPolyCountry + polyCount * 2);
+    const offPolyRingStart = align4(offPolyBbox + polyCount * 8);
+    const offRingPointStart = offPolyRingStart + (polyCount + 1) * 4;
+    const offCoords = offRingPointStart + (ringCount + 1) * 4;
+    const totalBytes = offCoords + pointCount * 4;
+
+    const buf = new ArrayBuffer(totalBytes);
+    const header = new Uint32Array(buf, 0, 4);
+    header[0] = 0x56584548; // "HEXV"
+    header[1] = polyCount;
+    header[2] = ringCount;
+    header[3] = pointCount;
+
+    new Uint16Array(buf, offPolyCountry, polyCount).set(polyCountries);
+    new Int16Array(buf, offPolyBbox, polyCount * 4).set(polyBboxes);
+    new Uint32Array(buf, offPolyRingStart, polyCount + 1).set(polyRingStarts);
+    new Uint32Array(buf, offRingPointStart, ringCount + 1).set(ringPointStarts);
+    new Int16Array(buf, offCoords, pointCount * 2).set(coords);
+
+    const outPath = resolve(ROOT, 'public/data/hex-vector-10m.bin');
+    writeFileSync(outPath, Buffer.from(buf));
+    console.log(
+        `vector 10m: ${polyCount.toLocaleString()} polygon chunks, ${ringCount.toLocaleString()} rings, ` +
+            `${pointCount.toLocaleString()} vertices, ${Math.round(totalBytes / 1024)} KB in ${((Date.now() - t0) / 1000).toFixed(2)}s`,
+    );
+}
+
 /** Countries smaller than any cell, placed by hand so they still appear. */
 const MICROSTATES = [
     [41.9029, 12.4534, 'VA'], [43.7384, 7.4246, 'MC'], [43.9424, 12.4578, 'SM'],
@@ -742,10 +967,16 @@ async function main() {
     }
     await writeRegions(assignedByRes);
     writeBinaryLevels();
+    await writeFineVectors();
     console.log(`Done in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }
 
-if (process.argv.includes('--binary-only')) {
+if (process.argv.includes('--vector-only')) {
+    writeFineVectors().catch((error) => {
+        console.error(error);
+        process.exit(1);
+    });
+} else if (process.argv.includes('--binary-only')) {
     writeBinaryLevels();
 } else {
     main().catch((error) => {

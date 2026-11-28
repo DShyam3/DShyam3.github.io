@@ -1,3 +1,5 @@
+import { cellToParent, getResolution } from 'h3-js';
+import { patchResFor, type DetailRes } from './hexDetail';
 import {
     DEFAULT_MAP_PROJECTION,
     isMapProjectionId,
@@ -43,10 +45,10 @@ export const IDLE_SPIN_RAMP_MS = 4000;
 export const FOCUS_ZOOM = { country: { '3d': 2.5, '2d': 4 }, city: { '3d': 3.5, '2d': 6 } } as const;
 
 /**
- * As far in as the wheel or a pinch goes. Deep enough for level 6's cells,
- * ~6km apart, to be 25-35px across: neighbourhoods and small islands get their own.
+ * As far in as the wheel or a pinch goes. Deep enough for level 8's cells,
+ * ~900m apart, to be 35-55px across on both the 3D globe and the 2D flat map.
  */
-export const MAX_ZOOM = 64;
+export const MAX_ZOOM = 960;
 
 /**
  * How far the globe turns per pixel dragged, at 1x. Divided by the zoom, so
@@ -200,9 +202,37 @@ export function cellStyle(key: string, s: StyleInputs): number {
     return hovered ? CELL_STYLE.unvisitedHovered : CELL_STYLE.unvisited;
 }
 
+function markedCells(s: StyleInputs) {
+    const keys = new Set(s.cityHexes);
+    if (s.focusedDot) keys.add(s.focusedDot);
+    if (s.hoveredKey) keys.add(s.hoveredKey);
+    if (s.selected) keys.add(s.selected);
+    return keys;
+}
+
+/** Group the few marked cells once so untouched patches keep their zeroed GPU styles. */
+export function detailMarksByPatch(res: DetailRes, s: StyleInputs) {
+    const patches = new Map<string, Map<string, number>>();
+    for (const key of markedCells(s)) {
+        if (getResolution(key) !== res) continue;
+        const patch = cellToParent(key, patchResFor(res));
+        let marks = patches.get(patch);
+        if (!marks) {
+            marks = new Map();
+            patches.set(patch, marks);
+        }
+        marks.set(key, cellStyle(key, s));
+    }
+    return patches;
+}
+
 /** Writes each cell's `CELL_STYLE` into `out`, by `HexCell.index`. */
 export function fillCellStyles(out: Uint8Array, tier: HexTierData, s: StyleInputs) {
-    for (const cell of tier.cells) out[cell.index] = cellStyle(cell.h3Index, s);
+    out.fill(CELL_STYLE.unvisited);
+    for (const key of markedCells(s)) {
+        const index = tier.cellIndexByH3.get(key);
+        if (index !== undefined) out[index] = cellStyle(key, s);
+    }
 }
 
 /** Where the selected cell sits this frame, or null where it is hidden (the back of the globe). */
@@ -560,12 +590,14 @@ export const HEX_SIZE_CHOICES: readonly { value: HexSizeChoice; label: string; n
     { value: 4, label: `${HEX_KM[4]} km`, note: 'At any zoom; the whole world is about 82,000 hexes.' },
     { value: 5, label: `${HEX_KM[5]} km`, note: 'Towns a few miles apart get their own. Zooms in to where these show.' },
     { value: 6, label: `${HEX_KM[6]} km`, note: 'Neighbourhoods and small islands get their own. Zooms in to where these show.' },
+    { value: 7, label: `${HEX_KM[7]} km`, note: 'Harbours, peninsulas and boroughs get their own. Zooms in to where these show.' },
+    { value: 8, label: `${HEX_KM[8]} km`, note: 'Streets, parks and small coves (~900 m). Zooms in to where these show.' },
 ];
 
 export function readStoredHexSize(): HexSizeChoice {
     try {
         const stored = window.localStorage.getItem(HEX_SIZE_STORAGE_KEY);
-        if (stored === '3' || stored === '4' || stored === '5' || stored === '6') return Number(stored) as ShownRes;
+        if (stored === '3' || stored === '4' || stored === '5' || stored === '6' || stored === '7' || stored === '8') return Number(stored) as ShownRes;
     } catch {
         // Storage refused: the default.
     }
@@ -600,11 +632,12 @@ export interface FocusTargets {
 }
 
 /** Let go of a selection's resting place: the user has taken the map. */
-export function releaseTargets(drag: FocusTargets) {
+export function releaseTargets(drag: FocusTargets & { holding?: boolean }) {
     drag.targetRotation = null;
     drag.targetOffsetLat = null;
     drag.targetPanXNorm = null;
     drag.targetPanYNorm = null;
+    if ('holding' in drag) drag.holding = false;
 }
 
 /**
