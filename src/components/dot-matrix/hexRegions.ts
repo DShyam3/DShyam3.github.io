@@ -56,26 +56,27 @@ async function buildRegionLevelChunked(json: HexRegionJson): Promise<HexRegionLe
 const loaded = new Map<number, HexRegionLevel>();
 const pending = new Map<number, Promise<HexRegionLevel>>();
 
-/** Fetches a level's regions and towns once; later calls share the first. */
+/** Fetches a level's regions and towns once; levels finer than 6 reuse level 6's region/town lookup. */
 export function loadRegionLevel(res: number): Promise<HexRegionLevel> {
-    let promise = pending.get(res);
+    const targetRes = Math.min(6, res);
+    let promise = pending.get(targetRes);
     if (!promise) {
-        promise = fetch(`/data/hex-regions-v2-r${res}.json`)
+        promise = fetch(`/data/hex-regions-v2-r${targetRes}.json`)
             .then((response) => {
-                if (!response.ok) throw new Error(`Hex regions level ${res} unavailable`);
+                if (!response.ok) throw new Error(`Hex regions level ${targetRes} unavailable`);
                 return response.json() as Promise<HexRegionJson>;
             })
             .then(async (json) => {
-                if (json.res !== res || !Array.isArray(json.regions)) throw new Error(`Invalid hex regions level ${res}`);
+                if (json.res !== targetRes || !Array.isArray(json.regions)) throw new Error(`Invalid hex regions level ${targetRes}`);
                 const level = await buildRegionLevelChunked(json);
-                loaded.set(res, level);
+                loaded.set(targetRes, level);
                 return level;
             })
             .catch((error) => {
-                pending.delete(res);
+                pending.delete(targetRes);
                 throw error;
             });
-        pending.set(res, promise);
+        pending.set(targetRes, promise);
     }
     return promise;
 }
@@ -128,18 +129,20 @@ function nearTown(level: HexRegionLevel, cell: string): [string, number] | undef
  * one close by; else "Karnataka, India". A town is named with its own
  * state, which at a coarse level need not be the one most of the hex is in.
  */
-export function hexPlaceLabel(cell: string, countryName: string, level = loaded.get(getResolution(cell))): string | null {
+export function hexPlaceLabel(cell: string, countryName: string, level = loaded.get(Math.min(6, getResolution(cell)))): string | null {
     if (!level) return null;
+    const cellRes = getResolution(cell);
+    const lookupCell = cellRes > level.res ? cellToParent(cell, level.res) : cell;
     // A state named as its country (Luxembourg, Puerto Rico, Antarctica) adds nothing.
     const named = (state: string | undefined) => (state && state !== countryName ? state : undefined);
-    const own = level.towns.get(cell);
-    const town = own ?? nearTown(level, cell);
+    const own = level.towns.get(lookupCell);
+    const town = own ?? nearTown(level, lookupCell);
     if (town) {
         const [name, index] = town;
-        const state = named(index >= 0 ? level.names[index][0] : regionOf(level, cell));
+        const state = named(index >= 0 ? level.names[index][0] : regionOf(level, lookupCell));
         const place = state && state !== name ? `${name}, ${state}` : `${name}, ${countryName}`;
         return own ? place : `near ${place}`;
     }
-    const region = named(regionOf(level, cell));
+    const region = named(regionOf(level, lookupCell));
     return region ? `${region}, ${countryName}` : null;
 }

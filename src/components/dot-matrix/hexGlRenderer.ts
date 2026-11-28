@@ -1,7 +1,8 @@
-import type { GlobeView } from './globeProjection';
+import { projectToGlobe, type GlobeView } from './globeProjection';
 import { countryStyleIndex, type HexPatchData } from './hexMapData';
 import { CELL_STYLE } from './globeHelpers';
 import { surfaceRows } from './surfaceColors';
+import type { FineSurfaceImage } from './loadMapSurface';
 import type { ShownRes } from './hexLevels';
 
 /**
@@ -35,10 +36,17 @@ export interface HexGlPalette {
      * edge, so land is solid under the hexes and the sea shows only at sea.
      */
     land?: Float32Array;
-    /** The overview atlas and optional full-resolution hemispheres, in geographic coordinates. */
+    /** The overview atlas, optional full-resolution hemispheres, and live slippy-tile atlas. */
     surface?: {
         image: HTMLImageElement;
-        fineImages?: readonly [HTMLImageElement, HTMLImageElement];
+        fineImages?: readonly [FineSurfaceImage, FineSurfaceImage];
+        tileAtlas?: {
+            canvas: HTMLCanvasElement;
+            bounds: readonly [number, number, number, number];
+            version: number;
+            streetMode?: boolean;
+        };
+        styleMode?: number;
         raster: ImageData;
         colors: readonly string[];
         zoom: number;
@@ -77,7 +85,8 @@ export interface HexGlRenderer {
     removePatch(key: string): void;
     /** One style byte per cell of the patch, in its cell order. */
     setPatchStyles(key: string, styles: Uint8Array): void;
-    render(view: GlobeView, palette: HexGlPalette, borders: HexGlBorders, draws: readonly HexGlDraw[]): void;
+    /** Returns true while fine imagery needs another frame to finish uploading. */
+    render(view: GlobeView, palette: HexGlPalette, borders: HexGlBorders, draws: readonly HexGlDraw[]): boolean;
     dispose(): void;
 }
 
@@ -124,6 +133,11 @@ uniform sampler2D u_style;
 uniform sampler2D u_surface;
 uniform sampler2D u_surfaceWest;
 uniform sampler2D u_surfaceEast;
+uniform bool u_detailTiles;
+uniform sampler2D u_tileAtlas;
+uniform vec4 u_tileBounds;
+uniform float u_streetMode;
+uniform int u_styleMode;
 uniform vec2 u_surfaceRows;
 uniform float u_surfaceZoom;
 uniform float u_morph;
@@ -133,24 +147,118 @@ uniform float u_scales[${styleCount}];
 uniform float u_base;
 uniform vec4 u_land;
 out vec4 v_color;
+out vec2 v_tileUv;
+out vec2 v_bevelDir;
+out float v_hasTile;
 out float v_rim;
 flat out int v_mark;
+
+vec2 mercatorTileUv(vec3 u, vec4 bounds) {
+    const float PI = 3.14159265359;
+    const float MAX_LAT = 1.4844222297;
+    const float ATLAS_TILES = 6.0;
+    float lon = atan(u.x, u.z);
+    float lat = clamp(-asin(clamp(u.y, -1.0, 1.0)), -MAX_LAT, MAX_LAT);
+    float n = exp2(bounds.x);
+    float tx = (lon / (2.0 * PI) + 0.5) * n;
+    float s = sin(lat);
+    float ty = (0.5 - log((1.0 + s) / (1.0 - s)) / (4.0 * PI)) * n;
+    float dx = bounds.w >= n - 0.01 ? clamp(tx, 0.0, bounds.w) : mod(tx - bounds.y + n * 4.0, n);
+    if (bounds.w < n - 0.01 && dx > n * 0.5) dx -= n;
+    float dy = ty - bounds.z;
+    if (dx < 0.0 || dx > bounds.w || dy < 0.0 || dy > bounds.w) return vec2(-1.0);
+    return vec2(dx / ATLAS_TILES, dy / ATLAS_TILES);
+}
+
+vec3 terrariumToHypsometric(vec3 rgb) {
+    // AWS Terrarium DEM encoding: metres = (R * 256 + G + B / 256) - 32768 (with R,G,B in 0..255).
+    float m = max(0.0, (rgb.r * 65280.0 + rgb.g * 255.0 + rgb.b) - 32768.0);
+    // Exact 8-band hypsometric ramp from scripts/generate-map-surfaces.mjs, smoothly interpolated
+    // so zoomed-in 6km..1km hexes match the global topographic palette with zero white map background or text speckles.
+    const vec3 c0 = vec3(0.620, 0.682, 0.514); // < 100 m: Lowland (#9eae83)
+    const vec3 c1 = vec3(0.725, 0.776, 0.580); // 100-250 m: Rolling plain (#b9c694)
+    const vec3 c2 = vec3(0.839, 0.816, 0.608); // 250-500 m: Upland (#d6d09b)
+    const vec3 c3 = vec3(0.906, 0.792, 0.557); // 500-1000 m: Foothills (#e7ca8e)
+    const vec3 c4 = vec3(0.843, 0.678, 0.475); // 1000-1800 m: Montane (#d7ad79)
+    const vec3 c5 = vec3(0.710, 0.549, 0.416); // 1800-2800 m: High ridge (#b58c6a)
+    const vec3 c6 = vec3(0.843, 0.808, 0.753); // 2800-4000 m: Alpine rock (#d7cec0)
+    const vec3 c7 = vec3(0.953, 0.929, 0.878); // 4000 m+: Summit snow (#f3ede0)
+    if (m < 100.0) return mix(c0, c1, smoothstep(15.0, 100.0, m));
+    if (m < 250.0) return mix(c1, c2, (m - 100.0) / 150.0);
+    if (m < 500.0) return mix(c2, c3, (m - 250.0) / 250.0);
+    if (m < 1000.0) return mix(c3, c4, (m - 500.0) / 500.0);
+    if (m < 1800.0) return mix(c4, c5, (m - 1000.0) / 800.0);
+    if (m < 2800.0) return mix(c5, c6, (m - 1800.0) / 1000.0);
+    return mix(c6, c7, clamp((m - 2800.0) / 1400.0, 0.0, 1.0));
+}
+
+vec3 gradeVertexTerrain(vec3 raw, int mode, float latSin) {
+    float l = dot(raw, vec3(0.299, 0.587, 0.114));
+    if (mode == 4) {
+        // Night lights fallback base: deep nocturnal navy continent.
+        return vec3(0.035, 0.065, 0.13) + raw * 0.14;
+    }
+    if (mode == 5) {
+        // Tactical recon (acme-military.pages.dev): ultraviolet/indigo radar console with emerald canopy & ridge glow.
+        float canopy = clamp((raw.g - raw.r * 0.8) * 2.5, 0.0, 1.0);
+        vec3 uvBase = mix(vec3(0.11, 0.05, 0.24), vec3(0.32, 0.17, 0.58), smoothstep(0.15, 0.78, l));
+        return mix(uvBase, vec3(0.08, 0.55, 0.42), canopy * 0.55);
+    }
+    if (mode == 6) {
+        // Military staff (map.army): high-contrast alpine survey paper base.
+        return mix(vec3(0.76, 0.83, 0.75), vec3(0.95, 0.96, 0.93), smoothstep(0.2, 0.75, l));
+    }
+    if (mode == 7) {
+        // Vintage atlas: rich 19th-century antique ochre/amber parchment (distinct from Classic cream).
+        return mix(vec3(0.45, 0.31, 0.17), vec3(0.84, 0.71, 0.49), smoothstep(0.12, 0.85, l));
+    }
+    if (mode == 8) {
+        // Blueprint cyanotype: Prussian drafting blue with technical chalk elevation wash.
+        return mix(vec3(0.06, 0.21, 0.36), vec3(0.22, 0.54, 0.78), smoothstep(0.1, 0.88, l));
+    }
+    if (mode == 9) {
+        // Tabletop realms (Catan / Civ board-game biomes): quantize into saturated painted board-game tiles.
+        float absLat = abs(latSin);
+        float greenness = raw.g - max(raw.r, raw.b) * 0.82;
+        float dryness = (raw.r + raw.g) * 0.5 - raw.b;
+        if (absLat > 0.86 || (l > 0.76 && raw.b > 0.70)) {
+            return vec3(0.92, 0.96, 1.0); // Glacier / Snow tile
+        }
+        if (l < 0.24) {
+            return vec3(0.13, 0.44, 0.23); // Deep Pine Forest tile
+        }
+        if (greenness > 0.03) {
+            return l > 0.42 ? vec3(0.44, 0.74, 0.28) : vec3(0.20, 0.55, 0.25); // Lush Meadow vs Woodland tile
+        }
+        if (dryness > 0.13 && raw.r > 0.44) {
+            return l > 0.56 ? vec3(0.93, 0.76, 0.38) : vec3(0.80, 0.53, 0.28); // Golden Wheat/Dunes vs Clay Badlands
+        }
+        return l > 0.50 ? vec3(0.55, 0.58, 0.62) : vec3(0.38, 0.66, 0.32); // Quarry Stone vs Highland Pasture
+    }
+    return raw;
+}
 
 void main() {
     vec3 centre = globe(a_c3);
     v_rim = a_meta.y;
     v_mark = 0;
+    v_tileUv = vec2(0.0);
+    v_hasTile = 0.0;
     if ((centre.z < 0.0 && u_progress > 0.85) || u_progress < a_meta.z) {
         gl_Position = CULLED;
         v_color = vec4(0.0);
+        v_bevelDir = vec2(0.0);
         return;
     }
     int index = int(a_meta.x + 0.5);
     int style = int(texelFetch(u_style, ivec2(index % ${STYLE_TEX_WIDTH}, index / ${STYLE_TEX_WIDTH}), 0).r * 255.0 + 0.5);
     vec2 c = mix(flatMap(a_c2), centre.xy, u_progress);
     vec2 v = mix(flatMap(a_v2), globe(a_v3).xy, u_progress);
+    vec2 rawDelta = v - c;
+    float rawLen = length(rawDelta);
+    v_bevelDir = rawLen > 1e-4 ? (rawDelta / rawLen) * a_meta.y : vec2(0.0);
     float scale = u_base > 0.5 ? 1.04 : (u_surfaceZoom > 0.0 ? 1.0 : (u_scales[style] * u_morph));
-    vec2 p = c + (v - c) * (scale * a_meta.y);
+    vec2 p = c + rawDelta * (scale * a_meta.y);
     float opacity = (1.0 - u_progress) + max(0.1, 0.45 + 0.55 * centre.z) * u_progress;
     vec4 color = u_base > 0.5 ? u_land : u_colors[style];
     if (u_surfaceZoom > 0.0) {
@@ -168,6 +276,33 @@ void main() {
             uv.y = (u_surfaceRows.x + row + 0.5) / float(textureSize(u_surface, 0).y);
             terrain = textureLod(u_surface, uv, 0.0).rgb;
         }
+        // Stream tiles while the new patches build. Only the fine cells sample them.
+        if (u_tileBounds.w > 0.0 && (u_streetMode > 0.5 || u_detailTiles)) {
+            vec2 cTileUv = mercatorTileUv(a_c3, u_tileBounds);
+            float maxUv = u_tileBounds.w / 6.0;
+            if (cTileUv.x >= 0.0 && cTileUv.x <= maxUv && cTileUv.y >= 0.0 && cTileUv.y <= maxUv) {
+                if (u_streetMode > 0.5) {
+                    vec3 vUnit = normalize(mix(a_c3, a_v3, a_meta.y));
+                    v_tileUv = mercatorTileUv(vUnit, u_tileBounds);
+                    v_hasTile = style == ${CELL_STYLE.selected} ? 0.0 : (style == ${CELL_STYLE.unvisitedHovered} ? 2.0 : 1.0);
+                } else {
+                    vec4 tile = textureLod(u_tileAtlas, cTileUv, 0.0);
+                    vec3 tileRgb = u_styleMode == 1 ? terrariumToHypsometric(tile.rgb) : tile.rgb;
+                    // Smoothly feather the outer 5% of the tile window into the background hemisphere texture.
+                    vec2 edgeDist = min(cTileUv, maxUv - cTileUv);
+                    float feather = smoothstep(0.0, 0.05 * maxUv, min(edgeDist.x, edgeDist.y));
+                    terrain = mix(terrain, tileRgb, tile.a * feather);
+                    if (u_styleMode == 2 && style != ${CELL_STYLE.selected}) {
+                        // In Satellite mosaic at deep zoom (6 km -> 1 km), also pass per-vertex tile UV so large hexes
+                        // smoothly reveal crisp satellite imagery inside each hex cell as you zoom in.
+                        vec3 vUnit = normalize(mix(a_c3, a_v3, a_meta.y));
+                        v_tileUv = mercatorTileUv(vUnit, u_tileBounds);
+                        v_hasTile = style == ${CELL_STYLE.unvisitedHovered} ? 2.0 : 1.0;
+                    }
+                }
+            }
+        }
+        terrain = gradeVertexTerrain(terrain, u_styleMode, a_c3.y);
         if (style == ${CELL_STYLE.unvisitedHovered}) {
             terrain = mix(terrain, vec3(1.0), 0.32);
         }
@@ -188,11 +323,74 @@ const HEX_FRAGMENT = `#version 300 es
 precision highp float;
 precision highp int;
 in vec4 v_color;
+in vec2 v_tileUv;
+in vec2 v_bevelDir;
+in float v_hasTile;
 in float v_rim;
 flat in int v_mark;
+uniform sampler2D u_tileAtlas;
+uniform vec4 u_tileBounds;
+uniform int u_styleMode;
 uniform float u_surfaceZoom;
 uniform float u_dpr;
 out vec4 o_color;
+
+vec3 gradeFragmentTile(vec3 raw, int mode, float zoomLevel, vec2 fragCoord) {
+    float l = dot(raw, vec3(0.299, 0.587, 0.114));
+    if (mode == 4) {
+        // Night lights: z <= 8 is NASA VIIRS Black Marble radiance; z > 8 is inverted OSM street filaments!
+        if (zoomLevel <= 8.5) {
+            float glow = pow(clamp(l * 1.35, 0.0, 1.0), 1.25);
+            vec3 nightBase = vec3(0.035, 0.065, 0.13);
+            vec3 sodium = mix(vec3(1.0, 0.62, 0.18), vec3(1.0, 0.95, 0.75), smoothstep(0.45, 0.95, l));
+            return nightBase + sodium * glow * 1.45;
+        } else {
+            // At deep street zoom (z > 8), invert OSM road casements/labels into glowing golden city-light filaments.
+            float inv = clamp(1.0 - l, 0.0, 1.0);
+            float roadFilament = smoothstep(0.12, 0.58, inv);
+            vec3 nightBase = vec3(0.035, 0.065, 0.12) + vec3(0.05, 0.09, 0.16) * (1.0 - roadFilament);
+            vec3 gold = mix(vec3(1.0, 0.58, 0.16), vec3(1.0, 0.92, 0.68), smoothstep(0.35, 0.85, inv));
+            return mix(nightBase, gold, roadFilament * 0.92);
+        }
+    }
+    if (mode == 5) {
+        // Tactical recon (acme-military.pages.dev): invert OpenTopoMap contours/roads into neon ultraviolet & phosphor-emerald radar vectors.
+        float ink = smoothstep(0.08, 0.65, 1.0 - l);
+        float forest = clamp((raw.g - max(raw.r, raw.b) * 0.85) * 3.0, 0.0, 1.0);
+        float contourHue = clamp((raw.r - raw.b) * 2.5, 0.0, 1.0);
+        vec3 radarBg = mix(vec3(0.08, 0.04, 0.18), vec3(0.17, 0.09, 0.34), l);
+        radarBg = mix(radarBg, vec3(0.06, 0.28, 0.24), forest * 0.7);
+        vec3 vectorGlow = mix(vec3(0.58, 0.36, 0.98), vec3(0.15, 0.96, 0.68), contourHue * 0.6 + forest * 0.4);
+        vec3 consoleCol = mix(radarBg, vectorGlow, ink * 0.92);
+        float scanline = 1.0 - 0.10 * step(0.5, fract(fragCoord.y / 2.5));
+        return consoleCol * scanline;
+    }
+    if (mode == 6) {
+        // Military staff (map.army): crisp alpine topographic survey with heightened ink contours.
+        return clamp((raw - 0.5) * 1.28 + 0.52, 0.0, 1.0);
+    }
+    if (mode == 7) {
+        // Classic (light theme): 19th-century copperplate sepia engraving on warm antique ochre-parchment with paper grain.
+        float ink = smoothstep(0.06, 0.52, 1.0 - l);
+        vec3 vellum = mix(vec3(0.75, 0.62, 0.42), vec3(0.86, 0.75, 0.54), smoothstep(0.3, 0.95, l));
+        vec3 umberInk = vec3(0.20, 0.11, 0.05);
+        vec3 engraved = mix(vellum, umberInk, ink * 0.88);
+        float redInk = clamp(raw.r - raw.g * 0.6 - raw.b * 0.5, 0.0, 1.0);
+        engraved = mix(engraved, vec3(0.62, 0.20, 0.12), redInk * 0.75);
+        float grain = fract(sin(dot(floor(fragCoord), vec2(12.9898, 78.233))) * 43758.5453);
+        return clamp(engraved + (grain - 0.5) * 0.035, 0.0, 1.0);
+    }
+    if (mode == 8) {
+        // Classic (dark theme): Prussian cyanotype blueprint with chalk-white drafting ink.
+        float ink = smoothstep(0.05, 0.55, 1.0 - l);
+        vec3 prussian = vec3(0.05, 0.20, 0.35);
+        vec3 cyanWash = vec3(0.13, 0.40, 0.64);
+        vec3 chalk = vec3(0.92, 0.97, 1.0);
+        return mix(mix(prussian, cyanWash, l * 0.45), chalk, ink * 0.92);
+    }
+    return raw;
+}
+
 void main() {
     o_color = v_color;
     if (u_surfaceZoom <= 0.0) return;
@@ -200,16 +398,61 @@ void main() {
     // converts that fraction into CSS pixels, including at the globe's limb.
     float apothem = 1.0 / max(length(vec2(dFdx(v_rim), dFdy(v_rim))) * u_dpr, 0.0001);
     float edge = (1.0 - v_rim) * apothem;
-    float seam = (1.0 - smoothstep(0.0, 0.55, edge)) * smoothstep(1.0, 4.0, apothem);
-    o_color.rgb *= 1.0 - 0.24 * seam;
+    float maxUv = u_tileBounds.w / 6.0;
+    if (v_hasTile > 0.5 && v_tileUv.x >= 0.0 && v_tileUv.x <= maxUv && v_tileUv.y >= 0.0 && v_tileUv.y <= maxUv) {
+        vec4 tile = texture(u_tileAtlas, v_tileUv);
+        vec3 graded = gradeFragmentTile(tile.rgb, u_styleMode, u_tileBounds.x, gl_FragCoord.xy / max(u_dpr, 1.0));
+        if (v_hasTile > 1.5) graded = mix(graded, vec3(1.0), 0.25);
+        // In Satellite mosaic (mode == 2), smoothly transition from discrete per-hex mosaic colours
+        // into crisp per-fragment satellite imagery as hexes grow past ~6px on screen.
+        float detailMix = u_styleMode == 2 ? smoothstep(4.5, 11.0, apothem) : 1.0;
+        vec2 edgeDist = min(v_tileUv, maxUv - v_tileUv);
+        float feather = smoothstep(0.0, 0.04 * maxUv, min(edgeDist.x, edgeDist.y));
+        o_color.rgb = mix(o_color.rgb, graded * v_color.a, tile.a * detailMix * feather);
+    } else if (u_styleMode == 5) {
+        // Tactical recon scanline even when outside tile bounds
+        vec2 fc = gl_FragCoord.xy / max(u_dpr, 1.0);
+        float scanline = 1.0 - 0.10 * step(0.5, fract(fc.y / 2.5));
+        o_color.rgb *= scanline;
+    }
+    if (u_styleMode == 9) {
+        // Tabletop realms: 3D physical board-game tile bevel (top-left highlight, bottom-right shadow) + recessed groove.
+        float lightDir = dot(v_bevelDir, normalize(vec2(-0.7, -0.7)));
+        float bevelZone = (1.0 - smoothstep(0.5, 3.2, edge)) * smoothstep(1.8, 4.5, apothem);
+        o_color.rgb += lightDir * 0.22 * bevelZone * v_color.a;
+        float innerLip = smoothstep(1.0, 2.0, edge) * (1.0 - smoothstep(2.0, 3.6, edge)) * smoothstep(3.0, 7.0, apothem);
+        o_color.rgb += 0.08 * innerLip * v_color.a;
+    }
+    float seamStrength = u_styleMode == 8 ? -0.38 : (u_styleMode == 9 ? 0.52 : (u_styleMode == 2 ? 0.26 : (v_hasTile > 0.5 ? 0.18 : 0.24)));
+    float seam = (1.0 - smoothstep(0.0, u_styleMode == 9 ? 1.05 : 0.60, edge)) * smoothstep(1.0, 4.0, apothem);
+    if (seamStrength < 0.0) {
+        // Blueprint mode draws crisp chalk-white hex drafting seams instead of dark seams.
+        o_color.rgb = mix(o_color.rgb, vec3(0.88, 0.95, 1.0) * v_color.a, (-seamStrength) * seam);
+    } else {
+        o_color.rgb *= 1.0 - seamStrength * seam;
+    }
     if (v_mark != 0) {
-        vec3 orange = v_mark == 1 ? vec3(1.0, 0.341, 0.122) : vec3(1.0, 0.549, 0.376);
-        vec3 keyline = vec3(0.333, 0.145, 0.098);
-        vec3 ring = mix(keyline, orange, smoothstep(0.3, 0.8, edge));
+        vec3 accent = u_styleMode == 4
+            ? (v_mark == 1 ? vec3(0.22, 0.89, 0.97) : vec3(0.62, 0.96, 1.0))
+            : u_styleMode == 6
+                ? (v_mark == 1 ? vec3(0.18, 0.62, 0.92) : vec3(0.45, 0.78, 0.98))
+                : u_styleMode == 7
+                    ? (v_mark == 1 ? vec3(0.72, 0.16, 0.13) : vec3(0.86, 0.28, 0.22))
+                    : u_styleMode == 9
+                        ? (v_mark == 1 ? vec3(1.0, 0.77, 0.18) : vec3(1.0, 0.88, 0.48))
+                        : (v_mark == 1 ? vec3(1.0, 0.341, 0.122) : vec3(1.0, 0.549, 0.376));
+        vec3 keyline = u_styleMode == 6 ? vec3(0.06, 0.12, 0.18) : vec3(0.333, 0.145, 0.098);
+        if (u_styleMode == 5) {
+            // Tactical recon (acme-military.pages.dev): radial FLIR thermal heat bloom + core beacon.
+            float heat = exp(-v_rim * v_rim * 2.2);
+            vec3 thermal = mix(vec3(1.0, 0.28, 0.08), vec3(1.0, 0.92, 0.55), smoothstep(0.35, 0.95, heat));
+            o_color.rgb = mix(o_color.rgb, thermal * v_color.a, clamp(heat * 0.92, 0.0, 1.0));
+        }
+        vec3 ring = mix(keyline, accent, smoothstep(0.3, 0.8, edge));
         float inside = smoothstep(1.8, 2.3, edge);
         float detailed = step(3.0, u_surfaceZoom) * smoothstep(3.5, 4.5, apothem);
-        vec3 outlined = mix(ring * v_color.a, v_color.rgb, inside);
-        o_color.rgb = mix(orange * v_color.a, outlined, detailed);
+        vec3 outlined = mix(ring * v_color.a, o_color.rgb, inside);
+        o_color.rgb = mix(accent * v_color.a, outlined, detailed);
     }
 }
 `;
@@ -403,6 +646,7 @@ function borderGeometry(patch: HexPatchData): { data: Float32Array; indices: Uin
 /** A patch as the GPU holds it. */
 interface GpuPatch {
     resolution: ShownRes;
+    globeBounds?: HexPatchData['globeBounds'];
     hex: Mesh;
     border: Mesh;
     texture: WebGLTexture;
@@ -410,13 +654,12 @@ interface GpuPatch {
     pixels: Uint8Array;
 }
 
-/** Upload a browser-decoded, palette-coloured PNG directly to its WebGL texture. */
-function uploadSurface(gl: WebGL2RenderingContext, image: HTMLImageElement): WebGLTexture {
+/** Every surface samples the exact colour of the nearest geographic pixel. */
+function createSurfaceTexture(gl: WebGL2RenderingContext): WebGLTexture {
     const texture = gl.createTexture();
     if (!texture) throw new Error('Could not allocate the map surface');
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
@@ -445,7 +688,7 @@ export function createHexGlRenderer(
     if (!gl || gl.isContextLost()) return null;
 
     const hexProgram = link(gl, hexVertex(styleCount), HEX_FRAGMENT, HEX_LAYOUT, [
-        'u_style', 'u_colors', 'u_scales', 'u_base', 'u_land', 'u_surface', 'u_surfaceEast', 'u_surfaceWest', 'u_surfaceRows', 'u_surfaceZoom', 'u_morph', 'u_dpr',
+        'u_style', 'u_colors', 'u_scales', 'u_base', 'u_land', 'u_surface', 'u_surfaceEast', 'u_surfaceWest', 'u_tileAtlas', 'u_tileBounds', 'u_streetMode', 'u_styleMode', 'u_detailTiles', 'u_surfaceRows', 'u_surfaceZoom', 'u_morph', 'u_dpr',
     ]);
     const borderProgram = link(gl, BORDER_VERTEX, BORDER_FRAGMENT, BORDER_LAYOUT, [
         'u_halfWidths', 'u_neutral', 'u_accent', 'u_visitedCountries',
@@ -465,12 +708,82 @@ export function createHexGlRenderer(
         gl.activeTexture(unit);
         let cached = surfaces.get(image.src);
         if (cached?.image !== image) {
-            const texture = uploadSurface(gl, image);
+            const texture = createSurfaceTexture(gl);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
             if (cached) gl.deleteTexture(cached.texture);
             cached = { image, texture };
             surfaces.set(image.src, cached);
         }
         gl.bindTexture(gl.TEXTURE_2D, cached.texture);
+    };
+
+    const fineSurfaces = new Map<string, { texture: WebGLTexture; nextRow: number }>();
+    const bandRows = 128;
+    let bandCanvas: CanvasRenderingContext2D | null = null;
+    const readBand = (image: FineSurfaceImage, row: number, rows: number) => {
+        if ('pixels' in image) {
+            const stride = image.width * 4;
+            return image.pixels.subarray(row * stride, (row + rows) * stride);
+        }
+        if (!bandCanvas) {
+            const canvas = document.createElement('canvas');
+            canvas.width = image.width;
+            canvas.height = bandRows;
+            bandCanvas = canvas.getContext('2d', { willReadFrequently: true });
+            if (!bandCanvas) throw new Error('Could not read map surface');
+        }
+        bandCanvas.drawImage(image, 0, row, image.width, rows, 0, 0, image.width, rows);
+        return bandCanvas.getImageData(0, 0, image.width, rows).data;
+    };
+    // Leave the overview visible until both textures are complete.
+    const bindFineSurfaces = (images: readonly [FineSurfaceImage, FineSurfaceImage]) => {
+        let copiedBand = false;
+        let ready = true;
+        for (const [index, image] of images.entries()) {
+            gl.activeTexture(gl.TEXTURE3 + index);
+            let cached = fineSurfaces.get(image.src);
+            if (copiedBand && (!cached || cached.nextRow < image.height)) {
+                ready = false;
+                continue;
+            }
+            if (!cached) {
+                cached = { texture: createSurfaceTexture(gl), nextRow: 0 };
+                gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, image.width, image.height);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                fineSurfaces.set(image.src, cached);
+            }
+            gl.bindTexture(gl.TEXTURE_2D, cached.texture);
+            if (cached.nextRow === image.height) continue;
+            const rows = Math.min(bandRows, image.height - cached.nextRow);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, cached.nextRow, image.width, rows, gl.RGBA, gl.UNSIGNED_BYTE, readBand(image, cached.nextRow, rows));
+            cached.nextRow += rows;
+            copiedBand = true;
+            if (cached.nextRow < image.height) ready = false;
+        }
+        return ready;
+    };
+
+    let tileAtlasTex: WebGLTexture | null = null;
+    let tileAtlasVersion = -1;
+    const bindTileAtlas = (atlas: NonNullable<NonNullable<HexGlPalette['surface']>['tileAtlas']>) => {
+        gl.activeTexture(gl.TEXTURE5);
+        if (!tileAtlasTex) {
+            tileAtlasTex = gl.createTexture();
+            if (!tileAtlasTex) throw new Error('Could not allocate tile atlas texture');
+            gl.bindTexture(gl.TEXTURE_2D, tileAtlasTex);
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, atlas.canvas.width, atlas.canvas.height);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        } else {
+            gl.bindTexture(gl.TEXTURE_2D, tileAtlasTex);
+        }
+        if (tileAtlasVersion !== atlas.version) {
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.canvas);
+            tileAtlasVersion = atlas.version;
+        }
     };
 
     let lost = false;
@@ -523,6 +836,7 @@ export function createHexGlRenderer(
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
             patches.set(key, {
                 resolution,
+                globeBounds: data.globeBounds,
                 hex: mesh(gl, hexGeo.data, hexGeo.indices, HEX_LAYOUT),
                 border: mesh(gl, borderGeo.data, borderGeo.indices, BORDER_LAYOUT),
                 texture,
@@ -550,7 +864,7 @@ export function createHexGlRenderer(
         },
 
         render(view, palette, borders, draws) {
-            if (lost) return;
+            if (lost) return false;
             // Resizing reallocates the drawing buffer, so only on a change.
             const width = Math.max(1, Math.round(view.width * view.dpr));
             const height = Math.max(1, Math.round(view.height * view.dpr));
@@ -559,9 +873,18 @@ export function createHexGlRenderer(
             gl.viewport(0, 0, width, height);
             gl.clearColor(0, 0, 0, 0);
             gl.clear(gl.COLOR_BUFFER_BIT);
-            if (view.width <= 0 || view.height <= 0) return;
+            if (view.width <= 0 || view.height <= 0) return false;
             gl.enable(gl.BLEND);
-            const visible = draws.filter((d) => d.alpha > 0.004 && patches.has(d.key));
+            const visible = draws.filter(draw => {
+                const patch = patches.get(draw.key);
+                if (!patch || draw.alpha <= 0.004) return false;
+                if (view.progress !== 1 || !patch.globeBounds) return true;
+                const { center, radius } = patch.globeBounds;
+                const p = projectToGlobe(view, center);
+                // Include the slight expansion of the land pass and the widest border join.
+                const pad = radius * view.radius * 1.12 + 4;
+                return p.z >= -radius && p.x >= -pad && p.x <= view.width + pad && p.y >= -pad && p.y <= view.height + pad;
+            });
 
             if (borders.alpha > 0.015) {
                 gl.useProgram(borderProgram.program);
@@ -610,17 +933,32 @@ export function createHexGlRenderer(
             gl.uniform1fv(hexProgram.uniforms.get('u_scales') ?? null, palette.scales);
             const surface = palette.surface;
             gl.uniform1f(hexProgram.uniforms.get('u_surfaceZoom') ?? null, surface?.zoom ?? 0);
+            gl.uniform1i(hexProgram.uniforms.get('u_styleMode') ?? null, surface?.styleMode ?? 0);
             gl.uniform1f(hexProgram.uniforms.get('u_morph') ?? null, 1);
             gl.uniform1f(hexProgram.uniforms.get('u_dpr') ?? null, view.dpr);
             gl.uniform1i(hexProgram.uniforms.get('u_surface') ?? null, surface ? 1 : 0);
             const fineImages = surface?.fineImages;
-            gl.uniform1i(hexProgram.uniforms.get('u_surfaceWest') ?? null, fineImages ? 3 : 0);
-            gl.uniform1i(hexProgram.uniforms.get('u_surfaceEast') ?? null, fineImages ? 4 : 0);
-            if (surface) bindSurface(gl.TEXTURE1, surface.image);
-            if (fineImages) {
-                bindSurface(gl.TEXTURE3, fineImages[0]);
-                bindSurface(gl.TEXTURE4, fineImages[1]);
+            const fineReady = fineImages ? bindFineSurfaces(fineImages) : false;
+            gl.uniform1i(hexProgram.uniforms.get('u_surfaceWest') ?? null, fineReady ? 3 : 0);
+            gl.uniform1i(hexProgram.uniforms.get('u_surfaceEast') ?? null, fineReady ? 4 : 0);
+            const tileAtlas = surface?.tileAtlas;
+            if (tileAtlas && tileAtlas.bounds[3] > 0) {
+                bindTileAtlas(tileAtlas);
+                gl.uniform1i(hexProgram.uniforms.get('u_tileAtlas') ?? null, 5);
+                gl.uniform4f(
+                    hexProgram.uniforms.get('u_tileBounds') ?? null,
+                    tileAtlas.bounds[0],
+                    tileAtlas.bounds[1],
+                    tileAtlas.bounds[2],
+                    tileAtlas.bounds[3],
+                );
+                gl.uniform1f(hexProgram.uniforms.get('u_streetMode') ?? null, tileAtlas.streetMode ? 1 : 0);
+            } else {
+                gl.uniform1i(hexProgram.uniforms.get('u_tileAtlas') ?? null, 0);
+                gl.uniform4f(hexProgram.uniforms.get('u_tileBounds') ?? null, 0, 0, 0, 0);
+                gl.uniform1f(hexProgram.uniforms.get('u_streetMode') ?? null, 0);
             }
+            if (surface) bindSurface(gl.TEXTURE1, surface.image);
             gl.activeTexture(gl.TEXTURE0);
             gl.uniform1i(hexProgram.uniforms.get('u_style') ?? null, 0);
             gl.blendEquation(gl.FUNC_ADD);
@@ -659,8 +997,11 @@ export function createHexGlRenderer(
                 if (cAlpha <= 0.004) continue;
                 const patch = patches.get(draw.key)!;
                 if (surface) {
-                    // The finest patch uses overview colours while its native images load.
-                    const slice = patch.resolution === 6 ? (fineImages ? null : surfaceRows[5]) : surfaceRows[patch.resolution];
+                    gl.uniform1i(hexProgram.uniforms.get('u_detailTiles') ?? null, patch.resolution >= 6 ? 1 : 0);
+                    // Patches at level 6+ use native 5400x2700 hemisphere images when loaded, falling back to overview colours.
+                    const slice = patch.resolution >= 6
+                        ? (fineReady ? null : surfaceRows[5])
+                        : surfaceRows[patch.resolution as 3 | 4 | 5];
                     gl.uniform2f(hexProgram.uniforms.get('u_surfaceRows') ?? null, slice?.first ?? 0, slice?.rows ?? 0);
                 }
                 gl.uniform1f(hexProgram.uniforms.get('u_morph') ?? null, draw.morph ?? 1);
@@ -670,6 +1011,7 @@ export function createHexGlRenderer(
                 gl.drawElements(gl.TRIANGLES, patch.hex.count, gl.UNSIGNED_INT, 0);
             }
             gl.bindVertexArray(null);
+            return !!fineImages && !fineReady;
         },
 
         dispose() {
@@ -677,12 +1019,16 @@ export function createHexGlRenderer(
             if (!lost) {
                 for (const patch of patches.values()) release(patch);
                 for (const cached of surfaces.values()) gl.deleteTexture(cached.texture);
+                for (const cached of fineSurfaces.values()) gl.deleteTexture(cached.texture);
+                if (tileAtlasTex) gl.deleteTexture(tileAtlasTex);
                 gl.deleteTexture(countryLookup);
                 gl.deleteProgram(hexProgram.program);
                 gl.deleteProgram(borderProgram.program);
             }
             patches.clear();
             surfaces.clear();
+            fineSurfaces.clear();
+            bandCanvas = null;
             // Give the context back once the canvas has left the page, rather
             // than waiting on garbage collection: browsers cap live contexts.
             // A canvas still attached is being re-mounted (Fast Refresh, or a

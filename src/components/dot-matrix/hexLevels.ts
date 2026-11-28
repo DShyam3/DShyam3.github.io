@@ -22,19 +22,19 @@ import type { LevelPrepare, LevelReady, PatchBuilt, PatchFailed, PatchForget, Pa
  * is drawn as one piece, as it always was: two draw calls, not hundreds.
  */
 
-export type ShownRes = 3 | 4 | 5 | 6;
+export type ShownRes = 3 | 4 | 5 | 6 | 7 | 8;
 
 /** A hex size held whatever the zoom, or null to follow the zoom. */
 export type HexSizeLock = ShownRes | null;
 
 /** About how far apart each level's cell centres are, for the size control. */
-export const HEX_KM: Record<ShownRes, number> = { 3: 120, 4: 45, 5: 17, 6: 6 };
+export const HEX_KM: Record<ShownRes, number> = { 3: 120, 4: 45, 5: 17, 6: 6, 7: 2, 8: 1 };
 
 /**
- * Held at 45 km, 17 km or 6 km, the finer levels still wait until their cells
- * are this many pixels across: over the whole world level 4 is ~82,000 cells,
- * level 5 is ~570,000 and level 6 is ~3.9 million, so the coarser level stands
- * in when zoomed out.
+ * Held at a fine size, the finer levels still wait until their cells are this
+ * many pixels across: over the whole world level 4 is ~82,000 cells, level 5
+ * is ~570,000, level 6 is ~3.9 million, level 7 is ~27 million and level 8 is
+ * ~190 million, so the coarser level stands in when zoomed out.
  */
 export const LOCKED_LEVEL4_MIN_PX = 4.5;
 const LOCKED_LEVEL4_HIDE_PX = 3.8;
@@ -42,6 +42,10 @@ export const LOCKED_LEVEL5_MIN_PX = 5;
 const LOCKED_LEVEL5_HIDE_PX = 4;
 export const LOCKED_LEVEL6_MIN_PX = 4.5;
 const LOCKED_LEVEL6_HIDE_PX = 3.6;
+export const LOCKED_LEVEL7_MIN_PX = 4.5;
+const LOCKED_LEVEL7_HIDE_PX = 3.6;
+export const LOCKED_LEVEL8_MIN_PX = 4.5;
+const LOCKED_LEVEL8_HIDE_PX = 3.6;
 
 /** A finer level comes in once its cells are this many pixels across... */
 const SHOW_PX = 8;
@@ -52,7 +56,7 @@ const PREFETCH_PX = 4;
 /** Duration of the synchronized fluid resolution transition, in milliseconds. */
 const TRANSITION_MS = 220;
 /** At most this many built patches of a level are kept, GPU and all; the longest off screen go first. */
-const CAP: Record<DetailRes, number> = { 4: 480, 5: 120, 6: 140 };
+const CAP: Record<DetailRes, number> = { 4: 480, 5: 120, 6: 140, 7: 160, 8: 180 };
 
 interface PatchAnchor {
     key: string;
@@ -65,14 +69,15 @@ export interface LevelStyles {
     version: number;
     /** The base level's style bytes, by `HexCell.index`. */
     base: Uint8Array;
-    /** A detail cell's style byte. */
-    detail(res: DetailRes, h3: string): number;
+    /** Only cells with a non-default style, by H3 index. */
+    detail(res: DetailRes, patch: string): ReadonlyMap<string, number> | undefined;
 }
 
 /** A built patch. Its geometry lives on the GPU only; this keeps what restyling needs. */
 interface StoredPatch {
     res: DetailRes;
     h3: string[];
+    marked: boolean;
     lastSeen: number;
 }
 
@@ -101,6 +106,8 @@ export class HexLevels {
     private styled = new Map<string, number>();
     private anchors1 = new Map<string, PatchAnchor>();
     private anchors2 = new Map<string, PatchAnchor>();
+    private anchors3 = new Map<string, PatchAnchor>();
+    private anchors4 = new Map<string, PatchAnchor>();
     private visible: string[] = [];
     private visiblePatchRes = PATCH_RES;
     private visibleView = '';
@@ -131,6 +138,8 @@ export class HexLevels {
         this.styled.clear();
         this.anchors1.clear();
         this.anchors2.clear();
+        this.anchors3.clear();
+        this.anchors4.clear();
         this.displayed = 3;
         this.prevDisplayed = null;
         this.transition = 1;
@@ -161,6 +170,11 @@ export class HexLevels {
         return this.displayed;
     }
 
+    /** Resolution selected by the camera scale, including while its patches are building. */
+    get requestedRes(): ShownRes {
+        return this.current;
+    }
+
     level(res: DetailRes): HexDetailLookup | undefined {
         return this.detail[res];
     }
@@ -169,7 +183,8 @@ export class HexLevels {
     shownAt(lat: number, lon: number): ShownRes {
         if (this.displayed === 3 || this.states.size === 0) return 3;
         const pRes = patchResFor(this.displayed as DetailRes);
-        const key = latLngToCell((lat * 180) / Math.PI, (lon * 180) / Math.PI, pRes);
+        const cell = latLngToCell((lat * 180) / Math.PI, (lon * 180) / Math.PI, this.displayed);
+        const key = cellToParent(cell, pRes);
         return this.states.get(key)?.shown ?? this.displayed;
     }
 
@@ -221,6 +236,7 @@ export class HexLevels {
                 this.store.set(key, {
                     res: message.res,
                     h3: message.h3,
+                    marked: false,
                     lastSeen: performance.now(),
                 });
                 this.styled.delete(key);
@@ -249,7 +265,11 @@ export class HexLevels {
             const showFour = px(4) >= (this.current >= 4 ? LOCKED_LEVEL4_HIDE_PX : LOCKED_LEVEL4_MIN_PX);
             const showFive = px(5) >= (this.current >= 5 ? LOCKED_LEVEL5_HIDE_PX : LOCKED_LEVEL5_MIN_PX);
             const showSix = px(6) >= (this.current >= 6 ? LOCKED_LEVEL6_HIDE_PX : LOCKED_LEVEL6_MIN_PX);
-            if (this.lock === 6) res = showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
+            const showSeven = px(7) >= (this.current >= 7 ? LOCKED_LEVEL7_HIDE_PX : LOCKED_LEVEL7_MIN_PX);
+            const showEight = px(8) >= (this.current >= 8 ? LOCKED_LEVEL8_HIDE_PX : LOCKED_LEVEL8_MIN_PX);
+            if (this.lock === 8) res = showEight ? 8 : showSeven ? 7 : showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
+            else if (this.lock === 7) res = showSeven ? 7 : showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
+            else if (this.lock === 6) res = showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
             else if (this.lock === 5) res = showFive ? 5 : showFour ? 4 : 3;
             else if (this.lock === 4) res = showFour ? 4 : 3;
             else res = 3;
@@ -257,12 +277,16 @@ export class HexLevels {
             if (px(4) >= (this.current >= 4 ? HIDE_PX : SHOW_PX)) res = 4;
             if (px(5) >= (this.current >= 5 ? HIDE_PX : SHOW_PX)) res = 5;
             if (px(6) >= (this.current >= 6 ? HIDE_PX : SHOW_PX)) res = 6;
+            if (px(7) >= (this.current >= 7 ? HIDE_PX : SHOW_PX)) res = 7;
+            if (px(8) >= (this.current >= 8 ? HIDE_PX : SHOW_PX)) res = 8;
         }
-        // Never fetched past a held size: holding 45 km never loads level 5 or 6.
-        const ceiling = this.lock ?? 6;
+        // Never fetched past a held size: holding 45 km never loads level 5+.
+        const ceiling = this.lock ?? 8;
         if (ceiling >= 4 && (res >= 4 || px(4) >= PREFETCH_PX)) this.ensureLevel(4);
         if (ceiling >= 5 && (res >= 5 || px(5) >= PREFETCH_PX)) this.ensureLevel(5);
         if (ceiling >= 6 && (res >= 6 || px(6) >= PREFETCH_PX)) this.ensureLevel(6);
+        if (ceiling >= 7 && (res >= 7 || px(7) >= PREFETCH_PX)) this.ensureLevel(7);
+        if (ceiling >= 8 && (res >= 8 || px(8) >= PREFETCH_PX)) this.ensureLevel(8);
         // Without a worker, or with a level that would not load, stay coarser.
         while (res > 3 && (this.failed.has(res as DetailRes) || this.ensureWorker() === null)) res = (res - 1) as ShownRes;
         this.current = res;
@@ -270,6 +294,16 @@ export class HexLevels {
     }
 
     private hasLand(key: string, patchRes: number): boolean {
+        if (patchRes === 4) {
+            return this.patchKeys[8]
+                ? this.patchKeys[8].has(key)
+                : this.hasLand(cellToParent(key, 3), 3);
+        }
+        if (patchRes === 3) {
+            return this.patchKeys[7]
+                ? this.patchKeys[7].has(key)
+                : this.hasLand(cellToParent(key, 2), 2);
+        }
         if (patchRes === 2) {
             return this.patchKeys[6] ? this.patchKeys[6].has(key) : this.baseCells.has(cellToParent(key, PATCH_RES));
         }
@@ -277,7 +311,13 @@ export class HexLevels {
     }
 
     private getAnchor(key: string, patchRes: number): PatchAnchor {
-        const cache = patchRes === 2 ? this.anchors2 : this.anchors1;
+        const cache = patchRes === 4
+            ? this.anchors4
+            : patchRes === 3
+                ? this.anchors3
+                : patchRes === 2
+                    ? this.anchors2
+                    : this.anchors1;
         let anchor = cache.get(key);
         if (!anchor) {
             const [lat, lon] = cellToLatLng(key);
@@ -302,58 +342,68 @@ export class HexLevels {
         const cx = view.width / 2;
         const cy = view.height / 2;
         const isGlobe = view.progress >= 0.5;
-        const pad1X = isGlobe ? Math.max(140, view.radius * 0.42) : Math.max(140, view.flatW * 0.1);
-        const pad1Y = isGlobe ? Math.max(140, view.radius * 0.42) : Math.max(140, view.flatH * 0.14);
-
-        const visible1: [string, number][] = [];
-        for (const key of res1Set) {
-            const a = this.getAnchor(key, 1);
-            let x: number;
-            let y: number;
-            if (isGlobe) {
-                const g = projectToGlobe(view, a.unit);
-                if (g.z < -0.38) continue;
-                x = g.x;
-                y = g.y;
-            } else {
-                x = view.flatX + a.flat.nx * view.flatW;
-                y = view.flatY + a.flat.ny * view.flatH;
-            }
-            if (x < -pad1X || x > view.width + pad1X || y < -pad1Y || y > view.height + pad1Y) continue;
-            visible1.push([key, (x - cx) ** 2 + (y - cy) ** 2]);
-        }
-        visible1.sort((a, b) => a[1] - b[1]);
-        if (patchRes === 1) return visible1.map(([k]) => k);
-
-        const pad2X = isGlobe ? Math.max(90, view.radius * 0.18) : Math.max(90, view.flatW * 0.045);
-        const pad2Y = isGlobe ? Math.max(90, view.radius * 0.18) : Math.max(90, view.flatH * 0.065);
-        const visible2: [string, number][] = [];
-        for (const [parentKey] of visible1) {
-            for (const childKey of cellToChildren(parentKey, 2)) {
-                if (!this.hasLand(childKey, 2)) continue;
-                const a = this.getAnchor(childKey, 2);
+        const filterLevel = (candidates: string[], pRes: number, padScaleGlobe: number, padScaleFlatX: number, padScaleFlatY: number, zMin: number): [string, number][] => {
+            const padX = isGlobe ? Math.max(80, view.radius * padScaleGlobe) : Math.max(80, view.flatW * padScaleFlatX);
+            const padY = isGlobe ? Math.max(80, view.radius * padScaleGlobe) : Math.max(80, view.flatH * padScaleFlatY);
+            const out: [string, number][] = [];
+            for (const key of candidates) {
+                if (!this.hasLand(key, pRes)) continue;
+                const a = this.getAnchor(key, pRes);
                 let x: number;
                 let y: number;
                 if (isGlobe) {
                     const g = projectToGlobe(view, a.unit);
-                    if (g.z < -0.22) continue;
+                    if (g.z < zMin) continue;
                     x = g.x;
                     y = g.y;
                 } else {
                     x = view.flatX + a.flat.nx * view.flatW;
                     y = view.flatY + a.flat.ny * view.flatH;
                 }
-                if (x < -pad2X || x > view.width + pad2X || y < -pad2Y || y > view.height + pad2Y) continue;
-                visible2.push([childKey, (x - cx) ** 2 + (y - cy) ** 2]);
+                if (x < -padX || x > view.width + padX || y < -padY || y > view.height + padY) continue;
+                out.push([key, (x - cx) ** 2 + (y - cy) ** 2]);
             }
-        }
-        visible2.sort((a, b) => a[1] - b[1]);
-        return visible2.map(([k]) => k);
+            out.sort((a, b) => a[1] - b[1]);
+            return out;
+        };
+
+        const visible1 = filterLevel([...res1Set], 1, 0.42, 0.1, 0.14, -0.38);
+        if (patchRes === 1) return visible1.map(([k]) => k);
+
+        const visible2 = filterLevel(
+            visible1.flatMap(([k]) => cellToChildren(k, 2)),
+            2,
+            0.18,
+            0.045,
+            0.065,
+            -0.22,
+        );
+        if (patchRes === 2) return visible2.map(([k]) => k);
+
+        const visible3 = filterLevel(
+            visible2.flatMap(([k]) => cellToChildren(k, 3)),
+            3,
+            0.075,
+            0.02,
+            0.03,
+            -0.12,
+        );
+        if (patchRes === 3) return visible3.map(([k]) => k);
+
+        const visible4 = filterLevel(
+            visible3.flatMap(([k]) => cellToChildren(k, 4)),
+            4,
+            0.032,
+            0.01,
+            0.015,
+            -0.06,
+        );
+        return visible4.map(([k]) => k);
     }
 
     private evict(now: number) {
         const active = new Set([...this.visible, ...this.states.keys()]);
-        for (const res of [4, 5, 6] as DetailRes[]) {
+        for (const res of [4, 5, 6, 7, 8] as DetailRes[]) {
             const mine = [...this.store.entries()].filter(([, p]) => p.res === res);
             let excess = mine.length - CAP[res];
             if (excess <= 0) continue;
@@ -452,8 +502,8 @@ export class HexLevels {
         }
 
         const activeDetailRes = (want > 3 ? want : (this.prevDisplayed && this.prevDisplayed > 3 ? this.prevDisplayed : this.displayed)) as DetailRes;
-        const targetPatchRes = activeDetailRes >= 6 ? 2 : 1;
-        const viewKey = `${targetPatchRes}|${!!this.patchKeys[4]}${!!this.patchKeys[5]}${!!this.patchKeys[6]}|${view.width}|${view.height}|${view.radius.toFixed(1)}|${view.cosRot.toFixed(4)}|${view.sinRot.toFixed(4)}|${view.sinLat.toFixed(4)}|${view.flatX.toFixed(0)}|${view.flatY.toFixed(0)}|${view.flatW.toFixed(0)}|${view.progress}`;
+        const targetPatchRes = patchResFor(activeDetailRes);
+        const viewKey = `${targetPatchRes}|${!!this.patchKeys[4]}${!!this.patchKeys[5]}${!!this.patchKeys[6]}${!!this.patchKeys[7]}${!!this.patchKeys[8]}|${view.width}|${view.height}|${view.radius.toFixed(1)}|${view.cosRot.toFixed(4)}|${view.sinRot.toFixed(4)}|${view.sinLat.toFixed(4)}|${view.flatX.toFixed(0)}|${view.flatY.toFixed(0)}|${view.flatW.toFixed(0)}|${view.progress}`;
         if (viewKey !== this.visibleView) {
             const onScreen = this.patchesOnScreen(view, pxPerRad, targetPatchRes);
             if (onScreen) {
@@ -465,9 +515,12 @@ export class HexLevels {
 
         const missing: string[] = [];
         if (want > 3) {
-            const wantKeys = targetPatchRes === 2 && want < 6
-                ? [...new Set(this.visible.map((k) => cellToParent(k, 1)))]
-                : this.visible;
+            const wantPatchRes = patchResFor(want as DetailRes);
+            const wantKeys = targetPatchRes > wantPatchRes
+                ? [...new Set(this.visible.map((k) => cellToParent(k, wantPatchRes)))]
+                : targetPatchRes < wantPatchRes
+                    ? this.visible.flatMap((k) => cellToChildren(k, wantPatchRes))
+                    : this.visible;
             for (const key of wantKeys) {
                 const gpuKey = `${want}:${key}`;
                 const stored = this.store.get(gpuKey);
@@ -611,7 +664,7 @@ export class HexLevels {
     /** Rewrites a patch's style bytes if any style input changed since it last was. */
     private restyle(gpuKey: string, styles: LevelStyles) {
         if (this.styled.get(gpuKey) === styles.version) return;
-        let bytes: Uint8Array;
+        let bytes: Uint8Array | undefined;
         if (gpuKey === 'base') {
             bytes = styles.base;
         } else if (gpuKey.startsWith('3:')) {
@@ -620,10 +673,17 @@ export class HexLevels {
         } else {
             const stored = this.store.get(gpuKey);
             if (!stored) return;
-            bytes = new Uint8Array(stored.h3.length);
-            for (let i = 0; i < bytes.length; i++) bytes[i] = styles.detail(stored.res, stored.h3[i]);
+            const marks = styles.detail(stored.res, gpuKey.slice(2));
+            if (marks || stored.marked) {
+                bytes = new Uint8Array(stored.h3.length);
+                for (const [cell, style] of marks ?? []) {
+                    const index = stored.h3.indexOf(cell);
+                    if (index !== -1) bytes[index] = style;
+                }
+            }
+            stored.marked = !!marks;
         }
-        this.gl!.setPatchStyles(gpuKey, bytes);
+        if (bytes) this.gl!.setPatchStyles(gpuKey, bytes);
         this.styled.set(gpuKey, styles.version);
     }
 }

@@ -383,9 +383,14 @@
     clip-path: polygon(50% 0, 94% 25%, 94% 75%, 50% 100%, 6% 75%, 6% 25%);
 }
 
-.dot-matrix-surface-chip--classic { background: linear-gradient(60deg, hsl(var(--brass)) 48%, hsl(var(--muted-foreground)) 48%); }
+.dot-matrix-surface-chip--classic { background: linear-gradient(145deg, #d8be8a 50%, #1f5c8f 50%); }
 .dot-matrix-surface-chip--topographic { background: linear-gradient(145deg, #9eae83 35%, #e7ca8e 35% 64%, #b58c6a 64%); }
 .dot-matrix-surface-chip--satellite { background: linear-gradient(145deg, #38431c 35%, #786746 35% 64%, #b0b2b0 64%); }
+.dot-matrix-surface-chip--street { background: linear-gradient(145deg, #a7d49b 34%, #f4efe6 34% 66%, #e8b878 66%); }
+.dot-matrix-surface-chip--night { background: linear-gradient(145deg, #060d1c 38%, #16294a 38% 68%, #ffb238 68%); }
+.dot-matrix-surface-chip--recon { background: linear-gradient(145deg, #1b0f36 36%, #2f6c5a 36% 68%, #ff541c 68%); }
+.dot-matrix-surface-chip--military { background: linear-gradient(145deg, #d7e3d4 35%, #f4f6f0 35% 66%, #2b8cd6 66%); }
+.dot-matrix-surface-chip--tabletop { background: linear-gradient(145deg, #3b8a44 34%, #e5c165 34% 67%, #8f9499 67%); }
 
 .dot-matrix-surface-note {
     border: 1px solid hsl(var(--border));
@@ -405,6 +410,32 @@
     font-size: 0.75rem;
     text-decoration: underline;
     text-underline-offset: 0.15em;
+}
+
+.dot-matrix-surface-key {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid hsl(var(--border) / 0.5);
+    background: hsl(var(--background) / 0.84);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 1px 2px hsl(var(--foreground) / 0.08);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+}
+
+.dot-matrix-surface-key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
 }
 
 .dot-matrix-surface-control:focus-visible,

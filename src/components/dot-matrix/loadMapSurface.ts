@@ -31,6 +31,30 @@ export async function loadMapSurface(look: GeographicLook) {
     return { look, colors, raster, image };
 }
 
-export async function loadFineMapSurface(look: GeographicLook) {
+export interface FineSurfacePixels {
+    src: string;
+    width: number;
+    height: number;
+    pixels: Uint8ClampedArray;
+}
+export type FineSurfaceImage = FineSurfacePixels | HTMLImageElement;
+
+export async function loadFineMapSurface(look: GeographicLook): Promise<readonly [FineSurfaceImage, FineSurfaceImage]> {
+    if (typeof OffscreenCanvas !== 'undefined' && typeof Worker !== 'undefined' && typeof createImageBitmap === 'function') {
+        let worker: Worker | undefined;
+        try {
+            worker = new Worker(new URL('./fineSurfaceWorker.ts', import.meta.url), { type: 'module' });
+            return await new Promise<[FineSurfacePixels, FineSurfacePixels]>((resolve, reject) => {
+                worker.onmessage = ({ data }) => data ? resolve(data) : reject(new Error('Could not decode map imagery'));
+                worker.onerror = reject;
+                worker.onmessageerror = reject;
+                worker.postMessage(look);
+            });
+        } catch {
+            // Some browsers expose OffscreenCanvas but cannot decode these images in a worker.
+        } finally {
+            worker?.terminate();
+        }
+    }
     return Promise.all([decodeSurfaceImage(look, '-west'), decodeSurfaceImage(look, '-east')] as const);
 }

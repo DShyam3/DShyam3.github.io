@@ -3477,16 +3477,133 @@ Decisions:
 
 Closure: in the tree on `main`, verified in local Chrome with 86 tests passing and 0 lint/typecheck errors. Production deployment and real-device checks remain open.
 
+### Section 26.52 — Idle-Spin Zoom-Out Behavior on `/travel` — 2026-11-28
+
+Why: To return the 3D globe smoothly to the whole-world view and equator when idle, providing a polished reset after inspecting a location.
+
+Decisions:
+
+1. **Idle-spin exponential zoom-out**. When the 3D globe resumes its idle spin after 12 seconds of inactivity and gently springs its latitude tilt (`offsetLat`) back to the equator (`0`), it now also smoothly zooms out exponentially (`Math.exp(Math.log(Math.max(0.98, drag.targetZoom)) * (1 - zoomEase))`) back to `1.0x` whole-world view on the same ramp (`IDLE_SPIN_RAMP_MS`). `releaseTargets` clears `holding` on user drag/wheel/pinch so idle spin and zoom-out resume naturally after inspecting a location.
+
+Closure: in the working tree on `main` (uncommitted), verified with Vitest (`90` tests), 0 lint/typecheck errors, clean build, and graphical audits.
+
+### Section 26.52 — Live Location Hex Refinements and Topographic Elevation Labels — 2026-11-28
+
+Why: To keep the user's current zoom level intact when locating themselves on the map, highlight only the pure H3 hexagon without a redundant center dot, and disambiguate topographic altitude labels from H3 hex sizes.
+
+Decisions:
+
+1. **Zoom-preserving live-location hex highlight**. Removed the circular location dot and forced zoom jump so clicking the `LocateFixed` button keeps the current zoom level and pans/rotates to the user's position, illuminating only the exact H3 hexagon with a sky-blue fill and stroke (softening slightly at street zoom to keep labels readable).
+2. **Topographic elevation legend labels**. Updated `Topographic` elevation legend pill labels from `0 m · 250 m · 1 km · 2 km · 4 km+` to `Lowland · Hills · 1,000 m · 2,500 m · Peaks` so altitude metres never look like `1 km` / `2 km` H3 hex size labels.
+
+Closure: in the working tree on `main` (uncommitted), verified with Vitest (`90` tests), 0 lint/typecheck errors, clean build, and graphical audits.
+
+### Section 26.52 — Live Location Hex Highlighting on `/travel` — 2026-11-28
+
+Why: To allow visitors and owners to instantly locate themselves on the global H3 hex map using browser geolocation.
+
+Decisions:
+
+1. **`LocateFixed` live-location button and H3 resolution matching**. Added a live-location button in the bottom-right map toolbar (`DotMatrixGlobe.tsx`) that requests browser geolocation (`navigator.geolocation.getCurrentPosition`), flies the 3D globe or 2D flat map to the user's coordinates, and highlights the user's exact H3 hexagon at whichever resolution tier is currently rendered (`120 km` `res 3` through `1 km` `res 8`) across all 8 map appearances with a glowing sky-blue hex outline, center beacon dot, `"You"` legend swatch, and `"You are here"` hover readout.
+
+Closure: in the working tree on `main` (uncommitted), verified with Vitest (`90` tests), 0 lint/typecheck errors, clean build, and impeccable UI audits.
+
+### Section 26.52 — Theme-Adaptive Classic Appearance and Screen-Grid Removal — 2026-11-28
+
+Why: To consolidate redundant vintage/blueprint appearances into a single theme-adaptive `Classic` mode, and to remove distracting square screen-space grid overlays across the 3D hex globe.
+
+Decisions:
+
+1. **Theme-adaptive `Classic` appearance**. Consolidated `Classic`, `Vintage atlas`, and `Blueprint` into a single `Classic` mode that adapts to the active site theme: rendering 19th-century antique ochre/amber parchment engraving with antique teal-parchment ocean (`#6b8e88`) in light mode, and a Prussian-blue cyanotype blueprint with chalk-white drafting ink in dark mode. Reduced appearance options to 8 distinct styles and migrated stored legacy preferences.
+2. **Removal of square screen-space grid overlays**. Removed all square grid overlays (`gratLine`, `draftGrid`, `mgrsLine`, `crossGrid`) from `HEX_FRAGMENT` in `hexGlRenderer.ts` so no flat 2D square lines draw across the 3D hex globe.
+
+Closure: in the working tree on `main` (uncommitted), verified with Vitest (`90` tests), 0 lint/typecheck errors, clean build, and impeccable UI audits.
+
+### Section 26.52 — Rendering, Viewport Coverage, and Appearance Grading Fixes on `/travel` — 2026-11-28
+
+Why: To resolve edge tile cutoffs at mid/high latitudes, ensure deep-zoom satellite clarity, and provide distinct, high-contrast appearance grading for `Tactical recon` and `Vintage atlas`.
+
+Decisions:
+
+1. **Expanded 6x6 tile atlas and latitude correction (`SlippyTileAtlas`)**. Expanded the slippy-tile window from `4x4` (`1024x1024`) to `6x6` (`1536x1536`), divided the viewport's spherical angular span by `Math.max(0.22, Math.cos(center.lat))` to account for Web Mercator longitude foreshortening at mid/high latitudes (e.g., 51°N in the UK/Europe), and centered `[x0, y0]` symmetrically with `Math.round(cx - gridW / 2)` to eliminate right-edge vertical tile cutoffs.
+2. **Deep-zoom satellite per-fragment blending (`Satellite mosaic`)**. At `res >= 6`, Satellite mosaic passes per-vertex `v_tileUv` and smoothly blends from flat mosaic color (`v_color`) to crisp per-fragment satellite imagery (`smoothstep(4.5, 11.0, apothem)`) while keeping hex seams.
+3. **Distinct appearance grading (`Tactical recon` & `Vintage atlas`)**. `Tactical recon` streams inverted `OpenTopoMap` contours/roads into glowing neon ultraviolet & phosphor-emerald radar vectors (`acme-military.pages.dev` style); `Vintage atlas` uses antique ochre/amber parchment with copperplate burnt-umber ink, graticules, and antique teal-parchment ocean (`#6b8e88`) to avoid mixing with light-mode Classic.
+
+Closure: in the working tree on `main` (uncommitted), verified with Vitest (`90` tests), 0 lint/typecheck errors, clean build, and graphical audits.
+
+### AWS Terrarium DEM Integration and Surface Color-Scale Legends — 2026-11-28
+
+Why: To eliminate dark dot speckles caused by text/symbol labels on Esri Topo tiles at fine zoom, and to provide intuitive colour-scale legends for thematic map modes.
+
+Decisions:
+
+1. **AWS Terrarium DEM for Topographic detail (`res >= 6`)**. Switched fine Topographic tiles from Esri World Topo to AWS Terrarium Digital Elevation Model (`s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png`). Shaders decode elevation in metres (`(R * 256 + G + B / 256) - 32768`) and map it through the exact 8-band hypsometric palette with a 6% feathered window border for seamless continuity with the global NASA/GEBCO base.
+2. **Compact surface color-scale legend pill**. Added a dynamic legend pill beneath the appearance dropdown for colour-coded modes (`Topographic`: `0 m` to `4 km+`; `Tabletop realms`: biomes; `Night lights`: unlit to metros; `Tactical recon`: terrain to thermal).
+
+Closure: in the tree on `main`, verified with Vitest, 0 lint/typecheck errors, clean build, and impeccable UI checks.
+
+### Six Shader-Graded and Tile-Backed Map Appearances — 2026-11-28
+
+Why: To replace redundant OSM variants and `map-tile-proxy` with six polished, distinct thematic map appearances (`Night lights`, `Tactical recon`, `Military staff`, `Vintage atlas`, `Blueprint`, `Tabletop realms`) alongside `Classic`, `Topographic`, `Satellite mosaic`, and `Street map` (10 appearances total).
+
+Decisions:
+
+1. **Night lights (`night`)**. Streams NASA GIBS VIIRS Black Marble imagery at regional zooms and transitions to inverted OpenStreetMap glowing sodium-gold road filaments on a midnight-indigo globe with electric-cyan highlights.
+2. **Tactical recon (`recon`)**. Grades satellite/terrain imagery into a deep ultraviolet/indigo and phosphor-green command console with CRT scanlines, micro-dot grid, and radial FLIR thermal heat blooms.
+3. **Military staff (`military`)**. Streams OpenTopoMap contour and hillshade tiles with heightened contrast, MGRS tactical grid overlay, NATO APP-6 cyan city markers, and crimson country perimeters.
+4. **Vintage atlas (`vintage`)**. Copperplate sepia engraving on warm aged parchment with paper grain and vermilion sealing-wax country outlines.
+5. **Blueprint (`blueprint`)**. Prussian-blue cyanotype with chalk-white technical-pen linework, drafting grid, and construction-orange callouts.
+6. **Tabletop realms (`tabletop`)**. Quantizes satellite and latitude data into painted board-game biome tiles (Glacier, Pine Forest, Meadow, Dunes, Badlands, Mountain Stone) with 3D directional lighting bevels, recessed hex grooves, and golden capital crests.
+
+Closure: in the tree on `main`, verified with Vitest (`globeHelpers.test.ts`), 0 lint/typecheck errors, clean build, and impeccable UI checks.
+
+### Supabase Edge Function `map-tile-proxy` and Keyed OSM Layers — 2026-11-27
+
+Why: To support keyed commercial tile providers (`Cycle Map`, `Transport Map`, `Tracestrack Topo`, `MapTiler OMT`) securely without leaking API keys in frontend bundles, while providing robust fallbacks to key-free OSM and open tile families (`Standard (OSM)`, `CyclOSM`, `Humanitarian`, `Esri World Imagery`, `Esri World Topo`).
+
+Decisions:
+
+1. **`map-tile-proxy` Edge Function (`supabase/functions/map-tile-proxy/`)**. Validates layer names and integer `z/x/y` coordinates against a strict allowlist (zero SSRF surface), reads Thunderforest, Tracestrack, and MapTiler API keys from edge function secrets, enforces rate limits, and caps responses.
+2. **Client-side proxy routing with fallback (`SlippyTileAtlas`)**. Routes keyed layers through `<VITE_SUPABASE_URL>/functions/v1/map-tile-proxy` with automatic fallback to direct key-free endpoints if the edge function is not yet deployed on hosted Supabase.
+3. **Expanded map appearance menu**. Added `Standard (OSM)`, `CyclOSM`, `Humanitarian`, `Cycle Map`, `Transport Map`, `Tracestrack Topo`, and `MapTiler OMT` to the map appearance selector.
+
+Closure: in the tree on `main` (not yet deployed to hosted Supabase), verified with Deno test suite (126 passed), Vitest travel tests (88 passed), 0 lint/typecheck errors, and clean builds.
+
+### Live Web Mercator Slippy-Tile Streamer and Street Map Surface Mode — 2026-11-27
+
+Why: To provide hyper-detailed street navigation, city neighborhoods, parks, and high-resolution satellite/topographic textures without bundling static raster slices or relying on server-side tile proxies.
+
+Decisions:
+
+1. **Client-side slippy-tile atlas streaming (`SlippyTileAtlas`)**. Streams a 4×4 (1024×1024) tile window around the viewport center up to zoom 14 (~10–30 m/px) using CORS-enabled `Image` loading, with a 256-tile LRU cache and parent-zoom fallback rendering while finer tiles load.
+2. **WebGL2 tile atlas integration (`TEXTURE5`)**. High-resolution Esri World Imagery (Satellite mosaic), Esri World Topo (Topographic), and CARTO Voyager / OpenStreetMap (Street map) tiles are uploaded as a unified tile atlas and sampled per-hex or per-pixel in fragment shaders, with hex seams, visited city rings, country borders, and hover highlights overlaid.
+3. **Dynamic source attribution and `MAX_ZOOM = 960`**. The map UI includes dynamic tile source attribution and supports zoom levels up to 960×.
+
+Closure: in the tree on `main`, verified in local Chrome with all dot-matrix and travel tests passing, 0 lint/typecheck errors, and impeccable UI checks.
+
+### On-demand `2 km` (`res 7`) and `1 km` (`res 8`) Travel map hex tiers — 2026-11-27
+
+Why: To support high-zoom detail without shipping 80+ MB of static pre-expanded binary files for sub-6 km grids.
+
+Decisions:
+
+1. **Natural Earth `1:10m` country vectors (`hex-vector-10m.bin`)**. Added a ~1.6 MB pre-baked vector binary containing subdivided, Ramer-Douglas-Peucker simplified (~250 m / `0.0025°`), and `Int16`-quantized country polygons.
+2. **Worker-side fine-tier synthesis**. Web Workers synthesize `res 7` (`2.4 km`) and `res 8` (`900 m`) on demand: interior compacted cells from `res 6` expand directly via `cellToChildren` and skip border checks when strictly interior, while only the coastal/border fringe (`r === 6`) is tested against local vector chunks in a 36×18 spatial grid.
+3. **Six hex tiers and `MAX_ZOOM = 260`**. The map supports zoom up to 260× across six tiers (~120 km, ~45 km, ~17 km, ~6 km, ~2 km, ~1 km) with native res-6+ surface sampling and town/state hover lookup.
+
+Closure: in the tree on `main`, verified in local Chrome with all tests passing and 0 lint/typecheck errors. Production deployment and real-device checks remain open.
+
 ### Fix double-coastline bug at 6 km (`res 6`) — 2026-11-27
 
-Why: Because `res 6` uses resolution-2 patches (`patchRes = 2`) while `res 3`, `4`, and `5` use resolution-1 patches (`patchRes = 1`), coastal resolution-1 patches have 7 resolution-2 children where some are land and others are pure sea. The previous `hasLand` check incorrectly treated pure-sea resolution-2 sub-patches of a coastal resolution-1 patch as land, falling back to drawing the entire coarser parent patch with `backdropAlpha = 1` on top of the sibling `res 6` coastal patches and etching a double coastline one ring inside.
+Why: Because `res 6` uses resolution-2 patches (`patchRes = 2`) while `res 3`, `4`, and `5` use resolution-1 patches (`patchRes = 1`), coastal resolution-1 patches have 7 resolution-2 children where some are land and others are pure sea. The previous `hasLand` check incorrectly treated pure-sea resolution-2 sub-patches of a coastal resolution-1 patch as land, falling back to drawing the entire coarser parent patch with `backdropAlpha = 1` on top of the sibling `res 6` coastal patches and etching a double coastline one ring inside. Additionally, `shownAt(lat, lon)` previously queried the geometric container at `pRes` (`res 1` or `res 2`), which caused ~9% of `res 6` cells (e.g. in the Netherlands) to query an adjacent patch's state due to H3 child cell rotation (~19.1°).
 
 Decisions:
 
 1. **Strict sub-patch land checking (`hasLand`)**. Once `patchKeys[r]` is loaded, a sub-patch outside `patchKeys[r]` is correctly recognized as pure sea at level `r` and never falls back to a coarser parent patch.
 2. **Zero backdrop alpha on coarse fallback patches**. Any temporary coarser fallback patch while the worker is still building uses `backdropAlpha = 0` so its borders never draw over finer coastal hexes.
+3. **Exact parent-patch querying in `shownAt`**. `shownAt` now computes `const cell = latLngToCell(latDeg, lonDeg, this.displayed); const key = cellToParent(cell, pRes);` so hover hit-testing always queries the exact topological patch that owns and draws the cell.
 
-Closure: in the tree on `main`, verified in local Chrome with clean single-coastline rendering at 6 km across all map looks and 86 passing tests. Production deployment and real-device checks remain open.
+Closure: in the tree on `main`, verified in local Chrome with clean single-coastline rendering at 6 km and correct hover hit-testing across all map looks, with 12 files / 86 tests passing. Production deployment and real-device checks remain open.
 
 ### Finance: a table that fails to load after a profile switch is emptied and named, not kept — 2026-11-27
 
