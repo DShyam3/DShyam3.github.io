@@ -152,7 +152,7 @@ export function PrivacyDialog() {
                     rel="noopener noreferrer"
                     className="privacy-credit group flex items-center justify-between gap-4 rounded-2xl border border-border/60 bg-card/50 px-4 py-3 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <span className="grid gap-1.5 min-w-0">
+                    <span className="grid gap-2 min-w-0">
                       <DotMatrixText text={link.name} size="xs" />
                       <DotMatrixText text={link.author} size="xs" className="privacy-fact-term" />
                     </span>

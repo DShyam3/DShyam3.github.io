@@ -222,7 +222,7 @@ const SpecTable = ({
   return (
     <dl
       className={cn(
-        'grid gap-x-4 gap-y-1.5',
+        'grid gap-x-4 gap-y-2',
         priceColumn ? 'grid-cols-[auto_1fr_auto]' : 'grid-cols-[auto_1fr]',
       )}
     >

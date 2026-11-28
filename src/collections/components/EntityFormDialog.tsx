@@ -543,7 +543,7 @@ export function EntityFormDialog<T extends CollectionRow, R>({
                 alt="Preview"
                 className={cn(
                   'h-8 w-8 shrink-0 rounded object-contain',
-                  config.card.imageFit === 'logo' ? 'bg-white p-0.5' : 'bg-secondary/30',
+                  config.card.imageFit === 'logo' ? 'bg-white p-px' : 'bg-secondary/30',
                 )}
                 onError={() =>
                   setImageFailed((p) => ({ ...p, [field.name]: true }))
@@ -587,9 +587,9 @@ export function EntityFormDialog<T extends CollectionRow, R>({
             >
               {config.fillFrom.hint}
             </span>
-            <span role="status" className="col-start-1 row-start-1 flex items-start gap-1.5">
+            <span role="status" className="col-start-1 row-start-1 flex items-start gap-2">
               {fillStatus === 'pending' && (
-                <Loader2 aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0 animate-spin motion-reduce:animate-none" />
+                <span className="flex h-4 shrink-0 items-center"><Loader2 aria-hidden="true" className="h-3 w-3 animate-spin motion-reduce:animate-none" /></span>
               )}
               {fillStatus === 'idle' ? '' : config.fillFrom[fillStatus]}
             </span>
