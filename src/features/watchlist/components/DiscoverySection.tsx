@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { Check, ChevronDown, EyeOff, Loader2, Plus, Search, X } from 'lucide-react';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
@@ -27,6 +27,7 @@ import type { OrderEntryView } from '../franchise';
 import type { LibraryType } from '../library-state';
 import type { WatchedWhen } from '../watched-when';
 import { todayLocal } from '../watched-when';
+import { useKeepFocusInList } from '../keep-focus';
 import { EntryList } from './franchise/EntryList';
 import { EntryPreviewDialog } from './franchise/EntryPreviewDialog';
 import { FranchiseCard } from './franchise/FranchiseCard';
@@ -349,7 +350,7 @@ const tileKey = (item: DiscoveryItem) => discoveryKey(item.media, item.id);
  * stays mounted when `items` empties, so a tile still offering its rating
  * outlives the last of the others.
  */
-function TileGrid({ items, type = 'all', onDismiss, onNotSeen, heading, footer, className }: {
+function TileGrid({ items, type = 'all', onDismiss, onNotSeen, heading, footer, className, fallbackRef }: {
   items: DiscoveryItem[];
   /** The tab: a held tile of the other media waits out of sight. */
   type?: LibraryType;
@@ -359,12 +360,13 @@ function TileGrid({ items, type = 'all', onDismiss, onNotSeen, heading, footer, 
   /** Below the grid, given the tiles shown less any still being logged with Seen it. */
   footer?: (answerable: DiscoveryItem[]) => ReactNode;
   className?: string;
+  /** Takes focus when the last tile leaves under it. */
+  fallbackRef?: RefObject<HTMLElement | null>;
 }) {
   // A tile logged with Seen it leaves `items` as its title joins the library;
   // it is held where it was while it offers the rating.
   const [held, setHeld] = useState<HeldTile<DiscoveryItem>[]>([]);
   const gridRef = useRef<HTMLDivElement>(null);
-  const refocus = useRef<{ key: string; index: number } | null>(null);
   // A held tile of the other media is let go on a tab change: hidden, its
   // tile would unmount and forget it was asking. Filtered here too for the
   // render before that lands.
@@ -373,39 +375,29 @@ function TileGrid({ items, type = 'all', onDismiss, onNotSeen, heading, footer, 
     setHeld((current) => (current.every(ofType) ? current : current.filter(ofType)));
   }, [type]);
   const shown = keepHeldInPlace(items, held.filter((entry) => type === 'all' || entry.item.media === type), tileKey);
-  // A release can come from an earlier render's callback (a save that
-  // failed after a wait); it reads the lists as they are now.
-  const latest = useRef({ items, shown });
-  useLayoutEffect(() => { latest.current = { items, shown }; });
   const placeOf = (list: readonly DiscoveryItem[], key: string) => Math.max(0, list.findIndex((candidate) => tileKey(candidate) === key));
   const hold = (item: DiscoveryItem) => {
     const key = tileKey(item);
     const after = shown.slice(0, placeOf(shown, key)).map(tileKey);
     setHeld((current) => (current.some((entry) => tileKey(entry.item) === key) ? current : [...current, { item, after }]));
   };
+  // A tile still in `items` (its save failed) stays on release, and keeps its focus.
   const release = (item: DiscoveryItem) => {
     const key = tileKey(item);
-    // A tile still in `items` (its save failed) stays, and keeps its focus.
-    if (!latest.current.items.some((candidate) => tileKey(candidate) === key)) {
-      refocus.current = { key, index: placeOf(latest.current.shown, key) };
-    }
     setHeld((current) => (current.some((entry) => tileKey(entry.item) === key) ? current.filter((entry) => tileKey(entry.item) !== key) : current));
   };
-  // A released tile takes its focus with it: hand focus to the tile now in
-  // its place. Saving a rating re-renders the grid once before the release
-  // lands, so this waits for the render the tile is gone from.
-  useEffect(() => {
-    const pending = refocus.current;
-    if (!pending || shown.some((item) => tileKey(item) === pending.key)) return;
-    refocus.current = null;
-    if (document.activeElement && document.activeElement !== document.body) return;
-    const cards = gridRef.current?.querySelectorAll('article');
-    if (!cards?.length) return;
-    cards[Math.min(pending.index, cards.length - 1)].querySelector<HTMLElement>('button')?.focus();
-  });
+  // A tile that leaves (answered, added, or released after Seen it) hands
+  // focus to the tile now in its place. A held tile is no longer in `items`:
+  // focus waits for the render it leaves in.
+  const listed = new Set(items.map(tileKey));
+  const onFocus = useKeepFocusInList(
+    shown.map(tileKey),
+    () => [...(gridRef.current?.querySelectorAll<HTMLElement>('article') ?? [])],
+    { fallback: fallbackRef, leaving: (key) => !listed.has(key) },
+  );
   if (shown.length === 0) return null;
   return (
-    <div ref={gridRef} className={className}>
+    <div ref={gridRef} className={className} onFocus={onFocus}>
       {heading}
       <CardGrid>
         {shown.map((item) => (
@@ -677,7 +669,17 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
   const undoRef = useRef<HTMLButtonElement>(null);
   const noneRef = useRef<HTMLButtonElement>(null);
   const alreadyWatchedRef = useRef<HTMLElement>(null);
+  const comingSoonRef = useRef<HTMLElement>(null);
+  const mightLikeRef = useRef<HTMLElement>(null);
+  const franchiseGridRef = useRef<HTMLDivElement>(null);
   const footerRef = useRef<HTMLDivElement>(null);
+  // An answer that empties a card's last question removes the card: focus
+  // goes to the card now in its place, or the section.
+  const onFranchiseFocus = useKeepFocusInList(
+    discovery.franchises.map((group) => group.key),
+    () => [...(franchiseGridRef.current?.children ?? [])] as HTMLElement[],
+    { fallback: alreadyWatchedRef },
+  );
   // While None of these's own line says "Finding more…", this one keeps quiet.
   const findingMoreShown = noneMarked !== null && noneMarked.undo !== 'failed' && discovery.likelySeenLoadingMore;
   const alreadyWatchedStatus = discovery.likelySeenLoading || (discovery.likelySeenSearching && !findingMoreShown)
@@ -756,7 +758,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
         </div>
       )}
       {(section === 'all' || section === 'coming_soon') && (
-        <DiscoverPart id="discover-coming-soon" title="COMING SOON" collapsible={section === 'all'}>
+        <DiscoverPart id="discover-coming-soon" title="COMING SOON" collapsible={section === 'all'} sectionRef={comingSoonRef}>
           <p className="text-sm text-muted-foreground">Outside your library, over the next six months. Dates can change, and a cinema release is not streaming.</p>
           {(discovery.upcomingLoading || (comingSoon.length === 0 && discovery.upcomingLoadingMore)) && (
             <p role="status" className="text-sm text-muted-foreground">Finding new releases…</p>
@@ -765,7 +767,8 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
           {!discovery.upcomingLoading && !discovery.upcomingLoadingMore && !discovery.upcomingFailed && comingSoon.length === 0 && (
             <p className="text-sm text-muted-foreground">Nothing new among the most popular releases of the next six months.</p>
           )}
-          {comingSoon.length > 0 && <TileGrid items={comingSoon} onDismiss={(item) => discovery.dismiss(item, 'coming_soon')} />}
+          {/* Mounted while empty too (it draws nothing): its last tile's focus goes to the section. */}
+          <TileGrid items={comingSoon} onDismiss={(item) => discovery.dismiss(item, 'coming_soon')} fallbackRef={comingSoonRef} />
         </DiscoverPart>
       )}
 
@@ -795,7 +798,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
           </div>
         )}
         {discovery.franchises.length > 0 && (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-3">
+          <div ref={franchiseGridRef} onFocus={onFranchiseFocus} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-3">
             {discovery.franchises.map((group) => (
               <DiscoveryFranchiseCard
                 key={group.key}
@@ -826,6 +829,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
           type={type}
           onDismiss={(item) => discovery.dismiss(item, 'likely_seen')}
           onNotSeen={discovery.markNotSeen}
+          fallbackRef={alreadyWatchedRef}
           footer={(answerable) => answerable.length > 0 && (
             <div className="flex justify-center">
               <Button ref={noneRef} variant="ghost" onClick={() => noneOfThese(answerable)}>
@@ -873,7 +877,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
       )}
 
       {(section === 'all' || section === 'might_like') && (
-        <DiscoverPart id="discover-might-like" title="YOU MIGHT LIKE" collapsible={section === 'all'}>
+        <DiscoverPart id="discover-might-like" title="YOU MIGHT LIKE" collapsible={section === 'all'} sectionRef={mightLikeRef}>
         <div className="space-y-1">
           <p className="text-sm text-muted-foreground">Discover new films and series outside the collections above, based on what you rate highly, favourite and watch.</p>
           {tasteLines.length > 0 && (
@@ -893,7 +897,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
           </div>
         )}
         {discovery.partlyFailed && <p role="status" className="text-sm text-muted-foreground">A few suggestions couldn’t load; Show more keeps looking.</p>}
-        <TileGrid items={discovery.recommendations} type={type} onDismiss={(item) => discovery.dismiss(item, 'you_might_like')} />
+        <TileGrid items={discovery.recommendations} type={type} onDismiss={(item) => discovery.dismiss(item, 'you_might_like')} fallbackRef={mightLikeRef} />
         {!discovery.loading && !discovery.loadingMore && discovery.recommendations.length === 0 && !discovery.failed && (
           <p className="text-sm text-muted-foreground">
             {discovery.hasMore
