@@ -99,7 +99,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
     <Button
       variant="outline"
       size="sm"
-      className={cn('h-9 border-border/40 rounded-lg text-xs gap-1.5 bg-background/30 hover:bg-background/80 hover:text-foreground font-mono', className)}
+      className={cn('h-9 border-border/40 rounded-lg text-xs gap-2 bg-background/30 hover:bg-background/80 hover:text-foreground font-mono', className)}
       aria-label={needsAttention ? 'Bank sync status, last run needs attention' : 'Bank sync status'}
     >
       <SyncHistoryIcon spinning={isSyncing} className="h-3.5 w-3.5" />
@@ -111,7 +111,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
   const panelBody = (
     <>
         <div className="flex shrink-0 items-center justify-between gap-2">
-          <h3 className="text-xs uppercase tracking-wider font-semibold text-muted-foreground flex items-center gap-1.5">
+          <h3 className="text-xs uppercase tracking-wider font-semibold text-muted-foreground flex items-center gap-2">
             <History className="h-3.5 w-3.5" /> Bank sync
           </h3>
           <div className="flex items-center gap-1">
@@ -122,7 +122,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
               // The server refuses inside its cooldown whatever the button
               // says; disabling it only tells you before you ask.
               disabled={isSyncing || syncAvailableAt !== null}
-              className="h-9 gap-1.5 text-xs"
+              className="h-9 gap-2 text-xs"
             >
               <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'animate-spin')} />
               {isSyncing
@@ -160,7 +160,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
           })}
         </ul>
 
-        <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain border-t border-border/50 pt-2 pr-1">
+        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain border-t border-border/50 pt-2 pr-1">
           {isError ? (
             <p className="py-2 text-center text-xs text-muted-foreground">Could not load sync history</p>
           ) : history.length === 0 ? (
@@ -184,7 +184,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
                     label: `${formatRunTime(entry.synced_at, now)} — ${runSummary(entry)}`,
                   }))}
               />
-              <ul className="space-y-1.5" aria-label="Sync history">
+              <ul className="space-y-2" aria-label="Sync history">
               {history.map(entry => {
                 const failed = entry.status === 'missed' || entry.status === 'error';
                 const failedBanks = entry.banks.filter(bank => bank.status === 'failed');
@@ -193,7 +193,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
                     key={entry.id}
                     title={runDetail(entry)}
                     className={cn(
-                      'rounded-sm px-2 py-1.5 text-xs',
+                      'rounded-sm px-2 py-2 text-xs',
                       failed
                         ? 'border border-destructive/20 bg-destructive/10'
                         : entry.status === 'partial'
@@ -202,7 +202,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="flex min-w-0 items-center gap-1.5">
+                      <span className="flex min-w-0 items-center gap-2">
                         {failed ? (
                           <XCircle className="h-3 w-3 shrink-0 text-destructive" />
                         ) : entry.status === 'partial' ? (
@@ -227,7 +227,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
                       </span>
                     </div>
                     {failedBanks.length > 0 && (
-                      <ul className="mt-1 space-y-0.5 pl-5 text-xs text-muted-foreground">
+                      <ul className="mt-1 space-y-1 pl-5 text-xs text-muted-foreground">
                         {failedBanks.map((bank, index) => (
                           <li key={`${bank.name}-${index}`}>
                             <span className="text-foreground">{bank.name}</span>: {bank.error ?? 'Sync failed'}
@@ -243,7 +243,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
           )}
         </div>
 
-        <p className="shrink-0 flex items-center gap-1 border-t border-border/50 pt-1.5 text-xs text-muted-foreground">
+        <p className="shrink-0 flex items-center gap-1 border-t border-border/50 pt-2 text-xs text-muted-foreground">
           <Timer className="h-3 w-3" />
           Next nightly sync{' '}
           {nextScheduledSync(now).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}

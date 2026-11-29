@@ -513,16 +513,16 @@ export function PayslipsSection() {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {payslips.some(p => p.storagePath?.toLowerCase().endsWith('.pdf')) && (
-            <Button size="sm" variant="outline" onClick={() => setIsRescanOpen(true)} className="h-8 rounded-lg text-xs font-mono gap-1.5 border-border/40 bg-background/30">
+            <Button size="sm" variant="outline" onClick={() => setIsRescanOpen(true)} className="h-8 rounded-lg text-xs font-mono border-border/40 bg-background/30">
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
               Re-scan PDFs
             </Button>
           )}
-          <Button size="sm" variant="outline" onClick={() => setIsImportOpen(true)} className="h-8 rounded-lg text-xs font-mono gap-1.5 border-border/40 bg-background/30">
+          <Button size="sm" variant="outline" onClick={() => setIsImportOpen(true)} className="h-8 rounded-lg text-xs font-mono border-border/40 bg-background/30">
             <Upload className="h-3.5 w-3.5" />
             Import
           </Button>
-          <Button size="sm" onClick={openNew} className="h-8 rounded-lg bg-primary text-primary-foreground text-xs font-mono gap-1.5">
+          <Button size="sm" onClick={openNew} className="h-8 rounded-lg bg-primary text-primary-foreground text-xs font-mono">
             <Plus className="h-3.5 w-3.5" />
             Add
           </Button>
@@ -542,8 +542,8 @@ export function PayslipsSection() {
         <>
           {clearMatches.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/40 bg-card/40 px-3 py-2">
-              <p className="flex min-w-0 flex-1 basis-48 items-start gap-1.5 text-xs text-muted-foreground font-mono">
-                <Link2 className="h-3.5 w-3.5 shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="flex min-w-0 flex-1 basis-48 items-start gap-2 text-xs text-muted-foreground font-mono">
+                <span className="flex h-4 shrink-0 items-center"><Link2 className="h-3.5 w-3.5" aria-hidden="true" /></span>
                 {clearMatches.length === 1
                   ? '1 payslip has exactly one bank payment for its take-home, on the pay date itself.'
                   : `${clearMatches.length} payslips each have exactly one bank payment for their take-home, on the pay date itself.`}
@@ -597,7 +597,7 @@ export function PayslipsSection() {
                 type="button"
                 onClick={() => setGroupBy(mode)}
                 className={cn(
-                  'whitespace-nowrap rounded-full border px-3 py-1.5 transition-colors',
+                  'inline-flex min-h-8 items-center whitespace-nowrap rounded-full border px-3 py-1 transition-colors',
                   groupBy === mode
                     ? 'border-primary/40 bg-primary/10 text-primary'
                     : 'border-border/40 text-muted-foreground hover:text-foreground hover:border-border/80',
@@ -620,7 +620,7 @@ export function PayslipsSection() {
                   className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-3 bg-primary/5 px-4 py-4 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
                 >
                   {group.logo && (
-                    <div className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md bg-white ring-1 ring-black/10 p-1.5">
+                    <div className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md bg-white ring-1 ring-black/10 p-2">
                       <img src={group.logo} alt="" className="w-full h-full object-contain" />
                     </div>
                   )}
@@ -631,23 +631,23 @@ export function PayslipsSection() {
                   <div className="grid min-w-0 grid-cols-2 gap-x-5 gap-y-2 font-mono sm:ml-auto sm:grid-cols-[5.75rem_5.75rem_5.75rem_5.75rem_5.75rem] sm:gap-x-3 sm:text-right">
                     <div className="sm:text-right">
                       <div className="text-xs text-muted-foreground">Earned</div>
-                      <div className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.gross)}</div>
+                      <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.gross)}</div>
                     </div>
                     <div className="sm:text-right">
                       <div className="text-xs text-muted-foreground">Into pension</div>
-                      <div className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.pensionEmployee + group.totals.pensionEmployer)}</div>
+                      <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.pensionEmployee + group.totals.pensionEmployer)}</div>
                     </div>
                     <div className="sm:text-right">
                       <div className="text-xs text-muted-foreground">Tax + NI</div>
-                      <div className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.incomeTax + group.totals.nationalInsurance)}</div>
+                      <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.incomeTax + group.totals.nationalInsurance)}</div>
                     </div>
                     <div className="sm:text-right">
                       <div className="text-xs text-muted-foreground">Student loan</div>
-                      <div className="mt-0.5 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.studentLoan)}</div>
+                      <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.studentLoan)}</div>
                     </div>
                     <div className="sm:text-right">
                       <div className="text-xs text-muted-foreground">Take-home</div>
-                      <div className="mt-0.5 text-sm font-bold tabular-nums text-foreground">{formatGBP(group.totals.net)}</div>
+                      <div className="mt-1 text-sm font-bold tabular-nums text-foreground">{formatGBP(group.totals.net)}</div>
                     </div>
                   </div>
                   {isCollapsed
@@ -673,7 +673,7 @@ export function PayslipsSection() {
                           <span className="font-mono text-xs font-semibold tabular-nums text-foreground">{formatDate(p.payDate)}</span>
                           <div className="col-start-1 row-start-2 flex min-w-0 items-center gap-3 sm:col-start-2 sm:row-start-1">
                             {logo && (
-                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white p-1.5 ring-1 ring-black/10">
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white p-2 ring-1 ring-black/10">
                                 <img src={logo} alt="" className="h-full w-full object-contain" />
                               </span>
                             )}
@@ -681,7 +681,7 @@ export function PayslipsSection() {
                               <div className="text-xs font-medium text-foreground [overflow-wrap:anywhere]">
                                 {groupBy === 'employer' ? (captured ? 'Payslip' : 'Figures not captured yet') : p.employer || 'No employer'}
                               </div>
-                              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                                 {captured && <span className="font-mono tabular-nums sm:min-w-[8.5rem]">{formatGBP(p.gross)} gross</span>}
                                 {!captured && groupBy !== 'employer' && <span>Figures not captured yet</span>}
                                 {p.storagePath && <span className="inline-flex items-center gap-1"><FileText className="h-3.5 w-3.5" aria-hidden="true" /> PDF</span>}
@@ -728,7 +728,7 @@ export function PayslipsSection() {
                   variant="ghost"
                   size="sm"
                   onClick={() => setRevealFigures(v => !v)}
-                  className="h-7 px-2 text-xs gap-1.5 text-muted-foreground hover:text-foreground shrink-0"
+                  className="h-7 px-2 text-xs gap-2 text-muted-foreground hover:text-foreground shrink-0"
                 >
                   {revealFigures ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
                   {revealFigures ? 'Hide figures' : 'Show figures'}
@@ -818,7 +818,7 @@ export function PayslipsSection() {
                 </div>
               )}
               {pendingFile && (
-                <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                <p className="text-xs text-muted-foreground flex items-center gap-2">
                   <Paperclip className="h-3 w-3 shrink-0" />
                   {isReading
                     ? 'Reading the figures…'
@@ -835,7 +835,7 @@ export function PayslipsSection() {
 
             {duplicatePayslip && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                <span className="flex items-center gap-1.5 min-w-0">
+                <span className="flex items-center gap-2 min-w-0">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>
                     Already added for {formatDate(duplicatePayslip.payDate)}
@@ -895,7 +895,7 @@ export function PayslipsSection() {
                 type="button"
                 disabled={isSaving}
                 onClick={() => removePayslip(editing)}
-                className="rounded-lg text-xs h-8 gap-1.5 text-muted-foreground hover:text-destructive sm:mr-auto"
+                className="rounded-lg text-xs h-8 gap-2 text-muted-foreground hover:text-destructive sm:mr-auto"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Delete
               </Button>

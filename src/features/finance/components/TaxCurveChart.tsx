@@ -122,13 +122,13 @@ function CurveTooltip({ active, payload, whatIfLabel, showSupport }: {
       {share && (
         <>
           <p className="mt-2 flex items-center justify-between gap-4 font-semibold">
-            <span className="flex items-center gap-1.5"><Swatch color="positive" />Kept</span>
+            <span className="flex items-center gap-2"><Swatch color="positive" />Kept</span>
             <span className="tabular-nums">{percent(share.takeHome)}</span>
           </p>
           <ul className="mt-1 space-y-1">
             {DEDUCTIONS.filter(d => share[d.key] > 0).map(d => (
               // Indented by the swatch and its gap, so the labels line up under "Kept".
-              <li key={d.key} className="flex items-center justify-between gap-4 pl-[1.375rem]">
+              <li key={d.key} className="flex items-center justify-between gap-4 pl-6">
                 <span className="text-muted-foreground">{d.label}</span>
                 <span className="tabular-nums">{percent(share[d.key])}</span>
               </li>
@@ -137,12 +137,12 @@ function CurveTooltip({ active, payload, whatIfLabel, showSupport }: {
         </>
       )}
       <p className="mt-2 flex items-center justify-between gap-4 font-semibold">
-        <span className="flex items-center gap-1.5"><Swatch color="foreground" />Marginal rate</span>
+        <span className="flex items-center gap-2"><Swatch color="foreground" />Marginal rate</span>
         <span className="tabular-nums">{percent(point.marginalRate)}</span>
       </p>
       {whatIfLabel && point.whatIf !== undefined && (
         <p className="mt-2 flex items-center justify-between gap-4 border-t border-border/40 pt-2">
-          <span className="flex items-center gap-1.5 text-muted-foreground"><Swatch color="positive" dashed />{whatIfLabel}</span>
+          <span className="flex items-center gap-2 text-muted-foreground"><Swatch color="positive" dashed />{whatIfLabel}</span>
           <span className="tabular-nums">{percent(point.whatIf)} kept</span>
         </p>
       )}
@@ -293,38 +293,38 @@ export function TaxCurveChart({ input, chartMax, step, xTicks, highlighted, chil
 
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-mono">
-          <li className="flex items-center gap-1.5">
+          <li className="flex items-center gap-2">
             <Swatch color="positive" />
             <span className="text-muted-foreground">Share of salary kept</span>
             {hasIncome && <span className="font-semibold tabular-nums text-foreground">{percent(yours.takeHome)}</span>}
           </li>
-          <li className="flex items-center gap-1.5">
+          <li className="flex items-center gap-2">
             <Swatch color="foreground" />
             <span className="text-muted-foreground">Marginal rate</span>
             {hasIncome && <span className="font-semibold tabular-nums text-foreground">{percent(yoursMarginal)}</span>}
           </li>
           {whatIf && (
-            <li className="flex items-center gap-1.5">
+            <li className="flex items-center gap-2">
               <Swatch color="positive" dashed />
               <span className="text-muted-foreground">{label}</span>
               {hasIncome && yoursWhatIf && <span className="font-semibold tabular-nums text-foreground">{percent(yoursWhatIf.takeHome)} kept</span>}
             </li>
           )}
           {childBenefitBand && (
-            <li className="flex items-center gap-1.5 text-muted-foreground">
+            <li className="flex items-center gap-2 text-muted-foreground">
               <span aria-hidden="true" className="h-3 w-3 rounded-sm bg-chart-4/15" />
               Child benefit clawback
             </li>
           )}
           {cliffs.map(c => (
-            <li key={c.kind} className="flex items-center gap-1.5 text-muted-foreground">
+            <li key={c.kind} className="flex items-center gap-2 text-muted-foreground">
               <span aria-hidden="true" className="h-3 w-0 border-l-2 border-dashed border-destructive" />
               {c.kind === 'childcare' ? 'Childcare lost' : 'Marriage allowance lost'}
             </li>
           ))}
         </ul>
         {options.length > 0 && (
-          <div className="space-y-1.5 sm:w-60 shrink-0">
+          <div className="space-y-2 sm:w-60 shrink-0">
             <Label htmlFor="taxcalc-what-if" className="text-xs text-muted-foreground">Compare with</Label>
             <Select value={whatIf ? whatIf.key : 'none'} onValueChange={v => setWhatIfKey(v as UkWhatIfKey | 'none')}>
               <SelectTrigger id="taxcalc-what-if" className="h-9 text-xs">

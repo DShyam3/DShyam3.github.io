@@ -114,7 +114,7 @@ export function StudentLoanChecks({
   return (
     <div className="space-y-2 border-t border-border/40 pt-5">
       <h4 className="text-sm font-semibold">Checking SLC&apos;s figures</h4>
-      <ul className="space-y-1.5 text-xs text-muted-foreground">
+      <ul className="space-y-2 text-xs text-muted-foreground">
         {lines.map(l => <li key={l.key}>{l.text}</li>)}
         {rebuilt && <li>{rebuilt}</li>}
       </ul>

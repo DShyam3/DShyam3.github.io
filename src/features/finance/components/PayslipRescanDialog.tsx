@@ -177,7 +177,7 @@ export function PayslipRescanDialog({ open, onOpenChange }: {
                 variant="ghost"
                 size="sm"
                 onClick={() => setRevealFigures(v => !v)}
-                className="h-7 px-2 text-xs gap-1.5 text-muted-foreground hover:text-foreground shrink-0"
+                className="h-7 px-2 text-xs gap-2 text-muted-foreground hover:text-foreground shrink-0"
               >
                 {revealFigures ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
                 {revealFigures ? 'Hide figures' : 'Show figures'}
@@ -204,21 +204,23 @@ export function PayslipRescanDialog({ open, onOpenChange }: {
           )}
 
           {rows.length > 0 && (
-            <div className="space-y-1.5 max-h-[45dvh] overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-[45dvh] overflow-y-auto pr-1">
               {rows.map((row, index) => (
                 <div key={row.existing.id} className="flex items-start gap-3 rounded-lg border border-border/40 bg-card/40 px-3 py-2">
-                  <Checkbox
-                    checked={row.include}
-                    onCheckedChange={() => setRows(rs => rs.map((r, i) => (i === index ? { ...r, include: !r.include } : r)))}
-                    className="mt-0.5 h-3.5 w-3.5 rounded border-primary/30 shrink-0"
-                    aria-label={`Update payslip for ${formatDate(row.existing.payDate)}`}
-                  />
+                  <span className="flex h-4 shrink-0 items-center">
+                    <Checkbox
+                      checked={row.include}
+                      onCheckedChange={() => setRows(rs => rs.map((r, i) => (i === index ? { ...r, include: !r.include } : r)))}
+                      className="h-3.5 w-3.5 rounded border-primary/30"
+                      aria-label={`Update payslip for ${formatDate(row.existing.payDate)}`}
+                    />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold text-foreground">
                       {formatDate(row.existing.payDate)}
                       {row.existing.employer ? ` · ${row.existing.employer}` : ''}
                     </div>
-                    <div className="mt-0.5 text-xs text-muted-foreground space-y-0.5">
+                    <div className="mt-1 text-xs text-muted-foreground space-y-1">
                       {row.changes.map(change => (
                         <div key={change}>{change}</div>
                       ))}
@@ -239,7 +241,7 @@ export function PayslipRescanDialog({ open, onOpenChange }: {
               type="button"
               disabled={selected.length === 0 || isScanning || isSaving}
               onClick={() => void handleApply()}
-              className="rounded-lg bg-primary text-primary-foreground text-xs h-8 gap-1.5"
+              className="rounded-lg bg-primary text-primary-foreground text-xs h-8"
             >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
               {isSaving ? 'Updating…' : `Apply ${selected.length} update${selected.length === 1 ? '' : 's'}`}

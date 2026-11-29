@@ -180,7 +180,7 @@ export function InvestmentImportDialog({
 
           {investmentAccounts.length === 0 && (
             <div className="flex gap-2 rounded-lg border border-chart-4/30 bg-chart-4/10 px-3 py-2 text-xs text-foreground">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-chart-4" />
+              <span className="flex h-4 shrink-0 items-center"><AlertTriangle className="h-3.5 w-3.5 text-chart-4" /></span>
               <span>Add Trading 212 or Kraken as an <strong>Investment</strong> account in Accounts first, then import its positions here.</span>
             </div>
           )}
@@ -219,14 +219,14 @@ export function InvestmentImportDialog({
 
               {parsed.mode === 'activity' && (
                 <div className="flex gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-foreground">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                  <span className="flex h-4 shrink-0 items-center"><AlertTriangle className="h-3.5 w-3.5 text-primary" /></span>
                   <span>Use the account’s full history for a meaningful cost basis. The CSV has no live market quotes, so current prices remain unknown until you review them.</span>
                 </div>
               )}
 
               {issuePreview.length > 0 && (
                 <div className="rounded-lg border border-chart-4/30 bg-chart-4/10 px-3 py-2 text-xs text-foreground">
-                  <p className="mb-1 flex items-center gap-1.5 font-semibold"><AlertTriangle className="h-3.5 w-3.5 text-chart-4" /> Import notes</p>
+                  <p className="mb-1 flex items-center gap-2 font-semibold"><AlertTriangle className="h-3.5 w-3.5 text-chart-4" /> Import notes</p>
                   <ul className="space-y-1 text-muted-foreground">
                     {issuePreview.map((issue, index) => <li key={`${issue.sourceRow ?? 'summary'}-${index}`}>{issue.sourceRow ? `Row ${issue.sourceRow}: ` : ''}{issue.message}</li>)}
                     {parsed.issues.length > issuePreview.length && <li>…and {parsed.issues.length - issuePreview.length} more note{parsed.issues.length - issuePreview.length === 1 ? '' : 's'}.</li>}
@@ -278,7 +278,7 @@ export function InvestmentImportDialog({
 
         <DialogFooter className="gap-2 pt-2 sm:gap-0">
           <Button type="button" variant="ghost" onClick={() => changeOpen(false)} disabled={isImporting} className="text-xs">Cancel</Button>
-          <Button type="button" onClick={() => void handleImport()} disabled={!canImport} className="gap-1.5 text-xs">
+          <Button type="button" onClick={() => void handleImport()} disabled={!canImport} className="text-xs">
             {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
             {isImporting ? 'Saving…' : `Import ${selectedHoldings.length ? `${selectedHoldings.length} position${selectedHoldings.length === 1 ? '' : 's'}` : ''}${selectedHoldings.length && selectedActivities.length ? ' + ' : ''}${selectedActivities.length ? `${selectedActivities.length} activity row${selectedActivities.length === 1 ? '' : 's'}` : ''}`}
           </Button>

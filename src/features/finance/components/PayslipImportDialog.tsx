@@ -197,7 +197,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
                 variant="ghost"
                 size="sm"
                 onClick={() => setRevealFigures(v => !v)}
-                className="h-7 px-2 text-xs gap-1.5 text-muted-foreground hover:text-foreground shrink-0"
+                className="h-7 px-2 text-xs gap-2 text-muted-foreground hover:text-foreground shrink-0"
               >
                 {revealFigures ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
                 {revealFigures ? 'Hide figures' : 'Show figures'}
@@ -236,7 +236,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
                 size="sm"
                 disabled={isReading || isImporting}
                 onClick={() => folderInputRef.current?.click()}
-                className="h-9 rounded-lg text-xs gap-1.5 border-border/40 shrink-0"
+                className="h-9 rounded-lg text-xs gap-2 border-border/40 shrink-0"
               >
                 <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
                 Choose folder
@@ -251,7 +251,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
           )}
 
           {rows.length > 0 && (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex items-center gap-2 text-xs">
                 <span className="text-muted-foreground">Select</span>
                 {([
@@ -263,7 +263,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
                     key={label}
                     type="button"
                     onClick={apply}
-                    className="rounded-md border border-border/40 px-2 py-0.5 text-muted-foreground hover:text-foreground hover:border-border/80 transition-colors"
+                    className="inline-flex items-center rounded-md border border-border/40 px-2 leading-5 text-muted-foreground hover:text-foreground hover:border-border/80 transition-colors"
                   >
                     {label}
                   </button>
@@ -359,7 +359,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
             type="button"
             disabled={chosen.length === 0 || isReading || isImporting}
             onClick={() => void handleImport()}
-            className="rounded-lg bg-primary text-primary-foreground text-xs h-8 gap-1.5"
+            className="rounded-lg bg-primary text-primary-foreground text-xs h-8"
           >
             <Upload className="h-3.5 w-3.5" />
             {isImporting ? 'Importing…' : `Import ${chosen.length || ''}`.trim()}

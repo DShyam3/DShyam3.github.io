@@ -426,9 +426,9 @@ export default function StudentLoanSurface() {
   );
 
   const numberField = (id: string, label: string, value: string, set: (v: string) => void, suffix?: string, width = 'w-24') => (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
-      <div className="flex items-baseline gap-1.5">
+      <div className="flex items-baseline gap-2">
         <Input id={id} inputMode="decimal" value={value} onChange={e => set(e.target.value)} className={cn('h-10 tabular-nums', width)} />
         {suffix ? <span className="text-xs text-muted-foreground">{suffix}</span> : null}
       </div>
@@ -529,7 +529,7 @@ export default function StudentLoanSurface() {
             </div>
 
             <div className="flex flex-wrap gap-x-6 gap-y-4">
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="sl-plan" className="text-xs text-muted-foreground">Plan</Label>
                 <Select value={simPlan} onValueChange={v => setSimPlan(v as StudentLoanPlanKey)}>
                   <SelectTrigger id="sl-plan" className="h-10 w-48"><SelectValue /></SelectTrigger>
@@ -538,11 +538,11 @@ export default function StudentLoanSurface() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="sl-start" className="text-xs text-muted-foreground">Course starts</Label>
                 <Input id="sl-start" type="date" value={courseStart} onChange={e => e.target.value && setCourseStart(e.target.value)} className="h-10 w-44" />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <span className="block text-xs text-muted-foreground" id="sl-years-label">Course length</span>
                 <div className="flex items-center gap-2" role="group" aria-labelledby="sl-years-label">
                   <Button type="button" variant="outline" size="icon" aria-label="One year shorter" disabled={rows.length <= 1}
@@ -647,7 +647,7 @@ export default function StudentLoanSurface() {
             </dl>
 
             {incomes.length > 0 && (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <h4 className="text-sm font-semibold">Income by tax year</h4>
                 <p className="text-xs text-muted-foreground">From your payslips. SLC sets each year&apos;s Plan 2 rate from it.</p>
                 <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
@@ -713,7 +713,7 @@ export default function StudentLoanSurface() {
               {mode === 'mine' && numberField('sl-growth-mine', 'Pay rises', salaryGrowth, setSalaryGrowth, '% a year')}
               {numberField('sl-lag', 'Income-linked interest lands', confirmLag, setConfirmLag, 'months after April')}
             </div>
-            <ul className="space-y-1.5 text-xs text-muted-foreground">
+            <ul className="space-y-2 text-xs text-muted-foreground">
               <li>
                 Repayment threshold {formatGBP(planRules(plan).threshold)} at {planRules(plan).repaymentRate}%, from your tax settings.
               </li>

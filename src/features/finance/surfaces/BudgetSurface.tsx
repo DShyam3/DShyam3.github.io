@@ -364,9 +364,9 @@ return (
         <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
           <Activity className="h-4 w-4 text-primary shrink-0" /> Budget vs Spent Manager
         </h3>
-        <p className="text-xs text-muted-foreground font-mono mt-0.5">Customize your monthly budget target limits and record current spending progress</p>
+        <p className="text-xs text-muted-foreground font-mono mt-1">Customize your monthly budget target limits and record current spending progress</p>
       </div>
-      <Button onClick={() => setIsAddCategoryOpen(true)} size="sm" className="rounded-lg gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-mono shrink-0 self-start sm:self-auto">
+      <Button onClick={() => setIsAddCategoryOpen(true)} size="sm" className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-mono shrink-0 self-start sm:self-auto">
         <Plus className="h-3.5 w-3.5" /> Add Category
       </Button>
     </div>
@@ -452,7 +452,7 @@ return (
                         return (
                           <tr key={idx} className="hover:bg-muted/10">
                             <td className="p-3 font-sans font-medium text-foreground">
-                              <span className="mr-1.5">{item.emoji || '💰'}</span>
+                              <span className="mr-2">{item.emoji || '💰'}</span>
                               {item.name}
                             </td>
                             <td className="p-3 text-right whitespace-nowrap">
@@ -545,7 +545,7 @@ return (
                     <tbody className="divide-y divide-border/10 font-mono text-xs">
                       <tr className="hover:bg-muted/10">
                         <td className="p-3 font-sans font-medium text-foreground">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2">
                             <span className="w-2.5 h-2.5 rounded-full bg-[hsl(var(--chart-3))] shrink-0" /> Needs
                           </div>
                         </td>
@@ -555,7 +555,7 @@ return (
                       </tr>
                       <tr className="hover:bg-muted/10">
                         <td className="p-3 font-sans font-medium text-foreground">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2">
                             <span className="w-2.5 h-2.5 rounded-full bg-[hsl(var(--positive))] shrink-0" /> Savings
                           </div>
                         </td>
@@ -565,7 +565,7 @@ return (
                       </tr>
                       <tr className="hover:bg-muted/10">
                         <td className="p-3 font-sans font-medium text-foreground">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-2">
                             <span className="w-2.5 h-2.5 rounded-full bg-[hsl(var(--muted-foreground))] shrink-0" /> Wants
                           </div>
                         </td>
@@ -630,7 +630,7 @@ return (
                         {allocationData.map((entry, index) => {
                           const percent = (entry.value / (needsTotal + wantsTotal + totalSavings)) * 100;
                           return (
-                            <div key={index} className="flex items-center gap-1.5">
+                            <div key={index} className="flex items-center gap-2">
                               <span className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color }} />
                               <span>{entry.name}: {percent.toFixed(0)}%</span>
                             </div>
@@ -654,14 +654,14 @@ return (
       <button
         onClick={() => setSelectedBudgetCategoryFilter('all')}
         className={cn(
-          "px-3 py-1.5 rounded-full text-xs font-medium shrink-0 transition-colors flex items-center gap-1.5 border",
+          "px-3 min-h-8 py-1 rounded-full text-xs font-medium shrink-0 transition-colors flex items-center gap-2 border",
           selectedBudgetCategoryFilter === 'all'
             ? "bg-primary text-primary-foreground border-primary shadow-sm"
             : "bg-card/40 hover:bg-card/60 text-muted-foreground border-border/40"
         )}
       >
         <span>All Regular Categories</span>
-        <span className="text-xs opacity-80 bg-background/20 px-1.5 py-0.5 rounded-full font-mono">
+        <span className="text-xs leading-5 opacity-80 bg-background/20 px-2 rounded-full font-mono">
           {budgetCategories.filter(isCategoryActive).length}
         </span>
       </button>
@@ -676,7 +676,7 @@ return (
             key={cat.id}
             onClick={() => setSelectedBudgetCategoryFilter(isSelected ? 'all' : cat.id)}
             className={cn(
-              "px-3 py-1.5 rounded-full text-xs font-medium shrink-0 transition-colors flex items-center gap-1.5 border",
+              "px-3 min-h-8 py-1 rounded-full text-xs font-medium shrink-0 transition-colors flex items-center gap-2 border",
               isSelected
                 ? "bg-primary text-primary-foreground border-primary shadow-sm font-semibold"
                 : "bg-card/40 hover:bg-card/60 text-muted-foreground border-border/40"
@@ -731,7 +731,7 @@ return (
                     if (active && payload && payload.length) {
                       const data = payload[0].payload;
                       return (
-                        <div className="bg-popover/90 backdrop-blur-md border border-border/50 text-popover-foreground text-xs p-2.5 rounded-lg shadow-lg font-mono">
+                        <div className="bg-popover/90 backdrop-blur-md border border-border/50 text-popover-foreground text-xs p-3 rounded-lg shadow-lg font-mono">
                           <p className="font-sans font-semibold border-b border-border/30 pb-1 mb-1">{data.monthLabel}</p>
                           <p>Spent: <span className="font-bold text-primary">{formatGBP(data.spent)}</span></p>
                           <p className="text-xs text-muted-foreground">Budget Limit: {formatGBP(data.budget)}</p>
@@ -758,7 +758,7 @@ return (
         {/* Right: Key Metrics Table */}
         <div className="lg:w-80 shrink-0 bg-muted/20 border border-border/30 rounded-lg p-4 space-y-3">
           <div className="flex items-center justify-between text-xs font-mono font-semibold text-foreground border-b border-border/20 pb-2">
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-2">
               Key metrics
               <TooltipProvider>
                 <Tooltip>
@@ -839,9 +839,9 @@ return (
             ][idx % 8];
 
             return (
-              <div key={category.id} className="py-2.5">
+              <div key={category.id} className="py-3">
                 {/* Category Row */}
-                <div className="group flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-0 py-1.5 hover:bg-muted/5 rounded-lg px-2 transition-colors">
+                <div className="group flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-0 min-h-8 py-1 hover:bg-muted/5 rounded-lg px-2 transition-colors">
                   {/* Left: Collapse, badge count, name, hover actions */}
                   <div className="flex items-center gap-2 flex-1 min-w-0">
                     <button
@@ -869,13 +869,13 @@ return (
                     <span className="font-bold text-sm text-foreground truncate">{category.name}</span>
 
                     {/* Hover actions */}
-                    <div className="flex gap-0.5 card-actions shrink-0 ml-1.5">
+                    <div className="flex gap-1 card-actions shrink-0 ml-2">
                       <button
                         onClick={() => {
                           setActiveCategoryId(category.id);
                           setIsAddItemOpen(true);
                         }}
-                        className="text-muted-foreground hover:text-foreground p-0.5"
+                        className="text-muted-foreground hover:text-foreground p-1"
                         title="Add item"
                       >
                         <Plus className="h-3.5 w-3.5" />
@@ -889,14 +889,14 @@ return (
                           setNewCategoryGroup(category.group || 'needs');
                           setIsEditCategoryOpen(true);
                         }}
-                        className="text-muted-foreground hover:text-foreground p-0.5"
+                        className="text-muted-foreground hover:text-foreground p-1"
                         title="Edit Category"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                       <button
                         onClick={() => handleDeleteCategory(category.id)}
-                        className="text-destructive hover:text-destructive p-0.5"
+                        className="text-destructive hover:text-destructive p-1"
                         title="Delete Category"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -923,7 +923,7 @@ return (
 
                 {/* Category Sub-items */}
                 {isExpanded && (
-                  <div className="space-y-1.5 pl-7 mt-1.5 border-l-2 border-border/10 ml-4">
+                  <div className="space-y-2 pl-7 mt-2 border-l-2 border-border/10 ml-4">
                     {category.items.filter(item => isItemActive(item, category)).map(item => {
                       const spentVal = getBudgetItemSpent(item, bankAccounts, recurrings);
                       const itemLeft = item.budgeted - spentVal;
@@ -945,20 +945,20 @@ return (
                             </span>
 
                             {/* Item hover actions */}
-                            <div className="flex gap-0.5 card-actions shrink-0 ml-1.5">
+                            <div className="flex gap-1 card-actions shrink-0 ml-2">
                               <button
                                 onClick={() => {
                                   setActiveBudgetItem({ ...item, categoryId: category.id });
                                   setIsEditItemOpen(true);
                                 }}
-                                className="text-muted-foreground hover:text-foreground p-0.5"
+                                className="text-muted-foreground hover:text-foreground p-1"
                                 title="Edit item"
                               >
                                 <Edit2 className="h-3 w-3" />
                               </button>
                               <button
                                 onClick={() => handleDeleteItem(category.id, item.id)}
-                                className="text-destructive hover:text-destructive p-0.5"
+                                className="text-destructive hover:text-destructive p-1"
                                 title="Delete item"
                               >
                                 <X className="h-3 w-3" />
@@ -985,7 +985,7 @@ return (
                       );
                     })}
                   {category.items.filter(item => isItemActive(item, category)).length === 0 && (
-                    <p className="text-xs text-muted-foreground italic pl-2.5 py-1">No items under this category. Click '+' to add.</p>
+                    <p className="text-xs text-muted-foreground italic pl-3 py-1">No items under this category. Click '+' to add.</p>
                   )}
                 </div>
               )}
