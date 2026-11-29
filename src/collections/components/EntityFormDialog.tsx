@@ -617,7 +617,7 @@ export function EntityFormDialog<T extends CollectionRow, R>({
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`Edit ${config.noun.singular}`}
+            aria-label={`Edit ${item ? config.card.title(item) : config.noun.singular}`}
             className="card-actions transition-opacity bg-background/80 hover:bg-primary hover:text-primary-foreground w-7 h-7"
           >
             <Pencil className="w-3.5 h-3.5" />
