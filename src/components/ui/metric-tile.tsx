@@ -131,7 +131,8 @@ export function MetricTile({
     isGradient
       ? 'ambient-card gradient-metric-tile'
       : 'surface-card',
-    'flex flex-col justify-between gap-3 border p-4 sm:p-5 text-left',
+    // A size container, so the value steps down to fit a narrow tile rather than spill out of it.
+    'flex flex-col justify-between gap-3 border p-4 sm:p-5 text-left [container-type:inline-size]',
     onClick &&
       'cursor-pointer transition-colors hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
     className,
@@ -150,7 +151,7 @@ export function MetricTile({
         <div className="min-w-0 space-y-1">
           <div
             className={cn(
-              'font-mono text-2xl sm:text-3xl font-semibold leading-none tracking-tight tabular-nums',
+              'font-mono text-xl [@container(min-width:10rem)]:text-2xl [@container(min-width:13rem)]:text-3xl font-semibold leading-none tracking-tight tabular-nums',
               VALUE_TONE[tone],
             )}
           >
