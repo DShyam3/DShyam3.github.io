@@ -192,7 +192,7 @@ export function decodeFineVectorsBin(buffer: ArrayBuffer): HexFineVectors {
 
 /** What the worker needs as well: the level cut into patches. */
 export interface HexDetailLevel extends HexDetailLookup {
-    /** Patch key (a resolution-1..4 cell) to the compacted cells inside it and their countries. */
+    /** Source patch to its compacted cells and countries. Levels 7 and 8 share level 6’s resolution-2 index. */
     patches: Map<string, [string, string][]>;
     /**
      * Pre-baked directed border edges per patch from `hex-map-v2-r{4,5,6}.bin`,
@@ -433,40 +433,9 @@ export function buildFineDetailLookup(res: 7 | 8, level6: HexDetailLookup, vecto
     };
 }
 
-/**
- * Builds a dynamic patch index and on-demand synthesizer for level 7 or 8 from
- * level 6's patches and the 1:10m vector bundle.
- */
+/** Fine tiers share level 6's source patches. Only a requested patch is subdivided. */
 export function buildFineDetailLevel(res: 7 | 8, level6: HexDetailLevel, vectors: HexFineVectors): HexDetailLevel {
-    const lookup = buildFineDetailLookup(res, level6, vectors);
-    const patchRes = patchResFor(res);
-    const patches = new Map<string, [string, string][]>();
-    const add = (pKey: string, cell: string, code: string) => {
-        let list = patches.get(pKey);
-        if (!list) {
-            list = [];
-            patches.set(pKey, list);
-        }
-        list.push([cell, code]);
-    };
-    for (const entries of level6.patches.values()) {
-        for (const [cell, code] of entries) {
-            const r = getResolution(cell);
-            if (r < patchRes) {
-                for (const child of cellToChildren(cell, patchRes)) add(child, child, code);
-            } else {
-                const pKey = r === patchRes ? cell : cellToParent(cell, patchRes);
-                add(pKey, cell, code);
-            }
-        }
-    }
-    return {
-        res,
-        compact: lookup.compact,
-        countryAt: lookup.countryAt,
-        patches,
-        vectors,
-    };
+    return { ...buildFineDetailLookup(res, level6, vectors), patches: level6.patches, vectors };
 }
 
 /** The whole level, patches and all: for the worker. */
@@ -551,19 +520,21 @@ export function buildPatch(level: HexDetailLevel, key: string, projection: MapPr
     let localPolys: number[] | null = null;
 
     if (level.vectors) {
-        const entries = level.patches.get(key) ?? [];
+        const patchRes = patchResFor(res);
+        const entries = level.patches.get(cellToParent(key, patchResFor(6))) ?? [];
         const interiorParent6 = new Set<string>();
         for (const [cell, code] of entries) {
             const r = getResolution(cell);
-            if (r <= 5) {
-                for (const c6 of cellToChildren(cell, 6)) interiorParent6.add(c6);
-                const ring = gridDisk(cell, 1);
-                const strictlyInterior = ring.every((nb) => nb === cell || level.compact.get(nb) === code);
-                for (const child of cellToChildren(cell, res)) {
-                    h3.push(child);
-                    codes.push(code);
-                    checkBorders.push(!strictlyInterior);
-                }
+            if (r > 5) continue;
+            // A compact cell can contain the requested patch, or be contained by it.
+            if (r < patchRes ? cellToParent(key, r) !== cell : cellToParent(cell, patchRes) !== key) continue;
+            const clipped = r < patchRes ? key : cell;
+            for (const c6 of cellToChildren(clipped, 6)) interiorParent6.add(c6);
+            const strictlyInterior = gridDisk(cell, 1).every((nb) => nb === cell || level.compact.get(nb) === code);
+            for (const child of cellToChildren(clipped, res)) {
+                h3.push(child);
+                codes.push(code);
+                checkBorders.push(!strictlyInterior);
             }
         }
         const all6 = cellToChildren(key, 6);
