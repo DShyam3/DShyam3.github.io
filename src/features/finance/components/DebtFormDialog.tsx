@@ -195,7 +195,7 @@ export function DebtFormDialog({
   };
 
   const field = (key: keyof FormState, label: string, props: React.ComponentProps<typeof Input> = {}) => (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <Label htmlFor={`${id}-${key}`} className="text-xs text-muted-foreground">{label}</Label>
       <Input
         id={`${id}-${key}`}
@@ -228,7 +228,7 @@ export function DebtFormDialog({
 
             {kind === 'standard' ? (
               <>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label htmlFor={`${id}-type`} className="text-xs text-muted-foreground">Type</Label>
                   <Select value={form.type} onValueChange={v => set('type', v as StandardType)}>
                     <SelectTrigger id={`${id}-type`} className="h-10"><SelectValue /></SelectTrigger>
@@ -237,7 +237,7 @@ export function DebtFormDialog({
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label htmlFor={`${id}-repayment`} className="text-xs text-muted-foreground">Repaid by</Label>
                   <Select value={form.repaymentType} onValueChange={v => set('repaymentType', v as FormState['repaymentType'])}>
                     <SelectTrigger id={`${id}-repayment`} className="h-10"><SelectValue /></SelectTrigger>
@@ -249,7 +249,7 @@ export function DebtFormDialog({
                 </div>
               </>
             ) : (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor={`${id}-plan`} className="text-xs text-muted-foreground">Plan</Label>
                 <Select value={form.plan} onValueChange={v => set('plan', v as StudentLoanPlanKey)}>
                   <SelectTrigger id={`${id}-plan`} className="h-10"><SelectValue /></SelectTrigger>
@@ -361,7 +361,7 @@ export function DebtFormDialog({
                   variant="outline"
                   onClick={addDraw}
                   aria-label="Add borrowing"
-                  className="shrink-0 gap-1.5 px-3.5"
+                  className="shrink-0 gap-2 px-4"
                 >
                   <Plus className="h-4 w-4" />
                   Add
@@ -370,7 +370,7 @@ export function DebtFormDialog({
             </div>
           </fieldset>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <Label htmlFor={`${id}-notes`} className="text-xs text-muted-foreground">Notes</Label>
             <Textarea id={`${id}-notes`} value={form.notes} onChange={e => set('notes', e.target.value)} rows={2} />
           </div>

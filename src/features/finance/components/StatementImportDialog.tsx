@@ -279,7 +279,7 @@ export function StatementImportDialog({
             <div className="space-y-3">
               {parsed.ambiguousDateCount > 0 && (
                 <div className="flex gap-2 rounded-lg border border-chart-4/30 bg-chart-4/10 px-3 py-2 text-xs text-foreground">
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-chart-4 mt-0.5" />
+                  <span className="flex h-4 shrink-0 items-center"><AlertTriangle className="h-3.5 w-3.5 text-chart-4" /></span>
                   <span>{parsed.ambiguousDateCount} numeric date{parsed.ambiguousDateCount === 1 ? '' : 's'} can mean two days. Confirm the date order above before importing.</span>
                 </div>
               )}
@@ -299,8 +299,8 @@ export function StatementImportDialog({
                 <>
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-muted-foreground">Select</span>
-                    <button type="button" onClick={() => choose(true)} className="rounded-md border border-border/40 px-2 py-0.5 text-muted-foreground hover:text-foreground hover:border-border/80">All</button>
-                    <button type="button" onClick={() => choose(false)} className="rounded-md border border-border/40 px-2 py-0.5 text-muted-foreground hover:text-foreground hover:border-border/80">None</button>
+                    <button type="button" onClick={() => choose(true)} className="inline-flex items-center rounded-md border border-border/40 px-2 leading-5 text-muted-foreground hover:text-foreground hover:border-border/80">All</button>
+                    <button type="button" onClick={() => choose(false)} className="inline-flex items-center rounded-md border border-border/40 px-2 leading-5 text-muted-foreground hover:text-foreground hover:border-border/80">None</button>
                     {skippedDuplicates > 0 && <span className="ml-auto text-muted-foreground">{skippedDuplicates} duplicate{skippedDuplicates === 1 ? '' : 's'} unticked</span>}
                   </div>
                   <div className="max-h-[36dvh] overflow-y-auto space-y-1 pr-1">
@@ -337,7 +337,7 @@ export function StatementImportDialog({
 
         <DialogFooter className="pt-3 gap-2 sm:gap-0">
           <Button variant="outline" type="button" onClick={() => changeOpen(false)} className="rounded-lg text-xs h-8">Cancel</Button>
-          <Button type="button" disabled={!selectedAccountId || selectedRows.length === 0 || isReading} onClick={handleImport} className="rounded-lg text-xs h-8 gap-1.5">
+          <Button type="button" disabled={!selectedAccountId || selectedRows.length === 0 || isReading} onClick={handleImport} className="rounded-lg text-xs h-8">
             <Upload className="h-3.5 w-3.5" /> Import {selectedRows.length || ''} row{selectedRows.length === 1 ? '' : 's'}
           </Button>
         </DialogFooter>

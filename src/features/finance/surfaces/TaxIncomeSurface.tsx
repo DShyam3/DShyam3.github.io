@@ -1140,13 +1140,13 @@ export default function TaxIncomeSurface({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
-            <Button onClick={() => setIsMinimumsDialogOpen(true)} variant="outline" size="sm" className="h-8 rounded-lg gap-1.5 border-border/40 text-xs font-mono">
+            <Button onClick={() => setIsMinimumsDialogOpen(true)} variant="outline" size="sm" className="h-8 rounded-lg border-border/40 text-xs font-mono">
               <TrendingUp className="h-3.5 w-3.5 text-positive" aria-hidden="true" /> vs Minimum
             </Button>
-            <Button onClick={() => setIsBenefitsDialogOpen(true)} variant="outline" size="sm" className="h-8 rounded-lg gap-1.5 border-border/40 text-xs font-mono">
+            <Button onClick={() => setIsBenefitsDialogOpen(true)} variant="outline" size="sm" className="h-8 rounded-lg border-border/40 text-xs font-mono">
               <Gift className="h-3.5 w-3.5 text-primary" /> Benefits ({settings.packageBenefits?.length || 0})
             </Button>
-            <Button onClick={() => setIsSettingsOpen(true)} size="sm" className="h-8 rounded-lg gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-mono">
+            <Button onClick={() => setIsSettingsOpen(true)} size="sm" className="h-8 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-mono">
               <Settings className="h-3.5 w-3.5" /> Settings
             </Button>
           </div>
@@ -1214,14 +1214,14 @@ export default function TaxIncomeSurface({
             <caption className="sr-only">Pay by period</caption>
             <thead>
               <tr className="border-b border-border/50 text-xs text-muted-foreground">
-                <th scope="col" className="pb-2.5 pr-4 text-left font-normal"><span className="sr-only">Item</span></th>
+                <th scope="col" className="pb-3 pr-4 text-left font-normal"><span className="sr-only">Item</span></th>
                 {PERIODS.map(p => (
                   <th
                     key={p.key}
                     scope="col"
                     data-period
                     data-active={p.key === period || undefined}
-                    className="pb-2.5 pl-4 text-right font-normal whitespace-nowrap"
+                    className="pb-3 pl-4 text-right font-normal whitespace-nowrap"
                   >
                     {p.label}
                   </th>
@@ -1248,7 +1248,7 @@ export default function TaxIncomeSurface({
                     >
                       <th scope="row" className={cn(cell, 'pr-4 text-left text-foreground', row.kind ? 'font-semibold' : 'font-normal')}>
                         {row.label}
-                        {row.note && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{row.note}</span>}
+                        {row.note && <span className="mt-1 block text-xs font-normal text-muted-foreground">{row.note}</span>}
                       </th>
                       {PERIODS.map(p => (
                         <td
@@ -1292,10 +1292,10 @@ export default function TaxIncomeSurface({
       <div className="holiday-tracker surface-card rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-4">
         <div className="holiday-tracker-head border-b border-border/30 pb-3">
           <div className="min-w-0">
-            <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-1.5">
+            <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
               <Calendar className="w-4 h-4 text-primary shrink-0" /> Holiday Tracker
             </h3>
-            <p className="text-xs text-muted-foreground font-mono mt-0.5">Open a month, then click a day to book from it or edit what is there.</p>
+            <p className="text-xs text-muted-foreground font-mono mt-1">Open a month, then click a day to book from it or edit what is there.</p>
           </div>
           <div className="flex items-center gap-2 shrink-0 self-start">
             <Button
@@ -1306,7 +1306,7 @@ export default function TaxIncomeSurface({
             >
               <Plus className="h-3.5 w-3.5" /> Book leave
             </Button>
-            <div className="flex items-center gap-1 shrink-0 bg-muted/20 border border-border/40 rounded-lg p-0.5 font-mono">
+            <div className="flex items-center gap-1 shrink-0 bg-muted/20 border border-border/40 rounded-lg p-1 font-mono">
               <Button
                 type="button"
                 variant="ghost"
@@ -1371,9 +1371,9 @@ export default function TaxIncomeSurface({
         </div>
 
         {/* Birthday Day Off Benefit Bar */}
-        <div className="rounded-lg border border-border/30 bg-muted/20 p-3 space-y-2.5 font-mono">
+        <div className="rounded-lg border border-border/30 bg-muted/20 p-3 space-y-3 font-mono">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
               <span className="text-xs font-semibold text-foreground flex items-center gap-1">
                 <span>🎂</span> Birthday Day Off
               </span>
@@ -1382,16 +1382,16 @@ export default function TaxIncomeSurface({
                   {(() => {
                     const bookedBday = getBirthdayLeaveUsedEntry();
                     return bookedBday ? (
-                      <span className="bg-primary/20 text-primary text-xs px-1.5 py-0.5 rounded-sm border border-primary/40 font-semibold">
+                      <span className="bg-primary/20 text-primary text-xs leading-5 px-2 rounded-sm border border-primary/40 font-semibold">
                         Booked · {formatUkDate(bookedBday.startDate)}
                       </span>
                     ) : (
-                      <span className="bg-positive/20 text-positive text-xs px-1.5 py-0.5 rounded-sm border border-positive/40 font-semibold">
+                      <span className="bg-positive/20 text-positive text-xs leading-5 px-2 rounded-sm border border-positive/40 font-semibold">
                         1d Available
                       </span>
                     );
                   })()}
-                  <span className="bg-muted/40 text-muted-foreground text-xs px-1.5 py-0.5 rounded-sm border border-border/40">
+                  <span className="bg-muted/40 text-muted-foreground text-xs leading-5 px-2 rounded-sm border border-border/40">
                     {BIRTHDAY_LEAVE_RULE_LABELS[settings.birthdayLeaveRule || 'within_week'].shortLabel}
                   </span>
                 </>
@@ -1404,7 +1404,7 @@ export default function TaxIncomeSurface({
               variant="outline"
               size="sm"
               onClick={() => setIsBirthdayConfigOpen(prev => !prev)}
-              className="h-7 px-2.5 rounded-lg text-xs border-border/40 bg-background/50 hover:bg-muted/40 font-mono shrink-0"
+              className="h-7 px-3 rounded-lg text-xs border-border/40 bg-background/50 hover:bg-muted/40 font-mono shrink-0"
             >
               {isBirthdayConfigOpen ? 'Close' : 'Configure'}
             </Button>
@@ -1425,7 +1425,7 @@ export default function TaxIncomeSurface({
           )}
 
           {isBirthdayConfigOpen && (
-            <div className="border-t border-border/30 pt-2.5 space-y-2.5 text-left">
+            <div className="border-t border-border/30 pt-3 space-y-3 text-left">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="tracker-bday-enabled" className="text-xs font-normal text-muted-foreground">
                   Birthday Day Off (+1 paid day)
@@ -1490,13 +1490,13 @@ export default function TaxIncomeSurface({
                   </div>
                 </>
               )}
-              <div className="flex justify-end gap-1.5 pt-1">
+              <div className="flex justify-end gap-2 pt-1">
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
                   onClick={() => setIsBirthdayConfigOpen(false)}
-                  className="h-7 px-2.5 rounded-lg text-xs font-mono"
+                  className="h-7 px-3 rounded-lg text-xs font-mono"
                 >
                   Cancel
                 </Button>
@@ -1504,7 +1504,7 @@ export default function TaxIncomeSurface({
                   type="button"
                   size="sm"
                   onClick={handleSaveBirthdayConfig}
-                  className="h-7 px-2.5 rounded-lg text-xs bg-primary text-primary-foreground font-mono"
+                  className="h-7 px-3 rounded-lg text-xs bg-primary text-primary-foreground font-mono"
                 >
                   Save
                 </Button>
@@ -1523,11 +1523,11 @@ export default function TaxIncomeSurface({
             className="w-full p-3 flex items-center justify-between gap-2 text-left hover:bg-primary/10 transition-colors"
           >
             <div className="min-w-0">
-              <div className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <div className="text-xs font-semibold text-foreground flex items-center gap-2">
                 <Sparkles className="h-3.5 w-3.5 text-primary shrink-0" />
                 <span>Optimal Leave Maximiser ({currentTaxYear})</span>
               </div>
-              <p className="text-xs text-muted-foreground mt-0.5 truncate">
+              <p className="text-xs text-muted-foreground mt-1 truncate">
                 {optimalPlan.recommendedLeaveDays === 0 && !optimalPlan.recommendedUsesBirthday ? (
                   optimalPlan.remainingAllowanceAfterPlan > 0 ? (
                     <>
@@ -1561,7 +1561,7 @@ export default function TaxIncomeSurface({
           {isMaximiserOpen && (
             <div id="holiday-maximiser-panel" className="border-t border-primary/20 p-3 space-y-3 bg-card/60">
               {realCurrentMonth === 0 && currentTaxYear === realCurrentYear && (
-                <div className="rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1.5 text-xs text-primary font-semibold flex items-center gap-1.5">
+                <div className="rounded-lg border border-primary/40 bg-primary/10 min-h-8 px-3 py-1 text-xs text-primary font-semibold flex items-center gap-2">
                   <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>January annual leave planner — lock in your {currentTaxYear} dates early</span>
                 </div>
@@ -1586,14 +1586,14 @@ export default function TaxIncomeSurface({
                       handleBrowseYear(realCurrentYear + 1);
                       setIsMaximiserOpen(true);
                     }}
-                    className="h-7 px-2.5 rounded-lg text-xs border-border/40 bg-background/60 hover:bg-muted/40 font-mono"
+                    className="h-7 px-3 rounded-lg text-xs border-border/40 bg-background/60 hover:bg-muted/40 font-mono"
                   >
                     Plan {realCurrentYear + 1} Full Year →
                   </Button>
                 </div>
               )}
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">
                     Strategy bias
@@ -1614,7 +1614,7 @@ export default function TaxIncomeSurface({
                 </p>
               </div>
 
-              <div className="rounded-lg border border-border/40 bg-muted/20 p-2.5 flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-lg border border-border/40 bg-muted/20 p-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="text-xs">
                   <span className="text-muted-foreground">Recommended plan: </span>
                   <span className="font-semibold text-foreground">
@@ -1633,7 +1633,7 @@ export default function TaxIncomeSurface({
                   size="sm"
                   disabled={optimalPlan.bridges.filter(b => b.recommended).length === 0}
                   onClick={handleBookAllRecommended}
-                  className="h-7 px-2.5 rounded-lg text-xs bg-primary text-primary-foreground font-mono shrink-0"
+                  className="h-7 px-3 rounded-lg text-xs bg-primary text-primary-foreground font-mono shrink-0"
                 >
                   Book recommended
                 </Button>
@@ -1645,7 +1645,7 @@ export default function TaxIncomeSurface({
                     <div
                       key={bridge.id}
                       className={cn(
-                        'rounded-lg border p-2.5 space-y-1.5 text-left transition-colors',
+                        'rounded-lg border p-3 space-y-2 text-left transition-colors',
                         bridge.recommended
                           ? 'border-primary/40 bg-primary/5'
                           : 'border-border/30 bg-muted/15',
@@ -1653,21 +1653,21 @@ export default function TaxIncomeSurface({
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="text-xs font-bold text-foreground">{bridge.label}</span>
                             {bridge.recommended && (
-                              <span className="bg-primary/20 text-primary border border-primary/40 rounded-sm px-1.5 py-0.5 text-xs font-semibold">
+                              <span className="bg-primary/20 text-primary border border-primary/40 rounded-sm px-2 text-xs leading-5 font-semibold">
                                 Recommended
                               </span>
                             )}
                             {bridge.tierLabel && (
-                              <span className="bg-muted/40 text-muted-foreground border border-border/40 rounded-sm px-1.5 py-0.5 text-xs">
+                              <span className="bg-muted/40 text-muted-foreground border border-border/40 rounded-sm px-2 text-xs leading-5">
                                 {bridge.tierLabel}
                               </span>
                             )}
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                            <span className="bg-positive/20 text-positive border border-positive/40 rounded-sm px-1.5 py-0.5 font-semibold tabular-nums">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="bg-positive/20 text-positive border border-positive/40 rounded-sm px-2 leading-5 font-semibold tabular-nums">
                               {bridge.leaveDaysRequired}d{bridge.usesBirthdayDay ? (
                                 <> + 1<span aria-hidden="true">🎂</span><span className="sr-only">birthday day off</span></>
                               ) : ''} → {bridge.totalDaysOff}d off · {bridge.efficiency}x
@@ -1679,13 +1679,13 @@ export default function TaxIncomeSurface({
                           variant={bridge.recommended ? 'default' : 'outline'}
                           size="sm"
                           onClick={() => handleBookBridge(bridge)}
-                          className="h-7 px-2.5 rounded-lg text-xs font-mono shrink-0"
+                          className="h-7 px-3 rounded-lg text-xs font-mono shrink-0"
                         >
                           Book
                         </Button>
                       </div>
 
-                      <div className="space-y-0.5 text-xs text-muted-foreground pt-0.5">
+                      <div className="space-y-1 text-xs text-muted-foreground pt-1">
                         <p>
                           <span className="text-foreground font-semibold">Off:</span>{' '}
                           {formatUkDate(bridge.breakStartDate, true)} – {formatUkDate(bridge.breakEndDate, true)}
@@ -1732,30 +1732,30 @@ export default function TaxIncomeSurface({
         </div>
 
         {/* Holiday Calendar Legend */}
-        <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-muted-foreground px-0.5 border-b border-border/30 pb-3">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-muted-foreground border-b border-border/30 pb-3">
+          <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-sm bg-chart-5/25 border border-chart-5/50" />
             <span className="text-chart-5 font-semibold">Bank Holiday</span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-sm bg-positive/25 border border-positive/50" />
             <span className="text-positive font-semibold">Booked Leave</span>
           </div>
           {(settings.birthdayLeaveEnabled || getBirthdayLeaveUsedCount() > 0) && (
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-sm bg-primary/25 border border-primary/50" />
               <span className="text-primary font-semibold">🎂 Birthday Day Off</span>
             </div>
           )}
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-sm bg-chart-4/25 border border-chart-4/50" />
             <span className="text-chart-4 font-semibold">Sick Day</span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-sm border border-dashed border-muted-foreground/60 bg-[linear-gradient(90deg,hsl(var(--muted-foreground)/0.4)_50%,transparent_50%)]" />
             <span>Half Day (AM left, PM right)</span>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-sm bg-muted/40 border border-border/30" />
             <span>Working Day</span>
           </div>
@@ -1805,19 +1805,19 @@ export default function TaxIncomeSurface({
                 >
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-mono font-semibold text-foreground">{month}</span>
-                    <div className="flex items-center gap-1.5 text-xs">
+                    <div className="flex items-center gap-2 text-xs">
                       {monthHolidaysBooked > 0 && (
-                        <span className="bg-positive/20 text-positive font-mono text-xs px-1.5 py-0.5 rounded-sm border border-positive/40 font-semibold">
+                        <span className="bg-positive/20 text-positive font-mono text-xs leading-5 px-2 rounded-sm border border-positive/40 font-semibold">
                           {monthHolidaysBooked}d booked
                         </span>
                       )}
                       {monthBirthdayBooked > 0 && (
-                        <span className="bg-primary/20 text-primary font-mono text-xs px-1.5 py-0.5 rounded-sm border border-primary/40 font-semibold">
+                        <span className="bg-primary/20 text-primary font-mono text-xs leading-5 px-2 rounded-sm border border-primary/40 font-semibold">
                           🎂 {monthBirthdayBooked}d bday
                         </span>
                       )}
                       {monthSickDaysBooked > 0 && (
-                        <span className="bg-chart-4/20 text-chart-4 font-mono text-xs px-1.5 py-0.5 rounded-sm border border-chart-4/40 font-semibold">
+                        <span className="bg-chart-4/20 text-chart-4 font-mono text-xs leading-5 px-2 rounded-sm border border-chart-4/40 font-semibold">
                           {monthSickDaysBooked}d sick
                         </span>
                       )}
@@ -1954,7 +1954,7 @@ export default function TaxIncomeSurface({
                               </div>
                             )}
                           </TooltipTrigger>
-                          <TooltipContent side="top" className="text-xs p-2.5 rounded-lg bg-popover border border-border/60 shadow-md font-mono">
+                          <TooltipContent side="top" className="text-xs p-3 rounded-lg bg-popover border border-border/60 shadow-md font-mono">
                             <p className="font-bold text-foreground mb-1">{dayNum} {month} {currentTaxYear}</p>
                             <div className="space-y-1 text-muted-foreground font-mono text-xs">
                               {getTooltipDetails().map((detail, idx) => {
@@ -1985,10 +1985,10 @@ export default function TaxIncomeSurface({
                   {isExpanded && (
                     <div className="border-t border-border/20 mt-3 pt-3 space-y-3">
                       {/* Overlapping Holidays List */}
-                      <div className="space-y-1.5">
+                      <div className="space-y-2">
                         <span className="text-xs font-mono font-semibold text-muted-foreground uppercase tracking-wider block">Booked Leave &amp; Sick Days</span>
                         {overlappingHolidays.length > 0 ? (
-                          <div className="space-y-1.5">
+                          <div className="space-y-2">
                             {overlappingHolidays.map(hol => {
                               const isSick = hol.type === 'sick';
                               const isBirthday = hol.type === 'birthday';
@@ -2017,12 +2017,12 @@ export default function TaxIncomeSurface({
                                 <div
                                   key={hol.id}
                                   onClick={(e) => e.stopPropagation()}
-                                  className="border rounded-lg p-2.5 flex items-center justify-between text-xs bg-muted/30 border-border/30"
+                                  className="border rounded-lg p-3 flex items-center justify-between text-xs bg-muted/30 border-border/30"
                                 >
                                   <div className="space-y-1 min-w-0 pr-2 text-left">
-                                    <div className="flex flex-wrap items-center gap-1.5">
+                                    <div className="flex flex-wrap items-center gap-2">
                                       <span className={cn(
-                                        "text-xs uppercase font-mono font-semibold px-1 py-0.5 rounded border",
+                                        "text-xs leading-5 uppercase font-mono font-semibold px-1 rounded border",
                                         isSick
                                           ? "bg-chart-4/15 text-chart-4 border-chart-4/30"
                                           : isBirthday
@@ -2037,8 +2037,8 @@ export default function TaxIncomeSurface({
                                       {formatHolidayDates(hol.startDate, hol.endDate)} ({isHalfDay(hol) && hol.halfDay ? `half day, ${HALF_DAY_LABEL[hol.halfDay]}` : `${hol.count} ${hol.count === 1 ? 'day' : 'days'}`})
                                     </span>
                                     {isRegularHoliday && attachedBday && (
-                                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                                        <span className="bg-primary/20 text-primary border border-primary/40 rounded-sm px-1.5 py-0.5 text-xs font-mono font-semibold">
+                                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                                        <span className="bg-primary/20 text-primary border border-primary/40 rounded-sm px-2 text-xs leading-5 font-mono font-semibold">
                                           + {attachedBday.count}d 🎂 ({formatUkDate(attachedBday.startDate)})
                                         </span>
                                         <button
@@ -2055,7 +2055,7 @@ export default function TaxIncomeSurface({
                                       </div>
                                     )}
                                     {isRegularHoliday && !attachedBday && settings.birthdayLeaveEnabled && eligibleBdayDate && !yearBdayEntry && (
-                                      <div className="pt-0.5">
+                                      <div className="pt-1">
                                         <button
                                           type="button"
                                           onClick={(e) => {
@@ -2063,7 +2063,7 @@ export default function TaxIncomeSurface({
                                             handleApplyBirthdayToHoliday(hol, eligibleBdayDate);
                                           }}
                                           aria-label="Use Birthday Day Off on this leave (saves one day)"
-                                          className="bg-primary/15 hover:bg-primary/25 text-primary border border-primary/40 rounded-md px-2 py-0.5 text-xs font-mono font-semibold transition-colors"
+                                          className="bg-primary/15 hover:bg-primary/25 text-primary border border-primary/40 rounded-md px-2 text-xs leading-5 font-mono font-semibold transition-colors"
                                         >
                                           🎂 Use Birthday Day (-1d)
                                         </button>
@@ -2174,13 +2174,13 @@ export default function TaxIncomeSurface({
     </DialogHeader>
 
     <div className="space-y-3 font-mono text-left">
-      <div role="group" aria-label="Leave type" className="flex flex-wrap items-center gap-1 p-0.5 bg-background/80 rounded-lg border border-border/40 w-fit max-w-full">
+      <div role="group" aria-label="Leave type" className="flex flex-wrap items-center gap-1 p-1 bg-background/80 rounded-lg border border-border/40 w-fit max-w-full">
         <button
           type="button"
           aria-pressed={inlineType === 'holiday'}
           onClick={() => setInlineType('holiday')}
           className={cn(
-            "px-2.5 py-1 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border",
+            "px-3 py-1 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border",
             inlineType === 'holiday'
               ? "bg-positive/20 text-positive border-positive/40 font-semibold shadow-xs"
               : "border-transparent text-muted-foreground hover:text-foreground"
@@ -2213,7 +2213,7 @@ export default function TaxIncomeSurface({
               }
             }}
             className={cn(
-              "px-2.5 py-1 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border",
+              "px-3 py-1 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border",
               inlineType === 'birthday'
                 ? "bg-primary/20 text-primary border-primary/40 font-semibold shadow-xs"
                 : "border-transparent text-muted-foreground hover:text-foreground"
@@ -2231,7 +2231,7 @@ export default function TaxIncomeSurface({
             setInlineBirthdayIntent(false);
           }}
           className={cn(
-            "px-2.5 py-1 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border",
+            "px-3 py-1 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border",
             inlineType === 'sick'
               ? "bg-chart-4/20 text-chart-4 border-chart-4/40 font-semibold shadow-xs"
               : "border-transparent text-muted-foreground hover:text-foreground"
@@ -2296,7 +2296,7 @@ export default function TaxIncomeSurface({
             table: "w-full max-w-[18rem] mx-auto border-collapse",
             head_row: "flex",
             head_cell: "flex-1 text-muted-foreground font-normal text-[0.8rem]",
-            row: "flex w-full mt-1.5",
+            row: "flex w-full mt-2",
             cell: "flex-1 text-center text-sm p-0 relative focus-within:relative focus-within:z-20 [&:has([aria-selected])]:bg-primary/15 [&:has(.day-range-start)]:rounded-l-md [&:has(.day-range-end)]:rounded-r-md first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md",
             day: cn(buttonVariants({ variant: 'ghost' }), "holiday-day h-9 w-full p-0 font-normal aria-selected:opacity-100"),
             day_range_start: "day-range-start",
@@ -2348,7 +2348,7 @@ export default function TaxIncomeSurface({
       {inlineIsSingleDay && (
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <span id="holiday-inline-length-label" className="text-xs font-medium leading-snug text-muted-foreground font-mono">Length</span>
-          <div role="group" aria-labelledby="holiday-inline-length-label" className="flex items-center gap-1 p-0.5 bg-background/80 rounded-lg border border-border/40">
+          <div role="group" aria-labelledby="holiday-inline-length-label" className="flex items-center gap-1 p-1 bg-background/80 rounded-lg border border-border/40">
             {([null, 'am', 'pm'] as const).map(half => {
               const selected = inlineHalfDay === half;
               return (
@@ -2360,7 +2360,7 @@ export default function TaxIncomeSurface({
                   title={half !== null && !inlineDayIsWorking ? 'Not a working day' : undefined}
                   onClick={() => chooseInlineLength(half)}
                   className={cn(
-                    "px-2.5 py-1 rounded text-xs font-mono font-medium transition-colors border disabled:opacity-40 disabled:pointer-events-none",
+                    "px-3 py-1 rounded text-xs font-mono font-medium transition-colors border disabled:opacity-40 disabled:pointer-events-none",
                     selected
                       ? "bg-primary/15 text-foreground border-primary/40 font-semibold shadow-xs"
                       : "border-transparent text-muted-foreground hover:text-foreground"
@@ -2400,7 +2400,7 @@ export default function TaxIncomeSurface({
                 setInlineBirthdayIntent(nextVal);
                 setInlineCount(String(count));
               }}
-              className="h-7 px-2.5 rounded-lg text-xs font-mono shrink-0"
+              className="h-7 px-3 rounded-lg text-xs font-mono shrink-0"
             >
               {inlineUseBirthdayDay ? `Included (-${inlineBirthdayCount}d)` : `Use +${inlineBirthdayCount}d 🎂`}
             </Button>
@@ -2408,7 +2408,7 @@ export default function TaxIncomeSurface({
         )}
 
       {inlineType !== 'birthday' && (
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <div className="flex items-center justify-between gap-3">
             <Label htmlFor="holiday-inline-count" className="text-xs text-muted-foreground font-mono">Days counted</Label>
             <Input
@@ -2423,7 +2423,7 @@ export default function TaxIncomeSurface({
               className="h-9 w-20 rounded-lg text-xs text-right tabular-nums border-border/40 bg-background/50 font-mono"
             />
           </div>
-          <div id="holiday-inline-count-note" className="space-y-1.5">
+          <div id="holiday-inline-count-note" className="space-y-2">
             {inlineRangeSummary && !inlineHalfDay && (
               <p className="text-xs text-muted-foreground leading-relaxed">
                 {countOf(inlineRangeSummary.workingDays, 'working day')}
@@ -2444,7 +2444,7 @@ export default function TaxIncomeSurface({
               </p>
             )}
             {inlineCountDiffers && (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-chart-5/40 bg-chart-5/10 px-2.5 py-1.5">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-chart-5/40 bg-chart-5/10 px-3 py-1">
                 <span className="text-xs text-foreground">
                   {editingHolidayId && inlineOriginalHoliday && Number(inlineCount) === inlineOriginalHoliday.count
                     ? `Saved as ${inlineCount}; these dates count ${inlineExpectedCount}.`
@@ -2455,7 +2455,7 @@ export default function TaxIncomeSurface({
                   size="sm"
                   variant="outline"
                   onClick={() => setInlineCount(String(inlineExpectedCount))}
-                  className="h-7 px-2.5 rounded-lg text-xs font-mono shrink-0"
+                  className="h-7 px-3 rounded-lg text-xs font-mono shrink-0"
                 >
                   Use {inlineExpectedCount}
                 </Button>
@@ -2504,15 +2504,15 @@ export default function TaxIncomeSurface({
           <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">Total Active Benefits</span>
           <span className="font-mono text-xl font-bold text-foreground">
             {formatGBP(results.totalBenefitsValue)}
-            <span className="text-xs font-normal text-muted-foreground ml-1.5">/ year</span>
+            <span className="text-xs font-normal text-muted-foreground ml-2">/ year</span>
           </span>
           {results.benefitTaxDeduction > 0 && (
-            <span className="block text-xs font-mono text-destructive mt-0.5">
+            <span className="block text-xs font-mono text-destructive mt-1">
               -{formatGBP(results.benefitTaxDeduction)}/yr benefit-in-kind tax (-{formatGBP(results.benefitTaxDeduction / 12)}/mo)
             </span>
           )}
           {results.benefitTaxCollectedByCode && (
-            <span className="block text-xs font-mono text-muted-foreground mt-0.5">
+            <span className="block text-xs font-mono text-muted-foreground mt-1">
               About {formatGBP(results.benefitTax)}/yr benefit-in-kind tax is collected through your tax code (allowance
               below {formatGBPNoPence(UK_STATUTORY_PERSONAL_ALLOWANCE)}), so it is not taken again here.
             </span>
@@ -2536,7 +2536,7 @@ export default function TaxIncomeSurface({
               onClick={() => setIsAddBenefitOpen(v => !v)}
               className="flex w-full items-center justify-between gap-2 text-left text-xs font-bold uppercase tracking-wider text-foreground"
             >
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-2">
                 {editingBenefitId ? (
                   <>
                     <Pencil className="w-3.5 h-3.5 text-primary" /> Edit Benefit
@@ -2631,7 +2631,7 @@ export default function TaxIncomeSurface({
           </div>
         </div>
 
-        <div className="space-y-1.5 pt-1">
+        <div className="space-y-2 pt-1">
           <span id="benefit-kind-label" className="block text-xs text-muted-foreground font-mono">Taxed as</span>
           <PillSwitch
             label="Taxed as"
@@ -2660,7 +2660,7 @@ export default function TaxIncomeSurface({
           <Button
             type="button"
             onClick={handleAddBenefit}
-            className="h-9 rounded-lg gap-1.5 bg-primary text-primary-foreground font-semibold text-xs font-mono px-4"
+            className="h-9 rounded-lg gap-2 bg-primary text-primary-foreground font-semibold text-xs font-mono px-4"
           >
             {editingBenefitId ? (
               <>
@@ -2687,7 +2687,7 @@ export default function TaxIncomeSurface({
             const annualVal = benefitValueOf(benefit, settings.grossSalary);
             return (
               <div key={benefit.id} className="flex items-center justify-between p-3 rounded-lg border border-border/40 bg-card/40 hover:bg-card/60 transition-colors">
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <span className="text-lg shrink-0">{benefit.emoji || '🎁'}</span>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold font-mono text-foreground truncate">{benefit.name}</p>
@@ -2701,7 +2701,7 @@ export default function TaxIncomeSurface({
                     )}
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   <div className="text-right pr-1">
                     <span className="block font-mono text-xs font-bold text-foreground tabular-nums">+{formatGBP(annualVal)}</span>
                     <span className="block font-mono text-xs text-muted-foreground tabular-nums">+{formatGBP(annualVal / 12)}/mo</span>
@@ -2731,9 +2731,9 @@ export default function TaxIncomeSurface({
 
           {(!settings.packageBenefits || settings.packageBenefits.length === 0) && (
             <div className="text-center py-6 border border-dashed border-border/40 rounded-lg font-mono">
-              <Gift className="w-8 h-8 text-muted-foreground/40 mx-auto mb-1.5" />
+              <Gift className="w-8 h-8 text-muted-foreground/40 mx-auto mb-2" />
               <p className="text-xs font-medium text-muted-foreground">No extra benefits added yet.</p>
-              <p className="text-xs text-muted-foreground/80 mt-0.5">Select a preset above or enter custom additions to build your total package.</p>
+              <p className="text-xs text-muted-foreground/80 mt-1">Select a preset above or enter custom additions to build your total package.</p>
             </div>
           )}
         </div>
@@ -2791,14 +2791,14 @@ export default function TaxIncomeSurface({
             </span>
             <span className="mt-1 block text-xl font-bold text-positive tabular-nums">
               +{formatGBP(combinedExtras)}
-              <span className="text-xs font-normal text-muted-foreground ml-1.5">/ year</span>
+              <span className="text-xs font-normal text-muted-foreground ml-2">/ year</span>
             </span>
-            <span className="mt-0.5 block text-xs text-muted-foreground">
+            <span className="mt-1 block text-xs text-muted-foreground">
               Notational value of extra days off and employer pension above the UK statutory floor.
             </span>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             <div className="flex items-start justify-between gap-4 rounded-lg border border-border/40 bg-card/40 p-3">
               <div className="min-w-0 flex-1 space-y-1">
                 <span className="block text-xs font-semibold text-foreground">Paid Annual Leave</span>

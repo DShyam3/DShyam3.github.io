@@ -80,7 +80,7 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
               : 'Add a subscription, membership, or regular bill to your recurring schedule.'}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={onSave} className="space-y-3.5 pt-2 font-mono">
+        <form onSubmit={onSave} className="space-y-4 pt-2 font-mono">
           {/* Template Selector */}
           <div className="space-y-1">
             <Label htmlFor="rec-template" className="text-xs font-mono text-muted-foreground">Preset Template</Label>

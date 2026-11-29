@@ -68,7 +68,7 @@ export function AlertList({ alerts }: { alerts: FinanceAlert[] }) {
         const Icon = ICON[alert.severity];
         return (
           <li key={keyOf(alert)} className="flex items-start gap-2">
-            <Icon className={cn('mt-0.5 h-3.5 w-3.5 shrink-0', TONE[alert.severity])} aria-hidden />
+            <span className="flex h-4 shrink-0 items-center"><Icon className={cn('h-3.5 w-3.5', TONE[alert.severity])} aria-hidden /></span>
             <span className="font-sans text-xs text-foreground">{phrase(alert)}</span>
           </li>
         );

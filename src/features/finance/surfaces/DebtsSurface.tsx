@@ -122,7 +122,7 @@ export default function DebtsSurface() {
               </>
             ) : 'Mortgages, car finance, cards and personal loans.'}
           </p>
-          <Button onClick={openAdd} className="gap-1.5">
+          <Button onClick={openAdd}>
             <Plus className="h-4 w-4" aria-hidden /> Add debt
           </Button>
         </div>

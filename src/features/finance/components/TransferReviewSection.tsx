@@ -131,12 +131,12 @@ export function TransferReviewSection() {
     <div className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-4">
       <div className="min-w-0">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground font-mono">Possible transfers</h3>
-        <p className="text-xs text-muted-foreground font-mono mt-0.5">
+        <p className="text-xs text-muted-foreground font-mono mt-1">
           Same amount, close dates, different accounts -- that is evidence, not proof.
           Confirm a pair and it stops counting as income or spending.
         </p>
         {transferExclusionsFailed && (
-          <p role="alert" className="text-xs text-destructive font-mono mt-1.5">
+          <p role="alert" className="text-xs text-destructive font-mono mt-2">
             Confirmed transfers could not load. Rows already answered show here
             again, and income and spending include them until they do.
           </p>
@@ -150,7 +150,7 @@ export function TransferReviewSection() {
       ))}
 
       {pending.length > 0 && (
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           {(showAllPending ? pending : pending.slice(0, PREVIEW)).map(pair => (
             <div
               key={`${pair.outflowId}_${pair.inflowId}`}
@@ -177,7 +177,7 @@ export function TransferReviewSection() {
                     ))}
                 </div>
               </div>
-              <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5">
+              <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
                 <Button
                   size="sm"
                   variant="ghost"
@@ -210,11 +210,11 @@ export function TransferReviewSection() {
       )}
 
       {transferLinks.length > 0 && (
-        <div className="space-y-1.5 pt-1 border-t border-border/20">
+        <div className="space-y-2 pt-1 border-t border-border/20">
           {(showAllLinks ? transferLinks : transferLinks.slice(0, PREVIEW)).map(link => (
             <div
               key={link.id}
-              className="flex items-center gap-3 rounded-lg border border-border/20 bg-card/20 px-3 py-1.5 text-muted-foreground"
+              className="flex items-center gap-3 rounded-lg border border-border/20 bg-card/20 min-h-8 px-3 py-1 text-muted-foreground"
             >
               <div className="min-w-0 flex-1 text-xs font-mono truncate">
                 {transactionName(link.outflowTransactionId)} {'→'} {transactionName(link.inflowTransactionId)}
@@ -244,7 +244,7 @@ export function TransferReviewSection() {
       )}
 
       {transferDismissals.length > 0 && (
-        <div className="space-y-1.5 pt-1 border-t border-border/20">
+        <div className="space-y-2 pt-1 border-t border-border/20">
           <button
             type="button"
             onClick={() => setShowDismissed(open => !open)}
@@ -257,7 +257,7 @@ export function TransferReviewSection() {
           {showDismissed && transferDismissals.map(dismissal => (
             <div
               key={dismissal.id}
-              className="flex items-center gap-3 rounded-lg border border-border/20 bg-card/20 px-3 py-1.5 text-muted-foreground"
+              className="flex items-center gap-3 rounded-lg border border-border/20 bg-card/20 min-h-8 px-3 py-1 text-muted-foreground"
             >
               <div className="min-w-0 flex-1 text-xs font-mono truncate">
                 {transactionName(dismissal.outflowTransactionId)} {'→'} {transactionName(dismissal.inflowTransactionId)}
@@ -280,7 +280,7 @@ export function TransferReviewSection() {
         <div className="space-y-2 pt-3 border-t border-border/20">
           <div className="min-w-0">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground font-mono">One-sided transfers</h4>
-            <p className="text-xs text-muted-foreground font-mono mt-0.5">
+            <p className="text-xs text-muted-foreground font-mono mt-1">
               Called a transfer, but nothing matching arrived in or left another
               tracked account. If the other side is an account of yours not
               tracked here, it is not spending or income.
@@ -307,7 +307,7 @@ export function TransferReviewSection() {
                   ))}
                 </div>
               </div>
-              <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5">
+              <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
                 <Button
                   size="sm"
                   variant="ghost"
@@ -341,7 +341,7 @@ export function TransferReviewSection() {
           {internalLegs.map(decision => (
             <div
               key={decision.id}
-              className="flex items-center gap-3 rounded-lg border border-border/20 bg-card/20 px-3 py-1.5 text-muted-foreground"
+              className="flex items-center gap-3 rounded-lg border border-border/20 bg-card/20 min-h-8 px-3 py-1 text-muted-foreground"
             >
               <div className="min-w-0 flex-1 text-xs font-mono truncate">
                 {transactionName(decision.transactionId)} ({accountName(accountOf(decision.transactionId))})
@@ -372,7 +372,7 @@ export function TransferReviewSection() {
               {showExternalLegs && externalLegs.map(decision => (
                 <div
                   key={decision.id}
-                  className="flex items-center gap-3 rounded-lg border border-border/20 bg-card/20 px-3 py-1.5 text-muted-foreground"
+                  className="flex items-center gap-3 rounded-lg border border-border/20 bg-card/20 min-h-8 px-3 py-1 text-muted-foreground"
                 >
                   <div className="min-w-0 flex-1 text-xs font-mono truncate">
                     {transactionName(decision.transactionId)}

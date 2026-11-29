@@ -179,9 +179,9 @@ export default function BankAccountsSection() {
             <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-primary shrink-0" /> Bank Accounts & Credit Cards
             </h3>
-            <p className="text-xs text-muted-foreground font-mono mt-0.5">Monitor current balances, card products, and credit accounts</p>
+            <p className="text-xs text-muted-foreground font-mono mt-1">Monitor current balances, card products, and credit accounts</p>
           </div>
-          <Button onClick={() => setIsAddAccountOpen(true)} className="rounded-lg gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 text-xs h-8 px-3 shrink-0 self-start sm:self-auto font-mono">
+          <Button onClick={() => setIsAddAccountOpen(true)} className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs h-8 px-3 shrink-0 self-start sm:self-auto font-mono">
             <Plus className="h-3.5 w-3.5" /> Add Account
           </Button>
         </div>
@@ -202,7 +202,7 @@ export default function BankAccountsSection() {
         return (
           <div className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 <h4 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
                   <Activity className="h-4 w-4 text-primary shrink-0" /> TrueLayer Open Banking
                 </h4>
@@ -212,12 +212,12 @@ export default function BankAccountsSection() {
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto">
                 {hasConnections ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-positive/10 text-positive border border-positive/20 font-mono">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-positive/10 text-positive border border-positive/20 font-mono">
                     <span className="w-1.5 h-1.5 rounded-full bg-positive animate-pulse" />
                     {connections.length} {connections.length === 1 ? 'Bank' : 'Banks'} Connected
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-muted text-muted-foreground border border-border/40 font-mono">
+                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-muted text-muted-foreground border border-border/40 font-mono">
                     <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground" />
                     Not Connected
                   </span>
@@ -237,12 +237,12 @@ export default function BankAccountsSection() {
                     const isExpiringSoon = daysLeft !== null && daysLeft <= 14 && daysLeft > 0;
 
                     return (
-                      <div key={conn.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 gap-3 hover:bg-muted/10 transition-colors">
+                      <div key={conn.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3 hover:bg-muted/10 transition-colors">
                         <div className="flex items-center gap-3 min-w-0">
                           <ProviderLogo name={providerName} uri={conn.provider_logo_uri} />
                           <div className="min-w-0">
                             <div className="font-semibold text-xs text-foreground truncate">{providerName}</div>
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground font-mono mt-0.5">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground font-mono mt-1">
                               {conn.last_synced_at ? (
                                 <span>Synced: {new Date(conn.last_synced_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                               ) : (
@@ -294,7 +294,7 @@ export default function BankAccountsSection() {
                     onClick={() => connectTrueLayer({ newTab: true })}
                     disabled={isConnectingTrueLayer}
                     variant="outline"
-                    className="rounded-lg gap-1.5 text-xs h-8 px-3 font-mono border-border/60 hover:border-border"
+                    className="rounded-lg gap-2 text-xs h-8 px-3 font-mono border-border/60 hover:border-border"
                   >
                     {isConnectingTrueLayer ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -316,7 +316,7 @@ export default function BankAccountsSection() {
                   <Button
                     onClick={syncTrueLayer}
                     disabled={isSyncingTrueLayer || syncAvailableAt !== null}
-                    className="rounded-lg bg-primary text-primary-foreground gap-1.5 font-semibold text-xs h-8 px-4 font-mono"
+                    className="rounded-lg bg-primary text-primary-foreground gap-2 font-semibold text-xs h-8 px-4 font-mono"
                   >
                     <RefreshCw className={cn("h-3.5 w-3.5", isSyncingTrueLayer && "animate-spin")} />
                     {isSyncingTrueLayer
@@ -337,7 +337,7 @@ export default function BankAccountsSection() {
                   <Button
                     onClick={() => connectTrueLayer()}
                     disabled={isConnectingTrueLayer}
-                    className="rounded-lg bg-primary text-primary-foreground gap-1.5 font-semibold text-xs h-8 px-4 font-mono"
+                    className="rounded-lg bg-primary text-primary-foreground gap-2 font-semibold text-xs h-8 px-4 font-mono"
                   >
                     {isConnectingTrueLayer ? (
                       <>

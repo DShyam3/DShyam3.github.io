@@ -297,9 +297,9 @@ export default function GoalsSurface() {
       <h3 className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
         <PiggyBank className="h-4 w-4 text-primary shrink-0" /> Savings Goals & Contributions
       </h3>
-      <p className="text-xs text-muted-foreground font-mono mt-0.5">Manage financial milestones and track contribution deposits manually</p>
+      <p className="text-xs text-muted-foreground font-mono mt-1">Manage financial milestones and track contribution deposits manually</p>
     </div>
-    <Button onClick={() => setIsAddGoalOpen(true)} className="rounded-lg h-8 px-3 gap-1.5 bg-primary text-primary-foreground text-xs font-mono shrink-0 self-start sm:self-auto">
+    <Button onClick={() => setIsAddGoalOpen(true)} className="rounded-lg h-8 px-3 bg-primary text-primary-foreground text-xs font-mono shrink-0 self-start sm:self-auto">
       <Plus className="h-3.5 w-3.5" /> Add Goal
     </Button>
   </div>
@@ -324,7 +324,7 @@ export default function GoalsSurface() {
             )}
           >
             <div className="flex justify-between items-start gap-2 min-w-0">
-              <span className="text-xs font-bold text-foreground truncate flex items-center gap-1.5">
+              <span className="text-xs font-bold text-foreground truncate flex items-center gap-2">
                 {goal.emoji && <span className="text-base font-normal shrink-0">{goal.emoji}</span>}
                 <span>{goal.name}</span>
               </span>
@@ -346,7 +346,7 @@ export default function GoalsSurface() {
           <div className="space-y-2">
             <button
               onClick={() => setCollapsedGoalGroups(prev => ({ ...prev, active: !prev.active }))}
-              className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors w-full text-left"
+              className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors w-full text-left"
             >
               <ChevronDown className={cn("h-3 w-3 transition-transform duration-200 shrink-0", collapsedGoalGroups.active && "-rotate-90")} />
               <span>Active</span>
@@ -366,7 +366,7 @@ export default function GoalsSurface() {
           <div className="space-y-2">
             <button
               onClick={() => setCollapsedGoalGroups(prev => ({ ...prev, readyToSpend: !prev.readyToSpend }))}
-              className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors w-full text-left"
+              className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors w-full text-left"
             >
               <ChevronDown className={cn("h-3 w-3 transition-transform duration-200 shrink-0", collapsedGoalGroups.readyToSpend && "-rotate-90")} />
               <span>Ready to spend</span>
@@ -386,7 +386,7 @@ export default function GoalsSurface() {
           <div className="space-y-2">
             <button
               onClick={() => setCollapsedGoalGroups(prev => ({ ...prev, archived: !prev.archived }))}
-              className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors w-full text-left"
+              className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors w-full text-left"
             >
               <ChevronDown className={cn("h-3 w-3 transition-transform duration-200 shrink-0", collapsedGoalGroups.archived && "-rotate-90")} />
               <span>Archived</span>
@@ -458,11 +458,11 @@ export default function GoalsSurface() {
                 <div className="text-right">
                   <span className="text-xs text-muted-foreground block uppercase tracking-wider">Saved</span>
                   <span className="text-xl font-bold text-positive font-mono block">{formatGBP(goal.currentAmount)}</span>
-                  <span className="text-xs text-positive/80 font-medium block mt-0.5">
+                  <span className="text-xs text-positive/80 font-medium block mt-1">
                     {progress >= 100 ? "Goal achieved!" : `${progress.toFixed(0)}% complete`}
                   </span>
                 </div>
-                <div className="flex gap-1.5 sm:gap-2">
+                <div className="flex gap-2">
                   <Button
                     variant="ghost"
                     size="icon"
@@ -551,16 +551,16 @@ export default function GoalsSurface() {
             {/* Summary Block */}
             <div className="pt-2">
               <span className="text-xs font-bold text-foreground block mb-3">Summary</span>
-              <div className="space-y-2.5 text-xs">
-                <div className="flex justify-between border-b border-border/20 pb-1.5">
+              <div className="space-y-3 text-xs">
+                <div className="flex justify-between border-b border-border/20 pb-2">
                   <span className="text-muted-foreground">Goal amount</span>
                   <span className="font-bold font-mono text-foreground">{formatGBP(goal.targetAmount)}</span>
                 </div>
-                <div className="flex justify-between border-b border-border/20 pb-1.5">
+                <div className="flex justify-between border-b border-border/20 pb-2">
                   <span className="text-muted-foreground">Start date</span>
                   <span className="font-medium text-foreground">{formatReadableDate(startD)}</span>
                 </div>
-                <div className="flex justify-between border-b border-border/20 pb-1.5">
+                <div className="flex justify-between border-b border-border/20 pb-2">
                   <span className="text-muted-foreground">Target date</span>
                   <span className="font-medium text-foreground">{formatReadableDate(goal.targetDate)}</span>
                 </div>
@@ -574,7 +574,7 @@ export default function GoalsSurface() {
             {/* Contribution Logging Form */}
             <form onSubmit={(e) => handleAddContribution(e, goal.id)} className="space-y-3 pt-2 font-mono">
               <span className="text-xs font-semibold text-foreground uppercase tracking-wider">Log New Contribution</span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
                   type="number"
                   placeholder="Amount (£)"
@@ -616,11 +616,11 @@ export default function GoalsSurface() {
                   const acc = c.bankAccountId ? bankAccounts.find(a => a.id === c.bankAccountId) : null;
                   return (
                     <div key={c.id} className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:items-center p-3 rounded-lg bg-muted/20 border border-border/30 text-xs font-mono">
-                      <div className="space-y-0.5 min-w-0">
+                      <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold font-mono">{formatGBP(c.amount)}</span>
                           {acc && (
-                            <span className="text-xs px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-mono font-medium">
+                            <span className="text-xs leading-5 px-2 rounded-full bg-primary/10 text-primary font-mono font-medium">
                               {acc.name}
                             </span>
                           )}
@@ -659,7 +659,7 @@ export default function GoalsSurface() {
       <DialogTitle className="font-mono text-base font-bold">Add Savings Goal</DialogTitle>
       <DialogDescription className="text-xs font-mono text-muted-foreground">Create a new milestone target and timeline.</DialogDescription>
     </DialogHeader>
-    <form onSubmit={handleAddGoal} className="space-y-3.5 py-2 font-mono">
+    <form onSubmit={handleAddGoal} className="space-y-4 py-2 font-mono">
       <div className="space-y-1">
         <Label htmlFor="goal-name" className="text-xs font-mono text-muted-foreground">Goal Name</Label>
         <Input
@@ -699,7 +699,6 @@ export default function GoalsSurface() {
         <Checkbox
           checked={newGoal.isEmergencyFund}
           onCheckedChange={(c) => setNewGoal({ ...newGoal, isEmergencyFund: !!c })}
-          className="mt-0.5"
         />
         <span className="text-xs text-muted-foreground">
           This is my emergency fund
@@ -752,7 +751,7 @@ export default function GoalsSurface() {
       <DialogDescription className="text-xs font-mono text-muted-foreground">Modify the details of your savings milestone.</DialogDescription>
     </DialogHeader>
     {editingGoal && (
-      <form onSubmit={handleEditGoal} className="space-y-3.5 py-2 font-mono">
+      <form onSubmit={handleEditGoal} className="space-y-4 py-2 font-mono">
         <div className="space-y-1">
           <Label htmlFor="edit-goal-name" className="text-xs font-mono text-muted-foreground">Goal Name</Label>
           <Input
@@ -792,7 +791,6 @@ export default function GoalsSurface() {
           <Checkbox
             checked={editingGoal.isEmergencyFund ?? false}
             onCheckedChange={(c) => setEditingGoal({ ...editingGoal, isEmergencyFund: !!c })}
-            className="mt-0.5"
           />
           <span className="text-xs text-muted-foreground">
             This is my emergency fund

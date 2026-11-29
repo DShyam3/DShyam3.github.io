@@ -320,7 +320,9 @@ legacy ones down (`src/theme/spacing-grid-baseline.json`).
   makes 20px. A bordered chip that must stay 22px to match its neighbours
   (a badge that also needs `block truncate`) takes `text-xs leading-5` and no
   vertical padding -- size first: inside `cn()`, tailwind-merge drops a
-  `leading-*` written before a `text-*` size.
+  `leading-*` written before a `text-*` size. A line height sizes only a box: give
+  an inline `<span>` chip `inline-block` (or `inline-flex`), or it paints 4px
+  shorter than the line it sits on.
 - A border counts toward a `min-h-*`: `Button` `sm` is `min-h-9 py-1` so its
   outline variant is 36px like the rest; `py-2` plus the 1px border made 38px.
 - A menu or select row is 44px on a coarse pointer

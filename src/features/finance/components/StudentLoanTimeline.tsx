@@ -230,8 +230,8 @@ export function StudentLoanTimeline({
       </div>
 
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span><span className="mr-1.5 inline-block h-2 w-3 rounded-sm bg-destructive align-middle" aria-hidden />Balance</span>
-        <span><span className="mr-1.5 inline-block h-0.5 w-3 bg-positive align-middle" aria-hidden />Repaid so far</span>
+        <span><span className="mr-2 inline-block h-2 w-3 rounded-sm bg-destructive align-middle" aria-hidden />Balance</span>
+        <span><span className="mr-2 inline-block h-0.5 w-3 bg-positive align-middle" aria-hidden />Repaid so far</span>
         {anchored && <span>○ Verified statement</span>}
         {realTerms && <span>In today&apos;s money</span>}
       </p>

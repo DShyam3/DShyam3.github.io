@@ -407,7 +407,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
     key: 'income' | 'benefitsInKind' | 'personalAllowance' | 'pensionPercent' | 'employerPensionPercent' | 'children',
     unit: 'pounds' | 'percent' | 'count' = 'pounds',
   ) => (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
       <div className="relative">
         {unit === 'pounds' && (
@@ -458,7 +458,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
             {/* The pension is not lost, so it is not in the marginal rate, but
                 it is not cash either: say where the rest of the pound went. */}
             {nextPound.pension > 0 && (
-              <dd className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">+{Math.round(100 * nextPound.pension)}p to pension</dd>
+              <dd className="mt-1 font-mono text-xs tabular-nums text-muted-foreground">+{Math.round(100 * nextPound.pension)}p to pension</dd>
             )}
           </div>
         </dl>
@@ -476,7 +476,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 -mt-1 gap-1.5 text-xs"
+                className="h-7 -mt-1 gap-2 text-xs"
                 onClick={() => {
                   setOverrides(prev => ({ ...prev, [profile]: {} }));
                   setBenefitOverrides(prev => ({ ...prev, [profile]: null }));
@@ -521,12 +521,12 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2 [&>*]:min-w-0">
             {!standard && (
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <span className="block text-xs text-muted-foreground">Paid as</span>
                 <PillSwitch label="Paid as" options={KINDS} value={draft.kind} onChange={v => set('kind', v)} />
               </div>
             )}
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <span className="block text-xs text-muted-foreground">Where you live</span>
               <PillSwitch label="Where you live" options={REGIONS} value={draft.region} onChange={v => set('region', v)} />
             </div>
@@ -562,7 +562,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
               )}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="taxcalc-pension-method" className="text-xs text-muted-foreground">
                 {standard ? 'Pension paid by' : 'Paid by'}
               </Label>
@@ -582,7 +582,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="taxcalc-plan" className="text-xs text-muted-foreground">Student loan</Label>
               <Select value={draft.undergradPlan} onValueChange={v => set('undergradPlan', v as UkUndergradPlan)}>
                 <SelectTrigger id="taxcalc-plan" className="h-9 text-sm"><SelectValue /></SelectTrigger>
@@ -665,7 +665,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
                       className="h-9 text-xs tabular-nums"
                     />
                   </div>
-                  <div className="sm:col-span-3 flex items-center gap-1.5">
+                  <div className="sm:col-span-3 flex items-center gap-2">
                     <Select value={benefitType} onValueChange={(v: 'monetary' | 'percentage') => setBenefitType(v)}>
                       <SelectTrigger className="h-9 text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -709,11 +709,11 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
                 </div>
 
                 {activeBenefits.length > 0 && (
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     {activeBenefits.map(b => {
                       const val = b.type === 'percentage' ? (baseIncome * b.amount) / 100 : b.amount;
                       return (
-                        <div key={b.id} className="flex items-center justify-between gap-2 rounded-md border border-border/30 bg-background/40 px-2.5 py-1.5 text-xs">
+                        <div key={b.id} className="flex items-center justify-between gap-2 rounded-md border border-border/30 bg-background/40 min-h-7 px-3 py-1 text-xs">
                           <div className="min-w-0 truncate">
                             <span className="font-medium text-foreground">{b.name}</span>
                             <span className="ml-2 text-muted-foreground">
@@ -752,7 +752,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
 
           <div className="grid gap-4 sm:grid-cols-2">
             {field('taxcalc-children', 'Children claiming child benefit', 'children', 'count')}
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="taxcalc-childcare" className="text-xs text-muted-foreground">Childcare support a year</Label>
               <Select value={draft.childcareSupport} onValueChange={v => set('childcareSupport', v)}>
                 <SelectTrigger id="taxcalc-childcare" className="h-9 text-sm"><SelectValue /></SelectTrigger>
@@ -789,9 +789,9 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
             <caption className="sr-only">Annual and monthly breakdown</caption>
             <thead>
               <tr className="border-b border-border/50 text-xs text-muted-foreground">
-                <th scope="col" className="pb-2.5 pr-4 text-left font-normal"><span className="sr-only">Item</span></th>
-                <th scope="col" className="pb-2.5 pl-4 text-right font-normal">Year</th>
-                <th scope="col" className="pb-2.5 pl-4 text-right font-normal">Month</th>
+                <th scope="col" className="pb-3 pr-4 text-left font-normal"><span className="sr-only">Item</span></th>
+                <th scope="col" className="pb-3 pl-4 text-right font-normal">Year</th>
+                <th scope="col" className="pb-3 pl-4 text-right font-normal">Month</th>
               </tr>
             </thead>
             <tbody>
@@ -801,7 +801,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
                   <tr key={row.key} className={cn(row.kind === 'result' && 'border-t border-border/70')}>
                     <th scope="row" className={cn(cell, 'pr-4 text-left text-foreground', row.kind ? 'font-semibold' : 'font-normal')}>
                       {row.label}
-                      {row.note && <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{row.note}</span>}
+                      {row.note && <span className="mt-1 block text-xs font-normal text-muted-foreground">{row.note}</span>}
                     </th>
                     {[row.value, row.value / 12].map((v, j) => (
                       <td
@@ -822,7 +822,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
                     <tr className="border-t border-border/40">
                       <th scope="row" className="py-2 pt-3 pr-4 text-left font-normal text-foreground">
                         Employer pension ({amount(draft.employerPensionPercent)}%)
-                        <span className="mt-0.5 block text-xs text-muted-foreground">Added on top of salary, not deducted.</span>
+                        <span className="mt-1 block text-xs text-muted-foreground">Added on top of salary, not deducted.</span>
                       </th>
                       {[employerPension, employerPension / 12].map((v, j) => (
                         <td key={j} className="py-2 pt-3 pl-4 text-right font-mono tabular-nums whitespace-nowrap text-positive">

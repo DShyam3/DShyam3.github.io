@@ -155,7 +155,7 @@ export const BillsCalendar: React.FC<BillsCalendarProps> = ({ recurrings, paymen
                 disabled={bills.length === 0}
                 onClick={() => setSelectedDay(isSelected ? null : date)}
                 className={cn(
-                  'flex min-h-11 min-w-0 flex-col items-center gap-0.5 overflow-hidden rounded-sm border border-border/30 bg-muted/20 p-1 text-xs font-mono sm:min-h-14',
+                  'flex min-h-11 min-w-0 flex-col items-center gap-1 overflow-hidden rounded-sm border border-border/30 bg-muted/20 p-1 text-xs font-mono sm:min-h-14',
                   'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   bills.length > 0 && 'hover:bg-muted/40',
                   isSelected && 'border-border/70 bg-muted/40',
@@ -168,7 +168,7 @@ export const BillsCalendar: React.FC<BillsCalendarProps> = ({ recurrings, paymen
                     <span
                       aria-hidden="true"
                       className={cn(
-                        'mt-0.5 h-2 w-2 rounded-full sm:hidden',
+                        'mt-1 h-2 w-2 rounded-full sm:hidden',
                         worst === 'overdue' ? 'border-2 border-current' : 'bg-current',
                       )}
                     />
@@ -190,7 +190,7 @@ export const BillsCalendar: React.FC<BillsCalendarProps> = ({ recurrings, paymen
           {listed.map(occurrence => (
             <li
               key={`${occurrence.billId}-${occurrence.date}`}
-              className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5 border-t border-border/40 py-2 text-xs font-mono sm:grid-cols-[3.5rem_minmax(0,1fr)_auto_7rem]"
+              className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 border-t border-border/40 py-2 text-xs font-mono sm:grid-cols-[3.5rem_minmax(0,1fr)_auto_7rem]"
             >
               <span className="text-muted-foreground">{formatDayMonth(occurrence.date)}</span>
               <span className="flex min-w-0 items-center gap-2">

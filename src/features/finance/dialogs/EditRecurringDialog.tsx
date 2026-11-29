@@ -42,7 +42,7 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
             Modify payment amount, schedule, linked category or bank account.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={onSave} className="space-y-3.5 pt-2 font-mono">
+        <form onSubmit={onSave} className="space-y-4 pt-2 font-mono">
           {/* Name */}
           <div className="space-y-1">
             <Label htmlFor="edit-rec-name" className="text-xs font-mono text-muted-foreground">Name</Label>

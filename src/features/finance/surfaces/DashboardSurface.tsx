@@ -364,8 +364,8 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
     <Card data-palette="sky" className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors lg:col-span-2 flex flex-col justify-between">
       <div className="space-y-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/30 pb-3">
-          <div className="space-y-0.5">
-            <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-1.5">
+          <div className="space-y-1">
+            <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
               <Activity className="h-4 w-4 text-primary" /> Spending Progress
             </CardTitle>
             <CardDescription className="text-xs text-muted-foreground font-mono">
@@ -376,7 +376,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
           </div>
           
           <div className="flex items-center gap-3 self-start sm:self-center">
-            <div className="flex bg-muted/20 border border-border/30 rounded-lg p-0.5 gap-0.5 font-mono">
+            <div className="flex bg-muted/20 border border-border/30 rounded-lg p-1 gap-1 font-mono">
               {[
                 { key: 'this_month', label: 'This Month' },
                 { key: 'last_3m', label: 'Last 3M' },
@@ -389,7 +389,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
                     key={opt.key}
                     onClick={() => setDashboardSpendRange(opt.key as ('this_month' | 'last_3m' | 'ytd' | 'all_time'))}
                     className={cn(
-                      "px-2.5 py-1 text-xs font-mono rounded-md transition-colors whitespace-nowrap",
+                      "px-3 py-1 text-xs font-mono rounded-md transition-colors whitespace-nowrap",
                       isActive
                         ? "bg-primary text-primary-foreground shadow-sm font-semibold"
                         : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
@@ -403,7 +403,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
 
             <div className="text-right hidden sm:block shrink-0">
               <span className={cn(
-                "text-xs font-bold font-mono px-2 py-0.5 rounded-md inline-block tabular-nums whitespace-nowrap",
+                "text-xs leading-5 font-bold font-mono px-2 rounded-md inline-block tabular-nums whitespace-nowrap",
                 // "No budget set" is neither good nor bad news, so it must not
                 // borrow the reassuring colour of being under pace.
                 totalBudget <= 0
@@ -421,7 +421,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
         {/* Mobile-only status display */}
         <div className="block sm:hidden pt-1">
           <span className={cn(
-            "text-xs font-bold font-mono px-2 py-0.5 rounded-full inline-block",
+            "text-xs leading-5 font-bold font-mono px-2 rounded-full inline-block",
             // Same three states as the desktop badge above: "No budget set" is
             // neither good nor bad and must not borrow the reassuring colour.
             totalBudget <= 0
@@ -509,7 +509,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
 
       {/* Combined Net & Spendable Card */}
       <Card data-palette="sage" className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors flex-1 flex flex-col justify-between space-y-4 text-left">
-        <div className="space-y-3.5">
+        <div className="space-y-4">
           <div className="flex items-center justify-between border-b border-border/30 pb-3">
             <span className="text-xs uppercase tracking-wider font-mono font-semibold text-muted-foreground">Net & Budget</span>
             <button
@@ -557,9 +557,9 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
         </div>
 
         {/* Progress bars section */}
-        <div className="space-y-3.5 border-t border-border/20 pt-3">
+        <div className="space-y-4 border-t border-border/20 pt-3">
           {/* Cash Flow Progress Bar */}
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex justify-between text-xs text-muted-foreground uppercase tracking-wider font-mono">
               <span>Actual Cash Flow</span>
             </div>
@@ -578,7 +578,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
           </div>
 
           {/* Budget Proportional Segmented Progress Bar */}
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <div className="flex justify-between text-xs text-muted-foreground uppercase tracking-wider font-mono">
               <span>Budget Allocation</span>
             </div>
@@ -608,7 +608,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
       </Card>
 
       {/* Net Assets, Debt & Net Cash Flow block */}
-      <Card data-palette="lavender" className="rounded-lg border border-border/40 bg-card/50 p-4 hover:border-border/80 transition-colors space-y-1.5 text-left font-mono">
+      <Card data-palette="lavender" className="rounded-lg border border-border/40 bg-card/50 p-4 hover:border-border/80 transition-colors space-y-2 text-left font-mono">
         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Net Worth</span>
         <Figure
           loading={!hasLoaded}
@@ -619,7 +619,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
         >
           {formatGBP(netWorth)}
         </Figure>
-        <div className="flex justify-between text-xs text-muted-foreground border-t border-border/20 pt-1.5 font-mono tabular-nums">
+        <div className="flex justify-between text-xs text-muted-foreground border-t border-border/20 pt-2 font-mono tabular-nums">
           <span className="text-positive/80">Assets: {formatGBP(totalAssets)}</span>
           <span className="text-destructive/80">Debt: {formatGBP(totalDebt)}</span>
         </div>
@@ -637,7 +637,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
           </button>
         </div>
         <div className="flex items-center justify-between">
-          <div className="space-y-0.5">
+          <div className="space-y-1">
             <span className="font-bold text-xl text-foreground block font-mono">
               {nextPayday.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
             </span>
@@ -646,7 +646,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
             </span>
           </div>
           <span className={cn(
-            "font-mono px-2.5 py-0.5 rounded-md font-bold text-xs select-none",
+            "font-mono px-2 rounded-md font-bold text-xs leading-5 select-none",
             nextPayday.daysRemaining === 0 ? "bg-positive/10 text-positive" : "bg-muted/60 text-muted-foreground"
           )}>
             {paydayCountdown(nextPayday.daysRemaining)}
@@ -667,7 +667,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
       <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors">
         <CardHeader className="p-0 pb-4 border-b border-border/30 flex flex-row items-center justify-between space-y-0">
           <div>
-            <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-1.5">
+            <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 text-primary" />
               <button
                 onClick={() => openTransactions()}
@@ -676,10 +676,10 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
                 Transactions <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" />
               </button>
             </CardTitle>
-            <CardDescription className="text-xs text-muted-foreground font-mono mt-0.5">Review recent aggregate card activity</CardDescription>
+            <CardDescription className="text-xs text-muted-foreground font-mono mt-1">Review recent aggregate card activity</CardDescription>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
             {bankAccounts.length > 0 && (
               <Select
                 value={selectedAccountFilter}
@@ -733,7 +733,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
         <CardContent className="p-0 pt-4">
 
           {/* Unreviewed list with Exit Animation (capped to avoid mounting hundreds of animated rows on Home) */}
-          <div className="ultrawide-finance-queue space-y-2.5">
+          <div className="ultrawide-finance-queue space-y-3">
             <AnimatePresence initial={false}>
               {visibleTransactions.map(tx => (
                 <motion.div
@@ -760,8 +760,8 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
                       isIncome={tx.amount < 0}
                       cachedLogo={merchantLogos.get(resolveMerchant(tx.merchant || tx.name).slug)}
                     />
-                    <span className="block space-y-0.5 min-w-0">
-                      <span className="flex items-center gap-1.5 flex-wrap">
+                    <span className="block space-y-1 min-w-0">
+                      <span className="flex items-center gap-2 flex-wrap">
                         <span className={cn("text-xs font-semibold block truncate text-foreground font-mono group-hover:underline underline-offset-2", tx.isReviewed && "line-through text-muted-foreground")}>
                           {tx.name}
                         </span>
@@ -771,7 +771,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
                           const accountColor = linkedAccount.color || 'hsl(var(--chart-5))';
                           return (
                             <span
-                              className="text-xs font-mono font-semibold px-2 py-0.5 rounded-sm border flex items-center gap-1 shrink-0 select-none"
+                              className="text-xs leading-5 font-mono font-semibold px-2 rounded-sm border flex items-center gap-1 shrink-0 select-none"
                               style={{
                                 backgroundColor: `color-mix(in srgb, ${accountColor} 8%, transparent)`,
                                 color: accountColor,
@@ -784,7 +784,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
                           );
                         })()}
                       </span>
-                      <span className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-muted-foreground font-mono">
+                      <span className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground font-mono">
                         <span>{tx.date}</span>
                         <span>•</span>
                         <span className="uppercase text-xs tracking-wider font-semibold text-primary/70">{tx.category}</span>
@@ -803,7 +803,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
                       size="sm"
                       variant={tx.isReviewed ? "ghost" : "default"}
                       className={cn(
-                        "h-7 rounded-md text-xs gap-1 px-2.5 shrink-0 font-mono font-semibold",
+                        "h-7 rounded-md text-xs gap-1 px-3 shrink-0 font-mono font-semibold",
                         tx.isReviewed
                           ? "text-muted-foreground hover:text-foreground hover:bg-muted/30"
                           : "bg-positive hover:bg-positive/90 text-white"
@@ -880,7 +880,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
         <CardHeader className="p-0 pb-4 border-b border-border/30 flex flex-row items-center justify-between space-y-0">
           <div>
             <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">Top Spending Categories</CardTitle>
-            <CardDescription className="text-xs text-muted-foreground font-mono mt-0.5">Highest spend across your active budget groups</CardDescription>
+            <CardDescription className="text-xs text-muted-foreground font-mono mt-1">Highest spend across your active budget groups</CardDescription>
           </div>
           <span className="text-base">📊</span>
         </CardHeader>
@@ -896,7 +896,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
             .map(cat => (
               <div key={cat.id} className="space-y-1 text-xs">
                 <div className="flex justify-between gap-2 font-medium min-w-0 items-center">
-                  <span className="truncate flex items-center gap-1.5 text-foreground font-semibold">
+                  <span className="truncate flex items-center gap-2 text-foreground font-semibold">
                     <span className="text-base leading-none shrink-0">{cat.emoji}</span>
                     <span className="truncate">{cat.name}</span>
                   </span>
@@ -941,7 +941,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
         <CardHeader className="p-0 pb-4 border-b border-border/30 flex flex-row items-center justify-between space-y-0">
           <div>
             <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">Upcoming Bills</CardTitle>
-            <CardDescription className="text-xs text-muted-foreground font-mono mt-0.5">Bills due in current cycle</CardDescription>
+            <CardDescription className="text-xs text-muted-foreground font-mono mt-1">Bills due in current cycle</CardDescription>
           </div>
           <button
             onClick={() => setActiveTab('recurrings')}
@@ -950,15 +950,15 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
             Recurrings <ArrowUpRight className="h-3 w-3" />
           </button>
         </CardHeader>
-        <CardContent className="p-0 pt-4 space-y-2.5">
+        <CardContent className="p-0 pt-4 space-y-3">
           {recurrings
             .filter(r => isDueThisMonth(r, currentMonth) && !r.isPaid)
             .sort((a, b) => a.dueDate - b.dueDate)
             .slice(0, 3)
             .map(bill => (
-              <div key={bill.id} className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-muted/20 border border-border/30 gap-3 font-mono">
-                <div className="space-y-0.5 min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 font-semibold text-foreground min-w-0">
+              <div key={bill.id} className="flex items-center justify-between text-xs p-3 rounded-lg bg-muted/20 border border-border/30 gap-3 font-mono">
+                <div className="space-y-1 min-w-0 flex-1">
+                  <div className="flex items-center gap-2 font-semibold text-foreground min-w-0">
                     {bill.emoji && <span className="shrink-0 text-sm">{bill.emoji}</span>}
                     <span className="truncate">{bill.name}</span>
                   </div>
@@ -986,7 +986,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
         <CardHeader className="p-0 pb-4 border-b border-border/30 flex flex-row items-center justify-between space-y-0">
           <div>
             <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">Goals</CardTitle>
-            <CardDescription className="text-xs text-muted-foreground font-mono mt-0.5">Target goals and current saved values</CardDescription>
+            <CardDescription className="text-xs text-muted-foreground font-mono mt-1">Target goals and current saved values</CardDescription>
           </div>
           <button
             onClick={() => setActiveTab('goals')}

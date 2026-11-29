@@ -384,12 +384,12 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                   size="sm"
                   className="h-8 rounded-lg px-3 text-xs font-mono"
                 >
-                  <Upload className="mr-1.5 h-3.5 w-3.5" /> Import CSV
+                  <Upload className="h-3.5 w-3.5" /> Import CSV
                 </Button>
                 <Button
                   onClick={handleOpenAdd}
                   size="sm"
-                  className="flex h-8 items-center gap-1.5 self-start rounded-lg bg-primary px-3.5 text-xs font-mono text-primary-foreground hover:bg-primary/90 sm:self-center"
+                  className="flex h-8 items-center gap-2 self-start rounded-lg bg-primary px-4 text-xs font-mono text-primary-foreground hover:bg-primary/90 sm:self-center"
                 >
                   <Plus className="h-3.5 w-3.5" /> Add Asset
                 </Button>
@@ -441,14 +441,14 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                               </span>
                             )}
                             {h.accountId && accountNames.get(h.accountId) && (
-                              <span className="block text-xs text-muted-foreground font-mono font-normal mt-0.5">
+                              <span className="block text-xs text-muted-foreground font-mono font-normal mt-1">
                                 {accountNames.get(h.accountId)}
                               </span>
                             )}
                           </td>
                           <td className="py-3">
                             <span
-                              className="px-2 py-0.5 rounded-md text-xs font-mono font-medium border"
+                              className="inline-block px-2 rounded-md text-xs leading-5 font-mono font-medium border"
                               style={{
                                 color: CATEGORY_COLORS[h.category],
                                 borderColor: `${CATEGORY_COLORS[h.category]}33`,
@@ -561,7 +561,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                     <span className="text-xs font-mono tracking-widest text-muted-foreground uppercase">
                       Total
                     </span>
-                    <span className="text-xs font-mono font-bold tabular-nums text-foreground mt-0.5">
+                    <span className="text-xs font-mono font-bold tabular-nums text-foreground mt-1">
                       {formatGBP(totalAllocated)}
                     </span>
                   </div>
@@ -717,8 +717,8 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
               </div>
 
               {/* Calculator Summary Callout */}
-              <div className="bg-muted/20 rounded-lg p-4 border border-border/30 mt-4 space-y-2.5 text-xs font-mono">
-                <div className="flex items-center gap-1.5 uppercase font-semibold text-foreground text-xs tracking-wider">
+              <div className="bg-muted/20 rounded-lg p-4 border border-border/30 mt-4 space-y-3 text-xs font-mono">
+                <div className="flex items-center gap-2 uppercase font-semibold text-foreground text-xs tracking-wider">
                   <Info className="h-3.5 w-3.5 text-primary shrink-0" />
                   Projection Summary
                 </div>
@@ -840,7 +840,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
             </DialogHeader>
 
             <div className="space-y-4 py-2 text-xs">
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="holding-name" className="text-foreground">Asset Name</Label>
                 <Input
                   id="holding-name"
@@ -853,7 +853,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label htmlFor="holding-ticker" className="text-foreground">Ticker Symbol (Optional)</Label>
                   <Input
                     id="holding-ticker"
@@ -864,7 +864,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label htmlFor="holding-category" className="text-foreground">Asset Class / Category</Label>
                   <Select
                     value={formCategory}
@@ -884,7 +884,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="holding-account" className="text-foreground">Investment Account (Optional)</Label>
                 <Select
                   value={formAccountId ?? UNLINKED_ACCOUNT}
@@ -907,7 +907,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                 </p>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label htmlFor="holding-shares" className="text-foreground">Shares / Quantity Owned</Label>
                 <Input
                   id="holding-shares"
@@ -922,7 +922,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
               </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label htmlFor="holding-avg-price" className="text-foreground">Average Buy Price per Share (£)</Label>
                   <Input
                     id="holding-avg-price"
@@ -936,7 +936,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label htmlFor="holding-curr-price" className="text-foreground">Current Price per Share (£)</Label>
                   <Input
                     id="holding-curr-price"

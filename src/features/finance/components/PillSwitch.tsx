@@ -13,7 +13,7 @@ export function PillSwitch<T extends string>({ label, options, value, onChange, 
   className?: string;
 }) {
   return (
-    <div role="group" aria-label={label} className={cn('inline-flex flex-wrap w-full sm:w-fit max-w-full bg-muted/20 border border-border/30 rounded-lg p-0.5 gap-0.5 font-mono', className)}>
+    <div role="group" aria-label={label} className={cn('inline-flex flex-wrap w-full sm:w-fit max-w-full bg-muted/20 border border-border/30 rounded-lg p-1 gap-1 font-mono', className)}>
       {options.map(opt => {
         const isActive = value === opt.key;
         return (
@@ -23,7 +23,7 @@ export function PillSwitch<T extends string>({ label, options, value, onChange, 
             aria-pressed={isActive}
             onClick={() => onChange(opt.key)}
             className={cn(
-              'flex-auto px-2.5 py-1 text-xs leading-tight font-mono rounded-md transition-colors whitespace-nowrap text-center',
+              'flex-auto px-3 py-1 text-xs leading-4 font-mono rounded-md transition-colors whitespace-nowrap text-center',
               isActive
                 ? 'bg-primary text-primary-foreground shadow-sm font-semibold'
                 : 'text-muted-foreground hover:text-foreground hover:bg-muted/40'

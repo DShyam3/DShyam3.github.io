@@ -62,7 +62,7 @@ export function PublishedRates() {
   };
 
   const field = (key: string, label: string, value: string, set: (v: string) => void, props: React.ComponentProps<typeof Input> = {}) => (
-    <div className="space-y-1.5">
+    <div className="space-y-2">
       <Label htmlFor={`${id}-${key}`} className="text-xs text-muted-foreground">{label}</Label>
       <Input id={`${id}-${key}`} inputMode="decimal" value={value} onChange={e => set(e.target.value)} className="h-10 tabular-nums" {...props} />
     </div>

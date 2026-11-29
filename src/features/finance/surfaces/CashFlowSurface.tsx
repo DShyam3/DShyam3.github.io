@@ -338,16 +338,16 @@ const CashFlowCategoryTooltip = ({ active, payload }: CashFlowCategoryTooltipPro
   if (!data) return null;
 
   return (
-    <div className="bg-popover border border-border/60 rounded-lg p-3.5 shadow-xl min-w-[220px] max-w-[280px] z-50 text-foreground font-mono">
-      <div className="flex items-center justify-between gap-4 border-b border-border/40 pb-2 mb-2.5">
+    <div className="bg-popover border border-border/60 rounded-lg p-4 shadow-xl min-w-[220px] max-w-[280px] z-50 text-foreground font-mono">
+      <div className="flex items-center justify-between gap-4 border-b border-border/40 pb-2 mb-3">
         <span className="text-xs font-bold text-foreground font-mono">{data.fullName} {data.year}</span>
         <span className="text-xs font-bold font-mono text-foreground tabular-nums">{formatGBP(data.spend)}</span>
       </div>
       {data.categoryBreakdown && data.categoryBreakdown.length > 0 ? (
-        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+        <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
           {data.categoryBreakdown.map((cat: { name: string; amount: number; color: string; emoji?: string }) => (
             <div key={cat.name} className="flex items-center justify-between text-xs gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
                 <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
                 <span className="text-xs shrink-0">{cat.emoji}</span>
                 <span className="text-muted-foreground truncate">{cat.name}</span>
@@ -380,7 +380,7 @@ return (
         <h3 className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
           <TrendingUp className="h-4 w-4 text-primary shrink-0" /> Cash Flow
         </h3>
-        <p className="text-xs text-muted-foreground font-mono mt-0.5">Overview of income, spending, and net position</p>
+        <p className="text-xs text-muted-foreground font-mono mt-1">Overview of income, spending, and net position</p>
         {exclusionsUnreliable && (
           <p role="alert" className="text-xs text-destructive font-mono mt-1">
             Confirmed transfers could not load, so these totals count money moved
@@ -393,13 +393,13 @@ return (
         <div className="relative">
           <button
             onClick={() => setCfPeriodOpen(!cfPeriodOpen)}
-            className="text-xs font-mono px-3 py-1.5 rounded-lg bg-muted/20 text-foreground border border-border/40 flex items-center gap-1.5 hover:bg-muted/40 hover:border-border/80 transition-colors"
+            className="text-xs font-mono px-3 min-h-8 py-1 rounded-lg bg-muted/20 text-foreground border border-border/40 flex items-center gap-2 hover:bg-muted/40 hover:border-border/80 transition-colors"
           >
             {activePeriodLabel}
             <ChevronDown className={cn("h-3 w-3 transition-transform duration-200", cfPeriodOpen && "rotate-180")} />
           </button>
           {cfPeriodOpen && (
-            <div className="absolute right-0 top-full mt-1.5 z-50 min-w-[240px] bg-popover border border-border/60 rounded-lg shadow-xl p-1.5 animate-in fade-in slide-in-from-top-2 duration-150 font-mono">
+            <div className="absolute right-0 top-full mt-2 z-50 min-w-[240px] bg-popover border border-border/60 rounded-lg shadow-xl p-2 animate-in fade-in slide-in-from-top-2 duration-150 font-mono">
               {CF_PERIOD_OPTIONS.map(opt => {
                 const isActive = cfPeriod === opt.key;
                 return (
@@ -597,7 +597,7 @@ return (
 
     {/* ─── METRIC SUMMARY ROW ─── */}
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <Card className="rounded-lg border border-border/40 bg-card/50 p-4 hover:border-border/80 transition-colors space-y-1.5 font-mono">
+      <Card className="rounded-lg border border-border/40 bg-card/50 p-4 hover:border-border/80 transition-colors space-y-2 font-mono">
         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Avg Monthly Net</span>
         <span className={cn("text-xl font-bold font-mono block tabular-nums", avgMonthlyNet >= 0 ? "text-positive" : "text-destructive")}>
           {formatGBP(avgMonthlyNet)}
@@ -605,7 +605,7 @@ return (
         <span className="text-xs text-muted-foreground">across {elapsedMonths} month{elapsedMonths !== 1 ? 's' : ''}</span>
       </Card>
 
-      <Card className="rounded-lg border border-border/40 bg-card/50 p-4 hover:border-border/80 transition-colors space-y-1.5 font-mono">
+      <Card className="rounded-lg border border-border/40 bg-card/50 p-4 hover:border-border/80 transition-colors space-y-2 font-mono">
         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Savings Rate</span>
         <span className={cn("text-xl font-bold font-mono block tabular-nums", savingsRate === null ? "text-muted-foreground" : savingsRate >= 20 ? "text-positive" : savingsRate >= 0 ? "text-chart-4" : "text-destructive")}>
           {savingsRate === null ? 'No income' : `${savingsRate.toFixed(1)}%`}
@@ -613,7 +613,7 @@ return (
         <span className="text-xs text-muted-foreground">of income kept in this period</span>
       </Card>
 
-      <Card className="rounded-lg border border-border/40 bg-card/50 p-4 hover:border-border/80 transition-colors space-y-1.5 font-mono">
+      <Card className="rounded-lg border border-border/40 bg-card/50 p-4 hover:border-border/80 transition-colors space-y-2 font-mono">
         <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Recurring Burn</span>
         <span className={cn("text-xl font-bold font-mono block tabular-nums", recurringBurnRate <= 30 ? "text-positive" : recurringBurnRate <= 50 ? "text-chart-4" : "text-destructive")}>
           {recurringBurnRate.toFixed(1)}%
@@ -672,7 +672,7 @@ return (
             {/* Monthly Breakdown List */}
             <div className="space-y-4">
               {activeData.slice().reverse().map(m => (
-                <div key={m.fullName + m.year} className="space-y-1.5 border-b border-border/20 pb-3">
+                <div key={m.fullName + m.year} className="space-y-2 border-b border-border/20 pb-3">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span>{m.fullName} {m.year}</span>
                     <span className={cn("font-mono", m.net >= 0 ? "text-positive" : "text-destructive")}>
@@ -800,7 +800,7 @@ return (
                     <span>{m.fullName} {m.year}</span>
                     <span className="font-mono text-positive">{formatGBP(m.income)}</span>
                   </div>
-                  <div className="space-y-1.5 pl-1">
+                  <div className="space-y-2 pl-1">
                     {m.incomeItems.map(item => (
                       <div key={item.id} className="flex items-center justify-between text-xs py-1">
                         <div className="flex items-center gap-2 min-w-0">

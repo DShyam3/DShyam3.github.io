@@ -141,7 +141,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
         {/* Rule Editor Form */}
         <form onSubmit={handleSave} className="surface-card bg-muted/20 border border-border/50 rounded-lg p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+            <span className="text-xs font-semibold text-foreground flex items-center gap-2">
               {editingId ? <Edit2 className="h-3.5 w-3.5 text-primary" /> : <Plus className="h-3.5 w-3.5 text-primary" />}
               {editingId ? 'Edit category rule' : 'Create new category rule'}
             </span>
@@ -160,7 +160,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="rule-merchant-pattern" className="text-xs text-muted-foreground">
                 Merchant pattern
               </Label>
@@ -174,7 +174,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="rule-target-category" className="text-xs text-muted-foreground">
                 Assign category
               </Label>
@@ -193,7 +193,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
               </Select>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="rule-rename-target" className="text-xs text-muted-foreground">
                 Rename to (optional)
               </Label>
@@ -210,7 +210,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
           {/* Impact preview */}
           {pattern.trim().length > 0 && (
             <div className="flex items-center justify-between text-xs pt-1 text-muted-foreground border-t border-border/30">
-              <span className="flex items-center gap-1.5">
+              <span className="flex items-center gap-2">
                 <Check className="h-3.5 w-3.5 text-positive" />
                 Impact: <strong className="text-foreground tabular-nums">{liveImpact.unmodifiedCount}</strong> rows would update
                 {liveImpact.matchingCount > liveImpact.unmodifiedCount && (

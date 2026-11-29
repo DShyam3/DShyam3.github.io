@@ -28,7 +28,7 @@ import { AlertTriangle, CheckCircle2, Download, Link2, Pencil, Trash2, Unlink } 
 import { useState } from 'react';
 
 const Row = ({ label, value, tone }: { label: string; value: string; tone?: 'muted' | 'negative' }) => (
-  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-1.5">
+  <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2">
     <span className={cn('text-xs', tone === 'muted' ? 'text-muted-foreground' : 'text-foreground')}>{label}</span>
     <span className={cn('text-xs tabular-nums', tone === 'negative' ? 'text-destructive' : 'text-foreground')}>{value}</span>
   </div>
@@ -91,7 +91,7 @@ export function PayslipDetailDialog({
         <DialogHeader>
           <div className="flex flex-wrap items-center gap-3">
             {logo && (
-              <div className="h-11 w-11 shrink-0 flex items-center justify-center rounded-lg bg-white ring-1 ring-black/10 p-1.5">
+              <div className="h-11 w-11 shrink-0 flex items-center justify-center rounded-lg bg-white ring-1 ring-black/10 p-2">
                 <img src={logo} alt="" className="w-full h-full object-contain" />
               </div>
             )}
@@ -179,8 +179,8 @@ export function PayslipDetailDialog({
               </div>
             )}
             {!check.reconciles && (
-              <p className="flex items-start gap-1.5 text-xs text-destructive pt-1">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+              <p className="flex items-start gap-2 text-xs text-destructive pt-1">
+                <span className="flex h-4 shrink-0 items-center"><AlertTriangle className="h-3.5 w-3.5" /></span>
                 Gross minus what came off is {formatGBP(check.expectedNet)}, but the payslip
                 states {formatGBP(check.statedNet)}.
               </p>
@@ -197,11 +197,11 @@ export function PayslipDetailDialog({
               {reconciliation && transaction ? (
                 <div className="mt-2 flex items-center justify-between gap-3">
                   <div className="min-w-0 flex-1 basis-32">
-                    <p className="flex items-center gap-1.5 text-xs text-foreground">
+                    <p className="flex items-center gap-2 text-xs text-foreground">
                       <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-positive" aria-hidden="true" />
                       Confirmed incoming payment
                     </p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    <p className="mt-1 truncate text-xs text-muted-foreground">
                       {formatDate(transaction.date)} · {transaction.name} · {formatGBP(Math.abs(transaction.amount))}
                     </p>
                   </div>
@@ -211,7 +211,7 @@ export function PayslipDetailDialog({
                     size="sm"
                     disabled={isUpdatingMatch}
                     onClick={() => void removeTransaction()}
-                    className="h-8 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground hover:text-destructive"
+                    className="h-8 shrink-0 gap-2 px-2 text-xs text-muted-foreground hover:text-destructive"
                   >
                     <Unlink className="h-3.5 w-3.5" /> Unlink
                   </Button>
@@ -222,7 +222,7 @@ export function PayslipDetailDialog({
                     Exact take-home matches from the pay month. Confirm the one your bank received.
                   </p>
                   {candidates.map(candidate => (
-                    <div key={candidate.transactionId} className="flex items-center justify-between gap-3 rounded-md border border-border/30 px-2.5 py-2">
+                    <div key={candidate.transactionId} className="flex items-center justify-between gap-3 rounded-md border border-border/30 px-3 py-2">
                       <div className="min-w-0 flex-1 basis-32">
                         <p className="truncate text-xs text-foreground">{candidate.name}</p>
                         <p className="text-xs text-muted-foreground">
@@ -260,16 +260,16 @@ export function PayslipDetailDialog({
 
         <DialogFooter className="pt-3 gap-2">
           <Button variant="ghost" type="button" onClick={() => onDelete(payslip)}
-            className="rounded-lg text-xs h-8 gap-1.5 text-muted-foreground hover:text-destructive sm:mr-auto">
+            className="rounded-lg text-xs h-8 text-muted-foreground hover:text-destructive sm:mr-auto">
             <Trash2 className="h-3.5 w-3.5" /> Delete
           </Button>
           {payslip.storagePath && (
             <Button variant="outline" type="button" onClick={() => onOpenPdf(payslip.storagePath!)}
-              className="rounded-lg text-xs h-8 gap-1.5">
+              className="rounded-lg text-xs h-8">
               <Download className="h-3.5 w-3.5" /> Open PDF
             </Button>
           )}
-          <Button variant="outline" type="button" onClick={() => onEdit(payslip)} className="rounded-lg text-xs h-8 gap-1.5">
+          <Button variant="outline" type="button" onClick={() => onEdit(payslip)} className="rounded-lg text-xs h-8">
             <Pencil className="h-3.5 w-3.5" /> Edit
           </Button>
         </DialogFooter>

@@ -3644,3 +3644,11 @@ Decision: A released film in the library but not yet watched counts as unanswere
 Closure: `unseenFilmCount` in `src/features/watchlist/franchise.ts` with its gate in `useDiscovery.ts`, tested in `franchise.test.ts`. On `origin/main` as `a486dcae`, live on Pages via deploy `46070577186`. The same `Seen it` also appears on the Franchises page for the admin, because `EntryList` is shared.
 
 Follow-up, 2026-11-27: only a franchise already started (a title watched, or a series in progress and not stopped) asks about its saved films, with `Not seen` offered on the same terms (`franchiseStarted`). On Pages, collections merely saved (Open Season, 0 of 4 watched) filled the section with questions about films still to watch, and the owner chose started franchises only. On `origin/main` as `adf3cb0b`, live on Pages via deploy `46136844637`.
+
+### The site-wide 4px spacing grid is complete; bordered chips are sized, not padded — 2026-11-29
+
+Why: The grid had been applied surface by surface, with a ratchet baseline that could only go down. Finance (492 values in 43 files) was the last large holdout, so the rule was not yet true of the whole site.
+
+Decision: The grid covers all of `src`. `src/theme/spacing-grid.test.ts` keeps the ratchet, with one named exception: the `.record-inspector` rule in `src/theme/responsive.css`. Bordered chips take a fixed height, `text-xs leading-5` (22px) or `min-h-5` (20px), not odd vertical padding. Size goes before leading, because tailwind-merge drops a `leading-*` that comes before a later `text-*`. Optical icon nudges (`mt-0.5`) become line-height wrappers, not rounded margins.
+
+Closure: Finance is on the grid, pushed to `main` with this entry on 2026-11-29; the Pages deploy had not been seen at the time of writing. The 17 finance routes at 1280px show no off-grid computed spacing except Recharts' own tooltip and legend padding; none overflows at 375px. Not verified: finance with the owner's data, payslip, credit report and investment rows, real touch devices.

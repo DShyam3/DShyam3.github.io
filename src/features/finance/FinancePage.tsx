@@ -745,7 +745,7 @@ function FinanceView() {
                 onPointerEnter={() => sectionChunks[surface.tabs[0]]?.()}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'nav-link relative py-1 text-xs whitespace-nowrap flex items-center gap-1.5',
+                  'nav-link relative py-1 text-xs whitespace-nowrap flex items-center gap-2',
                   isActive && 'nav-link-active'
                 )}
               >

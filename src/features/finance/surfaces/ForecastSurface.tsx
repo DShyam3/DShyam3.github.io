@@ -171,7 +171,7 @@ export default function ForecastSurface() {
             {shown.map(([date, events]) => (
               <div key={date} className="space-y-1">
                 <p className="font-sans text-xs text-muted-foreground">{longDate(date)}</p>
-                <ul className="space-y-0.5">
+                <ul className="space-y-1">
                   {events.map(event => (
                     <li
                       key={`${event.kind}-${event.billId ?? 'pay'}-${event.label}`}

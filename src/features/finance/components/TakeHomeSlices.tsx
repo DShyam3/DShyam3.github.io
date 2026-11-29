@@ -152,8 +152,8 @@ export function TakeHomeSlices({
         />
       </div>
 
-      <div className="bg-muted/20 rounded-lg p-3.5 border border-border/30 flex flex-wrap items-baseline justify-between gap-3">
-        <div className="flex flex-wrap items-baseline gap-2.5">
+      <div className="bg-muted/20 rounded-lg p-4 border border-border/30 flex flex-wrap items-baseline justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-3">
           {summary.rawTakeHome >= 0 && <span className="text-xl sm:text-2xl font-mono font-bold tabular-nums text-positive">
             {percent(summary.takeHomeRate)}
           </span>}
@@ -187,7 +187,7 @@ export function TakeHomeSlices({
 
           <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-mono">
             {legendItems.map(item => (
-              <li key={item.key} className="flex items-center gap-1.5">
+              <li key={item.key} className="flex items-center gap-2">
                 <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm shrink-0 ${item.swatch}`} />
                 <span className="text-muted-foreground">{item.label}</span>
                 <span className="font-semibold tabular-nums text-foreground">{formatGBP(item.amount)}</span>
@@ -208,30 +208,30 @@ export function TakeHomeSlices({
             <caption className="sr-only">Cash impact and deductions by income slice. Negative cash impacts reduce pay from other slices.</caption>
             <thead>
               <tr className="border-b border-border/50 text-xs text-muted-foreground">
-                <th scope="col" className="pb-2.5 pr-4 text-left font-normal">Slice</th>
-                <th scope="col" className="pb-2.5 px-3 text-right font-normal">Gross</th>
-                <th scope="col" className="pb-2.5 px-3 text-right font-normal">Income tax</th>
+                <th scope="col" className="pb-3 pr-4 text-left font-normal">Slice</th>
+                <th scope="col" className="pb-3 px-3 text-right font-normal">Gross</th>
+                <th scope="col" className="pb-3 px-3 text-right font-normal">Income tax</th>
                 {showCharge && (
-                  <th scope="col" className="pb-2.5 px-3 text-right font-normal">Child benefit charge</th>
+                  <th scope="col" className="pb-3 px-3 text-right font-normal">Child benefit charge</th>
                 )}
-                <th scope="col" className="pb-2.5 px-3 text-right font-normal">NI</th>
+                <th scope="col" className="pb-3 px-3 text-right font-normal">NI</th>
                 {showLoan && (
-                  <th scope="col" className="pb-2.5 px-3 text-right font-normal">Student loan</th>
+                  <th scope="col" className="pb-3 px-3 text-right font-normal">Student loan</th>
                 )}
                 {showPension && (
-                  <th scope="col" className="pb-2.5 px-3 text-right font-normal">Pension</th>
+                  <th scope="col" className="pb-3 px-3 text-right font-normal">Pension</th>
                 )}
-                <th scope="col" className="pb-2.5 pl-3 text-right font-normal">Cash impact</th>
+                <th scope="col" className="pb-3 pl-3 text-right font-normal">Cash impact</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/30 font-mono text-xs sm:text-sm">
               {summary.slices.map(slice => (
                 <tr key={`${slice.kind}-${slice.from}-${slice.to}`}>
-                  <th scope="row" className="py-2.5 pr-4 text-left font-normal text-foreground align-top whitespace-nowrap">
+                  <th scope="row" className="py-3 pr-4 text-left font-normal text-foreground align-top whitespace-nowrap">
                     <div>{sliceLabel(slice)}</div>
                     {slice.kind === 'income' && slice.kept >= 0 && <div
                       aria-hidden="true"
-                      className="mt-1.5 flex h-1.5 w-full max-w-[11rem] overflow-hidden rounded-full bg-muted/40"
+                      className="mt-2 flex h-1.5 w-full max-w-[11rem] overflow-hidden rounded-full bg-muted/40"
                     >
                       <div className="bg-positive" style={{ width: `${slice.keptRate * 100}%` }} />
                       <div className="bg-positive/45" style={{ width: `${slice.pensionRate * 100}%` }} />
@@ -241,10 +241,10 @@ export function TakeHomeSlices({
                       <div className="bg-chart-2" style={{ width: `${slice.studentLoanRate * 100}%` }} />
                     </div>}
                   </th>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-foreground align-top whitespace-nowrap">
+                  <td className="py-3 px-3 text-right tabular-nums text-foreground align-top whitespace-nowrap">
                     {formatWholeGBP(slice.gross)}
                   </td>
-                  <td className="py-2.5 px-3 text-right tabular-nums text-foreground align-top whitespace-nowrap">
+                  <td className="py-3 px-3 text-right tabular-nums text-foreground align-top whitespace-nowrap">
                     {slice.incomeTax > 0 ? (
                       <>
                         -{formatGBP(slice.incomeTax)}
@@ -255,7 +255,7 @@ export function TakeHomeSlices({
                     )}
                   </td>
                   {showCharge && (
-                    <td className="py-2.5 px-3 text-right tabular-nums text-foreground align-top whitespace-nowrap">
+                    <td className="py-3 px-3 text-right tabular-nums text-foreground align-top whitespace-nowrap">
                       {slice.childBenefitCharge > 0 ? (
                         <>
                           -{formatGBP(slice.childBenefitCharge)}
@@ -266,7 +266,7 @@ export function TakeHomeSlices({
                       )}
                     </td>
                   )}
-                  <td className="py-2.5 px-3 text-right tabular-nums text-foreground align-top whitespace-nowrap">
+                  <td className="py-3 px-3 text-right tabular-nums text-foreground align-top whitespace-nowrap">
                     {slice.nationalInsurance > 0 ? (
                       <>
                         -{formatGBP(slice.nationalInsurance)}
@@ -277,7 +277,7 @@ export function TakeHomeSlices({
                     )}
                   </td>
                   {showLoan && (
-                    <td className="py-2.5 px-3 text-right tabular-nums text-foreground align-top whitespace-nowrap">
+                    <td className="py-3 px-3 text-right tabular-nums text-foreground align-top whitespace-nowrap">
                       {slice.studentLoan > 0 ? (
                         <>
                           -{formatGBP(slice.studentLoan)}
@@ -289,7 +289,7 @@ export function TakeHomeSlices({
                     </td>
                   )}
                   {showPension && (
-                    <td className="py-2.5 px-3 text-right tabular-nums text-foreground align-top whitespace-nowrap">
+                    <td className="py-3 px-3 text-right tabular-nums text-foreground align-top whitespace-nowrap">
                       {slice.pension > 0 ? (
                         <>
                           -{formatGBP(slice.pension)}
@@ -300,7 +300,7 @@ export function TakeHomeSlices({
                       )}
                     </td>
                   )}
-                  <td className="py-2.5 pl-3 text-right tabular-nums align-top whitespace-nowrap">
+                  <td className="py-3 pl-3 text-right tabular-nums align-top whitespace-nowrap">
                     <span className={`${slice.kept < 0 ? 'text-destructive' : 'text-positive'} font-semibold`}>{formatGBP(slice.kept)}</span>
                     <span className="block text-xs text-muted-foreground">
                       {slice.kind === 'benefit-in-kind' ? 'Tax from cash pay' : percent(slice.keptRate)}

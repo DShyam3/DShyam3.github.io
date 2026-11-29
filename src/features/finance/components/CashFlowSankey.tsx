@@ -75,8 +75,8 @@ function FlowTable({ graph }: { graph: CashFlowSankeyGraph }) {
   const out = graph.nodes.filter(n => n.kind === 'category' || n.kind === 'kept');
   const rows = (nodes: CashFlowSankeyNode[]) => nodes.map(node => (
     <tr key={node.id} className="border-t border-border/20">
-      <td className="py-1.5 pr-3 text-foreground break-words">{node.label}</td>
-      <td className="py-1.5 text-right tabular-nums text-foreground">{formatGBP(node.amount)}</td>
+      <td className="py-2 pr-3 text-foreground break-words">{node.label}</td>
+      <td className="py-2 text-right tabular-nums text-foreground">{formatGBP(node.amount)}</td>
     </tr>
   ));
   return (
@@ -216,7 +216,7 @@ export function CashFlowSankey({ sankey, loading }: { sankey: CashFlowSankeyGrap
     <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-4 font-mono">
       <div className="min-w-0">
         <h3 className="text-xs uppercase tracking-wider font-semibold text-foreground">Where it went</h3>
-        <p className="text-xs text-muted-foreground mt-0.5">
+        <p className="text-xs text-muted-foreground mt-1">
           Income into spending over the selected period. Money moved between your own accounts is left out.
         </p>
       </div>

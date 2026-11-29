@@ -55,10 +55,10 @@ export function WhatChangedCard({ summary, loading }: { summary: FinanceChangeSu
   return (
     <Card data-palette="sage" className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors">
       <CardHeader className="flex-row items-start gap-2 space-y-0 border-b border-border/30 p-0 pb-4">
-        <ReceiptText className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        <ReceiptText className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         <div className="min-w-0">
           <CardTitle className="text-xs font-semibold uppercase tracking-wider text-foreground font-mono">What changed</CardTitle>
-          <CardDescription className="mt-0.5 text-xs text-muted-foreground font-mono">
+          <CardDescription className="mt-1 text-xs text-muted-foreground font-mono">
             {summary.currentPeriod.label} against {summary.previousPeriod.label}
           </CardDescription>
         </div>

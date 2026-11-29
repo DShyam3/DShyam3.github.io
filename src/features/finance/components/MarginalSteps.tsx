@@ -208,7 +208,7 @@ export function MarginalSteps({ bands, income, ctx, highlighted, onHighlight }: 
               onFocus={() => onHighlight(band.from)}
               onBlur={() => onHighlight(null)}
               className={cn(
-                'rounded-md border px-3 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'rounded-md border px-3 py-3 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 isYours ? 'border-primary/50 bg-primary/5' : 'border-border/30 bg-muted/10',
                 highlighted === band.from && 'border-foreground/40 bg-muted/40',
               )}
@@ -216,14 +216,14 @@ export function MarginalSteps({ bands, income, ctx, highlighted, onHighlight }: 
               <div className="flex items-baseline justify-between gap-3">
                 <span className="font-mono text-xs text-muted-foreground tabular-nums">
                   {last ? `${formatWholeGBP(band.from)}+` : `${formatWholeGBP(band.from)} – ${formatWholeGBP(band.to)}`}
-                  {isYours && <span className="ml-2 rounded bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">You</span>}
+                  {isYours && <span className="ml-2 inline-block rounded bg-primary px-2 text-xs leading-5 font-semibold text-primary-foreground">You</span>}
                 </span>
                 <span className="font-mono text-sm font-semibold text-foreground tabular-nums">{formatShare(band.total)}</span>
               </div>
               {parts.length > 0 && (
-                <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs font-mono" aria-label="Made up of">
+                <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs font-mono" aria-label="Made up of">
                   {parts.map(c => (
-                    <li key={c.key} className="flex items-center gap-1.5">
+                    <li key={c.key} className="flex items-center gap-2">
                       <span aria-hidden="true" className={cn('h-2 w-2 rounded-sm shrink-0', c.swatch)} />
                       <span className="text-muted-foreground">{c.label}</span>
                       <span className="text-foreground tabular-nums">{formatShare(band[c.key])}</span>
@@ -231,7 +231,7 @@ export function MarginalSteps({ bands, income, ctx, highlighted, onHighlight }: 
                   ))}
                 </ul>
               )}
-              <p className="mt-1.5 text-xs text-muted-foreground">{explain(bands[i - 1], band, ctx).join(' ')}</p>
+              <p className="mt-2 text-xs text-muted-foreground">{explain(bands[i - 1], band, ctx).join(' ')}</p>
             </li>
           );
         })}

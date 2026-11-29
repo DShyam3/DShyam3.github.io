@@ -93,7 +93,7 @@ export function LoanMovements({ loan }: { loan: Debt }) {
       )}
 
       <form onSubmit={add} className="grid grid-cols-1 gap-3 rounded-2xl bg-muted/40 p-4 sm:grid-cols-2 [&>*]:min-w-0">
-        <div className="col-span-full space-y-1.5">
+        <div className="col-span-full space-y-2">
           <Label htmlFor={`${id}-kind`} className="text-xs text-muted-foreground">What happened</Label>
           <Select value={kind} onValueChange={v => setKind(v as Movement)}>
             <SelectTrigger id={`${id}-kind`} className="h-10"><SelectValue /></SelectTrigger>
@@ -102,11 +102,11 @@ export function LoanMovements({ loan }: { loan: Debt }) {
             </SelectContent>
           </Select>
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <Label htmlFor={`${id}-amount`} className="text-xs text-muted-foreground">Amount (£)</Label>
           <Input id={`${id}-amount`} inputMode="decimal" required value={amount} onChange={e => setAmount(e.target.value)} className="h-10 tabular-nums" />
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           <Label htmlFor={`${id}-date`} className="text-xs text-muted-foreground">Date</Label>
           <Input id={`${id}-date`} type="date" required max={today} value={date} onChange={e => setDate(e.target.value)} className="h-10" />
         </div>
