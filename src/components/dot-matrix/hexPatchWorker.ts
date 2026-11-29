@@ -46,7 +46,7 @@ export interface PatchForget {
     keys?: string[];
 }
 
-/** The patches a level has land in, so the page knows what to ask for. */
+/** Coverage keys for patch requests. Levels 7 and 8 report level 6’s resolution-2 source patches. */
 export interface LevelReady {
     type: 'level';
     res: DetailRes;

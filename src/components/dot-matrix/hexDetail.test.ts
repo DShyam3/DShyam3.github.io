@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { cellToParent, latLngToCell, uncompactCells } from 'h3-js';
+import { cellToChildren, cellToParent, latLngToCell, uncompactCells } from 'h3-js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { getMapProjection } from '@/lib/mapProjections';
 import {
@@ -114,7 +114,18 @@ describe('buildPatch', () => {
         const level7 = buildFineDetailLevel(7, level6, vectors);
         const level8 = buildFineDetailLevel(8, level6, vectors);
 
-        // Texel / De Koog (coastal island) and Amsterdam (mainland) at res 7 and res 8
+        expect(level7.patches).toBe(level6.patches);
+        expect(level8.patches).toBe(level6.patches);
+        for (const level of [level7, level8]) {
+            const inside = latLngToCell(60, 100, patchResFor(level.res));
+            const patch = buildPatch(level, inside, equalEarth);
+            expect(new Set(patch.h3)).toEqual(new Set(cellToChildren(inside, level.res)));
+            expect(new Set(patch.codes)).toEqual(new Set(['RU']));
+            const ocean = latLngToCell(30, -40, patchResFor(level.res));
+            expect(buildPatch(level, ocean, equalEarth).h3).toHaveLength(0);
+        }
+
+        // A coastal patch can mix compacted land with vector-classified cells.
         const ams7 = latLngToCell(52.3676, 4.9041, 7);
         const ams8 = latLngToCell(52.3676, 4.9041, 8);
         expect(codeOf(level7, ams7)).toBe('NL');
@@ -127,6 +138,9 @@ describe('buildPatch', () => {
         const patch8 = buildPatch(level8, cellToParent(ams8, patchResFor(8)), equalEarth);
         expect(patch8.h3).toContain(ams8);
         expect(patch8.data.count).toBeGreaterThan(50);
+        for (const patch of [patch7, patch8]) {
+            expect(patch.h3.every(cell => cellToParent(cell, patchResFor(patch.res)) === patch.key)).toBe(true);
+        }
     });
 });
 

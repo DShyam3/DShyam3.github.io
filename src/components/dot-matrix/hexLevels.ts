@@ -1,4 +1,4 @@
-import { cellToChildren, cellToLatLng, cellToParent, getResolution, latLngToCell } from 'h3-js';
+import { cellToBoundary, cellToChildren, cellToLatLng, cellToParent, getResolution, latLngToCell } from 'h3-js';
 import type { FlatPoint, MapProjection } from '@/lib/mapProjections';
 import { projectToGlobe, type GlobeView } from './globeProjection';
 import { PATCH_RES, loadDetailLookup, patchResFor, type DetailRes, type HexDetailLookup } from './hexDetail';
@@ -62,6 +62,7 @@ interface PatchAnchor {
     key: string;
     unit: UnitVector;
     flat: FlatPoint;
+    flatPad?: { x: number; y: number };
 }
 
 export interface LevelStyles {
@@ -92,6 +93,7 @@ export class HexLevels {
     private projection: MapProjection | null = null;
     /** The base level's cells and border segments per patch, by index. */
     private baseCells = new Map<string, number[]>();
+    private rootKeys = new Set<string>();
     private baseBorders = new Map<string, number[]>();
     private detail: Partial<Record<DetailRes, HexDetailLookup>> = {};
     /** The patches each level has land in, from the worker. */
@@ -99,8 +101,9 @@ export class HexLevels {
     private loading = new Set<DetailRes>();
     /** Levels the current worker has been asked to prepare. */
     private prepared = new Set<DetailRes>();
-    private failed = new Set<DetailRes>();
+    private retryTimers = new Map<DetailRes, ReturnType<typeof setTimeout>>();
     private worker: Worker | null | undefined;
+    private workerRetry?: ReturnType<typeof setTimeout>;
     private store = new Map<string, StoredPatch>();
     private states = new Map<string, PatchState>();
     private styled = new Map<string, number>();
@@ -146,6 +149,7 @@ export class HexLevels {
         this.visibleView = '';
         const grouped = groupBase(tier);
         this.baseCells = grouped.cells;
+        for (const key of grouped.cells.keys()) this.rootKeys.add(key);
         this.baseBorders = grouped.borders;
         if (gl) gl.addPatch('base', tierPatchData(tier));
     }
@@ -153,11 +157,15 @@ export class HexLevels {
     /** Stops the worker. A later frame that needs one starts it again (a remount, or StrictMode's double mount). */
     dispose() {
         this.worker?.terminate();
+        clearTimeout(this.workerRetry);
         this.worker = undefined;
         this.wantSent = '';
         // A new worker has to be asked to prepare its levels again.
         this.prepared.clear();
         this.patchKeys = {};
+        this.rootKeys = new Set(this.baseCells.keys());
+        for (const timer of this.retryTimers.values()) clearTimeout(timer);
+        this.retryTimers.clear();
     }
 
     /** Holds one hex size whatever the zoom (see `LOCKED_LEVEL5_MIN_PX`), or follows the zoom again with null. */
@@ -188,8 +196,16 @@ export class HexLevels {
         return this.states.get(key)?.shown ?? this.displayed;
     }
 
+    private retryLevel(res: DetailRes) {
+        if (this.retryTimers.has(res)) return;
+        this.retryTimers.set(res, setTimeout(() => {
+            this.retryTimers.delete(res);
+            this.onChange();
+        }, 3000));
+    }
+
     private ensureLevel(res: DetailRes) {
-        if (this.failed.has(res)) return;
+        if (this.retryTimers.has(res)) return;
         const worker = this.ensureWorker();
         if (!worker) return;
         // The worker cuts the level into patches; the page keeps only the lookup.
@@ -207,8 +223,7 @@ export class HexLevels {
                 this.onChange();
             })
             .catch(() => {
-                this.failed.add(res);
-                this.onChange();
+                if (this.worker === worker) this.retryLevel(res);
             })
             .finally(() => this.loading.delete(res));
     }
@@ -220,12 +235,18 @@ export class HexLevels {
             worker.onmessage = (event: MessageEvent<PatchBuilt | PatchFailed | LevelReady>) => {
                 const message = event.data;
                 if (message.type === 'failed') {
-                    this.failed.add(message.res);
+                    this.prepared.delete(message.res);
+                    this.wantSent = '';
+                    this.retryLevel(message.res);
                     this.onChange();
                     return;
                 }
                 if (message.type === 'level') {
                     this.patchKeys[message.res] = new Set(message.keys);
+                    for (const key of message.keys) {
+                        this.rootKeys.add(message.res < 6 ? key : cellToParent(key, PATCH_RES));
+                    }
+                    this.visibleView = '';
                     this.onChange();
                     return;
                 }
@@ -248,6 +269,10 @@ export class HexLevels {
                 this.worker = null;
                 this.wantSent = '';
                 this.prepared.clear();
+                this.workerRetry = setTimeout(() => {
+                    this.worker = undefined;
+                    this.onChange();
+                }, 3000);
                 this.onChange();
             };
             this.worker = worker;
@@ -288,26 +313,25 @@ export class HexLevels {
         if (ceiling >= 7 && (res >= 7 || px(7) >= PREFETCH_PX)) this.ensureLevel(7);
         if (ceiling >= 8 && (res >= 8 || px(8) >= PREFETCH_PX)) this.ensureLevel(8);
         // Without a worker, or with a level that would not load, stay coarser.
-        while (res > 3 && (this.failed.has(res as DetailRes) || this.ensureWorker() === null)) res = (res - 1) as ShownRes;
+        if (res > 3 && !this.ensureWorker()) res = 3;
+        while (res > 3 && this.retryTimers.has(res as DetailRes) && !this.patchKeys[res as DetailRes]) {
+            res = (res - 1) as ShownRes;
+        }
         this.current = res;
         return res;
     }
 
+    /** The two finest tiers synthesize children inside the same resolution-2 coverage as 6 km. */
+    private covers(res: DetailRes, key: string): boolean | undefined {
+        return this.patchKeys[res]?.has(res >= 7 ? cellToParent(key, 2) : key);
+    }
+
     private hasLand(key: string, patchRes: number): boolean {
-        if (patchRes === 4) {
-            return this.patchKeys[8]
-                ? this.patchKeys[8].has(key)
-                : this.hasLand(cellToParent(key, 3), 3);
+        if (patchRes >= 2) {
+            const parent = patchRes === 2 ? key : cellToParent(key, 2);
+            return this.patchKeys[6]?.has(parent) ?? this.baseCells.has(cellToParent(parent, PATCH_RES));
         }
-        if (patchRes === 3) {
-            return this.patchKeys[7]
-                ? this.patchKeys[7].has(key)
-                : this.hasLand(cellToParent(key, 2), 2);
-        }
-        if (patchRes === 2) {
-            return this.patchKeys[6] ? this.patchKeys[6].has(key) : this.baseCells.has(cellToParent(key, PATCH_RES));
-        }
-        return this.baseCells.has(key) || !!this.patchKeys[4]?.has(key) || !!this.patchKeys[5]?.has(key);
+        return this.rootKeys.has(key);
     }
 
     private getAnchor(key: string, patchRes: number): PatchAnchor {
@@ -335,28 +359,40 @@ export class HexLevels {
      */
     private patchesOnScreen(view: GlobeView, _pxPerRad: number, patchRes: number): string[] | null {
         if (view.progress > 0 && view.progress < 1) return null;
-        const res1Set = new Set<string>(this.baseCells.keys());
-        for (const k of this.patchKeys[4] ?? []) res1Set.add(k);
-        for (const k of this.patchKeys[5] ?? []) res1Set.add(k);
 
         const cx = view.width / 2;
         const cy = view.height / 2;
         const isGlobe = view.progress >= 0.5;
-        const filterLevel = (candidates: string[], pRes: number, padScaleGlobe: number, padScaleFlatX: number, padScaleFlatY: number, zMin: number): [string, number][] => {
-            const padX = isGlobe ? Math.max(80, view.radius * padScaleGlobe) : Math.max(80, view.flatW * padScaleFlatX);
-            const padY = isGlobe ? Math.max(80, view.radius * padScaleGlobe) : Math.max(80, view.flatH * padScaleFlatY);
+        const filterLevel = (candidates: string[], pRes: number): [string, number][] => {
+            // Includes the children that extend beyond their H3 parent's outline.
+            const angularPad = hexSpacingRad(pRes) * 1.5;
             const out: [string, number][] = [];
             for (const key of candidates) {
                 if (!this.hasLand(key, pRes)) continue;
                 const a = this.getAnchor(key, pRes);
                 let x: number;
                 let y: number;
+                let padX: number;
+                let padY: number;
                 if (isGlobe) {
                     const g = projectToGlobe(view, a.unit);
-                    if (g.z < zMin) continue;
+                    if (g.z < -angularPad) continue;
+                    padX = padY = view.radius * angularPad + 4;
                     x = g.x;
                     y = g.y;
                 } else {
+                    if (!a.flatPad) {
+                        let dx = 0;
+                        let dy = 0;
+                        for (const [lat, lon] of cellToBoundary(key)) {
+                            const v = this.projection!.project(lon * Math.PI / 180, lat * Math.PI / 180);
+                            dx = Math.max(dx, Math.abs(v.nx - a.flat.nx));
+                            dy = Math.max(dy, Math.abs(v.ny - a.flat.ny));
+                        }
+                        a.flatPad = { x: dx * 1.65, y: dy * 1.65 };
+                    }
+                    padX = view.flatW * a.flatPad.x + 4;
+                    padY = view.flatH * a.flatPad.y + 4;
                     x = view.flatX + a.flat.nx * view.flatW;
                     y = view.flatY + a.flat.ny * view.flatH;
                 }
@@ -367,36 +403,24 @@ export class HexLevels {
             return out;
         };
 
-        const visible1 = filterLevel([...res1Set], 1, 0.42, 0.1, 0.14, -0.38);
+        const visible1 = filterLevel([...this.rootKeys], 1);
         if (patchRes === 1) return visible1.map(([k]) => k);
 
         const visible2 = filterLevel(
             visible1.flatMap(([k]) => cellToChildren(k, 2)),
             2,
-            0.18,
-            0.045,
-            0.065,
-            -0.22,
         );
         if (patchRes === 2) return visible2.map(([k]) => k);
 
         const visible3 = filterLevel(
             visible2.flatMap(([k]) => cellToChildren(k, 3)),
             3,
-            0.075,
-            0.02,
-            0.03,
-            -0.12,
         );
         if (patchRes === 3) return visible3.map(([k]) => k);
 
         const visible4 = filterLevel(
             visible3.flatMap(([k]) => cellToChildren(k, 4)),
             4,
-            0.032,
-            0.01,
-            0.015,
-            -0.06,
         );
         return visible4.map(([k]) => k);
     }
@@ -468,7 +492,13 @@ export class HexLevels {
                 this.displayed = next;
                 this.prevDisplayed = null;
                 this.transition = 1;
-            } else {
+            } else if (next === this.prevDisplayed) {
+                // Reverse the cubic fade from the opacity already on screen.
+                const incomingAlpha = (1 - this.transition) ** 3;
+                this.prevDisplayed = this.displayed;
+                this.displayed = next;
+                this.transition = 1 - Math.cbrt(1 - incomingAlpha);
+            } else if (this.prevDisplayed === null) {
                 this.prevDisplayed = this.displayed;
                 this.displayed = next;
                 this.transition = 0;
@@ -489,10 +519,7 @@ export class HexLevels {
 
         if (want === 3) {
             startTransition(3);
-            if (this.transition < 1) {
-                this.transition = Math.min(1, this.transition + dt / TRANSITION_MS);
-            }
-            if (this.transition >= 1 || this.prevDisplayed === null || this.prevDisplayed === 3) {
+            if (this.displayed === 3 && (this.transition >= 1 || this.prevDisplayed === null)) {
                 this.states.clear();
                 this.prevDisplayed = null;
                 this.transition = 1;
@@ -515,20 +542,14 @@ export class HexLevels {
 
         const missing: string[] = [];
         if (want > 3) {
-            const wantPatchRes = patchResFor(want as DetailRes);
-            const wantKeys = targetPatchRes > wantPatchRes
-                ? [...new Set(this.visible.map((k) => cellToParent(k, wantPatchRes)))]
-                : targetPatchRes < wantPatchRes
-                    ? this.visible.flatMap((k) => cellToChildren(k, wantPatchRes))
-                    : this.visible;
-            for (const key of wantKeys) {
+            for (const key of this.visible) {
                 const gpuKey = `${want}:${key}`;
                 const stored = this.store.get(gpuKey);
                 if (stored && !gl.hasPatch(gpuKey)) {
                     this.drop(gpuKey);
                     this.forget(want as DetailRes, [key]);
                 }
-                if (this.patchKeys[want as DetailRes]?.has(key) && !this.store.has(gpuKey)) {
+                if (this.covers(want as DetailRes, key) && !this.store.has(gpuKey)) {
                     missing.push(key);
                 }
             }
@@ -541,6 +562,8 @@ export class HexLevels {
                 this.wantSent = sent;
                 worker.postMessage({ type: 'want', res: want as DetailRes, projection: this.projection!.id, keys: missing } satisfies PatchWant);
             }
+        } else {
+            this.stopWanting();
         }
 
         const wantReady = want === 3 || (!!this.patchKeys[want as DetailRes] && missing.length === 0);
@@ -560,7 +583,7 @@ export class HexLevels {
         if (ceiling === 3 && !transitioning) {
             this.states.clear();
             this.restyle('base', styles);
-            return { draws: [{ key: 'base', alpha: 1 }], fading: viewKey !== this.visibleView };
+            return { draws: [{ key: 'base', alpha: 1 }], fading: wantReady && ceiling !== want };
         }
 
         const draws: HexGlDraw[] = [];
@@ -589,7 +612,7 @@ export class HexLevels {
                     // If level `r`'s patch index is loaded and `checkKey` has no land at `r`,
                     // this sub-patch is pure sea at `r` — never fall back to a coarser parent
                     // patch whose borders and cells overlap sibling sub-patches of `r`.
-                    if (this.patchKeys[r as DetailRes] && !this.patchKeys[r as DetailRes]!.has(checkKey)) {
+                    if (this.covers(r as DetailRes, checkKey) === false) {
                         avail = r as ShownRes;
                         break;
                     }
@@ -606,7 +629,7 @@ export class HexLevels {
                 }
                 const availPatchRes = avail === 3 ? PATCH_RES : patchResFor(avail as DetailRes);
                 const drawKey = getResolution(key) > availPatchRes ? cellToParent(key, availPatchRes) : key;
-                if (avail > 3 && this.patchKeys[avail as DetailRes] && !this.patchKeys[avail as DetailRes]!.has(drawKey)) {
+                if (avail > 3 && this.covers(avail as DetailRes, drawKey) === false) {
                     continue;
                 }
                 if (recordState) this.states.set(key, { shown: avail });
@@ -642,7 +665,7 @@ export class HexLevels {
             pushDeduped();
         }
 
-        return { draws: dedupedDraws, fading: transitioning || viewKey !== this.visibleView };
+        return { draws: dedupedDraws, fading: transitioning || (wantReady && ceiling !== want) || viewKey !== this.visibleView };
     }
 
     private drawPatch(draws: HexGlDraw[], key: string, res: ShownRes, alpha: number, styles: LevelStyles, backdropAlpha = alpha, morph = 1) {
