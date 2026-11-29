@@ -198,10 +198,10 @@ export default function WatchlistFavourites() {
               onSelect={handleAddFavourite}
               renderStatus={(r) => (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs px-2 py-0.5 rounded font-medium bg-secondary text-muted-foreground">
+                  <span className="inline-flex min-h-5 items-center text-xs px-2 rounded font-medium bg-secondary text-muted-foreground">
                     {r.media_type === 'movie' ? 'Movie' : 'TV Show'}
                   </span>
-                  <span className="text-xs px-2 py-0.5 rounded font-medium bg-muted text-muted-foreground border border-border">
+                  <span className="inline-flex min-h-5 items-center text-xs px-2 rounded font-medium bg-muted text-muted-foreground border border-border">
                     Auto: {resolveFavouriteCategory(factsFor(r))}
                   </span>
                   {favAddedItems.has(`${r.media_type}-${r.id}`) && (

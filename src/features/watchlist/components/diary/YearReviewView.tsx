@@ -45,7 +45,7 @@ function Rated({ title, things }: { title: string; things: YearReview['topRatedF
       <Heading>{title}</Heading>
       <ol className="divide-y divide-border/50">
         {things.map((t) => (
-          <li key={`${t.kind}:${t.titleId}:${t.seasonNumber ?? ''}`} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+          <li key={`${t.kind}:${t.titleId}:${t.seasonNumber ?? ''}`} className="flex items-baseline justify-between gap-3 py-2 text-sm">
             <span className="min-w-0 truncate">{t.title}{t.kind === 'season' ? ` · Season ${t.seasonNumber}` : ''}</span>
             <span className="shrink-0 tabular-nums text-muted-foreground">{t.rating}/10</span>
           </li>
@@ -80,7 +80,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
             <Heading>Top shows</Heading>
             <ol className="divide-y divide-border/50">
               {review.topShows.map((s) => (
-                <li key={s.titleId} className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+                <li key={s.titleId} className="flex items-baseline justify-between gap-3 py-2 text-sm">
                   <span className="min-w-0 truncate">{s.title}</span>
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{s.episodes} ep · {formatMinutes(s.minutes)}</span>
                 </li>

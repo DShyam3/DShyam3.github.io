@@ -80,17 +80,17 @@ export function FranchiseCard({
           <span className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex flex-wrap items-center gap-2">
               {kindLabel ? (
-                <span className="inline-flex items-center rounded-sm border border-border/70 bg-muted/50 px-2 py-0.5 font-mono text-xs text-muted-foreground">
+                <span className="inline-flex items-center rounded-sm border border-border/70 bg-muted/50 px-2 font-mono text-xs leading-5 text-muted-foreground">
                   {kindLabel}
                 </span>
               ) : null}
               {isComplete ? (
-                <span className="inline-flex items-center gap-1 rounded-sm border border-positive/35 bg-positive/10 px-2 py-0.5 font-mono text-xs font-medium text-positive">
+                <span className="inline-flex items-center gap-1 rounded-sm border border-positive/35 bg-positive/10 px-2 font-mono text-xs leading-5 font-medium text-positive">
                   <Check className="h-3 w-3" aria-hidden="true" />
                   Complete
                 </span>
               ) : isInProgress ? (
-                <span className="inline-flex items-center rounded-sm border border-primary/30 bg-primary/10 px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-primary">
+                <span className="inline-flex items-center rounded-sm border border-primary/30 bg-primary/10 px-2 font-mono text-xs leading-5 font-medium tabular-nums text-primary">
                   {pct}% watched
                 </span>
               ) : null}
@@ -121,7 +121,7 @@ export function FranchiseCard({
           ) : null}
 
           {nextUp ? (
-            <span className="inline-flex max-w-full items-center gap-2 rounded-sm border border-border/70 bg-background/70 px-2.5 py-1 text-xs text-foreground">
+            <span className="inline-flex max-w-full items-center gap-2 rounded-sm border border-border/70 bg-background/70 px-3 py-1 text-xs text-foreground">
               <Play className="h-3 w-3 shrink-0 fill-primary text-primary" aria-hidden="true" />
               <span className="shrink-0 font-mono text-muted-foreground">Up next:</span>
               <span className="truncate font-medium">
@@ -132,7 +132,7 @@ export function FranchiseCard({
           ) : null}
 
           {visibleStrip.length > 0 ? (
-            <span className="flex flex-wrap items-center gap-1.5 pt-0.5" aria-hidden="true">
+            <span className="flex flex-wrap items-center gap-2" aria-hidden="true">
               {visibleStrip.map((item) => (
                 <span
                   key={item.key}
@@ -148,7 +148,7 @@ export function FranchiseCard({
                 >
                   <Poster src={item.poster} mediaType={item.mediaType} className="w-9 sm:w-10" />
                   {item.watched ? (
-                    <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                    <span className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
                       <Check className="h-2.5 w-2.5" />
                     </span>
                   ) : null}
@@ -163,7 +163,7 @@ export function FranchiseCard({
           ) : null}
         </span>
 
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background/60 text-muted-foreground transition-colors group-hover:border-border group-hover:text-foreground">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background/60 text-muted-foreground transition-colors group-hover:border-border group-hover:text-foreground">
           <ChevronDown
             data-open={open}
             className="t-chevron-flip h-4 w-4 shrink-0"

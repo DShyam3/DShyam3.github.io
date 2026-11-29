@@ -81,7 +81,7 @@ export function EntryPreviewDialog({
               {entry.title}
             </h2>
 
-            <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-1.5">
+            <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2">
               <span className="uppercase tracking-wider font-medium">
                 {isTVShow ? 'TV Show' : 'Movie'}
               </span>
@@ -99,9 +99,9 @@ export function EntryPreviewDialog({
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <PlatformBadge platform={detail?.platform} size={20} />
               {detail?.series_status ? (
-                <SeriesStatusPill status={detail.series_status} className="px-2.5 py-1" />
+                <SeriesStatusPill status={detail.series_status} className="px-2 py-1" />
               ) : null}
-              <span className="rounded-full border border-dashed border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">
+              <span className="rounded-full border border-dashed border-border px-2 py-1 text-xs font-medium text-muted-foreground">
                 Not in library
               </span>
             </div>

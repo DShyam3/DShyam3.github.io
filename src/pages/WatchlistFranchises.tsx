@@ -510,7 +510,7 @@ export default function WatchlistFranchises() {
   ];
 
   const toolbar = (
-    <div className="watchlist-toolbar space-y-2.5 py-2">
+    <div className="watchlist-toolbar space-y-3 py-2">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <WatchlistNav current="franchises" />
         {isAdmin ? (
@@ -548,7 +548,7 @@ export default function WatchlistFranchises() {
                 aria-pressed={active}
                 onClick={() => setCategoryFilter(cat.id)}
                 className={cn(
-                  't-press inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs sm:text-sm font-medium transition-colors',
+                  't-press inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-xs sm:text-sm font-medium transition-colors',
                   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                   active
                     ? 'bg-primary text-primary-foreground shadow-sm'
@@ -558,7 +558,7 @@ export default function WatchlistFranchises() {
                 <span>{cat.label}</span>
                 <span
                   className={cn(
-                    'rounded-full px-1.5 py-0.5 font-mono text-xs tabular-nums',
+                    'inline-flex min-h-5 items-center rounded-full px-2 font-mono text-xs tabular-nums',
                     active
                       ? 'bg-primary-foreground/20 text-primary-foreground'
                       : 'bg-muted text-muted-foreground',
@@ -682,7 +682,7 @@ export default function WatchlistFranchises() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3">
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               <CountLabel
                 count={loading ? undefined : visibleCardKeys.length}
                 noun={
@@ -706,7 +706,7 @@ export default function WatchlistFranchises() {
                 variant="outline"
                 size="sm"
                 onClick={toggleAllVisible}
-                className="gap-1.5 font-mono text-xs"
+                className="font-mono text-xs"
               >
                 {allVisibleOpen ? (
                   <>
@@ -729,7 +729,7 @@ export default function WatchlistFranchises() {
                 <div className="space-y-1">
                   <h2 id="custom-franchises-heading" className="flex items-center gap-2">
                     <DotMatrixText text="LIBRARY FRANCHISES" size="xs" />
-                    <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                    <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
                       {filteredCustomFranchises.length}
                     </span>
                   </h2>
@@ -781,7 +781,7 @@ export default function WatchlistFranchises() {
                 <div className="space-y-1">
                   <h2 id="orders-heading" className="flex items-center gap-2">
                     <DotMatrixText text="YOUR VIEWING ORDERS" size="xs" />
-                    <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                    <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
                       {filteredOrders.length}
                     </span>
                   </h2>
@@ -828,7 +828,7 @@ export default function WatchlistFranchises() {
               <div className="space-y-1">
                 <h2 id="tv-spinoffs-heading" className="flex items-center gap-2">
                   <DotMatrixText text="TV SERIES & SPIN-OFFS IN YOUR LIBRARY" size="xs" />
-                  <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                  <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
                     {filteredTvFranchises.length}
                   </span>
                 </h2>
@@ -882,7 +882,7 @@ export default function WatchlistFranchises() {
               <div className="space-y-1">
                 <h2 id="series-heading" className="flex items-center gap-2">
                   <DotMatrixText text="FILM SERIES IN YOUR LIBRARY" size="xs" />
-                  <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+                  <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
                     {filteredFilmUniverses.length + filteredCollections.length}
                   </span>
                 </h2>

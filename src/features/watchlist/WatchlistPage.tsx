@@ -514,7 +514,7 @@ const Watchlist = () => {
             onSelect={handleAddWatchlistItem}
             renderStatus={(r) =>
               pendingResultIds.has(`${r.media_type}-${r.id}`) ? (
-                <span className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                <span className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   Adding...
                 </span>
@@ -541,7 +541,7 @@ const Watchlist = () => {
               </PopoverTrigger>
               <PopoverContent align="end" collisionPadding={12} className="flex w-[380px] max-w-[calc(100vw-24px)] flex-col gap-3 overflow-hidden" style={{ maxHeight: 'min(480px, var(--radix-popover-content-available-height))' }} aria-label="Sync history">
           <div className="flex shrink-0 items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold flex items-center gap-1.5 text-muted-foreground">
+            <h3 className="text-xs font-semibold flex items-center gap-2 text-muted-foreground">
               <History className="h-3 w-3" />
               <DotMatrixText text="SYNC HISTORY" size="xs" />
             </h3>
@@ -553,7 +553,7 @@ const Watchlist = () => {
                 // The server refuses a full sync inside its cooldown whatever
                 // the button says; disabling it only tells you before you ask.
                 disabled={syncing || syncAvailableAt !== null}
-                className="gap-1.5 relative overflow-hidden h-11"
+                className="relative overflow-hidden h-11"
               >
                 {syncing && syncProgress !== null && (
                   <div
@@ -561,7 +561,7 @@ const Watchlist = () => {
                     style={{ width: `${syncProgress}%` }}
                   />
                 )}
-                <span className="relative z-10 flex items-center gap-1.5">
+                <span className="relative z-10 flex items-center gap-2">
                   <RefreshCcw
                     className={cn('h-3.5 w-3.5', syncing && 'animate-spin')}
                   />
@@ -603,7 +603,7 @@ const Watchlist = () => {
             </p>
           ) : (
             <div
-              className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-contain pr-1"
+              className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-1"
             >
               {displaySyncLog.map((entry) => {
                 const failureCountBadge = syncEntryFailureBadge(entry);
@@ -614,7 +614,7 @@ const Watchlist = () => {
                     onClick={() => setSelectedSyncEntry(entry)}
                     title="Click to view sync run details"
                     className={cn(
-                      'flex w-full min-h-11 items-center justify-between gap-2 text-left text-xs py-2 px-1.5 rounded transition-colors',
+                      'flex w-full min-h-11 items-center justify-between gap-2 text-left text-xs py-2 px-2 rounded transition-colors',
                       entry.is_missed || entry.status === 'error'
                         ? 'bg-destructive/10 hover:bg-destructive/20 border border-destructive/20'
                         : entry.error_message
@@ -622,7 +622,7 @@ const Watchlist = () => {
                           : 'bg-secondary/30 hover:bg-secondary/60',
                     )}
                   >
-                    <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
                       {entry.is_missed || entry.status === 'error' ? (
                         <XCircle className="h-2.5 w-2.5 text-destructive flex-shrink-0" />
                       ) : entry.error_message ? (
@@ -669,7 +669,7 @@ const Watchlist = () => {
               })}
             </div>
           )}
-          <div className="shrink-0 text-xs text-muted-foreground border-t border-border/50 pt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="shrink-0 text-xs text-muted-foreground border-t border-border/50 pt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
             {lastSyncTime && (
               <span>Last synced: {formatRelativeTime(lastSyncTime)}</span>
             )}

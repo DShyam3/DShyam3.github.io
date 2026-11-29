@@ -154,7 +154,7 @@ describe('SeasonEpisodeList', () => {
     expect(markup).not.toContain('>0.0<');
     // Compact episode chips omit vote counts so narrow rows stay clean.
     expect(markup).not.toContain('12k');
-    expect(markup).toContain('px-1.5 py-0.5');
+    expect(markup).toContain('px-2 text-xs leading-5');
   });
 
   it('computes derived season IMDb and TMDB averages and updates when switching seasons', () => {

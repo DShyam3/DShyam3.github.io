@@ -28,7 +28,7 @@ export function PersonalRating({ label, value, onChange, prompt, onSkip, autoFoc
     if (value == null) return null;
     return (
       <span
-        className="inline-block rounded-full bg-secondary px-2 py-0.5 text-xs tabular-nums text-muted-foreground"
+        className="inline-flex min-h-5 items-center rounded-full bg-secondary px-2 text-xs tabular-nums text-muted-foreground"
         aria-label={`${label}: ${value}/10`}
       >
         {value}/10
@@ -71,7 +71,7 @@ export function PersonalRating({ label, value, onChange, prompt, onSkip, autoFoc
                 disabled={saving}
                 autoFocus={autoFocus}
                 aria-label={value == null ? `${label}: Rate` : `${label}: ${value}/10`}
-                className="inline-flex h-9 min-h-9 min-w-9 items-center justify-center rounded-full border border-border bg-background px-2.5 text-xs text-foreground disabled:opacity-50"
+                className="inline-flex h-9 min-h-9 min-w-9 items-center justify-center rounded-full border border-border bg-background px-3 text-xs text-foreground disabled:opacity-50"
               >
                 {value == null ? 'Rate' : (
                   <span className="tabular-nums">

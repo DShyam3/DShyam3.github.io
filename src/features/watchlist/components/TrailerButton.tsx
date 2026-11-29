@@ -40,7 +40,7 @@ export function TrailerButton({ trailerKey, title, label = 'Watch trailer', clas
         variant="outline"
         size="sm"
         onClick={() => setOpen(true)}
-        className={cn('gap-1.5 text-xs justify-center', className)}
+        className={cn('text-xs justify-center', className)}
         aria-label={`${label}: ${title}`}
       >
         <Play className="h-3.5 w-3.5" />

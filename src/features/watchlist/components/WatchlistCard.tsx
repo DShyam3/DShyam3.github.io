@@ -137,7 +137,7 @@ export const WatchlistCard = React.memo(function WatchlistCard({
               isUpcomingStatus(status) && upcomingReleaseDate ? (
                 <span
                   className={cn(
-                    'flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium whitespace-nowrap',
+                    'flex items-center gap-1 min-h-5 px-2 rounded text-xs font-medium whitespace-nowrap',
                     getStatusColor(status),
                   )}
                   title={`${status} — ${upcomingReleaseDate.toLocaleDateString([], {
@@ -156,7 +156,7 @@ export const WatchlistCard = React.memo(function WatchlistCard({
               ) : (
                 <span
                   className={cn(
-                    'text-xs px-2 py-0.5 rounded font-medium whitespace-nowrap',
+                    'inline-flex min-h-5 items-center text-xs px-2 rounded font-medium whitespace-nowrap',
                     getStatusColor(status),
                   )}
                 >
@@ -165,7 +165,7 @@ export const WatchlistCard = React.memo(function WatchlistCard({
               )
             )}
             {holdLabel && (
-              <span className="whitespace-nowrap text-xs px-2 py-0.5 rounded font-medium bg-secondary text-muted-foreground">
+              <span className="whitespace-nowrap inline-flex min-h-5 items-center text-xs px-2 rounded font-medium bg-secondary text-muted-foreground">
                 {holdLabel}
               </span>
             )}
@@ -218,7 +218,7 @@ export const WatchlistCard = React.memo(function WatchlistCard({
                 if (onRemove) onRemove(item);
                 setDeleteConfirmOpen(false);
               }}
-              className="flex-1 gap-1.5"
+              className="flex-1"
             >
               <Trash2 className="h-4 w-4" />
               Delete
