@@ -115,7 +115,7 @@ export function PlatformBadge({
       <span
         title={platform === 'Online' ? OTHER_SERVICES_HINT : undefined}
         className={cn(
-          'inline-flex items-center rounded bg-muted px-2 py-0.5 text-xs font-medium leading-none text-muted-foreground whitespace-nowrap',
+          'inline-flex items-center rounded bg-muted min-h-4 px-2 text-xs font-medium leading-none text-muted-foreground whitespace-nowrap',
           className,
         )}
       >

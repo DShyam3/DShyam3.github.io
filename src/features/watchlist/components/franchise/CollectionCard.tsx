@@ -105,7 +105,6 @@ export function CollectionCard({
           type="button"
           size="sm"
           variant="outline"
-          className="gap-1.5"
           disabled={saving || view.total === 0}
           onClick={async () => {
             setSaving(true);

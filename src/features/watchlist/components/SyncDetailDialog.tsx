@@ -94,7 +94,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
             <div className="flex items-center gap-2">
               <span
                 className={cn(
-                  'px-1.5 py-0.5 rounded text-xs font-semibold tracking-wide',
+                  'px-2 rounded text-xs leading-5 font-semibold tracking-wide',
                   entry.is_missed || entry.status === 'error'
                     ? 'bg-destructive/20 text-destructive border border-destructive/30'
                     : entry.error_message
@@ -111,7 +111,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
                       : 'MANUAL SYNC'}
                 {formatSyncPart(entry) && ` · ${formatSyncPart(entry)?.toUpperCase()}`}
               </span>
-              <DialogTitle className="text-sm font-semibold tracking-wide flex items-center gap-1.5">
+              <DialogTitle className="text-sm font-semibold tracking-wide flex items-center gap-2">
                 <DotMatrixText text="SYNC RUN DETAILS" size="xs" />
               </DialogTitle>
             </div>
@@ -136,9 +136,9 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
         <div className="p-4 space-y-4 overflow-y-auto flex-1">
           {/* Key Metrics Cards */}
           <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-lg border border-border/60 bg-secondary/30 p-2.5 flex flex-col justify-between">
+            <div className="rounded-lg border border-border/60 bg-secondary/30 p-2 flex flex-col justify-between">
               <span className="text-xs text-muted-foreground uppercase font-medium">Result</span>
-              <div className="flex items-center gap-1.5 mt-1">
+              <div className="flex items-center gap-2 mt-1">
                 {entry.is_missed || entry.status === 'error' ? (
                   <>
                     <XCircle className="h-4 w-4 text-destructive flex-shrink-0" />
@@ -160,7 +160,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
               </div>
             </div>
 
-            <div className="rounded-lg border border-border/60 bg-secondary/30 p-2.5 flex flex-col justify-between">
+            <div className="rounded-lg border border-border/60 bg-secondary/30 p-2 flex flex-col justify-between">
               <span className="text-xs text-muted-foreground uppercase font-medium flex items-center gap-1">
                 <Layers className="h-3 w-3" />
                 Synced
@@ -170,7 +170,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
               </span>
             </div>
 
-            <div className="rounded-lg border border-border/60 bg-secondary/30 p-2.5 flex flex-col justify-between">
+            <div className="rounded-lg border border-border/60 bg-secondary/30 p-2 flex flex-col justify-between">
               <span className="text-xs text-muted-foreground uppercase font-medium flex items-center gap-1">
                 <Clock className="h-3 w-3" />
                 Duration
@@ -184,10 +184,10 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
           {/* Missed Cron Notice */}
           {entry.is_missed && (
             <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive flex items-start gap-2">
-              <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+              <AlertTriangle className="h-4 w-4 flex-shrink-0" />
               <div>
                 <p className="font-semibold">No scheduled cron execution was recorded.</p>
-                <p className="text-destructive/80 mt-0.5">
+                <p className="text-destructive/80 mt-1">
                   {formatSyncPart(entry)
                     ? `The nightly background sync runs in ${entry.shard_count} parts from ${nightlyStart} UTC, and ${formatSyncPart(entry)} did not log a run for this calendar day.`
                     : `The scheduled ${nightlyStart} UTC daily background sync did not log a run for this calendar day.`}{' '}
@@ -202,7 +202,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
           {parsedErrors && parsedErrors.titles.length > 0 && (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold flex items-center gap-1.5 text-foreground">
+                <span className="text-xs font-semibold flex items-center gap-2 text-foreground">
                   <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
                   Failed Titles ({parsedErrors.titles.length})
                 </span>
@@ -220,11 +220,11 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
               </div>
 
               <div className="rounded-lg border border-border/60 bg-secondary/20 p-2 max-h-48 overflow-y-auto">
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {filteredTitles.map((title, idx) => (
                     <span
                       key={`${title}-${idx}`}
-                      className="px-2 py-0.5 rounded text-xs bg-destructive/10 text-destructive border border-destructive/20 font-medium"
+                      className="px-2 rounded text-xs leading-5 bg-destructive/10 text-destructive border border-destructive/20 font-medium"
                     >
                       {title}
                     </span>
@@ -239,7 +239,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
 
           {/* Raw Error Message Box (for non-title errors or for copyable diagnostics) */}
           {entry.error_message && (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground uppercase">
                   {parsedErrors ? 'Raw Error Message' : 'Error Details'}
@@ -254,7 +254,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
                   {copied ? 'Copied' : 'Copy'}
                 </Button>
               </div>
-              <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-2.5 max-h-32 overflow-y-auto">
+              <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 max-h-32 overflow-y-auto">
                 <pre className="text-xs font-mono text-destructive/90 whitespace-pre-wrap break-all leading-relaxed">
                   {entry.error_message}
                 </pre>
@@ -266,7 +266,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
             <div className="rounded-lg border border-border/60 bg-secondary/10 p-4 text-center">
               <CheckCircle className="h-8 w-8 text-muted-foreground/60 mx-auto mb-2" />
               <p className="text-xs font-semibold text-foreground">All items synchronized cleanly</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
+              <p className="text-xs text-muted-foreground mt-1">
                 No title timeouts, platform query errors, or network anomalies occurred during this run.
               </p>
             </div>

@@ -204,7 +204,7 @@ export function WatchlistDetailDialog({
                   href={item.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-primary transition-colors inline-flex items-center gap-1.5"
+                  className="hover:text-primary transition-colors inline-flex items-center gap-2"
                 >
                   <span>{displayTitle(item.title, item.year)}</span>
                   <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" />
@@ -214,7 +214,7 @@ export function WatchlistDetailDialog({
               )}
             </h2>
 
-            <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-1.5">
+            <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-2">
               <span className="uppercase tracking-wider font-medium">
                 {isTVShow ? 'TV Show' : 'Movie'}
               </span>
@@ -234,7 +234,7 @@ export function WatchlistDetailDialog({
                 isUpcomingStatus(status) && upcomingReleaseDate ? (
                   <div
                     className={cn(
-                      'flex flex-col gap-0.5 px-2 py-1 rounded-lg',
+                      'flex flex-col gap-1 px-2 py-1 rounded-lg',
                       getStatusColor(status),
                     )}
                   >
@@ -260,15 +260,15 @@ export function WatchlistDetailDialog({
                 )
               ) : null}
               {isTVShow && item.series_status && status !== item.series_status ? (
-                <SeriesStatusPill status={item.series_status} className="px-2.5 py-1" />
+                <SeriesStatusPill status={item.series_status} className="px-2 py-1" />
               ) : null}
               {shelf && shelf.toLowerCase() !== status?.toLowerCase() ? (
-                <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                <span className="rounded-full bg-secondary px-2 py-1 text-xs font-medium text-muted-foreground">
                   Shelf: {shelf}
                 </span>
               ) : null}
               {isFavourite ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-foreground">
+                <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-1 text-xs font-medium text-foreground">
                   <Heart className="h-3 w-3 fill-current" aria-hidden="true" />
                   Favourite
                 </span>
@@ -316,7 +316,7 @@ export function WatchlistDetailDialog({
 
           {hasSeasons && item.seasons ? (
             <div
-              className="rounded-xl border border-border/50 bg-background/45 p-2.5"
+              className="rounded-xl border border-border/50 bg-background/45 p-3"
               role="region"
               aria-label="Episodes"
             >
@@ -349,7 +349,7 @@ export function WatchlistDetailDialog({
                       ? onRemoveFromSchedule
                       : onSchedule
                   }
-                  className="gap-1.5 text-xs justify-center"
+                  className="text-xs justify-center"
                 >
                   <CalendarDays className="h-3.5 w-3.5" />
                   {isScheduled ? 'Unschedule' : 'Schedule'}
@@ -364,7 +364,7 @@ export function WatchlistDetailDialog({
                   disabled={syncing}
                   aria-label="Resync title"
                   title="Resync this title's data from TMDB"
-                  className="gap-1.5 text-xs justify-center"
+                  className="text-xs justify-center"
                 >
                   <RefreshCcw className={cn('h-3.5 w-3.5', syncing && 'animate-spin')} />
                   Resync
@@ -390,7 +390,7 @@ export function WatchlistDetailDialog({
                       onConfirm: handleDelete,
                     })
                   }
-                  className="gap-1.5 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 justify-center"
+                  className="text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 justify-center"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   {isTVShow ? 'Remove show' : 'Remove movie'}

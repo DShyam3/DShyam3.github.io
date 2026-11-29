@@ -8,8 +8,8 @@ function ImdbBadge({ compact }: { compact?: boolean }) {
     <span
       aria-hidden="true"
       className={cn(
-        'inline-flex items-center rounded py-0.5 text-xs font-bold leading-none tracking-tight text-black',
-        compact ? 'px-1' : 'px-1.5',
+        'inline-flex items-center rounded min-h-4 text-xs font-bold leading-none tracking-tight text-black',
+        compact ? 'px-1' : 'px-2',
       )}
       style={{ backgroundColor: '#F5C518' }}
     >
@@ -55,8 +55,8 @@ function TmdbBadge({ compact }: { compact?: boolean }) {
     <span
       aria-hidden="true"
       className={cn(
-        'inline-flex items-center rounded py-0.5 text-xs font-bold leading-none tracking-tight text-[#032541]',
-        compact ? 'px-1' : 'px-1.5',
+        'inline-flex items-center rounded min-h-4 text-xs font-bold leading-none tracking-tight text-[#032541]',
+        compact ? 'px-1' : 'px-2',
       )}
       style={{ backgroundColor: '#01B4E4' }}
     >
@@ -95,8 +95,8 @@ export function TitleScores({
   className?: string;
 }) {
   const chip = compact
-    ? 'inline-flex items-center gap-1 rounded border border-border/60 bg-secondary/40 px-1.5 py-0.5 text-xs text-muted-foreground tabular-nums'
-    : 'inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-secondary/40 px-2 py-1 text-xs text-muted-foreground tabular-nums';
+    ? 'inline-flex items-center gap-1 rounded border border-border/60 bg-secondary/40 px-2 text-xs leading-5 text-muted-foreground tabular-nums'
+    : 'inline-flex items-center gap-2 rounded-md border border-border/60 bg-secondary/40 px-2 py-1 text-xs text-muted-foreground tabular-nums';
   const parts: ReactNode[] = [];
   if (mine != null) {
     parts.push(
@@ -153,7 +153,7 @@ export function TitleScores({
   }
   if (parts.length === 0) return null;
   return (
-    <div className={cn('flex flex-wrap items-center', compact ? 'gap-1' : 'gap-1.5', className)}>
+    <div className={cn('flex flex-wrap items-center', compact ? 'gap-1' : 'gap-2', className)}>
       {parts}
     </div>
   );

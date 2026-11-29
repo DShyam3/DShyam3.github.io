@@ -317,7 +317,10 @@ legacy ones down (`src/theme/spacing-grid-baseline.json`).
   `Badge`, a menu or select item -- use `min-h-*` instead (`min-h-5` on a chip,
   `min-h-8 py-1` on a row), so a second line grows the box instead of
   overflowing it. `py-0.5` on bordered `text-xs` used to make 22px; `min-h-5`
-  makes 20px.
+  makes 20px. A bordered chip that must stay 22px to match its neighbours
+  (a badge that also needs `block truncate`) takes `text-xs leading-5` and no
+  vertical padding -- size first: inside `cn()`, tailwind-merge drops a
+  `leading-*` written before a `text-*` size.
 - A border counts toward a `min-h-*`: `Button` `sm` is `min-h-9 py-1` so its
   outline variant is 36px like the rest; `py-2` plus the 1px border made 38px.
 - A menu or select row is 44px on a coarse pointer

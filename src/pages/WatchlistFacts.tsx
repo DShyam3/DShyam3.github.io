@@ -122,14 +122,14 @@ function PersonLeaderboardCard({
               </span>
               <span>{title}</span>
             </CardTitle>
-            <span className="rounded-full bg-muted px-2 py-0.5 font-mono text-xs tabular-nums text-muted-foreground">
+            <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
               {people.length}
             </span>
           </div>
           <CardDescription className="text-xs">{description}</CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-2.5">
+        <CardContent className="space-y-3">
           {people.length === 0 ? (
             <p className="py-4 text-xs text-muted-foreground">No matching watched credits found.</p>
           ) : (
@@ -154,15 +154,15 @@ function PersonLeaderboardCard({
                       onClick={() => onSelectPerson(person.name)}
                       aria-label={`Inspect ${person.name} (${person.titleCount} watched ${person.titleCount === 1 ? 'title' : 'titles'})`}
                       className={cn(
-                        't-press group relative flex w-full flex-col gap-2 rounded-sm border p-2.5 text-left transition-colors',
+                        't-press group relative flex w-full flex-col gap-2 rounded-sm border p-3 text-left transition-colors',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         isTopThree
                           ? 'border-border/80 bg-background/75 hover:border-primary/50 hover:bg-muted/35'
                           : 'border-border/50 bg-background/40 hover:border-border hover:bg-muted/30',
                       )}
                     >
-                      <div className="flex items-center justify-between gap-2.5">
-                        <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="flex min-w-0 flex-1 items-center gap-3">
                           <span
                             className={cn(
                               'flex h-6 w-6 shrink-0 items-center justify-center rounded-sm font-mono text-xs font-semibold tabular-nums',
@@ -234,14 +234,14 @@ function PersonLeaderboardCard({
       </div>
 
       {!expandedByDefault && people.length > INITIAL_PEOPLE_LIMIT ? (
-        <div className="border-t border-border/50 px-4 py-2.5">
+        <div className="border-t border-border/50 px-4 py-3">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             aria-expanded={showAll}
             onClick={() => setExpanded((prev) => !prev)}
-            className="w-full justify-center gap-1.5 font-mono text-xs text-muted-foreground hover:text-foreground"
+            className="w-full justify-center font-mono text-xs text-muted-foreground hover:text-foreground"
           >
             <span>
               {showAll
@@ -464,7 +464,7 @@ export default function WatchlistFacts() {
             {facts.totalWatchedMinutes > 0 || facts.mostWatchedShow || facts.longestWatchedMovie ? (
               <div className="grid gap-3 lg:grid-cols-3">
                 <Card className="surface-card">
-                  <CardHeader className="pb-2.5">
+                  <CardHeader className="pb-3">
                     <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                       <Clock className="h-4 w-4 text-primary" aria-hidden="true" />
                       Screen-time allocation
@@ -495,7 +495,7 @@ export default function WatchlistFacts() {
 
                 {facts.mostWatchedShow ? (
                   <Card className="surface-card">
-                    <CardHeader className="pb-2.5">
+                    <CardHeader className="pb-3">
                       <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                         <Trophy className="h-4 w-4 text-primary" aria-hidden="true" />
                         Most binged series
@@ -517,7 +517,7 @@ export default function WatchlistFacts() {
                             <Tv className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                           </span>
                         )}
-                        <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="min-w-0 flex-1 space-y-1">
                           <p className="truncate text-sm font-semibold text-foreground">
                             {facts.mostWatchedShow.title}
                           </p>
@@ -535,7 +535,7 @@ export default function WatchlistFacts() {
 
                 {facts.longestWatchedMovie ? (
                   <Card className="surface-card">
-                    <CardHeader className="pb-2.5">
+                    <CardHeader className="pb-3">
                       <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                         <Film className="h-4 w-4 text-primary" aria-hidden="true" />
                         Longest film watched
@@ -557,7 +557,7 @@ export default function WatchlistFacts() {
                             <Film className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
                           </span>
                         )}
-                        <div className="min-w-0 flex-1 space-y-0.5">
+                        <div className="min-w-0 flex-1 space-y-1">
                           <p className="truncate text-sm font-semibold text-foreground">
                             {facts.longestWatchedMovie.title}
                           </p>

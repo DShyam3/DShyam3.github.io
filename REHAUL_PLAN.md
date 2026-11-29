@@ -174,19 +174,15 @@ calculator scenario; the wider pass below remains open.
 
 ### 4px spacing grid — what is left
 
-The shell (header, rail, menu, command dock, inspector, footer, page gutters),
-the home page, the shared `src/components/ui` primitives and the public pages
-(Travel, Thoughts, collections, cards, shared dialogs, Dev) are on the grid, and
-`src/theme/spacing-grid.test.ts` guards the rule in `DESIGN_SYSTEM.md`. The
-baseline holds 642 off-grid values in 72 files (working tree; the public-pages
-pass is uncommitted).
+The shell, the home page, the shared `src/components/ui` primitives, the public
+pages and the Watchlist are on the grid, and `src/theme/spacing-grid.test.ts`
+guards the rule in `DESIGN_SYSTEM.md`. The baseline holds 493 off-grid values in
+44 files (working tree, uncommitted): finance is 492 of them in 43 files, and
+`src/theme/responsive.css` holds 1 deliberate `.record-inspector` exception.
 
 | Item | Why it is open |
 |---|---|
-| Finance (492 values, 43 files) | Largest share; `TaxIncomeSurface.tsx` alone has 97. The uncommitted finance work that blocked it landed in `2ebd1bbf`; check for an active finance session before starting. The finance tab bar in `surfaces.css` is on the grid by padding; give it a fixed height when this lands. Needs owner sign-in to check rendered |
-| Watchlist (about 149 values: 119 in `src/features/watchlist`, 30 in `src/pages/Watchlist*`) | Next. The Discover focus fix that held these files landed in `e2a1ac64`; check for an active Watchlist session first |
-| Chips on `text-xs` + `py-0.5` | Convert to a fixed `h-5`, not `py-1`, or each grows from 20px to 24px |
-| `gap-1.5` and `mt-0.5` | Pick `gap-1`/`gap-2` by icon size; some `mt-0.5` are optical icon nudges that need another alignment, not a rounding |
+| Finance (492 values, 43 files) | Largest share; `TaxIncomeSurface.tsx` alone has 97. Needs owner sign-in to check rendered. The finance tab bar in `surfaces.css` is on the grid by padding; give it a fixed height when this lands. Two rules apply across these files: bordered chips on `text-xs` + `py-0.5` convert to a fixed `h-5`, not `py-1`, or each grows from 20px to 24px; `gap-1.5` and `mt-0.5` pick `gap-1`/`gap-2` by icon size, and some `mt-0.5` are optical icon nudges that need another alignment, not a rounding. Check for an active finance session before starting |
 
 ### Unblocked, and the only implementation items outstanding
 

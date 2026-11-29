@@ -97,7 +97,7 @@ function NewsPosterCard({
         poster={poster}
         subtitle={sub}
         meta={
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <PlatformBadge platform={platform ?? undefined} size={18} />
             {pill}
           </div>
@@ -137,7 +137,7 @@ function CountdownPill({ days }: { days: number }) {
     <span
       aria-hidden="true"
       className={cn(
-        'flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-medium tabular-nums',
+        'flex items-center gap-1 whitespace-nowrap rounded min-h-5 px-2 text-xs font-medium tabular-nums',
         getStatusColor('Releases in'),
       )}
     >
@@ -167,7 +167,7 @@ function UpdateRow({
       type="button"
       onClick={onClick}
       aria-label={`${row.title} — open details`}
-      className="news-update-row flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:gap-3.5"
+      className="news-update-row flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left transition-colors hover:bg-secondary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:gap-4"
     >
       <div className="aspect-[2/3] w-11 shrink-0 overflow-hidden rounded bg-muted">
         {showFallback ? (
@@ -185,7 +185,7 @@ function UpdateRow({
         )}
       </div>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="min-w-0 break-words font-serif text-sm font-medium leading-snug sm:text-base">
           {row.title}
         </span>

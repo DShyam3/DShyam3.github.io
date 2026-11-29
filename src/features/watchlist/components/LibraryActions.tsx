@@ -137,7 +137,7 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
           }}
         >
           <label htmlFor={`franchise-${item.category}-${item.id}`}>Franchise</label>
-          <div className="flex items-center gap-1.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             <input
               id={`franchise-${item.category}-${item.id}`}
               list="watchlist-franchise-options"
@@ -151,7 +151,7 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
               type="submit"
               size="sm"
               variant="outline"
-              className="h-8 px-2.5 text-xs"
+              className="h-8 px-3 text-xs"
               disabled={saving || (franchiseDraft.trim() || null) === (item.franchise?.trim() || null)}
             >
               Save

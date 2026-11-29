@@ -89,7 +89,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
   // heading of the card below it. Only the card dims for an unreleased event;
   // captions and actions keep full contrast.
   const renderEvent = (event: CalendarEvent) => (
-    <div key={event.id} className="min-w-0 space-y-1.5 py-2.5 first:pt-0 last:pb-0">
+    <div key={event.id} className="min-w-0 space-y-2 py-3 first:pt-0 last:pb-0">
       {event.kind === 'plan' && event.schedule ? (
         <div className={cn(event.unreleased && 'opacity-60')}>
           <ScheduleItem {...actions} item={event.item} scheduleItem={event.schedule} updateScheduleDay={event.schedule.mode === 'date' ? undefined : actions.updateScheduleDay} />
@@ -98,7 +98,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
         <button
           type="button"
           aria-label={`${event.item.title}, suggested release, ${event.label}, ${suggestionStatus(event).toLowerCase()}`}
-          className={cn('schedule-card block w-full min-w-0 rounded-md border border-dashed border-border p-1.5 text-left transition-colors duration-200 hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', event.unreleased && 'opacity-60')}
+          className={cn('schedule-card block w-full min-w-0 rounded-md border border-dashed border-border p-2 text-left transition-colors duration-200 hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', event.unreleased && 'opacity-60')}
           onClick={() => setSelectedEvent(event)}
         >
           <span className="schedule-card-row flex min-w-0 items-center gap-2">
@@ -111,12 +111,12 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
           </span>
         </button>
       )}
-      <div className="space-y-0.5 px-1.5 text-xs text-muted-foreground">
+      <div className="space-y-1 px-2 text-xs text-muted-foreground">
         <p>{event.kind === 'plan' ? 'Planned' : 'Suggested'} · {event.label}</p>
         <p>{event.kind === 'plan' ? releaseCaption(event) : suggestionStatus(event)}</p>
       </div>
       {event.kind === 'suggestion' && (
-        <div className="flex flex-wrap items-center gap-x-3 px-1.5">
+        <div className="flex flex-wrap items-center gap-x-3 px-2">
           {actions.addToSchedule && <Button variant="link" size="sm" className="px-0 text-xs" aria-label={`Add to schedule: ${event.item.title}, ${event.label}`} onClick={() => setScheduleEvent(event)}>Add to schedule</Button>}
           <Button variant="link" size="sm" className="px-0 text-xs text-muted-foreground hover:text-foreground" aria-label={`Decline suggested release: ${event.item.title}, ${event.label}`} onClick={() => declineRelease(event)}>Decline</Button>
         </div>
@@ -144,7 +144,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
           return (
             <div key={key} className={cn('grid min-w-0 gap-2 rounded-lg border p-3', compact ? 'grid-cols-1' : 'grid-cols-[6rem_minmax(0,1fr)]', weekGrid && 'news-agenda-day', isToday ? 'border-primary/50 bg-primary/5' : 'border-border/60 bg-card/40')}>
               {/* Compact: "Wed 11 Nov" reads as one label, Today at the end. */}
-              <div className={cn('flex gap-1 text-sm', compact ? 'flex-row flex-wrap items-baseline gap-x-1.5' : 'flex-col', weekGrid && 'news-agenda-day-head')}>
+              <div className={cn('flex gap-1 text-sm', compact ? 'flex-row flex-wrap items-baseline gap-x-2' : 'flex-col', weekGrid && 'news-agenda-day-head')}>
                 <span className="font-medium">{date.toLocaleDateString('en-GB', { weekday: 'short' })}{isToday && !compact && <>{' '}<span className="text-xs text-primary">Today</span></>}</span>
                 <span className="text-xs text-muted-foreground">{date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
                 {isToday && compact && <span className="ml-auto text-xs text-primary">Today</span>}
@@ -307,7 +307,7 @@ export function WeekStrip({ schedule, watchlist, isEpisodeWatched, declined: con
   });
   const total = days.reduce((sum, date) => sum + events.filter((event) => event.date === calendarDateKey(date)).length, 0);
   return (
-    <ol className="week-strip grid flex-1 grid-cols-7 gap-1.5" aria-label={`This week: ${total} planned or suggested`}>
+    <ol className="week-strip grid flex-1 grid-cols-7 gap-2" aria-label={`This week: ${total} planned or suggested`}>
       {days.map((date) => {
         const key = calendarDateKey(date);
         const dayEvents = events.filter((event) => event.date === key);
@@ -316,12 +316,12 @@ export function WeekStrip({ schedule, watchlist, isEpisodeWatched, declined: con
           <li
             key={key}
             aria-label={`${date.toLocaleDateString('en-GB', { weekday: 'long' })}: ${dayEvents.length ? dayEvents.map((event) => event.item.title).join(', ') : 'nothing'}`}
-            className={cn('flex min-w-0 flex-col items-center gap-1 rounded-lg border px-1 py-1.5', isToday ? 'border-primary/50 bg-primary/5' : 'border-border/50')}
+            className={cn('flex min-w-0 flex-col items-center gap-1 rounded-lg border px-1 py-2', isToday ? 'border-primary/50 bg-primary/5' : 'border-border/50')}
           >
             <span aria-hidden="true" className={cn('text-xs uppercase tracking-wide', isToday ? 'text-primary' : 'text-muted-foreground')}>
               {date.toLocaleDateString('en-GB', { weekday: 'narrow' })}
             </span>
-            <span aria-hidden="true" className="flex h-8 items-center gap-0.5">
+            <span aria-hidden="true" className="flex h-8 items-center gap-1">
               {dayEvents.length === 0 && <span className="h-1 w-1 rounded-full bg-muted-foreground/30" />}
               {dayEvents.slice(0, 2).map((event) => (
                 <span key={event.id} className={cn('h-8 w-[22px] overflow-hidden rounded-sm bg-muted', event.kind === 'suggestion' && 'opacity-60')}>

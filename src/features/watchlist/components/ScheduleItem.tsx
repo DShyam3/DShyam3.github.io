@@ -118,7 +118,7 @@ export function ScheduleItem({
         className="schedule-card group relative bg-secondary/20 hover:bg-secondary/40 border border-transparent hover:border-border rounded-md overflow-hidden transition-[background-color,border-color] duration-200 cursor-pointer"
         onClick={() => setDetailOpen(true)}
       >
-        <div className="schedule-card-row flex items-center p-1.5 gap-2">
+        <div className="schedule-card-row flex items-center p-2 gap-2">
           {item.image_url ? (
             <div className="h-10 w-8 flex-shrink-0 rounded overflow-hidden">
               <img
@@ -144,7 +144,7 @@ export function ScheduleItem({
             {scheduleItem.mode === 'date' && scheduleItem.scheduledDate && (
               <p className="text-xs text-primary/80">{new Date(`${scheduleItem.scheduledDate}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
             )}
-            <div className="flex items-center gap-1 mt-0.5">
+            <div className="flex items-center gap-1">
               {item.category === 'TV Shows' ? (
                 <Tv className="h-2.5 w-2.5 text-muted-foreground" />
               ) : (

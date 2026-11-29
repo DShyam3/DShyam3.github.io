@@ -125,7 +125,7 @@ export function SeasonEpisodeList({
           Seasons &amp; Episodes
         </h4>
 
-        <div className="flex gap-1.5 flex-wrap">
+        <div className="flex gap-2 flex-wrap">
           {seasons.map((season) => {
             const seasonWatched = isSeasonWatched(showId, season);
             const watchedCount = getWatchedCount(season);
@@ -139,12 +139,12 @@ export function SeasonEpisodeList({
                 size="sm"
                 aria-pressed={selectedSeason === season.season_number}
                 onClick={() => onSelectSeason(season.season_number)}
-                className="min-h-9 px-2.5 text-xs relative"
+                className="min-h-9 px-3 text-xs relative"
               >
                 {season.season_number === 0 ? 'Specials' : `Season ${season.season_number}`}
-                {seasonWatched && <span className="ml-1.5 text-xs">✓</span>}
+                {seasonWatched && <span className="ml-2 text-xs">✓</span>}
                 {!seasonWatched && watchedCount > 0 && (
-                  <span className="ml-1.5 text-xs opacity-60">
+                  <span className="ml-2 text-xs opacity-60">
                     {watchedCount}/{season.episodes.length}
                   </span>
                 )}
@@ -161,7 +161,7 @@ export function SeasonEpisodeList({
               tmdbRating={seasonTmdb.average ?? undefined}
               average
             />
-            <div className="flex items-center gap-2 text-xs text-muted-foreground pb-1.5 border-b">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground pb-2 border-b">
               <Calendar aria-hidden="true" className="h-3.5 w-3.5" />
               <span>Released: {formatDate(currentSeason.release_date)}</span>
               <span className="ml-auto">
@@ -217,7 +217,7 @@ export function SeasonEpisodeList({
                     }
                   });
                 }}
-                className="w-full whitespace-normal h-auto py-1.5"
+                className="w-full whitespace-normal"
               >
                 <Circle aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                 <span>
@@ -240,7 +240,7 @@ export function SeasonEpisodeList({
                   onSelectSeason(completedNumber);
                   void toggleSeasonWatched(showId, completedNumber);
                 }}
-                className="w-full gap-2 text-xs transition-[color,background-color,border-color] whitespace-normal h-auto py-1.5 text-muted-foreground hover:bg-secondary"
+                className="w-full gap-2 text-xs transition-[color,background-color,border-color] whitespace-normal text-muted-foreground hover:bg-secondary"
               >
                 <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
                 <span>Season Complete — Mark as Unwatched</span>
@@ -251,7 +251,7 @@ export function SeasonEpisodeList({
       </div>
 
       {currentSeason && (
-        <div className="min-h-0 flex-1 space-y-1.5 pt-1">
+        <div className="min-h-0 flex-1 space-y-2 pt-1">
           {currentSeason.episodes.map((episode) => {
             const watched = isEpisodeWatched(
               showId,
@@ -295,7 +295,7 @@ export function SeasonEpisodeList({
                   });
                 }}
                 className={cn(
-                  'space-y-1.5 px-3 py-2 rounded-lg transition-[background-color,opacity,border-color] duration-200 border-l-4',
+                  'space-y-2 px-3 py-2 rounded-lg transition-[background-color,opacity,border-color] duration-200 border-l-4',
                   toggleEpisodeWatched
                     ? 'cursor-pointer'
                     : 'cursor-default',
@@ -327,7 +327,7 @@ export function SeasonEpisodeList({
                       </h4>
                       {watched && <span className="shrink-0 text-xs">✓</span>}
                       {!released && <span className="ml-auto shrink-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">Not released</span>}
-                      {nextUp && <span className="ml-auto shrink-0 rounded bg-primary/15 px-1.5 py-0.5 text-xs font-medium uppercase tracking-wider text-primary">Next up</span>}
+                      {nextUp && <span className="ml-auto shrink-0 inline-flex min-h-5 items-center rounded bg-primary/15 px-2 text-xs font-medium uppercase tracking-wider text-primary">Next up</span>}
                     </div>
                   </div>
                   {episode.runtime && (
@@ -356,7 +356,7 @@ export function SeasonEpisodeList({
                     tmdbRating={episode.tmdb_rating}
                   />
                   {watched && (
-                    <span className="ml-auto px-1.5 py-0.5 rounded text-xs font-medium uppercase tracking-wider bg-foreground/10 text-muted-foreground">
+                    <span className="ml-auto inline-flex min-h-5 items-center px-2 rounded text-xs font-medium uppercase tracking-wider bg-foreground/10 text-muted-foreground">
                       Watched
                     </span>
                   )}

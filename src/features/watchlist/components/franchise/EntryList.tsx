@@ -146,7 +146,7 @@ export function EntryList({
     .filter(({ entry }) => effectiveFilter === 'all' || entry.state !== 'watched');
 
   return (
-    <div className="space-y-2.5">
+    <div className="space-y-3">
       {canFilterRemaining ? (
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -181,7 +181,7 @@ export function EntryList({
             <li
               key={entry.key}
               className={cn(
-                'flex items-start gap-3 py-2.5 transition-colors',
+                'flex items-start gap-3 py-3 transition-colors',
                 isNextUp && 'rounded-sm bg-primary/5 px-2 -mx-2',
               )}
             >
@@ -203,7 +203,7 @@ export function EntryList({
                   )}
                 />
               </button>
-              <div className="min-w-0 flex-1 space-y-1.5">
+              <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <button
@@ -223,7 +223,7 @@ export function EntryList({
 
                   <span
                     className={cn(
-                      'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-xs font-medium',
+                      'inline-flex shrink-0 items-center gap-1 rounded-full px-2 min-h-5 font-mono text-xs font-medium',
                       entry.stopped
                         ? 'border border-border/70 bg-muted/60 text-muted-foreground'
                         : CHIP[entry.state],
@@ -249,14 +249,14 @@ export function EntryList({
                 )}
 
                 {(edits || ((onAddToLibrary || onSeenIt || onDismiss) && entry.state === 'not-in-library') || ((onSeenIt || askNotSeen) && seenItForLibraryFilm) || (onToggleStopped && entry.mediaType === 'tv' && entry.libraryId && entry.state !== 'watched')) && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     {onToggleStopped && entry.mediaType === 'tv' && entry.libraryId && entry.state !== 'watched' && (
                       <Button
                         type="button"
                         variant="outline"
                         disabled={adding}
                         onClick={() => onToggleStopped(entry)}
-                        className="min-h-10 gap-1.5"
+                        className="min-h-10"
                       >
                         {adding ? (
                           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -274,7 +274,7 @@ export function EntryList({
                         variant="outline"
                         disabled={adding}
                         onClick={() => onAddToLibrary(entry)}
-                        className="min-h-10 gap-1.5"
+                        className="min-h-10"
                       >
                         {adding ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
                         {adding ? 'Adding…' : 'Add to library'}
@@ -288,7 +288,7 @@ export function EntryList({
                         onPick={(when) => onSeenIt(entry, when)}
                         variant="outline"
                         size="default"
-                        className="min-h-10 gap-1.5 text-sm"
+                        className="min-h-10 text-sm"
                       >
                         <Check className="h-4 w-4" aria-hidden="true" />
                         Seen it
@@ -300,7 +300,7 @@ export function EntryList({
                         variant="ghost"
                         disabled={adding}
                         onClick={() => onNotSeen?.(entry)}
-                        className="min-h-10 gap-1.5 text-muted-foreground"
+                        className="min-h-10 text-muted-foreground"
                       >
                         <EyeOff className="h-4 w-4" aria-hidden="true" />
                         Haven’t seen it
@@ -312,7 +312,7 @@ export function EntryList({
                         variant="ghost"
                         disabled={adding}
                         onClick={() => onDismiss(entry)}
-                        className="min-h-10 gap-1.5 text-muted-foreground"
+                        className="min-h-10 text-muted-foreground"
                       >
                         <X className="h-4 w-4" aria-hidden="true" />
                         Not interested

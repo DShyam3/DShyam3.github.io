@@ -142,7 +142,7 @@ function SuggestionActions({ item, onDismiss, onSeen, onNotSeen, actions, layout
   // Under the card's text, never over the artwork (DESIGN_SYSTEM.md); aligned
   // footer bar matching Library's schedule action row, with 44px touch targets.
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-1 border-t px-2 py-1.5">
+    <div className="flex shrink-0 flex-wrap items-center gap-1 border-t px-2 py-2">
       {isAdmin && (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -258,7 +258,7 @@ function SuggestionTile({ item, onDismiss, onNotSeen, onHold, onRelease }: {
         }
         footer={logged ? (
           // One row, the height of the actions it replaces; the prompt is in the meta line.
-          <div className="flex shrink-0 items-center gap-1 border-t px-2 py-1.5">
+          <div className="flex shrink-0 items-center gap-1 border-t px-2 py-2">
             {offer && libraryItem ? (
               <PersonalRating
                 label={`Your rating of ${title}`}
@@ -305,7 +305,7 @@ function SuggestionTile({ item, onDismiss, onNotSeen, onHold, onRelease }: {
             {(actions.detail?.platform || actions.detail?.series_status) && (
               <div className="flex flex-wrap items-center gap-2">
                 <PlatformBadge platform={actions.detail?.platform} size={20} />
-                {actions.detail?.series_status && <SeriesStatusPill status={actions.detail.series_status} className="px-2.5 py-1" />}
+                {actions.detail?.series_status && <SeriesStatusPill status={actions.detail.series_status} className="px-2 py-1" />}
               </div>
             )}
             {item.kind === 'recommendation' && <p className="text-sm">{item.reason}</p>}
@@ -578,7 +578,7 @@ function DiscoverAddSearch({ type }: { type: LibraryType }) {
         const key = `${result.media_type}-${result.id}`;
         const existing = existingFor(result);
         return pending.has(key) ? (
-          <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />Adding…
           </span>
         ) : existing ? (
@@ -840,7 +840,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
           )}
           className="space-y-3 pt-2"
           heading={
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               <h3 className="text-sm font-medium">Likely seen</h3>
               <p className="text-xs text-muted-foreground">
                 {type === 'tv'
