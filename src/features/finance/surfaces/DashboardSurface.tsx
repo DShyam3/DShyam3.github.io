@@ -35,6 +35,14 @@ import { MerchantAvatar } from '../components/MerchantAvatar';
 import { pathForTab, type TabKey } from '../surfaces';
 import { deriveFinanceChangeSummary, resolveMerchant, toISODate } from '@/lib/finance';
 import { paydayCountdown } from '../components/PaydaySummary';
+import { PillSwitch } from '../components/PillSwitch';
+
+const SPEND_RANGES = [
+  { key: 'this_month', label: 'This Month' },
+  { key: 'last_3m', label: 'Last 3M' },
+  { key: 'ytd', label: 'YTD' },
+  { key: 'all_time', label: 'All Time' },
+] as const;
 
 export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurringPaid: (id: string) => void }) {
   const { toast } = useToast();
@@ -110,7 +118,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
   const todayDayNum = todayDateObj.getDate();
 
   // Dashboard spending progress period
-  const [dashboardSpendRange, setDashboardSpendRange] = useState<'this_month' | 'last_3m' | 'ytd' | 'all_time'>('this_month');
+  const [dashboardSpendRange, setDashboardSpendRange] = useState<(typeof SPEND_RANGES)[number]['key']>('this_month');
 
   const [selectedAccountFilter, setSelectedAccountFilter] = useState<string>('all');
 
@@ -375,31 +383,8 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
             </CardDescription>
           </div>
           
-          <div className="flex items-center gap-3 self-start sm:self-center">
-            <div className="flex bg-muted/20 border border-border/30 rounded-lg p-1 gap-1 font-mono">
-              {[
-                { key: 'this_month', label: 'This Month' },
-                { key: 'last_3m', label: 'Last 3M' },
-                { key: 'ytd', label: 'YTD' },
-                { key: 'all_time', label: 'All Time' },
-              ].map((opt) => {
-                const isActive = dashboardSpendRange === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    onClick={() => setDashboardSpendRange(opt.key as ('this_month' | 'last_3m' | 'ytd' | 'all_time'))}
-                    className={cn(
-                      "px-3 py-1 text-xs font-mono rounded-md transition-colors whitespace-nowrap",
-                      isActive
-                        ? "bg-primary text-primary-foreground shadow-sm font-semibold"
-                        : "text-muted-foreground hover:text-foreground hover:bg-muted/40"
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
+          <div className="flex shrink-0 items-center gap-3 self-start sm:self-center">
+            <PillSwitch label="Spending period" options={SPEND_RANGES} value={dashboardSpendRange} onChange={setDashboardSpendRange} className="w-fit" />
 
             <div className="text-right hidden sm:block shrink-0">
               <span className={cn(

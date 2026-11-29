@@ -326,7 +326,11 @@ legacy ones down (`src/theme/spacing-grid-baseline.json`).
 - A border counts toward a `min-h-*`: `Button` `sm` is `min-h-9 py-1` so its
   outline variant is 36px like the rest; `py-2` plus the 1px border made 38px.
 - A menu or select row is 44px on a coarse pointer
-  (`[@media(pointer:coarse)]:min-h-11`), like every other touch target.
+  (`[@media(pointer:coarse)]:min-h-11`), like every other touch target. It needs
+  the class because Radix portals it outside `.app-shell`; a button inside the
+  shell or a dialog already gets 44px from the coarse-pointer rule in
+  `src/theme/responsive.css`, so do not repeat the class there. Reuse
+  `PillSwitch` for a segmented control rather than copying its markup.
 - Fluid spacing snaps: `clamp(1rem, round(2vw, 4px), 2rem)`, with a plain
   fallback for browsers before `round()`. The one bare `vw` is
   `.record-inspector`'s `right`, which tracks the centred page edge and stays
