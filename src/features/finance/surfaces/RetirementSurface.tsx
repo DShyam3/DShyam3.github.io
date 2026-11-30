@@ -9,6 +9,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatGBP } from '@/features/finance/utils/calculations';
@@ -176,32 +177,38 @@ export default function RetirementSurface() {
         </div>
       ) : (
         <p className="font-sans text-sm text-muted-foreground">
-          Set a retirement age later than your current age to see a projection.
+          Set a later retirement age to see a projection.
         </p>
       )}
 
       <section className="space-y-3 border-t border-border/40 pt-6">
-        <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Assumptions</p>
+        <div className="flex items-center gap-2">
+          <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Assumptions</p>
+          <InfoTip title="Assumptions">
+            <p>Contributions are held flat in real terms. Growth is after inflation, so results are in today&apos;s money.</p>
+            <p>Long-run global equity returns sit around 4-5% real.</p>
+          </InfoTip>
+        </div>
         {[
           {
             label: 'Pot today',
             value: formatGBP(currentPot),
-            note: 'Accounts named pension or SIPP. Nothing else is assumed to be retirement money.',
+            note: 'Accounts named pension or SIPP.',
           },
           {
             label: 'Paid in each year',
             value: formatGBP(annualContribution),
-            note: `${settings.personalPensionPercent ?? 0}% from you and ${settings.employerPensionPercent ?? 0}% from your employer, on ${formatGBP(settings.grossSalary ?? 0)}. Held flat in real terms.`,
+            note: `${settings.personalPensionPercent ?? 0}% from you and ${settings.employerPensionPercent ?? 0}% from your employer, on ${formatGBP(settings.grossSalary ?? 0)}.`,
           },
           {
             label: 'Growth',
             value: `${realGrowthPercent}% a year`,
-            note: 'After inflation, so the result is in today\'s money. Long-run global equity returns sit around 4-5% real.',
+            note: 'After inflation.',
           },
           {
             label: 'Of which growth',
             value: formatGBP(projection.totalGrowth),
-            note: `${formatGBP(projection.totalContributed)} paid in over ${years} years, the rest is compounding.`,
+            note: `${formatGBP(projection.totalContributed)} paid in over ${years} years.`,
           },
         ].map(a => (
           <div key={a.label}>

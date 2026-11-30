@@ -261,6 +261,24 @@ display scaling instead of inventing tiny captions to make a card fit.
 When a label is too long, wrap it or change the layout. Do not solve density by
 shrinking the whole interface or silently cutting off important information.
 
+**Explanations go behind an ⓘ, not under the heading.** The owner does not
+read paragraphs on a page, so a page shows headings, labels and figures, and
+the explanation is one tap away (`InfoTip`):
+
+- No description paragraph under a section or card heading. A heading that
+  needs explaining gets an `InfoTip` beside it, never inside the `<h*>` (its
+  label would join the heading's name).
+- How a figure is worked out, where data comes from, ordering rules and what
+  each button does: `InfoTip`, two or three short sentences or a list.
+- A note beside a figure is a fragment of 8 words or fewer
+  ("£1,922 taxed via your tax code"); the reason goes in the `InfoTip`.
+- Empty, loading and error states: one short sentence. Say what happened, not
+  why or how to work around it, unless the fix is the user's to make.
+- A dialog description is one line. A confirm that destroys data keeps its
+  "This can't be undone."
+- Never hover-only: `InfoTip` opens on click, tap and Enter, as a drawer on a
+  phone.
+
 **Uppercase labels — the one permitted form.** The instrument references run on
 8–10px uppercase mono; at that size it is texture, not text. If an uppercase
 label is used here it is a single defined class, not an ad-hoc style:
@@ -289,6 +307,7 @@ uppercase-label question that `REHAUL_PLAN.md` carried until 11 September
 | Cleaned card image | Product shots and logos sit on the theme, never on a white square: a cut-out copy on a softly lit muted stage with a drop shadow; a shot that cannot be cut safely (white on white, a large opening) on a plate of its own backdrop colour, dimmed with the picture in the dark theme; a one-colour logo inverted on the theme it would vanish into | `media-stage`, `media-cutout`, `media-plate`, `logo-tone-*`; `lib/images/image-cache.ts` |
 | Navigation | Pill control, frosted menu, coloured destination markers | `NavMenu`, `navigation-panel` |
 | Filters | Compact toolbar: primary facet select, search with a clear button, Filters popover whose trigger counts facets moved off their default, sort select | `FilterBar`, `CollectionPage` (sort) |
+| Explanation | An ⓘ beside a heading or figure that opens its explanation: popover on a pointer, drawer on a phone; 16px icon with a 44px touch target | `InfoTip` (Discover parts, Take-home by income slice) |
 | Toolbar panel | A small panel opened from a toolbar button: a bottom drawer on a phone, a popover anchored to the button elsewhere, scrolling inside itself. Use it rather than writing the Drawer/Popover switch again | `ResponsivePopover` (Filters, Links' failing-links panel) |
 | Finance summary | Large actual figure, explanation, optional secondary figure | `SurfaceHero`, `finance-hero` |
 | Dialog | Frosted container over a dimmed, blurred backdrop | `DialogContent`, `glass-dialog` |

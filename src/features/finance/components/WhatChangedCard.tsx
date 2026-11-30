@@ -67,7 +67,7 @@ export function WhatChangedCard({ summary, loading }: { summary: FinanceChangeSu
       <CardContent className="space-y-3 p-0 pt-4 font-mono">
         {!hasCurrentData && !loading ? (
           <p className="text-xs text-muted-foreground">
-            No transactions recorded in this period yet. Sync a bank or import a statement to start the comparison.
+            No transactions this period. Sync a bank or import a statement.
           </p>
         ) : (
           <>
@@ -96,7 +96,7 @@ export function WhatChangedCard({ summary, loading }: { summary: FinanceChangeSu
               )
             ) : (
               <p className="border-t border-border/30 pt-3 text-xs text-muted-foreground">
-                Import or sync earlier history to compare this period with the previous month.
+                Import earlier history to compare.
               </p>
             )}
           </>

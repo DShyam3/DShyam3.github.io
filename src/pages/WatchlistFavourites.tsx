@@ -180,7 +180,7 @@ export default function WatchlistFavourites() {
               onOpenChange={setFavDialogOpen}
               triggerLabel="Add"
               title="Add to Favourites"
-              description="Search and add movies or TV shows to your favourites."
+              description="Search and add to your favourites."
               searchLabel="Search Movies & TV Shows"
               placeholder="Type a movie or TV show name..."
               query={favSearchQuery}
@@ -294,7 +294,7 @@ export default function WatchlistFavourites() {
             <p className="text-sm text-muted-foreground">
               {searching
                 ? `Searching favourites for “${searchQuery.trim()}”.`
-                : 'Titles you have hearted. A favourite also stays on its own shelf in Library.'}
+                : 'Titles you have hearted.'}
             </p>
           </div>
           {isAdmin && (

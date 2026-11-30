@@ -46,7 +46,7 @@ function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
       <DialogContent className="sm:max-w-2xl" onEscapeKeyDown={event => { if (stage === 'applying') event.preventDefault(); }} onPointerDownOutside={event => { if (stage === 'applying') event.preventDefault(); }}>
         <DialogHeader>
           <DialogTitle>Import watch history</DialogTitle>
-          <DialogDescription>One-time import from Letterboxd or Trakt. You review everything before anything is saved.</DialogDescription>
+          <DialogDescription>Letterboxd or Trakt. You review before anything is saved.</DialogDescription>
         </DialogHeader>
 
         {stage === 'pick' && (

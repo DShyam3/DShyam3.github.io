@@ -133,8 +133,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
             </DialogTitle>
           </div>
           <DialogDescription className="text-xs text-muted-foreground font-mono">
-            Rules assign categories to transactions by merchant pattern at read time.
-            Manually reviewed or edited categories are never overwritten.
+            Categorise by merchant pattern. Reviewed or edited categories are kept.
           </DialogDescription>
         </DialogHeader>
 
@@ -241,9 +240,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
           {rules.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground surface-card rounded-lg border border-border/30 bg-muted/5">
               <p>No category rules defined yet.</p>
-              <p className="text-xs text-muted-foreground mt-1">
-                Add a pattern above to automatically categorize matching bank transactions.
-              </p>
+              <p className="text-xs text-muted-foreground mt-1">Add a pattern above.</p>
             </div>
           ) : (
             rules.map(rule => {

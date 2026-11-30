@@ -553,7 +553,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const handleBulkDelete = () =>
     askDelete({
       title: `Delete ${selectedTxIds.size} transaction${selectedTxIds.size === 1 ? '' : 's'}`,
-      description: `Delete the ${selectedTxIds.size} selected transaction${selectedTxIds.size === 1 ? '' : 's'}? This action cannot be undone.`,
+      description: `Delete the ${selectedTxIds.size} selected transaction${selectedTxIds.size === 1 ? '' : 's'}? This can’t be undone.`,
       onConfirm: () => {
         const updated = transactions.filter(tx => !selectedTxIds.has(tx.id));
         onUpdateTransactions(updated);
@@ -1246,7 +1246,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               <div className="space-y-1">
                 <h3 className="text-sm font-semibold text-foreground">No transactions found</h3>
                 <p className="text-xs text-muted-foreground max-w-sm">
-                  We couldn't find any transactions matching your current filters. Try relaxing filters or search.
+                  Nothing matches your filters.
                 </p>
               </div>
               <Button
@@ -1467,7 +1467,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 <div className="space-y-1">
                   <h3 className="text-sm font-semibold text-foreground font-mono">No transaction selected</h3>
                   <p className="text-xs text-muted-foreground max-w-xs mx-auto font-mono">
-                    Select any transaction from the list on the left to review details, change tags, link goals or view transaction history.
+                    Select a transaction to see its details.
                   </p>
                 </div>
               </div>

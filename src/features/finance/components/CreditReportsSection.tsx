@@ -276,7 +276,6 @@ export default function CreditReportsSection() {
             <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-primary shrink-0" /> Credit Reports
             </h3>
-            <p className="text-xs text-muted-foreground font-mono mt-1">Track your credit scores across all three bureaus over time</p>
           </div>
           <Button onClick={openLogDialog} className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs h-8 px-3 shrink-0 self-start sm:self-auto font-mono">
             <Plus className="h-3.5 w-3.5" /> Log Scores
@@ -516,7 +515,7 @@ export default function CreditReportsSection() {
               </span>
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground font-mono">
-              Current scores are pre-filled. Update any scores that changed, or submit to confirm unadjusted scores for this check date.
+              Scores are pre-filled. Update any that changed.
             </DialogDescription>
           </DialogHeader>
 
@@ -572,7 +571,7 @@ export default function CreditReportsSection() {
                 className="h-8 cursor-pointer border-border/40 bg-background/50 text-xs font-mono file:mr-2 file:border-0 file:bg-transparent file:text-xs file:font-medium"
               />
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Stored privately with this score. PDF, PNG and JPEG are checked by file signature before upload.
+                Stored privately. File type is checked before upload.
               </p>
             </div>
 

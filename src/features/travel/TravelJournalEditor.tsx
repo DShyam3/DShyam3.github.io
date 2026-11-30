@@ -109,7 +109,7 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{row ? 'Edit' : 'Add'} {noun}</DialogTitle>
-          <DialogDescription>Keep a record of your travels. New records are private until you publish them.</DialogDescription>
+          <DialogDescription>New records stay private until published.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit}>
           <fieldset disabled={busy} className="space-y-4">

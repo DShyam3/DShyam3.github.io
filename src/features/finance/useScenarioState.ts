@@ -61,26 +61,26 @@ export function useScenarioState(): { state: ScenarioState; assumptions: Scenari
     {
       label: 'Spendable cash',
       value: gbp(liquidAssets),
-      note: 'Current and savings accounts in credit. Investments are not counted.',
+      note: 'Cash accounts in credit; excludes investments.',
     },
     {
       label: 'Left this month',
       value: gbp(freeToSpend),
       note: hasBudget
         ? 'Budget less spending and unpaid bills.'
-        : 'No budget set, so measured against take-home pay instead.',
+        : 'No budget set; measured against take-home.',
     },
     {
       label: 'Emergency fund target',
       value: emergencyGoal ? gbp(emergencyGoal.targetAmount) : 'none',
       note: emergencyGoal
         ? `Set on your "${emergencyGoal.name}" goal.`
-        : 'No goal is marked as an emergency fund, so nothing is protected.',
+        : 'No emergency fund goal set.',
     },
     {
       label: 'Monthly surplus',
       value: gbp(Math.max(0, netCashFlow)),
-      note: 'Take-home less spending. Used to answer how long saving would take.',
+      note: 'Take-home less spending.',
     },
   ];
 

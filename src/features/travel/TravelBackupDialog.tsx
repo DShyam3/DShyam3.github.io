@@ -58,10 +58,10 @@ export function TravelBackupDialog({ open, onOpenChange, journal }: { open: bool
 
   if (!isAdmin) return null;
   return <Dialog open={open} onOpenChange={value => { if (!busy) { setError(''); setMessage(''); setArchive(null); onOpenChange(value); } }}>
-    <DialogContent><DialogHeader><DialogTitle>Travel backup & restore</DialogTitle><DialogDescription>Save your journal, relationships and photographs. Archives contain private travel history—keep them somewhere you trust.</DialogDescription></DialogHeader>
+    <DialogContent><DialogHeader><DialogTitle>Travel backup & restore</DialogTitle><DialogDescription>Archives hold private travel history. Keep them somewhere safe.</DialogDescription></DialogHeader>
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2"><Button disabled={busy || journal.loading || !!journal.error} onClick={() => { void exportArchive(); }}>Download complete archive</Button><Button variant="outline" disabled={busy || journal.loading || !!journal.error} onClick={() => download(buildTravelBackup(own), 'travel-metadata.json')}>Metadata only</Button></div>
-        <p className="text-xs text-muted-foreground">Complete archives include the resized photos stored by Travel, not camera originals. Limit: 60 MB and {TRAVEL_BACKUP_MAX_RECORDS.toLocaleString('en-GB')} records. Metadata exports list photo paths but do not include image files.</p>
+        <p className="text-xs text-muted-foreground">Complete archives include resized photos, not originals. Limit: 60 MB and {TRAVEL_BACKUP_MAX_RECORDS.toLocaleString('en-GB')} records. Metadata lists photo paths only.</p>
         <label className="block space-y-2 text-sm">Choose a complete archive to restore<input type="file" accept=".json,application/json" disabled={busy} className="block w-full text-xs" onChange={async event => {
           const file = event.target.files?.[0]; setArchive(null); setError(''); setMessage('');
           if (!file) return;

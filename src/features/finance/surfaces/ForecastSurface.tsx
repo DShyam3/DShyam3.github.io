@@ -12,6 +12,7 @@ import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Too
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { InfoTip } from '@/components/ui/info-tip';
 import { formatDayMonth } from '@/lib/format-date';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import type { ForecastEvent, ForecastUnavailableReason } from '@/lib/finance/balance-forecast';
@@ -22,8 +23,8 @@ import { useFinanceData } from '../FinanceDataContext';
 const PREVIEW_DATES = 10;
 
 const UNAVAILABLE: Record<ForecastUnavailableReason, string> = {
-  no_cash_account: 'Add a Checking account under Wealth → Accounts to see a forecast.',
-  unknown_balance: 'A Checking account has no readable balance, so there is no forecast.',
+  no_cash_account: 'Add a Checking account to see a forecast.',
+  unknown_balance: 'A Checking account has no readable balance.',
   invalid_window: 'Forecast unavailable.',
 };
 
@@ -59,10 +60,10 @@ export default function ForecastSurface() {
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-sans text-lg font-semibold">Next 60 days</h2>
         <Badge variant="outline" className="text-xs font-mono border-border/40 text-muted-foreground">Forecast</Badge>
+        <InfoTip title="Next 60 days">
+          <p>Built from Checking accounts, active bills and modelled take-home. Day-to-day spending is not included.</p>
+        </InfoTip>
       </div>
-      <p className="font-sans text-sm text-muted-foreground">
-        Checking accounts, active bills and modelled take-home. Day-to-day spending is not included.
-      </p>
     </div>
   );
 
@@ -86,7 +87,7 @@ export default function ForecastSurface() {
         {header}
         <p className="font-sans text-sm text-muted-foreground">
           {forecast.reason === 'no_cash_account' && unloaded.includes('bank_accounts')
-            ? 'Bank accounts did not load, so there is no forecast.'
+            ? 'Bank accounts did not load.'
             : UNAVAILABLE[forecast.reason]}
         </p>
       </div>
@@ -208,13 +209,13 @@ export default function ForecastSurface() {
           <p>Paid from another account, so not counted: {unique(excluded.map(bill => bill.name)).join(', ')}</p>
         ) : null}
         {unplaced.length > 0 ? (
-          <p>Bills that can't be placed on a date are not counted: {unplaced.map(bill => bill.name).join(', ')}</p>
+          <p>Bills that can’t be dated, so not counted: {unplaced.map(bill => bill.name).join(', ')}</p>
         ) : null}
         {payModelled ? null : (
-          <p>Pay isn&apos;t included: set salary and payday under Income → Tax &amp; Income.</p>
+          <p>Pay isn&apos;t included: set salary and payday in Tax &amp; Income.</p>
         )}
         {exclusionsUnreliable ? (
-          <p className="text-chart-4">Transfers could not load, so bank payments are not matched to bills, and money moved between your accounts before payday may be read as pay. Treat this forecast as rough until the page reloads.</p>
+          <p className="text-chart-4">Transfers could not load, so bank payments and pay may be misread. Treat this forecast as rough until reload.</p>
         ) : null}
       </div>
     </div>

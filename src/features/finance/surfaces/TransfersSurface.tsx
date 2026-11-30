@@ -60,7 +60,7 @@ export default function TransfersSurface() {
   if (others.length === 0) {
     return (
       <p className="font-sans text-sm text-muted-foreground">
-        Transfers move money between profiles you track. Add a second profile to use them.
+        Add a second profile to use transfers.
       </p>
     );
   }
@@ -157,7 +157,7 @@ export default function TransfersSurface() {
                   onClick={() =>
                     askDelete({
                       title: 'Delete transfer',
-                      description: 'This removes the record of the movement. The transactions on either side are left alone.',
+                      description: 'Removes this transfer record; the transactions stay.',
                       onConfirm: () => deleteTransfer(t.id),
                     })
                   }

@@ -85,7 +85,7 @@ export function ImportReview({ plan, onChange, disabled }: ImportReviewProps) {
               <Button type="button" variant="outline" disabled={disabled} onClick={() => setAll(rated, false)}>Select none</Button>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">Not ticked by default. Ticked films are marked watched with no date, and keep their rating.</p>
+          <p className="text-xs text-muted-foreground">Ticked: marked watched, undated, rating kept.</p>
           <ul>{rated.map(entry => checkRow(entry, entry.resolution.status === 'new' ? entry.resolution.poster : null))}</ul>
         </section>
       )}
@@ -110,7 +110,7 @@ export function ImportReview({ plan, onChange, disabled }: ImportReviewProps) {
               <Button type="button" variant="outline" disabled={disabled} onClick={() => setAll(fresh, false)}>Select none</Button>
             </div>
           </div>
-          <p className="text-xs text-muted-foreground">Ticked titles are added to your library, then marked watched.</p>
+          <p className="text-xs text-muted-foreground">Ticked: added, then marked watched.</p>
           <ul>{fresh.map(entry => checkRow(entry, entry.resolution.status === 'new' ? entry.resolution.poster : null))}</ul>
         </section>
       )}

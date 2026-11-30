@@ -914,8 +914,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
         <CardContent className="p-0 pt-4">
           {exclusionsUnreliable && (
             <p role="alert" className="mb-3 font-sans text-xs text-destructive">
-              Confirmed transfers could not load, so spending here counts money
-              moved between your own accounts.
+              Confirmed transfers could not load, so own-account moves count as spending.
             </p>
           )}
           {hasLoaded ? <AlertList alerts={alerts} /> : null}

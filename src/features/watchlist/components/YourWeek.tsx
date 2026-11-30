@@ -220,8 +220,8 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
       </div>
       <details className="shrink-0 text-xs text-muted-foreground">
         <summary className="cursor-pointer">Plans and suggested releases</summary>
-        <p className="mt-2">Your watching plans and suggested releases. Future weekly entries plan one episode per week and adjust with watched progress. Unknown release dates are not guessed.</p>
-        <p className="mt-2">Declined suggestions are remembered in this browser.</p>
+        <p className="mt-2">Weekly entries plan one episode a week. Unknown dates are not guessed.</p>
+        <p className="mt-2">Declined suggestions are kept in this browser.</p>
       </details>
       {declined.length > 0 && <Button variant="link" size="sm" className="h-auto shrink-0 self-start whitespace-normal px-0 text-xs" onClick={() => saveDeclined([])}>Restore declined suggestions ({declined.length})</Button>}
       {declineError && <p role="alert" className="shrink-0 text-xs text-destructive">{declineError}</p>}
@@ -240,7 +240,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
         <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-[min(96vw,100rem)]">
           <DialogHeader className="shrink-0">
             <DialogTitle>Your calendar</DialogTitle>
-            <DialogDescription>Future weekly entries plan one episode per week and adjust with watched progress. Suggestions are not scheduled until you add them. Unknown release dates are not guessed.</DialogDescription>
+            <DialogDescription>Weekly entries plan one episode a week. Suggestions need adding first.</DialogDescription>
           </DialogHeader>
           <div className="shrink-0">{calendarToolbar}</div>
           <div className="your-week-container min-h-0 overflow-y-auto" role="region" aria-label={`${view === 'week' ? 'Week' : 'Month'} calendar`} tabIndex={0}>

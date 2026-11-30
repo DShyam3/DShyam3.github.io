@@ -120,7 +120,7 @@ export function BalanceRecords({
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">None yet. Add the balance your lender shows so projections start from a real figure.</p>
+        <p className="text-xs text-muted-foreground">None yet. Add the balance your lender shows.</p>
       )}
 
       <form onSubmit={submit} className="grid grid-cols-1 gap-3 rounded-2xl bg-muted/40 p-4 sm:grid-cols-2 [&>*]:min-w-0">
@@ -152,7 +152,7 @@ export function BalanceRecords({
             Expected about <span className="tabular-nums text-foreground">{formatGBP(expected)}</span> on that date
             {Math.abs(gap) < 1
               ? ', so this matches.'
-              : <>, so this is <span className="tabular-nums text-foreground">{formatGBP(Math.abs(gap))}</span> {gap > 0 ? 'higher' : 'lower'}. A refund, a payment or interest timing usually explains it.</>}
+              : <>, so this is <span className="tabular-nums text-foreground">{formatGBP(Math.abs(gap))}</span> {gap > 0 ? 'higher' : 'lower'}.</>}
           </p>
         )}
         {explained && (

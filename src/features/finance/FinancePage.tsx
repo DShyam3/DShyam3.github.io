@@ -1,4 +1,5 @@
 import { toISODate } from '@/lib/finance/dates';
+import { InfoTip } from '@/components/ui/info-tip';
 import { memo, Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -626,7 +627,14 @@ function FinanceView() {
           value={formatGBP(freeToSpend)}
           loading={!hasLoaded}
           tone={freeToSpend < 0 ? 'negative' : 'neutral'}
-          detail={<>{totalBudget > 0 ? 'Budget' : 'Monthly income'} minus recorded spending and unpaid bills. {freeToSpend < 0 ? 'Spending and bills exceed this allowance.' : `${formatGBP(dailyFreeToSpend)} per day across ${daysRemainingInMonth} remaining days.`}</>}
+          detail={
+            <span className="inline-flex items-center gap-1">
+              {freeToSpend < 0 ? 'Over this month’s allowance.' : `${formatGBP(dailyFreeToSpend)} a day across ${daysRemainingInMonth} days left.`}
+              <InfoTip title="Free to spend">
+                <p>{totalBudget > 0 ? 'Budget' : 'Monthly income'} minus recorded spending and unpaid bills.</p>
+              </InfoTip>
+            </span>
+          }
           aside={<Button variant="outline" onClick={() => setActiveTab('budget')}>Review plan <ArrowUpRight className="h-4 w-4" /></Button>}
         />
       );
@@ -669,8 +677,8 @@ function FinanceView() {
           // number is the overspend itself.
           detail={
             freeToSpend >= 0
-              ? `${formatGBP(dailyFreeToSpend)} a day across the ${daysRemainingInMonth} days left${hasBudget ? '' : ' · measured against take-home, no budget set'}`
-              : `Over by ${formatGBP(Math.abs(freeToSpend))} with ${daysRemainingInMonth} days left in the month`
+              ? `${formatGBP(dailyFreeToSpend)} a day across the ${daysRemainingInMonth} days left${hasBudget ? '' : ' · against take-home (no budget)'}`
+              : `Over by ${formatGBP(Math.abs(freeToSpend))} with ${daysRemainingInMonth} days left`
           }
           aside={
             <>
@@ -719,7 +727,14 @@ function FinanceView() {
           label="Take-home this tax year"
           value={formatGBP(results.netTakeHome)}
           tone="neutral"
-          detail={`${formatGBP(monthlyIncome)} a month after tax, pension and student loan, modelled from your salary settings`}
+          detail={
+            <span className="inline-flex items-center gap-1">
+              {formatGBP(monthlyIncome)} a month after deductions.
+              <InfoTip title="Take-home this tax year">
+                <p>Modelled from your salary settings, after tax, pension and student loan.</p>
+              </InfoTip>
+            </span>
+          }
           // Tax & Income shows the package in full just below, so this slot
           // carries payday. The other Income sections draw their own hero.
           aside={<PaydaySummary settings={settings} nextPayday={nextPayday} />}

@@ -198,7 +198,7 @@ export function StatementImportDialog({
             <FileUp className="h-4 w-4 text-primary" /> Import bank statement
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            CSV, OFX, and QFX files are parsed in this browser. Only the checked ledger rows are saved.
+            Parsed in this browser. Only checked rows are saved.
           </DialogDescription>
         </DialogHeader>
 
@@ -265,7 +265,7 @@ export function StatementImportDialog({
                 </Select>
               </div>
               <p className="sm:col-span-2 text-xs text-muted-foreground">
-                Debit/Credit columns override this choice. Positive ledger rows are spending; negative rows are money in.
+                Debit/Credit columns override this.
               </p>
             </div>
           )}
@@ -329,7 +329,7 @@ export function StatementImportDialog({
               )}
 
               <p className="text-xs text-muted-foreground">
-                {parsedRows} row{parsedRows === 1 ? '' : 's'} parsed{selectedAccountId ? ` · ${selectedRows.length} selected` : ''}. Re-importing the same statement keeps the existing rows and any review or category decisions you made.
+                {parsedRows} row{parsedRows === 1 ? '' : 's'} parsed{selectedAccountId ? ` · ${selectedRows.length} selected` : ''}. Re-importing keeps existing rows and decisions.
               </p>
             </div>
           )}

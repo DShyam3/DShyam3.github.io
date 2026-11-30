@@ -40,11 +40,11 @@ function phrase(alert: FinanceAlert): string {
     // Stated as figures, never as an instruction: what the debt costs and what
     // the cash beside it could cover. Choosing is the owner's call.
     case 'costly_debt_beside_cash':
-      return `${formatGBP(alert.costlyDebtTotal)} of debt charges ${alert.aprThresholdPercent}% or more (highest: ${alert.highestAprDebtName} at ${alert.highestAprPercent}%), while ${formatGBP(alert.spareCash)} of cash sits above your emergency fund. A year's interest on the ${formatGBP(alert.coverable)} that cash could cover is about ${formatGBP(alert.annualInterestCovered)}.`;
+      return `${formatGBP(alert.costlyDebtTotal)} of debt charges ${alert.aprThresholdPercent}% or more (highest: ${alert.highestAprDebtName} at ${alert.highestAprPercent}%), while ${formatGBP(alert.spareCash)} of cash sits above your emergency fund. A year's interest on the ${formatGBP(alert.coverable)} that cash could clear is about ${formatGBP(alert.annualInterestCovered)}.`;
     case 'credit_utilisation_high':
-      return `Cards are ${alert.utilisationPercent}% used (${formatGBP(alert.totalOwed)} of ${formatGBP(alert.totalLimit)} in known limits), above the ${alert.thresholdPercent}% where credit scores commonly step. Highest: ${alert.highestCardName} at ${alert.highestCardPercent}%.`;
+      return `Cards are ${alert.utilisationPercent}% used (${formatGBP(alert.totalOwed)} of ${formatGBP(alert.totalLimit)} in known limits), above ${alert.thresholdPercent}%. Highest: ${alert.highestCardName} at ${alert.highestCardPercent}%.`;
     case 'no_budget':
-      return 'No budget set, so spending has nothing to be measured against.';
+      return 'No budget set to measure spending against.';
     case 'unreviewed_transactions':
       return `${plural(alert.count, 'transaction', 'transactions')} waiting to be reviewed.`;
   }

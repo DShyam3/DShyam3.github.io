@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/info-tip';
 /**
  * What a student loan costs and what repays it, month by month and by tax
  * year: the repayments against the interest added, and what that does to the
@@ -60,14 +61,20 @@ export function StudentLoanLedger({
     <section aria-label="Repaid and interest" className="surface-card space-y-4 border p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
-          <h3 className="text-lg font-semibold">Repaid and interest</h3>
+          <div className="flex min-w-0 items-center gap-2">
+            <h3 className="text-lg font-semibold">Repaid and interest</h3>
+            <InfoTip title="Repaid and interest">
+              <p>Interest includes the income-linked part SLC adds once HMRC confirms the year’s income.</p>
+              <p>Net is the change in what you owe. Balance is what SLC shows, which leaves that part out until it lands.</p>
+            </InfoTip>
+          </div>
           {now?.phase === 'repayment' && (
             <p className="text-sm text-muted-foreground">
               {now.anchored && anchorDate ? `Since SLC's balance on ${formatDayMonth(anchorDate)}, about` : 'This month about'}
-              {' '}{formatGBP(now.interestAccrued)} of interest is added against {formatGBP(now.repaid + now.paidExtra)} repaid
-              {moved.length > 0 && `, with ${moved.join(' and ')}`},
-              so what you owe {now.owedChange >= 0 ? 'rises' : 'falls'} by {formatGBP(Math.abs(now.owedChange))}.
-              {now.topUpAccrued > 0 && ` ${formatGBP(now.topUpAccrued)} of that interest is added by SLC later, once HMRC confirms your income.`}
+              {' '}{formatGBP(now.interestAccrued)} interest against {formatGBP(now.repaid + now.paidExtra)} repaid
+              {moved.length > 0 && `, with ${moved.join(' and ')}`}:
+              you owe {formatGBP(Math.abs(now.owedChange))} {now.owedChange >= 0 ? 'more' : 'less'}.
+              {now.topUpAccrued > 0 && ` ${formatGBP(now.topUpAccrued)} of that interest lands later.`}
             </p>
           )}
         </div>
@@ -140,10 +147,6 @@ export function StudentLoanLedger({
         )}
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        Interest includes the income-linked part SLC adds once HMRC confirms the year&apos;s income, so Net is the change in what you owe;
-        Balance is what SLC shows, which leaves that part out until it lands.
-      </p>
     </section>
   );
 }

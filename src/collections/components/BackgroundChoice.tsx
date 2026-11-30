@@ -27,10 +27,10 @@ export function BackgroundChoice({ source }: { source: string }) {
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
       <span role="status">
         {working
-          ? 'Redoing the saved picture…'
+          ? 'Redoing the picture…'
           : keep
-            ? 'The saved picture keeps its original background.'
-            : 'The saved picture has its background removed, to sit on the theme.'}
+            ? 'Saved picture: original background.'
+            : 'Saved picture: background removed.'}
       </span>
       {/* aria-disabled rather than disabled: a disabled button drops focus
           to the page for the seconds a redo takes. */}

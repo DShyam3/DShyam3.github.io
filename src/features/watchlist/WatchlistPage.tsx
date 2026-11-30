@@ -821,7 +821,7 @@ const Watchlist = () => {
                 ? `${filteredWatchlist.length === 1 ? 'result' : 'results'} ${searchAllShelves ? 'across your library' : `on ${selectedCategory}`}`
                 : selectedCategory.toLowerCase()}
             />
-            <p className="text-sm text-muted-foreground">{searching ? (searchAllShelves ? 'Search looks on every shelf; each result sits under the shelf it is on.' : `Searching on ${selectedCategory} only.`) : SHELF_HINTS[selectedCategory]}</p>
+            <p className="text-sm text-muted-foreground">{searching ? (searchAllShelves ? 'Searching every shelf.' : `Searching on ${selectedCategory} only.`) : SHELF_HINTS[selectedCategory]}</p>
           </div>
         </div>
         <div className="px-4 md:px-0 py-6">

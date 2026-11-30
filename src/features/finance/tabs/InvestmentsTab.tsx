@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { InvestmentActivity, InvestmentHolding, BankAccount } from '@/features/finance/finance-types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -403,9 +404,6 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs font-mono font-semibold text-foreground">No holdings added yet</p>
-                  <p className="text-xs text-muted-foreground font-mono max-w-xs">
-                    Start tracking your investment assets by clicking the Add Asset button above.
-                  </p>
                 </div>
               </div>
             ) : (
@@ -599,13 +597,17 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
       <Card className="border border-border/40 bg-card/50 p-5 transition-colors hover:border-border/80">
         <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <CardTitle className="text-xs font-semibold uppercase tracking-wider text-foreground">Imported activity</CardTitle>
-            <CardDescription className="mt-1 text-xs font-mono text-muted-foreground">Confirmed buy and sell rows from local broker/exchange CSV imports</CardDescription>
+            <div className="flex min-w-0 items-center gap-2">
+              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-foreground">Imported activity</CardTitle>
+              <InfoTip title="Imported activity">
+                <p>Confirmed buy and sell rows from local broker or exchange CSV imports.</p>
+              </InfoTip>
+            </div>
           </div>
           <span className="text-xs font-mono text-muted-foreground">{activities.length} saved record{activities.length === 1 ? '' : 's'}</span>
         </div>
         {recentActivities.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border/40 px-3 py-5 text-center text-xs text-muted-foreground">A Trading 212 or Kraken Trades export will keep its buy/sell history here after you review and import it.</p>
+          <p className="rounded-lg border border-dashed border-border/40 px-3 py-5 text-center text-xs text-muted-foreground">Imported Trading 212 or Kraken trades appear here.</p>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-border/35">
             <table className="w-full min-w-[680px] text-left text-xs">
@@ -644,9 +646,6 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
             <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">
               Compound Wealth Projection
             </CardTitle>
-            <CardDescription className="text-xs text-muted-foreground font-mono">
-              Simulate investment growth trajectory based on compound interest
-            </CardDescription>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -835,7 +834,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                 {editingHolding ? 'Edit Holding Asset' : 'Add Holding Asset'}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground font-mono">
-                Enter details for your investment asset to track it in your portfolio
+                Track an investment asset in your portfolio.
               </DialogDescription>
             </DialogHeader>
 
@@ -903,7 +902,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  Add a broker or exchange as an Investment account in Accounts to link positions to it.
+                  Add an Investment account in Accounts to link it.
                 </p>
               </div>
 

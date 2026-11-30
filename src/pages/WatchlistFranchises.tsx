@@ -5,6 +5,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { CountLabel } from '@/components/shared/CountLabel';
 import { Button } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { MetricTile } from '@/components/ui/metric-tile';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -695,9 +696,6 @@ export default function WatchlistFranchises() {
                       : 'loaded franchises'
                 }
               />
-              <p className="text-xs text-muted-foreground">
-                Click any franchise card to inspect its release order, check what is up next, or save a custom viewing order.
-              </p>
             </div>
 
             {visibleCardKeys.length > 0 ? (
@@ -733,9 +731,6 @@ export default function WatchlistFranchises() {
                       {filteredCustomFranchises.length}
                     </span>
                   </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Films and series grouped by the franchise field stored in your library.
-                  </p>
                 </div>
               </div>
               <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
@@ -785,9 +780,6 @@ export default function WatchlistFranchises() {
                       {filteredOrders.length}
                     </span>
                   </h2>
-                  <p className="text-sm text-muted-foreground">
-                    Custom film and series sequences you have saved and ordered by hand.
-                  </p>
                 </div>
               </div>
               {loading && <p role="status" className="text-sm text-muted-foreground">Loading viewing orders…</p>}
@@ -826,15 +818,17 @@ export default function WatchlistFranchises() {
           {showCategory('tv-spinoffs') && (
             <section aria-labelledby="tv-spinoffs-heading" className="min-w-0 space-y-3">
               <div className="space-y-1">
-                <h2 id="tv-spinoffs-heading" className="flex items-center gap-2">
-                  <DotMatrixText text="TV SERIES & SPIN-OFFS IN YOUR LIBRARY" size="xs" />
-                  <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
-                    {filteredTvFranchises.length}
-                  </span>
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Connected series and spin-offs discovered from your TV library, in release order. Save one as a viewing order to reorder it or add films.
-                </p>
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2 id="tv-spinoffs-heading" className="flex items-center gap-2">
+                    <DotMatrixText text="TV SERIES & SPIN-OFFS IN YOUR LIBRARY" size="xs" />
+                    <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
+                      {filteredTvFranchises.length}
+                    </span>
+                  </h2>
+                  <InfoTip title="TV series and spin-offs">
+                    <p>Connected series found in your TV library, in release order. Save one as a viewing order to reorder it or add films.</p>
+                  </InfoTip>
+                </div>
               </div>
               {tvSpinoffsQuery.isPending && <p role="status" className="text-sm text-muted-foreground">Finding connected series &amp; spin-offs…</p>}
               {!tvSpinoffsQuery.isPending && filteredTvFranchises.length === 0 && (
@@ -880,15 +874,17 @@ export default function WatchlistFranchises() {
           {showCategory('film-series') && (
             <section aria-labelledby="series-heading" className="min-w-0 space-y-3">
               <div className="space-y-1">
-                <h2 id="series-heading" className="flex items-center gap-2">
-                  <DotMatrixText text="FILM SERIES IN YOUR LIBRARY" size="xs" />
-                  <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
-                    {filteredFilmUniverses.length + filteredCollections.length}
-                  </span>
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Shared film universes (such as the Marvel Cinematic Universe) and TMDB collections in release order (2 or more films). Save one as a viewing order to reorder it or add series.
-                </p>
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2 id="series-heading" className="flex items-center gap-2">
+                    <DotMatrixText text="FILM SERIES IN YOUR LIBRARY" size="xs" />
+                    <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
+                      {filteredFilmUniverses.length + filteredCollections.length}
+                    </span>
+                  </h2>
+                  <InfoTip title="Film series">
+                    <p>Shared film universes and TMDB collections of two or more films, in release order. Save one as a viewing order to reorder it or add series.</p>
+                  </InfoTip>
+                </div>
               </div>
               {(collectionsChecking || filmUniversesQuery.isPending) && multiPartCollections.length === 0 && openFilmUniverses.length === 0 && (
                 <p role="status" className="text-sm text-muted-foreground">Checking TMDB for film series…</p>

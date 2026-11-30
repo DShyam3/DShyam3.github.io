@@ -134,7 +134,7 @@ export function StudentLoanTimeline({
           <p className="text-3xl font-semibold tabular-nums">{formatGBP(shownBalance)}</p>
           {month.pendingTopUp >= 1 && (
             <p className="text-xs text-muted-foreground">
-              Plus <span className="tabular-nums text-foreground">{formatGBP(month.pendingTopUp)}</span> interest waiting on HMRC to confirm income
+              Plus <span className="tabular-nums text-foreground">{formatGBP(month.pendingTopUp)}</span> interest awaiting HMRC
             </p>
           )}
         </div>

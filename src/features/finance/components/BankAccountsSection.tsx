@@ -206,9 +206,6 @@ export default function BankAccountsSection() {
                 <h4 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
                   <Activity className="h-4 w-4 text-primary shrink-0" /> TrueLayer Open Banking
                 </h4>
-                <p className="text-xs text-muted-foreground font-mono">
-                  Link multiple UK bank accounts &amp; credit cards to automatically sync balances and transactions.
-                </p>
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto">
                 {hasConnections ? (
@@ -331,7 +328,7 @@ export default function BankAccountsSection() {
             ) : (
               <div className="border-t border-border/30 pt-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <p className="text-xs text-muted-foreground font-mono max-w-xl leading-relaxed">
-                  Securely link your UK banks (e.g. Barclays, Monzo, Lloyds, Revolut) to automatically fetch balances and statements. You can link multiple banks side-by-side.
+                  Link your UK banks to fetch balances and statements.
                 </p>
                 <div className="flex items-center gap-3 shrink-0">
                   <Button
@@ -421,7 +418,7 @@ export default function BankAccountsSection() {
               />
               {newAccount.type === 'investment' && (
                 <p className="text-xs text-muted-foreground leading-relaxed">
-                  Positions are recorded in Investments. Enter cash only here so your portfolio is not counted twice.
+                  Cash only here; positions go in Investments.
                 </p>
               )}
             </div>
@@ -533,7 +530,7 @@ export default function BankAccountsSection() {
                 />
                 {activeAccount.type === 'investment' && (
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Positions are recorded in Investments. Enter cash only here so your portfolio is not counted twice.
+                    Cash only here; positions go in Investments.
                   </p>
                 )}
               </div>

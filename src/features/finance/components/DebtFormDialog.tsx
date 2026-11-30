@@ -216,7 +216,7 @@ export function DebtFormDialog({
           <DialogTitle>{debt ? 'Edit' : 'Add'} {kind === 'student' ? 'student loan' : 'debt'}</DialogTitle>
           <DialogDescription>
             {kind === 'student'
-              ? 'Record what you borrowed and your latest balance. Repayments follow your salary.'
+              ? 'Record what you borrowed and your latest balance.'
               : 'A mortgage, car finance, card or personal loan.'}
           </DialogDescription>
         </DialogHeader>
@@ -290,7 +290,7 @@ export function DebtFormDialog({
               {STUDENT_LOAN_PLAN_LABELS[form.plan]}: {ratePercent}% of pay above {formatGBP(threshold)} a year.
               {' '}On your salary that is <span className="font-semibold text-foreground tabular-nums">{formatGBP(studentMonthly)}</span> a month,
               {' '}and interest is <span className="font-semibold text-foreground tabular-nums">{studentRate.rate.toFixed(2)}%</span> a year.
-              {' '}Written off {STUDENT_LOAN_WRITE_OFF_YEARS[form.plan]} years after the April you are first due to repay.
+              {' '}Written off {STUDENT_LOAN_WRITE_OFF_YEARS[form.plan]} years after repayments start.
             </p>
           )}
 
@@ -300,8 +300,8 @@ export function DebtFormDialog({
             </legend>
             <p className="text-xs text-muted-foreground">
               {kind === 'student'
-                ? 'One row per payment or academic year. The last one sets when your course ended, and so when repayments start.'
-                : 'Separate advances, such as a further advance on a mortgage.'}
+                ? 'One row per payment or academic year.'
+                : 'Separate advances, such as a further mortgage advance.'}
             </p>
             {form.draws.length > 0 && (
               <ul className="divide-y divide-border/60 rounded-2xl border border-border/40">

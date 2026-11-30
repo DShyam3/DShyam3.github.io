@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/info-tip';
 /**
  * Where the period's money went: income sources into spending categories.
  *
@@ -214,11 +215,11 @@ export function CashFlowSankey({ sankey, loading }: { sankey: CashFlowSankeyGrap
 
   return (
     <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-4 font-mono">
-      <div className="min-w-0">
+      <div className="flex min-w-0 items-center gap-2">
         <h3 className="text-xs uppercase tracking-wider font-semibold text-foreground">Where it went</h3>
-        <p className="text-xs text-muted-foreground mt-1">
-          Income into spending over the selected period. Money moved between your own accounts is left out.
-        </p>
+        <InfoTip title="Where it went">
+          <p>Income into spending over the selected period. Money moved between your own accounts is left out.</p>
+        </InfoTip>
       </div>
 
       {loading ? (
