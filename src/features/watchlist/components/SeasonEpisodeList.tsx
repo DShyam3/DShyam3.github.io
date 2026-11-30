@@ -129,6 +129,8 @@ export function SeasonEpisodeList({
           {seasons.map((season) => {
             const seasonWatched = isSeasonWatched(showId, season);
             const watchedCount = getWatchedCount(season);
+            const label = season.season_number === 0 ? 'Specials' : `S${season.season_number}`;
+            const name = season.season_number === 0 ? label : `${label}, Season ${season.season_number}`;
 
             return (
               <Button
@@ -138,10 +140,19 @@ export function SeasonEpisodeList({
                 }
                 size="sm"
                 aria-pressed={selectedSeason === season.season_number}
+                // "S1" keeps a long run of seasons to a few rows. The name starts with
+                // the visible label so voice control can say it, then spells it out.
+                aria-label={
+                  seasonWatched
+                    ? `${name}, watched`
+                    : watchedCount > 0
+                      ? `${name}, ${watchedCount} of ${season.episodes.length} watched`
+                      : name
+                }
                 onClick={() => onSelectSeason(season.season_number)}
                 className="min-h-9 px-3 text-xs relative"
               >
-                {season.season_number === 0 ? 'Specials' : `Season ${season.season_number}`}
+                {label}
                 {seasonWatched && <span className="ml-2 text-xs">✓</span>}
                 {!seasonWatched && watchedCount > 0 && (
                   <span className="ml-2 text-xs opacity-60">
