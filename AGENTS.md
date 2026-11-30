@@ -51,6 +51,9 @@ This project maintains two complementary code graphs — `graphify-out/` (AST sy
 - `yes | npx --yes impeccable detect src/` -- 0 UI anti-patterns (also run `npx --yes impeccable detect http://localhost:PORT` against the running preview/dev server when verifying rendered pages)
 - `npm run ship-check` -- should-i-ship launch-readiness scan, writes to `.should-i-ship/` (gitignored)
 - `security/AI-CHECKLIST.md` -- the vibe-check audit, run on request: "Run the security audit defined in security/AI-CHECKLIST.md against this project"
+- A migration reaches hosted through `supabase db push --linked` (preview with
+  `--dry-run`), or `execute_sql` recorded at the file's own version -- never the
+  MCP `apply_migration`, which stamps its own version and makes `db push` refuse
 
 ### End-of-task skill gate (when UI, motion, or React components change)
 
