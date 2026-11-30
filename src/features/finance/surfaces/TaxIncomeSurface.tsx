@@ -1124,8 +1124,9 @@ export default function TaxIncomeSurface({
 
       {/* Total Compensation Summary Card */}
       <div className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/30 pb-4">
-          <div className="space-y-1">
+        {/* Wraps by its own width: the sidebar narrows this card well below what the viewport says. */}
+        <div className="flex flex-wrap items-center gap-4 border-b border-border/30 pb-4">
+          <div className="grow basis-60 space-y-1">
             <span className="text-xs uppercase tracking-wider font-mono font-semibold text-muted-foreground">
               Total Compensation Package
             </span>
@@ -1139,7 +1140,7 @@ export default function TaxIncomeSurface({
               {settings.ukRegion === 'england-and-wales' ? 'England & Wales' : settings.ukRegion === 'scotland' ? 'Scotland' : 'Northern Ireland'} tax rules
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center">
+          <div className="flex flex-wrap items-center gap-2">
             <Button onClick={() => setIsMinimumsDialogOpen(true)} variant="outline" size="sm" className="h-8 rounded-lg border-border/40 text-xs font-mono">
               <TrendingUp className="h-3.5 w-3.5 text-positive" aria-hidden="true" /> vs Minimum
             </Button>

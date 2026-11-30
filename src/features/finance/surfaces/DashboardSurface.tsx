@@ -371,8 +371,9 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
     {/* Column 1 & 2: Spending Progress cumulative chart */}
     <Card data-palette="sky" className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors lg:col-span-2 flex flex-col justify-between">
       <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/30 pb-3">
-          <div className="space-y-1">
+        {/* Wraps by its own width: the sidebar narrows this card well below what the viewport says. */}
+        <div className="flex flex-wrap items-center gap-4 border-b border-border/30 pb-3">
+          <div className="grow basis-60 space-y-1">
             <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
               <Activity className="h-4 w-4 text-primary" /> Spending Progress
             </CardTitle>
@@ -383,7 +384,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
             </CardDescription>
           </div>
           
-          <div className="flex shrink-0 items-center gap-3 self-start sm:self-center">
+          <div className="flex flex-wrap items-center gap-3">
             <PillSwitch label="Spending period" options={SPEND_RANGES} value={dashboardSpendRange} onChange={setDashboardSpendRange} className="w-fit" />
 
             <div className="text-right hidden sm:block shrink-0">

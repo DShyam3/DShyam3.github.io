@@ -462,7 +462,7 @@ export default function WatchlistFacts() {
             </div>
 
             {facts.totalWatchedMinutes > 0 || facts.mostWatchedShow || facts.longestWatchedMovie ? (
-              <div className="grid gap-3 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
                 <Card className="surface-card">
                   <CardHeader className="pb-3">
                     <CardTitle className="flex items-center gap-2 text-sm font-semibold">
@@ -635,8 +635,8 @@ export default function WatchlistFacts() {
 
               <div
                 className={cn(
-                  'grid gap-4',
-                  peopleTab === 'all' ? 'lg:grid-cols-3' : 'grid-cols-1 max-w-3xl',
+                  'grid grid-cols-1 gap-4',
+                  peopleTab === 'all' ? 'lg:grid-cols-3' : 'max-w-3xl',
                 )}
               >
                 {(peopleTab === 'all' || peopleTab === 'cast') && (
@@ -682,7 +682,7 @@ export default function WatchlistFacts() {
                 </p>
               </div>
 
-              <div className="grid gap-4 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <Card className="surface-card">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base">Top genres</CardTitle>
