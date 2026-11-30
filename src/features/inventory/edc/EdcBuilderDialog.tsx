@@ -76,7 +76,7 @@ export function EdcBuilderDialog({ open, onOpenChange, onCloseAutoFocus, allItem
         </div>
         {filteredItems.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
-            {candidates.length === 0 ? 'Nothing owned yet. Add owned items to your inventory before choosing your EDC.' : 'No inventory items match. Try another search or category.'}
+            {candidates.length === 0 ? 'Nothing owned yet. Add owned items first.' : 'No items match. Try another search or category.'}
           </p>
         ) : (
           <ul className="space-y-2">

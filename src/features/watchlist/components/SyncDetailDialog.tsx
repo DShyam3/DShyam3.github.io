@@ -128,7 +128,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
             </span>
           </div>
           <DialogDescription className="sr-only">
-            Detailed information about the selected watchlist synchronization run.
+            Details of this sync run.
           </DialogDescription>
         </DialogHeader>
 
@@ -191,8 +191,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
                   {formatSyncPart(entry)
                     ? `The nightly background sync runs in ${entry.shard_count} parts from ${nightlyStart} UTC, and ${formatSyncPart(entry)} did not log a run for this calendar day.`
                     : `The scheduled ${nightlyStart} UTC daily background sync did not log a run for this calendar day.`}{' '}
-                  A run the edge runtime stops for exceeding its CPU limit ends without writing its log row;
-                  a database restart or blocked outbound requests have the same effect.
+                  A CPU-limit stop, database restart or blocked request can leave no log row.
                 </p>
               </div>
             </div>
@@ -267,7 +266,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
               <CheckCircle className="h-8 w-8 text-muted-foreground/60 mx-auto mb-2" />
               <p className="text-xs font-semibold text-foreground">All items synchronized cleanly</p>
               <p className="text-xs text-muted-foreground mt-1">
-                No title timeouts, platform query errors, or network anomalies occurred during this run.
+                No timeouts, query errors or network issues this run.
               </p>
             </div>
           )}

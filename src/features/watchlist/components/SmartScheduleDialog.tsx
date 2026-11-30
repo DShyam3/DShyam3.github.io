@@ -49,8 +49,8 @@ function ScheduleChoices({ open, onOpenChange, title, releaseDate, defaultMode, 
           <DialogTitle>Smart scheduling</DialogTitle>
           <DialogDescription>
             {title}. {mode === 'weekly'
-              ? knownReleaseDate ? `Release weekday selected from ${knownReleaseDate}. Keep this title on your weekly schedule.` : 'No release date is available. Choose a day for your weekly schedule.'
-              : 'Add this title once on the selected date.'}
+              ? knownReleaseDate ? `Release weekday from ${knownReleaseDate}.` : 'No release date known. Choose a day.'
+              : 'Added once, on the date.'}
           </DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-2">

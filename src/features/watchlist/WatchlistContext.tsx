@@ -1752,7 +1752,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         title: 'Already up to date',
         description:
           unsyncable > 0
-            ? `Every favourite TMDB can identify carries its facts. ${unsyncable} has no TMDB id and cannot be synced.`
+            ? `${unsyncable} has no TMDB id and cannot be synced.`
             : 'Every favourite carries its TMDB facts.',
       });
       return;

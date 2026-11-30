@@ -29,12 +29,12 @@ const VERDICT: Record<Verdict, { title: string; tone: string; blurb: string }> =
   over_budget: {
     title: 'Puts the month over',
     tone: 'text-chart-4',
-    blurb: 'The cash is there, but this takes the month past what was left.',
+    blurb: 'The cash covers it, but the month overspends.',
   },
   breaks_emergency_fund: {
     title: 'Eats into the emergency fund',
     tone: 'text-destructive',
-    blurb: 'Affordable only by dipping below what the emergency fund is meant to hold.',
+    blurb: 'Affordable only by dipping below the emergency fund.',
   },
   unaffordable: {
     title: 'Not affordable now',
@@ -90,7 +90,7 @@ export default function ScenariosSurface() {
 
       {!result ? (
         <p className="font-sans text-sm text-muted-foreground">
-          Enter an amount to see what it does to this month, your reserves and your goals.
+          Enter an amount to see the effect.
         </p>
       ) : (
         <div className="grid gap-8 lg:grid-cols-3">
@@ -144,7 +144,7 @@ export default function ScenariosSurface() {
                   <li>{formatGBP(result.maxComfortable)} would stay comfortable.</li>
                 ) : null}
                 {result.monthsToSaveInstead === null ? (
-                  <li>There is no monthly surplus to save this from at the moment.</li>
+                  <li>No monthly surplus to save this from.</li>
                 ) : result.monthsToSaveInstead > 0 ? (
                   <li>
                     Saving instead would cover it in {result.monthsToSaveInstead}{' '}

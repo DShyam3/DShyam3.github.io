@@ -47,13 +47,13 @@ export const SHELF_SORTS: Record<Shelf, LibrarySort[]> = {
 
 /** What each shelf holds, said once under its count. */
 export const SHELF_HINTS: Record<Shelf, string> = {
-  Watching: 'Series you are part-way through a season of, or keeping up with as it airs (next episode due within two weeks). Films go straight from To watch to Finished.',
-  'To watch': 'Out now and not started, or a series between seasons with the next one out. Its card says where you pick up.',
-  Upcoming: 'Nothing to watch until a dated release: new titles, and the return of a series you are up to date on. Soonest first.',
-  'Up to date': 'Running series with every aired episode watched and no next date known. A series moves to Upcoming once its return has a date, or to Watching when its next episode is due within two weeks.',
-  Finished: 'Films you have watched, and ended series watched to the last episode.',
-  'Stopped watching': 'Set aside, with your progress and ratings kept.',
-  Hidden: 'Kept off every other shelf, with your history kept.',
+  Watching: 'Series mid-season or airing within two weeks.',
+  'To watch': 'Out now and not started, or a new season is out.',
+  Upcoming: 'Nothing to watch until a dated release. Soonest first.',
+  'Up to date': 'Running series fully watched, no next date known.',
+  Finished: 'Films watched and series watched to the end.',
+  'Stopped watching': 'Set aside, progress and ratings kept.',
+  Hidden: 'Off every other shelf, history kept.',
 };
 
 export const SORT_LABELS: Record<LibrarySort, string> = {

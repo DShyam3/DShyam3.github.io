@@ -1,6 +1,7 @@
 import type { YearReview } from '@/features/watchlist/year-review';
 import { MetricTile } from '@/components/ui/metric-tile';
 import { BarList } from '@/components/ui/bar-list';
+import { InfoTip } from '@/components/ui/info-tip';
 import { formatDayHeading, formatMinutes, formatTotal } from './format';
 
 const MONTH_NAMES = Array.from({ length: 12 }, (_, i) =>
@@ -110,8 +111,12 @@ export function YearReviewView({ review }: { review: YearReview }) {
 
         {review.platforms.length > 0 && (
           <section className="space-y-2">
-            <Heading>Where they stream now</Heading>
-            <p className="text-xs text-muted-foreground">Platforms are where each title streams today, not where you watched it.</p>
+            <div className="flex min-w-0 items-center gap-2">
+              <Heading>Where they stream now</Heading>
+              <InfoTip title="Where they stream now">
+                <p>Where each title streams today, not where you watched it.</p>
+              </InfoTip>
+            </div>
             <BarList
               data={review.platforms.map((p) => ({
                 key: p.platform,
@@ -139,7 +144,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
       </div>
 
       <p className="text-xs text-muted-foreground">
-        Counts only watches with a date. Times use known runtimes.
+        Dated watches only.
         {review.undated > 0 && ` ${review.undated} watched with no date — not counted.`}
       </p>
     </div>

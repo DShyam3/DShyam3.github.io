@@ -117,8 +117,8 @@ export default function DebtsSurface() {
             {studentTotal > 0 ? (
               <>
                 Your {formatGBP(studentTotal)} student loan is under{' '}
-                <Link to={pathForTab('student-loan')} className="font-semibold text-foreground underline underline-offset-4">Student Loan</Link>,
-                since it is repaid from salary rather than on a schedule.
+                <Link to={pathForTab('student-loan')} className="font-semibold text-foreground underline underline-offset-4">Student Loan</Link>
+                , repaid from salary rather than on a schedule.
               </>
             ) : 'Mortgages, car finance, cards and personal loans.'}
           </p>
@@ -129,7 +129,7 @@ export default function DebtsSurface() {
 
         {outlooks.length === 0 ? (
           <p className="surface-card rounded-3xl border p-6 text-sm text-muted-foreground">
-            No debts recorded. Add one to see when it clears and what it costs in interest.
+            No debts recorded.
           </p>
         ) : (
           <>
@@ -317,7 +317,7 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
               ratePeriods: debt.ratePeriods,
             }).predictedBalance;
           }}
-          hint="Use the figure on your latest statement or online account."
+          hint="From your latest statement."
         />
         <section aria-label="Borrowing history" className="space-y-2">
           <h4 className="text-sm font-semibold">Borrowed</h4>

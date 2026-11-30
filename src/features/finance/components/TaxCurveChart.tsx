@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/info-tip';
 /**
  * What each salary keeps, across incomes, on one chart and one axis: the share
  * of salary kept as cash, and the marginal rate, what the next pound loses to
@@ -340,17 +341,19 @@ export function TaxCurveChart({ input, chartMax, step, xTicks, highlighted, chil
           </div>
         )}
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">
+      <div className="mt-3 flex items-start gap-2 text-xs text-muted-foreground">
         {hasIncome && taken.length > 0 && (
-          <>At your {formatWholeGBP(input.income)} the rest goes to {taken.map(d => `${d.inSentence} ${percent(yours[d.key])}`).join(', ')}. </>
+          <p>At your {formatWholeGBP(input.income)} the rest goes to {taken.map(d => `${d.inSentence} ${percent(yours[d.key])}`).join(', ')}.</p>
         )}
-        Hover the chart for take-home in pounds at any income. Marginal rate is the share of your next £1 earned
-        taken by income tax, NI, student loans and any child benefit charge, whereas the share kept is your average
-        across all pay. Child benefit itself and childcare support are not pay, so the share kept leaves them out.
-        {taken.some(d => d.key === 'childBenefitCharge') && (
-          <> The child benefit charge is paid through Self Assessment rather than from your payslip.</>
-        )}
-      </p>
+        <InfoTip title="Reading the chart">
+          <p>Hover the chart for take-home in pounds at any income.</p>
+          <p>Marginal rate is the share of your next £1 taken by income tax, NI, student loans and any child benefit charge. Share kept is your average across all pay.</p>
+          <p>Child benefit itself and childcare support are not pay, so the share kept leaves them out.</p>
+          {taken.some(d => d.key === 'childBenefitCharge') && (
+            <p>The child benefit charge is paid through Self Assessment, not your payslip.</p>
+          )}
+        </InfoTip>
+      </div>
     </>
   );
 }

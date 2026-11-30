@@ -143,7 +143,7 @@ export function InvestmentImportDialog({
             <FileUp className="h-4 w-4 text-primary" /> Import investment CSV
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            Parsed locally in this browser. No broker credentials or CSV file are uploaded; confirmed positions and buy/sell activity are saved.
+            Parsed in this browser. Only confirmed rows are saved.
           </DialogDescription>
         </DialogHeader>
 
@@ -196,7 +196,7 @@ export function InvestmentImportDialog({
               className="h-9 rounded-lg border-primary/20 bg-background/50 text-xs file:mr-2 file:text-xs"
             />
             <p className="text-xs text-muted-foreground">
-              Use a full Trading 212 buy/sell export or a Kraken Trades/Balances CSV. Activity rebuilds quantities from the file; it is not a live-price feed.
+              Trading 212 export or Kraken Trades/Balances CSV.
             </p>
           </div>
 
@@ -220,7 +220,7 @@ export function InvestmentImportDialog({
               {parsed.mode === 'activity' && (
                 <div className="flex gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-foreground">
                   <span className="flex h-4 shrink-0 items-center"><AlertTriangle className="h-3.5 w-3.5 text-primary" /></span>
-                  <span>Use the account’s full history for a meaningful cost basis. The CSV has no live market quotes, so current prices remain unknown until you review them.</span>
+                  <span>Import full history for a true cost basis. Prices stay unknown until reviewed.</span>
                 </div>
               )}
 
@@ -268,10 +268,10 @@ export function InvestmentImportDialog({
               )}
 
               {unresolvedPriceCount > 0 && (
-                <p className="text-xs text-muted-foreground">{unresolvedPriceCount} selected position{unresolvedPriceCount === 1 ? '' : 's'} has an unknown price fact. It will display as “needs review”, not as £0.00.</p>
+                <p className="text-xs text-muted-foreground">{unresolvedPriceCount} selected position{unresolvedPriceCount === 1 ? '' : 's'} has an unknown price, shown as “needs review”.</p>
               )}
-              {selectedActivities.length > 0 && <p className="text-xs text-muted-foreground">All {selectedActivities.length} valid buy/sell row{selectedActivities.length === 1 ? '' : 's'} in this file will be retained in activity history, including closed positions. Re-importing an overlapping period is safe.</p>}
-              {selectedHoldings.length > 0 && <p className="text-xs text-muted-foreground">Matching name/ticker positions in this broker account are updated; positions not represented in this import stay untouched.</p>}
+              {selectedActivities.length > 0 && <p className="text-xs text-muted-foreground">All {selectedActivities.length} valid buy/sell row{selectedActivities.length === 1 ? '' : 's'} in this file are kept in activity history.</p>}
+              {selectedHoldings.length > 0 && <p className="text-xs text-muted-foreground">Matching positions are updated; others stay untouched.</p>}
             </div>
           )}
         </div>

@@ -114,7 +114,7 @@ export default function WatchlistDiary() {
             <YearReviewView review={review} />
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">Nothing in the diary yet. Marking episodes and films watched adds them here.</p>
+          <p className="text-sm text-muted-foreground">Nothing in the diary yet.</p>
         )
       )}
       </div>

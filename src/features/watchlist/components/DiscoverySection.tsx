@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { Check, ChevronDown, EyeOff, Loader2, Plus, Search, X } from 'lucide-react';
 import { Button, type ButtonProps } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { CardGrid } from '@/components/shared/CardGrid';
 import {
@@ -544,7 +545,7 @@ function DiscoverAddSearch({ type }: { type: LibraryType }) {
         </Button>
       }
       title="Log a watched title"
-      description="Search for a film or TV series and choose when you watched it."
+      description="Pick a title and when you watched it."
       searchLabel={type === 'movie' ? 'Search films' : type === 'tv' ? 'Search series' : 'Search films and series'}
       placeholder={type === 'movie' ? 'Type a film name…' : type === 'tv' ? 'Type a series name…' : 'Type a film or series name…'}
       query={query}
@@ -603,10 +604,12 @@ export const DISCOVER_SECTION_OPTIONS: ReadonlyArray<{ key: DiscoverSection; lab
  * this browser. The body stays mounted while closed, so its grids keep their
  * held tiles and focus targets. Shown alone by the section picker, it stays open.
  */
-function DiscoverPart({ id, title, collapsible, sectionRef, children }: {
+function DiscoverPart({ id, title, collapsible, info, sectionRef, children }: {
   id: string;
   title: string;
   collapsible: boolean;
+  /** An `InfoTip` beside the heading: what the part shows and how it is ordered. */
+  info?: ReactNode;
   /** A focus target: the section takes focus when its own controls are gone. */
   sectionRef?: Ref<HTMLElement>;
   children: ReactNode;
@@ -630,23 +633,26 @@ function DiscoverPart({ id, title, collapsible, sectionRef, children }: {
   const label = <DotMatrixText text={title} size="sm" />;
   return (
     <section ref={sectionRef} tabIndex={sectionRef ? -1 : undefined} className="min-w-0" aria-labelledby={id}>
-      <h2 id={id}>
-        {collapsible ? (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={`${id}-body`}
-            onClick={toggle}
-            className="flex w-full items-center gap-2 rounded-md text-left"
-          >
-            {label}
-            <ChevronDown
-              aria-hidden="true"
-              className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-out motion-reduce:transition-none', !open && '-rotate-90')}
-            />
-          </button>
-        ) : label}
-      </h2>
+      <div className="flex items-center gap-2">
+        <h2 id={id} className="min-w-0">
+          {collapsible ? (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={`${id}-body`}
+              onClick={toggle}
+              className="flex items-center gap-2 rounded-md text-left"
+            >
+              {label}
+              <ChevronDown
+                aria-hidden="true"
+                className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 ease-out motion-reduce:transition-none', !open && '-rotate-90')}
+              />
+            </button>
+          ) : label}
+        </h2>
+        {info}
+      </div>
       <div id={`${id}-body`} hidden={collapsible && !open} className="space-y-4 pt-1">
         {children}
       </div>
@@ -686,7 +692,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
     ? 'Finding titles you may have seen…'
     : !discovery.franchisesLoading && !discovery.franchisesFailed && !discovery.likelySeenSearching
       && discovery.franchises.length === 0 && discovery.likelySeen.length === 0
-      ? 'No incomplete series, spin-offs or likely seen titles found in this view.'
+      ? 'Nothing to ask about here.'
       : '';
   // The grid may empty under the button while the next page loads: focus
   // goes to Undo, which stays put, rather than falling to the page.
@@ -733,7 +739,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
   // a stray tap lands: ask first.
   const confirmReset = () => askReset({
     title: 'Reset Discover answers?',
-    description: `Forgets your ${discovery.dismissedCount.toLocaleString('en-GB')} “Not interested”, “Skip these” and “Haven’t seen it” ${discovery.dismissedCount === 1 ? 'answer' : 'answers'} ${discovery.synced ? 'on every device' : 'on this browser'}, so Discover suggests those titles again. This can’t be undone.`,
+    description: `Forgets your ${discovery.dismissedCount.toLocaleString('en-GB')} Discover ${discovery.dismissedCount === 1 ? 'answer' : 'answers'} ${discovery.synced ? 'on every device' : 'on this browser'}, so those titles can be suggested again. This can’t be undone.`,
     confirmLabel: 'Reset answers',
     onConfirm: resetAnswers,
     // The button leaves once nothing is left to reset.
@@ -758,14 +764,24 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
         </div>
       )}
       {(section === 'all' || section === 'coming_soon') && (
-        <DiscoverPart id="discover-coming-soon" title="COMING SOON" collapsible={section === 'all'} sectionRef={comingSoonRef}>
-          <p className="text-sm text-muted-foreground">Outside your library, over the next six months. Dates can change, and a cinema release is not streaming.</p>
+        <DiscoverPart
+          id="discover-coming-soon"
+          title="COMING SOON"
+          collapsible={section === 'all'}
+          sectionRef={comingSoonRef}
+          info={
+            <InfoTip title="Coming soon">
+              <p>Popular releases in the next six months that aren’t in your library.</p>
+              <p>Dates can change, and a cinema release isn’t streaming.</p>
+            </InfoTip>
+          }
+        >
           {(discovery.upcomingLoading || (comingSoon.length === 0 && discovery.upcomingLoadingMore)) && (
             <p role="status" className="text-sm text-muted-foreground">Finding new releases…</p>
           )}
           {discovery.upcomingFailed && <p role="status" className="text-sm text-muted-foreground">Some new releases couldn’t load.</p>}
           {!discovery.upcomingLoading && !discovery.upcomingLoadingMore && !discovery.upcomingFailed && comingSoon.length === 0 && (
-            <p className="text-sm text-muted-foreground">Nothing new among the most popular releases of the next six months.</p>
+            <p className="text-sm text-muted-foreground">Nothing new coming soon.</p>
           )}
           {/* Mounted while empty too (it draws nothing): its last tile's focus goes to the section. */}
           <TileGrid items={comingSoon} onDismiss={(item) => discovery.dismiss(item, 'coming_soon')} fallbackRef={comingSoonRef} />
@@ -773,15 +789,24 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
       )}
 
       {(section === 'all' || section === 'already_watched') && (
-        <DiscoverPart id="discover-already-watched" title="HAVE YOU ALREADY WATCHED?" collapsible={section === 'all'} sectionRef={alreadyWatchedRef}>
-        <div className="space-y-1">
-          <p className="text-sm text-muted-foreground">
-            Film collections, shared universes such as the Marvel Cinematic Universe, and connected TV spin-offs you have started, each in release order, so you can log what you’ve seen or add the rest.
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Most recent first, by the last time you added, watched, unwatched or re-dated a title in it, or changed its Library visibility. Release dates don’t count.
-          </p>
-        </div>
+        <DiscoverPart
+          id="discover-already-watched"
+          title="HAVE YOU ALREADY WATCHED?"
+          collapsible={section === 'all'}
+          sectionRef={alreadyWatchedRef}
+          info={
+            <InfoTip title="Have you already watched?">
+              <p>Collections, shared universes and TV spin-offs you’ve started, in release order. Log what you’ve seen or add the rest.</p>
+              <p>Most recently active first: adding, watching or re-dating a title counts, release dates don’t.</p>
+              <p>
+                <span className="font-medium text-foreground">Likely seen</span>{' '}
+                {type === 'tv'
+                  ? 'is series recommended across your library, and widely watched ones.'
+                  : 'is well-known films by the directors and actors you watch most, titles recommended across your library, and widely watched ones.'}
+              </p>
+            </InfoTip>
+          }
+        >
         {discovery.franchisesLoading && (
           <p className="text-sm text-muted-foreground">
             {/* Announced once; the count beside it changes every batch and stays quiet. */}
@@ -793,7 +818,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
         )}
         {discovery.franchisesFailed && (
           <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
-            <p>Some series and collections couldn’t load (TMDB rate limit or network error). Wait a moment and retry.</p>
+            <p>Some series and collections couldn’t load.</p>
             <Button variant="outline" size="sm" onClick={discovery.retryFranchises}>Retry</Button>
           </div>
         )}
@@ -839,16 +864,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
             </div>
           )}
           className="space-y-3 pt-2"
-          heading={
-            <div className="space-y-1">
-              <h3 className="text-sm font-medium">Likely seen</h3>
-              <p className="text-xs text-muted-foreground">
-                {type === 'tv'
-                  ? 'Series recommended across several titles in your library, and widely watched ones.'
-                  : 'Well-known films by the directors and actors you watch most, titles recommended across several in your library, and widely watched ones.'}
-              </p>
-            </div>
-          }
+          heading={<h3 className="text-sm font-medium">Likely seen</h3>}
         />
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
           <p role="status">
@@ -877,15 +893,18 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
       )}
 
       {(section === 'all' || section === 'might_like') && (
-        <DiscoverPart id="discover-might-like" title="YOU MIGHT LIKE" collapsible={section === 'all'} sectionRef={mightLikeRef}>
-        <div className="space-y-1">
-          <p className="text-sm text-muted-foreground">Discover new films and series outside the collections above, based on what you rate highly, favourite and watch.</p>
-          {tasteLines.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              For each “Like” title, its closest fits to your taste come first. In your library, {tasteLines.join('; ')}.
-            </p>
-          )}
-        </div>
+        <DiscoverPart
+          id="discover-might-like"
+          title="YOU MIGHT LIKE"
+          collapsible={section === 'all'}
+          sectionRef={mightLikeRef}
+          info={
+            <InfoTip title="You might like">
+              <p>New films and series based on what you rate highly, favourite and watch. For each “Like” title, its closest fits to your taste come first.</p>
+              {tasteLines.length > 0 && <p>In your library, {tasteLines.join('; ')}.</p>}
+            </InfoTip>
+          }
+        >
         {discovery.loading && <p role="status" className="text-sm text-muted-foreground">Finding films and shows for you…</p>}
         {!discovery.loading && discovery.loadingMore && discovery.recommendations.length === 0 && (
           <p role="status" className="text-sm text-muted-foreground">Finding more suggestions…</p>
@@ -896,12 +915,12 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
             <Button variant="outline" onClick={discovery.retry}>Retry</Button>
           </div>
         )}
-        {discovery.partlyFailed && <p role="status" className="text-sm text-muted-foreground">A few suggestions couldn’t load; Show more keeps looking.</p>}
+        {discovery.partlyFailed && <p role="status" className="text-sm text-muted-foreground">A few suggestions couldn’t load.</p>}
         <TileGrid items={discovery.recommendations} type={type} onDismiss={(item) => discovery.dismiss(item, 'you_might_like')} fallbackRef={mightLikeRef} />
         {!discovery.loading && !discovery.loadingMore && discovery.recommendations.length === 0 && !discovery.failed && (
           <p className="text-sm text-muted-foreground">
             {discovery.hasMore
-              ? 'Nothing new in the suggestions checked so far. Show more keeps looking.'
+              ? 'Nothing new so far.'
               : 'No more suggestions to show.'}
           </p>
         )}
@@ -931,8 +950,16 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
       )}
 
       <div ref={footerRef} tabIndex={-1} className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-        <span>
-          Suggestions from TMDB. “Not interested” hides a title across Discover; “Skip these” hides a page of suggestions for {SKIP_DAYS} days, but not from “Have you already watched?”; “Haven’t seen it” stops a title being asked about in “Have you already watched?”, and “None of these” marks every Likely seen tile that way (Undo takes it back). All are {discovery.synced ? 'saved across your devices' : 'remembered on this browser'}.
+        <span className="flex items-center gap-1">
+          Suggestions from TMDB
+          <InfoTip title="Your Discover answers">
+            <ul className="list-disc space-y-1 pl-4">
+              <li>“Not interested” hides a title everywhere in Discover.</li>
+              <li>“Skip these” hides a page of suggestions for {SKIP_DAYS} days.</li>
+              <li>“Haven’t seen it” stops a title being asked about; “None of these” does it for every Likely seen tile.</li>
+            </ul>
+            <p>{discovery.synced ? 'Saved across your devices.' : 'Remembered on this browser.'}</p>
+          </InfoTip>
         </span>
         {discovery.dismissedCount > 0 && <Button variant="ghost" onClick={confirmReset}>Reset Discover answers…</Button>}
         {resetFailed && <p role="alert" className="text-destructive">Couldn’t reset your answers. Try again.</p>}

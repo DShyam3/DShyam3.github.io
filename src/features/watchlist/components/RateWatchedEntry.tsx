@@ -157,7 +157,7 @@ function RateWatchedDialog({ queue, onSkip, onClose, entry }: {
         <DialogHeader>
           <DialogTitle>Rate what you’ve watched</DialogTitle>
           <DialogDescription>
-            Your ratings shape what Discover suggests: 8 and up suggest more like it, under 6 never do.
+            Ratings of 8 and up bring more like it; under 6, never.
           </DialogDescription>
         </DialogHeader>
         {/* One region, mounted throughout, says what is being rated and when it is over. */}

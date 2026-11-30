@@ -41,12 +41,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Label } from '@/components/ui/label';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { InfoTip } from '@/components/ui/info-tip';
 import { BudgetCategory, BudgetItem } from '@/features/finance/finance-types';
 import { formatGBP, getCategoryDefaultEmoji } from '@/features/finance/utils/calculations';
 import { cn } from '@/lib/utils';
 import { useSpendingLedger } from '../useSpendingLedger';
-import { Activity, ChevronDown, ChevronRight, Edit2, Info, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { Activity, ChevronDown, ChevronRight, Edit2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Bar, BarChart, Cell, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
 
 export default function BudgetSurface({ totalSpent }: { totalSpent: number }) {
@@ -192,7 +192,7 @@ export default function BudgetSurface({ totalSpent }: { totalSpent: number }) {
   const handleDeleteCategory = (catId: string) =>
     askDelete({
       name: budgetCategories.find(cat => cat.id === catId)?.name,
-      description: 'Deleting this budget category also deletes every line item inside it. This action cannot be undone.',
+      description: 'Deletes the category and every item in it. This can’t be undone.',
       onConfirm: () => performDeleteCategory(catId),
     });
 
@@ -364,7 +364,6 @@ return (
         <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
           <Activity className="h-4 w-4 text-primary shrink-0" /> Budget vs Spent Manager
         </h3>
-        <p className="text-xs text-muted-foreground font-mono mt-1">Customize your monthly budget target limits and record current spending progress</p>
       </div>
       <Button onClick={() => setIsAddCategoryOpen(true)} size="sm" className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-mono shrink-0 self-start sm:self-auto">
         <Plus className="h-3.5 w-3.5" /> Add Category
@@ -693,8 +692,7 @@ return (
     <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-6 font-mono">
       {exclusionsUnreliable && (
         <p role="alert" className="text-xs text-destructive">
-          Confirmed transfers could not load, so this history counts money moved
-          between your own accounts as spending.
+          Confirmed transfers could not load, so own-account moves count as spending.
         </p>
       )}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-border/10 pb-6">
@@ -760,16 +758,7 @@ return (
           <div className="flex items-center justify-between text-xs font-mono font-semibold text-foreground border-b border-border/20 pb-2">
             <span className="flex items-center gap-2">
               Key metrics
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Info className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground cursor-pointer" />
-                  </TooltipTrigger>
-                  <TooltipContent className="text-xs">
-                    <p>Historical total spent per year & average monthly spend.</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
+              <InfoTip title="Key metrics"><p>Total spent per year and average monthly spend.</p></InfoTip>
             </span>
             {activeFilterCategory && (
               <button
@@ -980,7 +969,7 @@ return (
                       );
                     })}
                   {category.items.filter(item => isItemActive(item, category)).length === 0 && (
-                    <p className="text-xs text-muted-foreground italic pl-3 py-1">No items under this category. Click '+' to add.</p>
+                    <p className="text-xs text-muted-foreground italic pl-3 py-1">No items yet.</p>
                   )}
                 </div>
               )}

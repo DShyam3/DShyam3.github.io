@@ -380,11 +380,9 @@ return (
         <h3 className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
           <TrendingUp className="h-4 w-4 text-primary shrink-0" /> Cash Flow
         </h3>
-        <p className="text-xs text-muted-foreground font-mono mt-1">Overview of income, spending, and net position</p>
         {exclusionsUnreliable && (
           <p role="alert" className="text-xs text-destructive font-mono mt-1">
-            Confirmed transfers could not load, so these totals count money moved
-            between your own accounts as income and spending.
+            Confirmed transfers could not load, so own-account moves count as income and spending.
           </p>
         )}
       </div>
@@ -648,7 +646,7 @@ return (
             <div className="border-t border-b border-border/40 py-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
-                  Key metrics <Info className="h-3 w-3 opacity-60" />
+                  Key metrics
                 </span>
                 <div className="text-right text-xs">
                   <span className="text-muted-foreground mr-6">Net income per year</span>
@@ -712,7 +710,7 @@ return (
             <div className="border-t border-b border-border/40 py-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
-                  Key metrics <Info className="h-3 w-3 opacity-60" />
+                  Key metrics
                 </span>
                 <div className="text-right text-xs">
                   <span className="text-muted-foreground mr-6">Spend per year</span>

@@ -266,7 +266,7 @@ export const WatchlistCard = React.memo(function WatchlistCard({
                   name: item.title,
                   title: 'Remove from schedule',
                   confirmLabel: 'Remove',
-                  description: `Remove "${item.title}" from your weekly schedule? The title stays on your watchlist.`,
+                  description: `Remove "${item.title}" from your schedule? It stays on your watchlist.`,
                   onConfirm: () => {
                     removeFromSchedule(item);
                     setDetailOpen(false);

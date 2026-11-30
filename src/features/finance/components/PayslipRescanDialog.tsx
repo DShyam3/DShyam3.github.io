@@ -185,7 +185,7 @@ export function PayslipRescanDialog({ open, onOpenChange }: {
             )}
           </div>
           <DialogDescription className="text-xs text-muted-foreground">
-            Reads your archived payslip PDFs in this tab and lists any newly found or corrected figures.
+            Reads archived payslip PDFs in this tab and lists new figures.
           </DialogDescription>
         </DialogHeader>
 

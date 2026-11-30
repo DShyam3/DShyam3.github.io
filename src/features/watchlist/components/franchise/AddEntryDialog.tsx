@@ -35,7 +35,7 @@ export function AddEntryDialog({
       onOpenChange={setOpen}
       triggerLabel="Add film or show"
       title="Add to this order"
-      description="Search TMDB for a film or series to add to the end of this viewing order."
+      description="Search TMDB to add to the end of this order."
       searchLabel="Film or series"
       placeholder="Search films and series"
       query={query}

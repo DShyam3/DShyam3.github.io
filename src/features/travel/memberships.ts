@@ -124,21 +124,21 @@ export function buildMemberships(sovereignCodes: Set<string>): MembershipBody[] 
       label: 'UN states',
       total: 195,
       members: unAll,
-      note: '193 member states plus the Holy See and Palestine as observers.',
+      note: '193 members plus two observers.',
     },
     {
       key: 'fifa',
       label: 'FIFA',
       total: 211,
       members: fifa,
-      note: 'England, Scotland, Wales and Northern Ireland count separately; the Vatican and several Pacific states have no association.',
+      note: 'The four UK nations count separately.',
     },
     {
       key: 'ioc',
       label: 'Olympic',
       total: 206,
       members: ioc,
-      note: 'One Great Britain committee, plus Chinese Taipei, Hong Kong, Kosovo and several territories.',
+      note: 'One Great Britain committee; some territories count.',
     },
   ];
 }

@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/info-tip';
 /**
  * Is SLC charging what it should? The model's rate set against the rate two of
  * SLC's own balances imply, and the balance rebuilt from borrowing set against
@@ -33,29 +34,29 @@ const lastDeductions = (w: NonNullable<StudentLoanRateCheck['withoutLatest']>) =
 /** What the income-linked interest the model expected has to do with the result, if anything. */
 const topUpNote = (c: StudentLoanReadingChecked) =>
   c.withoutTopUp
-    ? `That matches if the ${formatGBP(c.topUpAssumed)} of income-linked interest the model expected by then has not landed yet.`
+    ? `Matches if ${formatGBP(c.topUpAssumed)} of income-linked interest has not landed yet.`
     : c.verdict === 'matches' && c.topUpAssumed > 0
-      ? `Allows for ${formatGBP(c.topUpAssumed)} of income-linked interest the model expects to have landed by then.`
+      ? `Allows for ${formatGBP(c.topUpAssumed)} of income-linked interest.`
       : '';
 
 /** For a balance typed but not yet saved: the rate it implies, and any late money that would explain a gap. */
 export const impliedRateNote = (from: BalanceReading, c: StudentLoanReadingChecked) =>
   [
-    `That implies SLC charged ${pct(c.impliedRate)} a year since ${formatDayMonth(from.date)}; the model expects ${pct(c.expectedRate)}.`,
-    c.withoutLatest && `That matches if SLC hasn't yet received ${lastDeductions(c.withoutLatest)}.`,
+    `SLC charged ${pct(c.impliedRate)} a year since ${formatDayMonth(from.date)}; expected ${pct(c.expectedRate)}.`,
+    c.withoutLatest && `Matches if SLC hasn't received ${lastDeductions(c.withoutLatest)}.`,
     topUpNote(c),
   ].filter(Boolean).join(' ');
 
 function rateLine(c: StudentLoanReadingChecked) {
-  const rates = `SLC charged ${pct(c.impliedRate)} a year; the model expects ${pct(c.expectedRate)}.`;
+  const rates = `SLC charged ${pct(c.impliedRate)} a year; expected ${pct(c.expectedRate)}.`;
   const w = c.withoutLatest;
   const verdict = c.verdict === 'matches'
     ? `${rates} That matches.`
     : c.verdict === 'higher'
       ? w
-        ? `${rates} SLC's balance is ${formatGBP(c.gap)} higher than that rate explains, which matches if SLC hasn't yet received ${lastDeductions(w)}. HMRC passes them on with a delay.`
-        : `SLC charged more than expected (${pct(c.impliedRate)} against ${pct(c.expectedRate)}). Check for a missed payment or a top-up that landed.`
-      : `SLC charged less than expected (${pct(c.impliedRate)} against ${pct(c.expectedRate)}). A payment or refund missing here usually explains it.`;
+        ? `${rates} SLC's balance is ${formatGBP(c.gap)} higher than that explains; matches if SLC hasn't received ${lastDeductions(w)}.`
+        : `SLC charged more than expected (${pct(c.impliedRate)} against ${pct(c.expectedRate)}).`
+      : `SLC charged less than expected (${pct(c.impliedRate)} against ${pct(c.expectedRate)}).`;
   return [verdict, topUpNote(c)].filter(Boolean).join(' ');
 }
 
@@ -101,19 +102,27 @@ export function StudentLoanChecks({
   }, [observations, payments, adjustments, simulateFrom]);
 
   const rebuilt = (() => {
-    if (!anchorCheck) return hasBorrowing ? null : 'Add what you borrowed in Edit to rebuild the balance from scratch and check SLC\'s figure.';
+    if (!anchorCheck) return hasBorrowing ? null : 'Add what you borrowed in Edit to check SLC\'s figure.';
     // Without a verified balance the run is anchored on the balance saved on the loan, which is not SLC's.
     if (observations.length === 0) return null;
     const { gap } = anchorCheck;
     const difference = gap === 0 ? 'the same as SLC' : `${formatGBP(Math.abs(gap))} ${gap > 0 ? 'higher' : 'lower'} at SLC`;
-    return `Rebuilt from what you borrowed: ${formatGBP(anchorCheck.rebuiltBalance)} on ${formatDayMonth(anchorCheck.date, { withYear: true })}, against SLC's ${formatGBP(anchorCheck.slcBalance)} (${difference}). Repayments before your first payslip are estimated from salary.`;
+    return `Rebuilt from what you borrowed: ${formatGBP(anchorCheck.rebuiltBalance)} on ${formatDayMonth(anchorCheck.date, { withYear: true })}, against SLC's ${formatGBP(anchorCheck.slcBalance)} (${difference}).`;
   })();
 
   if (lines.length === 0 && !rebuilt) return null;
 
   return (
     <div className="space-y-2 border-t border-border/40 pt-5">
-      <h4 className="text-sm font-semibold">Checking SLC&apos;s figures</h4>
+      <div className="flex min-w-0 items-center gap-2">
+        <h4 className="text-sm font-semibold">Checking SLC&apos;s figures</h4>
+        <InfoTip title="Checking SLC's figures">
+          <p>HMRC passes payslip deductions to SLC with a delay, so a recent one can explain a higher balance.</p>
+          <p>A payment or refund not recorded here can explain a lower one.</p>
+          <p>A payment SLC hasn’t received, or a top-up that has landed, can explain a higher one.</p>
+          <p>Repayments before your first payslip are estimated from salary.</p>
+        </InfoTip>
+      </div>
       <ul className="space-y-2 text-xs text-muted-foreground">
         {lines.map(l => <li key={l.key}>{l.text}</li>)}
         {rebuilt && <li>{rebuilt}</li>}

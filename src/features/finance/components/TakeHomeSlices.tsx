@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { Layers } from 'lucide-react';
 import { formatGBP, formatWholeGBP } from '@/features/finance/utils/calculations';
 import { ukTakeHomeBySlice, type UkPaySlice, type UkTaxInput } from '@/lib/finance';
+import { InfoTip } from '@/components/ui/info-tip';
 import { PillSwitch } from './PillSwitch';
 
 export interface TakeHomeSlicesProps {
@@ -47,16 +48,16 @@ export function TakeHomeSlices({
 
   const contextualNote = (() => {
     if (benefitTaxCollectedByCode && codedBenefitsInKind > 0) {
-      return `${formatWholeGBP(codedBenefitsInKind)} of benefits in kind are already taxed through your reduced personal allowance.`;
+      return `${formatWholeGBP(codedBenefitsInKind)} benefits in kind taxed via your tax code.`;
     }
     if (mode === 'after' && summary.pensionContribution === 0 && summary.benefitsInKind === 0) {
       // A pension on qualifying earnings is entered but pays nothing below their lower limit.
       return (input.pensionShare ?? 0) > 0
-        ? 'No pension is paid at this income and no taxable benefits in kind are entered, so this matches salary only.'
-        : 'No pension contributions or taxable benefits in kind are entered, so this matches salary only.';
+        ? 'No pension paid at this income: same as salary only.'
+        : 'No pension or benefits in kind: same as salary only.';
     }
     if (mode === 'salary' && (input.pensionContribution > 0 || (input.pensionShare ?? 0) > 0 || input.benefitsInKind > 0)) {
-      return 'Showing gross pay before pension contributions and taxable benefits in kind.';
+      return 'Before pension and benefits in kind.';
     }
     if (mode === 'after') {
       const pensionPart = summary.pensionFromPay > 0 ? `${formatWholeGBP(summary.pensionFromPay)} pension from pay` : '';
@@ -130,18 +131,17 @@ export function TakeHomeSlices({
       className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 sm:p-6 hover:border-border/80 transition-colors space-y-5"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1 min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
           <h3
             id={headingId}
             className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2"
           >
             <Layers aria-hidden="true" className="w-4 h-4 text-primary shrink-0" /> Take-home by income slice
           </h3>
-          <p className="text-xs text-muted-foreground">
-            Cash pay after income tax, National Insurance, student loans and pension, and after any child benefit
-            charge, which is paid through Self Assessment rather than from your payslip. Child benefit itself and
-            childcare support are not pay, so they are left out.
-          </p>
+          <InfoTip title="Take-home by income slice">
+            <p>Cash pay after income tax, National Insurance, student loans, pension and any child benefit charge (paid through Self Assessment, not your payslip).</p>
+            <p>Child benefit and childcare support aren’t pay, so they’re left out.</p>
+          </InfoTip>
         </div>
         <PillSwitch
           label="Slice view"
@@ -168,7 +168,7 @@ export function TakeHomeSlices({
 
       {summary.rawTakeHome < 0 && (
         <p className="text-sm text-destructive">
-          These deductions exceed cash pay. The negative cash balance includes tax due on non-cash benefits.
+          Deductions, including tax on non-cash benefits, exceed cash pay.
         </p>
       )}
 

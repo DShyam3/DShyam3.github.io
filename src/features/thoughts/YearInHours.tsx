@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AnimatedNumber } from '@/components/ui/animated-number';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Slider } from '@/components/ui/slider';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { SPRING_PILL } from '@/theme/motion';
@@ -345,9 +346,7 @@ export function YearInHours() {
       <div className="space-y-2 text-xs font-mono text-muted-foreground">
         <p>
           <span className="font-semibold text-foreground">About the UK starting point: </span>
-          Defaults combine published UK or Great Britain statistics with rounded planning assumptions.
-          Sources cover different years and groups; these are starting estimates, not personal targets.
-          Adjust them to match your routine.
+          UK statistics and rounded assumptions, not personal targets. Adjust them to your routine.
         </p>
         <div className="rounded-lg border border-border/40 bg-card/50 p-3">
           <button
@@ -457,10 +456,6 @@ export function YearInHours() {
           <Card className={CARD}>
             <CardHeader className="pb-4">
               <CardTitle className="text-xs font-mono uppercase tracking-wider font-semibold">Needs</CardTitle>
-              <CardDescription className="text-xs font-mono text-muted-foreground">
-                What every day asks of you before you choose anything. Work and the commute are needs too;
-                they are set below.
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
               <SliderRow
@@ -522,11 +517,12 @@ export function YearInHours() {
 
           <Card className={CARD}>
             <CardHeader className="pb-4">
-              <CardTitle className="text-xs font-mono uppercase tracking-wider font-semibold">Working year</CardTitle>
-              <CardDescription className="text-xs font-mono text-muted-foreground">
-                A 365-day year of 52 whole weeks. Set the days you work, weekends included, your holidays and
-                your time at work.
-              </CardDescription>
+              <div className="flex min-w-0 items-center gap-2">
+                <CardTitle className="text-xs font-mono uppercase tracking-wider font-semibold">Working year</CardTitle>
+                <InfoTip title="Working year">
+                  <p>A 365-day year of 52 whole weeks. Set the days you work, your holidays and your time at work.</p>
+                </InfoTip>
+              </div>
             </CardHeader>
             <CardContent className="space-y-5">
               <SliderRow
@@ -630,8 +626,8 @@ export function YearInHours() {
               <CardTitle className="text-xs font-mono uppercase tracking-wider font-semibold">Free time</CardTitle>
               <CardDescription className="text-xs font-mono text-muted-foreground tabular-nums">
                 {result.freeTimeHours > 0
-                  ? `The needs leave ${wholeHours(result.freeTimeHours)} hours a year, about ${upToOnePlace(freeTimePerDay)} hours a day. Choose what goes in them; the rest stays free.`
-                  : 'The needs fill the whole year, so nothing is left to choose.'}
+                  ? `${wholeHours(result.freeTimeHours)} hours a year, about ${upToOnePlace(freeTimePerDay)} a day.`
+                  : 'The needs fill the whole year.'}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
@@ -923,8 +919,8 @@ export function YearInHours() {
             </div>
             <p className="mt-4 text-xs font-mono text-muted-foreground leading-relaxed">
               {result.overAllocatedHours > 0
-                ? 'The entered activities exceed the available time, so the average day and week exceed 24 and 168 hours.'
-                : 'The average day and week spread the whole year evenly, days off and holidays included, so they add up to 24 and 168 hours.'}
+                ? 'Activities exceed the available time, so the average day and week exceed 24 and 168 hours.'
+                : 'Averages spread the year evenly, days off included, and add up to 24 and 168 hours.'}
               {work.hoursPerYear > 0 && result.holidayDays > 0 && (
                 <>
                   {' '}

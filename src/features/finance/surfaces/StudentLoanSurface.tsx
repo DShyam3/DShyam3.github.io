@@ -19,6 +19,7 @@ import { useMemo, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
@@ -322,41 +323,46 @@ export default function StudentLoanSurface() {
     : undefined;
   const sacrifice = settings.pensionType === 'salary_sacrifice';
   const payBasisNote = slipBasis === 'after_pension' && !sacrifice
-    ? `Your payslips take student loan after your pension, which is salary sacrifice, but your pay settings say ${settings.pensionType === 'net_pay' ? 'net pay' : 'relief at source'}. Change the pension type in Tax & Income so projections match payroll.`
+    ? `Payslips take student loan after pension (salary sacrifice); pay settings say ${settings.pensionType === 'net_pay' ? 'net pay' : 'relief at source'}. Fix the pension type in Tax & Income.`
     : slipBasis === 'gross' && sacrifice
-      ? 'Your payslips take student loan on your full pay, so your pension is not salary sacrifice, but your pay settings say it is. Change the pension type in Tax & Income so projections match payroll.'
+      ? 'Payslips take student loan on full pay; pay settings say salary sacrifice. Fix the pension type in Tax & Income.'
       : null;
   const mineFirstDue = firstRepaymentDue(mineCourseEnd);
   const mineWriteOffYears = loan?.writeOffYears ?? STUDENT_LOAN_WRITE_OFF_YEARS[minePlan];
-  const rateExplanation = (() => {
+  // note sits under the figure; tip carries the SLC provisional-rate reasoning.
+  const { rateNote, rateTip } = (() => {
     const { rpi, rateCap } = mineRate.assumptions;
     const capped = rateCap > 0 && Math.abs(mineRate.rate - rateCap) < 0.005;
     if (minePlan === 'plan2' && mineRate.phase === 'repayment') {
-      // SLC charges RPI alone through the tax year and adds the income-linked
-      // part once HMRC confirms the year's income, so its website runs below
-      // this figure until then.
       const extra = capped
         ? `up to 3% for ${formatGBP(incomeNow)} of income this tax year, held at the ${rateCap}% cap`
         : `${(mineRate.rate - rpi).toFixed(2)}% for ${formatGBP(incomeNow)} of income this tax year`;
-      return `RPI ${rpi}% plus ${extra}. SLC charges ${mineRate.provisional.toFixed(2)}% as it goes and adds the rest once HMRC confirms the year's income`;
+      return {
+        rateNote: capped ? `RPI ${rpi}% + up to 3%, at the cap` : `RPI ${rpi}% + ${(mineRate.rate - rpi).toFixed(2)}% for your income`,
+        rateTip: `RPI ${rpi}% plus ${extra}. SLC charges ${mineRate.provisional.toFixed(2)}% as it goes and adds the rest once HMRC confirms the year's income.`,
+      };
     }
-    if (minePlan === 'plan2') return `RPI ${rpi}% + 3% until the April after your course${capped ? `, held at the ${rateCap}% cap` : ''}`;
-    if (minePlan === 'plan5') return `RPI ${rpi}%`;
-    if (minePlan === 'postgrad') return `RPI ${rpi}% + 3%${capped ? `, held at the ${rateCap}% cap` : ''}`;
-    return `The lower of RPI ${rpi}% and Bank Rate + 1%`;
+    const rateNote = minePlan === 'plan2' ? `RPI ${rpi}% + 3% until the April after your course${capped ? `, held at the ${rateCap}% cap` : ''}`
+      : minePlan === 'plan5' ? `RPI ${rpi}%`
+      : minePlan === 'postgrad' ? `RPI ${rpi}% + 3%${capped ? `, held at the ${rateCap}% cap` : ''}`
+      : `The lower of RPI ${rpi}% and Bank Rate + 1%`;
+    return { rateNote, rateTip: null };
   })();
   const courseEndNote = {
     saved: 'Course end as you saved it',
     borrowing: 'Course end taken from your last borrowing',
-    start: 'Assumes a three-year course from your start date. Set the real end date in Edit',
+    start: 'Assumed three-year course; set the end date in Edit',
     unknown: 'Course end not known. Set it in Edit',
   }[courseEndSource];
 
   // SLC's last figure walked to the end of this month, part by part; the parts add up to the balance shown.
   const walk = mineLoan && latestReading ? studentLoanWalk(result, latestReading, today) : undefined;
-  const heroDetail = (() => {
-    if (!latestReading) return 'As entered. Add the balance from your online account below to anchor it.';
-    if (!walk) return `Based on SLC's ${formatGBP(latestReading.balance)} on ${formatDayMonth(latestReading.date, { withYear: true })}.`;
+  const heroDetail = latestReading
+    ? `Based on SLC's ${formatGBP(latestReading.balance)} on ${formatDayMonth(latestReading.date, { withYear: true })}.`
+    : 'As entered; add your online balance.';
+  // How today's balance is built up from SLC's last figure.
+  const walkDetail = (() => {
+    if (!walk) return null;
     const modelled = walk.modelledMonths.length === 1
       ? `${monthName(walk.modelledMonths[0])}'s pay`
       : `${walk.modelledMonths.length} months' pay not on a payslip yet`;
@@ -378,7 +384,12 @@ export default function StudentLoanSurface() {
       loading={!hasLoaded}
       label="Student loan balance"
       value={formatGBP(balanceNow)}
-      detail={heroDetail}
+      detail={
+        <span className="inline-flex items-center gap-1">
+          {heroDetail}
+          {walkDetail && <InfoTip title="Student loan balance"><p>{walkDetail}</p></InfoTip>}
+        </span>
+      }
       aside={
         <>
           <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">On current pay</p>
@@ -459,14 +470,15 @@ export default function StudentLoanSurface() {
       <div className="flex flex-col gap-6">
         {hasLoaded && !rowNow && (
           <p className="rounded-2xl bg-muted/50 px-4 py-3 text-sm">
-            No published student loan rates cover today, so interest uses the assumptions below.
-            {' '}Add this year&apos;s from gov.uk under Assumptions › Published rates.
+            No published rates cover today; assumptions apply. Add them under Assumptions.
           </p>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div role="group" aria-label="View" className="flex rounded-full border border-border/60 bg-card/60 p-1">
-            {segment('mine', 'Your loan')}
-            {segment('sim', 'Simulator')}
+          <div className="flex items-center gap-2">
+            <div role="group" aria-label="View" className="flex rounded-full border border-border/60 bg-card/60 p-1">
+              {segment('mine', 'Your loan')}
+              {segment('sim', 'Simulator')}
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <Switch id="sl-real" checked={realTerms} onCheckedChange={setRealTerms} />
@@ -477,9 +489,6 @@ export default function StudentLoanSurface() {
         {mode === 'mine' && !loan ? (
           <section className="surface-card space-y-3 rounded-3xl border p-6">
             <p className="text-sm">No student loan recorded yet.</p>
-            <p className="text-sm text-muted-foreground">
-              Add what you borrowed and your latest statement balance, and this shows what you will actually repay on your salary.
-            </p>
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => { setEditing(null); setFormOpen(true); }}>Add student loan</Button>
               <Button variant="outline" onClick={() => setChosenMode('sim')}>Open the simulator</Button>
@@ -595,7 +604,7 @@ export default function StudentLoanSurface() {
               {numberField('sl-growth', 'Pay rises', salaryGrowth, setSalaryGrowth, '% a year')}
             </div>
             <p className="text-xs text-muted-foreground">
-              Course ends {monthYear(simCourseEnd)}. Repayments start {monthYear(simFirstDue)} and anything left is written off {STUDENT_LOAN_WRITE_OFF_YEARS[simPlan]} years later.
+              Course ends {monthYear(simCourseEnd)} · repayments from {monthYear(simFirstDue)} · written off {STUDENT_LOAN_WRITE_OFF_YEARS[simPlan]} years later
             </p>
           </section>
         )}
@@ -624,14 +633,17 @@ export default function StudentLoanSurface() {
                 <dd className="text-xs text-muted-foreground">{borrowedNote}</dd>
               </div>
               <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">Interest now</dt>
+                <dt className="flex items-center gap-1 text-xs text-muted-foreground">
+                  Interest now
+                  {rateTip && <InfoTip title="Interest now"><p>{rateTip}</p></InfoTip>}
+                </dt>
                 <dd className="mt-1 text-xl font-semibold tabular-nums">
                   {mineRate.provisional !== mineRate.rate
                     ? <>{mineRate.provisional.toFixed(2)}% <span className="text-muted-foreground">→</span> {mineRate.rate.toFixed(2)}%</>
                     : `${mineRate.rate.toFixed(2)}%`}
                 </dd>
                 <dd className="text-xs text-muted-foreground">
-                  {rateExplanation}{rowNow ? '' : '. No published rate stored, so this uses the assumptions below'}
+                  {rateNote}{rowNow ? '' : ' (assumed)'}
                 </dd>
               </div>
               <div className="min-w-0">
@@ -640,16 +652,21 @@ export default function StudentLoanSurface() {
                 <dd className="text-xs text-muted-foreground">{courseEndNote}: {monthYear(mineCourseEnd)}</dd>
               </div>
               <div className="min-w-0">
-                <dt className="text-xs text-muted-foreground">Written off</dt>
+                <dt className="flex items-center gap-1 text-xs text-muted-foreground">
+                  Written off
+                  <InfoTip title="Written off"><p>Counted from the April repayments started, not from when you first borrowed.</p></InfoTip>
+                </dt>
                 <dd className="mt-1 text-xl font-semibold">April {Number(mineFirstDue.slice(0, 4)) + mineWriteOffYears}</dd>
-                <dd className="text-xs text-muted-foreground">{mineWriteOffYears} years from the April repayments started, not from when you first borrowed</dd>
+                <dd className="text-xs text-muted-foreground">{mineWriteOffYears} years after repayments start</dd>
               </div>
             </dl>
 
             {incomes.length > 0 && (
               <div className="space-y-2">
-                <h4 className="text-sm font-semibold">Income by tax year</h4>
-                <p className="text-xs text-muted-foreground">From your payslips. SLC sets each year&apos;s Plan 2 rate from it.</p>
+                <div className="flex min-w-0 items-center gap-2">
+                  <h4 className="text-sm font-semibold">Income by tax year</h4>
+                  <InfoTip title="Income by tax year"><p>From your payslips. SLC sets each year&apos;s Plan 2 rate from it.</p></InfoTip>
+                </div>
                 <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
                   {incomes.slice(-4).map(i => (
                     <li key={i.taxYear}>
@@ -682,7 +699,7 @@ export default function StudentLoanSurface() {
                 debt={mineLoan}
                 expectedOn={expectedOn}
                 explain={explain}
-                hint="Your online account shows the balance and the date it is as of."
+                hint="From your online account."
               />
               <LoanMovements loan={mineLoan} />
             </div>
@@ -713,32 +730,33 @@ export default function StudentLoanSurface() {
               {mode === 'mine' && numberField('sl-growth-mine', 'Pay rises', salaryGrowth, setSalaryGrowth, '% a year')}
               {numberField('sl-lag', 'Income-linked interest lands', confirmLag, setConfirmLag, 'months after April')}
             </div>
-            <ul className="space-y-2 text-xs text-muted-foreground">
-              <li>
-                Repayment threshold {formatGBP(planRules(plan).threshold)} at {planRules(plan).repaymentRate}%, from your tax settings.
-              </li>
-              <li>
-                {plan === 'plan2' && `Plan 2 charges RPI + 3% while studying, then RPI at the threshold rising to RPI + 3% at ${formatGBP(n(a.upperInterestThreshold))}.`}
-                {plan === 'plan5' && 'Plan 5 charges RPI only, at every stage.'}
-                {(plan === 'plan1' || plan === 'plan4') && 'Plans 1 and 4 charge the lower of RPI and Bank Rate + 1%.'}
-                {plan === 'postgrad' && 'Postgraduate loans charge RPI + 3% throughout.'}
-                {' '}Every rate is held at the cap when it would go above it.
-              </li>
-              <li>
-                {rowNow
-                  ? `Until ${monthYear(`${Number(rowNow.effectiveFrom.slice(0, 4)) + 1}-${rowNow.effectiveFrom.slice(5)}`)} the published rates apply: RPI ${rowNow.rpi}%${rowNow.rateCap !== null ? `, capped at ${rowNow.rateCap}%` : ''}${rowNow.plan2UpperThreshold ? `, full rate from ${formatGBP(rowNow.plan2UpperThreshold)}` : ''}. The figures above are for the years after.`
-                  : 'No published rates are stored, so the figures above apply throughout.'}
-                {' '}Bank Rate, inflation, threshold rises and pay rises are planning guesses: change them.
-              </li>
-              {plan === 'plan2' && (
-                <li>
-                  SLC charges Plan 2 at the RPI rate through each tax year and adds the income-linked part once HMRC confirms that year&apos;s income,
-                  so the balance steps up once a year. Here that lands {slcTiming.confirmationLagMonths} months after the April the tax year ends; the
-                  waiting amount earns no interest until it lands, which slightly understates lifetime interest.
-                </li>
-              )}
-              <li>Interest is added monthly on the balance; the Student Loans Company works it out daily, so real statements differ by a little.</li>
-            </ul>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>Repayment threshold {formatGBP(planRules(plan).threshold)} at {planRules(plan).repaymentRate}%, from your tax settings.</span>
+              <InfoTip title="How interest is worked out">
+                <ul className="list-disc space-y-1 pl-4">
+                  <li>
+                    {plan === 'plan2' && `Plan 2 charges RPI + 3% while studying, then RPI at the threshold rising to RPI + 3% at ${formatGBP(n(a.upperInterestThreshold))}.`}
+                    {plan === 'plan5' && 'Plan 5 charges RPI only, at every stage.'}
+                    {(plan === 'plan1' || plan === 'plan4') && 'Plans 1 and 4 charge the lower of RPI and Bank Rate + 1%.'}
+                    {plan === 'postgrad' && 'Postgraduate loans charge RPI + 3% throughout.'}
+                    {' '}Every rate is held at the cap when it would go above it.
+                  </li>
+                  <li>
+                    {rowNow
+                      ? `Until ${monthYear(`${Number(rowNow.effectiveFrom.slice(0, 4)) + 1}-${rowNow.effectiveFrom.slice(5)}`)} the published rates apply: RPI ${rowNow.rpi}%${rowNow.rateCap !== null ? `, capped at ${rowNow.rateCap}%` : ''}${rowNow.plan2UpperThreshold ? `, full rate from ${formatGBP(rowNow.plan2UpperThreshold)}` : ''}.`
+                      : 'No published rates are stored, so the figures above apply throughout.'}
+                    {' '}Bank Rate, inflation, threshold rises and pay rises are planning guesses.
+                  </li>
+                  {plan === 'plan2' && (
+                    <li>
+                      SLC adds Plan 2&apos;s income-linked interest once HMRC confirms the year&apos;s income, so the balance steps up yearly.
+                      Here it lands {slcTiming.confirmationLagMonths} months after the April the tax year ends; until then it earns no interest, so lifetime interest is slightly understated.
+                    </li>
+                  )}
+                  <li>Interest is added monthly; SLC works it out daily, so statements differ slightly.</li>
+                </ul>
+              </InfoTip>
+            </div>
             <div className="border-t border-border/40 pt-5">
               <PublishedRates />
             </div>

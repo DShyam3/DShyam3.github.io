@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -346,7 +347,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
         && `${taxInput.region === 'scotland' ? 'Scottish' : 'England, Wales and NI'} income tax bands (${baselineCity.name} uses its own nation's)`,
     ].filter((item): item is string => typeof item === 'string');
     const notCopiedNote = notCopied.length > 0
-      ? ` Not copied, so take-home here can differ from Tax & Income: ${notCopied.join('; ')}.`
+      ? ` Not copied: ${notCopied.join('; ')}.`
       : '';
 
     const activeCategories = budgetCategories.map(cat => ({
@@ -370,11 +371,11 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
       setCosts(previous => ({ ...previous, [baseline]: nextCityCosts }));
       setProvenance(previous => ({ ...previous, [baseline]: nextCityProvenance }));
       setCopiedNote(
-        `Copied your Tax & Income settings and ${imported.copiedCategories.length} budget ${imported.copiedCategories.length === 1 ? 'category' : 'categories'} into ${baselineCity.name}. Unmatched categories in ${baselineCity.name} were set to 0. Edits here never change your saved records.${notCopiedNote}`,
+        `Copied your Tax & Income settings and ${imported.copiedCategories.length} budget ${imported.copiedCategories.length === 1 ? 'category' : 'categories'} into ${baselineCity.name}. Unmatched categories were set to 0.${notCopiedNote}`,
       );
     } else {
       setCopiedNote(
-        `Copied your Tax & Income settings into this scenario. Your saved Budget has no positive non-savings amounts to copy into ${baselineCity.name}.${notCopiedNote}`,
+        `Copied your Tax & Income settings. No Budget amounts to copy into ${baselineCity.name}.${notCopiedNote}`,
       );
     }
     setHasCopiedPersonalData(true);
@@ -386,13 +387,14 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
   return (
     <div className="flex flex-col gap-8">
       <header className="space-y-2">
-        <h2 className="font-sans text-2xl font-bold">Money Hub</h2>
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className="font-sans text-2xl font-bold">Money Hub</h2>
+          <InfoTip title="Money Hub">
+            <p>Compares take-home pay and living costs between {MONEY_HUB_CITIES.length} cities in {countryCount} countries.</p>
+            <p>Pay is calculated for {calculatedCountries.join(', ')}; elsewhere you enter the net pay. Costs and exchange rates are your own inputs, not market estimates.</p>
+          </InfoTip>
+        </div>
         <p className="font-sans text-xl">How far does your salary go?</p>
-        <p className="text-sm text-muted-foreground">
-          Compare take-home pay and living costs between {MONEY_HUB_CITIES.length} cities in {countryCount} countries.
-          Pay is calculated for {calculatedCountries.join(', ')}; elsewhere you enter the net pay from an offer or an official calculator.
-          Costs and exchange rates are your own inputs, not market estimates.
-        </p>
       </header>
 
       <section className="space-y-4" aria-label="Comparison settings">
@@ -405,12 +407,12 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
         </div>
         {figuresHidden && (
           <p className="text-xs text-muted-foreground">
-            Show figures in the toolbar to copy your saved Tax &amp; Income settings and Budget into this scenario.
+            Show figures to copy your saved Tax &amp; Income and Budget.
           </p>
         )}
         {!figuresHidden && !isUk(baselineJurisdiction) && (
           <p className="text-xs text-muted-foreground">
-            Your saved records are UK pay and a GBP budget, so they copy only into a UK baseline city.
+            Copying works only into a UK baseline city.
           </p>
         )}
         {copiedNote && !figuresHidden && (
@@ -432,7 +434,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
         )}
         {mode === 'local-number' && (
           <p className="text-xs text-muted-foreground">
-            The same number in different currencies is a different amount of money; use it to compare local pay scales, not purchasing power.
+            Compares local pay scales, not purchasing power.
           </p>
         )}
 
@@ -482,11 +484,17 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
               ))}
             </div>
           )}
-          <p className="text-xs text-muted-foreground">
-            {needsFx
-              ? `This comparison uses ${involved.join(', ')}. Rates are your own dated quotes, not live. They convert ${mode === 'converted' ? 'the salary into each city\'s currency, which sets the gross that is taxed there, and ' : ''}the surpluses and the target for the gross needed. Living costs come from each city's own budget, not from the rate; choosing the comparison currency changes only how results are shown.`
-              : `Everything here is in ${involved[0]}, so no exchange rate is needed.`}
-          </p>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>{needsFx ? 'Rates are your own dated quotes, not live.' : `Everything here is in ${involved[0]}; no rate needed.`}</span>
+            {needsFx && (
+              <InfoTip title="Exchange rates">
+                <p>
+                  This comparison uses {involved.join(', ')}. Rates convert {mode === 'converted' ? "the salary into each city's currency, which sets the gross that is taxed there, and " : ''}the surpluses and the target for the gross needed.
+                </p>
+                <p>Living costs come from each city&apos;s own budget, not the rate; the comparison currency changes only how results are shown.</p>
+              </InfoTip>
+            )}
+          </div>
           {needsFx && !fxReady && fxTouched && (
             <p role="alert" className="text-sm text-destructive">
               {fx === null ? 'Enter a valid date (YYYY-MM-DD) for these rates.' : `Enter a positive rate for ${missingRates.join(', ')}.`}
@@ -500,7 +508,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
               UK payroll options (pension, student loan, tax code allowance)
             </summary>
             <p className="pt-3 text-xs text-muted-foreground">
-              Employee pension starts at 0%. The Tax Calculator&apos;s Standard assumes the {UK_AUTO_ENROLMENT.minimumEmployeeShare * 100}% auto-enrolment minimum, so set it here to compare like with like.
+              Employee pension starts at 0%; the Tax Calculator&apos;s Standard profile assumes {UK_AUTO_ENROLMENT.minimumEmployeeShare * 100}%.
             </p>
             <div className="grid gap-4 pt-4 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-2">
@@ -626,7 +634,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                       autoComplete="off"
                     />
                     <p className="text-xs text-muted-foreground">
-                      Net pay for this gross after all income tax, social insurance and payroll deductions, averaged monthly. Period: {city.jurisdiction.taxPeriod}. Changing the gross clears it.{' '}
+                      Monthly net after all deductions ({city.jurisdiction.taxPeriod}). Changing the gross clears it.{' '}
                       Official starting point:{' '}
                       {city.jurisdiction.references.map((reference, index) => (
                         <span key={reference.url}>
@@ -638,7 +646,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                   </div>
                 )}
                 {city.gross !== null && !city.validGross && <p role="alert" className="text-sm text-destructive">Enter a valid annual gross amount of zero or more.</p>}
-                {city.result.invalid && <p role="alert" className="text-sm text-destructive">Enter valid amounts of zero or more, with percentages in range. Negative amounts and non-numeric values cannot be compared.</p>}
+                {city.result.invalid && <p role="alert" className="text-sm text-destructive">Enter valid amounts of zero or more, with percentages in range.</p>}
                 <dl className="space-y-3 text-sm">
                   <div><dt className="text-muted-foreground">Monthly take-home {city.calculated ? '(calculated)' : '(your figure)'}</dt><dd className="text-xl font-bold tabular-nums">{money(city.result.monthlyTakeHome, city.currency)}</dd></div>
                   {city.result.monthlyDeductions && (
@@ -710,7 +718,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                       : manualInput ? 'Enter a valid gross and its monthly net pay.' : 'Enter a valid gross salary.'}
                   </p>
                 )}
-                {city.result.missingCosts.length > 0 && <p className="text-xs text-muted-foreground">Complete every cost below to calculate the basket and surplus. Enter 0 where none applies.</p>}
+                {city.result.missingCosts.length > 0 && <p className="text-xs text-muted-foreground">Complete every cost below; enter 0 where none applies.</p>}
                 {housingSensitivity && (
                   <details className="border-t border-border pt-4">
                     <summary className="cursor-pointer text-sm font-medium">Housing sensitivity (-20% to +20%)</summary>
@@ -772,9 +780,6 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                 <details className="border-t border-border pt-4">
                   <summary className="cursor-pointer text-sm font-medium">Upfront relocation costs &amp; deposits ({city.currency})</summary>
                   <div className="space-y-3 pt-4">
-                    <p className="text-xs text-muted-foreground">
-                      Refundable deposits tie up cash upfront; consumed expenses are one-off moving costs. Enter 0 where none applies.
-                    </p>
                     {MONEY_HUB_RELOCATION_ITEMS.map(item => (
                       <div key={item.id} className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -833,28 +838,32 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
       </div>
 
       <section className="space-y-3 border-t border-border pt-6 text-sm" aria-label="Payroll coverage">
-        <h3 className="font-sans text-lg font-semibold">How take-home is worked out</h3>
-        {shownJurisdictions.map(jurisdiction => {
-          const scope = jurisdiction.id in MONEY_HUB_PAYROLL_SCOPES
-            ? MONEY_HUB_PAYROLL_SCOPES[jurisdiction.id as keyof typeof MONEY_HUB_PAYROLL_SCOPES]
-            : null;
-          return (
-            <p key={jurisdiction.id}>
-              <span className="font-medium">{jurisdiction.name === jurisdiction.countryName ? jurisdiction.name : `${jurisdiction.name}, ${jurisdiction.countryName}`}</span>
-              {' '}· {jurisdiction.taxPeriod}:{' '}
-              {scope
-                ? `${scope.rules}, calculated locally. Covers ${scope.covers.charAt(0).toLowerCase()}${scope.covers.slice(1)} Not modelled: ${scope.excludes.charAt(0).toLowerCase()}${scope.excludes.slice(1)}`
-                : 'not calculated here yet. Net pay is your own figure and is not verified.'}
-              {' '}Official reference:{' '}
-              {jurisdiction.references.map((reference, index) => (
-                <span key={reference.url}>
-                  {index > 0 && ', '}
-                  <a className="underline underline-offset-4" href={reference.url} target="_blank" rel="noreferrer">{reference.label}</a>
-                </span>
-              ))}.
-            </p>
-          );
-        })}
+        <div className="flex min-w-0 items-center gap-2">
+          <h3 className="font-sans text-lg font-semibold">How take-home is worked out</h3>
+          <InfoTip title="How take-home is worked out">
+            {shownJurisdictions.map(jurisdiction => {
+              const scope = jurisdiction.id in MONEY_HUB_PAYROLL_SCOPES
+                ? MONEY_HUB_PAYROLL_SCOPES[jurisdiction.id as keyof typeof MONEY_HUB_PAYROLL_SCOPES]
+                : null;
+              return (
+                <p key={jurisdiction.id}>
+                  <span className="font-medium">{jurisdiction.name === jurisdiction.countryName ? jurisdiction.name : `${jurisdiction.name}, ${jurisdiction.countryName}`}</span>
+                  {' '}· {jurisdiction.taxPeriod}:{' '}
+                  {scope
+                    ? `${scope.rules}, calculated locally. Covers ${scope.covers.charAt(0).toLowerCase()}${scope.covers.slice(1)} Not modelled: ${scope.excludes.charAt(0).toLowerCase()}${scope.excludes.slice(1)}`
+                    : 'not calculated here yet. Net pay is your own figure and is not verified.'}
+                  {' '}Official reference:{' '}
+                  {jurisdiction.references.map((reference, index) => (
+                    <span key={reference.url}>
+                      {index > 0 && ', '}
+                      <a className="underline underline-offset-4" href={reference.url} target="_blank" rel="noreferrer">{reference.label}</a>
+                    </span>
+                  ))}.
+                </p>
+              );
+            })}
+          </InfoTip>
+        </div>
         <details className="rounded-lg border border-border p-4">
           <summary className="cursor-pointer font-medium">Coverage: {MONEY_HUB_CITIES.length} cities in {countryCount} countries</summary>
           <ul className="space-y-2 pt-4">
@@ -872,18 +881,18 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
       </section>
 
       <section className="space-y-4 border-t border-border pt-6" aria-label="Benefits, services and protections">
-        <div className="space-y-1">
+        <div className="flex min-w-0 items-center gap-2">
           <h3 className="font-sans text-lg font-semibold">Benefits, services and protections</h3>
-          <p className="text-sm text-muted-foreground">
-            Non-cash entitlements and unassessed benefits never add cash to take-home or surplus.
-          </p>
+          <InfoTip title="Benefits, services and protections">
+            <p>Non-cash entitlements and unassessed benefits never add cash to take-home or surplus.</p>
+          </InfoTip>
         </div>
         {shownJurisdictions.map(jurisdiction => {
           const provisions = moneyHubProvisionsFor(jurisdiction.id);
           if (provisions.length === 0) {
             return (
               <p key={jurisdiction.id} className="text-sm text-muted-foreground">
-                {jurisdiction.name}: not assessed yet. Nothing here describes its healthcare, pensions, benefits or employment rights.
+                {jurisdiction.name}: not assessed yet.
               </p>
             );
           }
@@ -925,12 +934,17 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
         })}
       </section>
 
-      <section className="space-y-2 border-t border-border pt-6 text-sm text-muted-foreground" aria-label="Assumptions and sources">
+      <section className="flex items-center gap-2 border-t border-border pt-6" aria-label="Assumptions and sources">
         <h3 className="font-medium text-foreground">Assumptions and sources</h3>
-        <p>One adult, employed for the full tax period in the city&apos;s jurisdiction, with no other income and no cash benefits. Calculated figures are annual estimates divided by 12, not a payslip; German income tax is the annual assessment, not monthly withholding.</p>
-        <p>The gross needed to match the baseline is solved only where pay is calculated: the annual gross, between 0 and {MONEY_HUB_MAX_EQUIVALENT_SALARY.toLocaleString('en-GB')} in the destination&apos;s currency, that covers that city&apos;s basket and keeps the baseline&apos;s monthly surplus or deficit, converted at your rates and verified within {MONEY_HUB_EQUIVALENT_SALARY_TOLERANCE} a month.</p>
-        <p>Use comparable homes and the same lifestyle in each city. Blank costs are unknown; enter 0 where none applies. Break-even housing and ±10% / ±20% housing sensitivity hold non-housing costs constant. Upfront relocation separates refundable deposits tied up from one-off consumed moving expenses; recovery months divide only consumed expenses by positive monthly surplus or positive surplus gain over the baseline. Copying your Tax &amp; Income settings and Budget fills a UK baseline locally, tags each cost as copied, 0 from your Budget, or manual, and never changes your saved records.</p>
-        <p>Inputs stay on this screen and clear when you leave it, hide figures after copying, or switch profiles.</p>
+        <InfoTip title="Assumptions and sources">
+          <ul className="list-disc space-y-1 pl-4">
+            <li>One adult, employed for the full tax period, with no other income and no cash benefits. Figures are annual estimates divided by 12, not a payslip; German income tax is the annual assessment.</li>
+            <li>The gross needed to match the baseline is solved only where pay is calculated: between 0 and {MONEY_HUB_MAX_EQUIVALENT_SALARY.toLocaleString('en-GB')} in the destination&apos;s currency, converted at your rates and verified within {MONEY_HUB_EQUIVALENT_SALARY_TOLERANCE} a month.</li>
+            <li>Use comparable homes and the same lifestyle in each city. Blank costs are unknown; enter 0 where none applies. Break-even housing and the ±10% / ±20% sensitivity hold non-housing costs constant.</li>
+            <li>Refundable deposits tie up cash; consumed expenses are one-off moving costs. Recovery months divide only consumed expenses by positive monthly surplus or surplus gain.</li>
+            <li>Copying your Tax &amp; Income settings and Budget fills a UK baseline locally and never changes your saved records. Inputs clear when you leave, hide figures after copying, or switch profiles.</li>
+          </ul>
+        </InfoTip>
       </section>
     </div>
   );

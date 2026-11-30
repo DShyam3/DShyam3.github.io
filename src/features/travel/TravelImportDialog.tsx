@@ -83,7 +83,7 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, onImpo
       <DialogContent className="sm:max-w-3xl" onEscapeKeyDown={event => { if (saving) event.preventDefault(); }} onPointerDownOutside={event => { if (saving) event.preventDefault(); }}>
         <DialogHeader>
           <DialogTitle>Import an itinerary</DialogTitle>
-          <DialogDescription>Review Flighty CSV, a structured itinerary CSV, or an iCalendar file before saving. Everything starts private. Flights do not create city visits.</DialogDescription>
+          <DialogDescription>Review the import before saving. Everything starts private.</DialogDescription>
         </DialogHeader>
         <fieldset disabled={busy} className="space-y-4 min-w-0">
           <div className="space-y-2">

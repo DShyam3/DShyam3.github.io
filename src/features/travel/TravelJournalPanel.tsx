@@ -53,10 +53,10 @@ export function TravelJournalPanel({ city, journal, isAdmin, legacyVisited }: Pr
   const { urls: photoUrls, loading: photosLoading } = useTravelPhotos(visiblePhotoPaths);
 
   function removeMemory(memory: TravelMemory) {
-    askDelete({ name: memory.title, description: 'Remove this memory from the journal? Its image file stays in private storage but is no longer included in backups.', onConfirm: async () => { try { await journal.remove('memories', memory); } catch { setError('Could not remove this memory. Please try again.'); } } });
+    askDelete({ name: memory.title, description: 'Remove this memory? Its image stays in private storage but leaves backups.', onConfirm: async () => { try { await journal.remove('memories', memory); } catch { setError('Could not remove this memory. Please try again.'); } } });
   }
   function removeVisit(visit: TravelVisit) {
-    askDelete({ name: `${city.city_name} visit`, description: 'Remove this visit? Detach its linked memories first; they are never deleted automatically.', onConfirm: async () => { try { await journal.remove('visits', visit); } catch { setError('Could not remove this visit. Check for linked memories, then try again.'); } } });
+    askDelete({ name: `${city.city_name} visit`, description: 'Remove this visit? Detach linked memories first.', onConfirm: async () => { try { await journal.remove('visits', visit); } catch { setError('Could not remove this visit. Check for linked memories, then try again.'); } } });
   }
 
   const memoryItem = (memory: TravelMemory) => {

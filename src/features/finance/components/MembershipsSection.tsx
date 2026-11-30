@@ -84,7 +84,6 @@ export default function MembershipsSection() {
             <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
               <Award className="h-4 w-4 text-primary shrink-0" /> Memberships & Reward Programs
             </h3>
-            <p className="text-xs text-muted-foreground font-mono mt-1">Keep track of reward accounts, points programs, and loyalty systems</p>
           </div>
           <Button onClick={() => setIsAddMembershipOpen(true)} className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs h-8 px-3 shrink-0 self-start sm:self-auto font-mono">
             <Plus className="h-3.5 w-3.5" /> Add Membership

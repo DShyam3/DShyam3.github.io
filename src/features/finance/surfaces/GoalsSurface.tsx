@@ -131,7 +131,7 @@ export default function GoalsSurface() {
   const handleDeleteGoal = (id: string) =>
     askDelete({
       name: goals.find(g => g.id === id)?.name,
-      description: 'Deleting this savings goal also removes its contribution history. This action cannot be undone.',
+      description: 'Deletes the goal and its contribution history. This can’t be undone.',
       onConfirm: () => performDeleteGoal(id),
     });
 
@@ -284,7 +284,7 @@ export default function GoalsSurface() {
   const handleDeleteContribution = (goalId: string, contribId: string) =>
     askDelete({
       title: 'Delete contribution',
-      description: 'Deleting this contribution reverts the linked account balance. This action cannot be undone.',
+      description: 'Reverts the linked account balance. This can’t be undone.',
       onConfirm: () => performDeleteContribution(goalId, contribId),
     });
 
@@ -297,7 +297,6 @@ export default function GoalsSurface() {
       <h3 className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
         <PiggyBank className="h-4 w-4 text-primary shrink-0" /> Savings Goals & Contributions
       </h3>
-      <p className="text-xs text-muted-foreground font-mono mt-1">Manage financial milestones and track contribution deposits manually</p>
     </div>
     <Button onClick={() => setIsAddGoalOpen(true)} className="rounded-lg h-8 px-3 bg-primary text-primary-foreground text-xs font-mono shrink-0 self-start sm:self-auto">
       <Plus className="h-3.5 w-3.5" /> Add Goal
@@ -693,7 +692,7 @@ export default function GoalsSurface() {
           onChange={(e) => setNewGoal({ ...newGoal, monthlyContribution: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 })}
           className="rounded-lg h-9 border-border/40 bg-background/50 font-mono text-xs"
         />
-        <p className="text-xs text-muted-foreground">What you intend to put in each month. Used to work out how far a hypothetical spend pushes this goal back.</p>
+        <p className="text-xs text-muted-foreground">Planned monthly amount, used by Scenarios.</p>
       </div>
       <label className="flex items-start gap-2 pt-1">
         <Checkbox
@@ -785,7 +784,7 @@ export default function GoalsSurface() {
             onChange={(e) => setEditingGoal({ ...editingGoal, monthlyContribution: e.target.value === '' ? 0 : parseFloat(e.target.value) || 0 })}
             className="rounded-lg h-9 border-border/40 bg-background/50 font-mono text-xs"
           />
-          <p className="text-xs text-muted-foreground">What you intend to put in each month. Used to work out how far a hypothetical spend pushes this goal back.</p>
+          <p className="text-xs text-muted-foreground">Planned monthly amount, used by Scenarios.</p>
         </div>
         <label className="flex items-start gap-2 pt-1">
           <Checkbox

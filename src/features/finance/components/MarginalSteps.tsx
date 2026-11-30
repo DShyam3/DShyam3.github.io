@@ -59,24 +59,24 @@ const same = (a: number, b: number) => Math.abs(a - b) < EPSILON;
 
 const capitalised = (s: string) => `${s[0].toUpperCase()}${s.slice(1)}`;
 
-const TAPER = `above ${formatWholeGBP(UK_ALLOWANCE_TAPER_START)} of adjusted net income every £${Math.round(1 / UK_ALLOWANCE_TAPER_RATE)} removes £1 of personal allowance`;
+const TAPER = `allowance falls £1 per £${Math.round(1 / UK_ALLOWANCE_TAPER_RATE)} of adjusted net income above ${formatWholeGBP(UK_ALLOWANCE_TAPER_START)}`;
 
 const incomeTaxSentence = (prev: UkMarginalBand, band: UkMarginalBand, ctx: MarginalStepsContext): string => {
   const name = band.incomeTaxBand;
   const rate = formatShare(band.incomeTax);
   if (!name) return 'Income tax stops.';
   if (!prev.incomeTaxBand) {
-    const marriage = ctx.marriageAllowance ? ' Marriage allowance’s tax reduction is used up below this point.' : '';
+    const marriage = ctx.marriageAllowance ? ' Marriage allowance is used up below here.' : '';
     return `Income tax starts at the ${name} rate: ${rate} of each pound.${marriage}`;
   }
   if (band.allowanceTapering && !prev.allowanceTapering) {
-    return `The allowance taper: ${TAPER}, so ${name}-rate tax costs ${rate}.`;
+    return `Allowance taper (${TAPER}): ${name}-rate tax costs ${rate}.`;
   }
   if (prev.allowanceTapering && !band.allowanceTapering) {
-    return `The allowance is gone, so the taper ends: ${name}-rate tax takes ${rate}.`;
+    return `Taper ends: ${name}-rate tax takes ${rate}.`;
   }
   if (band.allowanceTapering) {
-    return `The ${name}-rate band starts while the taper is still running, so it costs ${rate}.`;
+    return `${capitalised(name)}-rate band starts mid-taper: ${rate}.`;
   }
   if (prev.incomeTaxBand !== name) return `${capitalised(name)}-rate income tax: ${rate}.`;
   return `Income tax ${band.incomeTax > prev.incomeTax ? 'rises' : 'falls'} to ${rate}.`;
@@ -100,10 +100,10 @@ const loanSentence = (label: string, prev: number, next: number): string => {
 
 const childBenefitSentence = (prev: number, next: number): string => {
   if (same(prev, 0)) {
-    return `The child benefit charge starts at ${formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_START)} of adjusted net income, taking back ${formatShare(next)} of each extra pound.`;
+    return `Child benefit charge starts at ${formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_START)} of adjusted net income, taking ${formatShare(next)} of each extra pound.`;
   }
-  if (same(next, 0)) return 'The child benefit charge has taken all of it back, so it stops.';
-  return `The child benefit charge now takes ${formatShare(next)}.`;
+  if (same(next, 0)) return 'Child benefit charge stops: all taken back.';
+  return `Child benefit charge now takes ${formatShare(next)}.`;
 };
 
 const NOTHING: Omit<UkMarginalBand, 'from' | 'to'> = {
@@ -120,7 +120,7 @@ const NOTHING: Omit<UkMarginalBand, 'from' | 'to'> = {
 /** What changed between two neighbouring bands, one sentence per component that moved. */
 const explain = (before: UkMarginalBand | undefined, band: UkMarginalBand, ctx: MarginalStepsContext): string[] => {
   if (!before && same(band.total, 0)) {
-    return ['Nothing is taken: inside the personal allowance and below the National Insurance threshold.'];
+    return ['Nothing taken: within the allowance and NI threshold.'];
   }
   // A reduced tax code or benefits in kind can start a deduction from the first pound.
   const prev = before ?? { ...band, ...NOTHING };
@@ -159,9 +159,9 @@ const shiftNotes = (ctx: MarginalStepsContext, bands: UkMarginalBand[]): string[
     const where = qualifying ? ` up to ${formatWholeGBP(UK_AUTO_ENROLMENT.upperQualifyingEarnings)}` : '';
     const method = ctx.kind === 'self-employed' ? 'relief-at-source' : ctx.pensionMethod;
     if (method === 'net-pay') {
-      notes.push(`${pension} is paid from pay before income tax, so income tax only reaches what it leaves: the income tax steps and the child benefit charge sit higher than their headline thresholds, and${where} income tax rates sit a little under the headline ones. National Insurance and student loan steps don't move.`);
+      notes.push(`${pension} comes off before income tax: tax steps and the child benefit charge sit higher, and${where} tax rates a little lower. NI and student loan steps don't move.`);
     } else if (method === 'salary-sacrifice') {
-      notes.push(`${pension} is given up by salary sacrifice, so it comes off before everything: every step sits higher than its headline threshold, and${where} every rate a little under its headline one.`);
+      notes.push(`${pension} is salary sacrificed: every step sits higher, and${where} every rate a little lower.`);
     } else {
       // Only while the pension still grows does it stretch the band under each
       // extra pound: on qualifying earnings that is up to the upper limit,
@@ -169,12 +169,12 @@ const shiftNotes = (ctx: MarginalStepsContext, bands: UkMarginalBand[]): string[
       const stretched = bands.some(b =>
         !BELOW_STRETCH.includes(b.incomeTaxBand)
         && (!qualifying || b.from < UK_AUTO_ENROLMENT.upperQualifyingEarnings));
-      const under = stretched ? `, and${where} every rate above the basic rate sits a little under its headline one` : '';
-      notes.push(`${pension} is paid by relief at source, so income tax still starts at the personal allowance. The basic-rate band widens by the gross paid in, so higher-rate tax starts later${under}. Adjusted net income falls by it too, so the ${formatWholeGBP(UK_ALLOWANCE_TAPER_START)} taper and the child benefit charge start later.`);
+      const under = stretched ? `, and${where} higher rates sit a little lower` : '';
+      notes.push(`${pension} gets relief at source: higher-rate tax, the ${formatWholeGBP(UK_ALLOWANCE_TAPER_START)} taper and the child benefit charge start later${under}.`);
     }
   }
   if (ctx.kind === 'employed' && ctx.benefitsInKind > 0) {
-    notes.push(`Your ${formatWholeGBP(ctx.benefitsInKind)} of benefits in kind count as taxable income, so the income tax steps and the child benefit charge sit that much lower.`);
+    notes.push(`${formatWholeGBP(ctx.benefitsInKind)} benefits in kind lower the tax steps and child benefit charge.`);
   }
   return notes;
 };

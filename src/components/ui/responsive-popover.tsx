@@ -18,6 +18,8 @@ interface ResponsivePopoverProps {
   label?: string;
   /** Gap between the children. */
   spacing?: 'space-y-3' | 'space-y-4';
+  /** Which edge of the trigger the popover lines up with. */
+  align?: 'start' | 'end';
   children: ReactNode;
 }
 
@@ -32,6 +34,7 @@ export function ResponsivePopover({
   title,
   label = title,
   spacing = 'space-y-3',
+  align = 'end',
   children,
 }: ResponsivePopoverProps) {
   const isMobile = useIsMobile();
@@ -54,7 +57,7 @@ export function ResponsivePopover({
     <Popover>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent
-        align="end"
+        align={align}
         collisionPadding={12}
         className={`w-80 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain ${spacing}`}
         style={{ maxHeight: 'min(480px, var(--radix-popover-content-available-height))' }}

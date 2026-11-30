@@ -533,8 +533,7 @@ export function PayslipsSection() {
         <p className="text-xs text-muted-foreground font-mono">
           {unloaded.includes('payslips') ? 'Payslips did not load.' : (
             <>
-              Import a folder of payslips, or add one by hand. The figures are read here in
-              your browser; the PDF is only ever stored.
+              No payslips yet. Figures are read in your browser.
             </>
           )}
         </p>
@@ -545,8 +544,8 @@ export function PayslipsSection() {
               <p className="flex min-w-0 flex-1 basis-48 items-start gap-2 text-xs text-muted-foreground font-mono">
                 <span className="flex h-4 shrink-0 items-center"><Link2 className="h-3.5 w-3.5" aria-hidden="true" /></span>
                 {clearMatches.length === 1
-                  ? '1 payslip has exactly one bank payment for its take-home, on the pay date itself.'
-                  : `${clearMatches.length} payslips each have exactly one bank payment for their take-home, on the pay date itself.`}
+                  ? '1 payslip has one exact match on its pay date.'
+                  : `${clearMatches.length} payslips each have one exact match on their pay date.`}
               </p>
               <Button
                 type="button"
@@ -736,8 +735,7 @@ export function PayslipsSection() {
               )}
             </div>
             <DialogDescription className="text-xs text-muted-foreground">
-              Attach a payslip and its figures are read here, in this tab.
-              Nothing is sent anywhere.
+              Read in this tab. Nothing is sent anywhere.
             </DialogDescription>
           </DialogHeader>
 
@@ -881,7 +879,7 @@ export function PayslipsSection() {
                   : 'border-destructive/30 bg-destructive/10 text-destructive',
             )}>
               {!hasFigures
-                ? <>Attach a payslip to read the figures from it, or type them in.</>
+                ? <>Attach a payslip, or type the figures in.</>
                 : draftCheck.reconciles
                   ? <>Gross minus deductions is {formatGBP(draftCheck.expectedNet)}, which matches net.</>
                   : <>Gross minus deductions is {formatGBP(draftCheck.expectedNet)}, but net says {formatGBP(draftCheck.statedNet)} — off by {formatGBP(draftCheck.difference)}.</>}

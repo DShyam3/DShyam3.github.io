@@ -148,7 +148,7 @@ export const TwoFactorSetup = () => {
   return (
     <form onSubmit={confirm} className="space-y-4">
       <p id="two-factor-confirm-hint" className="text-sm text-muted-foreground">
-        Scan this code with your authenticator app, then enter the 6-digit code it shows.
+        Scan with your authenticator app, then enter its 6-digit code.
       </p>
       {/* White and padded because a QR code needs light modules on a dark
           ground to be read; the dark theme would otherwise swallow it. The

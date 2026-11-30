@@ -127,7 +127,7 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
           </label>
         )}
         {item.category === 'TV Shows' && (
-          <p className="text-xs text-muted-foreground">Your choice stays until TMDB reports a different status.</p>
+          <p className="text-xs text-muted-foreground">Kept until TMDB reports a different status.</p>
         )}
         <form
           className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
@@ -231,12 +231,10 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
               Add
             </Button>
           </form>
-          <p>A title can belong to several Library Franchises.</p>
         </div>
         {item.category === 'Movies' && item.watched && (
           <p className="text-xs text-muted-foreground">{describeWatchedAt(item.watched_at, true)}</p>
         )}
-        <p className="text-xs text-muted-foreground">Your progress and ratings stay saved when you hide or finish a title.</p>
         {failed && <p role="alert" className="text-xs text-destructive">Could not save this change. Please try again.</p>}
       </>
     </section>

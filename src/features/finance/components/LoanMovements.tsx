@@ -11,6 +11,7 @@
  * needed; `isBorrowing` keeps them out of borrowing totals and course dates.
  */
 
+import { InfoTip } from '@/components/ui/info-tip';
 import { useId, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -61,7 +62,12 @@ export function LoanMovements({ loan }: { loan: Debt }) {
 
   return (
     <section aria-label="Refunds and payments" className="space-y-3">
-      <h4 className="text-sm font-semibold">Refunds and payments</h4>
+      <div className="flex min-w-0 items-center gap-2">
+        <h4 className="text-sm font-semibold">Refunds and payments</h4>
+        <InfoTip title="Refunds and payments">
+          <p>Payroll deductions come from your payslips; don’t add them here.</p>
+        </InfoTip>
+      </div>
       {movements.length ? (
         <ul className="divide-y divide-border/60 text-sm">
           {movements.map(m => (
@@ -89,7 +95,7 @@ export function LoanMovements({ loan }: { loan: Debt }) {
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">None recorded. Payroll deductions come from your payslips and are not needed here.</p>
+        <p className="text-xs text-muted-foreground">None recorded.</p>
       )}
 
       <form onSubmit={add} className="grid grid-cols-1 gap-3 rounded-2xl bg-muted/40 p-4 sm:grid-cols-2 [&>*]:min-w-0">
@@ -127,7 +133,7 @@ export function LoanMovements({ loan }: { loan: Debt }) {
             ))}
           </ul>
         ) : (
-          <p className="text-xs text-muted-foreground">No borrowing recorded. Add it in Edit to draw the years while you studied.</p>
+          <p className="text-xs text-muted-foreground">No borrowing recorded.</p>
         )}
       </div>
     </section>

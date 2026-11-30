@@ -16,6 +16,7 @@
 import { useMemo, useState } from 'react';
 import { Calculator, ChevronDown, ChevronRight, Plus, RotateCcw, Trash2, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -314,7 +315,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
     ...(employed && input.benefitsInKind > 0 ? [{
       key: 'bik',
       label: 'Benefits in kind',
-      note: 'Taxed, but not paid to you, so not in take-home.',
+      note: 'Taxed but not paid to you.',
       value: input.benefitsInKind,
       tone: 'text-muted-foreground',
     }] : []),
@@ -439,7 +440,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
         detail={input.income > 0 ? <>
           On {formatGBP(input.income)}{employed && input.benefitsInKind > 0 ? ' plus benefits' : ''},{' '}
           {formatGBP(result.takeHome / 12)} a month, {UK_TAX_YEAR_LABEL} rules.
-        </> : <>Type a salary to see what it takes home under {UK_TAX_YEAR_LABEL} rules.</>}
+        </> : <>Type a salary to see take-home.</>}
         aside={
         <dl className="grid grid-cols-3 gap-4 sm:gap-8">
           <div>
@@ -488,17 +489,24 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
           </div>
 
           <div className="space-y-2">
-            <PillSwitch label="Start from" options={PROFILES} value={profile} onChange={setProfile} />
-            <p className="text-xs text-muted-foreground">
-              {standard
-                ? `An ordinary employee: the standard tax code (1257L), the auto-enrolment minimum pension of
-                  ${formatShare(UK_AUTO_ENROLMENT.minimumEmployeeShare)} of pay between
-                  ${formatWholeGBP(UK_AUTO_ENROLMENT.lowerQualifyingEarnings)} and
-                  ${formatWholeGBP(UK_AUTO_ENROLMENT.upperQualifyingEarnings)} paid
-                  ${PENSION_METHODS.find(m => m.key === pensionMethod)?.inSentence ?? ''}, and no benefits,
-                  children or marriage allowance. Yours starts from your settings and shows every field.`
-                : 'Filled in from your finance settings. Change anything here; it never writes back to them.'}
-            </p>
+            <div className="flex items-center gap-2">
+              <PillSwitch label="Start from" options={PROFILES} value={profile} onChange={setProfile} />
+              <InfoTip title="Start from">
+                {standard ? (
+                  <>
+                    <p>
+                      An ordinary employee: tax code 1257L, the auto-enrolment minimum pension
+                      ({formatShare(UK_AUTO_ENROLMENT.minimumEmployeeShare)} of pay between {formatWholeGBP(UK_AUTO_ENROLMENT.lowerQualifyingEarnings)} and
+                      {' '}{formatWholeGBP(UK_AUTO_ENROLMENT.upperQualifyingEarnings)}, paid {PENSION_METHODS.find(m => m.key === pensionMethod)?.inSentence ?? ''}),
+                      and no benefits, children or marriage allowance.
+                    </p>
+                    <p>Yours starts from your settings and shows every field.</p>
+                  </>
+                ) : (
+                  <p>Filled in from your finance settings. Changes here never write back to them.</p>
+                )}
+              </InfoTip>
+            </div>
           </div>
 
           <div className="space-y-3">
@@ -514,7 +522,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
             />
             {!standard && figuresHidden && overrides.yours.income === undefined && (
               <p className="text-xs text-muted-foreground">
-                Figures are hidden, so this starts empty. Show figures to start from your salary.
+                Figures are hidden, so this starts empty.
               </p>
             )}
           </div>
@@ -622,7 +630,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
             {isBenefitsOpen && (
               <div className="space-y-3 pt-1">
                 <p className="text-xs text-muted-foreground">
-                  What-if bonuses, allowances, or benefits in kind for comparing contracts. Changes stay in this calculator.
+                  What-if additions. They stay in this calculator.
                 </p>
 
                 <div className="grid gap-2 sm:grid-cols-12">
@@ -763,12 +771,17 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
                 </SelectContent>
               </Select>
             </div>
-            <p className="text-xs text-muted-foreground sm:col-span-2">
-              Child benefit is clawed back between {formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_START)} and
-              {' '}{formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_END)} of adjusted net income: 1% for every
-              {' '}{formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_STEP)} over, all of it by {formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_END)}.
-              Childcare support goes at once above {formatWholeGBP(UK_CHILDCARE_CUTOFF)}.
-            </p>
+            <div className="flex items-center gap-2 text-xs text-muted-foreground sm:col-span-2">
+              <span>Child benefit and childcare limits</span>
+              <InfoTip title="Child benefit and childcare limits">
+                <p>
+                  Child benefit is clawed back between {formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_START)} and
+                  {' '}{formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_END)} of adjusted net income: 1% for every
+                  {' '}{formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_STEP)} over.
+                </p>
+                <p>Childcare support goes at once above {formatWholeGBP(UK_CHILDCARE_CUTOFF)}.</p>
+              </InfoTip>
+            </div>
           </div>
 
           <div className="flex items-center justify-between gap-3">
@@ -853,7 +866,7 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
               {inTaper && (
                 <li>
                   Adjusted net income is {formatGBP(taperGap)} over £100,000, so the personal allowance is being withdrawn.
-                  A further {formatGBP(taperGap)} of pension contribution would restore it in full.
+                  A further {formatGBP(taperGap)} of pension would restore it.
                 </li>
               )}
               {nearTaper && (
@@ -861,31 +874,24 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
               )}
               {belowChildBenefitBand && (
                 <li>
-                  You keep all {formatGBP(result.childBenefit)} of child benefit. The charge takes 1% for every
-                  full {formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_STEP)} of adjusted net income over
-                  {' '}{formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_START)}
-                  {childBenefitHeadroom > 0 ? <>, which is {formatGBP(childBenefitHeadroom)} further on</> : null},
-                  and all of it by {formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_END)}.
+                  You keep all {formatGBP(result.childBenefit)} of child benefit
+                  {childBenefitHeadroom > 0 ? <>; the charge starts {formatGBP(childBenefitHeadroom)} further on</> : null}.
                 </li>
               )}
               {inChildBenefitBand && (
                 <li>
-                  The child benefit charge takes back {formatGBP(result.childBenefitCharge)} of
-                  {' '}{formatGBP(result.childBenefit)}. Bringing adjusted net income down by
-                  {' '}{formatGBP(result.aboveChildBenefitStart)} would clear it.
+                  The charge takes back {formatGBP(result.childBenefitCharge)} of
+                  {' '}{formatGBP(result.childBenefit)}. Bringing adjusted net income down by {formatGBP(result.aboveChildBenefitStart)} would clear it.
                 </li>
               )}
               {aboveChildBenefitBand && (
-                <li>
-                  The charge takes back all {formatGBP(result.childBenefit)} of child benefit. It starts to come
-                  back once adjusted net income falls below {formatWholeGBP(UK_CHILD_BENEFIT_CHARGE_END)}.
-                </li>
+                <li>The charge takes back all {formatGBP(result.childBenefit)} of child benefit.</li>
               )}
               {cliffs.map(c => (
                 <li key={c.kind}>
                   {c.kind === 'childcare'
-                    ? <>Above {formatGBP(c.atIncome)} the childcare support goes at once: one pound more costs {formatGBP(c.cost)}.</>
-                    : <>Above {formatGBP(c.atIncome)} the marriage allowance stops: one pound more costs {formatGBP(c.cost)}.</>}
+                    ? <>Above {formatGBP(c.atIncome)} childcare support ends; one pound more costs {formatGBP(c.cost)}.</>
+                    : <>Above {formatGBP(c.atIncome)} marriage allowance stops; one pound more costs {formatGBP(c.cost)}.</>}
                 </li>
               ))}
             </ul>
@@ -897,14 +903,15 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
 
       {/* Chart */}
       <section aria-labelledby="taxcalc-chart" className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 sm:p-6">
-        <div className="space-y-1 min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
           <h3 id="taxcalc-chart" className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-primary shrink-0" />
             What each salary keeps
           </h3>
-          <p className="text-xs text-muted-foreground">
-            {`Two lines across incomes: the share of salary kept as cash after the pension, tax, NI and loans, and the marginal rate: what the next pound loses to tax, NI, loans and the child benefit charge. ${HELD_AS_ENTERED} Each step of the marginal rate is explained below the chart.`}
-          </p>
+          <InfoTip title="What each salary keeps">
+            <p>Two lines across incomes: the share of salary kept as cash, and the marginal rate, what the next pound loses to tax, NI, loans and the child benefit charge.</p>
+            <p>{HELD_AS_ENTERED}</p>
+          </InfoTip>
         </div>
 
         <TaxCurveChart
@@ -933,42 +940,37 @@ export default function TaxCalculatorSurface({ figuresHidden }: { figuresHidden:
           />
       </section>
 
-      <section className="space-y-2 border-t border-border/40 pt-6 text-xs text-muted-foreground">
+      <section className="flex items-center gap-2 border-t border-border/40 pt-6 text-xs text-muted-foreground">
         <p className="font-sans uppercase tracking-wider">Assumptions</p>
-        <p>
-          {UK_TAX_YEAR_LABEL} rates for England, Wales and Northern Ireland, or Scotland. Annual figures:
-          payroll spreads them over pay periods, so a payslip can differ by a few pence.
-        </p>
-        <p>
-          The marginal rate treats the allowance taper and child benefit charge as smooth, so the line
-          does not saw-tooth every £2 or £200; the amounts above use the exact rules. Cliffs, where one
-          pound loses a lump sum, are marked separately.
-        </p>
-        <p>
-          Not modelled: savings, dividends, rent and gains; the pension annual allowance; employer
-          National Insurance; Universal Credit and other benefits; a partner&apos;s income.
-          Childcare eligibility, including its minimum-earnings test, is not checked: the support
-          entered counts at any income up to £100,000 of adjusted net income.
-        </p>
-        <p>
-          Standard pays the auto-enrolment minimum at every income, including below the
-          {' '}{formatWholeGBP(UK_AUTO_ENROLMENT.earningsTrigger)} at which an employer must enrol you, as if you had
-          opted in; employer contributions are on top and not shown. Yours reads the pension percentage
-          from settings as a gross share of the whole salary. Child benefit counts {UK_CHILD_BENEFIT_WEEKS} weeks,
-          the Mondays in the {UK_TAX_YEAR_LABEL} tax year.
-        </p>
-        <p>
-          Rules follow the{' '}
-          <a
-            href="https://taxpolicy.org.uk/uk-tax-calculator/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline underline-offset-2 hover:text-foreground"
-          >
-            Tax Policy Associates UK tax calculator
-          </a>
-          , checked against GOV.UK rates. Nothing here is sent anywhere.
-        </p>
+        <InfoTip title="Assumptions">
+          <ul className="list-disc space-y-1 pl-4">
+            <li>{UK_TAX_YEAR_LABEL} rates for England, Wales and Northern Ireland, or Scotland. Annual figures: a payslip can differ by a few pence.</li>
+            <li>The marginal rate smooths the allowance taper and child benefit charge; the amounts use the exact rules. Cliffs, where one pound loses a lump sum, are marked separately.</li>
+            <li>
+              Not modelled: savings, dividends, rent and gains; the pension annual allowance; employer
+              National Insurance; Universal Credit and other benefits; a partner&apos;s income. Childcare eligibility is not checked: support
+              entered counts at any income up to £100,000 of adjusted net income.
+            </li>
+            <li>
+              Standard pays the auto-enrolment minimum at every income, including below the
+              {' '}{formatWholeGBP(UK_AUTO_ENROLMENT.earningsTrigger)} employer trigger; employer contributions are not shown. Yours reads the pension
+              percentage from settings as a gross share of salary. Child benefit counts {UK_CHILD_BENEFIT_WEEKS} weeks,
+              the Mondays in the {UK_TAX_YEAR_LABEL} tax year.
+            </li>
+            <li>
+              Rules follow the{' '}
+              <a
+                href="https://taxpolicy.org.uk/uk-tax-calculator/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-foreground"
+              >
+                Tax Policy Associates UK tax calculator
+              </a>
+              , checked against GOV.UK rates. Nothing here is sent anywhere.
+            </li>
+          </ul>
+        </InfoTip>
       </section>
     </div>
   );

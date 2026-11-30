@@ -53,7 +53,7 @@ export function LinkCheckStatus({ links }: { links: CheckedLink[] }) {
     ? 'The check results could not be loaded.'
     : !checked
       ? 'The check has not run yet. It runs daily at 04:40 UTC.'
-      : `${overdue.length} of ${links.length} ${links.length === 1 ? 'link' : 'links'} ${overdue.length === 1 ? 'has' : 'have'} not been checked for over two days. The check runs daily, so it has stopped or is not reaching ${overdue.length === 1 ? 'it' : 'them'}.`;
+      : `${overdue.length} of ${links.length} ${links.length === 1 ? 'link' : 'links'} ${overdue.length === 1 ? 'has' : 'have'} not been checked for over two days.`;
 
   return (
     <ResponsivePopover

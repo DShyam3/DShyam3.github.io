@@ -18,7 +18,8 @@ import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { BarList, CategoryBar } from '@/components/ui/bar-list';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { MetricTile } from '@/components/ui/metric-tile';
 import { NativeSelect } from '@/components/ui/native-select';
@@ -100,7 +101,7 @@ function PersonLeaderboardCard({
   onSelectPerson,
 }: {
   title: string;
-  description: string;
+  description?: string;
   icon: typeof Users;
   people: WatchedPersonStat[];
   expandedByDefault?: boolean;
@@ -116,17 +117,19 @@ function PersonLeaderboardCard({
       <div>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <span className="flex h-7 w-7 items-center justify-center rounded-sm border border-primary/25 bg-primary/10 text-primary">
-                <Icon className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <span>{title}</span>
-            </CardTitle>
+            <div className="flex min-w-0 items-center gap-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <span className="flex h-7 w-7 items-center justify-center rounded-sm border border-primary/25 bg-primary/10 text-primary">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <span>{title}</span>
+              </CardTitle>
+              {description && <InfoTip title={title}><p>{description}</p></InfoTip>}
+            </div>
             <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
               {people.length}
             </span>
           </div>
-          <CardDescription className="text-xs">{description}</CardDescription>
         </CardHeader>
 
         <CardContent className="space-y-3">
@@ -271,9 +274,6 @@ function DecadesChartCard({ rows, totalTitles }: { rows: LabelCount[]; totalTitl
     <Card className="surface-card">
       <CardHeader className="pb-3">
         <CardTitle className="text-base">Top decades</CardTitle>
-        <CardDescription className="text-xs">
-          Release eras across your watched films and series.
-        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {rows.length === 0 ? (
@@ -403,10 +403,6 @@ export default function WatchlistFacts() {
       toolbar={toolbar}
     >
       <div className="space-y-8 pb-8">
-        <p className="text-sm text-muted-foreground">
-          Deterministic watch-time milestones, most-watched cast, directors, creators, genres, and eras across your library. Click any person to inspect their full filmography.
-        </p>
-
         {creditsQuery.isError ? (
           <SectionFailure>
             Could not load credits index.
@@ -469,9 +465,6 @@ export default function WatchlistFacts() {
                       <Clock className="h-4 w-4 text-primary" aria-hidden="true" />
                       Screen-time allocation
                     </CardTitle>
-                    <CardDescription className="text-xs">
-                      How your total watched hours divide between films and series.
-                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <CategoryBar
@@ -500,9 +493,6 @@ export default function WatchlistFacts() {
                         <Trophy className="h-4 w-4 text-primary" aria-hidden="true" />
                         Most binged series
                       </CardTitle>
-                      <CardDescription className="text-xs">
-                        Highest watched episode count in your library.
-                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="flex items-center gap-3">
@@ -540,9 +530,6 @@ export default function WatchlistFacts() {
                         <Film className="h-4 w-4 text-primary" aria-hidden="true" />
                         Longest film watched
                       </CardTitle>
-                      <CardDescription className="text-xs">
-                        Longest single feature runtime in your watched shelf.
-                      </CardDescription>
                     </CardHeader>
                     <CardContent>
                       <div className="flex items-center gap-3">
@@ -576,12 +563,14 @@ export default function WatchlistFacts() {
             <section aria-labelledby="facts-people-heading" className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3">
                 <div className="space-y-1">
-                  <h2 id="facts-people-heading">
-                    <DotMatrixText text="PEOPLE & COLLABORATORS" size="xs" />
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    Select any actor, director, or creator row to open their library and TMDB filmography.
-                  </p>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <h2 id="facts-people-heading">
+                      <DotMatrixText text="PEOPLE & COLLABORATORS" size="xs" />
+                    </h2>
+                    <InfoTip title="People and collaborators">
+                      <p>Select a row to open that person’s library titles and TMDB filmography.</p>
+                    </InfoTip>
+                  </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -642,7 +631,7 @@ export default function WatchlistFacts() {
                 {(peopleTab === 'all' || peopleTab === 'cast') && (
                   <PersonLeaderboardCard
                     title="Most watched cast"
-                    description="Across your watched films & series (from stored top-3 cast)."
+                    description="From the top three cast stored for each title."
                     icon={Users}
                     people={filteredCast}
                     expandedByDefault={peopleTab === 'cast' || normalizedPersonQuery.length > 0}
@@ -652,7 +641,6 @@ export default function WatchlistFacts() {
                 {(peopleTab === 'all' || peopleTab === 'directors') && (
                   <PersonLeaderboardCard
                     title="Most watched directors"
-                    description="Directors of films you have watched."
                     icon={Clapperboard}
                     people={filteredDirectors}
                     expandedByDefault={peopleTab === 'directors' || normalizedPersonQuery.length > 0}
@@ -662,7 +650,6 @@ export default function WatchlistFacts() {
                 {(peopleTab === 'all' || peopleTab === 'creators') && (
                   <PersonLeaderboardCard
                     title="Most watched creators"
-                    description="Creators of series you have started or finished."
                     icon={Tv}
                     people={filteredCreators}
                     expandedByDefault={peopleTab === 'creators' || normalizedPersonQuery.length > 0}
@@ -677,18 +664,12 @@ export default function WatchlistFacts() {
                 <h2 id="facts-taste-heading">
                   <DotMatrixText text="TASTE, PLATFORMS & ERAS" size="xs" />
                 </h2>
-                <p className="text-xs text-muted-foreground">
-                  Distribution of genres, streaming homes, and release decades across your watched titles.
-                </p>
               </div>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 <Card className="surface-card">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base">Top genres</CardTitle>
-                    <CardDescription className="text-xs">
-                      Most frequent genres on your watched shelf.
-                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <BarList
@@ -713,9 +694,6 @@ export default function WatchlistFacts() {
                 <Card className="surface-card">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base">Top platforms</CardTitle>
-                    <CardDescription className="text-xs">
-                      Where your watched films and series stream.
-                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <BarList

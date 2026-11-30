@@ -230,7 +230,7 @@ export function PersonFilmographyDialog({
             </div>
           ) : shelfGroups.length === 0 ? (
             <p className="text-sm text-muted-foreground py-2">
-              No titles in your library credit {name} as a director, creator, or top-3 cast member.
+              No library titles credit {name}.
             </p>
           ) : (
             <div className="space-y-4">

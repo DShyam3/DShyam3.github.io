@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/info-tip';
 /**
  * Import a folder of payslips at once.
  *
@@ -205,7 +206,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
             )}
           </div>
           <DialogDescription className="text-xs text-muted-foreground">
-            Every file is read here, in this tab. Check what it found before importing.
+            Files are read in this tab. Check them before importing.
           </DialogDescription>
         </DialogHeader>
 
@@ -342,14 +343,19 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
           )}
 
           {rows.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {chosen.length} of {rows.length} selected
-              {unreadable > 0 && `, ${unreadable} with no figures`}
-              {mismatched > 0 && `, ${mismatched} not balancing`}
-              . Unreadable files are unticked but can be imported as an archive — the
-              PDF is stored and the figures typed in afterwards. A payslip already held
-              for the same date is replaced, so importing twice is safe.
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="text-xs text-muted-foreground">
+                {chosen.length} of {rows.length} selected
+                {unreadable > 0 && `, ${unreadable} with no figures`}
+                {mismatched > 0 && `, ${mismatched} not balancing`}
+              </p>
+              <InfoTip title="Importing payslips">
+                <ul className="list-disc space-y-1 pl-4">
+                  <li>Unreadable files are unticked. Import them as an archive and type the figures in later.</li>
+                  <li>A payslip already held for the same date is replaced, so importing twice is safe.</li>
+                </ul>
+              </InfoTip>
+            </div>
           )}
         </div>
 

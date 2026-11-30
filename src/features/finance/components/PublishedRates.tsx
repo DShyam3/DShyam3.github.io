@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/info-tip';
 /**
  * The Student Loans Company's published interest parameters, as stored rows.
  *
@@ -70,12 +71,12 @@ export function PublishedRates() {
 
   return (
     <section aria-label="Published rates" className="space-y-3">
-      <div>
+      <div className="flex min-w-0 items-center gap-2">
         <h4 className="text-sm font-semibold">Published rates</h4>
-        <p className="text-xs text-muted-foreground">
-          One row for each change, from the date it applies. Each lasts a year unless a later row replaces it.
-          {' '}Figures are on <a href={GOV_UK} target="_blank" rel="noreferrer" className="underline underline-offset-4">gov.uk</a>.
-        </p>
+        <InfoTip title="Published rates">
+          <p>One row per change, from the date it applies. Each lasts a year unless a later row replaces it.</p>
+          <p>Figures are on <a href={GOV_UK} target="_blank" rel="noreferrer" className="underline underline-offset-4">gov.uk</a>.</p>
+        </InfoTip>
       </div>
 
       {rows.length ? (

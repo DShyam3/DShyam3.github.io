@@ -1,3 +1,4 @@
+import { InfoTip } from '@/components/ui/info-tip';
 /**
  * Money that may never have left the household: proposed transfer pairs.
  *
@@ -130,15 +131,16 @@ export function TransferReviewSection() {
   return (
     <div className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-4">
       <div className="min-w-0">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground font-mono">Possible transfers</h3>
-        <p className="text-xs text-muted-foreground font-mono mt-1">
-          Same amount, close dates, different accounts -- that is evidence, not proof.
-          Confirm a pair and it stops counting as income or spending.
-        </p>
+        <div className="flex min-w-0 items-center gap-2">
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground font-mono">Possible transfers</h3>
+          <InfoTip title="Possible transfers">
+            <p>Same amount, close dates, different accounts: evidence, not proof.</p>
+            <p>Confirm a pair and it stops counting as income or spending.</p>
+          </InfoTip>
+        </div>
         {transferExclusionsFailed && (
           <p role="alert" className="text-xs text-destructive font-mono mt-2">
-            Confirmed transfers could not load. Rows already answered show here
-            again, and income and spending include them until they do.
+            Confirmed transfers could not load. Income and spending include them until they do.
           </p>
         )}
       </div>
@@ -278,13 +280,12 @@ export function TransferReviewSection() {
 
       {(singleLegs.length > 0 || transferSingleLegs.length > 0) && (
         <div className="space-y-2 pt-3 border-t border-border/20">
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground font-mono">One-sided transfers</h4>
-            <p className="text-xs text-muted-foreground font-mono mt-1">
-              Called a transfer, but nothing matching arrived in or left another
-              tracked account. If the other side is an account of yours not
-              tracked here, it is not spending or income.
-            </p>
+            <InfoTip title="One-sided transfers">
+              <p>Marked as a transfer, but nothing matching arrived in or left another tracked account.</p>
+              <p>If the other side is an untracked account of yours, it is not spending or income.</p>
+            </InfoTip>
           </div>
 
           {visibleSingleLegs.map(leg => (

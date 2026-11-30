@@ -4,6 +4,7 @@ import { Check, Plus, Edit2, Trash2 } from 'lucide-react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip } from 'recharts';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { InfoTip } from '@/components/ui/info-tip';
 import { toISODate } from '@/lib/finance/dates';
 import { formatDayMonth } from '@/lib/format-date';
 import { earlyPaymentTarget, type RecurringCandidate } from '@/lib/finance/recurring-detection';
@@ -143,15 +144,17 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
       </div>
 
       <section className="surface-card bg-card/50 border border-border/40 rounded-lg p-4 space-y-3">
-        <h4 className="text-sm font-semibold font-mono">Suggested recurring payments ({candidates.length})</h4>
-        <p className="text-xs text-muted-foreground">
-          Detected from repeated payments in your imported bank records. Confirm each suggestion before it joins your schedule.
-          A payment last seen in records does not prove the subscription is still active.
-        </p>
+        <div className="flex min-w-0 items-center gap-2">
+          <h4 className="text-sm font-semibold font-mono">Suggested recurring payments ({candidates.length})</h4>
+          <InfoTip title="Suggested recurring payments">
+            <p>Detected from repeated payments in your imported bank records. Confirm each suggestion before it joins your schedule.</p>
+            <p>A payment last seen in records does not prove the subscription is still active.</p>
+          </InfoTip>
+        </div>
         {detectionUnavailable ? (
-          <p className="text-xs text-muted-foreground">Suggestions are unavailable until transactions and transfer checks finish loading.</p>
+          <p className="text-xs text-muted-foreground">Suggestions wait for transactions to finish loading.</p>
         ) : candidates.length === 0 && (
-          <p className="text-xs text-muted-foreground">No new recurring payments detected. Import more bank records or add a payment manually.</p>
+          <p className="text-xs text-muted-foreground">No new recurring payments detected.</p>
         )}
         {!detectionUnavailable && candidates.map(candidate => (
           <div key={candidate.key} className="border-t border-border/40 pt-3 space-y-2">
@@ -233,8 +236,13 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
 
         {inactiveBills.length > 0 && (
           <section className="surface-card bg-card/50 rounded-lg border border-border/40 p-4 space-y-3">
-            <h4 className="text-sm font-semibold font-mono">Inactive / dismissed ({inactiveBills.length})</h4>
-            <p className="text-xs text-muted-foreground">Excluded from your recurring schedule. Edit an entry to make it active again. A payment marked not recurring stays out of suggestions until you show it again.</p>
+            <div className="flex min-w-0 items-center gap-2">
+              <h4 className="text-sm font-semibold font-mono">Inactive / dismissed ({inactiveBills.length})</h4>
+              <InfoTip title="Inactive and dismissed payments">
+                <p>Excluded from your recurring schedule. Edit an entry to make it active again.</p>
+                <p>A payment marked not recurring stays out of suggestions until you show it again.</p>
+              </InfoTip>
+            </div>
             {inactiveBills.map(bill => (
               <div key={bill.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border/40 pt-3">
                 <div className="text-xs space-y-1">

@@ -87,7 +87,7 @@ export function DiaryList({ diary, onSetDate }: { diary: Diary; onSetDate?: SetD
   if (diary.days.length === 0) {
     return (
       <div className="space-y-2">
-        <p className="text-sm text-muted-foreground">Nothing in the diary yet. Marking episodes and films watched adds them here.</p>
+        <p className="text-sm text-muted-foreground">Nothing in the diary yet.</p>
         {diary.undated > 0 && <p className="text-xs text-muted-foreground">{diary.undated} watched with no date — not shown here</p>}
       </div>
     );

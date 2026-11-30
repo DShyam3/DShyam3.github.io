@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { InfoTip } from '@/components/ui/info-tip';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { FinanceSettings, HalfDay, LeaveType, PackageBenefit, PackageBenefitKind, UserHoliday } from '@/features/finance/finance-types';
 import { formatGBP } from '@/features/finance/utils/calculations';
@@ -611,7 +612,7 @@ export default function TaxIncomeSurface({
     if ((parsedDay !== null && parsedMonth === null) || (parsedDay === null && parsedMonth !== null)) {
       toast({
         title: 'Incomplete Birthday Date',
-        description: 'Please enter both day (DD) and month (MM) in UK format, or leave both blank.',
+        description: 'Enter both day and month, or leave both blank.',
         variant: 'destructive',
       });
       return;
@@ -691,7 +692,7 @@ export default function TaxIncomeSurface({
   const handleApplyBirthdayToHoliday = (hol: UserHoliday, bdayIso: string) => {
     const count = adjustHolidayCountForBirthday(hol.count, 1, true);
     if (count === null) {
-      toast({ title: 'Check the leave count', description: 'At least one day of annual leave is needed to attach a birthday day off.', variant: 'destructive' });
+      toast({ title: 'Check the leave count', description: 'Attaching a birthday day off needs one day of leave.', variant: 'destructive' });
       return;
     }
     const updatedHoliday: UserHoliday = { ...hol, count };
@@ -1021,7 +1022,7 @@ export default function TaxIncomeSurface({
       const restoredCount = adjustHolidayCountForBirthday(coveringHoliday.count, originalHoliday.count, false);
       const updatedCount = restoredCount === null ? null : adjustHolidayCountForBirthday(restoredCount, savedHoliday.count, true);
       if (updatedCount === null) {
-        toast({ title: 'Check the leave count', description: 'The holiday does not have enough valid annual leave to cover this birthday change.', variant: 'destructive' });
+        toast({ title: 'Check the leave count', description: 'Not enough annual leave to cover this birthday change.', variant: 'destructive' });
         return;
       }
       updatedHolidaysList = updatedHolidaysList.map(h => h.id === coveringHoliday.id
@@ -1033,7 +1034,7 @@ export default function TaxIncomeSurface({
       // A half-day birthday takes half a day off its holiday, not a whole one.
       const hostCount = adjustHolidayCountForBirthday(birthdayHost.count, savedHoliday.count, true);
       if (hostCount === null) {
-        toast({ title: 'Check the leave count', description: 'The holiday does not have enough valid annual leave to attach this birthday.', variant: 'destructive' });
+        toast({ title: 'Check the leave count', description: 'Not enough annual leave to attach this birthday.', variant: 'destructive' });
         return;
       }
       updatedHolidaysList = updatedHolidaysList.map(h =>
@@ -1108,7 +1109,7 @@ export default function TaxIncomeSurface({
   const handleDeleteHoliday = (holidayId: string) =>
     askDelete({
       title: 'Delete leave record',
-      description: 'Delete this leave entry? This action cannot be undone.',
+      description: 'Delete this leave entry? This can’t be undone.',
       onConfirm: () => performDeleteHoliday(holidayId),
     });
 
@@ -1135,8 +1136,6 @@ export default function TaxIncomeSurface({
               <span className="text-xs font-mono font-normal text-muted-foreground ml-2">/ year</span>
             </h2>
             <p className="text-xs text-muted-foreground font-mono">
-              Base Salary + Employer Pension ({settings.employerPensionPercent}%) + Benefits & Perks
-              {' · '}
               {settings.ukRegion === 'england-and-wales' ? 'England & Wales' : settings.ukRegion === 'scotland' ? 'Scotland' : 'Northern Ireland'} tax rules
             </p>
           </div>
@@ -1181,18 +1180,22 @@ export default function TaxIncomeSurface({
       <div className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 sm:p-6 hover:border-border/80 transition-colors">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1 text-left min-w-0">
-            <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
-              <PoundSterling className="w-4 h-4 text-primary shrink-0" /> Breakdown Rates
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              {settings.ukRegion === 'england-and-wales' ? 'England' : settings.ukRegion} rules, weekends excluded.{' '}
-              {breakdownRateMode === 'normal' &&
-                `${typeof breakdownWorkingDays === 'number' ? breakdownWorkingDays.toFixed(1) : breakdownWorkingDays} days a year: 52.14 weeks of 5 days, ${settings.workingHoursPerDay} hours each.`}
-              {breakdownRateMode === 'including_leave' &&
-                `${breakdownWorkingDays} paid days a year, bank holidays and ${settings.workHolidays} days of leave${settings.birthdayLeaveEnabled ? ' + 1 birthday day' : ''} included.`}
-              {breakdownRateMode === 'excluding_leave' &&
-                `${breakdownWorkingDays} working days a year, bank holidays and ${settings.workHolidays} days of leave${settings.birthdayLeaveEnabled ? ' + 1 birthday day' : ''} excluded.`}
-            </p>
+            <div className="flex min-w-0 items-center gap-2">
+              <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
+                <PoundSterling className="w-4 h-4 text-primary shrink-0" /> Breakdown Rates
+              </h3>
+              <InfoTip title="Breakdown rates">
+                <p>
+                  {settings.ukRegion === 'england-and-wales' ? 'England' : settings.ukRegion} rules, weekends excluded.{' '}
+                  {breakdownRateMode === 'normal' &&
+                    `${typeof breakdownWorkingDays === 'number' ? breakdownWorkingDays.toFixed(1) : breakdownWorkingDays} days a year: 52.14 weeks of 5 days, ${settings.workingHoursPerDay} hours each.`}
+                  {breakdownRateMode === 'including_leave' &&
+                    `${breakdownWorkingDays} paid days a year, bank holidays and ${settings.workHolidays} days of leave${settings.birthdayLeaveEnabled ? ' + 1 birthday day' : ''} included.`}
+                  {breakdownRateMode === 'excluding_leave' &&
+                    `${breakdownWorkingDays} working days a year, bank holidays and ${settings.workHolidays} days of leave${settings.birthdayLeaveEnabled ? ' + 1 birthday day' : ''} excluded.`}
+                </p>
+              </InfoTip>
+            </div>
           </div>
           <PillSwitch
             label="Days counted"
@@ -1293,10 +1296,14 @@ export default function TaxIncomeSurface({
       <div className="holiday-tracker surface-card rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-4">
         <div className="holiday-tracker-head border-b border-border/30 pb-3">
           <div className="min-w-0">
-            <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-primary shrink-0" /> Holiday Tracker
-            </h3>
-            <p className="text-xs text-muted-foreground font-mono mt-1">Open a month, then click a day to book from it or edit what is there.</p>
+            <div className="flex min-w-0 items-center gap-2">
+              <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-primary shrink-0" /> Holiday Tracker
+              </h3>
+              <InfoTip title="Holiday tracker">
+                <p>Open a month, then click a day to book from it or edit what is there.</p>
+              </InfoTip>
+            </div>
           </div>
           <div className="flex items-center gap-2 shrink-0 self-start">
             <Button
@@ -1337,7 +1344,7 @@ export default function TaxIncomeSurface({
 
         {!fetchingHolidays && currentTaxYear > realCurrentYear && !hasFetchedHolidaysForYear && (
           <p className="rounded-lg border border-border/30 bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-            Future bank holidays are calculated from the usual UK rules. One-off holidays or rule changes may alter these dates.
+            Estimated from the usual UK rules; one-off changes may alter them.
           </p>
         )}
 
@@ -1711,9 +1718,9 @@ export default function TaxIncomeSurface({
                   ))
                 ) : (
                   <p className="text-xs text-muted-foreground text-center py-2">
-                    All bank-holiday bridges for {currentTaxYear} are already booked.
+                    All bridges for {currentTaxYear} are booked.
                     {optimalPlan.remainingAllowanceAfterPlan > 0 &&
-                      ` Your ${optimalPlan.remainingAllowanceAfterPlan}d left has no better bridge, so use it anytime.`}
+                      ` ${optimalPlan.remainingAllowanceAfterPlan}d left; use it anytime.`}
                   </p>
                 )}
                 {hiddenBridgeCount > 0 && (
@@ -2170,7 +2177,7 @@ export default function TaxIncomeSurface({
               : 'Book leave'}
       </DialogTitle>
       <DialogDescription className="text-xs text-muted-foreground font-mono">
-        Click the first day, then the last. Weekends and bank holidays are not counted.
+        Click the first and last day; weekends and bank holidays don’t count.
       </DialogDescription>
     </DialogHeader>
 
@@ -2394,7 +2401,7 @@ export default function TaxIncomeSurface({
                 const nextVal = !inlineUseBirthdayDay;
                 const count = inlineCount.trim() === '' ? null : adjustHolidayCountForBirthday(Number(inlineCount), inlineBirthdayCount, nextVal);
                 if (count === null) {
-                  toast({ title: 'Check the leave count', description: 'Enter a valid annual leave count with at least one day available to attach birthday leave.', variant: 'destructive' });
+                  toast({ title: 'Check the leave count', description: 'Enter at least one day of leave to attach it.', variant: 'destructive' });
                   return;
                 }
                 setInlineUseBirthdayDay(nextVal);
@@ -2493,7 +2500,7 @@ export default function TaxIncomeSurface({
         <Gift className="w-4 h-4 text-primary" /> Manage Package Benefits & Perks
       </DialogTitle>
       <DialogDescription className="text-xs text-muted-foreground font-mono">
-        Add bonuses, allowances, equity and non-cash benefits from your employer. Cash is taxed through payroll and shown after tax; a benefit in kind is taxed on its value, worked out from your salary, region and tax code.
+        Bonuses, allowances, equity and benefits in kind from your employer.
       </DialogDescription>
     </DialogHeader>
 
@@ -2502,7 +2509,16 @@ export default function TaxIncomeSurface({
       {/* Total Summary */}
       <div className="rounded-lg border border-border/30 bg-muted/20 p-4 flex items-start justify-between gap-4 font-mono">
         <div className="min-w-0 flex-1">
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">Total Active Benefits</span>
+          <span className="flex items-center gap-1">
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Total Active Benefits</span>
+            <InfoTip title="How benefits are taxed">
+              <p>Cash is taxed through payroll and shown after tax.</p>
+              <p>A benefit in kind is taxed on its value, worked out from your salary, region and tax code.</p>
+              {results.benefitTaxCollectedByCode && (
+                <p>Your allowance is below {formatGBPNoPence(UK_STATUTORY_PERSONAL_ALLOWANCE)}, so that tax is collected through your tax code and not taken again here.</p>
+              )}
+            </InfoTip>
+          </span>
           <span className="font-mono text-xl font-bold text-foreground">
             {formatGBP(results.totalBenefitsValue)}
             <span className="text-xs font-normal text-muted-foreground ml-2">/ year</span>
@@ -2514,8 +2530,7 @@ export default function TaxIncomeSurface({
           )}
           {results.benefitTaxCollectedByCode && (
             <span className="block text-xs font-mono text-muted-foreground mt-1">
-              About {formatGBP(results.benefitTax)}/yr benefit-in-kind tax is collected through your tax code (allowance
-              below {formatGBPNoPence(UK_STATUTORY_PERSONAL_ALLOWANCE)}), so it is not taken again here.
+              About {formatGBP(results.benefitTax)}/yr tax collected via your tax code
             </span>
           )}
         </div>
@@ -2642,8 +2657,8 @@ export default function TaxIncomeSurface({
           />
           <p className="text-xs text-muted-foreground font-mono">
             {newBenefitKind === 'cash'
-              ? 'Paid through payroll: income tax, National Insurance and student loan come off it. Kept out of salary take-home.'
-              : 'Not paid to you: income tax is due on its value. Taken from take-home unless your tax code already collects it.'}
+              ? 'Paid through payroll; tax, NI and student loan come off it.'
+              : 'Not paid to you; income tax is due on its value.'}
           </p>
         </div>
 
@@ -2734,7 +2749,6 @@ export default function TaxIncomeSurface({
             <div className="text-center py-6 border border-dashed border-border/40 rounded-lg font-mono">
               <Gift className="w-8 h-8 text-muted-foreground/40 mx-auto mb-2" />
               <p className="text-xs font-medium text-muted-foreground">No extra benefits added yet.</p>
-              <p className="text-xs text-muted-foreground/80 mt-1">Select a preset above or enter custom additions to build your total package.</p>
             </div>
           )}
         </div>
@@ -2758,7 +2772,7 @@ export default function TaxIncomeSurface({
         <TrendingUp className="w-4 h-4 text-positive" aria-hidden="true" /> Compared to UK Minimums
       </DialogTitle>
       <DialogDescription className="text-xs font-mono text-muted-foreground">
-        How your current salary, pension and leave compare against UK statutory minimums (not averages).
+        Your pay, pension and leave against UK statutory minimums.
       </DialogDescription>
     </DialogHeader>
 
@@ -2795,7 +2809,7 @@ export default function TaxIncomeSurface({
               <span className="text-xs font-normal text-muted-foreground ml-2">/ year</span>
             </span>
             <span className="mt-1 block text-xs text-muted-foreground">
-              Notational value of extra days off and employer pension above the UK statutory floor.
+              Value of extra leave and employer pension.
             </span>
           </div>
 
@@ -2804,7 +2818,7 @@ export default function TaxIncomeSurface({
               <div className="min-w-0 flex-1 space-y-1">
                 <span className="block text-xs font-semibold text-foreground">Paid Annual Leave</span>
                 <p className="text-xs text-muted-foreground">
-                  {settings.workHolidays} days vs {UK_MIN_HOLIDAYS} days UK minimum (28 incl. 8 bank holidays), at {formatGBP(dayRate)}/day.
+                  {settings.workHolidays} days vs {UK_MIN_HOLIDAYS} minimum (28 with bank holidays), at {formatGBP(dayRate)}/day.
                 </p>
               </div>
               <div className="shrink-0 text-right tabular-nums">
@@ -2842,7 +2856,7 @@ export default function TaxIncomeSurface({
               <div className="min-w-0 flex-1 space-y-1">
                 <span className="block text-xs font-semibold text-foreground">Hourly Pay vs Living Wage</span>
                 <p className="text-xs text-muted-foreground">
-                  UK National Living Wage (21+, 2026/27) is {formatGBP(UK_NLW_2026_HOURLY)}/hr ({formatGBP(annualNlw)}/yr at {hoursPerDay}h/day) — {formatGBP(aboveNlwAnnual)}/yr above minimum.
+                  National Living Wage (21+, 2026/27): {formatGBP(UK_NLW_2026_HOURLY)}/hr, {formatGBP(annualNlw)}/yr at {hoursPerDay}h/day. You are {formatGBP(aboveNlwAnnual)}/yr above.
                 </p>
               </div>
               <div className="shrink-0 text-right tabular-nums">

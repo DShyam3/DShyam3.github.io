@@ -181,7 +181,7 @@ export function ScheduleItem({
                           name: item.title,
                           title: 'Remove from schedule',
                           confirmLabel: 'Remove',
-                          description: `Remove "${item.title}" from your weekly schedule? The title stays on your watchlist.`,
+                          description: `Remove "${item.title}" from your schedule? It stays on your watchlist.`,
                           onConfirm: () => removeFromSchedule(scheduleItem.id),
                         })
                       }
@@ -210,7 +210,7 @@ export function ScheduleItem({
           <DialogHeader>
             <DialogTitle className="font-serif">Change Schedule Day</DialogTitle>
             <DialogDescription className="sr-only">
-              Choose a different day of the week for this item.
+              Choose a different day.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
@@ -280,7 +280,7 @@ export function ScheduleItem({
                   name: item.title,
                   title: 'Remove from schedule',
                   confirmLabel: 'Remove',
-                  description: `Remove "${item.title}" from your weekly schedule? The title stays on your watchlist.`,
+                  description: `Remove "${item.title}" from your schedule? It stays on your watchlist.`,
                   onConfirm: () => {
                     removeFromSchedule(scheduleItem.id);
                     setDetailOpen(false);

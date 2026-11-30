@@ -34,7 +34,7 @@ export class FinanceSectionBoundary extends Component<{ children: ReactNode }, {
     return (
       <div role="alert" className="py-16 text-center text-sm font-sans space-y-3">
         <p className="font-semibold">{this.state.loadFailure ? 'This finance section could not load.' : 'This finance section ran into a problem.'}</p>
-        <p className="text-muted-foreground">Reload the page to try again. Your saved records are unchanged.</p>
+        <p className="text-muted-foreground">Reload to try again. Saved records are unchanged.</p>
         <Button variant="outline" onClick={() => window.location.reload()}>Reload page</Button>
       </div>
     );

@@ -562,7 +562,7 @@ export default function Dev() {
             {historyTab === 'session' && (
               <div className="space-y-2 rounded-xl border border-border/60 bg-card/40 p-4">
                 <p className="text-xs text-muted-foreground">
-                  The latest 30 calls this browser tab made, before they are batched and saved every 15 seconds.
+                  The latest 30 calls this tab made, before they are saved.
                 </p>
                 {sessionSamples.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No calls captured in this tab yet.</p>
