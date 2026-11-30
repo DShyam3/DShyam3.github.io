@@ -190,6 +190,21 @@ describe('SeasonEpisodeList', () => {
     expect(adminMarkup).toContain('Episode 1 rating: 8.5/10');
   });
 
+  it('labels season chips S1, S2 and names each by that label, in full, with its watched state', () => {
+    const partial = renderList();
+    expect(partial).toContain('aria-label="S1, Season 1, 1 of 3 watched"');
+    expect(partial).toContain('aria-label="S2, Season 2"');
+    expect(partial).toMatch(/>S1<span/);
+    expect(partial).not.toContain('>Season 1<');
+
+    const done = renderList({ watchedKeys: new Set(['42-s2-e1', '42-s2-e2']) });
+    expect(done).toContain('aria-label="S2, Season 2, watched"');
+
+    const specials = renderList({ seasons: [{ id: 7, season_number: 0, episodes: [] }], selectedSeason: 0 });
+    expect(specials).toContain('aria-label="Specials"');
+    expect(specials).toMatch(/>Specials</);
+  });
+
   it('renders worst-case data (empty season, missing dates and titles, long unbreakable title) cleanly', () => {
     const unbreakableTitle = 'Supercalifragilisticexpialidocious'.repeat(8);
     const emptySeasonMarkup = renderList({
