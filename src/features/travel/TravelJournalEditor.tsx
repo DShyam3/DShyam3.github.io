@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { uploadTravelPhoto } from './journal-media';
 import type { JournalController } from './useTravelJournal';
@@ -21,7 +22,8 @@ interface Props {
   onClose: () => void;
 }
 
-const selectClass = 'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm';
+const NONE = '__none';
+const selectClass = '[@media(pointer:coarse)]:min-h-11';
 
 /** Mounted afresh for each edit, keeping failed saves and uploads in the form. */
 export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Props) {
@@ -114,17 +116,17 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
         <form onSubmit={submit}>
           <fieldset disabled={busy} className="space-y-4">
             {edit.table !== 'visits' && <div className="space-y-2"><Label htmlFor={`${id}-title`}>{isPhoto ? 'Caption / image description' : 'Title'}</Label><Input id={`${id}-title`} name="title" required maxLength={200} defaultValue={row && 'title' in row ? row.title : ''} /></div>}
-            {(isMemory || edit.table === 'itinerary') && <div className="space-y-2"><Label htmlFor={`${id}-kind`}>Type</Label><select id={`${id}-kind`} className={selectClass} value={kind} onChange={event => setKind(event.target.value)}>{(isMemory ? ['note', 'favourite', 'photo'] : ['activity', 'flight', 'train', 'stay']).map(value => <option key={value} value={value}>{value}</option>)}</select></div>}
-            {(edit.table === 'visits' || isMemory) && <div className="space-y-2"><Label htmlFor={`${id}-city`}>City</Label><select id={`${id}-city`} className={selectClass} value={cityKey} required onChange={event => { setCityKey(event.target.value); setVisitId(''); }}>{cityOptions.length === 0 && <option value="">Choose a city from Places first</option>}{cityOptions.map(city => <option key={city.city_key} value={city.city_key}>{city.city_name} · {city.country_code}</option>)}</select></div>}
-            {edit.table !== 'trips' && <div className="space-y-2"><Label htmlFor={`${id}-trip`}>Trip</Label><select id={`${id}-trip`} className={selectClass} value={tripId} onChange={event => { setTripId(event.target.value); setVisitId(''); }}><option value="">No trip attached</option>{journal.data.trips.map(trip => <option key={trip.id} value={trip.id}>{trip.title}</option>)}</select></div>}
-            {isMemory && <div className="space-y-2"><Label htmlFor={`${id}-visit`}>Visit</Label><select id={`${id}-visit`} className={selectClass} value={visitId} onChange={event => { const visit = journal.data.visits.find(item => item.id === event.target.value); setVisitId(event.target.value); if (visit) setTripId(visit.trip_id ?? ''); }}><option value="">Across all visits</option>{journal.data.visits.filter(visit => visit.city_key === cityKey && (!tripId || visit.trip_id === tripId)).map(visit => <option key={visit.id} value={visit.id}>{visit.start_date ?? 'Dates not recorded'} · {visit.status}</option>)}</select></div>}
+            {(isMemory || edit.table === 'itinerary') && <div className="space-y-2"><Label htmlFor={`${id}-kind`}>Type</Label><Select value={kind} onValueChange={setKind}><SelectTrigger id={`${id}-kind`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent>{(isMemory ? ['note', 'favourite', 'photo'] : ['activity', 'flight', 'train', 'stay']).map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>}
+            {(edit.table === 'visits' || isMemory) && <div className="space-y-2"><Label htmlFor={`${id}-city`}>City</Label><Select value={cityKey || undefined} onValueChange={value => { setCityKey(value); setVisitId(''); }}><SelectTrigger id={`${id}-city`} className={selectClass}><SelectValue placeholder="Choose a city from Places first" /></SelectTrigger><SelectContent>{cityOptions.map(city => <SelectItem key={city.city_key} value={city.city_key}>{city.city_name} · {city.country_code}</SelectItem>)}</SelectContent></Select></div>}
+            {edit.table !== 'trips' && <div className="space-y-2"><Label htmlFor={`${id}-trip`}>Trip</Label><Select value={tripId || NONE} onValueChange={value => { setTripId(value === NONE ? '' : value); setVisitId(''); }}><SelectTrigger id={`${id}-trip`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>No trip attached</SelectItem>{journal.data.trips.map(trip => <SelectItem key={trip.id} value={trip.id}>{trip.title}</SelectItem>)}</SelectContent></Select></div>}
+            {isMemory && <div className="space-y-2"><Label htmlFor={`${id}-visit`}>Visit</Label><Select value={visitId || NONE} onValueChange={value => { const next = value === NONE ? '' : value; const visit = journal.data.visits.find(item => item.id === next); setVisitId(next); if (visit) setTripId(visit.trip_id ?? ''); }}><SelectTrigger id={`${id}-visit`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>Across all visits</SelectItem>{journal.data.visits.filter(visit => visit.city_key === cityKey && (!tripId || visit.trip_id === tripId)).map(visit => <SelectItem key={visit.id} value={visit.id}>{visit.start_date ?? 'Dates not recorded'} · {visit.status}</SelectItem>)}</SelectContent></Select></div>}
             {!isMemory && <>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2"><Label htmlFor={`${id}-start`}>Start date</Label><Input id={`${id}-start`} name="start_date" type="date" defaultValue={row && 'start_date' in row ? row.start_date ?? '' : ''} /></div>
                 <div className="space-y-2"><Label htmlFor={`${id}-end`}>End date</Label><Input id={`${id}-end`} name="end_date" type="date" defaultValue={row && 'end_date' in row ? row.end_date ?? '' : ''} /></div>
               </div>
               <p className="text-xs text-muted-foreground">Leave dates blank when they are not known. A flight or a planned stay does not count as a confirmed visit.</p>
-              <div className="space-y-2"><Label htmlFor={`${id}-status`}>Status</Label><select id={`${id}-status`} name="status" className={selectClass} defaultValue={row && 'status' in row ? row.status : edit.table === 'visits' ? 'confirmed' : 'planned'}>{(edit.table === 'visits' ? ['confirmed', 'planned', 'transit'] : ['planned', 'completed', 'cancelled']).map(value => <option key={value} value={value}>{value}</option>)}</select></div>
+              <div className="space-y-2"><Label htmlFor={`${id}-status`}>Status</Label><Select name="status" defaultValue={row && 'status' in row ? row.status : edit.table === 'visits' ? 'confirmed' : 'planned'}><SelectTrigger id={`${id}-status`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent>{(edit.table === 'visits' ? ['confirmed', 'planned', 'transit'] : ['planned', 'completed', 'cancelled']).map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
             </>}
             {edit.table === 'itinerary' && <>
               <div className="grid grid-cols-2 gap-3"><div className="space-y-2"><Label htmlFor={`${id}-origin`}>From / location</Label><Input id={`${id}-origin`} name="origin" maxLength={200} defaultValue={edit.row?.origin ?? ''} /></div><div className="space-y-2"><Label htmlFor={`${id}-destination`}>To</Label><Input id={`${id}-destination`} name="destination" maxLength={200} defaultValue={edit.row?.destination ?? ''} /></div></div>

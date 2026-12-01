@@ -22,7 +22,6 @@ import {
 } from '@/components/ui/dialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
@@ -35,6 +34,8 @@ import { DialogFooter } from '@/components/ui/dialog';
 import { formatReadableDate } from '@/features/finance/utils/calculations';
 import { ChevronDown, PiggyBank, X } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
+
+const NO_ACCOUNT = '__none';
 
 export default function GoalsSurface() {
   const { toast } = useToast();
@@ -589,18 +590,22 @@ export default function GoalsSurface() {
                   onChange={(e) => setNewContribution({ ...newContribution, note: e.target.value })}
                   className="rounded-lg h-11 border-border/40 bg-background/50 text-xs font-mono"
                 />
-                <NativeSelect
-                  value={newContribution.bankAccountId || ''}
-                  onChange={(e) => setNewContribution({ ...newContribution, bankAccountId: e.target.value })}
-                  className="rounded-lg border border-border/40 bg-background/50 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary hover:bg-background/80 transition-colors font-mono"
+                <Select
+                  value={newContribution.bankAccountId || NO_ACCOUNT}
+                  onValueChange={(value) => setNewContribution({ ...newContribution, bankAccountId: value === NO_ACCOUNT ? '' : value })}
                 >
-                  <option value="">No linked account (Manual)</option>
-                  {bankAccounts.map(acc => (
-                    <option key={acc.id} value={acc.id}>
-                      {acc.name} ({acc.type} - {formatGBP(acc.balance)})
-                    </option>
-                  ))}
-                </NativeSelect>
+                  <SelectTrigger className="h-11 rounded-lg border-border/40 bg-background/50 text-xs text-foreground focus:ring-1 focus:ring-primary hover:bg-background/80 transition-colors font-mono">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NO_ACCOUNT}>No linked account (Manual)</SelectItem>
+                    {bankAccounts.map(acc => (
+                      <SelectItem key={acc.id} value={acc.id}>
+                        {acc.name} ({acc.type} - {formatGBP(acc.balance)})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <Button type="submit" className="rounded-lg bg-primary text-primary-foreground font-mono text-xs">
                   Add Contribution
                 </Button>

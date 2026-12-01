@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { inferTravelColumns, importedRowMatches, parseTravelCsv, parseTravelIcs, TRAVEL_IMPORT_MAX_BYTES, type TravelColumn, type TravelColumnMapping } from './journal-import';
 import type { JournalDraft, TravelItinerary, TravelTrip } from './journal-types';
 import { compareItineraryStart } from './journal-summary';
@@ -15,6 +16,7 @@ interface TravelImportDialogProps {
   trips: TravelTrip[];
   onImport: (rows: JournalDraft<TravelItinerary>[]) => Promise<void>;
 }
+const NONE = '__none';
 const fields: [TravelColumn, string][] = [
   ['date', 'Departure / start date'], ['title', 'Title'], ['origin', 'From'], ['destination', 'To'],
   ['airline', 'Airline'], ['flightNumber', 'Flight number'], ['endDate', 'Arrival / end date'],
@@ -98,20 +100,26 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, onImpo
             <div className="grid gap-3 sm:grid-cols-2 mt-3">
               {fields.map(([field, label]) => <div key={field} className="space-y-1">
                 <Label htmlFor={`${id}-${field}`}>{label}</Label>
-                <select id={`${id}-${field}`} className="w-full rounded-md border border-input bg-background p-2 text-sm" value={mapping[field] ?? autoMapping[field] ?? ''} onChange={event => { setMapping(current => ({ ...current, [field]: event.target.value })); setExcluded(new Set()); setStatuses({}); }}>
-                  <option value="">Not provided</option>
-                  {parsed.result.headers.map(header => <option key={header} value={header}>{header}</option>)}
-                </select>
+                <Select value={(mapping[field] ?? autoMapping[field]) || NONE} onValueChange={value => { setMapping(current => ({ ...current, [field]: value === NONE ? '' : value })); setExcluded(new Set()); setStatuses({}); }}>
+                  <SelectTrigger id={`${id}-${field}`} className="[@media(pointer:coarse)]:min-h-11"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>Not provided</SelectItem>
+                    {parsed.result.headers.map(header => <SelectItem key={header} value={header}>{header}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>)}
             </div>
           </details>}
           {parsed.result && <>
             <div className="space-y-1">
               <Label htmlFor={`${id}-trip`}>Attach selected items to a trip</Label>
-              <select id={`${id}-trip`} className="w-full rounded-md border border-input bg-background p-2 text-sm" value={tripId} onChange={event => setTripId(event.target.value)}>
-                <option value="">Leave unassigned</option>
-                {trips.map(trip => <option value={trip.id} key={trip.id}>{trip.title}</option>)}
-              </select>
+              <Select value={tripId || NONE} onValueChange={value => setTripId(value === NONE ? '' : value)}>
+                <SelectTrigger id={`${id}-trip`} className="[@media(pointer:coarse)]:min-h-11"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Leave unassigned</SelectItem>
+                  {trips.map(trip => <SelectItem value={trip.id} key={trip.id}>{trip.title}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <p className="text-sm" aria-live="polite">{chosen.length} selected · {unchanged.size} already saved{changedCount > 0 ? ` · ${changedCount} changed since import` : ''} · {parsed.result.issues.length} need review</p>
@@ -133,7 +141,7 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, onImpo
                     <td className="p-2 min-w-40"><p>{row.title}</p><p className="text-xs text-muted-foreground">{row.start_date}{row.start_time ? ` · ${row.start_time}` : ''}{row.time_zone ? ` ${row.time_zone}` : row.start_time ? ' · local time, zone unknown' : ''}</p>{row.end_date && <p className="text-xs text-muted-foreground">Until {row.end_date}{row.end_time ? ` · ${row.end_time}` : ''}{row.arrival_time_zone ? ` ${row.arrival_time_zone}` : ''}</p>}
                       {previous && <p className="text-xs text-muted-foreground">{unchanged.has(index) ? 'Already imported — skipped' : row.status === 'cancelled' && previous.status !== 'cancelled' ? 'Cancelled at source — skipped; review the saved item' : 'Changed since import — skipped; review the saved item'}</p>}
                     </td>
-                    <td className="p-2 align-top"><select aria-label={`Status for ${row.title}`} disabled={Boolean(previous)} className="rounded-md border border-input bg-background p-1 text-xs" value={previous ? previous.status : statuses[index] ?? row.status} onChange={event => setStatuses(current => ({ ...current, [index]: event.target.value as TravelItinerary['status'] }))}><option value="planned">Planned / unconfirmed</option><option value="completed">Completed</option><option value="cancelled">Cancelled</option></select></td>
+                    <td className="p-2 align-top"><Select disabled={Boolean(previous)} value={previous ? previous.status : statuses[index] ?? row.status} onValueChange={value => setStatuses(current => ({ ...current, [index]: value as TravelItinerary['status'] }))}><SelectTrigger aria-label={`Status for ${row.title}`} className="min-h-8 w-auto px-2 py-1 text-xs [@media(pointer:coarse)]:min-h-11"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="planned">Planned / unconfirmed</SelectItem><SelectItem value="completed">Completed</SelectItem><SelectItem value="cancelled">Cancelled</SelectItem></SelectContent></Select></td>
                   </tr>;
                 })}</tbody>
               </table>

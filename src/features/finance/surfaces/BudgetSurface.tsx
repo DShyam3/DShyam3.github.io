@@ -39,7 +39,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { InfoTip } from '@/components/ui/info-tip';
 import { BudgetCategory, BudgetItem } from '@/features/finance/finance-types';
@@ -48,6 +48,8 @@ import { cn } from '@/lib/utils';
 import { useSpendingLedger } from '../useSpendingLedger';
 import { Activity, ChevronDown, ChevronRight, Edit2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { Bar, BarChart, Cell, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
+
+const NO_TEMPLATE = '__none';
 
 export default function BudgetSurface({ totalSpent }: { totalSpent: number }) {
   const { toast } = useToast();
@@ -994,10 +996,10 @@ return (
     <form onSubmit={handleAddCategory} className="space-y-4 py-2">
       <div className="space-y-1">
         <Label htmlFor="cat-template" className="text-xs">Select Template (Auto-fills details)</Label>
-        <NativeSelect
-          id="cat-template"
-          onChange={(e) => {
-            const idx = parseInt(e.target.value, 10);
+        <Select
+          defaultValue={NO_TEMPLATE}
+          onValueChange={(value) => {
+            const idx = parseInt(value === NO_TEMPLATE ? '' : value, 10);
             if (!isNaN(idx) && DEFAULT_CATEGORY_TEMPLATES[idx]) {
               const preset = DEFAULT_CATEGORY_TEMPLATES[idx];
               setNewCategoryName(preset.name);
@@ -1010,16 +1012,19 @@ return (
               setNewCategoryBudget('');
             }
           }}
-          className="rounded-lg border border-primary/20 bg-background/50 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary hover:bg-background/80 transition-colors"
-          defaultValue=""
         >
-          <option value="">Start a new one from scratch</option>
-          {DEFAULT_CATEGORY_TEMPLATES.map((preset, idx) => (
-            <option key={preset.id} value={idx}>
-              {preset.emoji} {preset.name}
-            </option>
-          ))}
-        </NativeSelect>
+          <SelectTrigger id="cat-template" className="h-11 rounded-lg border-primary/20 bg-background/50 text-xs text-foreground focus:ring-1 focus:ring-primary hover:bg-background/80 transition-colors">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NO_TEMPLATE}>Start a new one from scratch</SelectItem>
+            {DEFAULT_CATEGORY_TEMPLATES.map((preset, idx) => (
+              <SelectItem key={preset.id} value={String(idx)}>
+                {preset.emoji} {preset.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-1">
         <Label htmlFor="cat-new-name">Category Name</Label>
@@ -1047,16 +1052,16 @@ return (
       </div>
       <div className="space-y-1">
         <Label htmlFor="cat-new-group">Allocation Group</Label>
-        <select
-          id="cat-new-group"
-          value={newCategoryGroup}
-          onChange={(e) => setNewCategoryGroup(e.target.value as 'needs' | 'wants' | 'savings')}
-          className="flex w-full rounded-lg border border-primary/20 bg-background/50 h-10 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-        >
-          <option value="needs">Needs</option>
-          <option value="wants">Wants</option>
-          <option value="savings">Savings</option>
-        </select>
+        <Select value={newCategoryGroup} onValueChange={(value) => setNewCategoryGroup(value as 'needs' | 'wants' | 'savings')}>
+          <SelectTrigger id="cat-new-group" className="h-10 rounded-lg border-primary/20 bg-background/50 text-sm text-foreground focus:ring-1 focus:ring-primary [@media(pointer:coarse)]:min-h-11">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="needs">Needs</SelectItem>
+            <SelectItem value="wants">Wants</SelectItem>
+            <SelectItem value="savings">Savings</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-1">
         <Label htmlFor="cat-new-emoji">Category Emoji</Label>
@@ -1106,16 +1111,16 @@ return (
       </div>
       <div className="space-y-1">
         <Label htmlFor="cat-edit-group">Allocation Group</Label>
-        <select
-          id="cat-edit-group"
-          value={newCategoryGroup}
-          onChange={(e) => setNewCategoryGroup(e.target.value as 'needs' | 'wants' | 'savings')}
-          className="flex w-full rounded-lg border border-primary/20 bg-background/50 h-10 px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-        >
-          <option value="needs">Needs</option>
-          <option value="wants">Wants</option>
-          <option value="savings">Savings</option>
-        </select>
+        <Select value={newCategoryGroup} onValueChange={(value) => setNewCategoryGroup(value as 'needs' | 'wants' | 'savings')}>
+          <SelectTrigger id="cat-edit-group" className="h-10 rounded-lg border-primary/20 bg-background/50 text-sm text-foreground focus:ring-1 focus:ring-primary [@media(pointer:coarse)]:min-h-11">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="needs">Needs</SelectItem>
+            <SelectItem value="wants">Wants</SelectItem>
+            <SelectItem value="savings">Savings</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
       <div className="space-y-1">
         <Label htmlFor="cat-edit-emoji">Category Emoji</Label>

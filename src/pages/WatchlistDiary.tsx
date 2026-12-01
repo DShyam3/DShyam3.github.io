@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
 import { DiaryList } from '@/features/watchlist/components/diary/DiaryList';
 import { WatchHistoryImport } from '@/features/watchlist/components/import/WatchHistoryImport';
@@ -102,14 +102,14 @@ export default function WatchlistDiary() {
           <div className="space-y-6">
             <label className="flex items-center gap-3 text-sm">
               <span>Year</span>
-              <NativeSelect
-                value={year}
-                onChange={(event) => setPickedYear(Number(event.target.value))}
-                wrapperClassName="w-32"
-                className="rounded-lg border bg-background text-sm"
-              >
-                {years.map((y) => <option key={y} value={y}>{y}</option>)}
-              </NativeSelect>
+              <Select value={String(year)} onValueChange={(value) => setPickedYear(Number(value))}>
+                <SelectTrigger className="h-11 w-32 rounded-lg">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {years.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </label>
             <YearReviewView review={review} />
           </div>

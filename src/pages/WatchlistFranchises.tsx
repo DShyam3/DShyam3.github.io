@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { MetricTile } from '@/components/ui/metric-tile';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { SectionFailure } from '@/features/watchlist/components/SectionFailure';
@@ -522,18 +522,18 @@ export default function WatchlistFranchises() {
       </div>
 
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <NativeSelect
-          aria-label="Franchise categories"
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value as FranchiseCategory)}
-          wrapperClassName="w-full sm:hidden"
-        >
-          {categoryButtons.map((cat) => (
-            <option key={cat.id} value={cat.id}>
-              {cat.label} ({cat.count})
-            </option>
-          ))}
-        </NativeSelect>
+        <Select value={categoryFilter} onValueChange={(value) => setCategoryFilter(value as FranchiseCategory)}>
+          <SelectTrigger aria-label="Franchise categories" className="h-11 w-full sm:hidden">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {categoryButtons.map((cat) => (
+              <SelectItem key={cat.id} value={cat.id}>
+                {cat.label} ({cat.count})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
         <div
           className="hidden sm:flex flex-wrap items-center gap-1 rounded-full border border-border/70 bg-card/60 p-1"
@@ -599,18 +599,18 @@ export default function WatchlistFranchises() {
             ) : null}
           </div>
 
-          <NativeSelect
-            aria-label="Completion status"
-            value={progressFilter}
-            onChange={(e) => setProgressFilter(e.target.value as FranchiseProgress)}
-            wrapperClassName="w-auto sm:hidden"
-          >
-            {PROGRESS_OPTIONS.map((opt) => (
-              <option key={opt.key} value={opt.key}>
-                {opt.label}
-              </option>
-            ))}
-          </NativeSelect>
+          <Select value={progressFilter} onValueChange={(value) => setProgressFilter(value as FranchiseProgress)}>
+            <SelectTrigger aria-label="Completion status" className="h-11 w-auto sm:hidden">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PROGRESS_OPTIONS.map((opt) => (
+                <SelectItem key={opt.key} value={opt.key}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <SegmentedControl
             label="Completion status"
             options={PROGRESS_OPTIONS}
@@ -619,18 +619,18 @@ export default function WatchlistFranchises() {
             className="hidden sm:inline-flex"
           />
 
-          <NativeSelect
-            aria-label="Sort franchises"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as FranchiseSort)}
-            wrapperClassName="w-auto sm:hidden"
-          >
-            {SORT_OPTIONS.map((opt) => (
-              <option key={opt.key} value={opt.key}>
-                {opt.label}
-              </option>
-            ))}
-          </NativeSelect>
+          <Select value={sortBy} onValueChange={(value) => setSortBy(value as FranchiseSort)}>
+            <SelectTrigger aria-label="Sort franchises" className="h-11 w-auto sm:hidden">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SORT_OPTIONS.map((opt) => (
+                <SelectItem key={opt.key} value={opt.key}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <SegmentedControl
             label="Sort franchises"
             options={SORT_OPTIONS}
