@@ -187,7 +187,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
               <AlertTriangle className="h-4 w-4 flex-shrink-0" />
               <div>
                 <p className="font-semibold">No scheduled cron execution was recorded.</p>
-                <p className="text-destructive/80 mt-1">
+                <p className="text-destructive mt-1">
                   {formatSyncPart(entry)
                     ? `The nightly background sync runs in ${entry.shard_count} parts from ${nightlyStart} UTC, and ${formatSyncPart(entry)} did not log a run for this calendar day.`
                     : `The scheduled ${nightlyStart} UTC daily background sync did not log a run for this calendar day.`}{' '}
@@ -254,7 +254,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
                 </Button>
               </div>
               <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 max-h-32 overflow-y-auto">
-                <pre className="text-xs font-mono text-destructive/90 whitespace-pre-wrap break-all leading-relaxed">
+                <pre className="text-xs font-mono text-destructive whitespace-pre-wrap break-all leading-relaxed">
                   {entry.error_message}
                 </pre>
               </div>

@@ -136,7 +136,7 @@ function MediaFace({
             alt={title}
             className={cn(
               'w-full h-full relative',
-              loadedImage !== image && 'opacity-0',
+              loadedImage !== image && 'invisible',
               IMAGE_FIT_CLASS[imageFit],
               cutoutClass,
             )}
@@ -205,7 +205,7 @@ function MediaFace({
             </span>
           )}
         </div>
-        <p className="card-sub text-xs text-muted-foreground/80 line-clamp-2 min-h-[2rem]">
+        <p className="card-sub text-xs text-muted-foreground line-clamp-2 min-h-[2rem]">
           {excerpt ?? '\u00a0'}
         </p>
         {/* Below the text rather than over the artwork, where they covered
@@ -366,7 +366,7 @@ export function EntityCard<T extends CollectionRow, R>({
 
   return (
     <>
-      <div ref={cardRef} className={cn(dimmed && 'opacity-60 hover:opacity-100 transition-opacity')}>
+      <div ref={cardRef} className={cn(dimmed && '[&_img]:opacity-60 [&_img]:transition-opacity [&:hover_img]:opacity-100')}>
         <Face
           Fallback={card.fallbackIcon ?? DEFAULT_FALLBACK[card.variant]}
           imageFit={card.imageFit ?? 'cover'}

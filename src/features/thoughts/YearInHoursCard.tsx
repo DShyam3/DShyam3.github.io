@@ -36,7 +36,7 @@ export function YearInHoursCard() {
         <div className="card-meta flex items-baseline justify-between gap-2 min-h-[1rem]">
           <p className="text-xs text-muted-foreground line-clamp-1 min-w-0">Try it yourself</p>
         </div>
-        <p className="card-sub text-xs text-muted-foreground/80 line-clamp-2 min-h-[2rem]">
+        <p className="card-sub text-xs text-muted-foreground line-clamp-2 min-h-[2rem]">
           Where a year goes. Move the sliders.
         </p>
       </div>

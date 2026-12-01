@@ -246,6 +246,63 @@ decorative accents. A rose photo card is not an error; a sage account card is
 not proof of a healthy balance. Labels, signs and explanations convey meaning.
 Charts must preserve series identity when their data is filtered or reordered.
 
+### Text contrast floor
+
+`muted-foreground` is the quietest text colour there is. The text tokens
+(`foreground`, `muted-foreground`, `primary`, `positive`, `destructive`) clear
+4.5:1 at full strength on every neutral surface (`background`, `card`,
+`popover`, `secondary`, `muted`, `accent` and their tints) in both themes; an
+opacity modifier is what takes them below: `text-muted-foreground/70` on a
+`bg-muted/20` row measured 3.2:1, `opacity-60` on an unreleased calendar card
+4.4:1, and chart ticks at `fill: currentColor; opacity: 0.5` 3.3:1.
+
+- Never dilute text with opacity: no `text-<token>/<n>`, no `opacity-*` on an
+  element that holds text, no `opacity` on a chart tick or label. To make text
+  quieter, change its token to `muted-foreground`; to dim an item, dim its
+  artwork (`[&_img]:opacity-60`), mute its title, and say its state in words.
+- Text on a filled token uses that token's `-foreground` (`bg-positive
+  text-positive-foreground`), never `text-white`: white on dark `positive`
+  is 2.50:1.
+- `text-foreground/70` and above is the one dilution that passes (5.35:1 worst
+  case, light). Use `muted-foreground` instead of going lower.
+- Exempt: decorative icons (empty-state glyphs), disabled controls
+  (`disabled:opacity-50`, unreleased episodes that cannot be marked), and
+  hover-only brightening of text that already passes.
+- Chart axis ticks and reference labels use
+  `fill: 'hsl(var(--muted-foreground))'`.
+
+Measured `muted-foreground` on each surface (WCAG ratio; blended tints worked
+out over `card`):
+
+| Surface | Light `30 11% 33%` | Dark `34 12% 58%` |
+|---|---|---|
+| `background` | 5.84 | 6.39 |
+| `card` | 6.53 | 6.02 |
+| `popover` | 6.91 | 5.58 |
+| `secondary` / `well` | 5.22 | 5.27 / 6.52 |
+| `muted` | 5.31 | 5.40 |
+| `accent` (hover, focused menu item) | 5.25 | 4.82 |
+| `bg-card/50` over `background` | 6.18 | 6.21 |
+| `bg-muted/20` over `card` | 6.27 | 5.90 |
+
+The token needed no change; at `/90` it already fails (4.27:1 light on
+`secondary`, 4.20:1 dark on `accent`).
+
+Dark `destructive` was the one token below the floor at full strength
+(`352 64% 58%`: 4.38:1 on `card`, 3.51:1 on `accent`). It is `352 64% 66%`:
+5.71:1 on `card`, 5.30:1 on `popover`, 4.57:1 on `accent`, and dark
+`destructive-foreground` on it rose from 4.65:1 to 6.06:1.
+
+Still below the floor (not part of this pass):
+
+- Light `chart-4` and dark `chart-5` used as text on Tax & income (3.4–4.4:1;
+  fixing them by lightness moves the chart palette).
+- Budget's white count badges on category colours (2.4–4.0:1 dark).
+- A token on its own tint: light `text-positive` on `bg-positive/20` 4.32:1
+  (Tax & income leave cells), dark `text-destructive` on `bg-destructive/20`
+  4.24:1 (sync status), the half-day `/0.3` gradients 3.5–3.9:1, and
+  `text-amber-500` on its tint in the sync dialog.
+
 ## Typography
 
 | Role | Typeface | Treatment |
@@ -472,8 +529,9 @@ brands, in portrait and landscape.
   date read together with Today at the end; explanatory text lives in a
   details disclosure. Each calendar event is one segment, split from the next
   by a hairline: its card (planned filled, suggested dashed, both with a
-  poster thumbnail), then its own captions, then its actions. Only the card
-  dims for an unreleased event; captions and actions keep full contrast. A
+  poster thumbnail), then its own captions, then its actions. An unreleased
+  event dims only its poster and mutes its title (see *Text contrast floor*);
+  captions and actions keep full contrast. A
   suggestion states "Out today" or "Not out yet" in words instead of repeating
   its day's date, and its button's accessible name carries title, kind, label
   and status. Below a `12.5rem` card width the title takes its own line under

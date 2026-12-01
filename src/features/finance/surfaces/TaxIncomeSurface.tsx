@@ -1901,7 +1901,7 @@ export default function TaxIncomeSurface({
                       } else if (isBankHoliday) {
                         cellClass += "text-chart-5 font-bold bg-chart-5/20 border border-chart-5/50";
                       } else if (isWeekend) {
-                        cellClass += "text-muted-foreground/30";
+                        cellClass += "text-muted-foreground";
                       } else if (isInBirthdayWindow) {
                         cellClass += "text-foreground border border-dashed border-primary/35 hover:bg-muted/40";
                       } else {
@@ -1976,7 +1976,7 @@ export default function TaxIncomeSurface({
                                 } else if (detail.startsWith('Booked Leave')) {
                                   colorClass = "text-positive font-semibold";
                                 } else if (detail === 'Weekend') {
-                                  colorClass = "text-muted-foreground/50";
+                                  colorClass = "text-muted-foreground";
                                 }
                                 return (
                                   <p key={idx} className={colorClass}>{detail}</p>
@@ -2713,7 +2713,7 @@ export default function TaxIncomeSurface({
                         : `Benefit in kind · ${benefit.type === 'percentage' ? `${benefit.amount}% of base salary` : 'Fixed annual'}`}
                     </p>
                     {benefit.notes && !/benefit\s+in\s+kind/i.test(benefit.notes) && (
-                      <p className="text-xs text-muted-foreground/80 font-mono">{benefit.notes}</p>
+                      <p className="text-xs text-muted-foreground font-mono">{benefit.notes}</p>
                     )}
                   </div>
                 </div>

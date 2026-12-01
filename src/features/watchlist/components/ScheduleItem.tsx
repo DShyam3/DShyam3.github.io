@@ -142,7 +142,7 @@ export function ScheduleItem({
               {item.title}
             </p>
             {scheduleItem.mode === 'date' && scheduleItem.scheduledDate && (
-              <p className="text-xs text-primary/80">{new Date(`${scheduleItem.scheduledDate}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+              <p className="text-xs text-primary">{new Date(`${scheduleItem.scheduledDate}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
             )}
             <div className="flex items-center gap-1">
               {item.category === 'TV Shows' ? (
@@ -151,7 +151,7 @@ export function ScheduleItem({
                 <Film className="h-2.5 w-2.5 text-muted-foreground" />
               )}
               {item.category === 'TV Shows' && getAutoStatus(item) && (
-                <span className="text-xs text-muted-foreground opacity-70 truncate">
+                <span className="text-xs text-muted-foreground truncate">
                   {getAutoStatus(item)}
                 </span>
               )}

@@ -304,11 +304,11 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
               {formatGBP(portfolioStats.totalPortfolioValue)}
             </div>
             {portfolioStats.investmentAccountsCash > 0 ? (
-              <span className="text-xs text-muted-foreground/80 block font-mono">
+              <span className="text-xs text-muted-foreground block font-mono">
                 {portfolioStats.valuatedHoldings}/{holdings.length} valued · incl. {formatGBP(portfolioStats.investmentAccountsCash)} cash
               </span>
             ) : (
-              <span className="text-xs text-muted-foreground/80 block font-mono">
+              <span className="text-xs text-muted-foreground block font-mono">
                 {portfolioStats.valuatedHoldings}/{holdings.length} holdings valued
               </span>
             )}
@@ -323,7 +323,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
             <div className="text-2xl sm:text-3xl font-mono font-bold tabular-nums text-foreground tracking-tight">
               {formatGBP(portfolioStats.totalCost)}
             </div>
-            <span className="text-xs text-muted-foreground/80 block font-mono">
+            <span className="text-xs text-muted-foreground block font-mono">
               Total principal cost basis
             </span>
           </div>
@@ -340,7 +340,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
             )}>
               {portfolioStats.profitLoss >= 0 ? '+' : ''}{formatGBP(portfolioStats.profitLoss)}
             </div>
-            <span className="text-xs text-muted-foreground/80 block font-mono">
+            <span className="text-xs text-muted-foreground block font-mono">
               Across {portfolioStats.comparableHoldings}/{holdings.length} comparable holdings
             </span>
           </div>
@@ -357,7 +357,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
             )}>
               {portfolioStats.totalReturnPercent >= 0 ? '+' : ''}{portfolioStats.totalReturnPercent.toFixed(2)}%
             </div>
-            <span className="text-xs text-muted-foreground/80 block font-mono">
+            <span className="text-xs text-muted-foreground block font-mono">
               ROI where cost and price are known
             </span>
           </div>

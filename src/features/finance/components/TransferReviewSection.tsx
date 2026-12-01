@@ -220,7 +220,7 @@ export function TransferReviewSection() {
             >
               <div className="min-w-0 flex-1 text-xs font-mono truncate">
                 {transactionName(link.outflowTransactionId)} {'→'} {transactionName(link.inflowTransactionId)}
-                <span className="text-muted-foreground/60"> · confirmed as a transfer</span>
+                <span className="text-muted-foreground"> · confirmed as a transfer</span>
               </div>
               <button
                 type="button"
@@ -263,7 +263,7 @@ export function TransferReviewSection() {
             >
               <div className="min-w-0 flex-1 text-xs font-mono truncate">
                 {transactionName(dismissal.outflowTransactionId)} {'→'} {transactionName(dismissal.inflowTransactionId)}
-                <span className="text-muted-foreground/60"> · not a transfer</span>
+                <span className="text-muted-foreground"> · not a transfer</span>
               </div>
               <button
                 type="button"
@@ -346,7 +346,7 @@ export function TransferReviewSection() {
             >
               <div className="min-w-0 flex-1 text-xs font-mono truncate">
                 {transactionName(decision.transactionId)} ({accountName(accountOf(decision.transactionId))})
-                <span className="text-muted-foreground/60"> · your own account, not counted</span>
+                <span className="text-muted-foreground"> · your own account, not counted</span>
               </div>
               <button
                 type="button"
@@ -377,7 +377,7 @@ export function TransferReviewSection() {
                 >
                   <div className="min-w-0 flex-1 text-xs font-mono truncate">
                     {transactionName(decision.transactionId)}
-                    <span className="text-muted-foreground/60"> · real spending or income</span>
+                    <span className="text-muted-foreground"> · real spending or income</span>
                   </div>
                   <button
                     type="button"

@@ -491,7 +491,7 @@ const Index = () => {
                             <p className="text-sm font-medium leading-snug text-foreground">
                               {org}
                             </p>
-                            <p className="mt-2 text-xs leading-relaxed text-muted-foreground/80">
+                            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
                               {[
                                 entry.item.location,
                                 `${entry.item.start_date} - ${entry.item.end_date}`,

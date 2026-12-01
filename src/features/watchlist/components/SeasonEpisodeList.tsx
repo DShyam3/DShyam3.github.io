@@ -155,7 +155,7 @@ export function SeasonEpisodeList({
                 {label}
                 {seasonWatched && <span className="ml-2 text-xs">✓</span>}
                 {!seasonWatched && watchedCount > 0 && (
-                  <span className="ml-2 text-xs opacity-60">
+                  <span className="ml-2 text-xs">
                     {watchedCount}/{season.episodes.length}
                   </span>
                 )}
@@ -234,7 +234,7 @@ export function SeasonEpisodeList({
                 <span>
                   Mark {currentSeason.season_number === 0 ? 'Specials' : `Season ${currentSeason.season_number}`} as Complete
                   {currentWatchedCount > 0 && (
-                    <span className="opacity-60 ml-1">
+                    <span className="ml-1">
                       ({currentWatchedCount}/{currentSeason.episodes.length}{' '}
                       watched)
                     </span>
@@ -316,7 +316,7 @@ export function SeasonEpisodeList({
                     toggleEpisodeWatched &&
                     'hover:bg-secondary/50',
                   watched &&
-                    'bg-secondary/60 opacity-60 border-l-foreground/40',
+                    'bg-secondary/60 border-l-foreground/40',
                   watched &&
                     toggleEpisodeWatched &&
                     'hover:bg-secondary/70',
@@ -331,7 +331,7 @@ export function SeasonEpisodeList({
                       <h4
                         className={cn(
                           'min-w-0 break-words text-sm font-medium',
-                          watched && 'line-through opacity-70',
+                          watched && 'line-through text-muted-foreground',
                         )}
                       >
                         {episode.title || 'Title unavailable'}

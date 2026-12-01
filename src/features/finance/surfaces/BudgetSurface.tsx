@@ -662,7 +662,7 @@ return (
         )}
       >
         <span>All Regular Categories</span>
-        <span className="text-xs leading-5 opacity-80 bg-background/20 px-2 rounded-full font-mono">
+        <span className="text-xs leading-5 bg-background/20 px-2 rounded-full font-mono">
           {budgetCategories.filter(isCategoryActive).length}
         </span>
       </button>
@@ -958,7 +958,7 @@ return (
                             <span className="text-right tabular-nums"><span className="block text-xs text-muted-foreground">Budget</span>{formatGBP(item.budgeted)}</span>
                             <span className={cn(
                               "text-right font-medium tabular-nums",
-                              itemLeft >= 0 ? "text-positive/90" : "text-destructive/90"
+                              itemLeft >= 0 ? "text-positive" : "text-destructive"
                             )}>
                               <span className="block text-xs font-normal text-muted-foreground">Remaining</span>
                               {itemLeft >= 0 ? formatGBP(itemLeft) : `-${formatGBP(Math.abs(itemLeft))}`}

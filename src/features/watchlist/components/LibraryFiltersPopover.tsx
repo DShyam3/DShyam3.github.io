@@ -117,7 +117,7 @@ export function LibraryFiltersPopover({
                       {platformLabel(p)}
                     </span>
                   </span>
-                  <span className="text-xs opacity-50">({getPlatformCount(p)})</span>
+                  <span className="text-xs text-muted-foreground">({getPlatformCount(p)})</span>
                 </div>
               </SelectItem>
             ))}
@@ -162,7 +162,7 @@ export function LibraryFiltersPopover({
               <SelectItem key={g} value={g}>
                 <div className="flex items-center justify-between gap-4 w-full">
                   <span>{g}</span>
-                  <span className="text-xs opacity-50">({getGenreCount(g)})</span>
+                  <span className="text-xs text-muted-foreground">({getGenreCount(g)})</span>
                 </div>
               </SelectItem>
             ))}
@@ -188,7 +188,7 @@ export function LibraryFiltersPopover({
                   <SelectItem key={status} value={status}>
                     <div className="flex items-center justify-between gap-4 w-full">
                       <span>{status === 'Canceled' ? 'Cancelled' : status}</span>
-                      <span className="text-xs opacity-50">({getStatusCount(status)})</span>
+                      <span className="text-xs text-muted-foreground">({getStatusCount(status)})</span>
                     </div>
                   </SelectItem>
                 ))}
