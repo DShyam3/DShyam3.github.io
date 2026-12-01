@@ -56,7 +56,7 @@ export interface BudgetPresetOption {
 }
 
 export interface BudgetPresetGroup {
-  /** Keys this group's selection, and names its <select> for tests and labels. */
+  /** Keys this group's selection, and names its preset menu for tests and labels. */
   kind: string;
   matches: (cat: BudgetCategory) => boolean;
   /**

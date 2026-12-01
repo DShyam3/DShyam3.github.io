@@ -1131,20 +1131,24 @@ export function TaxIncomeSettingsDialog({
                               </div>
                               <div className="space-y-1">
                                 <Label className="text-xs text-muted-foreground">Frequency</Label>
-                                <select
+                                <Select
                                   value={template.frequency}
-                                  onChange={(e) => {
+                                  onValueChange={(value) => {
                                     const updated = [...draftRecurringTemplates];
-                                    updated[idx] = { ...template, frequency: e.target.value as RecurringTemplate['frequency'] };
+                                    updated[idx] = { ...template, frequency: value as RecurringTemplate['frequency'] };
                                     setDraftRecurringTemplates(updated);
                                   }}
-                                  className="flex w-full rounded-lg border border-border/40 bg-background/50 h-8 px-2 text-xs text-foreground focus:outline-none font-mono"
                                 >
-                                  <option value="weekly">Weekly</option>
-                                  <option value="monthly">Monthly</option>
-                                  <option value="quarterly">Quarterly</option>
-                                  <option value="annually">Annually</option>
-                                </select>
+                                  <SelectTrigger className="h-8 min-h-8 rounded-lg border-border/40 bg-background/50 px-2 py-0 text-xs text-foreground font-mono [@media(pointer:coarse)]:min-h-11">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="weekly">Weekly</SelectItem>
+                                    <SelectItem value="monthly">Monthly</SelectItem>
+                                    <SelectItem value="quarterly">Quarterly</SelectItem>
+                                    <SelectItem value="annually">Annually</SelectItem>
+                                  </SelectContent>
+                                </Select>
                               </div>
                             </div>
                           </div>

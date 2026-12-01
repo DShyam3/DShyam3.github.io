@@ -12,12 +12,12 @@
  */
 
 import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import type { BudgetPresetGroup, BudgetPresetOption } from '../budget-preset-groups';
 
 const SELECT_CLASS =
-  "rounded-lg border border-primary/20 bg-background/50 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary hover:bg-background/80 transition-colors";
+  "h-11 rounded-lg border-primary/20 bg-background/50 text-xs text-foreground focus:ring-1 focus:ring-primary hover:bg-background/80 transition-colors";
 
 const FIELD_CLASS = 'rounded-lg h-10 border-primary/20 bg-background/50';
 
@@ -60,19 +60,19 @@ export function BudgetPresetField({
 
   return (
     <div className="space-y-2">
-      <NativeSelect
-        id={`${group.kind}-preset-select`}
-        value={selected}
-        onChange={(e) => onSelect(e.target.value)}
-        className={SELECT_CLASS}
-      >
-        {options.map((preset) => (
-          <option key={preset.name} value={preset.name}>
-            {preset.emoji} {preset.name}
-          </option>
-        ))}
-        <option value="custom">{group.customLabel}</option>
-      </NativeSelect>
+      <Select value={selected} onValueChange={(value) => onSelect(value)}>
+        <SelectTrigger id={`${group.kind}-preset-select`} className={SELECT_CLASS}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((preset) => (
+            <SelectItem key={preset.name} value={preset.name}>
+              {preset.emoji} {preset.name}
+            </SelectItem>
+          ))}
+          <SelectItem value="custom">{group.customLabel}</SelectItem>
+        </SelectContent>
+      </Select>
 
       {group.provider && !isCustom ? (
         <div className="space-y-1 pt-1">

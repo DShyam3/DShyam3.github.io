@@ -2,6 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { Camera, ExternalLink, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { safeHref } from '@/lib/safe-url';
 import { citySummary } from './journal-summary';
@@ -9,6 +10,9 @@ import { useTravelPhoto, useTravelPhotos } from './journal-media';
 import { TravelJournalEditor, type JournalEdit } from './TravelJournalEditor';
 import type { CityIdentity, TravelMemory, TravelVisit } from './journal-types';
 import type { JournalController } from './useTravelJournal';
+
+const ALL = '__all';
+const FILTER_TRIGGER = 'h-9 min-h-9 px-2 [@media(pointer:coarse)]:min-h-11';
 
 interface Props { city: CityIdentity; journal: JournalController; isAdmin: boolean; legacyVisited: boolean }
 
@@ -40,7 +44,11 @@ export function TravelJournalPanel({ city, journal, isAdmin, legacyVisited }: Pr
   const photos = memories.filter(memory => memory.kind === 'photo');
   const notes = memories.filter(memory => memory.kind === 'note');
   const cover = photos.find(memory => memory.is_cover);
-  const selectedPhotos = photos.filter(memory => (!visitFilter || memory.visit_id === visitFilter) && (!tripFilter || memory.trip_id === tripFilter));
+  // A filter whose trip or visit no longer has photos here falls back to all,
+  // rather than holding an empty album behind a blank menu.
+  const activeTrip = photos.some(memory => memory.trip_id === tripFilter) ? tripFilter : '';
+  const activeVisit = visits.some(visit => visit.id === visitFilter) ? visitFilter : '';
+  const selectedPhotos = photos.filter(memory => (!activeVisit || memory.visit_id === activeVisit) && (!activeTrip || memory.trip_id === activeTrip));
   const visiblePhotoPaths = useMemo(() => {
     if (tab === 'Overview') {
       return [cover?.photo_path, ...photos.slice(0, 4).map(memory => memory.photo_path)];
@@ -94,8 +102,8 @@ export function TravelJournalPanel({ city, journal, isAdmin, legacyVisited }: Pr
       {tab === 'Favourites' && <>{isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'memories', city, kind: 'favourite' })}><Plus className="mr-1 h-3 w-3" />Add favourite</Button>}{favourites.length > 0 ? favourites.map(memoryItem) : <p className="text-sm text-muted-foreground">Save the places and experiences you would come back for.</p>}</>}
       {tab === 'Photos' && <>
         {isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'memories', city, kind: 'photo' })}><Camera className="mr-1 h-3 w-3" />Add photo</Button>}
-        {journal.data.trips.some(trip => photos.some(memory => memory.trip_id === trip.id)) && <label className="block space-y-2 text-xs">Filter album by trip<select className="h-9 w-full rounded-md border border-input bg-background px-2" value={tripFilter} onChange={event => setTripFilter(event.target.value)}><option value="">All trips</option>{journal.data.trips.filter(trip => photos.some(memory => memory.trip_id === trip.id)).map(trip => <option key={trip.id} value={trip.id}>{trip.title}</option>)}</select></label>}
-        {visits.length > 0 && <label className="block space-y-2 text-xs">Filter album by visit<select className="h-9 w-full rounded-md border border-input bg-background px-2" value={visitFilter} onChange={event => setVisitFilter(event.target.value)}><option value="">All visits</option>{visits.map(visit => <option key={visit.id} value={visit.id}>{visit.start_date ?? 'Dates not recorded'} · {visit.status}</option>)}</select></label>}
+        {journal.data.trips.some(trip => photos.some(memory => memory.trip_id === trip.id)) && <label className="block space-y-2 text-xs">Filter album by trip<Select value={activeTrip || ALL} onValueChange={value => setTripFilter(value === ALL ? '' : value)}><SelectTrigger aria-label="Filter album by trip" className={FILTER_TRIGGER}><SelectValue /></SelectTrigger><SelectContent><SelectItem value={ALL}>All trips</SelectItem>{journal.data.trips.filter(trip => photos.some(memory => memory.trip_id === trip.id)).map(trip => <SelectItem key={trip.id} value={trip.id}>{trip.title}</SelectItem>)}</SelectContent></Select></label>}
+        {visits.length > 0 && <label className="block space-y-2 text-xs">Filter album by visit<Select value={activeVisit || ALL} onValueChange={value => setVisitFilter(value === ALL ? '' : value)}><SelectTrigger aria-label="Filter album by visit" className={FILTER_TRIGGER}><SelectValue /></SelectTrigger><SelectContent><SelectItem value={ALL}>All visits</SelectItem>{visits.map(visit => <SelectItem key={visit.id} value={visit.id}>{visit.start_date ?? 'Dates not recorded'} · {visit.status}</SelectItem>)}</SelectContent></Select></label>}
         {selectedPhotos.length === 0 && <p className="text-sm text-muted-foreground">No photos in this album yet.</p>}
         <div className="grid grid-cols-2 gap-2">{selectedPhotos.map(memory => <div key={memory.id} className="space-y-1"><Photo memory={memory} url={memory.photo_path ? photoUrls?.get(memory.photo_path) : undefined} loading={photosLoading} onOpen={() => setPhoto(memory)} />{isAdmin && <div className="flex gap-1"><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => setEdit({ table: 'memories', row: memory, city })}>Edit</Button><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => removeMemory(memory)} aria-label={`Delete ${memory.title}`}><Trash2 className="h-3 w-3" /></Button></div>}</div>)}</div>
       </>}

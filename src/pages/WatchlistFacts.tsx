@@ -22,7 +22,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { MetricTile } from '@/components/ui/metric-tile';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { PersonFilmographyDialog } from '@/features/watchlist/components/PersonFilmographyDialog';
@@ -600,18 +600,18 @@ export default function WatchlistFacts() {
                     ) : null}
                   </div>
 
-                  <NativeSelect
-                    aria-label="Filter people category"
-                    value={peopleTab}
-                    onChange={(e) => setPeopleTab(e.target.value as PeopleTab)}
-                    wrapperClassName="w-auto sm:hidden"
-                  >
-                    {PEOPLE_TABS.map((opt) => (
-                      <option key={opt.key} value={opt.key}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </NativeSelect>
+                  <Select value={peopleTab} onValueChange={(value) => setPeopleTab(value as PeopleTab)}>
+                    <SelectTrigger aria-label="Filter people category" className="h-11 w-auto sm:hidden">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PEOPLE_TABS.map((opt) => (
+                        <SelectItem key={opt.key} value={opt.key}>
+                          {opt.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <SegmentedControl
                     label="Filter people category"
                     options={PEOPLE_TABS}

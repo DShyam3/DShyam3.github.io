@@ -3,7 +3,6 @@ import { Calendar, Tv } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Button } from '@/components/ui/button';
-import { NativeSelect } from '@/components/ui/native-select';
 import {
   Select,
   SelectContent,
@@ -739,41 +738,38 @@ const WatchlistNews = () => {
       <div className={cn('curated-news py-2', newsPanel === 'following' ? 'curated-news-following flex flex-col gap-4' : 'space-y-8 py-4')}>
         <div className="shrink-0">
           <div className="grid grid-cols-2 gap-2 sm:hidden">
-            <NativeSelect
-              aria-label="Show films, series or both"
-              wrapperClassName="min-w-0"
-              className="rounded-full border border-border/70 bg-card/60 pl-3 pr-8 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              value={newsType}
-              onChange={(event) => setNewsType(event.target.value as LibraryType)}
-            >
-              {LIBRARY_TYPE_OPTIONS.map((option) => (
-                <option key={option.key} value={option.key}>{option.label}</option>
-              ))}
-            </NativeSelect>
+            <Select value={newsType} onValueChange={(value) => setNewsType(value as LibraryType)}>
+              <SelectTrigger aria-label="Show films, series or both" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LIBRARY_TYPE_OPTIONS.map((option) => (
+                  <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {newsPanel === 'following' ? (
-              <NativeSelect
-                aria-label="News time range"
-                wrapperClassName="min-w-0"
-                className="rounded-full border border-border/70 bg-card/60 pl-3 pr-8 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                value={newsWindow}
-                onChange={(event) => setNewsWindow(event.target.value as UpdatesWindow)}
-              >
-                {NEWS_WINDOW_OPTIONS.map((option) => (
-                  <option key={option.key} value={option.key}>{option.label}</option>
-                ))}
-              </NativeSelect>
+              <Select value={newsWindow} onValueChange={(value) => setNewsWindow(value as UpdatesWindow)}>
+                <SelectTrigger aria-label="News time range" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {NEWS_WINDOW_OPTIONS.map((option) => (
+                    <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             ) : (
-              <NativeSelect
-                aria-label="Discover section"
-                wrapperClassName="min-w-0"
-                className="rounded-full border border-border/70 bg-card/60 pl-3 pr-8 text-base text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-                value={discoverSection}
-                onChange={(event) => setDiscoverSection(event.target.value as DiscoverSection)}
-              >
-                {DISCOVER_SECTION_OPTIONS.map((option) => (
-                  <option key={option.key} value={option.key}>{option.label}</option>
-                ))}
-              </NativeSelect>
+              <Select value={discoverSection} onValueChange={(value) => setDiscoverSection(value as DiscoverSection)}>
+                <SelectTrigger aria-label="Discover section" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DISCOVER_SECTION_OPTIONS.map((option) => (
+                    <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
           </div>
           <div className="ultrawide-toolbar hidden flex-wrap items-center justify-between gap-3 sm:flex">

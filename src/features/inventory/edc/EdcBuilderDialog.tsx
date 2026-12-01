@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { reportImageError, useShownImage } from '@/lib/images/image-cache';
 import { edcCategoryLabel, isInEdc } from './categories';
@@ -68,10 +68,15 @@ export function EdcBuilderDialog({ open, onOpenChange, onCloseAutoFocus, allItem
           </label>
           <label className="min-w-0 space-y-2 text-sm">
             <span>Category</span>
-            <NativeSelect value={category} onChange={(event) => setCategory(event.target.value)} className="rounded-md border border-input bg-background text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <option value="all">All inventory</option>
-              {categories.map((label) => <option key={label} value={label}>{label}</option>)}
-            </NativeSelect>
+            <Select value={category} onValueChange={(value) => setCategory(value)}>
+              <SelectTrigger className="h-11">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All inventory</SelectItem>
+                {categories.map((label) => <SelectItem key={label} value={label}>{label}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </label>
         </div>
         {filteredItems.length === 0 ? (
