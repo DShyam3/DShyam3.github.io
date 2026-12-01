@@ -305,7 +305,7 @@ const CashFlowXTick = (props: { x?: number; y?: number; width?: number; visibleT
   return (
     <g transform={`translate(${x},${y})`}>
       {labelled && (
-        <text x={0} y={0} dy={12} textAnchor="middle" fill="currentColor" opacity={dataPoint?.isFuture ? 0.25 : 0.5} fontSize={12}>
+        <text x={0} y={0} dy={12} textAnchor="middle" fill="hsl(var(--muted-foreground))" fontSize={12}>
           {payload.value}
         </text>
       )}
@@ -460,7 +460,7 @@ return (
               tickLine={false}
               axisLine={false}
               tickFormatter={(v) => `£${v >= 0 ? '' : '-'}${Math.abs(v) >= 1000 ? `${(Math.abs(v) / 1000).toFixed(1)}K` : Math.abs(v)}`}
-              tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 12 }}
+              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
             />
             <RechartsTooltip
               cursor={false}
@@ -524,7 +524,7 @@ return (
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(v) => `£${v >= 1000 ? `${(v / 1000).toFixed(0)}K` : v}`}
-                tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 12 }}
+                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
               />
               <RechartsTooltip cursor={false} content={<CashFlowCategoryTooltip />} />
               <Bar dataKey="spend" shape={(props) => <StackedCategoryBar {...props} />} />
@@ -565,7 +565,7 @@ return (
                 tickLine={false}
                 axisLine={false}
                 tickFormatter={(v) => `£${v >= 1000 ? `${(v / 1000).toFixed(0)}K` : v}`}
-                tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 12 }}
+                tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
               />
               <RechartsTooltip
                 cursor={false}

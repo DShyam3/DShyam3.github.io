@@ -548,7 +548,7 @@ const TravelContent = () => {
                                     />
                                     <button
                                         onClick={() => setShowStats((v) => !v)}
-                                        className="ml-1 text-muted-foreground/70 hover:text-foreground transition-colors"
+                                        className="ml-1 text-muted-foreground hover:text-foreground transition-colors"
                                         aria-expanded={showStats}
                                         aria-label="Membership breakdown"
                                     >
@@ -571,7 +571,7 @@ const TravelContent = () => {
                                             </span>
                                             <span className="text-xs tabular-nums">
                                                 <AnimatedNumber value={places.visited} />/{places.total}
-                                                <span className="text-muted-foreground/60 ml-2">
+                                                <span className="text-muted-foreground ml-2">
                                                     <AnimatedNumber value={placesPercent} suffix="%" />
                                                 </span>
                                             </span>
@@ -583,7 +583,7 @@ const TravelContent = () => {
                                                 </span>
                                                 <span className="text-xs tabular-nums">
                                                     <AnimatedNumber value={visited} />/{body.total}
-                                                    <span className="text-muted-foreground/60 ml-2">
+                                                    <span className="text-muted-foreground ml-2">
                                                         <AnimatedNumber value={Math.round((visited / body.total) * 100)} suffix="%" />
                                                     </span>
                                                 </span>
@@ -664,7 +664,7 @@ const TravelContent = () => {
                                                                                 UN
                                                                             </span>
                                                                         ) : (
-                                                                            <span className="text-xs text-muted-foreground/50 normal-case">
+                                                                            <span className="text-xs text-muted-foreground normal-case">
                                                                                 territory
                                                                             </span>
                                                                         )}

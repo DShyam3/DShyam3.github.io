@@ -458,7 +458,7 @@ export default function GoalsSurface() {
                 <div className="text-right">
                   <span className="text-xs text-muted-foreground block uppercase tracking-wider">Saved</span>
                   <span className="text-xl font-bold text-positive font-mono block">{formatGBP(goal.currentAmount)}</span>
-                  <span className="text-xs text-positive/80 font-medium block mt-1">
+                  <span className="text-xs text-positive font-medium block mt-1">
                     {progress >= 100 ? "Goal achieved!" : `${progress.toFixed(0)}% complete`}
                   </span>
                 </div>
@@ -517,13 +517,13 @@ export default function GoalsSurface() {
                     tickLine={false}
                     axisLine={false}
                     interval="preserveStartEnd"
-                    tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 12 }}
+                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
                   />
                   <YAxis
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(v) => `£${v}`}
-                    tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 12 }}
+                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
                   />
                   <RechartsTooltip
                     formatter={(value: number) => [formatGBP(value), 'Saved']}
@@ -630,7 +630,7 @@ export default function GoalsSurface() {
                           )}
                         </div>
                         {c.note && <span className="text-xs text-muted-foreground block">"{c.note}"</span>}
-                        <span className="text-xs text-muted-foreground/60 block font-mono">{c.date}</span>
+                        <span className="text-xs text-muted-foreground block font-mono">{c.date}</span>
                       </div>
                       <Button
                         variant="ghost"

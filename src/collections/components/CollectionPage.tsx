@@ -245,7 +245,7 @@ function CollectionPageView<T extends CollectionRow, R>({
               <p className="text-muted-foreground font-serif text-lg italic">
                 No {config.noun.plural.toLowerCase()} found
               </p>
-              <p className="text-sm text-muted-foreground/70 mt-2">
+              <p className="text-sm text-muted-foreground mt-2">
                 Try adjusting your search or add new {config.noun.plural.toLowerCase()}
               </p>
             </div>

@@ -833,7 +833,7 @@ export function YearInHours() {
                   <div key={slice.key} className="flex items-center gap-2 text-xs font-mono text-muted-foreground">
                     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: slice.color }} />
                     <span className="text-foreground font-medium">{slice.label}</span>
-                    <span className="text-muted-foreground/70 tabular-nums">({slice.hoursPerDay.toFixed(1)}h)</span>
+                    <span className="text-muted-foreground tabular-nums">({slice.hoursPerDay.toFixed(1)}h)</span>
                   </div>
                 ))}
               </div>

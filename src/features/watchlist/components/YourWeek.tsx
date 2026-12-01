@@ -86,19 +86,21 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
 
   // One segment per event, split from the next by a hairline: the card, then
   // its own captions, then its actions -- so a caption can never read as the
-  // heading of the card below it. Only the card dims for an unreleased event;
+  // heading of the card below it. An unreleased event dims only its artwork
+  // and mutes its title (fading the whole card took text below 4.5:1);
   // captions and actions keep full contrast.
+  const unreleasedClass = 'text-muted-foreground [&_img]:opacity-60';
   const renderEvent = (event: CalendarEvent) => (
     <div key={event.id} className="min-w-0 space-y-2 py-3 first:pt-0 last:pb-0">
       {event.kind === 'plan' && event.schedule ? (
-        <div className={cn(event.unreleased && 'opacity-60')}>
+        <div className={cn(event.unreleased && unreleasedClass)}>
           <ScheduleItem {...actions} item={event.item} scheduleItem={event.schedule} updateScheduleDay={event.schedule.mode === 'date' ? undefined : actions.updateScheduleDay} />
         </div>
       ) : (
         <button
           type="button"
           aria-label={`${event.item.title}, suggested release, ${event.label}, ${suggestionStatus(event).toLowerCase()}`}
-          className={cn('schedule-card block w-full min-w-0 rounded-md border border-dashed border-border p-2 text-left transition-colors duration-200 hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', event.unreleased && 'opacity-60')}
+          className={cn('schedule-card block w-full min-w-0 rounded-md border border-dashed border-border p-2 text-left transition-colors duration-200 hover:bg-secondary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', event.unreleased && unreleasedClass)}
           onClick={() => setSelectedEvent(event)}
         >
           <span className="schedule-card-row flex min-w-0 items-center gap-2">
@@ -196,9 +198,9 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
                 <p className={cn('text-xs', !inMonth(date) && 'text-muted-foreground')}><time dateTime={key}>{date.getDate()}</time>{key === todayKey && <span className="ml-1 text-primary">Today</span>}</p>
                 {events.filter((event) => event.date === key).map((event) => (
                   <div key={event.id}>
-                    <Button variant="ghost" className={cn('h-auto w-full flex-col items-start gap-1 rounded-md px-1 py-2 text-left whitespace-normal', event.kind === 'suggestion' && 'border border-dashed border-border', event.unreleased && 'opacity-60')} aria-label={`${event.item.title}, ${event.kind === 'plan' ? 'planned' : 'suggested release'}, ${event.label}, ${key}`} onClick={() => setSelectedEvent(event)}>
+                    <Button variant="ghost" className={cn('h-auto w-full flex-col items-start gap-1 rounded-md px-1 py-2 text-left whitespace-normal', event.kind === 'suggestion' && 'border border-dashed border-border', event.unreleased && unreleasedClass)} aria-label={`${event.item.title}, ${event.kind === 'plan' ? 'planned' : 'suggested release'}, ${event.label}, ${key}${event.unreleased ? ', not out yet' : ''}`} onClick={() => setSelectedEvent(event)}>
                       <span className="line-clamp-2 w-full break-words text-xs font-medium" title={event.item.title}>{event.item.title}</span>
-                      <span className="line-clamp-2 text-xs text-muted-foreground" title={event.label}>{event.kind === 'plan' ? 'Planned' : 'Suggested'} · {event.label}</span>
+                      <span className="line-clamp-2 text-xs text-muted-foreground" title={event.label}>{event.kind === 'plan' ? 'Planned' : 'Suggested'} · {event.label}{event.unreleased && ' · Not out yet'}</span>
                     </Button>
                     {event.kind === 'suggestion' && <Button variant="ghost" size="sm" className="text-xs" aria-label={`Decline suggested release: ${event.item.title}, ${event.label}`} onClick={() => declineRelease(event)}>Decline</Button>}
                   </div>

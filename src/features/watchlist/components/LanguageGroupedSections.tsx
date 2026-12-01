@@ -80,7 +80,7 @@ export function LanguageGroupedSections<T>({
                 <div className="space-y-4">
                   {subSections.map((sub, idx) => (
                     <div key={sub.key} className={idx > 0 ? 'space-y-2 pt-2' : 'space-y-2'}>
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground/80 font-medium pl-1">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground font-medium pl-1">
                         {sub.icon}
                         <span>
                           {sub.label} ({sub.items.length})

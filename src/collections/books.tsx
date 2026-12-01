@@ -108,8 +108,8 @@ export const booksCollection: CollectionConfig<BookRow> = {
     <>
       <DetailSection label="Find a copy">
         <div className="flex flex-wrap gap-4 text-sm">
-          <a href={bookshopLinks(book.title, book.author).amazon} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4 hover:text-primary/80">Search Amazon UK</a>
-          <a href={bookshopLinks(book.title, book.author).waterstones} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4 hover:text-primary/80">Search Waterstones</a>
+          <a href={bookshopLinks(book.title, book.author).amazon} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4 hover:decoration-2">Search Amazon UK</a>
+          <a href={bookshopLinks(book.title, book.author).waterstones} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-4 hover:decoration-2">Search Waterstones</a>
         </div>
       </DetailSection>
       {book.cover_url?.startsWith('https://covers.openlibrary.org/') && <p className="text-xs text-muted-foreground">Cover from <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">Open Library</a></p>}

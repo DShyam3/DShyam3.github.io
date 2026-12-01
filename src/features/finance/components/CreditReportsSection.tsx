@@ -431,7 +431,7 @@ export default function CreditReportsSection() {
                     >
                       {hoveredBands[bureau.key]?.name ?? (rating?.text || 'Unrated')}
                     </span>
-                    <span className="text-muted-foreground/60 tabular-nums">
+                    <span className="text-muted-foreground tabular-nums">
                       {hoveredBands[bureau.key]
                         ? `${hoveredBands[bureau.key]?.min}–${hoveredBands[bureau.key]?.max}`
                         : rating?.band
@@ -446,7 +446,7 @@ export default function CreditReportsSection() {
                   <div className="flex items-center justify-between text-xs font-mono font-semibold text-muted-foreground">
                     <span className="uppercase tracking-wider">Score History</span>
                     {latest && (
-                      <span className="font-normal text-muted-foreground/70">
+                      <span className="font-normal text-muted-foreground">
                         Last: {latest.date}
                       </span>
                     )}
@@ -493,7 +493,7 @@ export default function CreditReportsSection() {
                       })}
                     </div>
                   ) : (
-                    <div className="text-xs text-muted-foreground/60 italic py-3 text-center font-mono">
+                    <div className="text-xs text-muted-foreground italic py-3 text-center font-mono">
                       No score history logged.
                     </div>
                   )}
@@ -561,7 +561,7 @@ export default function CreditReportsSection() {
 
             <div className="space-y-2">
               <Label htmlFor="credit-report-file" className="text-xs font-mono text-muted-foreground">
-                Report evidence <span className="text-muted-foreground/70">(optional)</span>
+                Report evidence <span className="text-muted-foreground">(optional)</span>
               </Label>
               <Input
                 id="credit-report-file"
@@ -591,7 +591,7 @@ export default function CreditReportsSection() {
                       "rounded-lg border transition-colors p-3 space-y-2 font-mono text-xs",
                       draft.included
                         ? "border-border/60 bg-muted/15"
-                        : "border-border/20 bg-muted/5 opacity-55"
+                        : "border-border/20 bg-muted/5 text-muted-foreground"
                     )}
                   >
                     {/* Header: Checkbox + Bureau Name + Status Pill */}

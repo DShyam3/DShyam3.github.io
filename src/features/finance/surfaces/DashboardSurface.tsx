@@ -447,14 +447,14 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
               dataKey={dashboardSpendXAxisKey}
               tickLine={false}
               axisLine={false}
-              tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 12 }}
+              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
             />
             <YAxis
               width={56}
               tickLine={false}
               axisLine={false}
               tickFormatter={(v) => (Number(v) < 0 ? `-£${Math.abs(Number(v))}` : `£${v}`)}
-              tick={{ fill: 'currentColor', opacity: 0.5, fontSize: 12 }}
+              tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
             />
             <RechartsTooltip
               contentStyle={{ backgroundColor: 'hsl(var(--popover))', borderColor: 'hsl(var(--border))', borderRadius: '1rem' }}
@@ -606,8 +606,8 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
           {formatGBP(netWorth)}
         </Figure>
         <div className="flex justify-between text-xs text-muted-foreground border-t border-border/20 pt-2 font-mono tabular-nums">
-          <span className="text-positive/80">Assets: {formatGBP(totalAssets)}</span>
-          <span className="text-destructive/80">Debt: {formatGBP(totalDebt)}</span>
+          <span className="text-positive">Assets: {formatGBP(totalAssets)}</span>
+          <span className="text-destructive">Debt: {formatGBP(totalDebt)}</span>
         </div>
       </Card>
 
@@ -728,7 +728,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
                   exit={{ opacity: 0, x: -80, scale: 0.95, transition: { duration: 0.2 } }}
                   className={cn(
                     "flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between p-3 rounded-lg border border-border/30 transition-colors duration-200 font-mono",
-                    tx.isReviewed ? "opacity-60 bg-muted/10" : "bg-card/40 hover:bg-muted/20"
+                    tx.isReviewed ? "bg-muted/10" : "bg-card/40 hover:bg-muted/20"
                   )}
                 >
                   <button
@@ -773,7 +773,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
                       <span className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground font-mono">
                         <span>{tx.date}</span>
                         <span>•</span>
-                        <span className="uppercase text-xs tracking-wider font-semibold text-primary/70">{tx.category}</span>
+                        <span className="uppercase text-xs tracking-wider font-semibold text-primary">{tx.category}</span>
                       </span>
                     </span>
                   </button>
@@ -792,7 +792,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
                         "h-7 rounded-md text-xs gap-1 px-3 shrink-0 font-mono font-semibold",
                         tx.isReviewed
                           ? "text-muted-foreground hover:text-foreground hover:bg-muted/30"
-                          : "bg-positive hover:bg-positive/90 text-white"
+                          : "bg-positive hover:bg-positive/90 text-positive-foreground"
                       )}
                     >
                       {tx.isReviewed ? (
@@ -953,7 +953,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
                   <span className="font-bold font-mono text-xs tabular-nums">{formatGBP(bill.amount)}</span>
                   <button
                     onClick={() => toggleRecurringPaid(bill.id)}
-                    className="h-5 w-5 rounded-md flex items-center justify-center border border-border/40 hover:border-positive/50 hover:bg-positive/10 text-transparent hover:text-positive/70 transition-colors shrink-0"
+                    className="h-5 w-5 rounded-md flex items-center justify-center border border-border/40 hover:border-positive/50 hover:bg-positive/10 text-transparent hover:text-positive transition-colors shrink-0"
                     title="Mark as Paid"
                   >
                     <Check className="h-3.5 w-3.5" />

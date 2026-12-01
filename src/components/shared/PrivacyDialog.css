@@ -21,7 +21,7 @@
 }
 
 .privacy-fact-term {
-    opacity: 0.55;
+    color: hsl(var(--muted-foreground));
 }
 
 .privacy-fact dd {

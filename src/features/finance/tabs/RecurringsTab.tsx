@@ -288,21 +288,21 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
                     className="group flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-0 py-2 border-b border-border/5 last:border-b-0"
                   >
                     <div className="flex items-center gap-6 min-w-0 flex-1">
-                      <span className="shrink-0 w-16 text-muted-foreground/60 font-mono text-xs">
+                      <span className="shrink-0 w-16 text-muted-foreground font-mono text-xs">
                         {dueDateText}
                       </span>
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2 min-w-0">
                           {bill.emoji && <span className="shrink-0 text-sm">{bill.emoji}</span>}
                           <span className="flex items-baseline gap-1 min-w-0">
-                            <span className={cn("font-semibold text-xs truncate", bill.isPaid ? "line-through text-muted-foreground/50" : "text-foreground")}>
+                            <span className={cn("font-semibold text-xs truncate", bill.isPaid ? "line-through text-muted-foreground" : "text-foreground")}>
                               {bill.name}
                             </span>
                             {bill.provider && (
                               <span className="text-xs text-muted-foreground font-normal truncate max-w-[50%]">· {bill.provider}</span>
                             )}
                           </span>
-                          <span className="text-xs text-muted-foreground/50 lowercase font-normal shrink-0">
+                          <span className="text-xs text-muted-foreground lowercase font-normal shrink-0">
                             {bill.frequency}
                           </span>
                         </div>
@@ -341,7 +341,7 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
                         {bill.tag || bill.category || 'BILL'}
                       </span>
 
-                      <span className={cn("font-mono font-bold text-xs w-20 text-right", bill.isPaid ? "text-muted-foreground/50 line-through" : "text-foreground")}>
+                      <span className={cn("font-mono font-bold text-xs w-20 text-right", bill.isPaid ? "text-muted-foreground line-through" : "text-foreground")}>
                         {formatGBP(bill.amount)}
                       </span>
 
@@ -353,7 +353,7 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
                         className={cn(
                           "w-5 h-5 rounded-md border flex items-center justify-center transition-colors shrink-0",
                           bill.isPaid
-                            ? "bg-positive border-positive text-white"
+                            ? "bg-positive border-positive text-positive-foreground"
                             : "border-border/40 hover:border-primary/50 bg-background/50"
                         )}
                         title={bill.isPaid ? "Mark as unpaid" : "Mark as paid"}
@@ -391,7 +391,7 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
                     className="group flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-0 py-2 border-b border-border/5 last:border-b-0"
                   >
                     <div className="flex items-center gap-6 min-w-0 flex-1">
-                      <span className="shrink-0 w-16 text-muted-foreground/60 font-mono text-xs">
+                      <span className="shrink-0 w-16 text-muted-foreground font-mono text-xs">
                         {dueDateText}
                       </span>
                       <div className="min-w-0 space-y-1">
@@ -405,7 +405,7 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
                               <span className="text-xs text-muted-foreground font-normal truncate max-w-[50%]">· {bill.provider}</span>
                             )}
                           </span>
-                          <span className="text-xs text-muted-foreground/50 lowercase font-normal shrink-0">
+                          <span className="text-xs text-muted-foreground lowercase font-normal shrink-0">
                             {bill.frequency}
                           </span>
                         </div>

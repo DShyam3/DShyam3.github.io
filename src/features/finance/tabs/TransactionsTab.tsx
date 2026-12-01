@@ -864,7 +864,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             placeholder="Add notes about this transaction..."
             value={selectedTx.notes || ''}
             onChange={e => updateSelectedField('notes', e.target.value || undefined)}
-            className="min-h-[80px] bg-background/50 border-border/40 rounded-lg text-xs font-mono placeholder:text-muted-foreground/50 focus-visible:ring-primary/45"
+            className="min-h-[80px] bg-background/50 border-border/40 rounded-lg text-xs font-mono placeholder:text-muted-foreground focus-visible:ring-primary/45"
           />
         </div>
 
@@ -1538,7 +1538,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   className={cn(
                     "h-9 rounded-lg text-xs font-semibold gap-2 transition-colors",
                     newTxType === 'expense'
-                      ? "bg-destructive hover:bg-destructive text-white"
+                      ? "bg-destructive hover:bg-destructive text-destructive-foreground"
                       : "border-primary/15 text-muted-foreground hover:bg-primary/5"
                   )}
                 >
@@ -1552,7 +1552,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   className={cn(
                     "h-9 rounded-lg text-xs font-semibold gap-2 transition-colors",
                     newTxType === 'income'
-                      ? "bg-positive hover:bg-positive text-white"
+                      ? "bg-positive hover:bg-positive text-positive-foreground"
                       : "border-primary/15 text-muted-foreground hover:bg-primary/5"
                   )}
                 >
