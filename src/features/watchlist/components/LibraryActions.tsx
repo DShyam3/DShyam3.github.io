@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { NativeSelect } from '@/components/ui/native-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWatchlist, type WatchlistItem } from '../useWatchlist';
 import { libraryStatus, type LibraryState } from '../library-state';
 import { describeWatchedAt } from '../watched-when';
 import { WatchedWhenMenu } from './WatchedWhenMenu';
 import { PersonalRating } from './PersonalRating';
+import { FranchisePicker } from './FranchisePicker';
 
 export function LibraryActions({ item }: { item: WatchlistItem }) {
   const { isAdmin } = useAuth();
@@ -15,8 +16,6 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [skipped, setSkipped] = useState(false);
-  const [franchiseDraft, setFranchiseDraft] = useState(item.franchise ?? '');
-  const [extraFranchiseDraft, setExtraFranchiseDraft] = useState('');
   const franchiseOptions = Array.from(
     new Set(
       watchlist
@@ -25,6 +24,8 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
     ),
   ).sort((a, b) => a.localeCompare(b));
   if (!isAdmin) return null;
+  // Already on this title, so not offered or added again under Other franchises.
+  const taken = [item.franchise?.trim(), ...(item.additional_franchises ?? [])].filter((name): name is string => Boolean(name));
   const isMovie = item.category === 'Movies';
   const unrated = item.personal_rating == null;
   const prompt = skipped || !unrated
@@ -37,6 +38,9 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
   const mediaType = item.category === 'TV Shows' ? 'tv' : 'movie';
   const favourite = favourites.find((candidate) => candidate.media_type === mediaType && (item.tmdb_id ? candidate.tmdb_id === item.tmdb_id : candidate.title === item.title));
   const save = async (action: () => Promise<void>) => {
+    // Menus stay enabled while saving, so focus can return to them after a
+    // pick; a pick made meanwhile is dropped here instead.
+    if (saving) return;
     setSaving(true);
     setFailed(false);
     try { await action(); } catch { setFailed(true); } finally { setSaving(false); }
@@ -91,93 +95,72 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
             <Heart className={favourite ? 'fill-current' : ''} />{favourite ? 'Favourited' : 'Favourite'}
           </Button>
         </div>
-        <label className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           Library visibility
-          <NativeSelect
-            aria-label="Library visibility"
-            wrapperClassName="min-w-0 max-w-full"
-            className="rounded-lg border border-border bg-background text-sm text-foreground"
+          <Select
             value={item.library_state ?? 'active'}
-            disabled={saving}
-            onChange={(event) => { const state = event.target.value as LibraryState; void save(() => setLibraryState(item, state)); }}
+            onValueChange={(value) => { const state = value as LibraryState; void save(() => setLibraryState(item, state)); }}
           >
-            <option value="active">In library</option>
-            {item.category === 'TV Shows' && <option value="paused">Paused (out of Your Week)</option>}
-            <option value="hidden">Hidden</option>
-            <option value="stopped">Stopped watching</option>
-          </NativeSelect>
-        </label>
+            <SelectTrigger aria-label="Library visibility" className={TRIGGER}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end">
+              <SelectItem value="active">In library</SelectItem>
+              {item.category === 'TV Shows' && <SelectItem value="paused">Paused (out of Your Week)</SelectItem>}
+              <SelectItem value="hidden">Hidden</SelectItem>
+              <SelectItem value="stopped">Stopped watching</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
         {item.category === 'TV Shows' && (
-          <label className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             Series status
-            <NativeSelect
-              aria-label="Series status"
-              className="min-h-11 min-w-44 rounded-lg border border-border bg-background text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            <Select
+              // '' rather than undefined keeps it controlled; Radix shows the placeholder for it.
               value={item.series_status ?? ''}
-              disabled={saving}
-              onChange={(event) => void save(() => setSeriesStatus(item, event.target.value as NonNullable<WatchlistItem['series_status']>))}
+              onValueChange={(value) => void save(() => setSeriesStatus(item, value as NonNullable<WatchlistItem['series_status']>))}
             >
-              {!item.series_status && <option value="" disabled>Choose a status</option>}
-              <option value="Returning Series">Returning series</option>
-              <option value="In Production">In production</option>
-              <option value="Ended">Ended</option>
-              <option value="Canceled">Canceled</option>
-              {item.series_status === 'Cancelled' && <option value="Cancelled">Cancelled</option>}
-            </NativeSelect>
-          </label>
+              <SelectTrigger aria-label="Series status" className={TRIGGER}>
+                <SelectValue placeholder="Choose a status" />
+              </SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="Returning Series">Returning series</SelectItem>
+                <SelectItem value="In Production">In production</SelectItem>
+                <SelectItem value="Ended">Ended</SelectItem>
+                <SelectItem value="Canceled">Canceled</SelectItem>
+                {item.series_status === 'Cancelled' && <SelectItem value="Cancelled">Cancelled</SelectItem>}
+              </SelectContent>
+            </Select>
+          </div>
         )}
         {item.category === 'TV Shows' && (
           <p className="text-xs text-muted-foreground">Kept until TMDB reports a different status.</p>
         )}
-        <form
-          className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save(() => setFranchise(item, franchiseDraft));
-          }}
-        >
-          <label htmlFor={`franchise-${item.category}-${item.id}`}>Franchise</label>
-          <div className="flex items-center gap-2 min-w-0">
-            <input
-              id={`franchise-${item.category}-${item.id}`}
-              list="watchlist-franchise-options"
-              value={franchiseDraft}
-              onChange={(event) => setFranchiseDraft(event.target.value)}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+          Franchise
+          <div className="flex min-w-0 items-center gap-2">
+            <FranchisePicker
+              label="Franchise"
               placeholder="None"
-              disabled={saving}
-              className="h-8 w-44 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+              options={franchiseOptions}
+              current={item.franchise}
+              onPick={(name) => { if (name !== item.franchise?.trim()) void save(() => setFranchise(item, name)); }}
+              className="min-w-44 max-w-full"
             />
-            <Button
-              type="submit"
-              size="sm"
-              variant="outline"
-              className="h-8 px-3 text-xs"
-              disabled={saving || (franchiseDraft.trim() || null) === (item.franchise?.trim() || null)}
-            >
-              Save
-            </Button>
             {item.franchise ? (
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-8 px-2 text-xs"
+                className="min-h-11 px-3 text-xs"
                 disabled={saving}
-                onClick={() => {
-                  setFranchiseDraft('');
-                  void save(() => setFranchise(item, null));
-                }}
+                onClick={() => void save(() => setFranchise(item, null))}
               >
                 Clear
               </Button>
             ) : null}
           </div>
-          <datalist id="watchlist-franchise-options">
-            {franchiseOptions.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
-        </form>
+        </div>
         <div className="space-y-2 text-xs text-muted-foreground">
           <p>Other franchises</p>
           {(item.additional_franchises ?? []).length > 0 && (
@@ -198,39 +181,15 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
               ))}
             </div>
           )}
-          <form
-            className="flex flex-wrap gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const name = extraFranchiseDraft.trim();
-              if (!name || name === item.franchise?.trim() || item.additional_franchises?.includes(name)) return;
-              void save(async () => {
-                await editAdditionalFranchise(item, name, true);
-                setExtraFranchiseDraft('');
-              });
-            }}
-          >
-            <input
-              aria-label="Add another franchise"
-              autoComplete="off"
-              list="watchlist-franchise-options"
-              value={extraFranchiseDraft}
-              onChange={(event) => setExtraFranchiseDraft(event.target.value)}
-              maxLength={80}
-              placeholder="Add another franchise…"
-              disabled={saving}
-              className="min-h-11 min-w-0 flex-1 basis-44 rounded-lg border border-border bg-background px-3 text-base text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              variant="outline"
-              className="min-h-11"
-              disabled={saving || (item.additional_franchises?.length ?? 0) >= 20 || !extraFranchiseDraft.trim() || extraFranchiseDraft.trim() === item.franchise?.trim() || item.additional_franchises?.includes(extraFranchiseDraft.trim())}
-            >
-              Add
-            </Button>
-          </form>
+          <FranchisePicker
+            label="Add another franchise"
+            placeholder="Add another franchise…"
+            options={franchiseOptions.filter((name) => !taken.includes(name))}
+            taken={taken}
+            disabled={(item.additional_franchises?.length ?? 0) >= 20}
+            onPick={(name) => void save(() => editAdditionalFranchise(item, name, true))}
+            className="w-full"
+          />
         </div>
         {item.category === 'Movies' && item.watched && (
           <p className="text-xs text-muted-foreground">{describeWatchedAt(item.watched_at, true)}</p>
@@ -240,3 +199,6 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
     </section>
   );
 }
+
+// 44px, as every control in this panel; sized to its label, not the row.
+const TRIGGER = 'min-h-11 w-auto min-w-44 max-w-full rounded-lg border-border text-foreground';
