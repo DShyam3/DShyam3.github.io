@@ -311,7 +311,9 @@ uppercase-label question that `REHAUL_PLAN.md` carried until 11 September
 | Toolbar panel | A small panel opened from a toolbar button: a bottom drawer on a phone, a popover anchored to the button elsewhere, scrolling inside itself. Use it rather than writing the Drawer/Popover switch again | `ResponsivePopover` (Filters, Links' failing-links panel) |
 | Finance summary | Large actual figure, explanation, optional secondary figure | `SurfaceHero`, `finance-hero` |
 | Dialog | Frosted container over a dimmed, blurred backdrop | `DialogContent`, `glass-dialog` |
-| Native select | A plain `<select>` at 44px, its browser arrow hidden and a `ChevronDown` drawn in the muted foreground colour; no fixed-colour arrow images | `NativeSelect` |
+| Choice menu | A pick from a short fixed list opens the site's own menu, never the browser's: the system popup ignores the theme and the owner rejected it (watchlist detail, November 2026). 44px trigger | `Select` |
+| Name picker | A field that offers names already used and takes a new one: a searchable popover list with an Add “name” row, never a `<datalist>`, whose popup is the browser's | `FranchisePicker` |
+| Native select *(legacy)* | A plain `<select>` at 44px, its browser arrow hidden and a `ChevronDown` drawn in the muted foreground colour. Still on other Watchlist pages, Finance and Inventory; new choices use `Select` | `NativeSelect` |
 | Travel | Map framed as the main visual, separate readable list | `travel-map-col`, `travel-sidebar` |
 | Travel map marks | Outline visited countries along their borders and coastlines. Reserve marked hexes for cities so country interiors retain their terrain in every appearance. | `DotMatrixGlobe` |
 | Travel map appearance | Match the projection and hex-size pickers with a pill trigger and the shared radio menu. Each look has a labelled hex swatch so its colours are visible before selection. | `DotMatrixGlobe`, `DropdownMenuRadioGroup` |
