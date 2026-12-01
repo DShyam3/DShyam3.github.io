@@ -292,7 +292,11 @@ export function useDiscovery(type: LibraryType, likelySeenOnScreen = true) {
   const { getCollection, getTvSpinoffs, getFilmUniverses } = useTMDB();
   const { isAdmin } = useAuth();
   const { answers, answersSettled, notInterested, hiddenFromSuggestions, dismissMany, resetDismissed, resettable, ownerSynced } = useDismissedSuggestions();
-  const { notSeen, markNotSeen, markManyNotSeen, unmarkNotSeen, resetNotSeen, resettable: notSeenResettable, ownerSynced: notSeenSynced } = useNotSeen();
+  const { notSeen, settled: notSeenSettled, markNotSeen, markManyNotSeen, unmarkNotSeen, resetNotSeen, resettable: notSeenResettable, ownerSynced: notSeenSynced } = useNotSeen();
+  // Both answer lists are read each visit (never kept on disk), so until they
+  // are in, every list they filter would show titles already answered and
+  // then drop them. Sections hold their tiles back until then.
+  const answersReady = answersSettled && notSeenSettled;
   const [collectionLimit, setCollectionLimit] = useState(COLLECTIONS_PER_BATCH);
   const [franchiseTarget, setFranchiseTarget] = useState(FRANCHISES_PER_STEP);
   const today = new Date();
@@ -780,7 +784,7 @@ export function useDiscovery(type: LibraryType, likelySeenOnScreen = true) {
   // source just adds nothing. People get `PEOPLE_WAIT_MS` past the others:
   // after that the grid opens without the ones not back, which join its end
   // when they are. Once open it stays open for this week, sign-in and tab.
-  const sourcesSettled = recommendationsSettled && !likelySeenPool.isPending;
+  const sourcesSettled = recommendationsSettled && !likelySeenPool.isPending && notSeenSettled;
   const readyKey = `${week}:${isAdmin}:${type}`;
   const [peopleWaitOver, setPeopleWaitOver] = useState<string | null>(null);
   useEffect(() => {
@@ -989,10 +993,10 @@ export function useDiscovery(type: LibraryType, likelySeenOnScreen = true) {
     fetchNextPage: fetchNextUpcoming,
   } = upcoming;
   useEffect(() => {
-    if (upcomingCurated.length >= TARGET_UPCOMING) return;
+    if (!answersSettled || upcomingCurated.length >= TARGET_UPCOMING) return;
     if (loading || upcomingPending || upcomingFetchingNext || upcomingError || !upcomingHasNext) return;
     void fetchNextUpcoming();
-  }, [upcomingCurated.length, loading, upcomingPending, upcomingFetchingNext, upcomingError, upcomingHasNext, fetchNextUpcoming]);
+  }, [answersSettled, upcomingCurated.length, loading, upcomingPending, upcomingFetchingNext, upcomingError, upcomingHasNext, fetchNextUpcoming]);
 
   // Collections are fetched most recently touched first, and most turn out to be
   // complete already; scan ahead until a healthy set of incomplete ones turns
@@ -1027,6 +1031,7 @@ export function useDiscovery(type: LibraryType, likelySeenOnScreen = true) {
 
   const franchisesLoading =
     loading ||
+    !answersReady ||
     (type !== 'tv' && (collectionsPending || walking)) ||
     spinoffsPending ||
     universesPending;
@@ -1047,11 +1052,11 @@ export function useDiscovery(type: LibraryType, likelySeenOnScreen = true) {
     // up into it.
     recommendations: likelySeenReady ? recommendations : [],
     likelySeen,
-    upcoming: upcomingCurated,
-    franchises: shownFranchises,
+    upcoming: answersSettled ? upcomingCurated : [],
+    franchises: answersReady ? shownFranchises : [],
     franchisesLoading,
     franchisesFailed,
-    hasMoreFranchises: franchiseGroups.length > franchiseTarget || hasMoreCollections,
+    hasMoreFranchises: answersReady && (franchiseGroups.length > franchiseTarget || hasMoreCollections),
     collectionsChecked: type === 'tv' ? 0 : collectionsChecked,
     collectionsTotal: type === 'tv' ? 0 : libraryCollections.length,
     // After a batch failed, Show more asks for it again, so the walk can go on.
@@ -1061,7 +1066,7 @@ export function useDiscovery(type: LibraryType, likelySeenOnScreen = true) {
     },
     retryFranchises,
     loading: loading || ratingsStatus === 'loading' || isPending || !likelySeenReady,
-    upcomingLoading: loading || upcoming.isPending,
+    upcomingLoading: loading || upcoming.isPending || !answersSettled,
     upcomingLoadingMore: upcoming.isFetchingNextPage,
     failed: isError,
     partlyFailed,
