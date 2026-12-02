@@ -717,7 +717,7 @@ const TravelContent = () => {
                                         size="sm"
                                         wrap={false}
                                         className={hovered
-                                            ? (visitedCodes.includes(hovered.code) ? 'text-amber-500' : 'text-muted-foreground')
+                                            ? (visitedCodes.includes(hovered.code) ? 'text-chart-4' : 'text-muted-foreground')
                                             : 'text-muted-foreground'
                                         }
                                     />

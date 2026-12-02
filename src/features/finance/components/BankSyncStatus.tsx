@@ -213,7 +213,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
                         <span
                           className={cn(
                             'shrink-0 rounded-sm px-1 text-xs font-semibold',
-                            failed ? 'bg-destructive/20 text-destructive' : 'bg-secondary text-muted-foreground',
+                            failed ? 'border border-destructive/40 text-destructive' : 'bg-secondary text-muted-foreground',
                           )}
                         >
                           {entry.status === 'missed' ? 'Missed' : entry.trigger === 'scheduled' ? 'Nightly' : 'Manual'}

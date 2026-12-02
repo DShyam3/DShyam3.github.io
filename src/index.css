@@ -93,7 +93,7 @@
     --chart-1: 186 76% 25%;
     --chart-2: 212 62% 31%;
     --chart-3: 289 47% 29%;
-    --chart-4: 30 82% 38%;
+    --chart-4: 30 82% 30%;
     --chart-5: 350 63% 33%;
 
     /* Merchant monograms pick their own hue per merchant (see
@@ -161,7 +161,7 @@
     --chart-2: 206 50% 60%;
     --chart-3: 288 38% 64%;
     --chart-4: 33 74% 56%;
-    --chart-5: 350 56% 58%;
+    --chart-5: 350 56% 65%;
 
     --positive: 172 48% 48%;
     --positive-foreground: 270 14% 8%;

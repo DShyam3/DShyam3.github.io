@@ -293,15 +293,22 @@ Dark `destructive` was the one token below the floor at full strength
 5.71:1 on `card`, 5.30:1 on `popover`, 4.57:1 on `accent`, and dark
 `destructive-foreground` on it rose from 4.65:1 to 6.06:1.
 
-Still below the floor (not part of this pass):
+Chart-colour text, solid count badges and tinted chips were brought above
+4.5:1 in the follow-up pass:
 
-- Light `chart-4` and dark `chart-5` used as text on Tax & income (3.4–4.4:1;
-  fixing them by lightness moves the chart palette).
-- Budget's white count badges on category colours (2.4–4.0:1 dark).
-- A token on its own tint: light `text-positive` on `bg-positive/20` 4.32:1
-  (Tax & income leave cells), dark `text-destructive` on `bg-destructive/20`
-  4.24:1 (sync status), the half-day `/0.3` gradients 3.5–3.9:1, and
-  `text-amber-500` on its tint in the sync dialog.
+- Light `--chart-4` moved from `30 82% 38%` to `30 82% 30%` (5.88:1 on `card`,
+  4.71:1 on `well`, 4.92:1 on `bg-chart-4/10` over `muted/20`), and dark
+  `--chart-5` moved from `350 56% 58%` to `350 56% 65%` (5.63:1 on `card`,
+  4.51:1 on `accent`, 4.82:1 on `bg-chart-5/10` over `muted/20`).
+- Budget category count badges use `text-primary-foreground` instead of
+  `text-white` so the ink flips with the theme (5.98–9.78:1 across all
+  category colours in both themes).
+- Tinted chips carrying a token's own text colour cap their background at
+  `/10` (`bg-positive/10`, `bg-destructive/10`, `bg-primary/10`, `bg-chart-4/10`,
+  `bg-chart-5/10`) and never stack a tinted badge fill inside a tinted row
+  (badges inside `/10` sync rows use a border only). Half-day `/0.3` gradient
+  calendar cells use `text-foreground` (7.57–9.47:1). Hardcoded `text-amber-500`
+  warning text was replaced with `text-chart-4`.
 
 ## Typography
 

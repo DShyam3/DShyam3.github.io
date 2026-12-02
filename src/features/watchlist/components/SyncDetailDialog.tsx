@@ -96,9 +96,9 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
                 className={cn(
                   'px-2 rounded text-xs leading-5 font-semibold tracking-wide',
                   entry.is_missed || entry.status === 'error'
-                    ? 'bg-destructive/20 text-destructive border border-destructive/30'
+                    ? 'bg-destructive/10 text-destructive border border-destructive/30'
                     : entry.error_message
-                      ? 'bg-amber-500/20 text-amber-500 border border-amber-500/30'
+                      ? 'bg-chart-4/10 text-chart-4 border border-chart-4/30'
                       : 'bg-secondary text-muted-foreground border border-border',
                 )}
               >
@@ -148,8 +148,8 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
                   </>
                 ) : entry.error_message ? (
                   <>
-                    <AlertTriangle className="h-4 w-4 text-amber-500 flex-shrink-0" />
-                    <span className="text-xs font-semibold text-amber-500">Partial</span>
+                    <AlertTriangle className="h-4 w-4 text-chart-4 flex-shrink-0" />
+                    <span className="text-xs font-semibold text-chart-4">Partial</span>
                   </>
                 ) : (
                   <>
@@ -202,7 +202,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold flex items-center gap-2 text-foreground">
-                  <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                  <AlertTriangle className="h-3.5 w-3.5 text-chart-4" />
                   Failed Titles ({parsedErrors.titles.length})
                 </span>
                 {parsedErrors.titles.length > 6 && (

@@ -846,7 +846,7 @@ return (
 
                     {/* Coloured badge with item count */}
                     <div
-                      className="h-5 w-5 rounded-sm flex items-center justify-center text-xs font-bold text-white shrink-0 shadow-sm"
+                      className="h-5 w-5 rounded-sm flex items-center justify-center text-xs font-bold text-primary-foreground shrink-0 shadow-sm"
                       style={{ backgroundColor: catColor }}
                     >
                       {category.items.filter(item => isItemActive(item, category)).length}

@@ -1390,11 +1390,11 @@ export default function TaxIncomeSurface({
                   {(() => {
                     const bookedBday = getBirthdayLeaveUsedEntry();
                     return bookedBday ? (
-                      <span className="bg-primary/20 text-primary text-xs leading-5 px-2 rounded-sm border border-primary/40 font-semibold">
+                      <span className="bg-primary/10 text-primary text-xs leading-5 px-2 rounded-sm border border-primary/40 font-semibold">
                         Booked · {formatUkDate(bookedBday.startDate)}
                       </span>
                     ) : (
-                      <span className="bg-positive/20 text-positive text-xs leading-5 px-2 rounded-sm border border-positive/40 font-semibold">
+                      <span className="bg-positive/10 text-positive text-xs leading-5 px-2 rounded-sm border border-positive/40 font-semibold">
                         1d Available
                       </span>
                     );
@@ -1664,7 +1664,7 @@ export default function TaxIncomeSurface({
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-xs font-bold text-foreground">{bridge.label}</span>
                             {bridge.recommended && (
-                              <span className="bg-primary/20 text-primary border border-primary/40 rounded-sm px-2 text-xs leading-5 font-semibold">
+                              <span className="bg-primary/10 text-primary border border-primary/40 rounded-sm px-2 text-xs leading-5 font-semibold">
                                 Recommended
                               </span>
                             )}
@@ -1675,7 +1675,7 @@ export default function TaxIncomeSurface({
                             )}
                           </div>
                           <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span className="bg-positive/20 text-positive border border-positive/40 rounded-sm px-2 leading-5 font-semibold tabular-nums">
+                            <span className="bg-positive/10 text-positive border border-positive/40 rounded-sm px-2 leading-5 font-semibold tabular-nums">
                               {bridge.leaveDaysRequired}d{bridge.usesBirthdayDay ? (
                                 <> + 1<span aria-hidden="true">🎂</span><span className="sr-only">birthday day off</span></>
                               ) : ''} → {bridge.totalDaysOff}d off · {bridge.efficiency}x
@@ -1815,17 +1815,17 @@ export default function TaxIncomeSurface({
                     <span className="text-xs font-mono font-semibold text-foreground">{month}</span>
                     <div className="flex items-center gap-2 text-xs">
                       {monthHolidaysBooked > 0 && (
-                        <span className="bg-positive/20 text-positive font-mono text-xs leading-5 px-2 rounded-sm border border-positive/40 font-semibold">
+                        <span className="bg-positive/10 text-positive font-mono text-xs leading-5 px-2 rounded-sm border border-positive/40 font-semibold">
                           {monthHolidaysBooked}d booked
                         </span>
                       )}
                       {monthBirthdayBooked > 0 && (
-                        <span className="bg-primary/20 text-primary font-mono text-xs leading-5 px-2 rounded-sm border border-primary/40 font-semibold">
+                        <span className="bg-primary/10 text-primary font-mono text-xs leading-5 px-2 rounded-sm border border-primary/40 font-semibold">
                           🎂 {monthBirthdayBooked}d bday
                         </span>
                       )}
                       {monthSickDaysBooked > 0 && (
-                        <span className="bg-chart-4/20 text-chart-4 font-mono text-xs leading-5 px-2 rounded-sm border border-chart-4/40 font-semibold">
+                        <span className="bg-chart-4/10 text-chart-4 font-mono text-xs leading-5 px-2 rounded-sm border border-chart-4/40 font-semibold">
                           {monthSickDaysBooked}d sick
                         </span>
                       )}
@@ -1882,24 +1882,24 @@ export default function TaxIncomeSurface({
                       // the right for an afternoon.
                       if (isBookedSick) {
                         cellClass += bookedHalf === 'am'
-                          ? "text-chart-4 font-bold border border-dashed border-chart-4/60 bg-[linear-gradient(90deg,hsl(var(--chart-4)/0.3)_50%,transparent_50%)]"
+                          ? "text-foreground font-bold border border-dashed border-chart-4/60 bg-[linear-gradient(90deg,hsl(var(--chart-4)/0.3)_50%,transparent_50%)]"
                           : bookedHalf === 'pm'
-                            ? "text-chart-4 font-bold border border-dashed border-chart-4/60 bg-[linear-gradient(270deg,hsl(var(--chart-4)/0.3)_50%,transparent_50%)]"
-                            : "text-chart-4 font-bold bg-chart-4/20 border border-chart-4/50";
+                            ? "text-foreground font-bold border border-dashed border-chart-4/60 bg-[linear-gradient(270deg,hsl(var(--chart-4)/0.3)_50%,transparent_50%)]"
+                            : "text-chart-4 font-bold bg-chart-4/10 border border-chart-4/50";
                       } else if (isBookedBirthday) {
                         cellClass += bookedHalf === 'am'
-                          ? "text-primary font-bold border border-dashed border-primary/60 bg-[linear-gradient(90deg,hsl(var(--primary)/0.3)_50%,transparent_50%)]"
+                          ? "text-foreground font-bold border border-dashed border-primary/60 bg-[linear-gradient(90deg,hsl(var(--primary)/0.3)_50%,transparent_50%)]"
                           : bookedHalf === 'pm'
-                            ? "text-primary font-bold border border-dashed border-primary/60 bg-[linear-gradient(270deg,hsl(var(--primary)/0.3)_50%,transparent_50%)]"
-                            : "text-primary font-bold bg-primary/20 border border-primary/50";
+                            ? "text-foreground font-bold border border-dashed border-primary/60 bg-[linear-gradient(270deg,hsl(var(--primary)/0.3)_50%,transparent_50%)]"
+                            : "text-primary font-bold bg-primary/10 border border-primary/50";
                       } else if (isBookedHoliday) {
                         cellClass += bookedHalf === 'am'
-                          ? "text-positive font-bold border border-dashed border-positive/60 bg-[linear-gradient(90deg,hsl(var(--positive)/0.3)_50%,transparent_50%)]"
+                          ? "text-foreground font-bold border border-dashed border-positive/60 bg-[linear-gradient(90deg,hsl(var(--positive)/0.3)_50%,transparent_50%)]"
                           : bookedHalf === 'pm'
-                            ? "text-positive font-bold border border-dashed border-positive/60 bg-[linear-gradient(270deg,hsl(var(--positive)/0.3)_50%,transparent_50%)]"
-                            : "text-positive font-bold bg-positive/20 border border-positive/50";
+                            ? "text-foreground font-bold border border-dashed border-positive/60 bg-[linear-gradient(270deg,hsl(var(--positive)/0.3)_50%,transparent_50%)]"
+                            : "text-positive font-bold bg-positive/10 border border-positive/50";
                       } else if (isBankHoliday) {
-                        cellClass += "text-chart-5 font-bold bg-chart-5/20 border border-chart-5/50";
+                        cellClass += "text-chart-5 font-bold bg-chart-5/10 border border-chart-5/50";
                       } else if (isWeekend) {
                         cellClass += "text-muted-foreground";
                       } else if (isInBirthdayWindow) {
@@ -2032,10 +2032,10 @@ export default function TaxIncomeSurface({
                                       <span className={cn(
                                         "text-xs leading-5 uppercase font-mono font-semibold px-1 rounded border",
                                         isSick
-                                          ? "bg-chart-4/15 text-chart-4 border-chart-4/30"
+                                          ? "bg-chart-4/10 text-chart-4 border-chart-4/30"
                                           : isBirthday
-                                            ? "bg-primary/15 text-primary border-primary/30"
-                                            : "bg-positive/15 text-positive border-positive/30"
+                                            ? "bg-primary/10 text-primary border-primary/30"
+                                            : "bg-positive/10 text-positive border-positive/30"
                                       )}>
                                         {isSick ? '🤒 Sick Day' : isBirthday ? '🎂 Birthday' : '🌴 Holiday'}
                                       </span>
@@ -2046,7 +2046,7 @@ export default function TaxIncomeSurface({
                                     </span>
                                     {isRegularHoliday && attachedBday && (
                                       <div className="flex flex-wrap items-center gap-2 pt-1">
-                                        <span className="bg-primary/20 text-primary border border-primary/40 rounded-sm px-2 text-xs leading-5 font-mono font-semibold">
+                                        <span className="bg-primary/10 text-primary border border-primary/40 rounded-sm px-2 text-xs leading-5 font-mono font-semibold">
                                           + {attachedBday.count}d 🎂 ({formatUkDate(attachedBday.startDate)})
                                         </span>
                                         <button
@@ -2071,7 +2071,7 @@ export default function TaxIncomeSurface({
                                             handleApplyBirthdayToHoliday(hol, eligibleBdayDate);
                                           }}
                                           aria-label="Use Birthday Day Off on this leave (saves one day)"
-                                          className="bg-primary/15 hover:bg-primary/25 text-primary border border-primary/40 rounded-md px-2 text-xs leading-5 font-mono font-semibold transition-colors"
+                                          className="bg-primary/10 hover:border-primary/70 text-primary border border-primary/40 rounded-md px-2 text-xs leading-5 font-mono font-semibold transition-colors"
                                         >
                                           🎂 Use Birthday Day (-1d)
                                         </button>
@@ -2190,7 +2190,7 @@ export default function TaxIncomeSurface({
           className={cn(
             "px-3 py-1 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border",
             inlineType === 'holiday'
-              ? "bg-positive/20 text-positive border-positive/40 font-semibold shadow-xs"
+              ? "bg-positive/10 text-positive border-positive/40 font-semibold shadow-xs"
               : "border-transparent text-muted-foreground hover:text-foreground"
           )}
         >
@@ -2223,7 +2223,7 @@ export default function TaxIncomeSurface({
             className={cn(
               "px-3 py-1 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border",
               inlineType === 'birthday'
-                ? "bg-primary/20 text-primary border-primary/40 font-semibold shadow-xs"
+                ? "bg-primary/10 text-primary border-primary/40 font-semibold shadow-xs"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
@@ -2241,7 +2241,7 @@ export default function TaxIncomeSurface({
           className={cn(
             "px-3 py-1 rounded text-xs font-mono font-medium whitespace-nowrap transition-colors border",
             inlineType === 'sick'
-              ? "bg-chart-4/20 text-chart-4 border-chart-4/40 font-semibold shadow-xs"
+              ? "bg-chart-4/10 text-chart-4 border-chart-4/40 font-semibold shadow-xs"
               : "border-transparent text-muted-foreground hover:text-foreground"
           )}
         >
