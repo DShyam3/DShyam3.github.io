@@ -51,9 +51,9 @@ export function useNotSeen() {
     },
   });
   const ownerSynced = isAdmin && remote.isSuccess;
-  // Read, or failed and left to the browser copy: what Discover waits for
-  // before showing titles this list may hide.
-  const settled = remote.status !== 'pending';
+  // Read, failed, or paused offline and left to the browser copy: what
+  // Discover waits for before showing titles this list may hide.
+  const settled = remote.status !== 'pending' || remote.fetchStatus === 'paused';
   const remoteKeys = useMemo(() => (remote.data ? new Set(remote.data) : undefined), [remote.data]);
   const notSeen = useMemo(() => new Set([...local, ...(remoteKeys ?? [])]), [local, remoteKeys]);
 
