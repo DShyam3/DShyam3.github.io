@@ -28,3 +28,4 @@ const TooltipContent = React.forwardRef<
 TooltipContent.displayName = TooltipPrimitive.Content.displayName;
 
 export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };
+export { MorphTooltipGroup, MorphTooltipItem } from "./morph-tooltip";

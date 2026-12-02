@@ -2,7 +2,11 @@ import * as React from "react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronRight, Circle } from "lucide-react";
 
+import { useStretchyIndicator } from "@/lib/motion/useStretchyIndicator";
 import { cn } from "@/lib/utils";
+
+const DROPDOWN_HL_LEAD = [620, 36] as const;
+const DROPDOWN_HL_TRAIL = [200, 20] as const;
 
 const DropdownMenu = DropdownMenuPrimitive.Root;
 
@@ -55,19 +59,41 @@ DropdownMenuSubContent.displayName = DropdownMenuPrimitive.SubContent.displayNam
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => (
-  <DropdownMenuPrimitive.Portal>
-    <DropdownMenuPrimitive.Content
-      ref={ref}
-      sideOffset={sideOffset}
-      className={cn(
-        "origin-radix-dropdown z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md duration-150 ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-        className,
-      )}
-      {...props}
-    />
-  </DropdownMenuPrimitive.Portal>
-));
+>(({ className, sideOffset = 4, children, ...props }, ref) => {
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const highlightRef = React.useRef<HTMLSpanElement>(null);
+
+  useStretchyIndicator(listRef, highlightRef, {
+    axis: "y",
+    lead: DROPDOWN_HL_LEAD,
+    trail: DROPDOWN_HL_TRAIL,
+    activeSelector: "[data-highlighted]",
+    observeAttribute: "data-highlighted",
+  });
+
+  return (
+    <DropdownMenuPrimitive.Portal>
+      <DropdownMenuPrimitive.Content
+        ref={ref}
+        sideOffset={sideOffset}
+        className={cn(
+          "origin-radix-dropdown spring-menu-content z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-md duration-150 ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          className,
+        )}
+        {...props}
+      >
+        <div ref={listRef} className="relative isolate">
+          <span
+            ref={highlightRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-0 -z-10 rounded-sm bg-accent opacity-0 will-change-transform"
+          />
+          {children}
+        </div>
+      </DropdownMenuPrimitive.Content>
+    </DropdownMenuPrimitive.Portal>
+  );
+});
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName;
 
 const DropdownMenuItem = React.forwardRef<
@@ -79,7 +105,7 @@ const DropdownMenuItem = React.forwardRef<
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-sm min-h-8 [@media(pointer:coarse)]:min-h-11 px-2 py-1 text-sm outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-accent focus:text-accent-foreground",
+      "relative z-10 flex cursor-default select-none items-center rounded-sm min-h-8 [@media(pointer:coarse)]:min-h-11 px-2 py-1 text-sm outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:text-accent-foreground",
       inset && "pl-8",
       className,
     )}
@@ -95,7 +121,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-sm min-h-8 [@media(pointer:coarse)]:min-h-11 py-1 pl-8 pr-2 text-sm outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-accent focus:text-accent-foreground",
+      "relative z-10 flex cursor-default select-none items-center rounded-sm min-h-8 [@media(pointer:coarse)]:min-h-11 py-1 pl-8 pr-2 text-sm outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:text-accent-foreground",
       className,
     )}
     checked={checked}
@@ -118,7 +144,7 @@ const DropdownMenuRadioItem = React.forwardRef<
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
-      "relative flex cursor-default select-none items-center rounded-sm min-h-8 [@media(pointer:coarse)]:min-h-11 py-1 pl-8 pr-2 text-sm outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-accent focus:text-accent-foreground",
+      "relative z-10 flex cursor-default select-none items-center rounded-sm min-h-8 [@media(pointer:coarse)]:min-h-11 py-1 pl-8 pr-2 text-sm outline-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:text-accent-foreground",
       className,
     )}
     {...props}

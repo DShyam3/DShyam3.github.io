@@ -1,14 +1,12 @@
-import { AlertTriangle, CircleAlert, Info } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, ChevronDown, CircleAlert, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import type { AlertSeverity, FinanceAlert } from '@/lib/finance';
 
 /**
- * The phrasing layer for `deriveAlerts`.
- *
- * The engine returns codes and numbers; the words live here, so the rules stay
- * pure and a sentence can change without touching the logic that decided it
- * applied.
+ * The phrasing layer for `deriveAlerts`, rendered as a collapsible Notification Stack
+ * when 2+ alerts are active so urgent notices stay calm and never push the dashboard down.
  */
 
 const ICON: Record<AlertSeverity, typeof Info> = {
@@ -37,8 +35,6 @@ function phrase(alert: FinanceAlert): string {
       return `Spending is ${formatGBP(alert.overBy)} over budget this month.`;
     case 'goal_off_track':
       return `${alert.goalName} needs ${plural(alert.monthsNeeded, 'month', 'months')} at the current rate but has ${alert.monthsAvailable}.`;
-    // Stated as figures, never as an instruction: what the debt costs and what
-    // the cash beside it could cover. Choosing is the owner's call.
     case 'costly_debt_beside_cash':
       return `${formatGBP(alert.costlyDebtTotal)} of debt charges ${alert.aprThresholdPercent}% or more (highest: ${alert.highestAprDebtName} at ${alert.highestAprPercent}%), while ${formatGBP(alert.spareCash)} of cash sits above your emergency fund. A year's interest on the ${formatGBP(alert.coverable)} that cash could clear is about ${formatGBP(alert.annualInterestCovered)}.`;
     case 'credit_utilisation_high':
@@ -54,6 +50,8 @@ function phrase(alert: FinanceAlert): string {
 const keyOf = (a: FinanceAlert) => (a.code === 'goal_off_track' ? `${a.code}:${a.goalId}` : a.code);
 
 export function AlertList({ alerts }: { alerts: FinanceAlert[] }) {
+  const [expanded, setExpanded] = useState(false);
+
   if (alerts.length === 0) {
     return (
       <p className="font-sans text-xs text-muted-foreground">
@@ -62,17 +60,87 @@ export function AlertList({ alerts }: { alerts: FinanceAlert[] }) {
     );
   }
 
+  if (alerts.length === 1) {
+    const alert = alerts[0];
+    const Icon = ICON[alert.severity];
+    return (
+      <ul className="space-y-2">
+        <li key={keyOf(alert)} className="flex items-start gap-2">
+          <span className="flex h-4 shrink-0 items-center">
+            <Icon className={cn('h-3.5 w-3.5', TONE[alert.severity])} aria-hidden />
+          </span>
+          <span className="font-sans text-xs text-foreground">{phrase(alert)}</span>
+        </li>
+      </ul>
+    );
+  }
+
+  const head = alerts[0];
+  const HeadIcon = ICON[head.severity];
+  const restCount = alerts.length - 1;
+
   return (
-    <ul className="space-y-2">
-      {alerts.map(alert => {
-        const Icon = ICON[alert.severity];
-        return (
-          <li key={keyOf(alert)} className="flex items-start gap-2">
-            <span className="flex h-4 shrink-0 items-center"><Icon className={cn('h-3.5 w-3.5', TONE[alert.severity])} aria-hidden /></span>
-            <span className="font-sans text-xs text-foreground">{phrase(alert)}</span>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="space-y-2">
+      {!expanded ? (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          aria-expanded={false}
+          className="t-press group relative block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl"
+        >
+          {/* Stacked card depth underneath */}
+          {restCount >= 2 && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-4 -bottom-2 h-4 rounded-xl border border-border/50 bg-card/70"
+            />
+          )}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-2 -bottom-1 h-4 rounded-xl border border-border/60 bg-card/85"
+          />
+          <div className="relative flex items-start justify-between gap-3 rounded-xl border border-border/70 bg-popover p-3 shadow-sm">
+            <div className="flex items-start gap-2 min-w-0">
+              <span className="flex h-4 shrink-0 items-center">
+                <HeadIcon className={cn('h-3.5 w-3.5', TONE[head.severity])} aria-hidden />
+              </span>
+              <span className="font-sans text-xs text-foreground">{phrase(head)}</span>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-2 min-h-5 font-mono text-xs leading-5 text-foreground">
+              +{restCount}
+              <ChevronDown className="h-3 w-3" aria-hidden="true" />
+            </span>
+          </div>
+        </button>
+      ) : (
+        <div className="space-y-2">
+          <ul className="space-y-2">
+            {alerts.map(alert => {
+              const Icon = ICON[alert.severity];
+              return (
+                <li
+                  key={keyOf(alert)}
+                  className="flex items-start gap-2 rounded-xl border border-border/60 bg-popover/90 p-3"
+                >
+                  <span className="flex h-4 shrink-0 items-center">
+                    <Icon className={cn('h-3.5 w-3.5', TONE[alert.severity])} aria-hidden />
+                  </span>
+                  <span className="font-sans text-xs text-foreground">{phrase(alert)}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            aria-expanded={true}
+            className="inline-flex min-h-7 [@media(pointer:coarse)]:min-h-11 items-center gap-1 font-mono text-xs text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md px-1"
+          >
+            <ChevronDown className="h-3 w-3 rotate-180" aria-hidden="true" />
+            <span>Stack {alerts.length} alerts</span>
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

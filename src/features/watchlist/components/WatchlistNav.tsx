@@ -1,5 +1,5 @@
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { AppIcon } from '@/components/ui/icon';
 import {
@@ -14,10 +14,13 @@ import {
   type SFSymbolComponent,
 } from '@/components/ui/sf-symbols';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
-import { SPRING_PILL } from '@/theme/motion';
+import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
 
 export type WatchlistView = 'news' | 'library' | 'favourites' | 'finished' | 'diary' | 'franchises' | 'facts';
+
+const RUBBER_DOCK_LEAD = [640, 38] as const;
+const RUBBER_DOCK_TRAIL = [150, 16] as const;
 
 const VIEWS: { view: WatchlistView; to: string; label: string; Icon: SFSymbolComponent }[] = [
   { view: 'news', to: '/watchlist', label: 'News', Icon: SFNewspaperFill },
@@ -29,12 +32,33 @@ const VIEWS: { view: WatchlistView; to: string; label: string; Icon: SFSymbolCom
   { view: 'facts', to: '/watchlist/facts', label: 'Cool facts', Icon: SFSparkles },
 ];
 
-/** The Watchlist's views, one row of pills. The current one glides with a shared-layout pill. */
+/**
+ * The Watchlist's sub-nav dock. Uses the shared Rubber Dock stretchy springs
+ * (`lead: 640/38`, `trail: 150/16`) plus tactile icon pop on the active tab.
+ */
 export function WatchlistNav({ current, className }: { current: WatchlistView; className?: string }) {
-  const prefersReducedMotion = useReducedMotion();
+  const navRef = useRef<HTMLElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
+
+  useStretchyIndicator(navRef, pillRef, {
+    axis: 'x',
+    lead: RUBBER_DOCK_LEAD,
+    trail: RUBBER_DOCK_TRAIL,
+    activeSelector: '[aria-current="page"]',
+    activeKey: current,
+  });
 
   return (
-    <nav aria-label="Watchlist" className={cn('flex flex-wrap items-center gap-1', className)}>
+    <nav
+      ref={navRef}
+      aria-label="Watchlist"
+      className={cn('relative isolate flex flex-wrap items-center gap-1', className)}
+    >
+      <span
+        ref={pillRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute left-0 top-0 -z-10 rounded-full bg-secondary border border-border/60 opacity-0 will-change-transform"
+      />
       {VIEWS.map(({ view, to, label, Icon }) => {
         const active = view === current;
         const ResolvedIcon = view === 'favourites' && !active ? SFHeart : Icon;
@@ -42,23 +66,16 @@ export function WatchlistNav({ current, className }: { current: WatchlistView; c
           <Button
             key={view}
             asChild
-            variant={active && prefersReducedMotion ? 'secondary' : 'ghost'}
-            className={cn('relative isolate gap-2', active && 'text-secondary-foreground')}
+            variant="ghost"
+            className={cn(
+              't-press relative z-10 gap-2 rounded-full',
+              active && 'text-secondary-foreground hover:bg-transparent',
+            )}
           >
             <Link to={to} aria-current={active ? 'page' : undefined}>
-              {active && !prefersReducedMotion ? (
-                <motion.span
-                  layoutId="watchlist-nav-pill"
-                  transition={SPRING_PILL}
-                  aria-hidden="true"
-                  className="absolute inset-0 -z-10 rounded-full bg-secondary border border-border/60"
-                />
-              ) : null}
-              <AppIcon
-                icon={ResolvedIcon}
-                active={active}
-                className="h-4 w-4"
-              />
+              <span data-active={active ? 'true' : 'false'} className="t-pop-on-active inline-flex">
+                <AppIcon icon={ResolvedIcon} active={active} className="h-4 w-4" />
+              </span>
               <DotMatrixText text={label} size="ui" wrap={false} />
             </Link>
           </Button>

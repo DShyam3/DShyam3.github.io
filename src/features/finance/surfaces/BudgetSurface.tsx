@@ -1,3 +1,4 @@
+import { BreakdownMeter } from '@/components/ui/breakdown-meter';
 import { MetricProgress } from '@/components/ui/metric-progress';
 /**
  * Budget — the widest section on the Spending surface (REHAUL_PLAN.md 7.C).
@@ -423,6 +424,30 @@ return (
     </div>
 
     {/* Money Allocation & Savings Dashboard */}
+    {(() => {
+      const totalAlloc = needsTotal + wantsTotal + totalSavings;
+      const needsPct = totalAlloc > 0 ? (needsTotal / totalAlloc) * 100 : 0;
+      const savingsPct = totalAlloc > 0 ? (totalSavings / totalAlloc) * 100 : 0;
+      const wantsPct = totalAlloc > 0 ? (wantsTotal / totalAlloc) * 100 : 0;
+      const meterSegments = [
+        { id: 'needs', label: 'Needs', value: needsTotal, formatted: formatGBP(needsTotal), color: 'hsl(var(--chart-1))', detail: `${Math.round(needsPct)}%` },
+        { id: 'wants', label: 'Wants', value: wantsTotal, formatted: formatGBP(wantsTotal), color: 'hsl(var(--chart-2))', detail: `${Math.round(wantsPct)}%` },
+        { id: 'savings', label: 'Savings', value: totalSavings, formatted: formatGBP(totalSavings), color: 'hsl(var(--positive))', detail: `${Math.round(savingsPct)}%` },
+      ].filter(s => s.value > 0);
+      return (
+        <>
+          {meterSegments.length > 0 && (
+            <BreakdownMeter
+              title={`${currentMonthName} allocation`}
+              totalLabel={formatGBP(totalAlloc)}
+              capacity={Math.max(totalAlloc, totalBudgetLimit)}
+              segments={meterSegments}
+            />
+          )}
+        </>
+      );
+    })()}
+
     {(() => {
       const totalAlloc = needsTotal + wantsTotal + totalSavings;
       const needsPct = totalAlloc > 0 ? (needsTotal / totalAlloc) * 100 : 0;

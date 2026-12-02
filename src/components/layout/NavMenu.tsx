@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { AppIcon, getSectionIcon } from '@/components/ui/icon';
-import { SFSquareGrid2x2Fill, SFTextformatSize, SFXmark } from '@/components/ui/sf-symbols';
+import { SFTextformatSize } from '@/components/ui/sf-symbols';
 import { useDisplayMode } from '@/contexts/DisplayModeContext';
 import { Button } from '@/components/ui/button';
 import { useSiteNavLinks } from './navLinks';
@@ -99,7 +99,20 @@ export function NavMenu({ className }: { className?: string }) {
           className,
         )}
       >
-        <AppIcon icon={open ? SFXmark : SFSquareGrid2x2Fill} className="h-4 w-4 text-primary" />
+        <span aria-hidden="true" className="relative flex h-4 w-4 items-center justify-center">
+          <span
+            className={cn(
+              'absolute h-0.5 w-3.5 rounded-full bg-primary transition-transform duration-200',
+              open ? 'translate-y-0 rotate-45' : '-translate-y-1 rotate-0',
+            )}
+          />
+          <span
+            className={cn(
+              'absolute h-0.5 w-3.5 rounded-full bg-primary transition-transform duration-200',
+              open ? 'translate-y-0 -rotate-45' : 'translate-y-1 rotate-0',
+            )}
+          />
+        </span>
         {/* Labelled from 700px. Below that the header is one row and has no
             width for the word: the glyph alone is a 44px target between the
             search and theme buttons, and the screen-reader text below still
@@ -132,26 +145,20 @@ export function NavMenu({ className }: { className?: string }) {
         id={panelId}
         ref={panelRef}
         hidden={!open}
-        // A panel, not a second header band: it is inset from the header's
-        // own edges, rounded, and floats on its shadow. Full-bleed with a
-        // bottom rule read as the site growing a third row rather than as
-        // something you had opened and could close.
-        // The shell clips at one viewport now, so a panel taller than the
-        // room under the header would be cut off with no way to reach the
-        // rest. It fits today at every size; this is the guard for the day it
-        // does not.
-        className="navigation-panel app-scroll absolute left-2 right-2 top-full z-40 mt-2 max-h-[65dvh] overflow-y-auto rounded-lg border border-border bg-background p-2 shadow-[0_2px_4px_-2px_hsl(30_10%_15%/0.12),0_18px_40px_-12px_hsl(30_10%_15%/0.28)] sm:p-3 md:left-0 md:right-0 dark:shadow-[0_2px_4px_-2px_hsl(0_0%_0%/0.5),0_18px_40px_-12px_hsl(0_0%_0%/0.7)]"
+        data-open={open ? 'true' : 'false'}
+        className="navigation-panel dynamic-menu-panel app-scroll absolute left-2 right-2 top-full z-40 mt-2 max-h-[65dvh] overflow-y-auto rounded-lg border border-border bg-background p-2 shadow-[0_2px_4px_-2px_hsl(30_10%_15%/0.12),0_18px_40px_-12px_hsl(30_10%_15%/0.28)] sm:p-3 md:left-0 md:right-0 dark:shadow-[0_2px_4px_-2px_hsl(0_0%_0%/0.5),0_18px_40px_-12px_hsl(0_0%_0%/0.7)]"
       >
         <nav
           aria-label="App switcher"
           className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4"
         >
-          {links.map((link) => {
+          {links.map((link, idx) => {
             const active = location.pathname === link.to || (link.to !== '/' && location.pathname.startsWith(`${link.to}/`));
             const SectionIcon = getSectionIcon(link.to);
-            const accentStyle = link.accentHsl
-              ? ({ '--section-colour': link.accentHsl } as CSSProperties)
-              : undefined;
+            const accentStyle = {
+              ...(link.accentHsl ? { '--section-colour': link.accentHsl } : {}),
+              '--item-idx': Math.min(idx, 10),
+            } as CSSProperties;
             return (
               <Link
                 key={link.to}
@@ -160,7 +167,7 @@ export function NavMenu({ className }: { className?: string }) {
                 style={accentStyle}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'nav-link min-w-0 overflow-hidden rounded-lg transition-colors hover:bg-secondary/60',
+                  'nav-link dynamic-menu-item min-w-0 overflow-hidden rounded-lg transition-colors hover:bg-secondary/60',
                   active && 'nav-link-active bg-secondary/60',
                 )}
               >

@@ -6,7 +6,7 @@ export type ToastActionElement = React.ReactElement;
 export interface ToastProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  variant?: 'default' | 'destructive';
+  variant?: 'default' | 'success' | 'destructive';
   duration?: number;
   className?: string;
 }
@@ -36,7 +36,9 @@ function toast({ title, description, variant, action, duration }: Toast) {
   const rawId =
     variant === 'destructive'
       ? sonnerToast.error(message, options)
-      : sonnerToast(message, options);
+      : variant === 'success'
+        ? sonnerToast.success(message, options)
+        : sonnerToast(message, options);
 
   const id = String(rawId);
 
@@ -48,6 +50,8 @@ function toast({ title, description, variant, action, duration }: Toast) {
       const nextBody = next.title && next.description ? next.description : undefined;
       if (next.variant === 'destructive') {
         sonnerToast.error(nextMessage, { id: rawId, description: nextBody });
+      } else if (next.variant === 'success') {
+        sonnerToast.success(nextMessage, { id: rawId, description: nextBody });
       } else {
         sonnerToast(nextMessage, { id: rawId, description: nextBody });
       }

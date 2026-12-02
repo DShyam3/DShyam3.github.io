@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
+import { BoardingPass } from '@/components/ui/boarding-pass';
 import { Button } from '@/components/ui/button';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { formatDate } from '@/lib/format-date';
@@ -54,9 +55,27 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
     });
   }
 
+  const originCountry = item.kind === 'flight' && item.origin ? airportCountry(item.origin, airports) : null;
+  const destCountry = item.kind === 'flight' && item.destination ? airportCountry(item.destination, airports) : null;
+
   return <div className="space-y-4">
     {/* The inspector's own header already names the kind. */}
     <h2 className="text-lg font-semibold leading-snug">{item.title}</h2>
+    {item.kind === 'flight' && item.origin && item.destination && (
+      <BoardingPass
+        title={item.title}
+        origin={item.origin}
+        destination={item.destination}
+        originSub={originCountry ? countryName(originCountry) : undefined}
+        destinationSub={destCountry ? countryName(destCountry) : undefined}
+        departs={moment(item.start_date, item.start_time, item.time_zone)}
+        arrives={item.end_date || item.end_time ? moment(item.end_date, item.end_time, item.arrival_time_zone) : undefined}
+        status={statusLabel[item.status]}
+        tripName={trip?.title}
+        notes={item.notes || undefined}
+        source={isAdmin ? item.source_name ?? undefined : undefined}
+      />
+    )}
     <dl className="divide-y divide-border/40 rounded-xl border border-border/50 bg-background/45 px-3 py-1">
       {rows.map(([label, value]) => <div key={label} className="flex items-baseline justify-between gap-3 py-2 text-xs">
         <dt className="shrink-0 text-muted-foreground">{label}</dt>

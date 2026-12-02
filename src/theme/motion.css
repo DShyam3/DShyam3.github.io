@@ -29,6 +29,16 @@
   --scale-tiny: 0.99;
   --blur-small: 2px;
   --blur-medium: 3px;
+
+  /* Spring physics tokens ("stiffness damping" — designbookmark.com/motion-src/shared/tokens.css) */
+  --spring-follow: 900 50;
+  --spring-settle: 280 22;
+  --spring-soft: 260 24;
+  --spring-lead: 620 36;
+  --spring-trail: 190 19;
+  --spring-pop: 520 16;
+  --spring-fade: 420 32;
+  --spring-push: 420 41;
 }
 
 /* Apple SF-Symbols Regular/Medium optical stroke weight (1.75px instead of 2px)
@@ -54,6 +64,66 @@
 
 .origin-radix-tooltip {
   transform-origin: var(--radix-tooltip-content-transform-origin, center);
+}
+
+/* Spring Dropdown open curve (subtle overshoot matching stiffness 300 / damping 23) */
+@keyframes t-spring-menu-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.spring-menu-content[data-state='open'] {
+  animation: t-spring-menu-in 220ms cubic-bezier(0.34, 1.28, 0.64, 1) forwards;
+}
+
+/* Morph Tooltip directional label slide */
+@keyframes morph-tip-in {
+  0% {
+    opacity: 0;
+    transform: translateX(var(--tip-dir, 8px));
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Dynamic Menu panel reveal + staggered link rise */
+@keyframes dynamic-menu-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dynamic-link-in {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dynamic-menu-panel[data-open='true'] {
+  animation: dynamic-menu-in 240ms var(--ease-out-expo) both;
+}
+
+.dynamic-menu-panel[data-open='true'] .dynamic-menu-item {
+  animation: dynamic-link-in 220ms var(--ease-out-strong) both;
+  animation-delay: calc(var(--item-idx, 0) * 30ms);
 }
 
 /* Tactile press feedback for interactive controls */
@@ -222,7 +292,10 @@
   }
 
   .t-pop-on-active[data-active='true'],
-  .t-shake {
+  .t-shake,
+  .spring-menu-content[data-state='open'],
+  .dynamic-menu-panel[data-open='true'],
+  .dynamic-menu-panel[data-open='true'] .dynamic-menu-item {
     animation: none !important;
   }
 }

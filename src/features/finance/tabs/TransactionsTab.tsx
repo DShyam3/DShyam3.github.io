@@ -54,7 +54,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ResponsivePopover } from '@/components/ui/responsive-popover';
 import { Calendar } from '@/components/ui/calendar';
+import { DateRangePicker } from '@/components/ui/date-range-picker';
+import { formatRangeSummary, isoToEpochDay, type DateRangeValue } from '@/lib/motion/date-range-math';
 import { cn } from '@/lib/utils';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useReviewShortcuts } from '@/features/finance/useReviewShortcuts';
@@ -146,6 +149,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   });
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [accountFilter, setAccountFilter] = useState<string>(() => searchParams.get('account') ?? 'all');
+  const [dateRange, setDateRange] = useState<DateRangeValue>({ start: null, end: null });
   const [sortOrder, setSortOrder] = useState<'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'>('date-desc');
   const [selectedTxIds, setSelectedTxIds] = useState<Set<string>>(new Set());
 
@@ -243,6 +247,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       result = result.filter(t => (t.bankAccountId === accountFilter || t.accountId === accountFilter));
     }
 
+    // Date Range Filter
+    if (dateRange.start) {
+      const fromIso = dateRange.start;
+      const toIso = dateRange.end ?? dateRange.start;
+      result = result.filter(t => {
+        const dayIso = t.date.slice(0, 10);
+        return dayIso >= fromIso && dayIso <= toIso;
+      });
+    }
+
     // Sort order
     result.sort((a, b) => {
       if (sortOrder === 'date-desc') {
@@ -261,13 +275,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     });
 
     return result;
-  }, [transactions, searchQuery, statusFilter, categoryFilter, accountFilter, sortOrder]);
+  }, [transactions, searchQuery, statusFilter, categoryFilter, accountFilter, dateRange, sortOrder]);
 
   const [visibleCount, setVisibleCount] = useState(TRANSACTION_PAGE_SIZE);
   // A new filter or sort is a new list, so it starts from the top page again.
   useEffect(() => {
     setVisibleCount(TRANSACTION_PAGE_SIZE);
-  }, [searchQuery, statusFilter, categoryFilter, accountFilter, sortOrder]);
+  }, [searchQuery, statusFilter, categoryFilter, accountFilter, dateRange, sortOrder]);
 
   // The selected row is always drawn, however far down it is: the review
   // keys walk past the page, and Home links straight to any transaction.
@@ -1005,6 +1019,43 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   </Badge>
                 )}
               </Button>
+              {/* Date Range Filter */}
+              <ResponsivePopover
+                title="Date range"
+                align="end"
+                trigger={
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-9 border-border/40 rounded-lg text-xs flex items-center bg-background/30 hover:bg-background/80 hover:text-foreground font-mono"
+                  >
+                    <CalendarIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {dateRange.start
+                        ? formatRangeSummary(
+                            isoToEpochDay(dateRange.start),
+                            isoToEpochDay(dateRange.end ?? dateRange.start),
+                            'Dates',
+                            'End?',
+                          )
+                        : 'Dates'}
+                    </span>
+                    {dateRange.start && (
+                      <span className="h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+                    )}
+                  </Button>
+                }
+              >
+                <DateRangePicker
+                  value={dateRange}
+                  onChange={setDateRange}
+                  ariaLabel="Filter transactions by date range"
+                  startPrompt="Select start date"
+                  endPrompt="End date?"
+                  unit="days"
+                />
+              </ResponsivePopover>
+
               {/* Filter Popover */}
               <Popover>
                 <PopoverTrigger asChild>
@@ -1072,6 +1123,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         setStatusFilter('all');
                         setCategoryFilter('all');
                         setAccountFilter('all');
+                        setDateRange({ start: null, end: null });
                       }}
                       className="text-xs h-7 text-muted-foreground hover:text-foreground"
                     >
@@ -1258,6 +1310,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   setStatusFilter('all');
                   setCategoryFilter('all');
                   setAccountFilter('all');
+                  setDateRange({ start: null, end: null });
                 }}
               >
                 Reset Filters
