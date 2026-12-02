@@ -246,7 +246,7 @@ export default function BankAccountsSection() {
                                 <span>Awaiting sync</span>
                               )}
                               {daysLeft !== null && (
-                                <span className={cn("inline-flex items-center gap-1", isExpiringSoon ? "text-amber-500 font-semibold" : "text-muted-foreground")}>
+                                <span className={cn("inline-flex items-center gap-1", isExpiringSoon ? "text-chart-4 font-semibold" : "text-muted-foreground")}>
                                   <Clock className="w-3 h-3" />
                                   {daysLeft === 0 ? "Consent expired" : `Consent: ${daysLeft}d left`}
                                 </span>

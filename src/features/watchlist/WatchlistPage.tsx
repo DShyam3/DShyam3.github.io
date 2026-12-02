@@ -616,9 +616,9 @@ const Watchlist = () => {
                     className={cn(
                       'flex w-full min-h-11 items-center justify-between gap-2 text-left text-xs py-2 px-2 rounded transition-colors',
                       entry.is_missed || entry.status === 'error'
-                        ? 'bg-destructive/10 hover:bg-destructive/20 border border-destructive/20'
+                        ? 'bg-destructive/10 hover:border-destructive/50 border border-destructive/25'
                         : entry.error_message
-                          ? 'bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20'
+                          ? 'bg-chart-4/10 hover:border-chart-4/50 border border-chart-4/25'
                           : 'bg-secondary/30 hover:bg-secondary/60',
                     )}
                   >
@@ -626,7 +626,7 @@ const Watchlist = () => {
                       {entry.is_missed || entry.status === 'error' ? (
                         <XCircle className="h-2.5 w-2.5 text-destructive flex-shrink-0" />
                       ) : entry.error_message ? (
-                        <AlertTriangle className="h-2.5 w-2.5 text-amber-500 flex-shrink-0" />
+                        <AlertTriangle className="h-2.5 w-2.5 text-chart-4 flex-shrink-0" />
                       ) : (
                         <CheckCircle className="h-2.5 w-2.5 text-muted-foreground flex-shrink-0" />
                       )}
@@ -634,9 +634,9 @@ const Watchlist = () => {
                         className={cn(
                           'px-1 py-px rounded text-xs font-semibold tracking-wide flex-shrink-0',
                           entry.is_missed || entry.status === 'error'
-                            ? 'bg-destructive/20 text-destructive'
+                            ? 'border border-destructive/40 text-destructive'
                             : entry.error_message
-                              ? 'bg-amber-500/20 text-amber-500'
+                              ? 'border border-chart-4/40 text-chart-4'
                               : 'bg-secondary text-muted-foreground',
                         )}
                       >
@@ -656,7 +656,7 @@ const Watchlist = () => {
                         {formatSyncPart(entry) && ` · ${formatSyncPart(entry)}`}
                       </span>
                       {failureCountBadge && !entry.is_missed && (
-                        <span className="text-xs px-1 py-px rounded bg-destructive/15 text-destructive font-medium flex-shrink-0">
+                        <span className="text-xs px-1 py-px rounded border border-destructive/40 text-destructive font-medium flex-shrink-0">
                           {failureCountBadge}
                         </span>
                       )}

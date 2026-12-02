@@ -639,7 +639,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             className={cn(
               "h-7 rounded-lg text-xs flex items-center gap-1 border font-medium",
               selectedTx.isReviewed
-                ? "bg-positive/10 text-positive border-positive/20 hover:bg-positive/20"
+                ? "bg-positive/10 text-positive hover:text-positive border-positive/25 hover:bg-positive/10 hover:border-positive/55"
                 : "border-primary/15 text-muted-foreground hover:bg-primary/5"
             )}
           >
@@ -690,8 +690,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             className={cn(
               "h-7 rounded-lg text-xs font-semibold flex items-center gap-2 border transition-colors font-mono",
               selectedTx.amount < 0
-                ? "bg-positive/10 text-positive border-positive/30 hover:bg-positive/20"
-                : "bg-destructive/10 text-destructive border-destructive/30 hover:bg-destructive/20"
+                ? "bg-positive/10 text-positive hover:text-positive border-positive/30 hover:bg-positive/10 hover:border-positive/60"
+                : "bg-destructive/10 text-destructive hover:text-destructive border-destructive/30 hover:bg-destructive/10 hover:border-destructive/60"
             )}
           >
             {selectedTx.amount < 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
