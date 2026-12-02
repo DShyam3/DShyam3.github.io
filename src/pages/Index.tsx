@@ -38,6 +38,7 @@ import { inventoryCollection } from '@/collections/inventory';
 import { collections } from '@/collections/registry';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import { FactCards } from '@/components/home/FactCards';
+import { ThinkingSphere } from '@/components/ui/thinking-sphere';
 import {
   SemanticConstellation,
   buildSemanticClusters,
@@ -56,6 +57,7 @@ const Index = () => {
   const {
     target,
     selectTarget,
+    setCommandOpen,
   } = useWorkspaceInspector();
   // The highlighted cluster or row is whichever record the inspector holds, so
   // closing the inspector clears the highlight too.
@@ -300,7 +302,15 @@ const Index = () => {
               </section>
 
               {/* Right Interactive 3D Semantic Constellation */}
-              <section aria-label="Semantic constellation">
+              <section aria-label="Semantic constellation" className="relative">
+                <div className="mb-2 flex items-center justify-end gap-2">
+                  <ThinkingSphere
+                    size={44}
+                    dotCount={88}
+                    ariaLabel="Spin dot sphere or click to open quick search"
+                    onClick={() => setCommandOpen(true)}
+                  />
+                </div>
                 <SemanticConstellation
                   clusters={clusters}
                   selectedClusterId={selectedClusterId}

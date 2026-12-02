@@ -38,7 +38,7 @@ const Auth = () => {
     try {
       const result = await login(password);
       if (result === 'signed-in') {
-        toast({ title: 'Welcome back, Admin.' });
+        toast({ title: 'Welcome back, Admin.', variant: 'success' });
         navigate(from, { replace: true });
       } else if (result === 'needs-code') {
         // The code step renders from `mfaRequired`, which the auth listener
@@ -65,7 +65,7 @@ const Auth = () => {
 
     try {
       if (await verifyCode(code)) {
-        toast({ title: 'Welcome back, Admin.' });
+        toast({ title: 'Welcome back, Admin.', variant: 'success' });
         navigate(from, { replace: true });
       } else {
         toast({ title: 'Invalid code', description: 'Check the code and try again.', variant: 'destructive' });
@@ -91,7 +91,7 @@ const Auth = () => {
 
   const handleLogout = async () => {
     if (!(await signOut())) return;
-    toast({ title: 'Logged out successfully' });
+    toast({ title: 'Signed out', variant: 'success' });
     navigate(from, { replace: true });
   };
 

@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { InfoTip } from '@/components/ui/info-tip';
+import { BreakdownMeter } from '@/components/ui/breakdown-meter';
 import { Slider } from '@/components/ui/slider';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { SPRING_PILL } from '@/theme/motion';
@@ -794,6 +795,20 @@ export function YearInHours() {
                 })}
               </div>
             </div>
+
+            <BreakdownMeter
+              title="Year breakdown"
+              totalLabel={inUnit(result.totalHours)}
+              capacity={result.totalHours}
+              segments={drawnSlices.map(slice => ({
+                id: slice.key,
+                label: slice.label,
+                value: slice.hoursPerYear,
+                formatted: inUnit(slice.hoursPerYear),
+                color: slice.color,
+                detail: percent(slice.share),
+              }))}
+            />
 
             {/* 24h Day Timeline Bar */}
             <div className="border-t border-border/40 pt-5 space-y-3">

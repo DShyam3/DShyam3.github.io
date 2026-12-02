@@ -117,6 +117,9 @@ simple controls, fine borders and a clear reading order.
 - Reserve strong colour for primary actions and a small number of focal cards.
 - Avoid decorative empty panels, excessive all-caps labels and icon-only
   actions whose purpose is unclear.
+- No floating corner FABs over the shell frame: the pinned footer and command
+  bar own the bottom edge, and navigation/search already live in the rail and
+  header.
 
 ### Ambient gradients
 

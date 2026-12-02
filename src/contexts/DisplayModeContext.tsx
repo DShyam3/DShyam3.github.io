@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom';
 const STORAGE_KEY = 'display-mode';
 const WIDE_STORAGE_KEY = 'wide-layout-mode';
 const RAIL_STORAGE_KEY = 'app-rail-collapsed';
+const RAIL_COMPACT_STORAGE_KEY = 'app-rail-compact';
 
 export type WideLayoutMode = 'auto' | 'centered';
 
@@ -14,6 +15,8 @@ interface DisplayModeValue {
   toggleWideMode: () => void;
   railCollapsed: boolean;
   toggleRail: () => void;
+  railCompact: boolean;
+  toggleRailCompact: () => void;
 }
 
 const DisplayModeContext = createContext<DisplayModeValue>({
@@ -23,6 +26,8 @@ const DisplayModeContext = createContext<DisplayModeValue>({
   toggleWideMode: () => {},
   railCollapsed: false,
   toggleRail: () => {},
+  railCompact: false,
+  toggleRailCompact: () => {},
 });
 
 /** Parses `?standalone=1|true` (collapse rail) or `?standalone=0|false` (show rail). */
@@ -49,6 +54,9 @@ export function DisplayModeProvider({ children }: { children: ReactNode }) {
     if (fromUrl !== null) return fromUrl;
     try { return localStorage.getItem(RAIL_STORAGE_KEY) === 'true'; } catch { return false; }
   });
+  const [railCompact, setRailCompact] = useState(() => {
+    try { return localStorage.getItem(RAIL_COMPACT_STORAGE_KEY) === 'true'; } catch { return false; }
+  });
 
   useEffect(() => {
     const fromUrl = parseStandaloneParam(search);
@@ -71,6 +79,10 @@ export function DisplayModeProvider({ children }: { children: ReactNode }) {
     try { localStorage.setItem(RAIL_STORAGE_KEY, railCollapsed ? 'true' : 'false'); } catch { /* Storage may be disabled. */ }
   }, [railCollapsed]);
 
+  useEffect(() => {
+    try { localStorage.setItem(RAIL_COMPACT_STORAGE_KEY, railCompact ? 'true' : 'false'); } catch { /* Storage may be disabled. */ }
+  }, [railCompact]);
+
   return (
     <DisplayModeContext.Provider
       value={{
@@ -80,6 +92,8 @@ export function DisplayModeProvider({ children }: { children: ReactNode }) {
         toggleWideMode: () => setWideMode(value => (value === 'auto' ? 'centered' : 'auto')),
         railCollapsed,
         toggleRail: () => setRailCollapsed(value => !value),
+        railCompact,
+        toggleRailCompact: () => setRailCompact(value => !value),
       }}
     >
       {children}

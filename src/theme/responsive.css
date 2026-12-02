@@ -33,6 +33,10 @@
     grid-template-columns: 14.5rem minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: .75rem;
+    transition: grid-template-columns 260ms var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
+  }
+  .workspace-shell-grid[data-rail="compact"] {
+    grid-template-columns: 4rem minmax(0, 1fr);
   }
   .workspace-shell-grid[data-rail="collapsed"] {
     grid-template-columns: minmax(0, 1fr);
@@ -61,6 +65,9 @@
      detail panes do not feel cramped next to a wide middle column. */
   .workspace-shell-grid[data-inspector="open"] {
     grid-template-columns: 14.5rem minmax(0, 1fr) clamp(22rem, 26vw, 44rem);
+  }
+  .workspace-shell-grid[data-rail="compact"][data-inspector="open"] {
+    grid-template-columns: 4rem minmax(0, 1fr) clamp(22rem, 26vw, 44rem);
   }
   .workspace-shell-grid[data-rail="collapsed"][data-inspector="open"] {
     grid-template-columns: minmax(0, 1fr) clamp(22rem, 26vw, 44rem);
@@ -396,11 +403,17 @@ html[data-wide-mode="centered"] {
   html:not([data-wide-mode="centered"]) .workspace-shell-grid {
     grid-template-columns: 14.5rem minmax(0, 1fr);
   }
+  html:not([data-wide-mode="centered"]) .workspace-shell-grid[data-rail="compact"] {
+    grid-template-columns: 4rem minmax(0, 1fr);
+  }
   html:not([data-wide-mode="centered"]) .workspace-shell-grid[data-rail="collapsed"] {
     grid-template-columns: minmax(0, 1fr);
   }
   html:not([data-wide-mode="centered"]) .workspace-shell-grid[data-inspector="open"] {
     grid-template-columns: 14.5rem minmax(0, 1fr) clamp(24rem, 22vw, 52rem);
+  }
+  html:not([data-wide-mode="centered"]) .workspace-shell-grid[data-rail="compact"][data-inspector="open"] {
+    grid-template-columns: 4rem minmax(0, 1fr) clamp(24rem, 22vw, 52rem);
   }
   html:not([data-wide-mode="centered"]) .workspace-shell-grid[data-rail="collapsed"][data-inspector="open"] {
     grid-template-columns: minmax(0, 1fr) clamp(24rem, 22vw, 52rem);

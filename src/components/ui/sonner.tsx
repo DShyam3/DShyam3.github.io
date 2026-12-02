@@ -14,6 +14,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={(resolvedTheme === 'light' ? 'light' : 'dark') as ToasterProps['theme']}
       className="toaster group font-mono"
+      position="bottom-right"
+      visibleToasts={4}
+      gap={8}
       closeButton
       toastOptions={{
         classNames: {

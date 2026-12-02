@@ -2,7 +2,11 @@ import * as React from "react";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
+import { useStretchyIndicator } from "@/lib/motion/useStretchyIndicator";
 import { cn } from "@/lib/utils";
+
+const DROPDOWN_HL_LEAD = [620, 36] as const;
+const DROPDOWN_HL_TRAIL = [200, 20] as const;
 
 const Select = SelectPrimitive.Root;
 
@@ -17,14 +21,14 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "ui-select-trigger flex h-auto min-h-10 w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-left [&>span]:min-w-0 [&>span]:whitespace-normal [&>span]:[overflow-wrap:anywhere]",
+      "ui-select-trigger t-press group flex h-auto min-h-10 w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-left [&>span]:min-w-0 [&>span]:whitespace-normal [&>span]:[overflow-wrap:anywhere]",
       className,
     )}
     {...props}
   >
     {children}
     <SelectPrimitive.Icon asChild>
-      <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
+      <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
 ));
@@ -61,33 +65,52 @@ SelectScrollDownButton.displayName = SelectPrimitive.ScrollDownButton.displayNam
 const SelectContent = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Content>
->(({ className, children, position = "popper", ...props }, ref) => (
-  <SelectPrimitive.Portal>
-    <SelectPrimitive.Content
-      ref={ref}
-      className={cn(
-        "origin-radix-select relative z-50 max-h-[min(24rem,var(--radix-select-content-available-height,24rem))] min-w-[min(8rem,var(--radix-select-content-available-width,100vw))] max-w-[min(calc(100vw-2rem),var(--radix-select-content-available-width,100vw))] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md duration-150 ease-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
-        position === "popper" &&
-          "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
-        className,
-      )}
-      position={position}
-      {...props}
-    >
-      <SelectScrollUpButton />
-      <SelectPrimitive.Viewport
+>(({ className, children, position = "popper", ...props }, ref) => {
+  const viewportRef = React.useRef<HTMLDivElement>(null);
+  const highlightRef = React.useRef<HTMLSpanElement>(null);
+
+  useStretchyIndicator(viewportRef, highlightRef, {
+    axis: "y",
+    lead: DROPDOWN_HL_LEAD,
+    trail: DROPDOWN_HL_TRAIL,
+    activeSelector: "[data-highlighted]",
+    observeAttribute: "data-highlighted",
+  });
+
+  return (
+    <SelectPrimitive.Portal>
+      <SelectPrimitive.Content
+        ref={ref}
         className={cn(
-          "p-1",
+          "origin-radix-select spring-menu-content relative z-50 max-h-[min(24rem,var(--radix-select-content-available-height,24rem))] min-w-[min(8rem,var(--radix-select-content-available-width,100vw))] max-w-[min(calc(100vw-2rem),var(--radix-select-content-available-width,100vw))] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md duration-150 ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           position === "popper" &&
-            "h-[var(--radix-select-trigger-height)] w-full min-w-[min(var(--radix-select-trigger-width),var(--radix-select-content-available-width))]",
+            "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
+          className,
         )}
+        position={position}
+        {...props}
       >
-        {children}
-      </SelectPrimitive.Viewport>
-      <SelectScrollDownButton />
-    </SelectPrimitive.Content>
-  </SelectPrimitive.Portal>
-));
+        <SelectScrollUpButton />
+        <SelectPrimitive.Viewport
+          ref={viewportRef}
+          className={cn(
+            "relative isolate p-1",
+            position === "popper" &&
+              "h-[var(--radix-select-trigger-height)] w-full min-w-[min(var(--radix-select-trigger-width),var(--radix-select-content-available-width))]",
+          )}
+        >
+          <span
+            ref={highlightRef}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 top-0 -z-10 rounded-sm bg-accent opacity-0 will-change-transform"
+          />
+          {children}
+        </SelectPrimitive.Viewport>
+        <SelectScrollDownButton />
+      </SelectPrimitive.Content>
+    </SelectPrimitive.Portal>
+  );
+});
 SelectContent.displayName = SelectPrimitive.Content.displayName;
 
 const SelectLabel = React.forwardRef<
@@ -105,7 +128,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full min-w-0 whitespace-normal [overflow-wrap:anywhere] cursor-default select-none items-center rounded-sm min-h-8 [@media(pointer:coarse)]:min-h-11 py-1 pl-8 pr-2 text-sm outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-accent focus:text-accent-foreground",
+      "relative z-10 flex w-full min-w-0 whitespace-normal [overflow-wrap:anywhere] cursor-default select-none items-center rounded-sm min-h-8 [@media(pointer:coarse)]:min-h-11 py-1 pl-8 pr-2 text-sm outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:text-accent-foreground",
       className,
     )}
     {...props}

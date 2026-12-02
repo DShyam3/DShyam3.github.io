@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { Check, ChevronDown, EyeOff, Loader2, Plus, Search, X } from 'lucide-react';
 import { Button, type ButtonProps } from '@/components/ui/button';
+import { HoldButton } from '@/components/ui/hold-button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { CardGrid } from '@/components/shared/CardGrid';
@@ -961,7 +962,13 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
             <p>{discovery.synced ? 'Saved across your devices.' : 'Remembered on this browser.'}</p>
           </InfoTip>
         </span>
-        {discovery.dismissedCount > 0 && <Button variant="ghost" onClick={confirmReset}>Reset Discover answers…</Button>}
+        {discovery.dismissedCount > 0 && (
+          <HoldButton
+            label={`Hold to reset ${discovery.dismissedCount} Discover ${discovery.dismissedCount === 1 ? 'answer' : 'answers'}`}
+            doneLabel="Confirming…"
+            onConfirm={confirmReset}
+          />
+        )}
         {resetFailed && <p role="alert" className="text-destructive">Couldn’t reset your answers. Try again.</p>}
       </div>
       {resetDialog}

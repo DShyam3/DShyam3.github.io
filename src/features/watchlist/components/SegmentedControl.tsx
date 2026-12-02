@@ -1,7 +1,9 @@
-import { useId } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
-import { SPRING_PILL } from '@/theme/motion';
+import { useRef } from 'react';
+import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
+
+const TAB_PILL_LEAD = [620, 40] as const;
+const TAB_PILL_TRAIL = [170, 19] as const;
 
 interface SegmentedControlProps<T extends string> {
   /** Names the group for assistive technology. */
@@ -15,8 +17,7 @@ interface SegmentedControlProps<T extends string> {
 /**
  * The Watchlist's one pill switch: News views, the week/month window and the
  * films/series filter all use it, so they read as the same kind of control.
- * The selected option is a filled --primary pill that glides across options
- * via a shared-layout pill indicator (`transitions.dev` tabs-sliding).
+ * Uses the shared stretchy two-edge spring pill (`lead: 620/40`, `trail: 170/19`).
  * 44px tall for touch.
  */
 export function SegmentedControl<T extends string>({
@@ -26,19 +27,33 @@ export function SegmentedControl<T extends string>({
   onChange,
   className,
 }: SegmentedControlProps<T>) {
-  const pillId = useId();
-  const prefersReducedMotion = useReducedMotion();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLSpanElement>(null);
+
+  useStretchyIndicator(containerRef, pillRef, {
+    axis: 'x',
+    lead: TAB_PILL_LEAD,
+    trail: TAB_PILL_TRAIL,
+    activeSelector: '[aria-checked="true"]',
+    activeKey: value,
+  });
 
   return (
     // One choice of several: radio semantics, not toggle buttons.
     <div
+      ref={containerRef}
       role="radiogroup"
       aria-label={label}
       className={cn(
-        'inline-flex shrink-0 items-center gap-1 rounded-full border border-border/70 bg-card/60 p-1',
+        'relative isolate inline-flex shrink-0 items-center gap-1 rounded-full border border-border/70 bg-card/60 p-1',
         className,
       )}
     >
+      <span
+        ref={pillRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute left-0 top-0 -z-10 rounded-full bg-primary opacity-0 will-change-transform"
+      />
       {options.map((option) => {
         const selected = option.key === value;
         return (
@@ -49,29 +64,14 @@ export function SegmentedControl<T extends string>({
             aria-checked={selected}
             onClick={() => onChange(option.key)}
             className={cn(
-              't-press relative isolate h-11 whitespace-nowrap rounded-full px-3 text-sm transition-colors duration-150',
+              't-press relative z-10 h-11 whitespace-nowrap rounded-full px-3 text-sm transition-colors duration-150',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               selected
                 ? 'text-primary-foreground'
                 : 'text-foreground/75 hover:bg-muted/70 hover:text-foreground',
             )}
           >
-            {selected ? (
-              prefersReducedMotion ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-0 -z-10 rounded-full bg-primary"
-                />
-              ) : (
-                <motion.span
-                  layoutId={`${pillId}-pill`}
-                  transition={SPRING_PILL}
-                  aria-hidden="true"
-                  className="absolute inset-0 -z-10 rounded-full bg-primary"
-                />
-              )
-            ) : null}
-            <span className="relative z-10">{option.label}</span>
+            {option.label}
           </button>
         );
       })}

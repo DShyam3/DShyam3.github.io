@@ -47,7 +47,7 @@ export function AppShell({
   const activeApp = useActiveApp();
   const section = activeApp?.id ?? (pathname.split('/')[1] || 'about');
   const { target, dockedDetail } = useWorkspaceInspector();
-  const { railCollapsed } = useDisplayMode();
+  const { railCollapsed, railCompact } = useDisplayMode();
   const inspectorOpen = Boolean(target) || Boolean(dockedDetail);
   const mainRef = useRef<HTMLElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -103,7 +103,7 @@ export function AppShell({
           app the full viewport width in standalone mode. */}
       <div
         data-inspector={inspectorOpen ? 'open' : 'closed'}
-        data-rail={railCollapsed ? 'collapsed' : 'open'}
+        data-rail={railCollapsed ? 'collapsed' : railCompact ? 'compact' : 'open'}
         className="app-frame-slot workspace-shell-grid flex-1 min-h-0"
       >
         <WorkspaceRail />

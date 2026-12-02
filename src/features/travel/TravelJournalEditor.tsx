@@ -1,10 +1,14 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
+import { CalendarDays } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ResponsivePopover } from '@/components/ui/responsive-popover';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { formatRangeSummary, isoToEpochDay, type DateRangeValue } from '@/lib/motion/date-range-math';
 import { uploadTravelPhoto } from './journal-media';
 import type { JournalController } from './useTravelJournal';
 import { MAX_SORT_ORDER, MIN_SORT_ORDER, type CityIdentity, TravelItinerary, TravelMemory, TravelTrip, TravelVisit } from './journal-types';
@@ -36,6 +40,10 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
   const [kind, setKind] = useState(edit.table === 'memories' ? edit.row?.kind ?? edit.kind ?? 'note' : edit.table === 'itinerary' ? edit.row?.kind ?? 'activity' : '');
   const [tripId, setTripId] = useState(edit.table === 'trips' ? '' : edit.row?.trip_id ?? edit.tripId ?? '');
   const [visitId, setVisitId] = useState(edit.table === 'memories' ? edit.row?.visit_id ?? '' : '');
+  const [dates, setDates] = useState<DateRangeValue>(() => ({
+    start: row && 'start_date' in row ? row.start_date ?? null : null,
+    end: row && 'end_date' in row ? row.end_date ?? null : null,
+  }));
   const initialCity = edit.table === 'visits' || edit.table === 'memories' ? edit.row ?? edit.city : undefined;
   const [cityKey, setCityKey] = useState(initialCity?.city_key ?? cities[0]?.city_key ?? '');
   const cityOptions = [...new Map([...cities, ...(initialCity ? [initialCity] : [])].map(city => [city.city_key, { city_key: city.city_key, city_name: city.city_name, country_code: city.country_code }])).values()];
@@ -121,9 +129,43 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
             {edit.table !== 'trips' && <div className="space-y-2"><Label htmlFor={`${id}-trip`}>Trip</Label><Select value={tripId || NONE} onValueChange={value => { setTripId(value === NONE ? '' : value); setVisitId(''); }}><SelectTrigger id={`${id}-trip`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>No trip attached</SelectItem>{journal.data.trips.map(trip => <SelectItem key={trip.id} value={trip.id}>{trip.title}</SelectItem>)}</SelectContent></Select></div>}
             {isMemory && <div className="space-y-2"><Label htmlFor={`${id}-visit`}>Visit</Label><Select value={visitId || NONE} onValueChange={value => { const next = value === NONE ? '' : value; const visit = journal.data.visits.find(item => item.id === next); setVisitId(next); if (visit) setTripId(visit.trip_id ?? ''); }}><SelectTrigger id={`${id}-visit`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>Across all visits</SelectItem>{journal.data.visits.filter(visit => visit.id === visitId || (visit.city_key === cityKey && (!tripId || visit.trip_id === tripId))).map(visit => <SelectItem key={visit.id} value={visit.id}>{visit.start_date ?? 'Dates not recorded'} · {visit.status}</SelectItem>)}</SelectContent></Select></div>}
             {!isMemory && <>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2"><Label htmlFor={`${id}-start`}>Start date</Label><Input id={`${id}-start`} name="start_date" type="date" defaultValue={row && 'start_date' in row ? row.start_date ?? '' : ''} /></div>
-                <div className="space-y-2"><Label htmlFor={`${id}-end`}>End date</Label><Input id={`${id}-end`} name="end_date" type="date" defaultValue={row && 'end_date' in row ? row.end_date ?? '' : ''} /></div>
+              <div className="space-y-2">
+                <Label htmlFor={`${id}-dates`}>Dates</Label>
+                <input type="hidden" name="start_date" value={dates.start ?? ''} />
+                <input type="hidden" name="end_date" value={dates.end ?? ''} />
+                <ResponsivePopover
+                  title={edit.table === 'trips' ? 'Trip dates' : edit.table === 'visits' ? 'Visit dates' : 'Itinerary dates'}
+                  align="start"
+                  trigger={
+                    <Button
+                      id={`${id}-dates`}
+                      type="button"
+                      variant="outline"
+                      className="w-full justify-start font-mono text-xs [@media(pointer:coarse)]:min-h-11"
+                    >
+                      <CalendarDays className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+                      <span>
+                        {dates.start
+                          ? formatRangeSummary(
+                              isoToEpochDay(dates.start),
+                              isoToEpochDay(dates.end),
+                              'Select dates',
+                              'End date?',
+                            )
+                          : 'Select start and end dates'}
+                      </span>
+                    </Button>
+                  }
+                >
+                  <DateRangePicker
+                    value={dates}
+                    onChange={setDates}
+                    ariaLabel={`Pick dates for this ${noun}`}
+                    startPrompt="Select start date"
+                    endPrompt="End date?"
+                    unit="nights"
+                  />
+                </ResponsivePopover>
               </div>
               <p className="text-xs text-muted-foreground">Leave dates blank when they are not known. A flight or a planned stay does not count as a confirmed visit.</p>
               <div className="space-y-2"><Label htmlFor={`${id}-status`}>Status</Label><Select name="status" defaultValue={row && 'status' in row ? row.status : edit.table === 'visits' ? 'confirmed' : 'planned'}><SelectTrigger id={`${id}-status`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent>{(edit.table === 'visits' ? ['confirmed', 'planned', 'transit'] : ['planned', 'completed', 'cancelled']).map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
