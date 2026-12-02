@@ -39,11 +39,15 @@ inside the menu panel below 700px.
 From 768px wide, a collapsible left rail lists all available pages under one
 flat `Apps` list (plus `Dev` for signed-in admins), with Display size (`Standard`
 or `Larger`), Wide layout (`Auto` or `Centered` on ultrawide displays), and
-Search buttons. A toggle in the header and rail collapses the sidebar into
-standalone focus mode (remembered in the browser), and any app URL accepts
-`?standalone=1` (or `?standalone=0`) to open directly with the sidebar hidden
-(or shown). A search bar sits above the footer. The theme toggle uses custom 9×9
-dot-matrix sun and moon icons, and shared dot-matrix labels, command-menu
+Search buttons alongside an interactive dot-matrix sphere that opens Search on
+click. The rail's own arrow collapses it into a compact icon-only strip, while
+the header's grid button hides the sidebar completely into standalone focus mode
+(both remembered in the browser), and any app URL accepts `?standalone=1` (or
+`?standalone=0`) to open directly with the sidebar hidden (or shown). A search
+bar sits above the footer. The theme toggle uses custom 9×9 dot-matrix sun and
+moon icons (with a pull-cord toggle beside it on desktop), header controls share
+a morphing tooltip, notifications across sign-in, saves, and errors route
+through one stacked toast tray, and shared dot-matrix labels, command-menu
 counts, travel itinerary headings, and the footer clock use dot-matrix lettering
 and digits; the travel counts on Home use the site's clear data typeface.
 
