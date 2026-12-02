@@ -1,31 +1,36 @@
-Updated 2026-12-02. Branch `main`, `origin/main` head carries the chart-colour/badge/tint contrast follow-up on top of `d93f9833` (Pages deploy not seen at the time of writing). Pre-existing uncommitted in working tree (not this work): `REHAUL_PLAN.md`, `.agents/skills/impeccable/*`, `.codex/hooks.json`.
+Updated 2026-12-02. Branch `main`, pushed head `905ae10e` (live via Pages deploy `46952631818`). Local, uncommitted in this session: **Motion Studies Phases 1–4** (complete set: shared spring engine + `DateRangePicker`, Tab Pill, Spring Dropdown, Morph Tooltip, Sidebar Collapse, Dynamic Menu, Rubber Dock, admin Goo Menu, Travel `BoardingPass`, reusable `BreakdownMeter` in Year in Hours, `ThinkingSphere` in Rail + Home, unified Sonner notifications + collapsible `AlertList` stack, reusable `StatSparkCard` & `DustDelete`; not yet committed, pushed, or browser-verified).
 
 ## In progress
 
-- **Chart-colour text, Budget badge & tint contrast follow-up** (2026-12-02; pushed to `main` as the commit carrying this line; Pages deploy not seen at the time of writing). Light `--chart-4` 38% -> 30%, dark `--chart-5` 58% -> 65%, Budget count badges `text-white` -> `text-primary-foreground`, tinted semantic chips capped at `/10` with border-only badges inside `/10` sync rows, half-day `/0.3` cells -> `text-foreground`, hardcoded `text-amber-500` -> `text-chart-4`. Reviewer (Pro) read the diff and all 5 must-fix findings are in. Not yet browser-verified on Pages or a real phone.
-- **Text contrast pass** (`456693f2`, pushed; opacity removed from text site-wide). Live/local checks clean.
+- **Motion Studies Phases 1–4 — Full Design Bookmark rollout** (2026-12-02; local, uncommitted).
+  - Phase 1: `springs.ts`, spring tokens in `src/theme/motion.css`, `DateRangePicker` in Finance → Transactions (`Dates` filter) & Travel → `TravelJournalEditor.tsx`.
+  - Phase 2: `useStretchyIndicator.ts` driving `PillSwitch` & `SegmentedControl` (Tab Pill), Radix `Select` & `DropdownMenu` (Spring Dropdown), plus `MorphTooltipGroup` in `Header.tsx`.
+  - Phase 3: compact icon-only `WorkspaceRail` (`4rem` ↔ `14.5rem`) with stretchy active indicator (`560/34` / `220/21`), `NavMenu` 2-line-to-cross morph + staggered reveal (Dynamic Menu), `WatchlistNav` Rubber Dock (`640/38` / `150/16`), and admin-only `AdminGooMenu` (`src/components/ui/goo-menu.tsx`) in `AppShell.tsx`.
+  - Phase 4: `BoardingPass` (`src/components/ui/boarding-pass.tsx`, 14° tilt + 12px depth + `170/15` flip) in Travel flights (`TravelItineraryDetail.tsx`), reusable `BreakdownMeter` (`src/components/ui/breakdown-meter.tsx`) wired into `YearInHours.tsx`, `ThinkingSphere` (`src/components/ui/thinking-sphere.tsx`) wired into `WorkspaceRail.tsx` & `Index.tsx`, unified `success`/`destructive` Sonner notifications (`use-toast.ts`, `sonner.tsx`, `Auth.tsx`), collapsible `AlertList.tsx` notification stack, plus reusable `StatSparkCard` (`src/components/ui/stat-spark-card.tsx`) & `DustDelete` (`src/components/ui/dust-delete.tsx`).
+  - Checks passed: `lint` (0/0), `typecheck`, `date-range-math.test.ts` (6/6), `spacing-grid.test.ts` (2/2), `build`, `impeccable detect src/` (0 anti-patterns), `graphify update .`, and `floorplan` refresh. Not yet verified: live browser/phone checks across all modified routes, full Vitest suite, and git commit/push.
+- **Live signed-in desktop verification on `https://dshyam3.github.io`** (2026-12-02; deploy `46952631818`, commit `905ae10e`). Completed full desktop pass in both dark & light themes (restored to dark, 0 console errors, 0 horizontal overflow, non-destructive):
+  - Contrast pass (`456693f2` + `905ae10e`) visually verified on `/finance` and `/travel` (Budget category count badges, Tax & Income leave chips/calendar/Sick & Bank Holiday text, Transactions pills, visited country dot-matrix tooltip).
+  - Watchlist Discover hold verified on live data (sections wait until settled, no flash-then-drop); Likely seen `None of these` -> `Undo` restores titles and returns focus cleanly.
+  - Library visibility Radix `Select` has `aria-label="Library shelf"` (`nativeSelects: 0`).
+  - All 5 previously unchecked themed `Select` menus verified: Diary year (`/watchlist/diary`), Travel itinerary/trip (`/travel`), Goals linked account (`/finance`), Tax frequency (`/finance`), and EDC builder category (`/inventory`).
 
 ## Last checks (2026-12-02)
 
 | Check | Ref | Date | Result |
 |---|---|---|---|
-| `npm run lint` | contrast follow-up on `d93f9833` | 2026-12-02 | 0 errors, 0 warnings |
-| `npm run typecheck` | contrast follow-up on `d93f9833` | 2026-12-02 | Clean |
-| `npm test` (Vitest) | contrast follow-up on `d93f9833` | 2026-12-02 | 150 files, 3265/3265 pass |
-| `npm run build` | contrast follow-up on `d93f9833` | 2026-12-02 | Passed |
-| `yes \| npx --yes impeccable detect src/` | contrast follow-up on `d93f9833` | 2026-12-02 | 0 anti-patterns (1 advisory in `src/index.css`) |
+| Live Pages deploy | deploy `46952631818` (commit `905ae10e`) | 2026-12-02 | 0 console errors, 0 horizontal overflow |
+| Contrast & themed menus | Live signed-in desktop | 2026-12-02 | Verified dark & light themes |
 
 ## Still open / not verified
 
-- **Themed menus & Discover holds:** Unchecked menus (Travel, Goals linked account, Tax frequency, EDC builder, Diary year menu); Discover hold on live data; Library visibility label; `None of these` / Undo focus.
-- **Stash:** `stash@{0}` (autostash) kept as backup.
-- **Hosted items & device tests:** Real iPhone/iPad map pinch zoom and Safari layout; `DayCalendar` range-middle bank holiday contrast (pre-existing).
+- **Real mobile device check:** Physical iPhone/iPad check (Travel map appearance, pinch/touch gestures, mobile Safari layout/200% zoom).
+- **Pre-existing:** `DayCalendar` range-middle bank holiday contrast (`TaxIncomeSurface.tsx`).
 
 ## Next
 
-1. Verify the text & chart/badge/tint contrast passes on Pages in both themes with live data.
-2. Verify Discover hold on live data, Library visibility label, `None of these` / Undo focus, and unchecked themed menus.
-3. Verify Travel map appearance and gestures on iPhone/iPad.
+1. Review, browser-check, and commit/push the local Motion Studies Phases 1–4 rollout.
+2. Real iPhone/iPad check of Travel map appearance & gestures.
+3. Pick next code track from `REHAUL_PLAN.md` (Travel hardening 8.F, `supabase/schemas/` parity audit, Library card-contained scrolling, or Finance 8.H).
 
 ## Blockers
 

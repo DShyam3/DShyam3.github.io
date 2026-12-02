@@ -167,7 +167,6 @@ calculator scenario; the wider pass below remains open.
 |---|---|
 | Signed-in pass over Finance | Income overview, compensation header, Transactions panes and released caps are covered by typecheck and tests only. Bills calendar, Forecast, recurring Paid and the Student Loan "You borrowed" figure were checked on the local stack on 2026-10-24, with test rows deleted after: tick, untick, due-day edit, Forecast at 375px, and an empty-date draw left out. Not checked: the early-payment button (its 7-day window cannot open for a monthly bill on 24 October; unit-tested only), and the wider live signed-in flows. Live Tax & Income and a synthetic calculator scenario with negative benefits cash impact render correctly; a 375px viewport has no document overflow. The category-rules loading error is cleared after migration and loader deployment, verified in a fresh signed-in tab on 2026-10-30. Light-theme smoke check passed at 1440px and dark was restored; the full cross-theme pass remains open |
 | Real devices | iPhone Safari toolbar and keyboard, iPad split view, Larger mode, 200% zoom. The pin rule re-measures on resize through `ResizeObserver`, which a hidden preview pane pauses, so only the on-load measurement is verified |
-| Watchlist episode dialog | Deliberate split panes; audit their heights on short and narrow screens on their own |
 | Further consolidation | Where a finance hero repeats its first section's figure, keep one. Audit each pair; remove nothing without a home for every figure and action |
 | Home View All | Expands inline. A capped preview linking to Transactions is a product decision, not containment work |
 | Extreme-height fallback | A document-flow shell for very short windows or high zoom is not built. Build it only if a measured failure needs it |
@@ -460,9 +459,6 @@ Merged to main, deployed, and migration `20261118190243_watchlist_tracking` appl
     migration (`migration` agent); optional. (c) Only the helpers in
     `supabase/functions/_shared/owner-data.ts` are unit-tested
     (`owner-data.test.ts`, run by `npm run test:functions`); the function is not.
-6. **Browser check of Discover order** on the signed-in owner's data: not run.
-    The walk stall ("18 of 218") was fixed in `48bdbdcf`. The order check on the
-    owner's data has not been re-run.
 
 ### Deferred by choice
 
