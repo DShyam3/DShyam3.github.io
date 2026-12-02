@@ -95,9 +95,9 @@ export function useDismissedSuggestions() {
     },
   });
   const ownerSynced = isAdmin && remote.isSuccess;
-  // Read, or failed and left to the browser copy: what Discover's taste
-  // profile waits for before it is built.
-  const answersSettled = remote.status !== 'pending';
+  // Read, failed, or paused offline and left to the browser copy: what
+  // Discover's taste profile waits for before it is built.
+  const answersSettled = remote.status !== 'pending' || remote.fetchStatus === 'paused';
   const remoteAnswers = useMemo(() => (remote.data ? new Map(remote.data) : undefined), [remote.data]);
   // Where both copies have a title, the stronger answer wins (see `outranks`).
   const answers = useMemo(() => mergeAnswers(remoteAnswers ?? new Map(), localAnswers), [remoteAnswers, localAnswers]);
