@@ -88,15 +88,14 @@ const MAX_PAGES = 200;
  */
 const DISCOVER_CALLS_PER_MINUTE = 42;
 /**
- * How those are shared. Franchises lead the page, so the collection walk has
- * the larger share; with many dismissals the other sections can page for
- * minutes without adding a tile. Each share is a ceiling, so neither can take
- * the other's last places: pages keep at least 16 a minute, the walk 22.
- * Sixteen is the most the first page in All can be (Likely seen's is four
- * calls with a library language), so it goes at once even while the walk
- * takes its whole share.
+ * How those are shared. Each share is a ceiling, so neither can take the
+ * other's last places: pages keep at least 16 a minute (the most the first
+ * page in All can be, so it goes at once even while the walk is running), and
+ * the walk keeps at least 6 a minute. When the walk is cached or idle, pages
+ * borrow the rest up to 36 a minute so "Show more" and "Skip these" do not
+ * sleep a full minute right after the first load.
  */
-const PAGE_CALLS_PER_MINUTE = 20;
+const PAGE_CALLS_PER_MINUTE = 36;
 /** Also carries Likely seen's people lookups: up to 16 calls, two a person. */
 const WALK_CALLS_PER_MINUTE = 26;
 const discoverSlot = createCallPacer(DISCOVER_CALLS_PER_MINUTE, 60_000);
@@ -248,12 +247,13 @@ export interface DiscoveryFranchiseGroup {
 // - HAVE YOU ALREADY WATCHED? walks the library's film collections in a fixed
 //   order, most recently touched first, a batch at a time, until it has
 //   enough with something unanswered; Show more asks for six more. It takes
-//   up to WALK_CALLS_PER_MINUTE, never fewer than 22. A collection
+//   up to WALK_CALLS_PER_MINUTE, never fewer than 6. A collection
 //   is kept for a day, so the walk is paid for once a day (about 200 calls
 //   at most); a fresh cached one skips the queue.
 // - Every other section's pages share PAGE_CALLS_PER_MINUTE, never fewer
 //   than 16, so the sections' first pages (up to 16 calls in All, two of
-//   them YOU MIGHT LIKE's wildcards and up to four Likely seen's) go at once.
+//   them YOU MIGHT LIKE's wildcards and up to four Likely seen's) go at once
+//   and subsequent clicks borrow unused walk budget up to 36 a minute.
 // - COMING SOON pages until its grid is full, at most 10 pages (20 calls).
 // - YOU MIGHT LIKE and Likely seen page until full, at most 6 and 5 pages
 //   automatically per visit; Show more is the owner's own call. An empty
