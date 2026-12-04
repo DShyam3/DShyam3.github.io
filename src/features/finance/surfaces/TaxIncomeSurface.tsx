@@ -2621,12 +2621,13 @@ export default function TaxIncomeSurface({
           onSelect={(_range, day) => pickInlineDay(day)}
           showOutsideDays={false}
           modifiers={{ bankHoliday: pickerBankHolidays, weekend: { dayOfWeek: [0, 6] } }}
-          // A bank holiday keeps its underline on a selected end, where its
-          // colour would sit on the solid fill; weekends stay muted in the band
-          // because they are not counted.
+          // Once selected, a bank holiday keeps only its underline: chart-5
+          // text on the range band is 4.3:1 in dark. Weekends stay muted in the
+          // band because they are not counted, and lift to foreground under the
+          // pointer, where the hover tint takes muted below 4.5:1.
           modifiersClassNames={{
-            bankHoliday: 'font-semibold underline decoration-2 underline-offset-4 decoration-chart-5 [&:not([aria-selected])]:text-chart-5 [&.day-range-middle]:!text-chart-5',
-            weekend: 'text-muted-foreground [&.day-range-middle]:!text-muted-foreground',
+            bankHoliday: 'font-semibold underline decoration-2 underline-offset-4 decoration-chart-5 [&:not([aria-selected])]:text-chart-5',
+            weekend: 'text-muted-foreground [&.day-range-middle]:!text-muted-foreground [&.day-range-middle:hover]:!text-foreground',
           }}
           // Colour and underline are not read out, so the day says it too. The
           // icons repeat the Calendar's own, which `components` replaces.
