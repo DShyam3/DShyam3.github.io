@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ThemeToggle } from '@/components/ThemeToggle';
-import { PullCord } from '@/components/ui/pull-cord';
 import { NavMenu } from './NavMenu';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { AppIcon } from '@/components/ui/icon';
@@ -215,10 +214,9 @@ export function Header({
                     </kbd>
                   </button>
                 </MorphTooltipItem>
-                <MorphTooltipItem label="Switch theme">
+                <MorphTooltipItem label="Theme">
                   <ThemeToggle />
                 </MorphTooltipItem>
-                <PullCord />
               </MorphTooltipGroup>
               {/* Kept outside MorphTooltipGroup (which is `relative`) so NavMenu's
                   panel resolves its full width against `header.app-header`. */}
