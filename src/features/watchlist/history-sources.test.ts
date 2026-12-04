@@ -5,6 +5,7 @@ import {
   PEOPLE_PER_ROLE,
   TITLES_PER_PERSON,
   historyPeople,
+  lovedPeopleMovieKeys,
   matchPerson,
   personHistoryItems,
   type HistoryPerson,
@@ -127,5 +128,30 @@ describe('takeTurns', () => {
   it('takes one from each list in turn', () => {
     expect(takeTurns<number | string>([[1, 2, 3], ['a'], [10, 20]])).toEqual([1, 'a', 10, 2, 20, 3]);
     expect(takeTurns([])).toEqual([]);
+  });
+});
+
+describe('rating-weighted historyPeople and lovedPeopleMovieKeys', () => {
+  it('ranks a highly-rated favourite director ahead of a more-watched low-rated one and flags loved', () => {
+    const films: WatchedFilmCredits[] = [
+      ...times(4, () => ({ directors: ['Low Rated'], top_cast: [], rating: 4 })),
+      ...times(3, () => ({ directors: ['Loved Director'], top_cast: [], rating: 9, favourite: true })),
+    ];
+    const people = historyPeople(films, 0);
+    expect(people.map((p) => p.name)).toEqual(['Loved Director', 'Low Rated']);
+    expect(people[0].loved).toBe(true);
+    expect(people[1].loved).toBeUndefined();
+  });
+
+  it('collects movie discovery keys only for loved people', () => {
+    const people: HistoryPerson[] = [
+      { name: 'Loved Director', role: 'director', watched: 3, loved: true },
+      { name: 'Other Director', role: 'director', watched: 4 },
+    ];
+    const keys = lovedPeopleMovieKeys(people, [
+      { crew: [{ id: 42, media_type: 'movie', job: 'Director' }, { id: 99, media_type: 'movie', job: 'Producer' }] },
+      { crew: [{ id: 77, media_type: 'movie', job: 'Director' }] },
+    ]);
+    expect([...keys]).toEqual(['movie:42']);
   });
 });

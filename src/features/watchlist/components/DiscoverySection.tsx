@@ -600,21 +600,7 @@ export const DISCOVER_SECTION_OPTIONS: ReadonlyArray<{ key: DiscoverSection; lab
   { key: 'might_like', label: 'You might like' },
 ];
 
-/**
- * One Discover part. Its heading opens and closes it, remembered per part on
- * this browser. The body stays mounted while closed, so its grids keep their
- * held tiles and focus targets. Shown alone by the section picker, it stays open.
- */
-function DiscoverPart({ id, title, collapsible, info, sectionRef, children }: {
-  id: string;
-  title: string;
-  collapsible: boolean;
-  /** An `InfoTip` beside the heading: what the part shows and how it is ordered. */
-  info?: ReactNode;
-  /** A focus target: the section takes focus when its own controls are gone. */
-  sectionRef?: Ref<HTMLElement>;
-  children: ReactNode;
-}) {
+function useDiscoverDisclosure(id: string) {
   const storageKey = `watchlist-${id}-open`;
   const [open, setOpen] = useState(() => {
     try {
@@ -631,6 +617,26 @@ function DiscoverPart({ id, title, collapsible, info, sectionRef, children }: {
       // The choice resets next visit.
     }
   };
+  return { open, toggle };
+}
+
+/**
+ * One Discover part. Its heading opens and closes it, remembered per part on
+ * this browser. The body stays mounted while closed, so its grids keep their
+ * held tiles and focus targets. Shown alone by the section picker, it stays open.
+ */
+function DiscoverPart({ id, title, collapsible, open, toggle, info, sectionRef, children }: {
+  id: string;
+  title: string;
+  collapsible: boolean;
+  open: boolean;
+  toggle: () => void;
+  /** An `InfoTip` beside the heading: what the part shows and how it is ordered. */
+  info?: ReactNode;
+  /** A focus target: the section takes focus when its own controls are gone. */
+  sectionRef?: Ref<HTMLElement>;
+  children: ReactNode;
+}) {
   const label = <DotMatrixText text={title} size="sm" />;
   return (
     <section ref={sectionRef} tabIndex={sectionRef ? -1 : undefined} className="min-w-0" aria-labelledby={id}>
@@ -663,7 +669,14 @@ function DiscoverPart({ id, title, collapsible, info, sectionRef, children }: {
 
 /** Discover: what is coming that you do not follow, grouped franchises/spin-offs you have started, then "more like this". */
 export function DiscoverySection({ type, section = 'all' }: { type: LibraryType; section?: DiscoverSection }) {
-  const discovery = useDiscovery(type, section === 'all' || section === 'already_watched');
+  const comingSoonDisclosure = useDiscoverDisclosure('discover-coming-soon');
+  const alreadyWatchedDisclosure = useDiscoverDisclosure('discover-already-watched');
+  const mightLikeDisclosure = useDiscoverDisclosure('discover-might-like');
+  const discovery = useDiscovery(type, {
+    upcoming: section === 'coming_soon' || (section === 'all' && comingSoonDisclosure.open),
+    likelySeen: section === 'already_watched' || (section === 'all' && alreadyWatchedDisclosure.open),
+    recommendations: section === 'might_like' || (section === 'all' && mightLikeDisclosure.open),
+  });
   const { isAdmin } = useAuth();
   const { watchlist, getAutoStatus, isEpisodeWatched, isSeasonWatched, toggleEpisodeWatched } = useWatchlist();
   const { addToLibrary, toggleStopped, isAdding } = useAddToLibrary();
@@ -736,11 +749,17 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
     setResetFailed(false);
     try { await discovery.resetDismissed(); } catch { setResetFailed(true); }
   };
+  const answerSummary = [
+    discovery.answerCounts.notInterested > 0 && `${discovery.answerCounts.notInterested.toLocaleString('en-GB')} Not interested`,
+    discovery.answerCounts.skip > 0 && `${discovery.answerCounts.skip.toLocaleString('en-GB')} skipped`,
+    discovery.answerCounts.notSeen > 0 && `${discovery.answerCounts.notSeen.toLocaleString('en-GB')} Haven’t seen it`,
+  ].filter(Boolean).join(' · ');
+
   // One click forgot every answer, and the button sits under the grid where
   // a stray tap lands: ask first.
   const confirmReset = () => askReset({
     title: 'Reset Discover answers?',
-    description: `Forgets your ${discovery.dismissedCount.toLocaleString('en-GB')} Discover ${discovery.dismissedCount === 1 ? 'answer' : 'answers'} ${discovery.synced ? 'on every device' : 'on this browser'}, so those titles can be suggested again. This can’t be undone.`,
+    description: `Forgets your ${discovery.dismissedCount.toLocaleString('en-GB')} Discover ${discovery.dismissedCount === 1 ? 'answer' : 'answers'}${answerSummary ? ` (${answerSummary})` : ''} ${discovery.synced ? 'on every device' : 'on this browser'}, so those titles can be suggested again. This can’t be undone.`,
     confirmLabel: 'Reset answers',
     onConfirm: resetAnswers,
     // The button leaves once nothing is left to reset.
@@ -767,6 +786,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
       {(section === 'all' || section === 'coming_soon') && (
         <DiscoverPart
           id="discover-coming-soon"
+          {...comingSoonDisclosure}
           title="COMING SOON"
           collapsible={section === 'all'}
           sectionRef={comingSoonRef}
@@ -792,6 +812,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
       {(section === 'all' || section === 'already_watched') && (
         <DiscoverPart
           id="discover-already-watched"
+          {...alreadyWatchedDisclosure}
           title="HAVE YOU ALREADY WATCHED?"
           collapsible={section === 'all'}
           sectionRef={alreadyWatchedRef}
@@ -896,6 +917,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
       {(section === 'all' || section === 'might_like') && (
         <DiscoverPart
           id="discover-might-like"
+          {...mightLikeDisclosure}
           title="YOU MIGHT LIKE"
           collapsible={section === 'all'}
           sectionRef={mightLikeRef}
@@ -930,9 +952,10 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
             {discovery.recommendations.length > 0 && (
               <Button
                 variant="ghost"
-                disabled={discovery.loadingMore}
                 onClick={() => {
+                  const sectionElement = mightLikeRef.current;
                   discovery.skipMany(discovery.recommendations);
+                  sectionElement?.focus({ preventScroll: true });
                   if (discovery.hasMore && !discovery.loadingMore) discovery.loadMore();
                 }}
               >
@@ -956,9 +979,10 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
           <InfoTip title="Your Discover answers">
             <ul className="list-disc space-y-1 pl-4">
               <li>“Not interested” hides a title everywhere in Discover.</li>
-              <li>“Skip these” hides a page of suggestions for {SKIP_DAYS} days.</li>
-              <li>“Haven’t seen it” stops a title being asked about; “None of these” does it for every Likely seen tile.</li>
+              <li>“Skip these” hides skipped titles across Discover for {SKIP_DAYS} days.</li>
+              <li>“Haven’t seen it” stops a title being asked about in Have you already watched?; “None of these” does it for every Likely seen tile.</li>
             </ul>
+            {answerSummary && <p>{answerSummary}.</p>}
             <p>{discovery.synced ? 'Saved across your devices.' : 'Remembered on this browser.'}</p>
           </InfoTip>
         </span>
