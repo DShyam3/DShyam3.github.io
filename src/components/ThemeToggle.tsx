@@ -24,7 +24,8 @@ import {
 
 const CORD_SPRING = [190, 17] as const;
 const CORD_REST_Y = 11;
-const CORD_ANCHOR_OFFSET_Y = 35;
+// Must match the resting cord's `top-9` (36px) so the drag overlay starts where it hangs.
+const CORD_ANCHOR_OFFSET_Y = 36;
 const DRAG_CLICK_EPS_PX = 5;
 const VIEWPORT_INSET_PX = 10;
 
@@ -533,7 +534,7 @@ export function ThemeToggle() {
           width="20"
           height="24"
           viewBox="0 0 20 24"
-          className="pointer-events-none absolute top-[35px] left-1/2 -translate-x-1/2 overflow-visible"
+          className="pointer-events-none absolute top-9 left-1/2 -translate-x-1/2 overflow-visible"
         >
           <line
             x1="10"
