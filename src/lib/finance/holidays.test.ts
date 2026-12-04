@@ -1463,3 +1463,136 @@ describe('remaining birthday recommendations', () => {
     expect(birthday?.breakEndDate).toBe('2027-01-03');
   });
 });
+
+describe('planOptimalHolidays preferences and exact solver', () => {
+  it('generates 1-day Friday long-weekend bridges before Monday bank holidays', () => {
+    const plan = planOptimalHolidays({ year: 2026, annualAllowance: 2 });
+    const oneDayMay = plan.bridges.find(b => b.startDate === '2026-05-01' && b.endDate === '2026-05-01');
+    expect(oneDayMay).toBeDefined();
+    expect(oneDayMay?.totalDaysOff).toBe(4);
+    expect(oneDayMay?.efficiency).toBe(4);
+    // With only 2 days left, exact solver picks two 1-day bridges (8 days off) instead of 0
+    expect(plan.recommendedLeaveDays).toBe(2);
+    expect(plan.recommendedTotalDaysOff).toBeGreaterThanOrEqual(8);
+  });
+
+  it('holds back reserveDays and reports reservedDays', () => {
+    const plan = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 15,
+      reserveDays: 5,
+    });
+    expect(plan.reservedDays).toBe(5);
+    expect(plan.recommendedLeaveDays).toBeLessThanOrEqual(10);
+    expect(plan.remainingAllowanceAfterPlan).toBeGreaterThanOrEqual(5);
+
+    const clamped = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 3,
+      reserveDays: 10,
+    });
+    expect(clamped.reservedDays).toBe(3);
+    expect(clamped.recommendedLeaveDays).toBe(0);
+    expect(clamped.remainingAllowanceAfterPlan).toBe(3);
+  });
+
+  it('respects extendBookedHolidays: false when an Easter block is already booked', () => {
+    const easterBooked = [
+      {
+        id: 'easter-2027',
+        startDate: '2027-03-22',
+        endDate: '2027-04-02',
+        occasion: 'Easter Trip',
+        count: 9,
+        type: 'holiday' as const,
+      },
+    ];
+    const noExtend = planOptimalHolidays({
+      year: 2027,
+      annualAllowance: 25,
+      existingHolidays: easterBooked,
+      extendBookedHolidays: false,
+    });
+    const recommended = noExtend.bridges.filter(b => b.recommended);
+    // None of the recommended bridges should overlap or touch the booked Easter range (2027-03-22..2027-04-02)
+    expect(
+      recommended.every(b => b.breakEndDate < '2027-03-22' || b.breakStartDate > '2027-04-02'),
+    ).toBe(true);
+  });
+
+  it('bridges an existing mid-week booked holiday to the weekend when extendBookedHolidays is true', () => {
+    const plan = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 6,
+      existingHolidays: [
+        {
+          id: 'july-trip',
+          startDate: '2026-07-15',
+          endDate: '2026-07-17',
+          occasion: 'July Trip',
+          count: 3,
+          type: 'holiday',
+        },
+      ],
+      extendBookedHolidays: true,
+    });
+    const bookedBridge = plan.bridges.find(
+      b => b.startDate === '2026-07-13' && b.endDate === '2026-07-14',
+    );
+    expect(bookedBridge).toBeDefined();
+    expect(bookedBridge?.totalDaysOff).toBe(9);
+  });
+
+  it('honours avoidMonths and preferredMonths', () => {
+    const avoided = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 20,
+      avoidMonths: [12],
+    });
+    const recAvoided = avoided.bridges.filter(b => b.recommended);
+    expect(recAvoided.every(b => b.datesToBook.every(d => !d.startsWith('2026-12-')))).toBe(true);
+
+    const preferred = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 5,
+      preferredMonths: [8],
+    });
+    const recPref = preferred.bridges.filter(b => b.recommended);
+    expect(recPref.some(b => b.datesToBook.some(d => d.startsWith('2026-08-')))).toBe(true);
+  });
+
+  it('honours minBreakDays and maxBreakDays', () => {
+    const minOnly = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 10,
+      minBreakDays: 9,
+    });
+    expect(minOnly.bridges.filter(b => b.recommended).every(b => b.totalDaysOff >= 9)).toBe(true);
+
+    const maxOnly = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 15,
+      maxBreakDays: 9,
+    });
+    expect(maxOnly.bridges.filter(b => b.recommended).every(b => b.totalDaysOff <= 9)).toBe(true);
+  });
+
+  it('shifts trip distribution between long_breaks and short_breaks styles', () => {
+    const longPlan = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 14,
+      breakStyle: 'long_breaks',
+    });
+    const shortPlan = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 14,
+      breakStyle: 'short_breaks',
+    });
+    const longRec = longPlan.bridges.filter(b => b.recommended);
+    const shortRec = shortPlan.bridges.filter(b => b.recommended);
+    const maxLong = Math.max(...longRec.map(b => b.totalDaysOff));
+    const maxShort = Math.max(...shortRec.map(b => b.totalDaysOff));
+    expect(maxLong).toBeGreaterThanOrEqual(maxShort);
+    expect(shortRec.length).toBeGreaterThanOrEqual(longRec.length);
+  });
+});
