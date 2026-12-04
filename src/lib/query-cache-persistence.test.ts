@@ -1,12 +1,164 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
+import { discoverySourceOptions } from '@/features/watchlist/discovery-source-cache';
 import {
+  attachPublicQueryPersistence,
   buildPublicSnapshot,
   hydratePublicSnapshot,
   isPersistablePublicQueryKey,
   MAX_PERSISTED_AGE_MS,
   PUBLIC_CACHE_VERSION,
+  RESTORE_TIMEOUT_MS,
+  waitForPublicQueryRestore,
 } from './query-cache-persistence';
+
+it('flushes continuous updates and pending background saves after restoring the original snapshot', async () => {
+  vi.useFakeTimers();
+  const previous = new QueryClient();
+  previous.setQueryData(['books'], ['saved before reload']);
+  const read = { result: buildPublicSnapshot(previous), onsuccess: () => {} };
+  const put = vi.fn();
+  const db = {
+    close: () => {},
+    transaction: () => {
+      const tx = {
+        oncomplete: () => {},
+        objectStore: () => ({
+          get: () => read,
+          put: (snapshot: ReturnType<typeof buildPublicSnapshot>) => {
+            put(snapshot);
+            queueMicrotask(() => tx.oncomplete());
+          },
+        }),
+      };
+      return tx;
+    },
+  };
+  vi.stubGlobal('indexedDB', { open: () => {
+    const request = { result: db, onsuccess: () => {} };
+    queueMicrotask(() => request.onsuccess());
+    return request;
+  } });
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'hidden' }));
+  const client = new QueryClient();
+  const detach = attachPublicQueryPersistence(client);
+  try {
+    client.setQueryData(['links'], ['new during startup']);
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(put).not.toHaveBeenCalled();
+    read.onsuccess();
+    await waitForPublicQueryRestore(client);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(put.mock.calls[0][0].state.queries).toHaveLength(2);
+
+    client.setQueryData(['articles'], ['initial']);
+    await vi.advanceTimersByTimeAsync(1_000);
+    client.setQueryData(['articles'], ['latest']);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(put).toHaveBeenCalledTimes(2);
+    expect(put.mock.lastCall?.[0].state.queries).toContainEqual(expect.objectContaining({
+      queryKey: ['articles'], state: expect.objectContaining({ data: ['latest'] }),
+    }));
+
+    client.setQueryData(['photos'], ['last change']);
+    document.dispatchEvent(new Event('visibilitychange'));
+    window.dispatchEvent(new Event('pagehide'));
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(put).toHaveBeenCalledTimes(3);
+  } finally {
+    detach();
+    client.clear();
+    previous.clear();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+
+it('stops waiting for an IndexedDB read that never answers', async () => {
+  vi.useFakeTimers();
+  // An open request whose callbacks never fire: the WebKit hang.
+  vi.stubGlobal('indexedDB', { open: () => ({}) });
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+  const client = new QueryClient();
+  const detach = attachPublicQueryPersistence(client);
+  let settled = false;
+  void waitForPublicQueryRestore(client).then(() => { settled = true; });
+  try {
+    await vi.advanceTimersByTimeAsync(RESTORE_TIMEOUT_MS - 1);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toBe(true);
+  } finally {
+    detach();
+    client.clear();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
+
+it('keeps saving after one save fails', async () => {
+  vi.useFakeTimers();
+  const put = vi.fn();
+  let failNextSave = false;
+  const db = {
+    close: () => {
+      if (!failNextSave) return;
+      failNextSave = false;
+      throw new Error('connection closing');
+    },
+    transaction: () => {
+      if (failNextSave) throw new Error('InvalidStateError');
+      const tx = {
+        oncomplete: () => {},
+        objectStore: () => ({
+          get: () => {
+            const request = { result: undefined, onsuccess: () => {} };
+            queueMicrotask(() => request.onsuccess());
+            return request;
+          },
+          put: (snapshot: ReturnType<typeof buildPublicSnapshot>) => {
+            put(snapshot);
+            queueMicrotask(() => tx.oncomplete());
+          },
+        }),
+      };
+      return tx;
+    },
+  };
+  vi.stubGlobal('indexedDB', { open: () => {
+    const request = { result: db, onsuccess: () => {} };
+    queueMicrotask(() => request.onsuccess());
+    return request;
+  } });
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+  const client = new QueryClient();
+  const detach = attachPublicQueryPersistence(client);
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    await waitForPublicQueryRestore(client);
+
+    failNextSave = true;
+    client.setQueryData(['books'], ['lost']);
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(put).not.toHaveBeenCalled();
+
+    client.setQueryData(['books'], ['saved']);
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(put.mock.lastCall?.[0].state.queries).toContainEqual(expect.objectContaining({
+      queryKey: ['books'], state: expect.objectContaining({ data: ['saved'] }),
+    }));
+  } finally {
+    detach();
+    client.clear();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  }
+});
 
 describe('isPersistablePublicQueryKey', () => {
   it('allows public collections, watchlist public data, and anonymous travel', () => {
@@ -44,6 +196,27 @@ describe('isPersistablePublicQueryKey', () => {
 });
 
 describe('buildPublicSnapshot & hydratePublicSnapshot', () => {
+  it('restores raw Discover pages without repeating the request or saving personal suggestion reasons', async () => {
+    const fetchPage = vi.fn(async () => ({ results: [{ id: 42, title: 'Example', overview: '', poster_path: null }] }));
+    const source = new QueryClient();
+    const options = discoverySourceOptions('discover/movie', { page: '2', sort_by: 'vote_count.desc' }, fetchPage);
+    const page = await source.fetchQuery(options);
+    source.setQueryData(['watchlist', 'discovery', 'recommendations', 'movie', 1, true], { reason: 'Because you rated Example 8/10' });
+    source.setQueryData(['watchlist', 'discovery', 'likely-seen-pool', 1], { languages: { movie: 'fr' } });
+    const snapshot = buildPublicSnapshot(source);
+    expect(snapshot.state.queries.map((entry) => entry.queryKey)).toEqual([options.queryKey]);
+
+    const reloaded = new QueryClient();
+    hydratePublicSnapshot(reloaded, snapshot);
+    const restored = discoverySourceOptions('discover/movie', { sort_by: 'vote_count.desc', page: '2' }, fetchPage);
+    expect(await reloaded.fetchQuery(restored)).toEqual(page);
+    expect(fetchPage).toHaveBeenCalledTimes(1);
+    await reloaded.fetchQuery(discoverySourceOptions('discover/movie', { page: '3', sort_by: 'vote_count.desc' }, fetchPage));
+    expect(fetchPage).toHaveBeenCalledTimes(2);
+    source.clear();
+    reloaded.clear();
+  });
+
   it('persists only allowlisted public queries and hydrates them into a fresh client', () => {
     const now = 1_700_000_000_000;
     const source = new QueryClient();

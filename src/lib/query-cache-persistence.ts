@@ -10,7 +10,10 @@ export const PUBLIC_CACHE_VERSION = 1;
 /** Discard persisted snapshots older than 24 hours. */
 export const MAX_PERSISTED_AGE_MS = 24 * 60 * 60 * 1000;
 
-const PERSIST_DEBOUNCE_MS = 1_500;
+const PERSIST_INTERVAL_MS = 1_500;
+/** Longest a cache-aware fetch waits for the startup read before going to the network. */
+export const RESTORE_TIMEOUT_MS = 1_500;
+const pendingRestores = new WeakMap<QueryClient, Promise<void>>();
 
 const PUBLIC_COLLECTION_TABLES = new Set([
   'site_content',
@@ -42,6 +45,7 @@ const PUBLIC_WATCHLIST_KEYS = new Set([
   'film-universes',
   // A person's best-known films on TMDB, for Discover's Likely seen.
   'discovery-person',
+  'discovery-source',
 ]);
 
 /**
@@ -177,8 +181,13 @@ export function hydratePublicSnapshot(
   return queries.length;
 }
 
+/** A cache-aware fetch can wait for its client's initial IndexedDB read. */
+export function waitForPublicQueryRestore(queryClient: QueryClient): Promise<void> {
+  return pendingRestores.get(queryClient) ?? Promise.resolve();
+}
+
 /**
- * Hydrates public queries from IndexedDB on startup and debounces subsequent
+ * Hydrates public queries from IndexedDB on startup and batches subsequent
  * public cache updates back to IndexedDB. Safe no-op when IndexedDB is absent
  * or blocked (e.g. private browsing, tests).
  */
@@ -188,30 +197,50 @@ export function attachPublicQueryPersistence(queryClient: QueryClient): () => vo
   let disposed = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
-  void readSnapshot().then((snapshot) => {
+  const read = readSnapshot().then((snapshot) => {
     if (!disposed) hydratePublicSnapshot(queryClient, snapshot);
-  });
+  }).catch(() => { /* An unreadable snapshot leaves the live queries available. */ });
+  // WebKit can leave an IndexedDB open or get without any callback; a late
+  // read still hydrates, and never over fresher data.
+  const restore = Promise.race([
+    read,
+    new Promise<void>((resolve) => { setTimeout(resolve, RESTORE_TIMEOUT_MS); }),
+  ]);
+  pendingRestores.set(queryClient, restore);
 
-  const schedulePersist = () => {
-    if (disposed) return;
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = null;
+  // Keep writes in order, including a pagehide that arrives during startup.
+  let writes = restore;
+  let queued = false;
+  const flush = () => {
+    if (timer === null) return;
+    clearTimeout(timer);
+    timer = null;
+    if (queued) return;
+    queued = true;
+    writes = writes.then(async () => {
+      queued = false;
       if (disposed) return;
-      void writeSnapshot(buildPublicSnapshot(queryClient));
-    }, PERSIST_DEBOUNCE_MS);
+      await writeSnapshot(buildPublicSnapshot(queryClient));
+    }).catch(() => { /* A failed save must not stop every later one. */ });
   };
+  const onVisibilityChange = () => {
+    if (document.visibilityState === 'hidden') flush();
+  };
+  window.addEventListener('pagehide', flush);
+  document.addEventListener('visibilitychange', onVisibilityChange);
 
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
     if (event.type !== 'updated' && event.type !== 'removed') return;
     if (!isPersistablePublicQueryKey(event.query.queryKey)) return;
     if (event.type === 'updated' && event.query.state.status !== 'success') return;
-    schedulePersist();
+    if (timer === null) timer = setTimeout(flush, PERSIST_INTERVAL_MS);
   });
 
   return () => {
     disposed = true;
     if (timer !== null) clearTimeout(timer);
+    window.removeEventListener('pagehide', flush);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
     unsubscribe();
   };
 }

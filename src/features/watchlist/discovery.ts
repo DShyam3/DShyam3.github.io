@@ -233,14 +233,27 @@ export function likelySeenPoolSources(
 /**
  * A pool page's titles for one view, in grid order: its most-voted titles
  * take turns with its language's, and in All each takes turns between films
- * and series.
+ * and series. With `score`, each sub-pool is ordered best taste fit first
+ * (ties keep TMDB's vote-count order).
  */
-export function likelySeenPoolPageItems(items: readonly DiscoveryItem[], type: LibraryType): DiscoveryItem[] {
+export function likelySeenPoolPageItems(
+  items: readonly DiscoveryItem[],
+  type: LibraryType,
+  score?: (item: DiscoveryItem) => number,
+): DiscoveryItem[] {
   const shown = items.filter((item) => type === 'all' || item.media === type);
-  const alternate = (list: DiscoveryItem[]) => (type === 'all' ? interleaveUpcoming(list) : list);
+  const rank = (list: DiscoveryItem[]) => (
+    score
+      ? list
+        .map((item, index) => ({ item, index, fit: score(item) }))
+        .sort((a, b) => b.fit - a.fit || a.index - b.index)
+        .map(({ item }) => item)
+      : list
+  );
+  const arrange = (list: DiscoveryItem[]) => (type === 'all' ? interleaveUpcoming(list, score) : rank(list));
   return takeTurns([
-    alternate(shown.filter((item) => item.seedKey !== LIKELY_SEEN_LANGUAGE_KEY)),
-    alternate(shown.filter((item) => item.seedKey === LIKELY_SEEN_LANGUAGE_KEY)),
+    arrange(shown.filter((item) => item.seedKey !== LIKELY_SEEN_LANGUAGE_KEY)),
+    arrange(shown.filter((item) => item.seedKey === LIKELY_SEEN_LANGUAGE_KEY)),
   ]);
 }
 
@@ -504,16 +517,28 @@ export function franchiseUpcomingItems(
 
 /**
  * Keep priority franchise releases at the front of Coming soon, then give
- * general films and series alternating space while preserving each source's order.
+ * general films and series alternating space. With `score`, each media group
+ * is ordered best taste fit first while preserving TMDB's popularity order on ties.
  */
-export function interleaveUpcoming(items: DiscoveryItem[]): DiscoveryItem[] {
+export function interleaveUpcoming(
+  items: DiscoveryItem[],
+  score?: (item: DiscoveryItem) => number,
+): DiscoveryItem[] {
   const priority = items.filter((item) => item.kind === 'upcoming' && Boolean(item.shortReason));
   const rest = items.filter((item) => !(item.kind === 'upcoming' && Boolean(item.shortReason)));
+  const rank = (list: DiscoveryItem[]) => (
+    score
+      ? list
+        .map((item, index) => ({ item, index, fit: score(item) }))
+        .sort((a, b) => b.fit - a.fit || a.index - b.index)
+        .map(({ item }) => item)
+      : list
+  );
   return [
     ...priority,
     ...takeTurns([
-      rest.filter((item) => item.media === 'movie'),
-      rest.filter((item) => item.media === 'tv'),
+      rank(rest.filter((item) => item.media === 'movie')),
+      rank(rest.filter((item) => item.media === 'tv')),
     ]),
   ];
 }

@@ -669,3 +669,29 @@ describe('likelySeenStillPaging', () => {
     expect(likelySeenStillPaging({ ...base, libraryLoading: true })).toBe(false);
   });
 });
+
+describe('taste-scored upcoming and likely-seen ranking', () => {
+  it('keeps priority franchise titles first in interleaveUpcoming and ranks the rest by score', () => {
+    const items: DiscoveryItem[] = [
+      { id: 1, media: 'movie', title: 'Franchise Sequel', poster_path: null, overview: '', kind: 'upcoming', reason: 'In your franchise · X', shortReason: 'In your franchise' },
+      { id: 2, media: 'movie', title: 'Low Fit Film', poster_path: null, overview: '', kind: 'upcoming', reason: 'In UK cinemas soon' },
+      { id: 3, media: 'movie', title: 'High Fit Film', poster_path: null, overview: '', kind: 'upcoming', reason: 'In UK cinemas soon' },
+      { id: 4, media: 'tv', name: 'Low Fit Show', poster_path: null, overview: '', kind: 'upcoming', reason: 'New series' },
+      { id: 5, media: 'tv', name: 'High Fit Show', poster_path: null, overview: '', kind: 'upcoming', reason: 'New series' },
+    ];
+    const scores = new Map([[2, -0.5], [3, 0.8], [4, -0.2], [5, 0.9]]);
+    const ranked = interleaveUpcoming(items, (item) => scores.get(item.id) ?? 0);
+    expect(ranked.map((i) => i.id)).toEqual([1, 3, 5, 2, 4]);
+  });
+
+  it('ranks likelySeenPoolPageItems within each sub-pool by score while keeping ties in TMDB order', () => {
+    const items: DiscoveryItem[] = [
+      { id: 10, media: 'movie', title: 'Low Fit', poster_path: null, overview: '', kind: 'recommendation', reason: 'Widely watched' },
+      { id: 11, media: 'movie', title: 'High Fit A', poster_path: null, overview: '', kind: 'recommendation', reason: 'Widely watched' },
+      { id: 12, media: 'movie', title: 'High Fit B', poster_path: null, overview: '', kind: 'recommendation', reason: 'Widely watched' },
+    ];
+    const scores = new Map([[10, -0.4], [11, 0.7], [12, 0.7]]);
+    const ranked = likelySeenPoolPageItems(items, 'movie', (item) => scores.get(item.id) ?? 0);
+    expect(ranked.map((i) => i.id)).toEqual([11, 12, 10]);
+  });
+});

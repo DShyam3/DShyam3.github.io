@@ -9,10 +9,15 @@ import type { DiscoveryItem } from './discovery';
  */
 
 export type PersonRole = 'director' | 'actor';
-export interface HistoryPerson { name: string; role: PersonRole; watched: number }
+export interface HistoryPerson { name: string; role: PersonRole; watched: number; loved?: boolean }
 
-/** A watched film's credits, as stored on `movies`: names only. */
-export interface WatchedFilmCredits { directors: string[] | null; top_cast: string[] | null }
+/** A watched film's credits, as stored on `movies`, with optional personal rating/favourite signals. */
+export interface WatchedFilmCredits {
+  directors: string[] | null;
+  top_cast: string[] | null;
+  rating?: number | null;
+  favourite?: boolean;
+}
 
 /** How many of each role are asked about in a week. */
 export const PEOPLE_PER_ROLE = 4;
@@ -30,32 +35,53 @@ export const TITLES_PER_PERSON = 6;
 
 const clean = (name: string) => name.trim().replace(/\s+/g, ' ');
 
+const filmPersonWeight = (film: WatchedFilmCredits): number => {
+  const base = film.rating != null
+    ? (film.rating >= 8 ? 2.5 : film.rating >= 6 ? 1.5 : 0.5)
+    : 1;
+  return base + (film.favourite ? 1.5 : 0);
+};
+
 /**
- * The people asked about this week: the directors and leads of the most
- * watched films, rotating weekly through the top `CANDIDATES_PER_ROLE` of
- * each so a different few lead each week. Ties go by name, so the order is
- * the same on every device.
+ * The people asked about this week: the directors and leads of the films you
+ * watched and rated highest, rotating weekly through the top
+ * `CANDIDATES_PER_ROLE` of each so a different few lead each week. Ties go by
+ * watched count then name, so the order is the same on every device.
  */
 export function historyPeople(films: readonly WatchedFilmCredits[], week: number): HistoryPerson[] {
-  const counts: Record<PersonRole, Map<string, number>> = { director: new Map(), actor: new Map() };
+  const stats: Record<PersonRole, Map<string, { watched: number; score: number; loved: boolean }>> = {
+    director: new Map(),
+    actor: new Map(),
+  };
   for (const film of films) {
+    const weight = filmPersonWeight(film);
+    const isLoved = Boolean(film.favourite) || (film.rating != null && film.rating >= 8);
     for (const [role, names] of [['director', film.directors], ['actor', film.top_cast]] as const) {
       // Once per film, however the names are repeated.
       for (const name of new Set((names ?? []).map(clean).filter(Boolean))) {
-        counts[role].set(name, (counts[role].get(name) ?? 0) + 1);
+        const prev = stats[role].get(name);
+        if (prev) {
+          prev.watched += 1;
+          prev.score += weight;
+          if (isLoved) prev.loved = true;
+        } else {
+          stats[role].set(name, { watched: 1, score: weight, loved: isLoved });
+        }
       }
     }
   }
   return (['director', 'actor'] as const).flatMap((role) => {
-    const candidates = [...counts[role]]
-      .filter(([, watched]) => watched >= MIN_WATCHED[role])
-      .sort(([a, x], [b, y]) => y - x || a.localeCompare(b, 'en'))
+    const candidates = [...stats[role]]
+      .filter(([, s]) => s.watched >= MIN_WATCHED[role])
+      .sort(([a, x], [b, y]) => y.score - x.score || y.watched - x.watched || a.localeCompare(b, 'en'))
       .slice(0, CANDIDATES_PER_ROLE);
-    if (candidates.length <= PEOPLE_PER_ROLE) return candidates.map(([name, watched]) => ({ name, role, watched }));
+    if (candidates.length <= PEOPLE_PER_ROLE) {
+      return candidates.map(([name, s]) => ({ name, role, watched: s.watched, ...(s.loved ? { loved: true } : {}) }));
+    }
     const start = (((week * PEOPLE_PER_ROLE) % candidates.length) + candidates.length) % candidates.length;
     return Array.from({ length: PEOPLE_PER_ROLE }, (_, i) => {
-      const [name, watched] = candidates[(start + i) % candidates.length];
-      return { name, role, watched };
+      const [name, s] = candidates[(start + i) % candidates.length];
+      return { name, role, watched: s.watched, ...(s.loved ? { loved: true } : {}) };
     });
   });
 }
@@ -111,6 +137,34 @@ const isLead = (entry: PersonCreditEntry) =>
  * Films only: the counts come from watched films, and an actor's TV credits
  * are mostly guest and talk-show spots.
  */
+/** Boost applied in YOU MIGHT LIKE when a film shares a director/lead from your ≥ 8 or favourited films. */
+export const PEOPLE_AFFINITY_BOOST = 0.25;
+
+/**
+ * Movie discovery keys (`movie:<id>`) directed or led by people who appear in
+ * at least one highly rated (≥ 8) or favourited watched film.
+ */
+export function lovedPeopleMovieKeys(
+  people: readonly HistoryPerson[],
+  creditsByPerson: readonly ({ cast?: readonly PersonCreditEntry[]; crew?: readonly PersonCreditEntry[] } | undefined)[],
+): Set<string> {
+  const keys = new Set<string>();
+  for (let i = 0; i < people.length; i += 1) {
+    const person = people[i];
+    const credits = creditsByPerson[i];
+    if (!person.loved || !credits) continue;
+    const entries = person.role === 'director'
+      ? (credits.crew ?? []).filter((entry) => entry.job === 'Director')
+      : (credits.cast ?? []).filter(isLead);
+    for (const entry of entries) {
+      if (entry.media_type === 'movie' && !entry.adult && typeof entry.id === 'number' && Number.isInteger(entry.id) && entry.id > 0) {
+        keys.add(`movie:${entry.id}`);
+      }
+    }
+  }
+  return keys;
+}
+
 export function personHistoryItems(
   person: HistoryPerson,
   credits: { cast?: readonly PersonCreditEntry[]; crew?: readonly PersonCreditEntry[] },
