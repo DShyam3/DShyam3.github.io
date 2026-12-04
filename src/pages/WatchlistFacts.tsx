@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  CheckCircle2,
   ChevronDown,
   Clapperboard,
   Clock,
   Film,
+  ListVideo,
   Loader2,
   Search,
-  Sparkles,
   Trophy,
   Tv,
   User,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
+import { AnimatedNumber } from '@/components/ui/animated-number';
 import { BarList, CategoryBar } from '@/components/ui/bar-list';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -48,6 +50,10 @@ const PEOPLE_TABS: readonly { key: PeopleTab; label: string }[] = [
 ];
 
 const INITIAL_PEOPLE_LIMIT = 5;
+/** Avatars are a TMDB lookup each; only the top of every board asks for one. */
+const AVATAR_FETCH_LIMIT = 6;
+
+const EYEBROW = 'font-mono text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground';
 
 function formatRuntimeHoursMinutes(totalMinutes: number): string {
   const hours = Math.floor(totalMinutes / 60);
@@ -57,14 +63,29 @@ function formatRuntimeHoursMinutes(totalMinutes: number): string {
   return `${hours}h ${mins}m`;
 }
 
+function personBreakdown(person: WatchedPersonStat): string {
+  return [
+    person.movieCount > 0 ? `${person.movieCount} ${person.movieCount === 1 ? 'film' : 'films'}` : null,
+    person.showCount > 0 ? `${person.showCount} series` : null,
+    person.episodeCount > 0 ? `${person.episodeCount.toLocaleString('en-GB')} ep` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+const AVATAR_SIZE = {
+  sm: { box: 'h-8 w-8', icon: 'h-4 w-4' },
+  xl: { box: 'h-14 w-14', icon: 'h-6 w-6' },
+} as const;
+
 function PersonAvatar({
   name,
   fetchPhoto,
-  size = 'md',
+  size = 'sm',
 }: {
   name: string;
   fetchPhoto: boolean;
-  size?: 'md' | 'lg';
+  size?: keyof typeof AVATAR_SIZE;
 }) {
   const { data: profileUrl } = useQuery({
     queryKey: ['tmdb-person-avatar', name],
@@ -74,21 +95,151 @@ function PersonAvatar({
     retry: false,
   });
 
-  const dims = size === 'lg' ? 'h-10 w-10' : 'h-8 w-8';
+  const dims = AVATAR_SIZE[size];
 
   if (profileUrl) {
     return (
       <img
         src={profileUrl}
         alt=""
-        className={cn(dims, 'shrink-0 rounded-full border border-border/60 bg-muted object-cover')}
+        loading="lazy"
+        className={cn(dims.box, 'shrink-0 rounded-full border border-border/60 bg-muted object-cover')}
       />
     );
   }
   return (
-    <span className={cn(dims, 'flex shrink-0 items-center justify-center rounded-full bg-secondary')}>
-      <User className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+    <span className={cn(dims.box, 'flex shrink-0 items-center justify-center rounded-full bg-secondary')}>
+      <User className={cn(dims.icon, 'text-muted-foreground')} aria-hidden="true" />
     </span>
+  );
+}
+
+/** Rank one gets the room: big face, poster fan, the titles that earned it. */
+function LeaderSpotlight({
+  person,
+  onSelect,
+}: {
+  person: WatchedPersonStat;
+  onSelect: (name: string) => void;
+}) {
+  const posters = person.sampleItems.filter((s) => s.imageUrl).slice(0, 4);
+  const titles = person.titleCount === 1 ? 'title' : 'titles';
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(person.name)}
+      aria-label={`Inspect ${person.name}, rank 1 (${person.titleCount} watched ${titles})`}
+      className={cn(
+        't-press group flex w-full flex-col gap-4 rounded-sm border border-primary/30 bg-primary/5 p-4 text-left transition-colors',
+        '[@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/60 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-primary/10',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      )}
+    >
+      <span className="flex w-full items-start gap-3">
+        <span className="relative shrink-0">
+          <PersonAvatar name={person.name} fetchPhoto size="xl" />
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary font-mono text-xs font-bold tabular-nums text-primary-foreground ring-2 ring-card"
+          >
+            1
+          </span>
+        </span>
+        <span className="min-w-0 flex-1 space-y-1 pt-1">
+          <span className="block text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere] [@media(hover:hover)_and_(pointer:fine)]:group-hover:underline">
+            {person.name}
+          </span>
+          <span className="block font-mono text-xs tabular-nums text-muted-foreground">
+            {personBreakdown(person)}
+          </span>
+        </span>
+        <span className="shrink-0 text-right">
+          <span className="block font-matrix text-4xl font-black leading-none tabular-nums text-primary">
+            {person.titleCount}
+          </span>
+          <span className="mt-1 block font-mono text-xs text-muted-foreground">{titles}</span>
+        </span>
+      </span>
+
+      {person.sampleItems.length > 0 ? (
+        <span className="flex w-full items-center gap-3">
+          {posters.length > 0 ? (
+            <span className="flex shrink-0 -space-x-3" aria-hidden="true">
+              {posters.map((sample, idx) => (
+                <img
+                  key={`${sample.title}-${idx}`}
+                  src={sample.imageUrl}
+                  alt=""
+                  loading="lazy"
+                  className="h-12 w-8 rounded-sm bg-muted object-cover shadow-sm ring-2 ring-card"
+                />
+              ))}
+            </span>
+          ) : null}
+          <span className="line-clamp-2 min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
+            {person.sampleItems.map((s) => s.title).join(', ')}
+          </span>
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+function PersonRow({
+  person,
+  rank,
+  maxCount,
+  onSelect,
+}: {
+  person: WatchedPersonStat;
+  rank: number;
+  maxCount: number;
+  onSelect: (name: string) => void;
+}) {
+  const pct = Math.max(6, Math.round((person.titleCount / maxCount) * 100));
+  const titles = person.titleCount === 1 ? 'title' : 'titles';
+
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(person.name)}
+      aria-label={`Inspect ${person.name}, rank ${rank} (${person.titleCount} watched ${titles})`}
+      className={cn(
+        't-press group -mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center gap-3 rounded-sm px-2 py-2 text-left transition-colors',
+        '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+      )}
+    >
+      <span
+        className={cn(
+          'w-5 shrink-0 text-right font-mono text-xs tabular-nums',
+          rank <= 3 ? 'font-bold text-primary' : 'text-muted-foreground',
+        )}
+      >
+        {rank}
+      </span>
+      <PersonAvatar name={person.name} fetchPhoto={rank <= AVATAR_FETCH_LIMIT} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold text-foreground [@media(hover:hover)_and_(pointer:fine)]:group-hover:underline">
+          {person.name}
+        </span>
+        <span className="block truncate font-mono text-xs tabular-nums text-muted-foreground">
+          {personBreakdown(person)}
+        </span>
+      </span>
+      <span className="flex w-12 shrink-0 flex-col items-end gap-1">
+        <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
+          {person.titleCount}
+        </span>
+        <span className="h-1 w-full overflow-hidden rounded-full bg-secondary" aria-hidden="true">
+          <span
+            className="block h-full rounded-full bg-primary/70 transition-[width] duration-200"
+            style={{ width: `${pct}%` }}
+          />
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -113,131 +264,52 @@ function PersonLeaderboardCard({
   const maxCount = people[0]?.titleCount ?? 1;
 
   return (
-    <Card className="surface-card flex flex-col justify-between overflow-hidden">
-      <div>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <span className="flex h-7 w-7 items-center justify-center rounded-sm border border-primary/25 bg-primary/10 text-primary">
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <span>{title}</span>
-              </CardTitle>
-              {description && <InfoTip title={title}><p>{description}</p></InfoTip>}
-            </div>
-            <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
-              {people.length}
-            </span>
+    <Card className="surface-card flex flex-col overflow-hidden">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm border border-primary/25 bg-primary/10 text-primary">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span>{title}</span>
+            </CardTitle>
+            {description && <InfoTip title={title}><p>{description}</p></InfoTip>}
           </div>
-        </CardHeader>
+          <span className="inline-flex min-h-5 items-center rounded-full bg-muted px-2 font-mono text-xs tabular-nums text-muted-foreground">
+            {people.length}
+          </span>
+        </div>
+      </CardHeader>
 
-        <CardContent className="space-y-3">
-          {people.length === 0 ? (
-            <p className="py-4 text-xs text-muted-foreground">No matching watched credits found.</p>
-          ) : (
-            <ol className="space-y-2">
-              {visiblePeople.map((person, index) => {
-                const pct = Math.max(8, Math.round((person.titleCount / maxCount) * 100));
-                const isTopThree = index < 3;
-                const breakdown = [
-                  person.movieCount > 0
-                    ? `${person.movieCount} ${person.movieCount === 1 ? 'film' : 'films'}`
-                    : null,
-                  person.showCount > 0 ? `${person.showCount} series` : null,
-                  person.episodeCount > 0 ? `${person.episodeCount} ep` : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ');
-
-                return (
-                  <li key={person.name}>
-                    <button
-                      type="button"
-                      onClick={() => onSelectPerson(person.name)}
-                      aria-label={`Inspect ${person.name} (${person.titleCount} watched ${person.titleCount === 1 ? 'title' : 'titles'})`}
-                      className={cn(
-                        't-press group relative flex w-full flex-col gap-2 rounded-sm border p-3 text-left transition-colors',
-                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        isTopThree
-                          ? 'border-border/80 bg-background/75 hover:border-primary/50 hover:bg-muted/35'
-                          : 'border-border/50 bg-background/40 hover:border-border hover:bg-muted/30',
-                      )}
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="flex min-w-0 flex-1 items-center gap-3">
-                          <span
-                            className={cn(
-                              'flex h-6 w-6 shrink-0 items-center justify-center rounded-sm font-mono text-xs font-semibold tabular-nums',
-                              index === 0
-                                ? 'bg-primary text-primary-foreground'
-                                : isTopThree
-                                  ? 'border border-primary/35 bg-primary/10 text-primary'
-                                  : 'bg-muted text-muted-foreground',
-                            )}
-                          >
-                            {index + 1}
-                          </span>
-                          <PersonAvatar
-                            name={person.name}
-                            fetchPhoto={index < 6}
-                            size={index === 0 ? 'lg' : 'md'}
-                          />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold text-foreground group-hover:underline">
-                              {person.name}
-                            </span>
-                            <span className="block truncate font-mono text-xs text-muted-foreground tabular-nums">
-                              {person.titleCount} {person.titleCount === 1 ? 'title' : 'titles'}
-                              {breakdown ? ` · ${breakdown}` : ''}
-                            </span>
-                          </span>
-                        </span>
-
-                        {person.sampleItems.length > 0 ? (
-                          <span className="hidden sm:flex shrink-0 items-center gap-1" aria-hidden="true">
-                            {person.sampleItems.slice(0, 3).map((sample, sampleIdx) =>
-                              sample.imageUrl ? (
-                                <img
-                                  key={`${sample.title}-${sampleIdx}`}
-                                  src={sample.imageUrl}
-                                  alt=""
-                                  title={sample.title}
-                                  className="h-9 w-6 shrink-0 rounded-sm border border-border/50 bg-muted object-cover"
-                                />
-                              ) : null,
-                            )}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <div className="space-y-1">
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary/80">
-                          <div
-                            className={cn(
-                              'h-full rounded-full transition-[width] duration-200',
-                              index === 0 ? 'bg-primary' : 'bg-primary/70',
-                            )}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        {person.sampleItems.length > 0 ? (
-                          <p className="truncate text-xs text-muted-foreground">
-                            {person.sampleItems.map((s) => s.title).join(', ')}
-                          </p>
-                        ) : null}
-                      </div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </CardContent>
-      </div>
+      <CardContent className="flex-1">
+        {people.length === 0 ? (
+          <p className="py-4 text-xs text-muted-foreground">No matching watched credits found.</p>
+        ) : (
+          <ol>
+            {visiblePeople.map((person, index) => (
+              <li
+                key={person.name}
+                className={cn(index === 0 ? 'pb-2' : index > 1 && 'border-t border-border/50')}
+              >
+                {index === 0 ? (
+                  <LeaderSpotlight person={person} onSelect={onSelectPerson} />
+                ) : (
+                  <PersonRow
+                    person={person}
+                    rank={index + 1}
+                    maxCount={maxCount}
+                    onSelect={onSelectPerson}
+                  />
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+      </CardContent>
 
       {!expandedByDefault && people.length > INITIAL_PEOPLE_LIMIT ? (
-        <div className="border-t border-border/50 px-4 py-3">
+        <div className="border-t border-border/50 px-4 py-2">
           <Button
             type="button"
             variant="ghost"
@@ -246,16 +318,8 @@ function PersonLeaderboardCard({
             onClick={() => setExpanded((prev) => !prev)}
             className="w-full justify-center font-mono text-xs text-muted-foreground hover:text-foreground"
           >
-            <span>
-              {showAll
-                ? 'Show top 5'
-                : `Show all ${people.length}`}
-            </span>
-            <ChevronDown
-              data-open={showAll}
-              className="t-chevron-flip h-3.5 w-3.5"
-              aria-hidden="true"
-            />
+            <span>{showAll ? 'Show top 5' : `Show all ${people.length}`}</span>
+            <ChevronDown data-open={showAll} className="t-chevron-flip h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         </div>
       ) : null}
@@ -263,7 +327,68 @@ function PersonLeaderboardCard({
   );
 }
 
-function DecadesChartCard({ rows, totalTitles }: { rows: LabelCount[]; totalTitles: number }) {
+/** One superlative, poster first, figure loud. */
+function RecordCard({
+  label,
+  icon: Icon,
+  title,
+  imageUrl,
+  figure,
+  unit,
+  detail,
+}: {
+  label: string;
+  icon: typeof Trophy;
+  title: string;
+  imageUrl?: string;
+  figure: string;
+  unit?: string;
+  detail?: string;
+}) {
+  return (
+    <Card className="surface-card relative overflow-hidden">
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 h-full w-3/5 scale-110 object-cover opacity-20 blur-md [mask-image:linear-gradient(to_left,black,transparent)] dark:opacity-30"
+        />
+      ) : null}
+      <CardContent className="relative flex items-center gap-4 p-4 sm:gap-5 sm:p-5">
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt=""
+            className="aspect-[2/3] w-20 shrink-0 rounded-sm border border-border/60 bg-muted object-cover shadow-md sm:w-24"
+          />
+        ) : (
+          <span className="flex aspect-[2/3] w-20 shrink-0 items-center justify-center rounded-sm bg-muted sm:w-24">
+            <Icon className="h-6 w-6 text-muted-foreground" aria-hidden="true" />
+          </span>
+        )}
+        <div className="min-w-0 flex-1 space-y-2">
+          <p className={cn(EYEBROW, 'flex items-center gap-2')}>
+            <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+            {label}
+          </p>
+          <p className="text-lg font-semibold leading-snug text-foreground [overflow-wrap:anywhere]">
+            {title}
+          </p>
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            <span className="font-matrix text-4xl font-black leading-none tabular-nums text-primary">{figure}</span>
+            {unit ? <span className="font-mono text-sm text-muted-foreground">{unit}</span> : null}
+          </p>
+          {detail ? (
+            <p className="font-mono text-xs tabular-nums text-muted-foreground">{detail}</p>
+          ) : null}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
   const chronological = useMemo(
     () => [...rows].sort((a, b) => a.label.localeCompare(b.label)),
     [rows],
@@ -271,65 +396,70 @@ function DecadesChartCard({ rows, totalTitles }: { rows: LabelCount[]; totalTitl
   const maxCount = Math.max(...rows.map((r) => r.count), 1);
 
   return (
-    <Card className="surface-card">
+    <Card className="surface-card md:col-span-2">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">Top decades</CardTitle>
+        <CardTitle className="text-base">Release decades</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent>
         {rows.length === 0 ? (
           <p className="text-xs text-muted-foreground">No watched data yet.</p>
         ) : (
           <>
-            <div
-              className="flex h-28 items-end gap-2 rounded-sm border border-border/50 bg-background/50 px-3 pb-2 pt-5"
-              role="img"
-              aria-label="Watched titles by release decade"
-            >
+            <div className="flex h-44 items-end gap-1 sm:gap-4" aria-hidden="true">
               {chronological.map((row) => {
-                const heightPct = Math.max(10, Math.round((row.count / maxCount) * 100));
+                const heightPct = Math.max(4, Math.round((row.count / maxCount) * 100));
+                const isPeak = row.count === maxCount;
                 return (
-                  <div
-                    key={row.label}
-                    className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
-                    aria-hidden="true"
-                  >
-                    <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
+                  <div key={row.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
+                    <span
+                      className={cn(
+                        'font-mono text-xs tabular-nums',
+                        isPeak ? 'font-bold text-primary' : 'font-semibold text-foreground',
+                      )}
+                    >
                       {row.count}
                     </span>
                     <div className="flex min-h-0 w-full flex-1 items-end justify-center">
                       <div
-                        className="w-full max-w-[2.25rem] rounded-t-sm bg-primary/80 transition-[height] duration-200"
+                        className={cn(
+                          'w-full max-w-16 rounded-t-sm transition-[height] duration-200',
+                          isPeak ? 'bg-primary' : 'bg-primary/45',
+                        )}
                         style={{ height: `${heightPct}%` }}
-                        title={`${row.label}: ${row.count}`}
                       />
                     </div>
                   </div>
                 );
               })}
             </div>
-            <div className="flex gap-2 px-3" aria-hidden="true">
+            <div className="flex gap-1 border-t border-border/60 pt-2 sm:gap-4" aria-hidden="true">
               {chronological.map((row) => (
                 <span
                   key={row.label}
-                  className="min-w-0 flex-1 truncate text-center font-mono text-xs text-muted-foreground"
+                  className="min-w-0 flex-1 text-center font-mono text-xs text-muted-foreground"
                 >
-                  {row.label}
+                  <span className="sm:hidden">’{row.label.slice(2)}</span>
+                  <span className="hidden sm:inline">{row.label}</span>
                 </span>
               ))}
             </div>
-
-            <BarList
-              data={rows.map((r) => {
-                const share = totalTitles > 0 ? Math.round((r.count / totalTitles) * 100) : 0;
-                return {
-                  key: r.label,
-                  name: r.label,
-                  value: r.count,
-                  meta: share > 0 ? `${share}%` : undefined,
-                  color: 'hsl(var(--chart-3))',
-                };
-              })}
-            />
+            <table className="sr-only">
+              <caption>Watched titles by release decade</caption>
+              <thead>
+                <tr>
+                  <th>Decade</th>
+                  <th>Titles</th>
+                </tr>
+              </thead>
+              <tbody>
+                {chronological.map((row) => (
+                  <tr key={row.label}>
+                    <td>{row.label}</td>
+                    <td>{row.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </>
         )}
       </CardContent>
@@ -359,7 +489,14 @@ export default function WatchlistFacts() {
   const movieHours = Math.round(facts.movieWatchedMinutes / 60);
   const showHours = Math.round(facts.showWatchedMinutes / 60);
   const watchedDays = (facts.totalWatchedMinutes / (60 * 24)).toFixed(1);
+  const underAnHour = facts.totalWatchedMinutes > 0 && facts.totalWatchedMinutes < 60;
   const totalWatchedTitles = facts.watchedMoviesCount + facts.watchedShowsCount;
+  const finishedPct =
+    facts.watchedShowsCount > 0
+      ? Math.round((facts.completedShowsCount / facts.watchedShowsCount) * 100)
+      : 0;
+  const episodesPerSeries =
+    facts.watchedShowsCount > 0 ? Math.round(facts.watchedEpisodesCount / facts.watchedShowsCount) : 0;
   const loading = libraryLoading || creditsQuery.isLoading;
 
   const normalizedPersonQuery = personQuery.trim().toLowerCase();
@@ -416,57 +553,36 @@ export default function WatchlistFacts() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <MetricTile
-                label="Total watch time"
-                value={
-                  facts.totalWatchedMinutes > 0 && facts.totalWatchedMinutes < 60
-                    ? `${facts.totalWatchedMinutes}m`
-                    : watchedHours
-                }
-                suffix={
-                  facts.totalWatchedMinutes > 0 && facts.totalWatchedMinutes < 60
-                    ? undefined
-                    : 'h'
-                }
-                variant="gradient"
-                icon={<Clock className="h-4 w-4" aria-hidden="true" />}
-                detail={`≈ ${watchedDays} days of screen time (${movieHours.toLocaleString()}h films · ${showHours.toLocaleString()}h series)`}
-              />
-              <MetricTile
-                label="Films watched"
-                value={facts.watchedMoviesCount}
-                icon={<Film className="h-4 w-4" aria-hidden="true" />}
-                detail={
-                  facts.averageMovieMinutes > 0
-                    ? `${movieHours.toLocaleString()}h total · avg ${facts.averageMovieMinutes}m per film`
-                    : `${movieHours.toLocaleString()}h total film runtime`
-                }
-              />
-              <MetricTile
-                label="Series started"
-                value={facts.watchedShowsCount}
-                icon={<Tv className="h-4 w-4" aria-hidden="true" />}
-                detail={`${facts.completedShowsCount} completed (all listed episodes watched)`}
-              />
-              <MetricTile
-                label="Episodes watched"
-                value={facts.watchedEpisodesCount}
-                icon={<Sparkles className="h-4 w-4" aria-hidden="true" />}
-                detail={`${showHours.toLocaleString()}h across watched episodes`}
-              />
-            </div>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <section
+                  aria-labelledby="facts-total-label"
+                  className="ambient-card gradient-metric-tile col-span-2 flex flex-col justify-between gap-6 border p-5 [container-type:inline-size] sm:p-6 lg:row-span-2"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 id="facts-total-label" className={EYEBROW}>Total watch time</h2>
+                    <Clock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  </div>
 
-            {facts.totalWatchedMinutes > 0 || facts.mostWatchedShow || facts.longestWatchedMovie ? (
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-                <Card className="surface-card">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                      <Clock className="h-4 w-4 text-primary" aria-hidden="true" />
-                      Screen-time allocation
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
+                  <div className="space-y-2">
+                    <p className="flex items-baseline gap-2 font-matrix font-black leading-none tracking-tight tabular-nums text-foreground text-6xl [@container(min-width:26rem)]:text-8xl">
+                      {underAnHour ? (
+                        <AnimatedNumber value={facts.totalWatchedMinutes} suffix="m" />
+                      ) : (
+                        <>
+                          <AnimatedNumber value={watchedHours} />
+                          <span className="text-3xl text-muted-foreground [@container(min-width:26rem)]:text-4xl">
+                            hours
+                          </span>
+                        </>
+                      )}
+                    </p>
+                    <p className="font-mono text-sm tabular-nums text-muted-foreground">
+                      ≈ {watchedDays} days of screen time
+                    </p>
+                  </div>
+
+                  {facts.totalWatchedMinutes > 0 ? (
                     <CategoryBar
                       ariaLabel="Screen-time split between films and series"
                       segments={[
@@ -481,106 +597,96 @@ export default function WatchlistFacts() {
                           color: 'hsl(var(--chart-2))',
                         },
                       ]}
-                      valueFormatter={(val, pct) => `${Math.round(val / 60).toLocaleString()}h (${pct.toFixed(0)}%)`}
+                      valueFormatter={(val, pct) => `${Math.round(val / 60).toLocaleString('en-GB')}h (${pct.toFixed(0)}%)`}
                     />
-                  </CardContent>
-                </Card>
+                  ) : null}
+                </section>
 
-                {facts.mostWatchedShow ? (
-                  <Card className="surface-card">
-                    <CardHeader className="pb-3">
-                      <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                        <Trophy className="h-4 w-4 text-primary" aria-hidden="true" />
-                        Most binged series
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="flex items-center gap-3">
-                        {facts.mostWatchedShow.imageUrl ? (
-                          <img
-                            src={facts.mostWatchedShow.imageUrl}
-                            alt=""
-                            className="h-14 w-10 shrink-0 rounded-sm border border-border/60 bg-muted object-cover"
-                          />
-                        ) : (
-                          <span className="flex h-14 w-10 shrink-0 items-center justify-center rounded-sm bg-muted">
-                            <Tv className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                          </span>
-                        )}
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {facts.mostWatchedShow.title}
-                          </p>
-                          <p className="font-mono text-xs tabular-nums text-muted-foreground">
-                            {facts.mostWatchedShow.episodes} episodes watched
-                            {facts.mostWatchedShow.minutes > 0
-                              ? ` · ${Math.round(facts.mostWatchedShow.minutes / 60).toLocaleString()}h`
-                              : ''}
-                          </p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ) : null}
-
-                {facts.longestWatchedMovie ? (
-                  <Card className="surface-card">
-                    <CardHeader className="pb-3">
-                      <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                        <Film className="h-4 w-4 text-primary" aria-hidden="true" />
-                        Longest film watched
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="flex items-center gap-3">
-                        {facts.longestWatchedMovie.imageUrl ? (
-                          <img
-                            src={facts.longestWatchedMovie.imageUrl}
-                            alt=""
-                            className="h-14 w-10 shrink-0 rounded-sm border border-border/60 bg-muted object-cover"
-                          />
-                        ) : (
-                          <span className="flex h-14 w-10 shrink-0 items-center justify-center rounded-sm bg-muted">
-                            <Film className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                          </span>
-                        )}
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <p className="truncate text-sm font-semibold text-foreground">
-                            {facts.longestWatchedMovie.title}
-                          </p>
-                          <p className="font-mono text-xs tabular-nums text-muted-foreground">
-                            {formatRuntimeHoursMinutes(facts.longestWatchedMovie.minutes)} ({facts.longestWatchedMovie.minutes}m)
-                            {facts.longestWatchedMovie.year ? ` · ${facts.longestWatchedMovie.year}` : ''}
-                          </p>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ) : null}
+                <MetricTile
+                  label="Films watched"
+                  value={facts.watchedMoviesCount}
+                  icon={<Film className="h-4 w-4" aria-hidden="true" />}
+                  detail={
+                    facts.averageMovieMinutes > 0
+                      ? `${movieHours.toLocaleString('en-GB')}h · avg ${formatRuntimeHoursMinutes(facts.averageMovieMinutes)}`
+                      : `${movieHours.toLocaleString('en-GB')}h of film`
+                  }
+                />
+                <MetricTile
+                  label="Series started"
+                  value={facts.watchedShowsCount}
+                  icon={<Tv className="h-4 w-4" aria-hidden="true" />}
+                  detail={`${showHours.toLocaleString('en-GB')}h of episodes`}
+                />
+                <MetricTile
+                  label="Series finished"
+                  value={facts.completedShowsCount}
+                  icon={<CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
+                  detail={facts.watchedShowsCount > 0 ? `${finishedPct}% of series started` : undefined}
+                />
+                <MetricTile
+                  label="Episodes watched"
+                  value={facts.watchedEpisodesCount}
+                  icon={<ListVideo className="h-4 w-4" aria-hidden="true" />}
+                  detail={episodesPerSeries > 0 ? `avg ${episodesPerSeries} per series` : undefined}
+                />
               </div>
-            ) : null}
+
+              {facts.mostWatchedShow || facts.longestWatchedMovie ? (
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {facts.mostWatchedShow ? (
+                    <RecordCard
+                      label="Most binged series"
+                      icon={Trophy}
+                      title={facts.mostWatchedShow.title}
+                      imageUrl={facts.mostWatchedShow.imageUrl}
+                      figure={facts.mostWatchedShow.episodes.toLocaleString('en-GB')}
+                      unit={facts.mostWatchedShow.episodes === 1 ? 'episode' : 'episodes'}
+                      detail={
+                        facts.mostWatchedShow.minutes > 0
+                          ? `${Math.round(facts.mostWatchedShow.minutes / 60).toLocaleString('en-GB')}h watched`
+                          : undefined
+                      }
+                    />
+                  ) : null}
+                  {facts.longestWatchedMovie ? (
+                    <RecordCard
+                      label="Longest film watched"
+                      icon={Film}
+                      title={facts.longestWatchedMovie.title}
+                      imageUrl={facts.longestWatchedMovie.imageUrl}
+                      figure={formatRuntimeHoursMinutes(facts.longestWatchedMovie.minutes)}
+                      detail={[
+                        facts.longestWatchedMovie.year,
+                        `${facts.longestWatchedMovie.minutes} min`,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
 
             <section aria-labelledby="facts-people-heading" className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3">
-                <div className="space-y-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <h2 id="facts-people-heading">
-                      <DotMatrixText text="PEOPLE & COLLABORATORS" size="xs" />
-                    </h2>
-                    <InfoTip title="People and collaborators">
-                      <p>Select a row to open that person’s library titles and TMDB filmography.</p>
-                    </InfoTip>
-                  </div>
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2 id="facts-people-heading" className="text-[1.4rem] leading-tight">
+                    <DotMatrixText text="PEOPLE & COLLABORATORS" size="sm" />
+                  </h2>
+                  <InfoTip title="People and collaborators">
+                    <p>Select a row to open that person’s library titles and TMDB filmography.</p>
+                  </InfoTip>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="relative min-w-[13rem]">
+                <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                  <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                     <Input
                       type="search"
                       value={personQuery}
                       onChange={(e) => setPersonQuery(e.target.value)}
-                      placeholder="Filter people or titles…"
+                      placeholder="Name or title…"
                       aria-label="Filter people"
                       className={cn('h-11 pl-9', personQuery && 'pr-10')}
                     />
@@ -660,13 +766,13 @@ export default function WatchlistFacts() {
             </section>
 
             <section aria-labelledby="facts-taste-heading" className="space-y-4">
-              <div className="space-y-1 border-b border-border/50 pb-3">
-                <h2 id="facts-taste-heading">
-                  <DotMatrixText text="TASTE, PLATFORMS & ERAS" size="xs" />
+              <div className="border-b border-border/50 pb-3">
+                <h2 id="facts-taste-heading" className="text-[1.4rem] leading-tight">
+                  <DotMatrixText text="TASTE, PLATFORMS & ERAS" size="sm" />
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <Card className="surface-card">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base">Top genres</CardTitle>
@@ -718,7 +824,7 @@ export default function WatchlistFacts() {
                   </CardContent>
                 </Card>
 
-                <DecadesChartCard rows={facts.topDecades} totalTitles={totalWatchedTitles} />
+                <DecadesChartCard rows={facts.topDecades} />
               </div>
             </section>
           </>
