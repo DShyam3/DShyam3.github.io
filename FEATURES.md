@@ -408,7 +408,7 @@ The detail view holds its size while it loads: the synopsis sits in a fixed four
   TMDB score chips where known (plus `My score` for visitors), and the season
   header shows IMDb and TMDB episode-average chips labelled `avg` (beside the
   season's `My score` for visitors).
-- Score links: the hero of a title's details shows each source's logo (IMDb, Rotten Tomatoes as a fresh tomato or rotten splat, Metacritic, TMDB) beside its score, straight on the backdrop with no chip behind it, and each opens that source in a new tab. Rate, Favourite and the status and shelf labels sit on the backdrop the same way.
+- Score links: the hero of a title's details shows each source's logo (IMDb, Rotten Tomatoes as a fresh tomato or rotten splat, Metacritic, TMDB) beside its score and compact vote counts (IMDb and TMDB), plus the UK age certificate (BBFC, falling back to US) and tagline, straight on the backdrop with no chip behind it, and each score opens that source in a new tab. Rate, Favourite and the status and shelf labels sit on the backdrop the same way. Below the controls, a compact facts strip surfaces origin language and country, network or studio, film budget and box office, clickable writers and composers, UK rent/buy providers, a collection/franchise link, and an expandable full cast list with character names; watched episode rows also show their watched date.
 - Rotten Tomatoes scores: the Tomatometer comes from Wikidata, refreshed nightly, with OMDb as a fallback; a source that has no score never clears one already stored.
 
 **Offline and addresses:**

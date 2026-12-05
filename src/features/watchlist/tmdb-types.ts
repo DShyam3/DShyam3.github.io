@@ -20,6 +20,8 @@ export interface TMDBRegionProviders {
   flatrate?: TMDBProvider[];
   free?: TMDBProvider[];
   ads?: TMDBProvider[];
+  rent?: TMDBProvider[];
+  buy?: TMDBProvider[];
 }
 
 /** `append_to_response: 'watch/providers'` payload, keyed by ISO-2 region. */
@@ -67,17 +69,20 @@ export interface TMDBVideos {
   results?: TMDBVideo[];
 }
 
-/** One entry of a credits block's `cast`. `total_episode_count` is aggregate_credits only. */
+/** One entry of a credits block's `cast`. `total_episode_count` and `roles` are aggregate_credits only. */
 export interface TMDBCastMember {
   name?: string;
   order?: number;
+  character?: string;
+  roles?: { character?: string }[];
   total_episode_count?: number;
 }
 
-/** One entry of a credits block's `crew`. */
+/** One entry of a credits block's `crew`. `jobs` is aggregate_credits only. */
 export interface TMDBCrewMember {
   name?: string;
   job?: string;
+  jobs?: { job?: string }[];
 }
 
 /** `append_to_response: 'credits'` (films) or `'aggregate_credits'` (shows). */
@@ -130,6 +135,17 @@ export interface TMDBDetails {
   belongs_to_collection?: TMDBCollectionRef | null;
   vote_average?: number;
   vote_count?: number;
+  tagline?: string | null;
+  budget?: number;
+  revenue?: number;
+  networks?: { name?: string }[];
+  production_companies?: { name?: string }[];
+  release_dates?: {
+    results?: { iso_3166_1?: string; release_dates?: { certification?: string }[] }[];
+  };
+  content_ratings?: {
+    results?: { iso_3166_1?: string; rating?: string }[];
+  };
 }
 
 export interface TMDBCollectionRef {

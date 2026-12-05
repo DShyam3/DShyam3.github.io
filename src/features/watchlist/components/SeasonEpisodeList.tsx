@@ -217,6 +217,9 @@ export function SeasonEpisodeList({
                     <div className="flex flex-wrap items-center gap-x-2 font-mono text-[10px] tabular-nums text-muted-foreground">
                       <span>{formatEpisodeDate(episode.release_date)}</span>
                       {episode.runtime ? <span>· {formatRuntime(episode.runtime)}</span> : null}
+                      {watched && episode.watched_at ? (
+                        <span>· Watched {formatEpisodeDate(episode.watched_at.slice(0, 10))}</span>
+                      ) : null}
                       {nextUp && (
                         <span className="font-sans text-[10px] font-medium uppercase tracking-wider text-primary">
                           · Next up
