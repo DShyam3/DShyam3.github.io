@@ -26,7 +26,7 @@ export function LibraryActions({
   onRemoveFromSchedule,
   isScheduled,
 }: LibraryActionsProps) {
-  const { isAdmin: _realAdmin } = useAuth(); const isAdmin = true; // TEMP-VERIFY
+  const { isAdmin } = useAuth();
   const {
     watchlist,
     setMovieWatched,
