@@ -24,6 +24,7 @@ import {
 import {
   getPlatform,
   getPlatforms,
+  parseStreamingAvailabilityLinks,
   hasAirDate,
   isImdbId,
   isMissingRpcError,
@@ -317,6 +318,8 @@ interface SyncItem {
 }
 
 const TMDB_API_KEY = Deno.env.get('TMDB_API_KEY')
+const STREAMING_AVAILABILITY_API_KEY = Deno.env.get('STREAMING_AVAILABILITY_API_KEY')
+const STREAMING_AVAILABILITY_MAX_PER_SHARD = 10
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3'
 
 function buildCorsHeaders(req: Request) {
@@ -1248,6 +1251,80 @@ serve(async (req) => {
       ? runWikidataPass().catch((error) => console.warn(`[Sync ${runLabel}] Wikidata pass failed:`, error))
       : Promise.resolve()
 
+    // Streaming Availability API (Movie of the Night via RapidAPI) fills direct
+    // UK deep links for licensed titles that neither Wikidata nor TMDB homepage
+    // carries. Capped at 10 titles per shard (~30/day, safely under the 1,000/mo
+    // free tier) and always runs for a single-title resync when missing a link.
+    const runStreamingAvailabilityPass = async () => {
+      if (!STREAMING_AVAILABILITY_API_KEY) return
+      const scope = target
+        ? itemsToSync
+        : shard
+          ? itemsToSync
+          : []
+      const candidates = scope
+        .filter((item) =>
+          item.imdb_id &&
+          item.platform &&
+          item.platform !== 'Online' &&
+          !item.watch_links?.[item.platform],
+        )
+        .slice(0, target ? 1 : STREAMING_AVAILABILITY_MAX_PER_SHARD)
+      if (candidates.length === 0) return
+
+      const movieRows: { imdb_id: string; watch_links: Record<string, string> }[] = []
+      const showRows: { imdb_id: string; watch_links: Record<string, string> }[] = []
+      let fetched = 0
+      let stoppedEarly = false
+
+      for (const item of candidates) {
+        if (Date.now() - startTime >= MAX_EXECUTION_TIME_MS - 5_000) break
+        try {
+          const res = await fetch(
+            `https://streaming-availability.p.rapidapi.com/shows/${encodeURIComponent(item.imdb_id!)}?country=gb`,
+            {
+              headers: {
+                'X-RapidAPI-Key': STREAMING_AVAILABILITY_API_KEY,
+                'X-RapidAPI-Host': 'streaming-availability.p.rapidapi.com',
+              },
+              signal: AbortSignal.timeout(8_000),
+            },
+          )
+          if (res.status === 429 || res.status === 403) {
+            stoppedEarly = true
+            break
+          }
+          if (!res.ok) continue
+          fetched++
+          const links = parseStreamingAvailabilityLinks(await res.json())
+          if (Object.keys(links).length > 0) {
+            const row = { imdb_id: item.imdb_id!, watch_links: links }
+            if (item.category === 'Movies') movieRows.push(row)
+            else showRows.push(row)
+          }
+        } catch {
+          // Best-effort: skip network/timeout errors without failing the sync.
+        }
+      }
+
+      if (movieRows.length > 0 || showRows.length > 0) {
+        const { data: updated, error } = await supabaseAdmin.rpc('set_watch_links', {
+          p_movies: movieRows,
+          p_shows: showRows,
+        })
+        console.log(
+          `[Sync ${runLabel}] Streaming Availability: ${fetched}/${candidates.length} fetched, ${movieRows.length + showRows.length} matched, ${updated ?? 0} changed${error ? ` (write error: ${error.message})` : ''}${stoppedEarly ? ' (rate-limited)' : ''}.`,
+        )
+      } else {
+        console.log(
+          `[Sync ${runLabel}] Streaming Availability: ${fetched}/${candidates.length} fetched, 0 new links${stoppedEarly ? ' (rate-limited)' : ''}.`,
+        )
+      }
+    }
+    const streamingAvailabilityPass = (target || shard) && STREAMING_AVAILABILITY_API_KEY
+      ? runStreamingAvailabilityPass().catch((error) => console.warn(`[Sync ${runLabel}] Streaming Availability pass failed:`, error))
+      : Promise.resolve()
+
     // Season trailer backfill, after the sync proper so it can neither fail a
     // title nor spend the time a title needs. Best effort: a season that
     // fails here, or that the ceiling cuts off, stays unchecked for next run.
@@ -1763,6 +1840,7 @@ serve(async (req) => {
     }
 
     await wikidataPass
+    await streamingAvailabilityPass
 
     const durationMs = Date.now() - startTime
     const { error: logError } = await supabaseAdmin.from('sync_log').insert({

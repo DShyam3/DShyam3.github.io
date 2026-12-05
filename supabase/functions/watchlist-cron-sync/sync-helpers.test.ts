@@ -2,6 +2,7 @@ import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
 import {
   getPlatform,
   getPlatforms,
+  parseStreamingAvailabilityLinks,
   hasAirDate,
   isImdbId,
   isMissingRpcError,
@@ -126,6 +127,30 @@ Deno.test('getPlatforms returns all matched allowlisted platforms in priority or
       free: [{ provider_name: 'All 4' }],
     }),
     ['Prime Video', 'Paramount+', 'Channel 4'],
+  )
+})
+
+Deno.test('parseStreamingAvailabilityLinks extracts UK sub/free/addon deep links and ignores rent/buy', () => {
+  assertJsonEquals(parseStreamingAvailabilityLinks(null), {})
+  assertJsonEquals(
+    parseStreamingAvailabilityLinks({
+      streamingOptions: {
+        gb: [
+          { service: { id: 'prime' }, type: 'rent', link: 'https://www.primevideo.com/detail/RENTONLY' },
+          { service: { id: 'prime' }, type: 'subscription', link: 'https://www.amazon.co.uk/gp/video/detail/0K677J96WQ96K6UY6BL15O70CO' },
+          { service: { id: 'disney' }, type: 'subscription', link: 'https://www.disneyplus.com/series/da-vincis-demons/12345' },
+          { service: { id: 'itvx' }, type: 'free', link: 'https://www.itv.com/watch/broadchurch/2a1234' },
+          { service: { id: 'all4' }, type: 'free', link: 'https://www.channel4.com/programmes/taskmaster' },
+          { service: { id: 'netflix' }, type: 'subscription', link: 'javascript:alert(1)' },
+        ],
+      },
+    }),
+    {
+      'Prime Video': 'https://www.primevideo.com/detail/0K677J96WQ96K6UY6BL15O70CO',
+      'Disney+': 'https://www.disneyplus.com/series/da-vincis-demons/12345',
+      ITVX: 'https://www.itv.com/watch/broadchurch/2a1234',
+      'Channel 4': 'https://www.channel4.com/programmes/taskmaster',
+    },
   )
 })
 
