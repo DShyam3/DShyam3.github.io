@@ -1,8 +1,8 @@
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { CountLabel } from '@/components/shared/CountLabel';
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import { useWatchlist, WatchlistItem } from '@/features/watchlist/useWatchlist';
 import { useSchedule } from '@/features/watchlist/useSchedule';
 import { useTMDB, type TMDBResult } from '@/features/watchlist/useTMDB';
@@ -58,7 +58,6 @@ import {
   LIBRARY_TYPE_OPTIONS,
   MORE_SHELVES,
   libraryShelf,
-  shelfFromParam,
   type LibraryType,
 } from '@/features/watchlist/library-state';
 import {
@@ -82,12 +81,18 @@ import {
   formatItemTimeLeft,
   formatNextAutoSync,
   formatSyncTimestamp,
+  libraryViewFromParams,
+  readLibraryPlace,
   readStoredType,
   selectCategoryItems,
   syncEntryFailureBadge,
   syncEntryTypeLabel,
+  withLibraryView,
+  writeLibraryPlace,
   writeStoredType,
+  type LibraryPlace,
   type LibrarySort,
+  type LibraryView,
   type Shelf,
 } from '@/features/watchlist/watchlist-shelves';
 
@@ -153,31 +158,34 @@ const Watchlist = () => {
 
   const [open, setOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
-  const [viewParams] = useSearchParams();
+  const [viewParams, setViewParams] = useSearchParams();
   // ?category=favourites and ?category=finished redirect to their own tabs
-  // below. Old tab slugs map onto the active shelves (shelfFromParam).
-  const linked = shelfFromParam(viewParams.get('category'));
-  const [selectedCategory, setSelectedCategory] = useState<Shelf>(() =>
-    linked?.shelf && linked.shelf !== 'Finished' ? linked.shelf : 'Watching',
-  );
-  // A link opens on All unless it names a type, so the About page's
-  // favourites link never hides half of them. Only a pick is remembered.
-  const [libraryType, setLibraryTypeState] = useState<LibraryType>(() => (linked ? linked.type ?? 'all' : readStoredType()));
+  // below; the view is not written to the address while one is pending.
+  const category = viewParams.get('category');
+  const redirect = viewParams.get('view') === 'schedule' ? '/watchlist'
+    : category === 'favourites' ? '/watchlist/favourites'
+      : category === 'finished' || category === 'watched' ? '/watchlist/finished'
+        : null;
+  // The view starts from the address (libraryViewFromParams), so Back from a
+  // title, another tab or a reload returns to this exact shelf.
+  const [initialView] = useState(() => libraryViewFromParams(viewParams, readStoredType()));
+  const [selectedCategory, setSelectedCategory] = useState<Shelf>(initialView.shelf);
+  const [libraryType, setLibraryTypeState] = useState<LibraryType>(initialView.type);
   const setLibraryType = (type: LibraryType) => {
     setLibraryTypeState(type);
     writeStoredType(type);
   };
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchAllShelves, setSearchAllShelves] = useState(true);
+  const [searchQuery, setSearchQuery] = useState(initialView.query);
+  const [searchAllShelves, setSearchAllShelves] = useState(initialView.searchAllShelves);
   // A search looks across every shelf by default, so a finished title is
   // still found from Watching; picking a shelf narrows the search without
   // clearing what was typed.
   const searching = searchQuery.trim() !== '';
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
-  const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
-  const [selectedAutoCategory, setSelectedAutoCategory] = useState<LibraryCategory | null>(null);
-  const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
+  const [selectedPlatform, setSelectedPlatform] = useState<string | null>(initialView.platform);
+  const [selectedGenre, setSelectedGenre] = useState<string | null>(initialView.genre);
+  const [selectedAutoCategory, setSelectedAutoCategory] = useState<LibraryCategory | null>(initialView.autoCategory);
+  const [selectedStatus, setSelectedStatus] = useState<string | null>(initialView.status);
   // A visitor's link to one of the owner's own shelves opens Watching, so
   // the shelf, its count and its hint never show, and it resets filters and
   // search as the shelf picker does. Only once auth has settled: isAdmin is
@@ -190,12 +198,86 @@ const Watchlist = () => {
   const sortOptions = searching
     ? []
     : SHELF_SORTS[selectedCategory].filter((option) => option !== 'rating' || isAdmin);
-  const [chosenSort, setSortOrder] = useState<LibrarySort>(() => SHELF_SORTS[selectedCategory][0] ?? 'alphabetical');
+  const [chosenSort, setSortOrder] = useState<LibrarySort>(initialView.sort);
   // A choice the shelf no longer offers -- Your rating after signing out --
   // falls back to the shelf's default rather than a blank picker.
   const sortOrder = sortOptions.includes(chosenSort) ? chosenSort : sortOptions[0] ?? 'alphabetical';
   const sortable = sortOptions.length > 1;
   const byTimeLeft = sortable && sortOrder === 'finish';
+
+  const view: LibraryView = {
+    shelf: selectedCategory,
+    type: libraryType,
+    query: searchQuery,
+    searchAllShelves,
+    platform: selectedPlatform,
+    genre: selectedGenre,
+    autoCategory: selectedAutoCategory,
+    status: selectedStatus,
+    sort: chosenSort,
+  };
+  // The view in the address, replaced rather than pushed: a filter change
+  // adds no Back step. An open title's parameter and its entry's history
+  // state are kept.
+  // Typing reaches the address once it pauses (Safari refuses more than 100
+  // replaceState calls in 30 seconds); clearing the box reaches it at once.
+  const [addressQuery, setAddressQuery] = useState(searchQuery);
+  if (!searchQuery && addressQuery) setAddressQuery('');
+  useEffect(() => {
+    if (addressQuery === searchQuery) return;
+    const timer = window.setTimeout(() => setAddressQuery(searchQuery), 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, addressQuery]);
+  const viewSearch = withLibraryView(viewParams, { ...view, query: addressQuery }).toString();
+  useEffect(() => {
+    if (redirect || viewSearch === viewParams.toString()) return;
+    setViewParams(new URLSearchParams(viewSearch), { replace: true, state: window.history.state?.usr });
+  }, [redirect, viewSearch, viewParams, setViewParams]);
+
+  // Where the list was scrolled to, kept for this tab: coming Back to the
+  // same view (from another tab, or a reload) opens at the same cards.
+  const placeView = withLibraryView(new URLSearchParams(), view).toString();
+  const navigationType = useNavigationType();
+  const [savedPlace] = useState(() => (navigationType === 'POP' ? readLibraryPlace(placeView) : null));
+  const [visibleCount, setVisibleCount] = useState(savedPlace?.count ?? 48);
+  // A new view starts again from its first cards.
+  const [countedView, setCountedView] = useState(placeView);
+  if (countedView !== placeView) {
+    setCountedView(placeView);
+    setVisibleCount(48);
+  }
+  const placeRef = useRef<LibraryPlace>({ view: placeView, top: savedPlace?.top ?? 0, count: visibleCount });
+  placeRef.current.view = placeView;
+  placeRef.current.count = visibleCount;
+  // More cards drawn moves no scrollbar, but a reload must draw them again.
+  useEffect(() => writeLibraryPlace(placeRef.current), [visibleCount]);
+  useEffect(() => {
+    const main = document.getElementById('main');
+    if (!main) return;
+    let timer: number | undefined;
+    const save = () => {
+      timer = undefined;
+      writeLibraryPlace(placeRef.current);
+    };
+    const onScroll = () => {
+      placeRef.current.top = main.scrollTop;
+      timer ??= window.setTimeout(save, 200);
+    };
+    main.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      main.removeEventListener('scroll', onScroll);
+      window.clearTimeout(timer);
+      save();
+    };
+  }, []);
+  const restoredRef = useRef(false);
+  useLayoutEffect(() => {
+    if (restoredRef.current || !savedPlace || loading) return;
+    restoredRef.current = true;
+    const main = document.getElementById('main');
+    if (main) main.scrollTop = savedPlace.top;
+  }, [savedPlace, loading]);
+
   const [title, setTitle] = useState('');
   // Keyed `${media_type}-${id}`: a film and a series can share a TMDB id.
   const [addedItems, setAddedItems] = useState<Set<string>>(new Set());
@@ -210,7 +292,6 @@ const Watchlist = () => {
   const [selectedSyncEntry, setSelectedSyncEntry] = useState<DisplaySyncLogEntry | null>(null);
   const displaySyncLog = useMemo(() => buildDisplaySyncLog(syncLog), [syncLog]);
   const showSyncPercent = syncing && syncProgress !== null;
-  const [visibleCount, setVisibleCount] = useState(48);
   const observerTarget = useRef<HTMLDivElement>(null);
 
   const {
@@ -427,20 +508,6 @@ const Watchlist = () => {
     const visibleShelves = isAdmin ? SHELVES : MAIN_SHELVES;
     return visibleShelves.reduce((sum, shelf) => sum + categoryCounts[shelf], 0);
   }, [searching, isAdmin, categoryCounts]);
-
-  // Reset visible count when filters change
-  useEffect(() => {
-    setVisibleCount(48);
-  }, [
-    selectedCategory,
-    libraryType,
-    searchQuery,
-    selectedPlatform,
-    selectedGenre,
-    selectedAutoCategory,
-    selectedStatus,
-    sortOrder,
-  ]);
 
   // Setup intersection observer for infinite scroll
   useEffect(() => {
@@ -823,11 +890,7 @@ const Watchlist = () => {
     </div>
   );
 
-  if (viewParams.get('view') === 'schedule') return <Navigate to="/watchlist" replace />;
-  if (viewParams.get('category') === 'favourites') return <Navigate to="/watchlist/favourites" replace />;
-  if (viewParams.get('category') === 'finished' || viewParams.get('category') === 'watched') {
-    return <Navigate to="/watchlist/finished" replace />;
-  }
+  if (redirect) return <Navigate to={redirect} replace />;
 
   return (
     <AppShell title="Watchlist" subtitle="What I'm watching" toolbar={toolbar}>

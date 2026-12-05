@@ -9,7 +9,7 @@ import { TrailerButton } from './TrailerButton';
 import { LibraryActions } from './LibraryActions';
 import { PersonalRating } from './PersonalRating';
 import { useAuth } from '@/contexts/AuthContext';
-import { CreditsList } from './WatchlistDetailParts';
+import { CreditsList, CreditsPlaceholder, DetailSynopsis } from './WatchlistDetailParts';
 import { ImdbLogo, MetacriticLogo, RottenTomatoesLogo, TmdbLogo } from './ScoreLogos';
 import {
   currentSeasonNumber,
@@ -28,6 +28,7 @@ import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import type { WatchedWhen } from '@/features/watchlist/watched-when';
 import { useTMDB } from '../useTMDB';
 import { useSchedule } from '../useSchedule';
+import { useTitleInAddress } from '../useTitleInAddress';
 
 // A bare hero control: no chip behind it, so the logos read at full colour on
 // the backdrop. The `before:` box stretches the tap target to 44px on touch.
@@ -120,6 +121,7 @@ export function WatchlistDetailDialog({
   syncing,
 }: WatchlistDetailDialogProps) {
   const instanceId = useId();
+  useTitleInAddress(item, instanceId, open, onOpenChange);
   const { claimDockedDetail, updateDockedDetail, releaseDockedDetail } = useWorkspaceInspector();
   const wasOpenRef = useRef(false);
   const [seasonPick, setSeasonPick] = useState<{ itemId: string; season: number } | null>(null);
@@ -220,9 +222,11 @@ export function WatchlistDetailDialog({
   }, [open]);
 
   const isTVShow = item.category === 'TV Shows';
+  // Only for what the library lacks: the backdrop and TMDB score are stored,
+  // so most titles open with no TMDB request at all.
   const { data: tmdbDetail } = useQuery({
     queryKey: ['watchlist', 'detail-dialog-tmdb', isTVShow ? 'tv' : 'movie', item.tmdb_id],
-    enabled: open && !!item.tmdb_id,
+    enabled: open && !!item.tmdb_id && item.descriptionLoaded === true && (!item.backdrop_url || item.tmdb_rating == null),
     staleTime: 30 * 60 * 1000,
     queryFn: async () => {
       const details = await getMovieDetails(item.tmdb_id!, isTVShow ? 'tv' : 'movie');
@@ -305,6 +309,10 @@ export function WatchlistDetailDialog({
       : 'Online';
 
   const hasCredits = Boolean((isTVShow ? item.creators : item.directors)?.length || activeCast?.length);
+  // Until the title's details load, both columns hold their place.
+  const detailsPending = !item.descriptionLoaded;
+  const showSynopsis = detailsPending || Boolean(activeDescription);
+  const showCredits = detailsPending || hasCredits;
 
   useEffect(() => {
     if (!open) {
@@ -327,6 +335,7 @@ export function WatchlistDetailDialog({
         onCloseAutoFocus?.(new Event('close'));
       },
       onReplaced: () => onOpenChange(false),
+      stableSize: true,
       node: (
         <div className="space-y-4">
           {/* 2B Atmospheric Hero Banner (`dark` ensures dark-ink wordmarks like Paramount+/Disney+/Apple TV+ invert cleanly even in light mode) */}
@@ -585,15 +594,15 @@ export function WatchlistDetailDialog({
           ) : null}
 
           {/* Editorial Split-Column Synopsis & Credits (stacks cleanly on mobile) */}
-          {(activeDescription || hasCredits) ? (
+          {(showSynopsis || showCredits) ? (
             <div
               className={cn(
                 'grid grid-cols-1 gap-3 text-xs',
-                activeDescription && hasCredits && 'sm:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] sm:items-start',
+                showSynopsis && showCredits && 'sm:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] sm:items-start',
               )}
             >
-              {activeDescription ? (
-                <p className="leading-relaxed text-muted-foreground">{activeDescription}</p>
+              {showSynopsis ? (
+                <DetailSynopsis key={activeDescription ?? ''} text={activeDescription} loading={detailsPending} />
               ) : null}
               {hasCredits ? (
                 <CreditsList
@@ -602,8 +611,12 @@ export function WatchlistDetailDialog({
                   leads={isTVShow ? item.creators : item.directors}
                   cast={activeCast}
                   className={cn(
-                    activeDescription && 'border-t border-border/60 pt-3 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0',
+                    showSynopsis && 'border-t border-border/60 pt-3 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0',
                   )}
+                />
+              ) : detailsPending ? (
+                <CreditsPlaceholder
+                  className={cn(showSynopsis && 'border-t border-border/60 pt-3 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0')}
                 />
               ) : null}
             </div>
@@ -704,6 +717,9 @@ export function WatchlistDetailDialog({
     activeCast,
     tmdbRating,
     hasCredits,
+    detailsPending,
+    showSynopsis,
+    showCredits,
     availability,
     heroPlatform,
     item,

@@ -57,7 +57,10 @@ export function useReturnFocus() {
       const target = opener?.isConnected ? opener : ifGone?.() ?? null;
       if (!target?.isConnected) return;
       event.preventDefault();
-      target.focus();
+      // The page stays where it was read to. A tap does not focus a button
+      // in iOS Safari, so the opener can be a control far above the card
+      // that was tapped, and scrolling it into view lost the reader's place.
+      target.focus({ preventScroll: true });
     },
   }), []);
 }

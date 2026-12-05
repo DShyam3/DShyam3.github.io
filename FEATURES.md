@@ -367,8 +367,11 @@ subtitle line, and series production status alongside the streaming platform and
 personal watch status in the top badge row) sit above the season picker and its
 episodes, and the panel scrolls as one. It opens on the first regular season not fully watched, or the last season once all are. Completing a season shows the "Finished season N — rate it?" prompt if unrated, then automatically advances to the next unwatched regular season once rated or skipped (or immediately if already rated). Delete asks for confirmation.
 
+The detail view holds its size while it loads: the synopsis sits in a fixed four-line box with `Read more` and `Show less`, and the synopsis and credits show placeholders until they arrive. On a desktop the docked pop-up opens near the top at a steady height, and on a phone the sheet has a fixed height.
+
 **Both views:**
 
+- Once the library is on screen, one background read fetches every title's synopsis, credits, trailer, backdrop, episode titles and scores. The browser keeps them, so most detail views open with no request.
 - Direct provider watch links across all ten tracked UK platforms (`Netflix`, `Prime Video`, `Disney+`, `Apple TV+`, `BBC iPlayer`, `ITVX`, `NOW`, `Paramount+`, `Channel 4`, and `Crunchyroll`): prefers verified per-title deep links stored in `watch_links` (sourced from TMDB `homepage` and Wikidata streaming identifiers in the nightly sync) and falls back to provider search URLs (or service home for Disney+/Channel 4), shown on cards and directly on the clickable platform logo in the title inspector hero
 - Owner-only streaming subscriptions (`Services` popover in the Library toolbar): toggling your active subscriptions and free UK TV services promotes subscribed platforms on multi-platform titles, displays titles only on unsubscribed services as `Watch online` paired with a muted provider logo, and unlocks `My subscriptions` and `Watch online (incl. unsubscribed)` platform filters in Library and Finished. Signed-out visitors see raw platform badges only
 - Streaming platform recognition with logos (including `NOW`, `Paramount+`, `Channel 4`, and `Crunchyroll`), storing all matched UK platforms per title on add and nightly sync
@@ -407,6 +410,12 @@ episodes, and the panel scrolls as one. It opens on the first regular season not
   season's `My score` for visitors).
 - Score links: the hero of a title's details shows each source's logo (IMDb, Rotten Tomatoes as a fresh tomato or rotten splat, Metacritic, TMDB) beside its score, straight on the backdrop with no chip behind it, and each opens that source in a new tab. Rate, Favourite and the status and shelf labels sit on the backdrop the same way.
 - Rotten Tomatoes scores: the Tomatometer comes from Wikidata, refreshed nightly, with OMDb as a fallback; a source that has no score never clears one already stored.
+
+**Offline and addresses:**
+
+- The Watchlist works offline. A service worker keeps the site's shell and all Watchlist code. The library, schedule, news, diary, viewing orders, title details and ratings are kept in the browser for 30 days, so it reopens with no connection.
+- Marking episodes, seasons or films watched, and setting a personal rating, with no connection, are kept on the device (`Saved on this device`) and sent when the connection returns. A watch marked `now` keeps the time it was marked. Other edits say they need a connection. The owner's controls still show after an offline reload.
+- An open title is in the address (`?title=movie-12`). Back, or a phone's back swipe, closes it, and a reload or a shared link reopens it when the page shows that title's card. The Library's shelf, type, search, filters and sort are in the address too. Coming Back to the Library returns to the same shelf and scroll position.
 
 **Sync:**
 
