@@ -1305,6 +1305,10 @@ serve(async (req) => {
         } catch {
           // Best-effort: skip network/timeout errors without failing the sync.
         }
+        // Respect RapidAPI free-tier 1 req/sec limit on multi-title shard passes.
+        if (candidates.length > 1) {
+          await new Promise((r) => setTimeout(r, 1100))
+        }
       }
 
       if (movieRows.length > 0 || showRows.length > 0) {
