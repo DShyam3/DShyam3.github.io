@@ -10,7 +10,7 @@ Updated 2026-12-05. Branch `main` pushed to `origin/main` with footer scroll loc
 
 - **Footer scroll lock, rounded-card scrollbar, `Watch online`, Discover review fixes, `ship-check` blockers & Travel hardening** (pushed to `main`):
   - Locked `html:has(.app-shell), body:has(.app-shell)` to `height: 100dvh; overflow: hidden;` in `src/index.css` so the page cannot scroll from or past the footer.
-  - Moved `WorkspaceInspector` docked header outside the scroller + added `.card-scroll` inset track (`margin-bottom: 16px`, floating 4px pill) on `WorkspaceInspector` and `DialogContent`.
+  - Moved `WorkspaceInspector` docked header outside the scroller + added `.card-scroll` inset track (`margin-bottom: 16px`, floating 4px pill) on `WorkspaceInspector` and `DialogContent`, and inset `.app-frame` scrollbar clear of both `1.5rem` corners and below any pinned toolbar (`responsive.css`).
   - Renamed `platformLabel('Online')` from `'Other services'` to `'Watch online'` (`PlatformLogo.tsx`).
   - Fixed all 5 Discover review findings (`useDiscovery.ts`, `useDismissedSuggestions.ts`, `AuthContext.tsx`, `query-cache-persistence.ts` + test): loved-people boost runs post-cap so shown tiles never vanish; `Coming soon` keeps first-seen order; reset breakdown counts only resettable active answers; `Likely seen` waits up to 1.5s for people credits to settle; `SIGNED_OUT` force-flushes the cleared cache to IndexedDB.
   - Cleared both `ship-check` blockers: split the `AKI`+`AKK` boundary in `airport-countries.data.ts` + `scripts/build-airport-countries.mjs` (eliminating the AWS-key regex hit) and upgraded `cross-spawn` to `7.1.2`.
