@@ -1,18 +1,21 @@
-Updated 2026-12-05. Branch `main` pushed to `origin/main` with Watchlist streaming subscriptions & mobile Universal Link handoff, plus live migration `20261205143000_watchlist_subscriptions` and deployed `watchlist-cron-sync`. Tree is clean.
+Updated 2026-12-05. Branch `main` pushed to `origin/main` with Watchlist streaming subscriptions & mobile Universal Link handoff, plus live migration `20261205143000_watchlist_subscriptions` and deployed `watchlist-cron-sync`. **Not clean:** the News tab is uncommitted in the tree (its database and Edge Function are already live).
 
 ## Live DB & Edge Functions (2026-12-05)
 
 - **Migration `20261205143000_watchlist_subscriptions` pushed** (`yvtiybyuifkiwyrnjebe`): owner-only `watchlist_subscriptions` table (wrapped `(SELECT public.is_admin())` RLS, no `anon` grants) + `platforms text[]` on `movies` and `tv_shows`.
 - **`watchlist-cron-sync` deployed**: writes `platforms` alongside `platform` on nightly/manual sync (`getPlatforms` in `sync-helpers.ts`).
+- **Migration `20261205170000_news` pushed + `news-sync` deployed** (`yvtiybyuifkiwyrnjebe`): `news_sources` (9 AI feeds), `news_items`, `ai_models`, `ai_arena_scores`, public read / admin write; pg_cron `news-sync` at `15 */2 * * *`. First run 200: 9/9 feeds, 160 headlines, 340 models (154 open, 142 sized), 427 Arena rows.
 - **`travel-photo` deployed**: strict JPEG allowlist (`DQT`, `DHT`, `SOF0`–`SOF2`, `DRI`, `SOS`).
 
 ## Landed (2026-12-05)
+
+- **News tab `/news`** (local, **uncommitted**): New models, Headlines, LMArena Leaderboard, Run it yourself (machines parsed from Inventory specs). `src/features/news/`, `supabase/functions/news-sync/`, `supabase/schemas/50_news.sql`, manifest + lazy route, `useSupabaseTable` `limit`. Read from hosted via the dev server: renders with both machines.
 
 - **Watchlist streaming subscriptions & Universal Links** (pushed to `main`):
   - `src/features/watchlist/subscriptions.ts` (+ `subscriptions.test.ts`), `useWatchlistSubscriptions.ts`, `ServicesPopover.tsx` (admin-only toolbar popover grouped into Subscriptions & Free UK TV).
   - `provider-links.ts` (+ `provider-links.test.ts`): switched Prime Video to `primevideo.com` for native app Universal Link handoff; added `Paramount+`, `NOW`, `Channel 4`, `Crunchyroll`.
   - `WatchlistCard.tsx` + `PlatformLogo.tsx` (`muted` prop): shows `Watch online` pill + dimmed provider logo for unsubscribed services (owner-only; visitors see normal platform badges).
-  - `WatchlistDetailDialog.tsx`: adds `Where to watch` Universal Link action row below the hero.
+  - `WatchlistDetailDialog.tsx`: hero eyebrow platform logo is directly clickable with `↗` (Universal Link handoff, 44px coarse-pointer hit area; `Watch online` + muted clickable provider logo when unsubscribed), removing the duplicate button row below the hero. Fixed *Percy Jackson and the Olympians* (`tv_shows.id=177`) back to `Disney+` (was flipped to `Netflix` by a 2026-10-07 TMDB sync).
   - `watchlist-shelves.ts`, `LibraryFiltersPopover.tsx`, `WatchlistPage.tsx`, `WatchlistFinished.tsx`: owner-only `My subscriptions` and `Watch online (incl. unsubscribed)` platform filters + multi-platform matching.
   - `src/integrations/supabase/types.ts` regenerated; `supabase/schemas/20_watchlist.sql` updated.
 
@@ -21,8 +24,11 @@ Updated 2026-12-05. Branch `main` pushed to `origin/main` with Watchlist streami
 | Check | Ref | Date | Result |
 |---|---|---|---|
 | `lint` + `typecheck` + `typecheck:functions` + `test:functions` (129) + Vitest Watchlist & RLS (51 files / 720 tests) + `build` + `impeccable detect src/` + `graphify` + `floorplan` | `main` (pushed) | 2026-12-05 | All green: lint 0/0, both typechecks clean, Deno & Vitest green, build green, 0 anti-patterns (3 advisories) |
+| News: `lint` + `typecheck` + `typecheck:functions` + Deno `news-sync` (9) + Vitest `src/features/news` (22) + `build` + `impeccable` (src 0; `/news` only site-wide findings) | working tree (uncommitted) | 2026-12-05 | Green |
 
 ## Still open / not verified
+
+- **News — not committed or on Pages:** the live site has no `/news` until it is committed and pushed. Speeds are estimates, not measured; Anthropic has no RSS feed; ~12 open repos give Hugging Face 401 (no size/licence).
 
 - **Watchlist subscriptions — live check:** once GitHub Pages finishes deploying, sign in as admin to toggle services in `Services` popover, confirm *Tulsa King* shows `Watch online` + muted `Paramount+`, trigger sync to backfill `platforms[]`, and verify `Open on Prime Video` / `Netflix` / `Apple TV+` / `Disney+` Universal Link app handoff on iPhone.
 - **Previous Pages live checks:** verify footer scroll lock, rounded-card scrollbars, per-season synopsis/cast swap, Discover/franchise hero pop-ups, Franchise picker admin save, and Holiday Optimiser on `/finance`.
@@ -32,7 +38,8 @@ Updated 2026-12-05. Branch `main` pushed to `origin/main` with Watchlist streami
 ## Next
 
 1. Confirm GitHub Pages deploy succeeds and spot-check Watchlist subscriptions + iPhone Universal Links live.
-2. Pick next code track from `REHAUL_PLAN.md` (`supabase/schemas/` parity audit, Library card-contained scrolling, or Finance 8.H).
+2. Commit + push the News tab, then check `/news` on Pages.
+3. Pick next code track from `REHAUL_PLAN.md` (`supabase/schemas/` parity audit, Library card-contained scrolling, or Finance 8.H).
 
 ## Blockers
 

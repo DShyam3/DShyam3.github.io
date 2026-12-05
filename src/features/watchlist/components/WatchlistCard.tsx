@@ -128,7 +128,7 @@ export const WatchlistCard = React.memo(function WatchlistCard({
         meta={<>
             {availability.mode === 'online-unsubscribed' ? (
               <span
-                className="inline-flex items-center gap-1.5"
+                className="inline-flex items-center gap-2"
                 title={`Watch online · Also on ${availability.fallbackPlatform}`}
               >
                 <PlatformBadge platform="Online" />

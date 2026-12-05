@@ -32,7 +32,7 @@ function ServiceGrid({
       <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
         {title}
       </p>
-      <div className="grid grid-cols-2 gap-1.5">
+      <div className="grid grid-cols-2 gap-2">
         {platforms.map((platform) => {
           const active = subscribed?.has(platform) ?? false;
           return (
@@ -43,7 +43,7 @@ function ServiceGrid({
               aria-label={`${platform}${active ? ', subscribed' : ', not subscribed'}`}
               onClick={() => void onToggle(platform)}
               className={cn(
-                't-press flex min-h-11 items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors',
+                't-press flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
                 active
                   ? 'border-primary/40 bg-primary/10 text-foreground'

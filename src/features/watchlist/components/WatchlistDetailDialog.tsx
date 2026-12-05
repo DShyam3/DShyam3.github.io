@@ -368,11 +368,82 @@ export function WatchlistDetailDialog({
 
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] uppercase tracking-wider text-white/80">
-                  {heroPlatform ? (
-                    <span className="inline-flex items-center drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
-                      <PlatformBadge platform={heroPlatform} size={15} />
-                    </span>
-                  ) : null}
+                  {(() => {
+                    const heroLinkClass =
+                      "relative inline-flex items-center gap-1 rounded drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 [@media(pointer:coarse)]:before:content-[''] [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:-inset-x-2";
+                    if (availability.mode === 'online-unsubscribed') {
+                      const fallbackUrl = providerSearchUrl(availability.fallbackPlatform, item.title);
+                      return (
+                        <span className="inline-flex items-center gap-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                          <PlatformBadge platform="Online" />
+                          {fallbackUrl ? (
+                            <a
+                              href={fallbackUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Watch online · Also on ${availability.fallbackPlatform} (open search)`}
+                              aria-label={`Open on ${availability.fallbackPlatform}`}
+                              className={heroLinkClass}
+                            >
+                              <PlatformLogo platform={availability.fallbackPlatform} size={13} maxWidth={64} muted />
+                              <span aria-hidden="true" className="text-[10px] text-white/60">↗</span>
+                            </a>
+                          ) : (
+                            <PlatformLogo platform={availability.fallbackPlatform} size={13} maxWidth={64} muted />
+                          )}
+                        </span>
+                      );
+                    }
+                    if (availability.mode === 'subscribed' || (availability.mode === 'default' && availability.platform && availability.platform !== 'Online')) {
+                      const primary = availability.mode === 'subscribed' ? availability.platform : availability.platform!;
+                      const primaryUrl = providerSearchUrl(primary, item.title);
+                      const extras = availability.mode === 'subscribed' ? availability.otherSubscribed : [];
+                      return (
+                        <span className="inline-flex items-center gap-2">
+                          {primaryUrl ? (
+                            <a
+                              href={primaryUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={`Open on ${primary}`}
+                              aria-label={`Open on ${primary}`}
+                              className={heroLinkClass}
+                            >
+                              <PlatformBadge platform={primary} size={15} />
+                              <span aria-hidden="true" className="text-[10px] text-white/70">↗</span>
+                            </a>
+                          ) : (
+                            <span className="inline-flex items-center drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                              <PlatformBadge platform={primary} size={15} />
+                            </span>
+                          )}
+                          {extras.map((extra) => {
+                            const extraUrl = providerSearchUrl(extra, item.title);
+                            if (!extraUrl) return null;
+                            return (
+                              <a
+                                key={extra}
+                                href={extraUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={`Open on ${extra}`}
+                                aria-label={`Open on ${extra}`}
+                                className={heroLinkClass}
+                              >
+                                <PlatformLogo platform={extra} size={13} maxWidth={60} />
+                                <span aria-hidden="true" className="text-[10px] text-white/70">↗</span>
+                              </a>
+                            );
+                          })}
+                        </span>
+                      );
+                    }
+                    return heroPlatform ? (
+                      <span className="inline-flex items-center drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                        <PlatformBadge platform={heroPlatform} size={15} />
+                      </span>
+                    ) : null;
+                  })()}
                   {releaseLabel ? <span>{heroPlatform ? '· ' : ''}{releaseLabel}</span> : null}
                   {regularSeasonCount > 0 ? (
                     <span>
@@ -499,79 +570,6 @@ export function WatchlistDetailDialog({
               </div>
             </div>
           </div>
-
-          {/* Where to watch — Universal Link search handoff (opens native app on mobile) */}
-          {(() => {
-            if (availability.mode === 'subscribed' || (availability.mode === 'default' && availability.platform && availability.platform !== 'Online')) {
-              const primary = availability.mode === 'subscribed' ? availability.platform : availability.platform!;
-              const primaryUrl = providerSearchUrl(primary, item.title);
-              const extras = availability.mode === 'subscribed' ? availability.otherSubscribed : [];
-              if (!primaryUrl) return null;
-              return (
-                <div className="flex flex-wrap items-center gap-2">
-                  <a
-                    href={primaryUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="t-press inline-flex min-h-11 items-center gap-2 rounded-lg border border-border/70 bg-secondary/50 px-3 py-2 text-xs font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary"
-                  >
-                    <PlatformLogo platform={primary} size={15} maxWidth={78} />
-                    <span>Open on {primary}</span>
-                    <span aria-hidden="true" className="text-muted-foreground">↗</span>
-                  </a>
-                  {extras.map((extra) => {
-                    const extraUrl = providerSearchUrl(extra, item.title);
-                    if (!extraUrl) return null;
-                    return (
-                      <a
-                        key={extra}
-                        href={extraUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title={`Also on ${extra}`}
-                        aria-label={`Open on ${extra}`}
-                        className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-2 text-xs text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-accent/50"
-                      >
-                        <PlatformLogo platform={extra} size={14} maxWidth={68} />
-                        <span aria-hidden="true">↗</span>
-                      </a>
-                    );
-                  })}
-                </div>
-              );
-            }
-            if (availability.mode === 'online-unsubscribed') {
-              const fallbackUrl = providerSearchUrl(availability.fallbackPlatform, item.title);
-              return (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <PlatformBadge platform="Online" />
-                  {fallbackUrl ? (
-                    <a
-                      href={fallbackUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-accent/50"
-                    >
-                      <span>Also on</span>
-                      <PlatformLogo platform={availability.fallbackPlatform} size={14} maxWidth={70} muted />
-                      <span aria-hidden="true">↗</span>
-                    </a>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5">
-                      <span>Also on</span>
-                      <PlatformLogo platform={availability.fallbackPlatform} size={14} maxWidth={70} muted />
-                    </span>
-                  )}
-                </div>
-              );
-            }
-            return (
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <PlatformBadge platform="Online" />
-                <span>Not on a tracked UK service</span>
-              </div>
-            );
-          })()}
 
           {/* Inline Personal Rating Picker (opens on Rate click or completion prompt) */}
           {showRatingPicker ? (
