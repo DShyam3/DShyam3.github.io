@@ -17,7 +17,7 @@ export interface WatchlistLibrary {
 // Every column except `overview`. Plot summaries are 218 kB of the movies
 // table's 357 kB and are only read by the detail dialog, so they load per
 // item in loadItemDescription instead.
-const MOVIE_COLUMNS = `id, title, platform, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime,
+const MOVIE_COLUMNS = `id, title, platform, platforms, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime,
   watched, watched_at, library_state, collection_id, collection_name, franchise,
   imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id` as const;
 const MOVIE_COLUMNS_WITH_EXTRA = `${MOVIE_COLUMNS}, additional_franchises` as const;
@@ -28,7 +28,7 @@ const MOVIE_COLUMNS_WITH_EXTRA = `${MOVIE_COLUMNS}, additional_franchises` as co
 // watched total, and air dates for scheduling; episode titles load per show
 // when a detail dialog opens. As above: no `overview` (62 kB of tv_shows'
 // 108 kB).
-const SHOW_COLUMNS = `id, title, platform, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state, franchise,
+const SHOW_COLUMNS = `id, title, platform, platforms, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state, franchise,
   imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id,
   tv_show_seasons (
     id, season_number, release_date, watched,
@@ -155,6 +155,7 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
         ? new Date(movie.release_date).toISOString()
         : new Date().toISOString(),
       streaming_platform: movie.platform,
+      streaming_platforms: ('platforms' in movie ? movie.platforms : null) as string[] | null,
       imdb_id: movie.imdb_id ?? undefined,
       imdb_rating: movie.imdb_rating ?? undefined,
       imdb_votes: movie.imdb_votes ?? undefined,
@@ -201,6 +202,7 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
         ? new Date(show.release_date).toISOString()
         : new Date().toISOString(),
       streaming_platform: show.platform,
+      streaming_platforms: ('platforms' in show ? show.platforms : null) as string[] | null,
       series_status: show.status as WatchlistItem['series_status'],
       imdb_id: show.imdb_id ?? undefined,
       imdb_rating: show.imdb_rating ?? undefined,

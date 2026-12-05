@@ -2476,6 +2476,7 @@ export type Database = {
           overview: string | null
           pinned: boolean
           platform: string | null
+          platforms: string[] | null
           poster: string | null
           release_date: string | null
           release_year: number | null
@@ -2515,6 +2516,7 @@ export type Database = {
           overview?: string | null
           pinned?: boolean
           platform?: string | null
+          platforms?: string[] | null
           poster?: string | null
           release_date?: string | null
           release_year?: number | null
@@ -2553,6 +2555,7 @@ export type Database = {
           overview?: string | null
           pinned?: boolean
           platform?: string | null
+          platforms?: string[] | null
           poster?: string | null
           release_date?: string | null
           release_year?: number | null
@@ -3188,6 +3191,7 @@ export type Database = {
           overview: string | null
           pinned: boolean
           platform: string
+          platforms: string[] | null
           poster: string | null
           release_date: string | null
           rt_id: string | null
@@ -3223,6 +3227,7 @@ export type Database = {
           overview?: string | null
           pinned?: boolean
           platform: string
+          platforms?: string[] | null
           poster?: string | null
           release_date?: string | null
           rt_id?: string | null
@@ -3257,6 +3262,7 @@ export type Database = {
           overview?: string | null
           pinned?: boolean
           platform?: string
+          platforms?: string[] | null
           poster?: string | null
           release_date?: string | null
           rt_id?: string | null
@@ -3635,6 +3641,22 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      watchlist_subscriptions: {
+        Row: {
+          created_at: string
+          platform: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          platform: string
+        }
+        Update: {
+          created_at?: string
+          platform?: string
+        }
+        Relationships: []
       }
       watchlist_wikidata_cache: {
         Row: {

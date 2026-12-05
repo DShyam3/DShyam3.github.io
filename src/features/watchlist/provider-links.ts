@@ -17,11 +17,15 @@
 
 const PROVIDER_SEARCH_URLS: Record<string, (encodedTitle: string) => string> = {
   Netflix: (title) => `https://www.netflix.com/search?q=${title}`,
-  'Prime Video': (title) => `https://www.amazon.co.uk/s?k=${title}&i=instant-video`,
+  'Prime Video': (title) => `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${title}`,
   'Disney+': (title) => `https://www.disneyplus.com/search?q=${title}`,
   'Apple TV+': (title) => `https://tv.apple.com/search?term=${title}`,
   'BBC iPlayer': (title) => `https://www.bbc.co.uk/iplayer/search?q=${title}`,
   ITVX: (title) => `https://www.itv.com/search?query=${title}`,
+  NOW: (title) => `https://www.nowtv.com/watch/search?q=${title}`,
+  'Paramount+': (title) => `https://www.paramountplus.com/gb/search/?q=${title}`,
+  'Channel 4': (title) => `https://www.channel4.com/search?q=${title}`,
+  Crunchyroll: (title) => `https://www.crunchyroll.com/search?q=${title}`,
 };
 
 /**

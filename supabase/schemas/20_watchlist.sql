@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS "public"."movies" (
     "id" integer NOT NULL,
     "title" "text" NOT NULL,
     "platform" "text",
+    "platforms" "text"[],
     "genre" "text",
     "release_year" integer,
     "poster" "text",
@@ -93,7 +94,8 @@ CREATE TABLE IF NOT EXISTS "public"."movies" (
     CONSTRAINT "movies_tmdb_rating_check" CHECK ("tmdb_rating" BETWEEN 0 AND 10),
     CONSTRAINT "movies_tmdb_votes_check" CHECK ("tmdb_votes" >= 0),
     CONSTRAINT "movies_rt_id_check" CHECK ("rt_id" ~ '^(m|tv)/[a-z0-9][a-z0-9_-]{0,149}$'),
-    CONSTRAINT "movies_metacritic_id_check" CHECK ("metacritic_id" ~ '^(movie|tv)/[a-z0-9][a-z0-9_+!-]{0,149}$')
+    CONSTRAINT "movies_metacritic_id_check" CHECK ("metacritic_id" ~ '^(movie|tv)/[a-z0-9][a-z0-9_+!-]{0,149}$'),
+    CONSTRAINT "movies_platforms_check" CHECK ("platforms" IS NULL OR (cardinality("platforms") <= 10 AND array_position("platforms", NULL) IS NULL))
 );
 
 ALTER TABLE "public"."movies" OWNER TO "postgres";
@@ -212,6 +214,7 @@ CREATE TABLE IF NOT EXISTS "public"."tv_shows" (
     "id" integer NOT NULL,
     "title" "text" NOT NULL,
     "platform" "text" NOT NULL,
+    "platforms" "text"[],
     "genre" "text",
     "status" "text",
     "tmdb_status" "text",
@@ -251,7 +254,8 @@ CREATE TABLE IF NOT EXISTS "public"."tv_shows" (
     CONSTRAINT "tv_shows_tmdb_rating_check" CHECK ("tmdb_rating" BETWEEN 0 AND 10),
     CONSTRAINT "tv_shows_tmdb_votes_check" CHECK ("tmdb_votes" >= 0),
     CONSTRAINT "tv_shows_rt_id_check" CHECK ("rt_id" ~ '^(m|tv)/[a-z0-9][a-z0-9_-]{0,149}$'),
-    CONSTRAINT "tv_shows_metacritic_id_check" CHECK ("metacritic_id" ~ '^(movie|tv)/[a-z0-9][a-z0-9_+!-]{0,149}$')
+    CONSTRAINT "tv_shows_metacritic_id_check" CHECK ("metacritic_id" ~ '^(movie|tv)/[a-z0-9][a-z0-9_+!-]{0,149}$'),
+    CONSTRAINT "tv_shows_platforms_check" CHECK ("platforms" IS NULL OR (cardinality("platforms") <= 10 AND array_position("platforms", NULL) IS NULL))
 );
 
 ALTER TABLE "public"."tv_shows" OWNER TO "postgres";
@@ -2008,3 +2012,50 @@ ALTER FUNCTION "public"."edit_watchlist_franchise_membership"(text, integer, tex
 REVOKE ALL ON FUNCTION "public"."edit_watchlist_franchise_membership"(text, integer, text, boolean) FROM PUBLIC, "anon";
 
 GRANT EXECUTE ON FUNCTION "public"."edit_watchlist_franchise_membership"(text, integer, text, boolean) TO "authenticated";
+
+CREATE TABLE IF NOT EXISTS "public"."watchlist_subscriptions" (
+    "platform" "text" PRIMARY KEY,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "watchlist_subscriptions_platform_check" CHECK (
+        "platform" = ANY (ARRAY[
+            'Netflix'::"text",
+            'Disney+'::"text",
+            'Prime Video'::"text",
+            'Apple TV+'::"text",
+            'BBC iPlayer'::"text",
+            'ITVX'::"text",
+            'NOW'::"text",
+            'Paramount+'::"text",
+            'Channel 4'::"text",
+            'Crunchyroll'::"text"
+        ])
+    )
+);
+
+ALTER TABLE "public"."watchlist_subscriptions" OWNER TO "postgres";
+
+COMMENT ON TABLE "public"."watchlist_subscriptions" IS
+    'Streaming services the site owner subscribes to (plus optional free UK TV services). Owner-only; visitors see raw platform badges without subscription overrides.';
+
+ALTER TABLE "public"."watchlist_subscriptions" ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Admin read watchlist_subscriptions"
+    ON "public"."watchlist_subscriptions"
+    FOR SELECT
+    TO "authenticated"
+    USING ((SELECT "public"."is_admin"()));
+
+CREATE POLICY "Admin insert watchlist_subscriptions"
+    ON "public"."watchlist_subscriptions"
+    FOR INSERT
+    TO "authenticated"
+    WITH CHECK ((SELECT "public"."is_admin"()));
+
+CREATE POLICY "Admin delete watchlist_subscriptions"
+    ON "public"."watchlist_subscriptions"
+    FOR DELETE
+    TO "authenticated"
+    USING ((SELECT "public"."is_admin"()));
+
+REVOKE ALL ON TABLE "public"."watchlist_subscriptions" FROM PUBLIC, "anon";
+GRANT SELECT, INSERT, DELETE ON TABLE "public"."watchlist_subscriptions" TO "authenticated", "service_role";

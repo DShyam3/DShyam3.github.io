@@ -81,8 +81,8 @@ export function parseShard(body: unknown): { index: number; count: number } | nu
 
 // Mirror of src/features/watchlist/sync-logic.ts. Deno cannot import from
 // src/, so this is a hand-maintained copy -- change both together.
-export function getPlatform(providers: TMDBRegionProviders | undefined): string {
-  if (!providers) return 'Online'
+export function getPlatforms(providers: TMDBRegionProviders | undefined): string[] {
+  if (!providers) return []
   const available = [
     ...(providers.flatrate || []),
     ...(providers.free || []),
@@ -100,12 +100,17 @@ export function getPlatform(providers: TMDBRegionProviders | undefined): string 
     { tmdbNames: ['Channel 4', 'All 4'], displayName: 'Channel 4' },
     { tmdbNames: ['Crunchyroll', 'Crunchyroll Amazon Channel'], displayName: 'Crunchyroll' },
   ]
+  const matched: string[] = []
   for (const a of allowed) {
     if (available.some((p) => a.tmdbNames.some((name) => p.provider_name?.toLowerCase() === name.toLowerCase()))) {
-      return a.displayName
+      matched.push(a.displayName)
     }
   }
-  return 'Online'
+  return matched
+}
+
+export function getPlatform(providers: TMDBRegionProviders | undefined): string {
+  return getPlatforms(providers)[0] ?? 'Online'
 }
 
 // Mirror of src/features/watchlist/trailer.ts. Deno cannot import from src/,

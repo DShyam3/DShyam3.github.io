@@ -1,6 +1,7 @@
 import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
 import {
   getPlatform,
+  getPlatforms,
   hasAirDate,
   isImdbId,
   isMissingRpcError,
@@ -109,6 +110,22 @@ Deno.test('getPlatform resolves priority order, aliases, case-insensitivity, and
       flatrate: [{ provider_name: 'Crunchyroll' }, { provider_name: 'NOW' }],
     }),
     'NOW',
+  )
+})
+
+Deno.test('getPlatforms returns all matched allowlisted platforms in priority order without duplicates', () => {
+  assertJsonEquals(getPlatforms(undefined), [])
+  assertJsonEquals(getPlatforms({ flatrate: [{ provider_name: 'Unknown Streamer' }] }), [])
+  assertJsonEquals(
+    getPlatforms({
+      flatrate: [
+        { provider_name: 'Paramount+ Amazon Channel' },
+        { provider_name: 'Amazon Prime Video' },
+        { provider_name: 'Paramount Plus' },
+      ],
+      free: [{ provider_name: 'All 4' }],
+    }),
+    ['Prime Video', 'Paramount+', 'Channel 4'],
   )
 })
 

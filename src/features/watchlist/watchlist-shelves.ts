@@ -21,6 +21,13 @@ import { formatRuntime } from '@/features/watchlist/watchlist-utils';
 import { titleKey } from '@/features/watchlist/title-ref';
 import type { FavouriteItem, NewFavourite, WatchlistItem } from '@/features/watchlist/useWatchlist';
 import type { DisplaySyncLogEntry } from '@/features/watchlist/sync-logic';
+import {
+  FILTER_MY_SUBSCRIPTIONS,
+  FILTER_WATCH_ONLINE,
+  itemPlatforms,
+  matchesPlatformFilter,
+  resolveWatchAvailability,
+} from '@/features/watchlist/subscriptions';
 
 /**
  * Library sort orders. `finish` ranks by time left to watch: a show's aired,
@@ -120,15 +127,35 @@ export const ALL_GENRES = [
   'Western',
 ];
 
-export function computePlatformCounts(items: WatchlistItem[]): Record<string, number> {
+export function computePlatformCounts(
+  items: WatchlistItem[],
+  subscribedPlatforms?: ReadonlySet<string> | null,
+): Record<string, number> {
   const counts: Record<string, number> = {};
   ALL_PLATFORMS.forEach((p) => (counts[p] = 0));
+  const hasSubscriptions = Boolean(subscribedPlatforms && subscribedPlatforms.size > 0);
+  if (hasSubscriptions) {
+    counts[FILTER_MY_SUBSCRIPTIONS] = 0;
+    counts[FILTER_WATCH_ONLINE] = 0;
+  }
+
   items.forEach((item) => {
-    if (
-      item.streaming_platform &&
-      counts[item.streaming_platform] !== undefined
-    ) {
-      counts[item.streaming_platform]++;
+    const platforms = itemPlatforms(item);
+    if (platforms.length === 0) {
+      if (counts.Online !== undefined) counts.Online++;
+    } else {
+      platforms.forEach((p) => {
+        if (counts[p] !== undefined) counts[p]++;
+      });
+    }
+
+    if (hasSubscriptions) {
+      const availability = resolveWatchAvailability(item, subscribedPlatforms);
+      if (availability.mode === 'subscribed') {
+        counts[FILTER_MY_SUBSCRIPTIONS]++;
+      } else if (availability.mode === 'online-unsubscribed' || availability.mode === 'online-only') {
+        counts[FILTER_WATCH_ONLINE]++;
+      }
     }
   });
   return counts;
@@ -202,6 +229,7 @@ export function computeShelfCounts(
 export interface FilterAndSortOptions {
   items: WatchlistItem[];
   selectedPlatform: string | null;
+  subscribedPlatforms?: ReadonlySet<string> | null;
   selectedGenre: string | null;
   selectedAutoCategory: LibraryCategory | null;
   selectedStatus: string | null;
@@ -218,6 +246,7 @@ export interface FilterAndSortOptions {
 export function filterAndSortWatchlist({
   items,
   selectedPlatform,
+  subscribedPlatforms,
   selectedGenre,
   selectedAutoCategory,
   selectedStatus,
@@ -232,8 +261,8 @@ export function filterAndSortWatchlist({
 }: FilterAndSortOptions): WatchlistItem[] {
   let result = items;
   if (selectedPlatform) {
-    result = result.filter(
-      (item) => item.streaming_platform === selectedPlatform,
+    result = result.filter((item) =>
+      matchesPlatformFilter(item, selectedPlatform, subscribedPlatforms),
     );
   }
   if (selectedGenre) {
