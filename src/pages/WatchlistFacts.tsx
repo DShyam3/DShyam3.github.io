@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   CheckCircle2,
@@ -39,6 +40,13 @@ import { fetchWatchlistCreditsIndex } from '@/features/watchlist/cool-facts-quer
 import { fetchTmdbPersonProfileUrl } from '@/features/watchlist/person-credits-query';
 import { useWatchlist } from '@/features/watchlist/useWatchlist';
 import { cn } from '@/lib/utils';
+
+type DiarySubTab = 'diary' | 'year' | 'stats';
+const DIARY_SUB_TABS: { key: DiarySubTab; label: string }[] = [
+  { key: 'diary', label: 'DIARY' },
+  { key: 'year', label: 'YEAR IN REVIEW' },
+  { key: 'stats', label: 'STATS' },
+];
 
 type PeopleTab = 'all' | 'cast' | 'directors' | 'creators';
 
@@ -525,10 +533,16 @@ export default function WatchlistFacts() {
     [facts.topCreators, normalizedPersonQuery],
   );
 
+  const navigate = useNavigate();
+  const handleDiaryTab = (next: DiarySubTab) => {
+    if (next === 'diary') navigate('/watchlist/diary');
+    else if (next === 'year') navigate('/watchlist/diary?tab=year');
+  };
+
   const toolbar = (
     <div className="watchlist-toolbar space-y-2 py-2">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <WatchlistNav current="facts" />
+        <WatchlistNav current="diary" />
       </div>
     </div>
   );
@@ -536,10 +550,11 @@ export default function WatchlistFacts() {
   return (
     <AppShell
       title="Watchlist"
-      subtitle="Cool facts"
+      subtitle="Stats"
       toolbar={toolbar}
     >
       <div className="space-y-8 pb-8">
+        <SegmentedControl label="Diary view" options={DIARY_SUB_TABS} value="stats" onChange={handleDiaryTab} />
         {creditsQuery.isError ? (
           <SectionFailure>
             Could not load credits index.

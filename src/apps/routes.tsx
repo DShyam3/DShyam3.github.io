@@ -72,8 +72,9 @@ const CORE_ROUTE_BINDINGS: Record<string, AppRouteBinding> = {
   watchlist: {
     id: 'watchlist',
     layout: WatchlistLayout,
-    element: <WatchlistNews />,
+    element: <WatchlistNews panel="today" />,
     subRouteElements: {
+      '/watchlist/discover': <WatchlistNews panel="discover" />,
       '/watchlist/library': <Watchlist />,
       '/watchlist/favourites': <WatchlistFavourites />,
       '/watchlist/finished': <WatchlistFinished />,

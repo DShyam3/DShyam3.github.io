@@ -179,6 +179,11 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     redirects: ['/watchlist/news'],
     subRoutes: [
       {
+        path: '/watchlist/discover',
+        title: 'Discover · Watchlist',
+        description: 'Coming soon, franchise gaps, and personalised film and series recommendations.',
+      },
+      {
         path: '/watchlist/library',
         title: 'Library · Watchlist',
         description: 'Complete library of watched, active, and queued films and TV series.',

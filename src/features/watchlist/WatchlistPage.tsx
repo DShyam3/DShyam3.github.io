@@ -7,7 +7,7 @@ import { useWatchlist, WatchlistItem } from '@/features/watchlist/useWatchlist';
 import { useSchedule } from '@/features/watchlist/useSchedule';
 import { useTMDB, type TMDBResult } from '@/features/watchlist/useTMDB';
 import { newItemFromDetails } from '@/features/watchlist/new-item';
-import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
+import { LibrarySubNav, WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { LibraryFiltersPopover } from '@/features/watchlist/components/LibraryFiltersPopover';
 import { ServicesPopover } from '@/features/watchlist/components/ServicesPopover';
 import type { LibraryCategory } from '@/features/watchlist/library-categories';
@@ -568,6 +568,7 @@ const Watchlist = () => {
           whole page on a phone. ml-auto keeps the actions right if they drop. */}
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <WatchlistNav current="library" />
+        <LibrarySubNav current="active" />
         <div className="ml-auto flex items-center gap-1">
         {isAdmin && (
           <TmdbSearchDialog

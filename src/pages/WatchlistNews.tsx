@@ -57,6 +57,7 @@ import { DISCOVER_SECTION_OPTIONS, DiscoverySection, type DiscoverSection } from
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { LIBRARY_TYPE_OPTIONS, type LibraryType, isFollowedState } from '@/features/watchlist/library-state';
 import { readDeclinedReleases, YourWeek } from '@/features/watchlist/components/YourWeek';
+import { TonightSection } from '@/features/watchlist/components/TonightSection';
 
 /** Which entity a click on a card or row resolves to -- looked up in
  *  `useWatchlist()`'s list by both fields, since a TV show and a movie id
@@ -207,11 +208,7 @@ const NEWS_WINDOW_OPTIONS: { key: UpdatesWindow; label: string }[] = [
   { key: 'month', label: 'This month' },
 ];
 
-type NewsPanel = 'following' | 'discover';
-const NEWS_PANEL_OPTIONS: { key: NewsPanel; label: string }[] = [
-  { key: 'following', label: 'Following' },
-  { key: 'discover', label: 'Discover' },
-];
+type WatchlistPanel = 'today' | 'discover';
 
 /** Remembered choices; unavailable storage falls back to the default. */
 function readStored<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
@@ -457,7 +454,7 @@ function UpcomingGrid({
  * Updates row, priority Watch Next > Out Now > Updates -- built from the
  * actual rendered Watch Next and Out Now rows below, not re-derived.
  */
-const WatchlistNews = () => {
+const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
   const today = new Date();
   const { watchlist, loading: watchlistLoading, getAutoStatus, isEpisodeWatched, isSeasonWatched, toggleEpisodeWatched } = useWatchlist();
   const { isAdmin } = useAuth();
@@ -468,12 +465,10 @@ const WatchlistNews = () => {
   // Page level (REHAUL_PLAN.md 8.C-bis): drives both Upcoming (forward) and
   // Updates (backward), and Out Now (backward) too.
   const [newsWindow, setNewsWindow] = useState<UpdatesWindow>(readStoredNewsWindow);
-  const [newsPanel, setNewsPanel] = useState<NewsPanel>(() => readStored('watchlist-news-panel', ['following', 'discover'], 'following'));
   const [newsType, setNewsType] = useState<LibraryType>(() => readStored('watchlist-news-type', ['all', 'movie', 'tv'], 'all'));
   const [discoverSection, setDiscoverSection] = useState<DiscoverSection>(() =>
     readStored('watchlist-discover-section', ['all', 'coming_soon', 'already_watched', 'might_like'], 'all'),
   );
-  useEffect(() => writeStored('watchlist-news-panel', newsPanel), [newsPanel]);
   useEffect(() => writeStored('watchlist-news-type', newsType), [newsType]);
   useEffect(() => writeStored('watchlist-discover-section', discoverSection), [discoverSection]);
   const typeMatches = (entityType: EntityRef['entityType']) =>
@@ -724,18 +719,17 @@ const WatchlistNews = () => {
 
   const toolbar = (
     <div className="ultrawide-toolbar flex flex-wrap items-center justify-between gap-3">
-      <WatchlistNav current="news" />
-      <SegmentedControl label="News view" options={NEWS_PANEL_OPTIONS} value={newsPanel} onChange={setNewsPanel} />
+      <WatchlistNav current={panel} />
     </div>
   );
 
   return (
     <AppShell
       title="Watchlist"
-      subtitle="A little inspiration for your next watch"
+      subtitle={panel === 'discover' ? 'Discover' : 'Today'}
       toolbar={toolbar}
     >
-      <div className={cn('curated-news py-2', newsPanel === 'following' ? 'curated-news-following flex flex-col gap-4' : 'space-y-8 py-4')}>
+      <div className={cn('curated-news py-2', panel === 'today' ? 'curated-news-following flex flex-col gap-4' : 'space-y-8 py-4')}>
         <div className="shrink-0">
           <div className="grid grid-cols-2 gap-2 sm:hidden">
             <Select value={newsType} onValueChange={(value) => setNewsType(value as LibraryType)}>
@@ -748,9 +742,9 @@ const WatchlistNews = () => {
                 ))}
               </SelectContent>
             </Select>
-            {newsPanel === 'following' ? (
+            {panel === 'today' ? (
               <Select value={newsWindow} onValueChange={(value) => setNewsWindow(value as UpdatesWindow)}>
-                <SelectTrigger aria-label="News time range" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
+                <SelectTrigger aria-label="Today time range" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -774,8 +768,8 @@ const WatchlistNews = () => {
           </div>
           <div className="ultrawide-toolbar hidden flex-wrap items-center justify-between gap-3 sm:flex">
             <SegmentedControl label="Show films, series or both" options={LIBRARY_TYPE_OPTIONS} value={newsType} onChange={setNewsType} />
-            {newsPanel === 'following' ? (
-              <SegmentedControl label="News time range" options={NEWS_WINDOW_OPTIONS} value={newsWindow} onChange={setNewsWindow} />
+            {panel === 'today' ? (
+              <SegmentedControl label="Today time range" options={NEWS_WINDOW_OPTIONS} value={newsWindow} onChange={setNewsWindow} />
             ) : (
               <Select value={discoverSection} onValueChange={(value) => setDiscoverSection(value as DiscoverSection)}>
                 <SelectTrigger aria-label="Discover section" className="h-11 w-[235px] shrink-0 text-sm">
@@ -790,8 +784,10 @@ const WatchlistNews = () => {
             )}
           </div>
         </div>
-        {newsPanel === 'following' ? (
-          <div className="ultrawide-news-grid">
+        {panel === 'today' ? (
+          <div className="space-y-4">
+            <TonightSection type={newsType} onSelect={openDetail} />
+            <div className="ultrawide-news-grid">
             <div className="news-left-col flex flex-col gap-5 min-w-0">
               {featured && <div className="shrink-0"><FeaturedCard key={`${featured.entityType}:${featured.entityId}`} featured={featured} run={featuredRun} onOpen={() => openDetail(featured)} /></div>}
               {!pinnedLoading && pinnedFailed && <SectionFailure>Could not load the countdown.</SectionFailure>}
@@ -840,6 +836,7 @@ const WatchlistNews = () => {
               </section>
               {updatesLoading ? <p role="status" className="text-sm text-muted-foreground">Loading updates…</p> : <UpdatesList rows={visibleUpdates} activeWindow={newsWindow} today={today} onSelect={openDetail} failed={updatesFailed} />}
             </div>
+          </div>
           </div>
         ) : <DiscoverySection type={newsType} section={discoverSection} />}
       </div>

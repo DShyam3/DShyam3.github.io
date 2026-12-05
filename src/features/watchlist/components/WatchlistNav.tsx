@@ -9,32 +9,43 @@ import {
   SFHeart,
   SFHeartFill,
   SFListNumber,
-  SFNewspaperFill,
   SFSparkles,
+  SFSunMaxFill,
   type SFSymbolComponent,
 } from '@/components/ui/sf-symbols';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
 
-export type WatchlistView = 'news' | 'library' | 'favourites' | 'finished' | 'diary' | 'franchises' | 'facts';
+export type WatchlistView = 'today' | 'library' | 'discover' | 'diary';
+export type LibrarySubView = 'active' | 'finished' | 'favourites' | 'franchises';
 
 const RUBBER_DOCK_LEAD = [640, 38] as const;
 const RUBBER_DOCK_TRAIL = [150, 16] as const;
 
 const VIEWS: { view: WatchlistView; to: string; label: string; Icon: SFSymbolComponent }[] = [
-  { view: 'news', to: '/watchlist', label: 'News', Icon: SFNewspaperFill },
+  { view: 'today', to: '/watchlist', label: 'Today', Icon: SFSunMaxFill },
   { view: 'library', to: '/watchlist/library', label: 'Library', Icon: SFBooksVerticalFill },
-  { view: 'favourites', to: '/watchlist/favourites', label: 'Favourites', Icon: SFHeartFill },
-  { view: 'finished', to: '/watchlist/finished', label: 'Finished', Icon: SFCheckmarkCircleFill },
+  { view: 'discover', to: '/watchlist/discover', label: 'Discover', Icon: SFSparkles },
   { view: 'diary', to: '/watchlist/diary', label: 'Diary', Icon: SFBookClosedFill },
+];
+
+const LIBRARY_SUB_VIEWS: {
+  view: LibrarySubView;
+  to: string;
+  label: string;
+  Icon: SFSymbolComponent;
+}[] = [
+  { view: 'active', to: '/watchlist/library', label: 'Active', Icon: SFBooksVerticalFill },
+  { view: 'finished', to: '/watchlist/finished', label: 'Finished', Icon: SFCheckmarkCircleFill },
+  { view: 'favourites', to: '/watchlist/favourites', label: 'Favourites', Icon: SFHeartFill },
   { view: 'franchises', to: '/watchlist/franchises', label: 'Franchises', Icon: SFListNumber },
-  { view: 'facts', to: '/watchlist/facts', label: 'Cool facts', Icon: SFSparkles },
 ];
 
 /**
- * The Watchlist's sub-nav dock. Uses the shared Rubber Dock stretchy springs
- * (`lead: 640/38`, `trail: 150/16`) plus tactile icon pop on the active tab.
+ * The Watchlist's 4-destination sub-nav dock (`Today · Library · Discover · Diary`).
+ * Uses the shared Rubber Dock stretchy springs (`lead: 640/38`, `trail: 150/16`)
+ * plus tactile icon pop on the active tab.
  */
 export function WatchlistNav({ current, className }: { current: WatchlistView; className?: string }) {
   const navRef = useRef<HTMLElement>(null);
@@ -61,7 +72,6 @@ export function WatchlistNav({ current, className }: { current: WatchlistView; c
       />
       {VIEWS.map(({ view, to, label, Icon }) => {
         const active = view === current;
-        const ResolvedIcon = view === 'favourites' && !active ? SFHeart : Icon;
         return (
           <Button
             key={view}
@@ -74,11 +84,49 @@ export function WatchlistNav({ current, className }: { current: WatchlistView; c
           >
             <Link to={to} aria-current={active ? 'page' : undefined}>
               <span data-active={active ? 'true' : 'false'} className="t-pop-on-active inline-flex">
-                <AppIcon icon={ResolvedIcon} active={active} className="h-4 w-4" />
+                <AppIcon icon={Icon} active={active} className="h-4 w-4" />
               </span>
               <DotMatrixText text={label} size="ui" wrap={false} />
             </Link>
           </Button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/**
+ * 1-click view switcher inside Library (`Active · Finished · Favourites · Franchises`).
+ * Keeps each view's dedicated URL working while keeping the top nav to four hubs.
+ */
+export function LibrarySubNav({ current, className }: { current: LibrarySubView; className?: string }) {
+  return (
+    <nav
+      aria-label="Library views"
+      className={cn(
+        'inline-flex flex-wrap items-center gap-1 rounded-full border border-border/60 bg-muted/40 p-1',
+        className,
+      )}
+    >
+      {LIBRARY_SUB_VIEWS.map(({ view, to, label, Icon }) => {
+        const active = view === current;
+        const ResolvedIcon = view === 'favourites' && !active ? SFHeart : Icon;
+        return (
+          <Link
+            key={view}
+            to={to}
+            aria-current={active ? 'page' : undefined}
+            className={cn(
+              't-press inline-flex min-h-9 items-center gap-2 rounded-full px-3 text-xs font-medium transition-colors',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
+              active
+                ? 'bg-background text-foreground shadow-sm border border-border/60'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            <AppIcon icon={ResolvedIcon} active={active} className="h-3.5 w-3.5" />
+            <span>{label}</span>
+          </Link>
         );
       })}
     </nav>

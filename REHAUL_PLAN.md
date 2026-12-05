@@ -341,17 +341,12 @@ browser-first and quick. Its first step, steady detail views, working offline,
 and addresses for titles and shelves, is in REHAUL_HISTORY.md. Scores only: no
 user or critic review text, by the owner's choice.
 
-1. **Seven tabs become four: Today · Library · Discover · Diary.** News is
-   renamed Today. Favourites, Finished, Franchises and Cool facts fold into
-   the others; the tabs read as separate apps today.
-2. **Title details, filled in.** Fill the gaps against Letterboxd, IMDb and
+1. **Title details, filled in.** Fill the gaps against Letterboxd, IMDb and
    streaming apps from data already held or cheaply read: where to watch,
    runtimes, collections, people.
-3. **Tonight.** A few picks from the backlog, ranked by rules over the owner's
-   ratings, genres and time available, never by a model (Part 1).
-4. **Announced, not dated.** New films and series from people and franchises
+2. **Announced, not dated.** New films and series from people and franchises
    the owner rates highly, shown before a release date exists.
-5. **Diary heatmap and a spoiler guard.** A year-at-a-glance grid of watches,
+3. **Diary heatmap and a spoiler guard.** A year-at-a-glance grid of watches,
    and episode titles and stills hidden past the next unwatched episode.
 
 Left from step 1's review, small, before item 1 if a session has room:

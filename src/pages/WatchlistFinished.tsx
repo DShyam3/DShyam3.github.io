@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils';
 import { useWatchlist, type WatchlistItem } from '@/features/watchlist/useWatchlist';
 import { useSchedule } from '@/features/watchlist/useSchedule';
 import { titleKey, type TitleRef } from '@/features/watchlist/title-ref';
-import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
+import { LibrarySubNav, WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { WatchlistCard } from '@/features/watchlist/components/WatchlistCard';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { LanguageGroupedSections } from '@/features/watchlist/components/LanguageGroupedSections';
@@ -239,7 +239,8 @@ export default function WatchlistFinished() {
   const toolbar = (
     <div className="watchlist-toolbar watchlist-library-toolbar space-y-2 py-2">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <WatchlistNav current="finished" />
+        <WatchlistNav current="library" />
+        <LibrarySubNav current="finished" />
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <SegmentedControl
