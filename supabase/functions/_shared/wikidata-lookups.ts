@@ -870,7 +870,7 @@ export function watchLinkFromUrl(raw: string | null | undefined): [string, strin
         return null
     }
     if (host === 'crunchyroll.com') {
-        if (/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:series|watch)\/[A-Za-z0-9/_-]{4,120}$/i.test(path)) {
+        if (/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:series|watch)\/G[A-Z0-9]{8,12}(?:\/[A-Za-z0-9_-]+)?$/i.test(path)) {
             return ['Crunchyroll', `https://www.crunchyroll.com${path}`]
         }
         return null
@@ -901,7 +901,9 @@ const DISNEY_ID = /^[A-Za-z0-9_-]{4,40}$/
 const PRIME_ID = /^[A-Za-z0-9]{6,40}$/
 const APPLE_ID = /^umc\.cmc\.[a-z0-9]{6,40}$/i
 const BBC_ID = /^[a-z0-9]{6,16}$/i
-const CRUNCHY_ID = /^[A-Za-z0-9_-]{4,60}$/
+// Only modern Crunchyroll alphanumeric series IDs (e.g. GY3VKX1MR); legacy
+// slug-only P4110 values (e.g. hunter-x-hunter) return 404 on /series/<slug>.
+const CRUNCHY_ID = /^G[A-Z0-9]{8,12}$/
 
 /** Fold Wikidata streaming ID bindings into one `{ imdb_id, watch_links }` row per title. */
 export function watchLinksFromBindings(
@@ -942,7 +944,8 @@ export function watchLinksFromBindings(
         }
         const bbc = row.bbc?.value.trim()
         if (bbc && BBC_ID.test(bbc)) {
-            put(links, 'BBC iPlayer', `https://www.bbc.co.uk/programmes/${bbc}`)
+            const bbcKind = media === 'movie' ? 'episode' : 'episodes'
+            put(links, 'BBC iPlayer', `https://www.bbc.co.uk/iplayer/${bbcKind}/${bbc}`)
         }
         const crunchy = row.crunchy?.value.trim()
         if (crunchy && CRUNCHY_ID.test(crunchy)) {
