@@ -48,7 +48,7 @@ export const SHELF_SORTS: Record<Shelf, LibrarySort[]> = {
   'To watch': ['alphabetical', 'recent', 'finish'],
   Upcoming: [],
   'Up to date': ['alphabetical', 'recent'],
-  Finished: ['watched', 'rating', 'alphabetical'],
+  Finished: ['alphabetical', 'recent', 'rating', 'watched'],
   'Stopped watching': ['alphabetical', 'rating'],
   Hidden: ['alphabetical'],
 };
