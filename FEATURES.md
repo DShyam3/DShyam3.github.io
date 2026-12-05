@@ -369,8 +369,9 @@ episodes, and the panel scrolls as one. It opens on the first regular season not
 
 **Both views:**
 
-- Provider search links (via platform) — a search URL, not a deep link
-- Streaming platform recognition with logos (including `NOW`, `Paramount+`, `Channel 4`, and `Crunchyroll`)
+- Direct provider watch links across all ten tracked UK platforms (`Netflix`, `Prime Video`, `Disney+`, `Apple TV+`, `BBC iPlayer`, `ITVX`, `NOW`, `Paramount+`, `Channel 4`, and `Crunchyroll`): prefers verified per-title deep links stored in `watch_links` (sourced from TMDB `homepage` and Wikidata streaming identifiers in the nightly sync) and falls back to provider search URLs (or service home for Disney+/Channel 4), shown on cards and directly on the clickable platform logo in the title inspector hero
+- Owner-only streaming subscriptions (`Services` popover in the Library toolbar): toggling your active subscriptions and free UK TV services promotes subscribed platforms on multi-platform titles, displays titles only on unsubscribed services as `Watch online` paired with a muted provider logo, and unlocks `My subscriptions` and `Watch online (incl. unsubscribed)` platform filters in Library and Finished. Signed-out visitors see raw platform badges only
+- Streaming platform recognition with logos (including `NOW`, `Paramount+`, `Channel 4`, and `Crunchyroll`), storing all matched UK platforms per title on add and nightly sync
 - Status, episode, season and platform refreshed from TMDB on a daily
   server-side schedule, so the data is current whether or not anyone has the
   page open — and on demand from the page itself

@@ -103,6 +103,7 @@ export interface TMDBDetails {
   title?: string;
   name?: string;
   overview?: string;
+  homepage?: string | null;
   original_language?: string;
   // ISO 3166-1 alpha-2 on TV. Films use production_countries instead.
   origin_country?: string[];

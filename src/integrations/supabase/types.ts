@@ -61,6 +61,95 @@ export type Database = {
         }
         Relationships: []
       }
+      ai_arena_scores: {
+        Row: {
+          arena: string
+          license: string | null
+          model_name: string
+          organization: string | null
+          published_on: string | null
+          rank: number | null
+          rating: number
+          rating_lower: number | null
+          rating_upper: number | null
+          updated_at: string
+          votes: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          arena: string
+          license?: string | null
+          model_name: string
+          organization?: string | null
+          published_on?: string | null
+          rank?: number | null
+          rating: number
+          rating_lower?: number | null
+          rating_upper?: number | null
+          updated_at?: string
+          votes?: number | null
+        }
+        Update: {
+          arena?: string
+          license?: string | null
+          model_name?: string
+          organization?: string | null
+          published_on?: string | null
+          rank?: number | null
+          rating?: number
+          rating_lower?: number | null
+          rating_upper?: number | null
+          updated_at?: string
+          votes?: number | null
+        }
+        Relationships: []
+      }
+      ai_models: {
+        Row: {
+          author: string
+          context_length: number | null
+          hugging_face_id: string | null
+          id: string
+          input_usd_per_mtok: number | null
+          is_open_weight: boolean
+          license: string | null
+          listed_at: string | null
+          name: string
+          output_usd_per_mtok: number | null
+          parameters_b: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author: string
+          context_length?: number | null
+          hugging_face_id?: string | null
+          id: string
+          input_usd_per_mtok?: number | null
+          is_open_weight?: boolean
+          license?: string | null
+          listed_at?: string | null
+          name: string
+          output_usd_per_mtok?: number | null
+          parameters_b?: number | null
+          updated_at?: string
+        }
+        Update: {
+          author?: string
+          context_length?: number | null
+          hugging_face_id?: string | null
+          id?: string
+          input_usd_per_mtok?: number | null
+          is_open_weight?: boolean
+          license?: string | null
+          listed_at?: string | null
+          name?: string
+          output_usd_per_mtok?: number | null
+          parameters_b?: number | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       api_usage_events: {
         Row: {
           duration_ms: number | null
@@ -2490,6 +2579,7 @@ export type Database = {
           tmdb_votes: number | null
           top_cast: string[] | null
           trailer_key: string | null
+          watch_links: NonNullable<Json>
           watched: boolean
           watched_at: string | null
         }
@@ -2530,6 +2620,7 @@ export type Database = {
           tmdb_votes?: number | null
           top_cast?: string[] | null
           trailer_key?: string | null
+          watch_links?: NonNullable<Json>
           watched?: boolean
           watched_at?: string | null
         }
@@ -2569,8 +2660,79 @@ export type Database = {
           tmdb_votes?: number | null
           top_cast?: string[] | null
           trailer_key?: string | null
+          watch_links?: NonNullable<Json>
           watched?: boolean
           watched_at?: string | null
+        }
+        Relationships: []
+      }
+      news_items: {
+        Row: {
+          first_seen_at: string
+          id: string
+          published_at: string | null
+          source_id: string
+          summary: string | null
+          title: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          first_seen_at?: string
+          id?: string
+          published_at?: string | null
+          source_id: string
+          summary?: string | null
+          title: string
+          url: string
+        }
+        Update: {
+          first_seen_at?: string
+          id?: string
+          published_at?: string | null
+          source_id?: string
+          summary?: string | null
+          title?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "news_items_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "news_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      news_sources: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          feed_url: string
+          id: string
+          name: string
+          site_url: string | null
+          topic: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          feed_url: string
+          id: string
+          name: string
+          site_url?: string | null
+          topic?: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          feed_url?: string
+          id?: string
+          name?: string
+          site_url?: string | null
+          topic?: string
         }
         Relationships: []
       }
@@ -3205,6 +3367,7 @@ export type Database = {
           tmdb_votes: number | null
           top_cast: string[] | null
           trailer_key: string | null
+          watch_links: NonNullable<Json>
         }
         ComputedFields: never
         Insert: {
@@ -3241,6 +3404,7 @@ export type Database = {
           tmdb_votes?: number | null
           top_cast?: string[] | null
           trailer_key?: string | null
+          watch_links?: NonNullable<Json>
         }
         Update: {
           additional_franchises?: string[]
@@ -3276,6 +3440,7 @@ export type Database = {
           tmdb_votes?: number | null
           top_cast?: string[] | null
           trailer_key?: string | null
+          watch_links?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -3820,6 +3985,10 @@ export type Database = {
       set_season_omdb_scores: {
         Args: { p_checked_at: string; p_episodes: Json; p_season_id: number }
         Returns: undefined
+      }
+      set_watch_links: {
+        Args: { p_movies: Json; p_shows: Json }
+        Returns: number
       }
       set_watched: {
         Args: {

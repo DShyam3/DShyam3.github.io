@@ -793,3 +793,207 @@ export async function fetchCriticLinks(
     }
     return { links, failedBatches }
 }
+
+// --- Direct streaming deep links -----------------------------------------
+
+/**
+ * Recognise a verified streaming-service deep link from a TMDB `homepage` or
+ * Wikidata `P856` official website URL. Returns `[platform, normalisedUrl]` or
+ * `null` for non-streaming sites, bare home pages, or malformed URLs.
+ *
+ * Mirror of `watchLinkFromUrl` in `src/features/watchlist/provider-links.ts`.
+ */
+export function watchLinkFromUrl(raw: string | null | undefined): [string, string] | null {
+    if (!raw || typeof raw !== 'string') return null
+    let url: URL
+    try {
+        url = new URL(raw.trim())
+    } catch {
+        return null
+    }
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+    const host = url.hostname.toLowerCase().replace(/^www\./, '')
+    const path = url.pathname.replace(/\/+$/, '')
+    if (!path || path === '/home' || path === '/en-gb' || path === '/gb') return null
+
+    if (host === 'netflix.com') {
+        const m = /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?title\/(\d{1,12})$/i.exec(path)
+        return m ? ['Netflix', `https://www.netflix.com/title/${m[1]}`] : null
+    }
+    if (host === 'disneyplus.com') {
+        if (/^\/(?:[a-z]{2}-[a-z]{2}\/)?(?:series|movies|browse|video)\/[A-Za-z0-9/_-]+$/i.test(path)) {
+            return ['Disney+', `https://www.disneyplus.com${path}`]
+        }
+        return null
+    }
+    if (host === 'primevideo.com' || host === 'app.primevideo.com') {
+        const m = /^\/(?:region\/[a-z]+\/)?detail\/([A-Za-z0-9]{6,40})/i.exec(path)
+        return m ? ['Prime Video', `https://www.primevideo.com/detail/${m[1]}`] : null
+    }
+    if (host === 'amazon.co.uk' || host === 'amazon.com') {
+        const m = /^\/(?:gp\/video\/detail|dp)\/([A-Za-z0-9]{6,40})/i.exec(path)
+        return m ? ['Prime Video', `https://www.primevideo.com/detail/${m[1]}`] : null
+    }
+    if (host === 'tv.apple.com') {
+        const m = /^\/(?:[a-z]{2}\/)?(show|movie)\/(?:[^/]+\/)?(umc\.cmc\.[a-z0-9]{6,40})$/i.exec(path)
+        if (m) return ['Apple TV+', `https://tv.apple.com/gb/${m[1].toLowerCase()}/${m[2]}`]
+        return null
+    }
+    if (host === 'bbc.co.uk') {
+        if (/^\/(?:programmes|iplayer\/episodes|iplayer\/episode)\/[a-z0-9]{6,16}$/i.test(path)) {
+            return ['BBC iPlayer', `https://www.bbc.co.uk${path}`]
+        }
+        return null
+    }
+    if (host === 'itv.com') {
+        if (/^\/watch\/[a-z0-9/-]{3,120}$/i.test(path)) {
+            return ['ITVX', `https://www.itv.com${path}`]
+        }
+        return null
+    }
+    if (host === 'nowtv.com') {
+        if (/^\/watch\/[a-z0-9/-]{3,120}$/i.test(path)) {
+            return ['NOW', `https://www.nowtv.com${path}`]
+        }
+        return null
+    }
+    if (host === 'paramountplus.com') {
+        if (/^\/(?:[a-z]{2}\/)?(?:shows|movies)\/[a-z0-9/_-]{2,120}$/i.test(path)) {
+            return ['Paramount+', `https://www.paramountplus.com${path}`]
+        }
+        return null
+    }
+    if (host === 'channel4.com') {
+        if (/^\/programmes\/[a-z0-9-]{2,120}$/i.test(path)) {
+            return ['Channel 4', `https://www.channel4.com${path}`]
+        }
+        return null
+    }
+    if (host === 'crunchyroll.com') {
+        if (/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:series|watch)\/[A-Za-z0-9/_-]{4,120}$/i.test(path)) {
+            return ['Crunchyroll', `https://www.crunchyroll.com${path}`]
+        }
+        return null
+    }
+    return null
+}
+
+export interface WatchLinkRow {
+    imdb_id: string
+    watch_links: Record<string, string>
+}
+
+export interface WatchLinkBinding {
+    imdb?: { value: string }
+    netflix?: { value: string }
+    disneyM?: { value: string }
+    disneyS?: { value: string }
+    prime?: { value: string }
+    appleM?: { value: string }
+    appleS?: { value: string }
+    bbc?: { value: string }
+    crunchy?: { value: string }
+    official?: { value: string }
+}
+
+const NETFLIX_ID = /^\d{1,12}$/
+const DISNEY_ID = /^[A-Za-z0-9_-]{4,40}$/
+const PRIME_ID = /^[A-Za-z0-9]{6,40}$/
+const APPLE_ID = /^umc\.cmc\.[a-z0-9]{6,40}$/i
+const BBC_ID = /^[a-z0-9]{6,16}$/i
+const CRUNCHY_ID = /^[A-Za-z0-9_-]{4,60}$/
+
+/** Fold Wikidata streaming ID bindings into one `{ imdb_id, watch_links }` row per title. */
+export function watchLinksFromBindings(
+    bindings: WatchLinkBinding[],
+    titles: CriticTitle[],
+): WatchLinkRow[] {
+    const entries = new Map(titles.map((title) => [title.imdbId, {
+        media: title.media,
+        links: {} as Record<string, string>,
+    }]))
+
+    const put = (links: Record<string, string>, platform: string, url: string) => {
+        if (!links[platform] || url < links[platform]) links[platform] = url
+    }
+
+    for (const row of bindings) {
+        const entry = entries.get(row.imdb?.value ?? '')
+        if (!entry) continue
+        const { links, media } = entry
+
+        const netflix = row.netflix?.value.trim()
+        if (netflix && NETFLIX_ID.test(netflix)) {
+            put(links, 'Netflix', `https://www.netflix.com/title/${netflix}`)
+        }
+        const disney = (media === 'movie' ? row.disneyM?.value : row.disneyS?.value)?.trim()
+        if (disney && DISNEY_ID.test(disney)) {
+            const kind = media === 'movie' ? 'movies' : 'series'
+            put(links, 'Disney+', `https://www.disneyplus.com/${kind}/_/${disney}`)
+        }
+        const prime = row.prime?.value.trim()
+        if (prime && PRIME_ID.test(prime)) {
+            put(links, 'Prime Video', `https://www.primevideo.com/detail/${prime}`)
+        }
+        const apple = (media === 'movie' ? row.appleM?.value : row.appleS?.value)?.trim()
+        if (apple && APPLE_ID.test(apple)) {
+            const kind = media === 'movie' ? 'movie' : 'show'
+            put(links, 'Apple TV+', `https://tv.apple.com/gb/${kind}/${apple}`)
+        }
+        const bbc = row.bbc?.value.trim()
+        if (bbc && BBC_ID.test(bbc)) {
+            put(links, 'BBC iPlayer', `https://www.bbc.co.uk/programmes/${bbc}`)
+        }
+        const crunchy = row.crunchy?.value.trim()
+        if (crunchy && CRUNCHY_ID.test(crunchy)) {
+            put(links, 'Crunchyroll', `https://www.crunchyroll.com/series/${crunchy}`)
+        }
+        const official = watchLinkFromUrl(row.official?.value)
+        if (official && !links[official[0]]) {
+            links[official[0]] = official[1]
+        }
+    }
+
+    return [...entries.entries()]
+        .filter(([, entry]) => Object.keys(entry.links).length > 0)
+        .map(([imdb_id, entry]) => ({ imdb_id, watch_links: entry.links }))
+}
+
+/**
+ * Fetch per-platform streaming deep links from Wikidata by IMDb id (`P345`).
+ * Runs in 250-id batches alongside `fetchCriticLinks` in the nightly sync.
+ */
+export async function fetchWatchLinks(
+    titles: CriticTitle[],
+    signal?: AbortSignal,
+): Promise<{ rows: WatchLinkRow[]; failedBatches: number }> {
+    const valid = titles.filter((title) => /^tt[0-9]{7,10}$/.test(title.imdbId))
+    const rows: WatchLinkRow[] = []
+    let failedBatches = 0
+    for (let start = 0; start < valid.length; start += CRITIC_LINK_BATCH) {
+        if (signal?.aborted) {
+            failedBatches += Math.ceil((valid.length - start) / CRITIC_LINK_BATCH)
+            break
+        }
+        const batch = valid.slice(start, start + CRITIC_LINK_BATCH)
+        const query = `SELECT ?imdb ?netflix ?disneyM ?disneyS ?prime ?appleM ?appleS ?bbc ?crunchy ?official WHERE {
+  VALUES ?imdb { ${batch.map((title) => `"${title.imdbId}"`).join(' ')} }
+  ?item wdt:P345 ?imdb .
+  OPTIONAL { ?item wdt:P1874 ?netflix }
+  OPTIONAL { ?item wdt:P7595 ?disneyM }
+  OPTIONAL { ?item wdt:P7596 ?disneyS }
+  OPTIONAL { ?item wdt:P8055 ?prime }
+  OPTIONAL { ?item wdt:P9586 ?appleM }
+  OPTIONAL { ?item wdt:P9751 ?appleS }
+  OPTIONAL { ?item wdt:P827 ?bbc }
+  OPTIONAL { ?item wdt:P4110 ?crunchy }
+  OPTIONAL { ?item wdt:P856 ?official }
+}`
+        try {
+            rows.push(...watchLinksFromBindings(await askWikidata<WatchLinkBinding>(query, signal), batch))
+        } catch {
+            failedBatches++
+        }
+    }
+    return { rows, failedBatches }
+}

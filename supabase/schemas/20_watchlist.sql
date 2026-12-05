@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS "public"."movies" (
     "title" "text" NOT NULL,
     "platform" "text",
     "platforms" "text"[],
+    "watch_links" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
     "genre" "text",
     "release_year" integer,
     "poster" "text",
@@ -95,7 +96,8 @@ CREATE TABLE IF NOT EXISTS "public"."movies" (
     CONSTRAINT "movies_tmdb_votes_check" CHECK ("tmdb_votes" >= 0),
     CONSTRAINT "movies_rt_id_check" CHECK ("rt_id" ~ '^(m|tv)/[a-z0-9][a-z0-9_-]{0,149}$'),
     CONSTRAINT "movies_metacritic_id_check" CHECK ("metacritic_id" ~ '^(movie|tv)/[a-z0-9][a-z0-9_+!-]{0,149}$'),
-    CONSTRAINT "movies_platforms_check" CHECK ("platforms" IS NULL OR (cardinality("platforms") <= 10 AND array_position("platforms", NULL) IS NULL))
+    CONSTRAINT "movies_platforms_check" CHECK ("platforms" IS NULL OR (cardinality("platforms") <= 10 AND array_position("platforms", NULL) IS NULL)),
+    CONSTRAINT "movies_watch_links_check" CHECK (jsonb_typeof("watch_links") = 'object')
 );
 
 ALTER TABLE "public"."movies" OWNER TO "postgres";
@@ -215,6 +217,7 @@ CREATE TABLE IF NOT EXISTS "public"."tv_shows" (
     "title" "text" NOT NULL,
     "platform" "text" NOT NULL,
     "platforms" "text"[],
+    "watch_links" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
     "genre" "text",
     "status" "text",
     "tmdb_status" "text",
@@ -255,7 +258,8 @@ CREATE TABLE IF NOT EXISTS "public"."tv_shows" (
     CONSTRAINT "tv_shows_tmdb_votes_check" CHECK ("tmdb_votes" >= 0),
     CONSTRAINT "tv_shows_rt_id_check" CHECK ("rt_id" ~ '^(m|tv)/[a-z0-9][a-z0-9_-]{0,149}$'),
     CONSTRAINT "tv_shows_metacritic_id_check" CHECK ("metacritic_id" ~ '^(movie|tv)/[a-z0-9][a-z0-9_+!-]{0,149}$'),
-    CONSTRAINT "tv_shows_platforms_check" CHECK ("platforms" IS NULL OR (cardinality("platforms") <= 10 AND array_position("platforms", NULL) IS NULL))
+    CONSTRAINT "tv_shows_platforms_check" CHECK ("platforms" IS NULL OR (cardinality("platforms") <= 10 AND array_position("platforms", NULL) IS NULL)),
+    CONSTRAINT "tv_shows_watch_links_check" CHECK (jsonb_typeof("watch_links") = 'object')
 );
 
 ALTER TABLE "public"."tv_shows" OWNER TO "postgres";
@@ -2059,3 +2063,55 @@ CREATE POLICY "Admin delete watchlist_subscriptions"
 
 REVOKE ALL ON TABLE "public"."watchlist_subscriptions" FROM PUBLIC, "anon";
 GRANT SELECT, INSERT, DELETE ON TABLE "public"."watchlist_subscriptions" TO "authenticated", "service_role";
+
+CREATE OR REPLACE FUNCTION "public"."set_watch_links"(
+    p_movies jsonb,
+    p_shows jsonb
+)
+    RETURNS integer
+    LANGUAGE plpgsql SECURITY INVOKER
+    SET search_path = ''
+    AS $$
+DECLARE
+  v_total integer := 0;
+  v_rows integer;
+BEGIN
+  IF jsonb_typeof(p_movies) = 'array' AND jsonb_array_length(p_movies) > 0 THEN
+    UPDATE public.movies m
+    SET watch_links = m.watch_links || x.watch_links
+    FROM jsonb_to_recordset(p_movies) AS x(
+      imdb_id text,
+      watch_links jsonb
+    )
+    WHERE m.imdb_id = x.imdb_id
+      AND jsonb_typeof(x.watch_links) = 'object'
+      AND x.watch_links <> '{}'::jsonb
+      AND m.watch_links IS DISTINCT FROM (m.watch_links || x.watch_links);
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    v_total := v_total + v_rows;
+  END IF;
+
+  IF jsonb_typeof(p_shows) = 'array' AND jsonb_array_length(p_shows) > 0 THEN
+    UPDATE public.tv_shows t
+    SET watch_links = t.watch_links || x.watch_links
+    FROM jsonb_to_recordset(p_shows) AS x(
+      imdb_id text,
+      watch_links jsonb
+    )
+    WHERE t.imdb_id = x.imdb_id
+      AND jsonb_typeof(x.watch_links) = 'object'
+      AND x.watch_links <> '{}'::jsonb
+      AND t.watch_links IS DISTINCT FROM (t.watch_links || x.watch_links);
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    v_total := v_total + v_rows;
+  END IF;
+
+  RETURN v_total;
+END;
+$$;
+
+ALTER FUNCTION "public"."set_watch_links"(jsonb, jsonb) OWNER TO "postgres";
+
+REVOKE ALL ON FUNCTION "public"."set_watch_links"(jsonb, jsonb) FROM PUBLIC, "anon", "authenticated";
+
+GRANT EXECUTE ON FUNCTION "public"."set_watch_links"(jsonb, jsonb) TO "service_role";

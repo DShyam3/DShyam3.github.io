@@ -11,6 +11,7 @@ import type {
     WikidataTvSpinoffLink,
 } from './tmdb-types';
 import { getPlatform, getPlatforms } from './sync-logic';
+import { watchLinkFromUrl } from './provider-links';
 import { pickTrailerKey, TRAILER_VIDEO_PARAMS } from './trailer';
 import { CREDITS_APPEND, pickCreators, pickDirectors, pickTopCast } from './credits';
 import { pickCollection } from './tmdb-score';
@@ -108,6 +109,8 @@ export function useTMDB() {
                     // the same item refreshed by the nightly sync agree.
                     const platforms = getPlatforms(data['watch/providers']?.results?.GB);
                     const platform = platforms[0] ?? getPlatform(data['watch/providers']?.results?.GB);
+                    const homepageLink = watchLinkFromUrl(data.homepage);
+                    const watchLinks = homepageLink ? { [homepageLink[0]]: homepageLink[1] } : {};
                     // Missing only if TMDB left the block out; null then, so the
                     // sync's backfill asks again. An empty cast is [], as the sync
                     // stores it.
@@ -133,6 +136,7 @@ export function useTMDB() {
                         tmdb_id: data.id,
                         platform: platform,
                         platforms: platforms,
+                        watch_links: watchLinks,
                         // Same pick as the sync, so the title has its trailer from
                         // the moment it is added rather than from the next sync.
                         trailer_key: pickTrailerKey(data.videos?.results),

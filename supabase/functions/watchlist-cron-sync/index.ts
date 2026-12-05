@@ -11,6 +11,8 @@ import { syncedSeriesStatus } from '../_shared/series-status.ts'
 import { collectionPartRows, type CollectionPartRow } from '../_shared/collection-parts.ts'
 import {
   fetchCriticLinks,
+  fetchWatchLinks,
+  watchLinkFromUrl,
   fetchFilmUniverses,
   fetchTvSpinoffs,
   filmUniverseCacheRow,
@@ -191,6 +193,7 @@ interface MovieRow {
   release_date: string | null
   platform: string | null
   platforms?: string[] | null
+  watch_links?: Record<string, string> | null
   trailer_key: string | null
   runtime: number | null
   collection_id: number | null
@@ -240,6 +243,7 @@ interface ShowRow {
   release_date: string | null
   platform: string | null
   platforms?: string[] | null
+  watch_links?: Record<string, string> | null
   trailer_key: string | null
   library_state: string | null
   top_cast: string[] | null
@@ -294,6 +298,7 @@ interface SyncItem {
   release_date?: string | null
   platform?: string | null
   platforms?: string[] | null
+  watch_links?: Record<string, string> | null
   trailer_key?: string | null
   runtime?: number | null
   collection_id?: number | null
@@ -475,8 +480,8 @@ serve(async (req) => {
     // library would go unsynced under a green log row. Paging is on the
     // top-level rows; seasons and episodes stay embedded. A single-title
     // resync reads only that title's row and skips the other table outright.
-    const MOVIE_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, release_year, release_date, platform, platforms, trailer_key, runtime, collection_id, collection_name, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at'
-    const SHOW_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tv_show_seasons (id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes))'
+    const MOVIE_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, release_year, release_date, platform, platforms, watch_links, trailer_key, runtime, collection_id, collection_name, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at'
+    const SHOW_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, watch_links, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tv_show_seasons (id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes))'
     const none = { data: [], error: null }
     const [moviesResult, showsResult] = await Promise.all([
       !target
@@ -517,6 +522,7 @@ serve(async (req) => {
       release_date: m.release_date ?? null,
       platform: m.platform ?? null,
       platforms: m.platforms ?? null,
+      watch_links: m.watch_links ?? {},
       trailer_key: m.trailer_key ?? null,
       runtime: m.runtime ?? null,
       collection_id: m.collection_id ?? null,
@@ -544,6 +550,7 @@ serve(async (req) => {
       release_date: s.release_date ?? null,
       platform: s.platform ?? null,
       platforms: s.platforms ?? null,
+      watch_links: s.watch_links ?? {},
       trailer_key: s.trailer_key ?? null,
       series_status: s.status,
       tmdb_status: s.tmdb_status,
@@ -671,6 +678,13 @@ serve(async (req) => {
             const matchedPlatforms = getPlatforms(data['watch/providers']?.results?.GB)
             commonUpdates.platform = matchedPlatforms[0] ?? getPlatform(data['watch/providers']?.results?.GB)
             commonUpdates.platforms = matchedPlatforms
+            const homepageLink = watchLinkFromUrl((data as { homepage?: string | null }).homepage)
+            if (homepageLink) {
+              const existingLinks = item.watch_links ?? {}
+              if (existingLinks[homepageLink[0]] !== homepageLink[1]) {
+                commonUpdates.watch_links = { ...existingLinks, [homepageLink[0]]: homepageLink[1] }
+              }
+            }
             // Rewritten every run, like platform: the append costs no extra
             // call, and a trailer TMDB has since removed should go too.
             commonUpdates.trailer_key = pickTrailerKey(data.videos?.results)
@@ -1181,7 +1195,7 @@ serve(async (req) => {
         ...[...movieImdbIds].map((imdbId) => ({ imdbId, media: 'movie' as const })),
         ...shows.flatMap((show) => show.imdb_id ? [{ imdbId: show.imdb_id, media: 'tv' as const }] : []),
       ]
-      const [spinoffs, universes, critics] = await Promise.all([
+      const [spinoffs, universes, critics, watchLinks] = await Promise.all([
         seeds.length === 0
           ? Promise.resolve(null)
           : timed('tv-spinoffs', () => fetchTvSpinoffs(spinoffSeedIds(seeds), { tmdbApiKey: TMDB_API_KEY, signal, usage })),
@@ -1189,7 +1203,21 @@ serve(async (req) => {
           ? timed('film-universes', () => fetchFilmUniverses(usage, { tmdbApiKey: TMDB_API_KEY, signal }))
           : Promise.resolve(null),
         timed('critic-links', () => fetchCriticLinks(criticTitles, signal)),
+        timed('watch-links', () => fetchWatchLinks(criticTitles, signal)),
       ])
+      let watchLinkOutcome = 'failed'
+      if (watchLinks && watchLinks.rows.length > 0) {
+        const { data: watchRows, error: watchError } = await supabaseAdmin.rpc('set_watch_links', {
+          p_movies: watchLinks.rows.filter((row) => movieImdbIds.has(row.imdb_id)),
+          p_shows: watchLinks.rows.filter((row) => !movieImdbIds.has(row.imdb_id)),
+        })
+        watchLinkOutcome = watchError
+          ? `write failed (${watchError.message})`
+          : `${watchLinks.rows.length} read, ${watchRows ?? 0} changed`
+      } else if (watchLinks) {
+        watchLinkOutcome = 'none read'
+      }
+      if (watchLinks?.failedBatches) watchLinkOutcome += `, ${watchLinks.failedBatches} batches failed`
       let criticOutcome = 'failed'
       if (critics && critics.links.length > 0) {
         const { data: criticRows, error: criticError } = await supabaseAdmin.rpc('set_critic_links', {
@@ -1214,7 +1242,7 @@ serve(async (req) => {
       const universeOutcome = !TMDB_API_KEY
         ? 'no TMDB key'
         : !universes ? 'failed' : `${universes.length} films, ${universesStored ? 'stored' : 'not stored'}`
-      console.log(`[Sync ${runLabel}] Wikidata cache: tv-spinoffs (${seeds.length} seeds) ${spinoffOutcome}; film-universes ${universeOutcome}; critic links (${criticTitles.length} titles) ${criticOutcome}.`)
+      console.log(`[Sync ${runLabel}] Wikidata cache: tv-spinoffs (${seeds.length} seeds) ${spinoffOutcome}; film-universes ${universeOutcome}; critic links (${criticTitles.length} titles) ${criticOutcome}; watch links ${watchLinkOutcome}.`)
     }
     const wikidataPass = shard && shard.index === shard.count - 1
       ? runWikidataPass().catch((error) => console.warn(`[Sync ${runLabel}] Wikidata pass failed:`, error))
