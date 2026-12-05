@@ -343,8 +343,6 @@ user or critic review text, by the owner's choice.
 
 1. **Announced, not dated.** New films and series from people and franchises
    the owner rates highly, shown before a release date exists.
-2. **Diary heatmap and a spoiler guard.** A year-at-a-glance grid of watches,
-   and episode titles and stills hidden past the next unwatched episode.
 
 Left from step 1's review, small, before item 1 if a session has room:
 - The offline edit queue (`offline-edits.ts`) is not bound to a user and has

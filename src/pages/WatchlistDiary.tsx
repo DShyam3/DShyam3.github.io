@@ -5,6 +5,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
+import { DiaryHeatmap } from '@/features/watchlist/components/diary/DiaryHeatmap';
 import { DiaryList } from '@/features/watchlist/components/diary/DiaryList';
 import { WatchHistoryImport } from '@/features/watchlist/components/import/WatchHistoryImport';
 import { YearReviewView } from '@/features/watchlist/components/diary/YearReviewView';
@@ -36,6 +37,7 @@ export default function WatchlistDiary() {
     setSearchParams(next === 'year' ? { tab: 'year' } : {}, { replace: true });
   };
   const [pickedYear, setPickedYear] = useState<number | null>(null);
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const { isAdmin } = useAuth();
   const { watchlist, setWatchedDates } = useWatchlist();
   const queryClient = useQueryClient();
@@ -49,6 +51,10 @@ export default function WatchlistDiary() {
 
   const undated = data?.undated ?? 0;
   const diary = useMemo(() => ({ ...buildDiary(records), undated }), [records, undated]);
+  const filteredDiary = useMemo(
+    () => (selectedDay ? { ...diary, days: diary.days.filter((entry) => entry.day === selectedDay) } : diary),
+    [diary, selectedDay],
+  );
   const years = useMemo(() => yearsWithData(records), [records]);
   const year = pickedYear !== null && years.includes(pickedYear) ? pickedYear : years[0];
 
@@ -106,7 +112,24 @@ export default function WatchlistDiary() {
       )}
       {isError && <SectionFailure>Could not load the diary</SectionFailure>}
 
-      {data && tab === 'diary' && <DiaryList diary={diary} onSetDate={isAdmin ? setDate : undefined} />}
+      {data && tab === 'diary' && (
+        <div className="space-y-4">
+          {year !== undefined && (
+            <DiaryHeatmap
+              days={diary.days}
+              years={years}
+              year={year}
+              onYearChange={(nextYear) => {
+                setPickedYear(nextYear);
+                setSelectedDay(null);
+              }}
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
+            />
+          )}
+          <DiaryList diary={filteredDiary} onSetDate={isAdmin ? setDate : undefined} />
+        </div>
+      )}
 
       {data && tab === 'year' && (
         review && year !== undefined ? (

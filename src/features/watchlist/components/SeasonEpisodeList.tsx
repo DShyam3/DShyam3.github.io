@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { PersonalRating } from './PersonalRating';
 import { Button } from '@/components/ui/button';
-import { CheckCircle2, Circle, Star } from 'lucide-react';
+import { CheckCircle2, Circle, Eye, EyeOff, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Season } from '@/features/watchlist/useWatchlist';
 import { currentSeasonNumber, daysUntil } from '@/features/watchlist/watchlist-utils';
@@ -35,6 +35,16 @@ interface SeasonEpisodeListProps {
   onSelectSeason: (seasonNumber: number) => void;
 }
 
+const SPOILER_GUARD_KEY = 'watchlist-spoiler-guard-v1';
+
+function readSpoilerGuard(): boolean {
+  try {
+    return localStorage.getItem(SPOILER_GUARD_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function SeasonEpisodeList({
   seasons,
   onRate,
@@ -50,6 +60,19 @@ export function SeasonEpisodeList({
   const [pickedSource, setPickedSource] = useState<RatingSource | null>(null);
   const [focusedEp, setFocusedEp] = useState<{ seasonNumber: number; episodeNumber: number } | null>(null);
   const [ratingEpKey, setRatingEpKey] = useState<string | null>(null);
+  const [spoilerGuard, setSpoilerGuard] = useState<boolean>(readSpoilerGuard);
+
+  const toggleSpoilerGuard = () => {
+    setSpoilerGuard((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SPOILER_GUARD_KEY, next ? '1' : '0');
+      } catch {
+        // Ignore storage errors.
+      }
+      return next;
+    });
+  };
 
   const currentSeason = seasons.find((s) => s.season_number === selectedSeason);
   const hasPlottableSeasons = useMemo(
@@ -143,14 +166,37 @@ export function SeasonEpisodeList({
 
   const activeSeasonPanel = currentSeason ? (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-        <span className="font-mono text-xs font-semibold text-foreground">
-          {currentSeason.season_number === 0 ? 'Specials' : `Season ${currentSeason.season_number}`}
-        </span>
-        <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-          {formatSeasonDate(currentSeason.release_date)}
-          {seasonRuntimeMinutes > 0 ? ` · ${formatRuntime(seasonRuntimeMinutes)}` : ''}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <span className="font-mono text-xs font-semibold text-foreground">
+            {currentSeason.season_number === 0 ? 'Specials' : `Season ${currentSeason.season_number}`}
+          </span>
+          <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+            {formatSeasonDate(currentSeason.release_date)}
+            {seasonRuntimeMinutes > 0 ? ` · ${formatRuntime(seasonRuntimeMinutes)}` : ''}
+          </span>
+        </div>
+        {!seasonFullyWatched && currentSeason.episodes.length > 0 ? (
+          <button
+            type="button"
+            aria-pressed={spoilerGuard}
+            onClick={toggleSpoilerGuard}
+            className={cn(
+              'inline-flex min-h-8 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              spoilerGuard
+                ? 'border-primary/60 bg-primary/10 text-foreground'
+                : 'border-border/60 text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {spoilerGuard ? (
+              <EyeOff className="h-3 w-3 shrink-0" aria-hidden="true" />
+            ) : (
+              <Eye className="h-3 w-3 shrink-0" aria-hidden="true" />
+            )}
+            <span>{spoilerGuard ? 'Spoilers hidden' : 'Hide spoilers'}</span>
+          </button>
+        ) : null}
       </div>
 
       {currentSeason.episodes.length === 0 ? (
@@ -210,9 +256,12 @@ export function SeasonEpisodeList({
                       className={cn(
                         'min-w-0 break-words font-medium leading-snug',
                         watched && 'line-through text-muted-foreground',
+                        spoilerGuard && !watched && !nextUp && 'italic text-muted-foreground',
                       )}
                     >
-                      {episode.title || 'Title unavailable'}
+                      {spoilerGuard && !watched && !nextUp
+                        ? `Episode ${episode.episode_number}`
+                        : episode.title || 'Title unavailable'}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 font-mono text-[10px] tabular-nums text-muted-foreground">
                       <span>{formatEpisodeDate(episode.release_date)}</span>
@@ -378,6 +427,7 @@ export function SeasonEpisodeList({
           onSourceChange={setPickedSource}
           selectedSeason={selectedSeason}
           selectedEpisode={focusedEp}
+          spoilerGuard={spoilerGuard}
           isEpisodeWatched={(sNum, eNum) => isEpisodeWatched(showId, sNum, eNum)}
           onOpenSeason={(seasonNumber) => {
             setFocusedEp(null);
