@@ -23,6 +23,8 @@ import {
   likelySeenPoolSources,
   likelySeenStillPaging,
   takeTurns,
+  upcomingGenreParams,
+  upcomingRelevanceScore,
   weekIndex,
   type DiscoveryItem,
   type DiscoveryMedia,
@@ -241,11 +243,16 @@ const AUTO_LIKELY_SEEN_PAGES = 5;
  * curate down to nothing, so one page per click often showed none.
  */
 const LIKELY_SEEN_PAGES_PER_ANSWER = 3;
-/** How well an upcoming title fits a taste profile: genres and language (all upcoming titles share the same future decade). */
-const fitUpcomingFor = (profiles: { movie: TasteProfile; tv: TasteProfile }) => (item: DiscoveryItem) => tasteScore(profiles[item.media], {
-  genre_ids: item.genre_ids,
-  original_language: item.original_language,
-});
+/** How well an upcoming title fits a taste profile, with a gentle soonness boost so closer releases rise first among equally relevant titles. */
+const fitUpcomingFor = (profiles: { movie: TasteProfile; tv: TasteProfile }, todayIso: string) => (item: DiscoveryItem) =>
+  upcomingRelevanceScore(
+    tasteScore(profiles[item.media], {
+      genre_ids: item.genre_ids,
+      original_language: item.original_language,
+    }),
+    discoveryDate(item),
+    todayIso,
+  );
 
 export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; recommendations: boolean; upcoming: boolean }) {
   const { watchlist, favourites, loading, ratingsStatus } = useWatchlist();
@@ -306,17 +313,43 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
   const tvRecommendations = useDiscoveryPages(recommendationFeed('tv', tvSeeds));
 
   const start = today.toLocaleDateString('en-CA');
-  const endDate = new Date(today); endDate.setDate(endDate.getDate() + 180);
-  const end = endDate.toLocaleDateString('en-CA');
+  const movieUpcomingGenres = useMemo(() => upcomingGenreParams(liveTaste.movie), [liveTaste.movie]);
+  const tvUpcomingGenres = useMemo(() => upcomingGenreParams(liveTaste.tv), [liveTaste.tv]);
+  const upcomingGenreKey = `${movieUpcomingGenres.with_genres ?? ''}/${movieUpcomingGenres.without_genres ?? ''}|${tvUpcomingGenres.with_genres ?? ''}/${tvUpcomingGenres.without_genres ?? ''}`;
   const upcoming = useInfiniteQuery({
-    queryKey: ['watchlist', 'discovery', 'upcoming', start],
-    enabled: !loading && visible.upcoming,
+    queryKey: ['watchlist', 'discovery', 'upcoming', start, upcomingGenreKey],
+    enabled: feedsReady && visible.upcoming,
     staleTime: 60 * 60 * 1000,
     retry: false,
     initialPageParam: 1,
     queryFn: ({ pageParam }) => loadSources([
-      { endpoint: 'discover/movie', params: { region: 'GB', 'release_date.gte': start, 'release_date.lte': end, with_release_type: '3', sort_by: 'popularity.desc', include_adult: 'false', page: String(pageParam) }, media: 'movie' as const, reason: 'In UK cinemas soon', kind: 'upcoming' as const },
-      { endpoint: 'discover/tv', params: { 'first_air_date.gte': start, 'first_air_date.lte': end, sort_by: 'popularity.desc', include_adult: 'false', page: String(pageParam) }, media: 'tv' as const, reason: 'New series', kind: 'upcoming' as const },
+      {
+        endpoint: 'discover/movie',
+        params: {
+          region: 'GB',
+          'release_date.gte': start,
+          sort_by: 'popularity.desc',
+          include_adult: 'false',
+          page: String(pageParam),
+          ...movieUpcomingGenres,
+        },
+        media: 'movie' as const,
+        reason: 'Upcoming film',
+        kind: 'upcoming' as const,
+      },
+      {
+        endpoint: 'discover/tv',
+        params: {
+          'first_air_date.gte': start,
+          sort_by: 'popularity.desc',
+          include_adult: 'false',
+          page: String(pageParam),
+          ...tvUpcomingGenres,
+        },
+        media: 'tv' as const,
+        reason: 'Upcoming series',
+        kind: 'upcoming' as const,
+      },
     ], request),
     getNextPageParam: (_lastPage, _pages, lastParam) => (
       lastParam < MAX_UPCOMING_PAGES ? lastParam + 1 : undefined
@@ -349,12 +382,12 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
 
   const upcomingItems = useMemo(() => {
     const pages = upcoming.data?.pages ?? [];
-    const score = fitUpcomingFor(liveTaste);
+    const score = fitUpcomingFor(liveTaste, start);
     return pages.flatMap((page) => interleaveUpcoming(
       page.items.filter((item) => type === 'all' || item.media === type),
       score,
     ));
-  }, [upcoming.data?.pages, type, liveTaste]);
+  }, [upcoming.data?.pages, type, liveTaste, start]);
 
   // Rotating pool of widely-watched released titles so "Have you already
   // watched?" always has familiar films and series to log or dismiss.
