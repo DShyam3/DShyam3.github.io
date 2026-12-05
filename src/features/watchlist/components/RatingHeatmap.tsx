@@ -232,6 +232,7 @@ export function EpisodeRatingHeatmap({
   onSourceChange,
   selectedSeason,
   selectedEpisode,
+  spoilerGuard = false,
   isEpisodeWatched,
   onOpenSeason,
   onSelectEpisode,
@@ -242,6 +243,7 @@ export function EpisodeRatingHeatmap({
   onSourceChange?: (next: RatingSource) => void;
   selectedSeason?: number;
   selectedEpisode?: { seasonNumber: number; episodeNumber: number } | null;
+  spoilerGuard?: boolean;
   isEpisodeWatched?: (seasonNumber: number, episodeNumber: number) => boolean;
   onOpenSeason: (seasonNumber: number) => void;
   onSelectEpisode?: (seasonNumber: number, episodeNumber: number) => void;
@@ -389,6 +391,7 @@ export function EpisodeRatingHeatmap({
                 }
                 const band = ratingBand(cell.score);
                 const watched = isEpisodeWatched ? isEpisodeWatched(seasonNumber, episodeNumber) : cell.watched;
+                const masked = spoilerGuard && !watched;
                 const inActiveSeason = selectedSeason === seasonNumber;
                 const isFocused =
                   selectedEpisode?.seasonNumber === seasonNumber &&
@@ -401,17 +404,25 @@ export function EpisodeRatingHeatmap({
                       if (onSelectEpisode) onSelectEpisode(seasonNumber, episodeNumber);
                       else onOpenSeason(seasonNumber);
                     }}
-                    title={`S${seasonNumber}E${episodeNumber}: ${cell.title}${cell.score != null ? ` — ${cell.score.toFixed(1)}` : ' — Unrated'}${watched ? ' (watched)' : ''}`}
-                    aria-label={`Season ${seasonNumber} Episode ${episodeNumber}, ${cell.title}, ${cell.score != null ? `${cell.score.toFixed(1)} out of 10` : 'unrated'}${watched ? ', watched' : ''}`}
+                    title={
+                      masked
+                        ? `S${seasonNumber}E${episodeNumber} (spoiler hidden)`
+                        : `S${seasonNumber}E${episodeNumber}: ${cell.title}${cell.score != null ? ` — ${cell.score.toFixed(1)}` : ' — Unrated'}${watched ? ' (watched)' : ''}`
+                    }
+                    aria-label={
+                      masked
+                        ? `Season ${seasonNumber} Episode ${episodeNumber}, spoiler hidden`
+                        : `Season ${seasonNumber} Episode ${episodeNumber}, ${cell.title}, ${cell.score != null ? `${cell.score.toFixed(1)} out of 10` : 'unrated'}${watched ? ', watched' : ''}`
+                    }
                     className={cn(
                       'relative flex h-full w-full min-w-0 cursor-pointer items-center justify-center rounded-sm font-semibold transition-[transform,box-shadow,filter,opacity] duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.06] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-110 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       matrix.seasons.length > 8 ? 'text-[10px]' : 'text-xs',
-                      band.cellClass,
+                      masked ? 'bg-muted/60 text-muted-foreground' : band.cellClass,
                       selectedSeason != null && !inActiveSeason && 'opacity-75',
                       isFocused && 'ring-2 ring-foreground ring-offset-1 ring-offset-background',
                     )}
                   >
-                    <span>{cell.score != null ? cell.score.toFixed(1) : '—'}</span>
+                    <span>{masked ? '•' : cell.score != null ? cell.score.toFixed(1) : '—'}</span>
                     {watched && (
                       <span
                         aria-hidden="true"
