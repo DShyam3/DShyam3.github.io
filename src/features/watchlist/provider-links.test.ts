@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { providerSearchUrl } from './provider-links';
+import { providerSearchUrl, providerWatchUrl, watchLinkFromUrl } from './provider-links';
 import { TRACKED_PLATFORMS } from './subscriptions';
 
 describe('providerSearchUrl', () => {
@@ -37,5 +37,64 @@ describe('providerSearchUrl', () => {
     expect(providerSearchUrl('Online', 'Tulsa King')).toBeNull();
     expect(providerSearchUrl(null, 'Tulsa King')).toBeNull();
     expect(providerSearchUrl('UnknownService', 'Tulsa King')).toBeNull();
+  });
+});
+
+describe('watchLinkFromUrl', () => {
+  it('recognises and normalises streaming deep links across providers', () => {
+    expect(watchLinkFromUrl('https://tv.apple.com/us/show/the-morning-show/umc.cmc.25tn3v8ku4b39tr6ccgb8nl6m')).toEqual([
+      'Apple TV+',
+      'https://tv.apple.com/gb/show/umc.cmc.25tn3v8ku4b39tr6ccgb8nl6m',
+    ]);
+    expect(watchLinkFromUrl('https://www.amazon.com/gp/video/detail/B08WJN83XZ/')).toEqual([
+      'Prime Video',
+      'https://www.primevideo.com/detail/B08WJN83XZ',
+    ]);
+    expect(watchLinkFromUrl('https://www.disneyplus.com/series/percy-jackson/ql33aq42HBdr')).toEqual([
+      'Disney+',
+      'https://www.disneyplus.com/series/percy-jackson/ql33aq42HBdr',
+    ]);
+    expect(watchLinkFromUrl('https://www.netflix.com/gb/title/80057281')).toEqual([
+      'Netflix',
+      'https://www.netflix.com/title/80057281',
+    ]);
+    expect(watchLinkFromUrl('https://www.channel4.com/programmes/taskmaster')).toEqual([
+      'Channel 4',
+      'https://www.channel4.com/programmes/taskmaster',
+    ]);
+    expect(watchLinkFromUrl('https://www.crunchyroll.com/series/GY9PJ5KWR/naruto')).toEqual([
+      'Crunchyroll',
+      'https://www.crunchyroll.com/series/GY9PJ5KWR/naruto',
+    ]);
+  });
+
+  it('rejects bare home pages, non-streaming domains, and non-http protocols', () => {
+    expect(watchLinkFromUrl('https://www.disneyplus.com/home')).toBeNull();
+    expect(watchLinkFromUrl('https://www.example.com/movie/123')).toBeNull();
+    expect(watchLinkFromUrl('javascript:alert(1)')).toBeNull();
+  });
+});
+
+describe('providerWatchUrl', () => {
+  it('prefers verified direct watch_links over fallback search URLs', () => {
+    const links = {
+      'Apple TV+': 'https://tv.apple.com/gb/show/umc.cmc.25tn3v8ku4b39tr6ccgb8nl6m',
+      'Prime Video': 'https://www.primevideo.com/detail/0K677J96WQ96K6UY6BL15O70CO',
+    };
+    expect(providerWatchUrl('Apple TV+', 'The Morning Show', links)).toBe(
+      'https://tv.apple.com/gb/show/umc.cmc.25tn3v8ku4b39tr6ccgb8nl6m',
+    );
+    expect(providerWatchUrl('Prime Video', 'Invincible', links)).toBe(
+      'https://www.primevideo.com/detail/0K677J96WQ96K6UY6BL15O70CO',
+    );
+    expect(providerWatchUrl('Netflix', 'Stranger Things', links)).toBe(
+      'https://www.netflix.com/search?q=Stranger%20Things',
+    );
+  });
+
+  it('ignores non-https watch_links entries and falls back safely', () => {
+    expect(providerWatchUrl('Netflix', 'Dark', { Netflix: 'javascript:alert(1)' })).toBe(
+      'https://www.netflix.com/search?q=Dark',
+    );
   });
 });

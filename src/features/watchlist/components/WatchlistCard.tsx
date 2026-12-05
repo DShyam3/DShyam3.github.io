@@ -21,7 +21,7 @@ import {
 } from '@/features/watchlist/watchlist-utils';
 import { PlatformBadge, PlatformLogo } from './PlatformLogo';
 import { countdownRelease, releaseDay } from '@/features/watchlist/library-state';
-import { providerSearchUrl } from '@/features/watchlist/provider-links';
+import { providerWatchUrl } from '@/features/watchlist/provider-links';
 import { resolveWatchAvailability } from '@/features/watchlist/subscriptions';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import type { ScheduleItem as ScheduleEntry } from '@/features/watchlist/useSchedule';
@@ -107,9 +107,9 @@ export const WatchlistCard = React.memo(function WatchlistCard({
       : availability.mode === 'online-unsubscribed'
         ? availability.fallbackPlatform
         : undefined;
-  // A search page on the provider's own site, not a deep link -- see
-  // provider-links.ts.
-  const watchUrl = providerSearchUrl(primaryPlatform, item.title);
+  // Prefers a verified direct title deep link (TMDB homepage / Wikidata ID),
+  // falling back to the provider search URL.
+  const watchUrl = providerWatchUrl(primaryPlatform, item.title, item.watch_links);
 
   // The date the status pill counts down to, from the same pure source.
   const upcomingReleaseDate = React.useMemo(() => {

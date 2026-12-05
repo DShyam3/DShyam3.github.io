@@ -30,6 +30,7 @@ export function newItemFromDetails(
     release_date: details.release_date ?? undefined,
     streaming_platform: details.platform,
     streaming_platforms: details.platforms,
+    watch_links: details.watch_links,
     trailer_key: details.trailer_key ?? undefined,
     imdb_id: details.imdb_id ?? undefined,
     tmdb_rating: details.tmdb_rating ?? undefined,

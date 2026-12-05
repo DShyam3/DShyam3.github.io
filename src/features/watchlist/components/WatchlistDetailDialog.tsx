@@ -21,7 +21,7 @@ import { detailTrailer } from '@/features/watchlist/trailer';
 import { ratingLinks } from '@/features/watchlist/rating-links';
 import { countdownRelease, libraryStatus, nextSeasonToWatch, releaseDay } from '@/features/watchlist/library-state';
 import { PlatformBadge, PlatformLogo } from './PlatformLogo';
-import { providerSearchUrl } from '@/features/watchlist/provider-links';
+import { providerWatchUrl } from '@/features/watchlist/provider-links';
 import { resolveWatchAvailability } from '@/features/watchlist/subscriptions';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
@@ -372,7 +372,7 @@ export function WatchlistDetailDialog({
                     const heroLinkClass =
                       "relative inline-flex items-center gap-1 rounded drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 [@media(pointer:coarse)]:before:content-[''] [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:-inset-x-2";
                     if (availability.mode === 'online-unsubscribed') {
-                      const fallbackUrl = providerSearchUrl(availability.fallbackPlatform, item.title);
+                      const fallbackUrl = providerWatchUrl(availability.fallbackPlatform, item.title, item.watch_links);
                       return (
                         <span className="inline-flex items-center gap-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                           <PlatformBadge platform="Online" />
@@ -396,7 +396,7 @@ export function WatchlistDetailDialog({
                     }
                     if (availability.mode === 'subscribed' || (availability.mode === 'default' && availability.platform && availability.platform !== 'Online')) {
                       const primary = availability.mode === 'subscribed' ? availability.platform : availability.platform!;
-                      const primaryUrl = providerSearchUrl(primary, item.title);
+                      const primaryUrl = providerWatchUrl(primary, item.title, item.watch_links);
                       const extras = availability.mode === 'subscribed' ? availability.otherSubscribed : [];
                       return (
                         <span className="inline-flex items-center gap-2">
@@ -418,7 +418,7 @@ export function WatchlistDetailDialog({
                             </span>
                           )}
                           {extras.map((extra) => {
-                            const extraUrl = providerSearchUrl(extra, item.title);
+                            const extraUrl = providerWatchUrl(extra, item.title, item.watch_links);
                             if (!extraUrl) return null;
                             return (
                               <a

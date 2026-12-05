@@ -112,6 +112,7 @@ export interface WatchlistItem {
   created_at: string;
   streaming_platform?: string;
   streaming_platforms?: string[] | null;
+  watch_links?: Record<string, string> | null;
   tmdb_id?: number;
   release_date?: string;
   seasons?: Season[];
@@ -681,6 +682,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
             title: item.title,
             platform: item.streaming_platform || 'Online',
             platforms: item.streaming_platforms ?? null,
+            watch_links: item.watch_links ?? {},
             genre: item.genres?.join(', ') || null,
             poster: item.image_url || null,
             backdrop: item.backdrop_url || null,
@@ -753,6 +755,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
               created_at: item.release_date ? new Date(item.release_date).toISOString() : new Date().toISOString(),
               streaming_platform: payload.platform,
               streaming_platforms: payload.platforms,
+              watch_links: payload.watch_links,
               trailer_key: item.trailer_key || undefined,
               directors: item.directors ?? undefined,
               top_cast: item.top_cast ?? undefined,
@@ -788,6 +791,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
               title: item.title,
               platform: item.streaming_platform || 'Online',
               platforms: item.streaming_platforms ?? null,
+              watch_links: item.watch_links ?? {},
               genre: item.genres?.join(', ') || null,
               poster: item.image_url || null,
               backdrop: item.backdrop_url || null,
@@ -1014,6 +1018,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
               created_at: item.release_date ? new Date(item.release_date).toISOString() : new Date().toISOString(),
               streaming_platform: payload.platform,
               streaming_platforms: payload.platforms,
+              watch_links: payload.watch_links,
               series_status: (show.status as WatchlistItem['series_status']) || undefined,
               trailer_key: item.trailer_key || undefined,
               creators: item.creators ?? undefined,
@@ -1540,7 +1545,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
           if (target.category === 'Movies') {
             const { data: movie } = await supabase
               .from('movies')
-              .select('id, title, platform, platforms, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime, watched, watched_at, library_state, collection_id, collection_name, overview, trailer_key, directors, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id')
+              .select('id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime, watched, watched_at, library_state, collection_id, collection_name, overview, trailer_key, directors, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id')
               .eq('id', targetId)
               .maybeSingle();
             if (!movie) return;
@@ -1556,6 +1561,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
                       title: movie.title,
                       streaming_platform: movie.platform,
                       streaming_platforms: movie.platforms ?? null,
+                      watch_links: (movie.watch_links && typeof movie.watch_links === 'object' ? movie.watch_links : {}) as Record<string, string>,
                       genres: movie.genre ? movie.genre.split(',').map((g: string) => g.trim()) : [],
                       genre_ids: movie.genre_ids ?? null,
                       original_language: movie.original_language ?? null,
@@ -1585,7 +1591,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
               ),
             );
           } else {
-            const baseShowColumns = `id, title, platform, platforms, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state,
+            const baseShowColumns = `id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state,
               overview, trailer_key, creators, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id`;
             const [showResult, { data: lastWatched }] = await Promise.all([
               (async () => {
@@ -1664,6 +1670,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
                       series_status: show.status as WatchlistItem['series_status'],
                       streaming_platform: show.platform,
                       streaming_platforms: show.platforms ?? null,
+                      watch_links: (show.watch_links && typeof show.watch_links === 'object' ? show.watch_links : {}) as Record<string, string>,
                       genres: show.genre ? show.genre.split(',').map((g: string) => g.trim()) : [],
                       genre_ids: show.genre_ids ?? null,
                       original_language: show.original_language ?? null,
