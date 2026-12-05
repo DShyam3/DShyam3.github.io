@@ -14,7 +14,7 @@ const PERSIST_INTERVAL_MS = 1_500;
 /** Longest a cache-aware fetch waits for browser storage before continuing. */
 export const RESTORE_TIMEOUT_MS = 1_500;
 const pendingRestores = new WeakMap<QueryClient, Promise<void>>();
-const flushers = new WeakMap<QueryClient, () => Promise<void>>();
+const flushers = new WeakMap<QueryClient, (force?: boolean) => Promise<void>>();
 
 function waitForStorage(work: Promise<void>): Promise<void> {
   let timer: ReturnType<typeof setTimeout>;
@@ -60,6 +60,8 @@ const PUBLIC_WATCHLIST_KEYS = new Set([
  *
  * Finance, Beliefs, personal Watchlist ratings/sync_log/dismissals, signed
  * Travel photo URLs, and admin Travel journal rows are never persisted to disk.
+ * Raw TMDB `discovery-source` and `discovery-person` pages are flushed empty on
+ * `SIGNED_OUT` (`AuthContext.tsx`) so admin-weighted lookups never outlast a session.
  */
 export function isPersistablePublicQueryKey(queryKey: QueryKey): boolean {
   if (!Array.isArray(queryKey) || queryKey.length === 0) return false;
@@ -194,9 +196,12 @@ export function waitForPublicQueryRestore(queryClient: QueryClient): Promise<voi
 }
 
 /** Commit completed batches before the user can reload away their results. */
-export function flushPublicQueryPersistence(queryClient: QueryClient): Promise<void> {
+export function flushPublicQueryPersistence(
+  queryClient: QueryClient,
+  options?: { force?: boolean },
+): Promise<void> {
   const flush = flushers.get(queryClient);
-  return flush ? waitForStorage(flush()) : Promise.resolve();
+  return flush ? waitForStorage(flush(options?.force)) : Promise.resolve();
 }
 
 /**
@@ -221,10 +226,12 @@ export function attachPublicQueryPersistence(queryClient: QueryClient): () => vo
   // Keep writes in order, including a pagehide that arrives during startup.
   let writes = restore;
   let queued = false;
-  const flush = () => {
-    if (timer === null) return writes;
-    clearTimeout(timer);
-    timer = null;
+  const flush = (force = false) => {
+    if (timer === null && !force) return writes;
+    if (timer !== null) {
+      clearTimeout(timer);
+      timer = null;
+    }
     if (queued) return writes;
     queued = true;
     writes = writes.then(async () => {
@@ -235,10 +242,11 @@ export function attachPublicQueryPersistence(queryClient: QueryClient): () => vo
     return writes;
   };
   flushers.set(queryClient, flush);
+  const onPageHide = () => { void flush(); };
   const onVisibilityChange = () => {
-    if (document.visibilityState === 'hidden') flush();
+    if (document.visibilityState === 'hidden') void flush();
   };
-  window.addEventListener('pagehide', flush);
+  window.addEventListener('pagehide', onPageHide);
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
@@ -252,7 +260,7 @@ export function attachPublicQueryPersistence(queryClient: QueryClient): () => vo
     disposed = true;
     if (flushers.get(queryClient) === flush) flushers.delete(queryClient);
     if (timer !== null) clearTimeout(timer);
-    window.removeEventListener('pagehide', flush);
+    window.removeEventListener('pagehide', onPageHide);
     document.removeEventListener('visibilitychange', onVisibilityChange);
     unsubscribe();
   };

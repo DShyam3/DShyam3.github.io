@@ -29,38 +29,41 @@ function getRowToneClass(tone?: InspectorMetadataRow['tone']): string {
   }
 }
 
-interface DockedDetailBodyProps {
-  detail: DockedInspectorDetail;
+function DockedDetailHeader({
+  eyebrow,
+  onClose,
+}: {
+  eyebrow: string;
   onClose: () => void;
+}) {
+  return (
+    <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/50 bg-popover/95 px-4 py-3 backdrop-blur-md">
+      <p className="readout-label truncate text-primary">
+        {eyebrow}
+      </p>
+      <button
+        type="button"
+        data-vaul-no-drag=""
+        onClick={onClose}
+        aria-label="Clear selection"
+        className="t-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background/60 text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <SFXmark className="h-3.5 w-3.5" aria-hidden="true" />
+      </button>
+    </div>
+  );
 }
 
-function DockedDetailBody({ detail, onClose }: DockedDetailBodyProps) {
+function DockedDetailBody({ detail }: { detail: DockedInspectorDetail }) {
   return (
-    <div className="space-y-4">
-      <div className="sticky -top-4 z-10 -mx-4 -mt-4 px-4 py-3 bg-popover/95 backdrop-blur-md border-b border-border/50 flex items-center justify-between gap-2">
-        <p className="readout-label text-primary truncate">
-          {detail.eyebrow}
-        </p>
-        <button
-          type="button"
-          data-vaul-no-drag=""
-          onClick={onClose}
-          aria-label="Clear selection"
-          className="t-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-background/60 text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <SFXmark className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* The panel no longer scrolls sideways, so a long URL or word in a
-          record has to wrap rather than run off under the edge. break-word,
-          not anywhere: it is inherited, and anywhere would lower the
-          min-content of every flex item below, splitting short pills such as
-          an episode's "Not released" mid-word. */}
-      {/* Keyed by record: one dialog moving to another title must not carry
-          over state from the last one held inside the node. */}
-      <div key={detail.id} className="space-y-4 break-words">{detail.node}</div>
-    </div>
+    /* The panel no longer scrolls sideways, so a long URL or word in a
+       record has to wrap rather than run off under the edge. break-word,
+       not anywhere: it is inherited, and anywhere would lower the
+       min-content of every flex item below, splitting short pills such as
+       an episode's "Not released" mid-word. */
+    /* Keyed by record: one dialog moving to another title must not carry
+       over state from the last one held inside the node. */
+    <div key={detail.id} className="space-y-4 break-words">{detail.node}</div>
   );
 }
 
@@ -211,9 +214,12 @@ export function WorkspaceInspector() {
             <DialogPrimitive.Title className="sr-only">
               {dockedDetail?.title ?? target?.title ?? 'Inspector'}
             </DialogPrimitive.Title>
-            <div className="app-scroll flex min-h-0 flex-1 flex-col justify-between overflow-y-auto overflow-x-hidden p-4">
+            {dockedDetail ? (
+              <DockedDetailHeader eyebrow={dockedDetail.eyebrow} onClose={dismissDockedDetail} />
+            ) : null}
+            <div className="app-scroll card-scroll flex min-h-0 flex-1 flex-col justify-between overflow-y-auto overflow-x-hidden p-4">
               {dockedDetail ? (
-                <DockedDetailBody detail={dockedDetail} onClose={dismissDockedDetail} />
+                <DockedDetailBody detail={dockedDetail} />
               ) : target ? (
                 <InspectorBody target={target} onNavigate={resetTarget} onClose={resetTarget} />
               ) : null}
@@ -242,9 +248,12 @@ export function WorkspaceInspector() {
           <DrawerTitle className="sr-only">
             {dockedDetail?.title ?? target?.title ?? 'Inspector'}
           </DrawerTitle>
-          <div className="app-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-4 pt-2 flex flex-col justify-between">
+          {dockedDetail ? (
+            <DockedDetailHeader eyebrow={dockedDetail.eyebrow} onClose={dismissDockedDetail} />
+          ) : null}
+          <div className="app-scroll card-scroll flex min-h-0 flex-1 flex-col justify-between overflow-y-auto overflow-x-hidden p-4">
             {dockedDetail ? (
-              <DockedDetailBody detail={dockedDetail} onClose={dismissDockedDetail} />
+              <DockedDetailBody detail={dockedDetail} />
             ) : target ? (
               <InspectorBody target={target} onNavigate={resetTarget} onClose={resetTarget} />
             ) : null}

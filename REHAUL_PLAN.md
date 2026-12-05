@@ -635,13 +635,6 @@ Open now that it is live:
 - Regenerate the Supabase types so `useTravelJournal.ts` stops casting the
   client; the cast hides column-name typos, payload shapes and the
   `travel_restore` signature.
-- An imported `.ics` event is always `kind: 'activity'`, so a flight from a
-  calendar export can be published even though the flights-never-public check
-  keys on `kind`. Classify flight-like events as flights, or refuse publishing
-  imported rows until the owner sets the kind.
-- `travel-photo/jpeg.ts` strips metadata by denylist (APPn, COM). Restore
-  sends archive bytes through it without the browser re-encode, so make it an
-  allowlist (DQT, DHT, SOF0-2, DRI, SOS) and reject anything else.
 - `supabase/tests/travel_journal.sql` is plain SQL, not pgTAP, so
   `supabase test db` would fail on it. Convert it, or move it and give it a
   script.

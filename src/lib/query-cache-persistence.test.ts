@@ -82,6 +82,13 @@ it('flushes continuous updates and pending background saves after restoring the 
     await save;
     await flushPublicQueryPersistence(client);
     expect(put).toHaveBeenCalledTimes(4);
+
+    // Forced flush after clear() overwrites IndexedDB with an empty snapshot (sign-out).
+    commit = (complete) => queueMicrotask(complete);
+    client.clear();
+    await flushPublicQueryPersistence(client, { force: true });
+    expect(put).toHaveBeenCalledTimes(5);
+    expect(put.mock.lastCall?.[0].state.queries).toEqual([]);
   } finally {
     detach();
     client.clear();

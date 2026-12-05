@@ -63,7 +63,7 @@ const DialogContent = React.forwardRef<
           alone sets the x axis to auto too: a pixel of overflow, and a phone
           drags the whole body sideways. Wide content brings its own
           `overflow-x-auto` wrapper (the finance tables do). */}
-      <div className="dialog-body app-scroll min-h-0 overflow-y-auto overflow-x-hidden grid grid-cols-[minmax(0,1fr)] gap-4">{children}</div>
+      <div className="dialog-body app-scroll card-scroll min-h-0 overflow-y-auto overflow-x-hidden grid grid-cols-[minmax(0,1fr)] gap-4">{children}</div>
       {/* The shared top inset reserves this close target outside the body
           scroller, including when fields are scrolled to its upper edge.
           `.glass-dialog` in src/theme/responsive.css sets the inset, and the

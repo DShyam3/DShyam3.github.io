@@ -94,6 +94,14 @@ describe('calendar import', () => {
     const parsed = parseTravelIcs(calendar('UID:one\r\nDTSTART;VALUE=DATE:20261101\r\nSUMMARY:A long\r\n  title\r\nBEGIN:VALARM\r\nSUMMARY:Ignore me\r\nEND:VALARM'));
     expect(parsed.rows[0].title).toBe('A long title');
   });
+  it('classifies flight-like calendar events as flights so they stay private', () => {
+    for (const summary of ['Flight to Tokyo', '✈ BA 175 LHR-JFK', 'LHR → HND', 'LGW to BCN']) {
+      const parsed = parseTravelIcs(calendar(`UID:f\r\nDTSTART;VALUE=DATE:20261101\r\nSUMMARY:${summary}`));
+      expect(parsed.rows[0].kind).toBe('flight');
+    }
+    const activity = parseTravelIcs(calendar('UID:a\r\nDTSTART;VALUE=DATE:20261101\r\nSUMMARY:Dinner at Dishoom'));
+    expect(activity.rows[0].kind).toBe('activity');
+  });
 });
 
 describe('portable travel metadata', () => {

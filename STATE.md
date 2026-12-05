@@ -1,45 +1,41 @@
-Updated 2026-12-05. Branch `main` pushed to `origin/main` with Watchlist Inspector 2B, site-wide pop-up inspector cards, season-aware details, rating heatmaps, season-aware trailer & OMDb sync, critic links via Wikidata, and Discover reload/skip fixes. Tree is clean.
+Updated 2026-12-05. Branch `main` pushed to `origin/main` with footer scroll lock, rounded-card scrollbar fix, `Watch online` platform label, all 5 Discover review fixes, both `ship-check` blocker fixes, and Travel hardening (8.F: strict JPEG allowlist deployed to `travel-photo`, ICS flight classification). Tree is clean.
 
-## Live DB (2026-12-04/05)
+## Live DB & Edge Functions (2026-12-04/05)
 
-- **YouTube trailer audit & repair:** Audited all 921 unique TV show & season trailer keys via YouTube oEmbed; cleared 13 dead/403 keys, fixed show-level / Season 1 trailers for *Percy Jackson* (`YbBAb0FxDbU`), *Black Mirror*, *Castlevania*, *Fleabag*, *Ginny & Georgia*, *The Summer I Turned Pretty*, *Dan Da Dan*, *Kaiju No. 8*, and cleared wrong-season S1 overrides on *Bungo Stray Dogs*, *Shangri-La Frontier*, and *Solo Leveling*. Left *New Girl*, *The Penthouse*, and *Warrior Nun* unchanged (no Season 1 trailer on TMDB).
-- **Episode IMDb ratings backfilled & title-aligned** from IMDb's TSV dumps: 6,580 `tv_show_episodes` rows backfilled (aired regular-season coverage 9,053 → 13,114 / 13,505, 97.1%), plus 401 episodes across 27 count-mismatched shows repaired by title matching.
-- **Critic links via Wikidata:** migration `20261204224500_watchlist_critic_links` pushed to hosted (`rt_id`, `metacritic_id`, `set_critic_links` RPC) and `watchlist-cron-sync` deployed; manual pass filled films 1,442 RT / 1,298 MC / 1,316 RT scores, shows 378 RT / 22 RT scores.
+- **`travel-photo` deployed** (`yvtiybyuifkiwyrnjebe`): `jpeg.ts` switched from denylist to strict allowlist (`DQT`, `DHT`, `SOF0`–`SOF2`, `DRI`, `SOS`; strips `APPn`/`COM`, rejects unsupported segments).
+- **YouTube trailer audit & repair:** Audited 921 unique TV show & season trailer keys; cleared 13 dead/403 keys, fixed Season 1 trailers (*Percy Jackson* `YbBAb0FxDbU`, *Black Mirror*, *Castlevania*, *Fleabag*, *Ginny & Georgia*, *The Summer I Turned Pretty*, *Dan Da Dan*, *Kaiju No. 8*), cleared wrong-season S1 overrides (*Bungo Stray Dogs*, *Shangri-La Frontier*, *Solo Leveling*). Left *New Girl*, *The Penthouse*, *Warrior Nun* unchanged (no S1 trailer on TMDB).
+- **Episode IMDb ratings & Critic links:** 6,580 `tv_show_episodes` rows backfilled + 401 title-aligned; migration `20261204224500_watchlist_critic_links` & `watchlist-cron-sync` live.
 
-## Landed (2026-12-04/05)
+## Landed (2026-12-05)
 
-- **Watchlist Inspector 2B, Pop-up Cards, Heatmaps, Season-Aware Details, Trailer/OMDb Sync, Critic Links & Discover Fixes** (pushed to `main`):
-  - Site-wide centered `max-w-2xl max-h-[88dvh]` Radix Dialog inspector on desktop (`>= 768px`, Vaul bottom drawer `< 768px`) in `WorkspaceInspector.tsx` & `AppShell.tsx`.
-  - Atmospheric Hero Banner with poster-overlay `▶` trailer button, bare score logos (`ScoreLogos.tsx`) linking to exact IMDb/TMDB/RT/MC pages (`rating-links.ts`), split-column Synopsis & Credits, single-row `LibraryActions`, scrollbar-free CSS Grid Season × Episode heatmap (incl. `SP` Specials) beside the active season's episode list, horizontal Best → Worst bar, and franchise heatmaps on `/watchlist/franchises`.
-  - Per-season synopsis, top cast, and poster fetched via `useTMDB.getSeasonDetails` when switching seasons.
-  - Discover suggestions (`DiscoverySection.tsx`) and franchise entry previews (`EntryPreviewDialog.tsx`) upgraded to the same Atmospheric Hero + poster-overlay trailer + split-column credits (`TmdbPreviewBody`) inside `WorkspaceInspector`.
-  - Season-aware `pickTrailerKey(videos, targetSeason?)` and title-aware `matchOmdbSeasonEpisodes` in app + `watchlist-cron-sync` (deployed to hosted Supabase `yvtiybyuifkiwyrnjebe`).
-  - All 4px spacing-grid violations fixed across `LibraryActions.tsx`, `RatingHeatmap.tsx`, `SeasonEpisodeList.tsx`, `TrailerButton.tsx`, `WatchlistDetailDialog.tsx`, `WatchlistDetailParts.tsx`.
-- **Franchise picker spin-off group** (`005146cd`, pushed): shows Wikidata spin-off group on series without their own franchise.
-- **Watchlist Discover ranking & shared answers** (`c4165a24`, pushed) & **Cool facts redesign** (`e0ff6958`, pushed).
-- **Unified pull-cord theme toggle** (`bf136533`, `b737e7a1`), **Holiday Optimiser exact solver** & **Book leave picker contrast** (`fa120eae`, pushed).
+- **Footer scroll lock, rounded-card scrollbar, `Watch online`, Discover review fixes, `ship-check` blockers & Travel hardening** (pushed to `main`):
+  - Locked `html:has(.app-shell), body:has(.app-shell)` to `height: 100dvh; overflow: hidden;` in `src/index.css` so the page cannot scroll from or past the footer.
+  - Moved `WorkspaceInspector` docked header outside the scroller + added `.card-scroll` inset track (`margin-bottom: 16px`, floating 4px pill) on `WorkspaceInspector` and `DialogContent`.
+  - Renamed `platformLabel('Online')` from `'Other services'` to `'Watch online'` (`PlatformLogo.tsx`).
+  - Fixed all 5 Discover review findings (`useDiscovery.ts`, `useDismissedSuggestions.ts`, `AuthContext.tsx`, `query-cache-persistence.ts` + test): loved-people boost runs post-cap so shown tiles never vanish; `Coming soon` keeps first-seen order; reset breakdown counts only resettable active answers; `Likely seen` waits up to 1.5s for people credits to settle; `SIGNED_OUT` force-flushes the cleared cache to IndexedDB.
+  - Cleared both `ship-check` blockers: split the `AKI`+`AKK` boundary in `airport-countries.data.ts` + `scripts/build-airport-countries.mjs` (eliminating the AWS-key regex hit) and upgraded `cross-spawn` to `7.1.2`.
+  - Travel hardening (8.F): strict JPEG segment allowlist in `supabase/functions/travel-photo/jpeg.ts` (+ tests, deployed) and flight-like `.ics` classification as `kind: 'flight'` in `journal-import.ts` (+ tests).
+- **Watchlist Inspector 2B, Pop-up Cards, Season Details, Heatmaps, Trailer/OMDb Sync, Critic Links & Admin Fix** (`3b95af08`, `c0ae0650`, pushed).
+- **Franchise picker spin-off group & film recognition** (`005146cd`, `3b95af08`, pushed).
 
 ## Last checks
 
 | Check | Ref | Date | Result |
 |---|---|---|---|
-| `lint` + `typecheck` + `typecheck:functions` + `test:functions` + Vitest (`spacing-grid.test.ts` + `src/features/watchlist/`) + `build` | `main` (pushed) | 2026-12-05 | All green: lint 0/0, both typechecks clean, Deno tests clean, spacing-grid + Watchlist Vitest green, build green |
-| `impeccable detect src/` + `graphify` + `floorplan` | `main` (pushed) | 2026-12-05 | 0 anti-patterns (3 advisories); graphs refreshed |
+| `lint` + `typecheck` + `typecheck:functions` + `test:functions` + Vitest (`spacing-grid`, `query-cache-persistence`, `journal-import`, `src/features/watchlist/`) + `build` + `impeccable detect src/` + `graphify` + `floorplan` | `main` (pushed) | 2026-12-05 | All green: lint 0/0, both typechecks clean, Deno tests clean, Vitest green, build green, 0 anti-patterns (3 advisories) |
 
 ## Still open / not verified
 
-- **Pages deploy:** check GitHub Actions run for this push once complete.
-- **Visual check on live Pages:** verify per-season synopsis/cast swap, Discover/franchise hero pop-ups, and Holiday Optimiser preferences on `/finance`.
-- **Franchise picker, admin save:** sign in as admin, move Gen V to another franchise, confirm override saves and `/watchlist/franchises` regroups.
-- **Discover review findings, unfixed** (`useDiscovery.ts`, reported by `reviewer`, not reproduced): You might like tile can vanish on boost before per-seed cap; Coming soon re-sorts after any answer; reset dialog counts owner answers + expired skips; Likely seen rarely shows rating-weighted people; `discovery-source`/`discovery-person` persist to IndexedDB past sign-out.
+- **Pages deploy & live visual check:** confirm GitHub Actions deploy for this push, then verify footer scroll lock, rounded-card scrollbars, per-season synopsis/cast swap, Discover/franchise hero pop-ups, and Holiday Optimiser on `/finance`.
+- **Franchise picker, admin save:** sign in as admin, move Gen V / add franchise on A Haunted House 2, confirm `/watchlist/franchises` regroups.
+- **Travel 8.F remaining:** production signed-in photo upload EXIF check, regenerate Supabase `types.ts` to drop `useTravelJournal.ts` cast, convert/script `supabase/tests/travel_journal.sql`.
 - **Real mobile device check:** iPhone/iPad (Travel map, pinch/touch, pull-cord touch drag, Safari at 200% zoom).
-- **`npm run ship-check`** (2026-12-04): 2 pre-existing launch blockers (`airport-countries.data.ts:226` AWS-key pattern, `cross-spawn@7.0.6` advisory).
 
 ## Next
 
-1. Confirm GitHub Pages deploy succeeds for this push, then visually verify Watchlist pop-up cards + season-aware details live.
-2. Admin check of franchise picker save (Gen V) on Pages.
-3. Pick next code track from `REHAUL_PLAN.md` (Travel hardening 8.F, `supabase/schemas/` parity audit, Library card-contained scrolling, or Finance 8.H).
+1. Confirm GitHub Pages deploy succeeds and visually spot-check the live site.
+2. Admin check of franchise picker save on Pages + signed-in `travel-photo` upload check.
+3. Pick next code track from `REHAUL_PLAN.md` (`supabase/schemas/` parity audit, Library card-contained scrolling, or Finance 8.H).
 
 ## Blockers
 
