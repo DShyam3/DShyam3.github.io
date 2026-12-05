@@ -1,19 +1,13 @@
-import { useEffect, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react';
 import { Check, ChevronDown, EyeOff, Loader2, Plus, Search, X } from 'lucide-react';
 import { Button, type ButtonProps } from '@/components/ui/button';
 import { HoldButton } from '@/components/ui/hold-button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { CardGrid } from '@/components/shared/CardGrid';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { useAuth } from '@/contexts/AuthContext';
+import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { cn } from '@/lib/utils';
 import { useWatchlist } from '../useWatchlist';
@@ -31,18 +25,15 @@ import type { WatchedWhen } from '../watched-when';
 import { todayLocal } from '../watched-when';
 import { useKeepFocusInList } from '../keep-focus';
 import { EntryList } from './franchise/EntryList';
-import { EntryPreviewDialog } from './franchise/EntryPreviewDialog';
+import { EntryPreviewDialog, TmdbPreviewBody } from './franchise/EntryPreviewDialog';
 import { FranchiseCard } from './franchise/FranchiseCard';
 import { useAddToLibrary } from './franchise/useAddToLibrary';
 import { PersonalRating } from './PersonalRating';
 import { RateWatchedEntry } from './RateWatchedEntry';
-import { PlatformBadge } from './PlatformLogo';
 import { PosterCard } from './PosterCard';
-import { TrailerButton } from './TrailerButton';
 import { TmdbSearchDialog } from './TmdbSearchDialog';
 import { WatchedWhenMenu } from './WatchedWhenMenu';
 import { WatchlistDetailDialog } from './WatchlistDetailDialog';
-import { CreditsList, RuntimeRow, SeriesStatusPill } from './WatchlistDetailParts';
 
 type Detail = NonNullable<Awaited<ReturnType<ReturnType<typeof useTMDB>['getMovieDetails']>>>;
 
@@ -286,63 +277,121 @@ function SuggestionTile({ item, onDismiss, onNotSeen, onHold, onRelease }: {
           <SuggestionActions item={item} onDismiss={onDismiss} onSeen={(when) => { void seen(when); }} onNotSeen={onNotSeen} actions={actions} layout="tile" />
         )}
       />
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
-          {poster && (
-            <div className="flex justify-center">
-              <img src={poster} alt={title} className="max-h-52 w-auto rounded-lg object-contain" onError={() => setImageFailed(true)} />
-            </div>
-          )}
-          <DialogHeader>
-            <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>
-              {[
-                metaLine(item),
-                actions.detail?.season_count ? `${actions.detail.season_count} season${actions.detail.season_count === 1 ? '' : 's'}` : null,
-                actions.detail?.genres?.length ? actions.detail.genres.join(', ') : null,
-              ].filter(Boolean).join(' · ')}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            {(actions.detail?.platform || actions.detail?.series_status) && (
-              <div className="flex flex-wrap items-center gap-2">
-                <PlatformBadge platform={actions.detail?.platform} size={20} />
-                {actions.detail?.series_status && <SeriesStatusPill status={actions.detail.series_status} className="px-2 py-1" />}
-              </div>
-            )}
-            {item.kind === 'recommendation' && <p className="text-sm">{item.reason}</p>}
-            {item.kind === 'upcoming' && item.shortReason && (
-              <p className="text-sm font-medium text-primary">{item.reason}</p>
-            )}
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {actions.detail?.overview || item.overview || (actions.pending ? 'Loading…' : 'No synopsis available.')}
-            </p>
-            <CreditsList
-              kind={item.media}
-              leads={item.media === 'tv' ? actions.detail?.creators ?? undefined : actions.detail?.directors ?? undefined}
-              cast={actions.detail?.top_cast ?? undefined}
-            />
-            {item.media === 'movie' && actions.detail?.runtime ? (
-              <RuntimeRow runtime={actions.detail.runtime} className="text-muted-foreground" iconClassName="text-muted-foreground" />
-            ) : null}
-            <TrailerButton trailerKey={actions.detail?.trailer_key} title={title} />
-            {actions.detail && !actions.detail.trailer_key && <p className="text-xs text-muted-foreground">No trailer available yet.</p>}
-            {actions.error && <p role="alert" className="text-xs text-destructive">{actions.error}</p>}
-            {!logged && (
+      {open && (
+        <SuggestionInspector
+          item={item}
+          title={title}
+          poster={poster}
+          actions={actions}
+          logged={Boolean(logged)}
+          onClose={() => setOpen(false)}
+          onPosterError={() => setImageFailed(true)}
+          onDismiss={() => { setOpen(false); onDismiss(); }}
+          onSeen={(when) => { void seen(when); }}
+          onNotSeen={onNotSeen && (() => { setOpen(false); onNotSeen(); })}
+        />
+      )}
+    </>
+  );
+}
+
+/** Mounted only while a suggestion tile is open so closed tiles don't subscribe to the inspector context. */
+function SuggestionInspector({
+  item,
+  title,
+  poster,
+  actions,
+  logged,
+  onClose,
+  onPosterError,
+  onDismiss,
+  onSeen,
+  onNotSeen,
+}: {
+  item: DiscoveryItem;
+  title: string;
+  poster: string | null;
+  actions: ReturnType<typeof useAddSuggestion>;
+  logged: boolean;
+  onClose: () => void;
+  onPosterError: () => void;
+  onDismiss: () => void;
+  onSeen: (when: WatchedWhen) => void;
+  onNotSeen?: () => void;
+}) {
+  const instanceId = useId();
+  const { claimDockedDetail, updateDockedDetail, releaseDockedDetail } = useWorkspaceInspector();
+  const claimedRef = useRef(false);
+  const isTVShow = item.media === 'tv';
+
+  useEffect(() => {
+    const dock = claimedRef.current ? updateDockedDetail : claimDockedDetail;
+    claimedRef.current = true;
+    const reason =
+      item.kind === 'recommendation'
+        ? { text: item.reason, emphasize: false }
+        : item.kind === 'upcoming' && item.shortReason
+          ? { text: item.reason, emphasize: true }
+          : null;
+    dock(instanceId, {
+      id: `discover-${item.media}-${item.id}-${instanceId}`,
+      eyebrow: isTVShow ? 'TV Series Inspector' : 'Movie Inspector',
+      title,
+      onClose,
+      onReplaced: onClose,
+      node: (
+        <TmdbPreviewBody
+          title={title}
+          mediaType={item.media}
+          tmdbId={item.id}
+          poster={actions.detail?.poster || poster}
+          metaText={metaLine(item)}
+          detail={actions.detail}
+          fallbackOverview={item.overview}
+          loading={actions.pending}
+          reason={reason}
+          errorMessage={actions.error || null}
+          onPosterError={onPosterError}
+          actions={
+            !logged ? (
               <SuggestionActions
                 item={item}
-                onDismiss={() => { setOpen(false); onDismiss(); }}
-                onSeen={(when) => { void seen(when); }}
-                onNotSeen={onNotSeen && (() => { setOpen(false); onNotSeen(); })}
+                onDismiss={onDismiss}
+                onSeen={onSeen}
+                onNotSeen={onNotSeen}
                 actions={actions}
                 layout="row"
               />
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
-    </>
-  );
+            ) : null
+          }
+        />
+      ),
+    });
+  }, [
+    instanceId,
+    item,
+    isTVShow,
+    title,
+    poster,
+    actions,
+    logged,
+    onClose,
+    onPosterError,
+    onDismiss,
+    onSeen,
+    onNotSeen,
+    claimDockedDetail,
+    updateDockedDetail,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      claimedRef.current = false;
+      releaseDockedDetail(instanceId);
+    };
+  }, [instanceId, releaseDockedDetail]);
+
+  return null;
 }
 
 const tileKey = (item: DiscoveryItem) => discoveryKey(item.media, item.id);
@@ -953,9 +1002,8 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
               <Button
                 variant="ghost"
                 onClick={() => {
-                  const sectionElement = mightLikeRef.current;
                   discovery.skipMany(discovery.recommendations);
-                  sectionElement?.focus({ preventScroll: true });
+                  mightLikeRef.current?.focus({ preventScroll: true });
                   if (discovery.hasMore && !discovery.loadingMore) discovery.loadMore();
                 }}
               >

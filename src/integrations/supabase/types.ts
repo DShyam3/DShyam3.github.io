@@ -2425,6 +2425,7 @@ export type Database = {
           imdb_votes: number | null
           tmdb_rating: number | null
           tmdb_votes: number | null
+          metacritic_id: string | null
           metascore: number | null
           overview: string | null
           pinned: boolean
@@ -2432,6 +2433,7 @@ export type Database = {
           poster: string | null
           release_date: string | null
           release_year: number | null
+          rt_id: string | null
           rt_score: number | null
           runtime: number | null
           scores_checked_at: string | null
@@ -2461,6 +2463,7 @@ export type Database = {
           imdb_votes?: number | null
           tmdb_rating?: number | null
           tmdb_votes?: number | null
+          metacritic_id?: string | null
           metascore?: number | null
           overview?: string | null
           pinned?: boolean
@@ -2468,6 +2471,7 @@ export type Database = {
           poster?: string | null
           release_date?: string | null
           release_year?: number | null
+          rt_id?: string | null
           rt_score?: number | null
           runtime?: number | null
           scores_checked_at?: string | null
@@ -2497,6 +2501,7 @@ export type Database = {
           imdb_votes?: number | null
           tmdb_rating?: number | null
           tmdb_votes?: number | null
+          metacritic_id?: string | null
           metascore?: number | null
           overview?: string | null
           pinned?: boolean
@@ -2504,6 +2509,7 @@ export type Database = {
           poster?: string | null
           release_date?: string | null
           release_year?: number | null
+          rt_id?: string | null
           rt_score?: number | null
           runtime?: number | null
           scores_checked_at?: string | null
@@ -2870,12 +2876,14 @@ export type Database = {
           imdb_votes: number | null
           tmdb_rating: number | null
           tmdb_votes: number | null
+          metacritic_id: string | null
           metascore: number | null
           overview: string | null
           pinned: boolean
           platform: string
           poster: string | null
           release_date: string | null
+          rt_id: string | null
           rt_score: number | null
           scores_checked_at: string | null
           status: string | null
@@ -2902,12 +2910,14 @@ export type Database = {
           imdb_votes?: number | null
           tmdb_rating?: number | null
           tmdb_votes?: number | null
+          metacritic_id?: string | null
           metascore?: number | null
           overview?: string | null
           pinned?: boolean
           platform: string
           poster?: string | null
           release_date?: string | null
+          rt_id?: string | null
           rt_score?: number | null
           scores_checked_at?: string | null
           status?: string | null
@@ -2934,12 +2944,14 @@ export type Database = {
           imdb_votes?: number | null
           tmdb_rating?: number | null
           tmdb_votes?: number | null
+          metacritic_id?: string | null
           metascore?: number | null
           overview?: string | null
           pinned?: boolean
           platform?: string
           poster?: string | null
           release_date?: string | null
+          rt_id?: string | null
           rt_score?: number | null
           scores_checked_at?: string | null
           status?: string | null

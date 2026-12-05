@@ -53,6 +53,18 @@ describe('pickTrailerKey', () => {
       yt('nodate00001', { published_at: undefined }),
     ])).toBe('newer000001');
   });
+
+  it('prefers series/Season 1 trailers on show-level picks and season-matching trailers for Season N', () => {
+    const videos = [
+      yt('s1Trailer01', { name: 'Official Trailer', published_at: '2023-11-16T00:00:00Z' }),
+      yt('s2Trailer01', { name: 'Season 2 Official Trailer', published_at: '2025-11-01T00:00:00Z' }),
+      yt('s3Trailer01', { name: 'Season 3 Official Trailer', published_at: '2026-10-01T00:00:00Z' }),
+    ];
+    expect(pickTrailerKey(videos)).toBe('s1Trailer01');
+    expect(pickTrailerKey(videos, 1)).toBe('s1Trailer01');
+    expect(pickTrailerKey(videos, 2)).toBe('s2Trailer01');
+    expect(pickTrailerKey(videos, 3)).toBe('s3Trailer01');
+  });
 });
 
 describe('trailer URLs', () => {

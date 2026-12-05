@@ -25,6 +25,7 @@ export interface TMDBEpisode {
 }
 export interface TMDBVideo {
   key?: string
+  name?: string
   site?: string
   type?: string
   official?: boolean
@@ -111,7 +112,21 @@ export function getPlatform(providers: TMDBRegionProviders | undefined): string 
 // so this is a hand-maintained copy -- change both together.
 const YOUTUBE_KEY = /^[A-Za-z0-9_-]{6,20}$/
 const TRAILER_TYPE_RANK: Record<string, number> = { Trailer: 2, Teaser: 1 }
-export function pickTrailerKey(videos: TMDBVideo[] | undefined | null): string | null {
+const SEASON_MENTION = /\b(?:season|series)\s+(\d{1,2})\b|\bS(\d{1,2})\b/gi
+function seasonMentionRank(name: string | undefined, targetSeason?: number): number {
+  if (!name) return 1
+  const mentioned = new Set<number>()
+  for (const m of name.matchAll(SEASON_MENTION)) {
+    const n = Number(m[1] || m[2])
+    if (Number.isInteger(n) && n >= 1 && n <= 40) mentioned.add(n)
+  }
+  if (mentioned.size === 0) return 1
+  if (targetSeason != null && targetSeason >= 1) {
+    return mentioned.has(targetSeason) ? 2 : 0
+  }
+  return mentioned.has(1) ? 1 : 0
+}
+export function pickTrailerKey(videos: TMDBVideo[] | undefined | null, targetSeason?: number): string | null {
   let best: TMDBVideo | null = null
   let bestScore: number[] = []
   for (const video of videos ?? []) {
@@ -120,6 +135,7 @@ export function pickTrailerKey(videos: TMDBVideo[] | undefined | null): string |
     if (!typeRank) continue
     const published = Date.parse(video.published_at ?? '')
     const score = [
+      seasonMentionRank(video.name, targetSeason),
       typeRank,
       video.official ? 1 : 0,
       video.iso_639_1 === 'en' ? 1 : 0,
@@ -181,6 +197,8 @@ export interface OmdbSeasonEpisodeScore {
   episode_number: number
   imdb_id: string | null
   imdb_rating: number | null
+  title?: string
+  released?: string
 }
 export type OmdbSeasonOutcome =
   | { kind: 'episodes'; episodes: OmdbSeasonEpisodeScore[] }
@@ -281,10 +299,123 @@ export function parseOmdbSeasonResponse(json: unknown): OmdbSeasonOutcome {
     const imdb_id = isImdbId(entry.imdbID) ? entry.imdbID : null
     const parsedRating = omdbImdbRating(omdbText(entry.imdbRating))
     const imdb_rating = parsedRating !== null && parsedRating > 0 ? parsedRating : null
-    episodes.push({ episode_number, imdb_id, imdb_rating })
+    const rawTitle = omdbText(entry.Title)
+    const title = rawTitle && rawTitle !== 'N/A' ? rawTitle : undefined
+    const rawReleased = omdbText(entry.Released)
+    const released = rawReleased && /^\d{4}-\d{2}-\d{2}$/.test(rawReleased) ? rawReleased : undefined
+    episodes.push({
+      episode_number,
+      imdb_id,
+      imdb_rating,
+      ...(title ? { title } : {}),
+      ...(released ? { released } : {}),
+    })
   }
 
   return { kind: 'episodes', episodes }
+}
+
+const PART_SUFFIX = /\s*(?:[:\-(]\s*)?(?:part|pt\.?)\s*(?:\d+|i{1,3}|iv)\)?$|\s*\(\d+\)$/i
+
+export function normalizeEpisodeTitle(title: string): string {
+  return title
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+export function stripEpisodePartSuffix(title: string): string {
+  return normalizeEpisodeTitle(title.replace(PART_SUFFIX, ''))
+}
+
+function combineOmdbMatches(matches: OmdbSeasonEpisodeScore[]): { imdb_id: string | null; imdb_rating: number | null } {
+  const ratings = matches.map((m) => m.imdb_rating).filter((r): r is number => r !== null)
+  const imdb_rating = ratings.length > 0
+    ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10
+    : null
+  const imdb_id = matches.find((m) => m.imdb_id !== null)?.imdb_id ?? null
+  return { imdb_id, imdb_rating }
+}
+
+/**
+ * Matches OMDb season episodes onto TMDB local episodes without shifting
+ * ratings when TMDB bundles a two-parter or groups cours differently from IMDb.
+ * Priority: exact normalized title -> bundled Part 1/2 title -> exact air date
+ * -> episode_number (only when TMDB and OMDb season counts match).
+ */
+export function matchOmdbSeasonEpisodes(
+  localEpisodes: ReadonlyArray<{ episode_number: number; title?: string | null; release_date?: string | null }>,
+  omdbEpisodes: readonly OmdbSeasonEpisodeScore[],
+): Map<number, { imdb_id: string | null; imdb_rating: number | null }> {
+  const matched = new Map<number, { imdb_id: string | null; imdb_rating: number | null }>()
+  if (localEpisodes.length === 0 || omdbEpisodes.length === 0) return matched
+
+  const byExactTitle = new Map<string, OmdbSeasonEpisodeScore[]>()
+  const byBaseTitle = new Map<string, OmdbSeasonEpisodeScore[]>()
+  const byReleased = new Map<string, OmdbSeasonEpisodeScore[]>()
+  const byNumber = new Map<number, OmdbSeasonEpisodeScore>()
+
+  for (const ep of omdbEpisodes) {
+    byNumber.set(ep.episode_number, ep)
+    if (ep.title) {
+      const exact = normalizeEpisodeTitle(ep.title)
+      if (exact) {
+        const list = byExactTitle.get(exact) ?? []
+        list.push(ep)
+        byExactTitle.set(exact, list)
+      }
+      const base = stripEpisodePartSuffix(ep.title)
+      if (base) {
+        const list = byBaseTitle.get(base) ?? []
+        list.push(ep)
+        byBaseTitle.set(base, list)
+      }
+    }
+    if (ep.released) {
+      const list = byReleased.get(ep.released) ?? []
+      list.push(ep)
+      byReleased.set(ep.released, list)
+    }
+  }
+
+  const sameCount = localEpisodes.length === omdbEpisodes.length
+  for (const local of localEpisodes) {
+    if (local.title) {
+      const exact = normalizeEpisodeTitle(local.title)
+      const exactHits = exact ? byExactTitle.get(exact) : undefined
+      if (exactHits && exactHits.length > 0) {
+        matched.set(local.episode_number, combineOmdbMatches(exactHits))
+        continue
+      }
+      const base = stripEpisodePartSuffix(local.title)
+      const baseHits = base ? byBaseTitle.get(base) : undefined
+      if (baseHits && baseHits.length > 0) {
+        matched.set(local.episode_number, combineOmdbMatches(baseHits))
+        continue
+      }
+    }
+
+    const airDate = local.release_date?.slice(0, 10)
+    if (airDate) {
+      const dateHits = byReleased.get(airDate)
+      if (dateHits && dateHits.length > 0) {
+        matched.set(local.episode_number, combineOmdbMatches(dateHits))
+        continue
+      }
+    }
+
+    if (sameCount) {
+      const numHit = byNumber.get(local.episode_number)
+      if (numHit) {
+        matched.set(local.episode_number, { imdb_id: numHit.imdb_id, imdb_rating: numHit.imdb_rating })
+      }
+    }
+  }
+
+  return matched
 }
 
 // Mirror of src/features/watchlist/credits.ts. Deno cannot import from src/,

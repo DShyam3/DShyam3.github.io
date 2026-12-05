@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Link } from 'react-router-dom';
 import {
   useWorkspaceInspector,
@@ -6,6 +6,7 @@ import {
   type InspectorMetadataRow,
   type WorkspaceInspectorTarget,
 } from '@/contexts/WorkspaceInspectorContext';
+import { DialogOverlay } from '@/components/ui/dialog';
 import {
   Drawer,
   DrawerContent,
@@ -36,7 +37,7 @@ interface DockedDetailBodyProps {
 function DockedDetailBody({ detail, onClose }: DockedDetailBodyProps) {
   return (
     <div className="space-y-4">
-      <div className="sticky -top-4 z-10 -mx-4 px-4 pt-1 pb-3 bg-popover/95 backdrop-blur-md border-b border-border/50 flex items-center justify-between gap-2">
+      <div className="sticky -top-4 z-10 -mx-4 -mt-4 px-4 py-3 bg-popover/95 backdrop-blur-md border-b border-border/50 flex items-center justify-between gap-2">
         <p className="readout-label text-primary truncate">
           {detail.eyebrow}
         </p>
@@ -172,25 +173,10 @@ export function WorkspaceInspector() {
   } = useWorkspaceInspector();
 
   const hasSelection = Boolean(target) || Boolean(dockedDetail);
+  const dialogOpen = hasSelection && !inspectorSheetOpen;
   const returnFocus = useReturnFocus();
 
-  useEffect(() => {
-    // While the search palette is open, Escape belongs to it. A dialog that
-    // handles Escape itself marks the event, and that is respected too.
-    if (!hasSelection || commandOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return;
-      if (dockedDetail) {
-        dismissDockedDetail();
-      } else {
-        resetTarget();
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
-  }, [hasSelection, commandOpen, dockedDetail, resetTarget, dismissDockedDetail]);
-
-  const handleCloseSheet = () => {
+  const handleClose = () => {
     if (dockedDetail) {
       dismissDockedDetail();
     } else {
@@ -199,42 +185,56 @@ export function WorkspaceInspector() {
   };
 
   // Both scrollers below pin `overflow-x-hidden`. `overflow-y-auto` alone
-  // turns the x axis to auto as well, so a single stray pixel (it was the
-  // `.hud-corners::after` bracket; see src/index.css) let a phone drag every
-  // card's detail sideways.
+  // turns the x axis to auto as well, so a single stray pixel let a phone drag
+  // every card's detail sideways.
   return (
     <>
-      {hasSelection ? (
-        <aside
-          aria-label="Contextual inspector"
-          className="workspace-right-inspector flex-col justify-between rounded-2xl border border-border/60 bg-popover/75 p-4 app-scroll overflow-y-auto overflow-x-hidden hud-corners min-h-0"
-        >
-          {/* One copy of the selection at a time: while the sheet shows it, the
-              column (hidden then) renders nothing, so resizing across the
-              breakpoint never brings back a second copy with its own state. */}
-          {inspectorSheetOpen ? null : dockedDetail ? (
-            <DockedDetailBody detail={dockedDetail} onClose={dismissDockedDetail} />
-          ) : target ? (
-            <InspectorBody target={target} onClose={resetTarget} />
-          ) : null}
-        </aside>
-      ) : null}
+      {/* Tablet & desktop: centered pop-up card that hugs its content height
+          (no 3rd column reflow, no dead vertical space on compact records). */}
+      <DialogPrimitive.Root
+        open={dialogOpen}
+        onOpenChange={(open) => {
+          if (!open && !commandOpen) handleClose();
+        }}
+      >
+        <DialogPrimitive.Portal>
+          <DialogOverlay className="bg-background/75" />
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
+            onOpenAutoFocus={() => returnFocus.remember(selectionOpener)}
+            onCloseAutoFocus={returnFocus.restore}
+            onEscapeKeyDown={(event) => {
+              if (commandOpen) event.preventDefault();
+            }}
+            className="fixed left-1/2 top-1/2 z-50 flex max-h-[88dvh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border/75 bg-popover shadow-2xl duration-150 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+          >
+            <DialogPrimitive.Title className="sr-only">
+              {dockedDetail?.title ?? target?.title ?? 'Inspector'}
+            </DialogPrimitive.Title>
+            <div className="app-scroll flex min-h-0 flex-1 flex-col justify-between overflow-y-auto overflow-x-hidden p-4">
+              {dockedDetail ? (
+                <DockedDetailBody detail={dockedDetail} onClose={dismissDockedDetail} />
+              ) : target ? (
+                <InspectorBody target={target} onNavigate={resetTarget} onClose={resetTarget} />
+              ) : null}
+            </div>
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
 
-      {/* Below the width that gives the inspector a column it is a swipeable
-          Vaul bottom drawer. Kept mounted across open -> close so Vaul's
-          usePositionFixed restores document.body scroll cleanly on iOS Safari. */}
+      {/* Phones (< 768px): swipeable Vaul bottom drawer. Kept mounted across
+          open -> close so Vaul's usePositionFixed restores document.body
+          scroll cleanly on iOS Safari. */}
       <Drawer
         open={inspectorSheetOpen}
         autoFocus
         onOpenChange={(open) => {
-          if (!open) handleCloseSheet();
+          if (!open) handleClose();
         }}
       >
         <DrawerContent
           aria-describedby={undefined}
           overlayClassName="bg-background/75"
-          // Opened by a resize, focus may have been in the column that just
-          // hid and fallen to the body; the selection's opener stands in.
           onOpenAutoFocus={() => returnFocus.remember(selectionOpener)}
           onCloseAutoFocus={returnFocus.restore}
           className="inset-x-2 bottom-0 z-50 mx-auto max-h-[86dvh] max-w-lg rounded-t-2xl border border-border/75 bg-popover/95 shadow-2xl focus:outline-none sm:inset-x-4"

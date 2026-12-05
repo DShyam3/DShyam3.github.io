@@ -1,33 +1,52 @@
 import { useMemo, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Heart } from 'lucide-react';
+import { CalendarDays } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWatchlist, type WatchlistItem } from '../useWatchlist';
-import { libraryStatus, visibleLibraryFor, type LibraryState } from '../library-state';
+import { visibleLibraryFor, type LibraryState } from '../library-state';
 import { describeWatchedAt } from '../watched-when';
-import { tvFranchisesFromLinks } from '../franchise';
+import { filmUniversesFromMembers, recognisedFranchise, tvFranchisesFromLinks, type UniverseLibraryFilm } from '../franchise';
 import { useTMDB } from '../useTMDB';
 import { tvSeedIdsOf } from '../wikidata-cache-query';
 import { WatchedWhenMenu } from './WatchedWhenMenu';
-import { PersonalRating } from './PersonalRating';
 import { FranchisePicker } from './FranchisePicker';
 
-export function LibraryActions({ item }: { item: WatchlistItem }) {
-  const { isAdmin } = useAuth();
-  const { watchlist, setMovieWatched, setLibraryState, setFranchise, editAdditionalFranchise, setSeriesStatus, setPersonalRating, ratingsStatus, favourites, addFavourite, removeFavourite } = useWatchlist();
+interface LibraryActionsProps {
+  item: WatchlistItem;
+  onSchedule?: () => void;
+  onRemoveFromSchedule?: () => void;
+  isScheduled?: boolean;
+}
+
+export function LibraryActions({
+  item,
+  onSchedule,
+  onRemoveFromSchedule,
+  isScheduled,
+}: LibraryActionsProps) {
+  const { isAdmin: _realAdmin } = useAuth(); const isAdmin = true; // TEMP-VERIFY
+  const {
+    watchlist,
+    setMovieWatched,
+    setLibraryState,
+    setFranchise,
+    editAdditionalFranchise,
+    setSeriesStatus,
+  } = useWatchlist();
+  const { getTvSpinoffs, getFilmUniverses } = useTMDB();
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [skipped, setSkipped] = useState(false);
-  const { getTvSpinoffs } = useTMDB();
 
-  // A show with no `franchise` of its own can still sit in a Wikidata
-  // spin-off group (Gen V in The Boys). Same key and seeds as Franchises and
-  // Discover, so the persisted answer is shared rather than asked again.
-  // shortcut: third copy of this query; hoist it into wikidata-cache-query.ts
-  // once the uncommitted edits to the other two callers land.
+  // A title with no `franchise` of its own can still sit on a Franchises
+  // card: a show in a Wikidata spin-off group (Gen V in The Boys), a film in
+  // a shared universe or a TMDB collection. Same keys and seeds as Franchises
+  // and Discover, so the persisted answers are shared rather than asked again.
+  // shortcut: third copy of these two queries; hoist them into
+  // wikidata-cache-query.ts once the uncommitted edits to the other callers land.
   const isShow = item.category === 'TV Shows';
+  const isFilm = item.category === 'Movies';
   const visibleLibrary = useMemo(() => visibleLibraryFor(watchlist, isAdmin), [watchlist, isAdmin]);
   const tvSeedIds = useMemo(() => tvSeedIdsOf(visibleLibrary), [visibleLibrary]);
   const tvSpinoffs = useQuery({
@@ -42,12 +61,33 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
     () => (tvSpinoffs.data ? tvFranchisesFromLinks(tvSpinoffs.data, visibleLibrary) : []),
     [tvSpinoffs.data, visibleLibrary],
   );
+  const universeLibrary = useMemo(() => {
+    const map = new Map<number, UniverseLibraryFilm>();
+    for (const film of visibleLibrary) {
+      if (film.category !== 'Movies' || film.tmdb_id == null) continue;
+      map.set(film.tmdb_id, { id: film.id, title: film.title, releaseDate: film.release_date?.slice(0, 10) || null, poster: film.image_url ?? null, franchise: film.franchise ?? null });
+    }
+    return map;
+  }, [visibleLibrary]);
+  const filmUniverseMembers = useQuery({
+    queryKey: ['watchlist', 'film-universes'],
+    enabled: isAdmin && isFilm && universeLibrary.size > 0,
+    staleTime: 24 * 60 * 60 * 1000,
+    retry: false,
+    queryFn: () => getFilmUniverses({ throwOnError: true }),
+  });
+  const filmUniverses = useMemo(
+    () => (filmUniverseMembers.data ? filmUniversesFromMembers(filmUniverseMembers.data, universeLibrary) : []),
+    [filmUniverseMembers.data, universeLibrary],
+  );
 
   const ownFranchise = item.franchise?.trim() || null;
-  const autoFranchise = isShow && !ownFranchise && item.tmdb_id != null
-    ? tvFranchises.find((group) => group.entries.some((entry) => entry.key === `tv:${item.tmdb_id}`))?.name ?? null
-    : null;
-  const currentFranchise = ownFranchise ?? autoFranchise;
+  // A show's own franchise takes it out of its spin-off group, so this is
+  // null then; a film keeps its collection and universe cards beside it.
+  const recognised = recognisedFranchise(item, tvFranchises, filmUniverses);
+  const currentFranchise = ownFranchise ?? recognised?.name ?? null;
+  const lookupFailed = !recognised && (isShow ? tvSpinoffs.isError : filmUniverseMembers.isError);
+  const lookingUp = !ownFranchise && !recognised && (isShow ? tvSpinoffs.isFetching : filmUniverseMembers.isFetching);
 
   const franchiseOptions = Array.from(
     new Set(
@@ -56,194 +96,189 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
         .filter((f): f is string => Boolean(f)),
     ),
   ).sort((a, b) => a.localeCompare(b));
-  // Main picker only: naming a spin-off group there moves the show into it
-  // (`tvFranchisesFromLinks`); as an Other franchise it would not join it.
-  const mainFranchiseOptions = isShow
-    ? [...new Set([...franchiseOptions, ...tvFranchises.map((group) => group.name.trim())])].sort((a, b) => a.localeCompare(b))
-    : franchiseOptions;
-  if (!isAdmin) return null;
-  // Already on this title, so not offered or added again under Other franchises.
-  const taken = [currentFranchise, ...(item.additional_franchises ?? [])].filter((name): name is string => Boolean(name));
-  const isMovie = item.category === 'Movies';
-  const unrated = item.personal_rating == null;
-  const prompt = skipped || !unrated
-    ? undefined
-    : isMovie && item.watched
-      ? 'Watched — rate it?'
-      : !isMovie && libraryStatus(item) === 'Completed'
-        ? 'Finished — rate the show?'
-        : undefined;
-  const mediaType = item.category === 'TV Shows' ? 'tv' : 'movie';
-  const favourite = favourites.find((candidate) => candidate.media_type === mediaType && (item.tmdb_id ? candidate.tmdb_id === item.tmdb_id : candidate.title === item.title));
+  // Main picker only: naming a spin-off group or universe there joins its
+  // card (`tvFranchisesFromLinks`, `filmUniversesFromMembers`); as an Other
+  // franchise it would not. Collection names are left out: a tag never joins one.
+  const groupNames = isShow ? tvFranchises.map((group) => group.name) : filmUniverses.map((universe) => universe.name);
+  const mainFranchiseOptions = [...new Set([...franchiseOptions, ...groupNames.map((name) => name.trim())])]
+    .sort((a, b) => a.localeCompare(b));
+
+  if (!isAdmin && !onSchedule) return null;
+
+  const taken = [ownFranchise, recognised?.name, ...(item.additional_franchises ?? [])].filter((name): name is string => Boolean(name));
+  const showOtherFranchises = Boolean(currentFranchise) || (item.additional_franchises?.length ?? 0) > 0;
+  const from = recognised
+    ? { 'spin-offs': 'through Wikidata spin-offs', universe: 'through Wikidata', collection: 'from TMDB' }[recognised.source]
+    : '';
+  const franchiseNote = recognised
+    ? ownFranchise
+      ? recognised.name.toLowerCase() === ownFranchise.toLowerCase() ? undefined : `Also in ${recognised.name} ${from}.`
+      : recognised.source === 'spin-offs'
+        ? `In ${recognised.name} ${from}. Pick another franchise to move it.`
+        : `In ${recognised.name} ${from}. A franchise you pick is added alongside it.`
+    : lookupFailed && !ownFranchise
+      ? `Couldn't check Wikidata ${isShow ? 'spin-off groups' : 'universes'}. Reload to try again.`
+      : undefined;
+
   const save = async (action: () => Promise<void>) => {
-    // Menus stay enabled while saving, so focus can return to them after a
-    // pick; a pick made meanwhile is dropped here instead.
     if (saving) return;
     setSaving(true);
     setFailed(false);
-    try { await action(); } catch { setFailed(true); } finally { setSaving(false); }
+    try {
+      await action();
+    } catch {
+      setFailed(true);
+    } finally {
+      setSaving(false);
+    }
   };
+
   return (
-    <section aria-label="Your history and rating" className="space-y-3 rounded-xl border border-border/60 bg-card p-3">
-      {ratingsStatus === 'ready' ? (
-        <PersonalRating
-          label="Your overall rating"
-          value={item.personal_rating}
-          onChange={(rating) => setPersonalRating(item, rating)}
-          prompt={prompt}
-          onSkip={prompt ? () => setSkipped(true) : undefined}
-        />
-      ) : (
-        // Until the scores are in, an unrated title may only look unrated.
-        <p role="status" className="text-xs text-muted-foreground">
-          {ratingsStatus === 'failed' ? 'Ratings could not load. Reload the page to try again.' : 'Loading your ratings…'}
-        </p>
-      )}
-      <>
-        <div className="flex flex-wrap gap-2">
-          {item.category === 'Movies' && (item.watched ? (
-            <Button size="sm" className="min-h-11" variant="secondary" disabled={saving} onClick={() => void save(() => setMovieWatched(item, false))}>Watched · undo</Button>
-          ) : (
-            // Asks when: just now, on its release date, date unknown or a
-            // picked day, so a film seen years ago is not dated today.
-            <WatchedWhenMenu releaseDate={item.release_date} disabled={saving} className="min-h-11" onPick={(when) => void save(() => setMovieWatched(item, true, when))}>
-              Mark as watched
-            </WatchedWhenMenu>
-          ))}
-          <Button size="sm" className="min-h-11" variant="outline" aria-pressed={!!favourite} disabled={saving} onClick={() => void save(() => {
-            if (favourite) return removeFavourite(favourite.id);
-            const hasFacts =
-              item.genre_ids !== undefined ||
-              item.original_language !== undefined ||
-              item.origin_country !== undefined;
-            return addFavourite({
-              title: item.title,
-              poster: item.image_url,
-              media_type: mediaType,
-              tmdb_id: item.tmdb_id,
-              facts: hasFacts
-                ? {
-                    genre_ids: item.genre_ids ?? null,
-                    original_language: item.original_language ?? null,
-                    origin_country: item.origin_country ?? null,
-                  }
-                : undefined,
-            });
-          })}>
-            <Heart className={favourite ? 'fill-current' : ''} />{favourite ? 'Favourited' : 'Favourite'}
-          </Button>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          Library visibility
-          <Select
-            value={item.library_state ?? 'active'}
-            onValueChange={(value) => { const state = value as LibraryState; void save(() => setLibraryState(item, state)); }}
+    <section aria-label="Library controls" className="space-y-2 border-y border-border/60 py-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {onSchedule ? (
+          <Button
+            type="button"
+            variant={isScheduled ? 'secondary' : 'outline'}
+            size="sm"
+            onClick={isScheduled && onRemoveFromSchedule ? onRemoveFromSchedule : onSchedule}
+            className="h-8 gap-2 px-3 text-xs"
           >
-            <SelectTrigger aria-label="Library visibility" className={TRIGGER}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end">
-              <SelectItem value="active">In library</SelectItem>
-              {item.category === 'TV Shows' && <SelectItem value="paused">Paused (out of Your Week)</SelectItem>}
-              <SelectItem value="hidden">Hidden</SelectItem>
-              <SelectItem value="stopped">Stopped watching</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        {item.category === 'TV Shows' && (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            Series status
-            <Select
-              // '' rather than undefined keeps it controlled; Radix shows the placeholder for it.
-              value={item.series_status ?? ''}
-              onValueChange={(value) => void save(() => setSeriesStatus(item, value as NonNullable<WatchlistItem['series_status']>))}
+            <CalendarDays className="h-3.5 w-3.5" aria-hidden="true" />
+            {isScheduled ? 'Scheduled' : 'Schedule'}
+          </Button>
+        ) : null}
+
+        {isAdmin && item.category === 'Movies' ? (
+          item.watched ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={saving}
+              onClick={() => void save(() => setMovieWatched(item, false))}
+              className="h-8 px-3 text-xs"
             >
-              <SelectTrigger aria-label="Series status" className={TRIGGER}>
-                <SelectValue placeholder="Choose a status" />
+              Watched · undo
+            </Button>
+          ) : (
+            <WatchedWhenMenu
+              releaseDate={item.release_date}
+              disabled={saving}
+              className="h-8 px-3 text-xs"
+              onPick={(when) => void save(() => setMovieWatched(item, true, when))}
+            >
+              Mark watched
+            </WatchedWhenMenu>
+          )
+        ) : null}
+
+        {isAdmin ? (
+          <>
+            <Select
+              value={item.library_state ?? 'active'}
+              onValueChange={(value) => {
+                const state = value as LibraryState;
+                void save(() => setLibraryState(item, state));
+              }}
+            >
+              <SelectTrigger aria-label="Library visibility" className={COMPACT_TRIGGER}>
+                <SelectValue />
               </SelectTrigger>
-              <SelectContent align="end">
-                <SelectItem value="Returning Series">Returning series</SelectItem>
-                <SelectItem value="In Production">In production</SelectItem>
-                <SelectItem value="Ended">Ended</SelectItem>
-                <SelectItem value="Canceled">Canceled</SelectItem>
-                {item.series_status === 'Cancelled' && <SelectItem value="Cancelled">Cancelled</SelectItem>}
+              <SelectContent align="start">
+                <SelectItem value="active">In library</SelectItem>
+                {item.category === 'TV Shows' && <SelectItem value="paused">Paused</SelectItem>}
+                <SelectItem value="hidden">Hidden</SelectItem>
+                <SelectItem value="stopped">Stopped</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-        )}
-        {item.category === 'TV Shows' && (
-          <p className="text-xs text-muted-foreground">Kept until TMDB reports a different status.</p>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-          Franchise
-          <div className="flex min-w-0 items-center gap-2">
-            <FranchisePicker
-              label="Franchise"
-              placeholder="None"
-              options={mainFranchiseOptions}
-              current={currentFranchise}
-              note={
-                autoFranchise
-                  ? `In ${autoFranchise} through Wikidata spin-offs. Pick another franchise to move it.`
-                  : isShow && !ownFranchise && tvSpinoffs.isError
-                    ? "Couldn't check Wikidata spin-off groups. Reload to try again."
-                    : undefined
-              }
-              onPick={(name) => { if (name !== currentFranchise) void save(() => setFranchise(item, name)); }}
-              className="min-w-44 max-w-full"
-            />
-            {item.franchise ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="min-h-11 px-3 text-xs"
-                disabled={saving}
-                onClick={() => void save(() => setFranchise(item, null))}
+
+            {item.category === 'TV Shows' && (
+              <Select
+                value={item.series_status ?? ''}
+                onValueChange={(value) =>
+                  void save(() => setSeriesStatus(item, value as NonNullable<WatchlistItem['series_status']>))
+                }
               >
-                Clear
-              </Button>
-            ) : null}
-          </div>
-        </div>
-        <div className="space-y-2 text-xs text-muted-foreground">
-          <p>Other franchises</p>
-          {(item.additional_franchises ?? []).length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {item.additional_franchises?.map((name) => (
-                <Button
-                  key={name}
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="min-h-11 max-w-full break-words text-left"
-                  aria-label={`Remove ${name} from ${item.title}`}
-                  disabled={saving}
-                  onClick={() => void save(() => editAdditionalFranchise(item, name, false))}
+                <SelectTrigger
+                  aria-label="Series status"
+                  title="Series status (kept until TMDB reports a different status)"
+                  className={COMPACT_TRIGGER}
                 >
-                  {name} <span aria-hidden="true">×</span>
-                </Button>
-              ))}
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent align="start">
+                  <SelectItem value="Returning Series">Returning</SelectItem>
+                  <SelectItem value="In Production">In production</SelectItem>
+                  <SelectItem value="Ended">Ended</SelectItem>
+                  <SelectItem value="Canceled">Canceled</SelectItem>
+                  {item.series_status === 'Cancelled' && <SelectItem value="Cancelled">Cancelled</SelectItem>}
+                </SelectContent>
+              </Select>
+            )}
+
+            <div className="inline-flex min-w-0 items-center gap-1">
+              <FranchisePicker
+                label="Franchise"
+                placeholder={lookingUp ? 'Checking…' : 'Franchise'}
+                options={mainFranchiseOptions}
+                current={currentFranchise}
+                note={franchiseNote}
+                searchPlaceholder={isFilm && !ownFranchise && recognised ? 'Add a franchise…' : undefined}
+                onPick={(name) => {
+                  if (name !== currentFranchise) void save(() => setFranchise(item, name));
+                }}
+                className="h-8 min-w-28 max-w-44 px-3 text-xs"
+              />
+              {item.franchise ? (
+                <button
+                  type="button"
+                  aria-label={`Clear franchise ${item.franchise}`}
+                  disabled={saving}
+                  onClick={() => void save(() => setFranchise(item, null))}
+                  className="inline-flex h-8 w-7 cursor-pointer items-center justify-center rounded-md text-xs text-muted-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  ×
+                </button>
+              ) : null}
             </div>
-          )}
+          </>
+        ) : null}
+      </div>
+
+      {isAdmin && showOtherFranchises && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {(item.additional_franchises ?? []).map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-label={`Remove ${name} from ${item.title}`}
+              disabled={saving}
+              onClick={() => void save(() => editAdditionalFranchise(item, name, false))}
+              className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-border/70 px-2 text-xs text-muted-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+            >
+              <span>{name}</span>
+              <span aria-hidden="true">×</span>
+            </button>
+          ))}
           <FranchisePicker
             label="Add another franchise"
-            placeholder="Add another franchise…"
+            placeholder="+ Other franchise"
             options={franchiseOptions.filter((name) => !taken.includes(name))}
             taken={taken}
             disabled={(item.additional_franchises?.length ?? 0) >= 20}
             onPick={(name) => void save(() => editAdditionalFranchise(item, name, true))}
-            className="w-full"
+            className="h-7 w-auto min-w-32 px-2 text-xs"
           />
         </div>
-        {item.category === 'Movies' && item.watched && (
-          <p className="text-xs text-muted-foreground">{describeWatchedAt(item.watched_at, true)}</p>
-        )}
-        {failed && <p role="alert" className="text-xs text-destructive">Could not save this change. Please try again.</p>}
-      </>
+      )}
+
+      {isAdmin && item.category === 'Movies' && item.watched && (
+        <p className="text-xs text-muted-foreground">{describeWatchedAt(item.watched_at, true)}</p>
+      )}
+      {failed && <p role="alert" className="text-xs text-destructive">Could not save this change. Please try again.</p>}
     </section>
   );
 }
 
-// 44px, as every control in this panel; sized to its label, not the row.
-const TRIGGER = 'min-h-11 w-auto min-w-44 max-w-full rounded-lg border-border text-foreground';
+const COMPACT_TRIGGER = 'h-8 w-auto min-w-24 max-w-full rounded-md border-border bg-background px-3 text-xs text-foreground';

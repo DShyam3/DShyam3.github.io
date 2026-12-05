@@ -81,6 +81,8 @@ CREATE TABLE IF NOT EXISTS "public"."movies" (
     "franchise" "text",
     "additional_franchises" "text"[] DEFAULT '{}'::"text"[] NOT NULL,
     "last_activity_at" timestamp with time zone,
+    "rt_id" text,
+    "metacritic_id" text,
     CONSTRAINT "movies_additional_franchises_check" CHECK (cardinality("additional_franchises") <= 20 AND char_length(array_to_string("additional_franchises", '')) <= 1600 AND array_position("additional_franchises", NULL) IS NULL),
     CONSTRAINT "movies_additional_franchise_names_check" CHECK ("public"."valid_watchlist_franchise_names"("additional_franchises")),
     CONSTRAINT "movies_imdb_id_check" CHECK ("imdb_id" ~ '^tt[0-9]{7,10}$'),
@@ -89,7 +91,9 @@ CREATE TABLE IF NOT EXISTS "public"."movies" (
     CONSTRAINT "movies_rt_score_check" CHECK ("rt_score" BETWEEN 0 AND 100),
     CONSTRAINT "movies_metascore_check" CHECK ("metascore" BETWEEN 0 AND 100),
     CONSTRAINT "movies_tmdb_rating_check" CHECK ("tmdb_rating" BETWEEN 0 AND 10),
-    CONSTRAINT "movies_tmdb_votes_check" CHECK ("tmdb_votes" >= 0)
+    CONSTRAINT "movies_tmdb_votes_check" CHECK ("tmdb_votes" >= 0),
+    CONSTRAINT "movies_rt_id_check" CHECK ("rt_id" ~ '^(m|tv)/[a-z0-9][a-z0-9_-]{0,149}$'),
+    CONSTRAINT "movies_metacritic_id_check" CHECK ("metacritic_id" ~ '^(movie|tv)/[a-z0-9][a-z0-9_+!-]{0,149}$')
 );
 
 ALTER TABLE "public"."movies" OWNER TO "postgres";
@@ -235,6 +239,8 @@ CREATE TABLE IF NOT EXISTS "public"."tv_shows" (
     "franchise" "text",
     "additional_franchises" "text"[] DEFAULT '{}'::"text"[] NOT NULL,
     "last_activity_at" timestamp with time zone,
+    "rt_id" text,
+    "metacritic_id" text,
     CONSTRAINT "tv_shows_additional_franchises_check" CHECK (cardinality("additional_franchises") <= 20 AND char_length(array_to_string("additional_franchises", '')) <= 1600 AND array_position("additional_franchises", NULL) IS NULL),
     CONSTRAINT "tv_shows_additional_franchise_names_check" CHECK ("public"."valid_watchlist_franchise_names"("additional_franchises")),
     CONSTRAINT "tv_shows_imdb_id_check" CHECK ("imdb_id" ~ '^tt[0-9]{7,10}$'),
@@ -243,7 +249,9 @@ CREATE TABLE IF NOT EXISTS "public"."tv_shows" (
     CONSTRAINT "tv_shows_rt_score_check" CHECK ("rt_score" BETWEEN 0 AND 100),
     CONSTRAINT "tv_shows_metascore_check" CHECK ("metascore" BETWEEN 0 AND 100),
     CONSTRAINT "tv_shows_tmdb_rating_check" CHECK ("tmdb_rating" BETWEEN 0 AND 10),
-    CONSTRAINT "tv_shows_tmdb_votes_check" CHECK ("tmdb_votes" >= 0)
+    CONSTRAINT "tv_shows_tmdb_votes_check" CHECK ("tmdb_votes" >= 0),
+    CONSTRAINT "tv_shows_rt_id_check" CHECK ("rt_id" ~ '^(m|tv)/[a-z0-9][a-z0-9_-]{0,149}$'),
+    CONSTRAINT "tv_shows_metacritic_id_check" CHECK ("metacritic_id" ~ '^(movie|tv)/[a-z0-9][a-z0-9_+!-]{0,149}$')
 );
 
 ALTER TABLE "public"."tv_shows" OWNER TO "postgres";
@@ -1344,7 +1352,7 @@ COMMENT ON COLUMN "public"."movies"."imdb_votes" IS
     'How many IMDb users voted behind imdb_rating; a low count means a noisy rating. From OMDb, an unofficial aggregator, and shown beside the owner''s own score in watchlist_ratings. Null = not known.';
 
 COMMENT ON COLUMN "public"."movies"."rt_score" IS
-    'Rotten Tomatoes Tomatometer, 0 to 100: the percentage of critics'' reviews that are positive (not an average grade). from OMDb, an unofficial aggregator, and shown beside the owner''s own score in watchlist_ratings. Null = not known. Often missing for TV and for older or foreign films.';
+    'Rotten Tomatoes Tomatometer, 0 to 100: the percentage of critics'' reviews that are positive (not an average grade). From Wikidata''s Tomatometer statement (P444 by Rotten Tomatoes, method Tomatometer) when it has one, otherwise OMDb, an unofficial aggregator; a missing value from either never clears a stored one. Shown beside the owner''s own score in watchlist_ratings. Null = not known. Often missing for TV and for older or foreign films.';
 
 COMMENT ON COLUMN "public"."movies"."metascore" IS
     'Metacritic''s weighted critic score, 0 to 100, from OMDb, an unofficial aggregator, and shown beside the owner''s own score in watchlist_ratings. Null = not known. Often missing for TV and for older or foreign films.';
@@ -1362,7 +1370,7 @@ COMMENT ON COLUMN "public"."tv_shows"."imdb_votes" IS
     'How many IMDb users voted behind imdb_rating; a low count means a noisy rating. From OMDb, an unofficial aggregator, and shown beside the owner''s own score in watchlist_ratings. Null = not known.';
 
 COMMENT ON COLUMN "public"."tv_shows"."rt_score" IS
-    'Rotten Tomatoes Tomatometer, 0 to 100: the percentage of critics'' reviews that are positive (not an average grade). from OMDb, an unofficial aggregator, and shown beside the owner''s own score in watchlist_ratings. Null = not known. Often missing for TV and for older or foreign films.';
+    'Rotten Tomatoes Tomatometer, 0 to 100: the percentage of critics'' reviews that are positive (not an average grade). From Wikidata''s Tomatometer statement (P444 by Rotten Tomatoes, method Tomatometer) when it has one, otherwise OMDb, an unofficial aggregator; a missing value from either never clears a stored one. Shown beside the owner''s own score in watchlist_ratings. Null = not known. Often missing for TV and for older or foreign films.';
 
 COMMENT ON COLUMN "public"."tv_shows"."metascore" IS
     'Metacritic''s weighted critic score, 0 to 100, from OMDb, an unofficial aggregator, and shown beside the owner''s own score in watchlist_ratings. Null = not known. Often missing for TV and for older or foreign films.';
@@ -1615,6 +1623,18 @@ COMMENT ON COLUMN "public"."movies"."last_activity_at" IS
 COMMENT ON COLUMN "public"."tv_shows"."last_activity_at" IS
     'Owner-activity timestamp: set when the show is added, and bumped when library_state changes (touch_last_activity_at()) or an episode is marked or unmarked watched (touch_show_last_activity_from_episode()). Never moved by watchlist-cron-sync, which inserts newly aired episodes and rewrites metadata, nor by the scores refresh. NULL means no owner action since this column was added (existing rows are not backfilled).';
 
+COMMENT ON COLUMN "public"."movies"."rt_id" IS
+    'Rotten Tomatoes page path (m/<slug> or tv/<slug>) from Wikidata P1258, read by IMDb id in the nightly last shard of watchlist-cron-sync; the Inspector links the RT score pill to https://www.rottentomatoes.com/<rt_id>. Null = Wikidata has none; the pill then links to an RT search.';
+
+COMMENT ON COLUMN "public"."movies"."metacritic_id" IS
+    'Metacritic page path (movie/<slug> or tv/<slug>) from Wikidata P1712, read by IMDb id in the nightly last shard of watchlist-cron-sync; the Inspector links the Metacritic score pill to https://www.metacritic.com/<metacritic_id>/. Null = Wikidata has none; the pill then links to a Metacritic search.';
+
+COMMENT ON COLUMN "public"."tv_shows"."rt_id" IS
+    'Rotten Tomatoes page path (m/<slug> or tv/<slug>) from Wikidata P1258, read by IMDb id in the nightly last shard of watchlist-cron-sync; the Inspector links the RT score pill to https://www.rottentomatoes.com/<rt_id>. Null = Wikidata has none; the pill then links to an RT search.';
+
+COMMENT ON COLUMN "public"."tv_shows"."metacritic_id" IS
+    'Metacritic page path (movie/<slug> or tv/<slug>) from Wikidata P1712, read by IMDb id in the nightly last shard of watchlist-cron-sync; the Inspector links the Metacritic score pill to https://www.metacritic.com/<metacritic_id>/. Null = Wikidata has none; the pill then links to a Metacritic search.';
+
 -- Cached future dated instalments for TMDB film collections present in the
 -- library, refreshed nightly by watchlist-cron-sync so Discover's Coming soon
 -- catches newly announced sequels across every franchise (including older
@@ -1860,6 +1880,75 @@ ALTER FUNCTION "public"."set_season_omdb_scores"(integer, timestamp with time zo
 REVOKE ALL ON FUNCTION "public"."set_season_omdb_scores"(integer, timestamp with time zone, jsonb) FROM PUBLIC, "anon", "authenticated";
 
 GRANT EXECUTE ON FUNCTION "public"."set_season_omdb_scores"(integer, timestamp with time zone, jsonb) TO "service_role";
+
+-- Cron-only RPC for watchlist-cron-sync's critic-links pass: one round trip per
+-- nightly run writes only changed rows (the edge function has a 2s CPU budget,
+-- so ~2,000 single-row updates are not an option). rt_score is COALESCEd so a
+-- title Wikidata has no Tomatometer for keeps OMDb's. Each argument is a jsonb
+-- array of {imdb_id, rt_id, metacritic_id, rt_score}; returns rows updated.
+CREATE OR REPLACE FUNCTION "public"."set_critic_links"(
+    p_movies jsonb,
+    p_shows jsonb
+)
+    RETURNS integer
+    LANGUAGE plpgsql SECURITY INVOKER
+    SET search_path = ''
+    AS $$
+DECLARE
+  v_total integer := 0;
+  v_rows integer;
+BEGIN
+  IF jsonb_typeof(p_movies) = 'array' AND jsonb_array_length(p_movies) > 0 THEN
+    UPDATE public.movies m
+    SET rt_id = x.rt_id,
+        metacritic_id = x.metacritic_id,
+        rt_score = COALESCE(x.rt_score, m.rt_score)
+    FROM jsonb_to_recordset(p_movies) AS x(
+      imdb_id text,
+      rt_id text,
+      metacritic_id text,
+      rt_score smallint
+    )
+    WHERE m.imdb_id = x.imdb_id
+      AND (
+        m.rt_id IS DISTINCT FROM x.rt_id
+        OR m.metacritic_id IS DISTINCT FROM x.metacritic_id
+        OR (x.rt_score IS NOT NULL AND m.rt_score IS DISTINCT FROM x.rt_score)
+      );
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    v_total := v_total + v_rows;
+  END IF;
+
+  IF jsonb_typeof(p_shows) = 'array' AND jsonb_array_length(p_shows) > 0 THEN
+    UPDATE public.tv_shows t
+    SET rt_id = x.rt_id,
+        metacritic_id = x.metacritic_id,
+        rt_score = COALESCE(x.rt_score, t.rt_score)
+    FROM jsonb_to_recordset(p_shows) AS x(
+      imdb_id text,
+      rt_id text,
+      metacritic_id text,
+      rt_score smallint
+    )
+    WHERE t.imdb_id = x.imdb_id
+      AND (
+        t.rt_id IS DISTINCT FROM x.rt_id
+        OR t.metacritic_id IS DISTINCT FROM x.metacritic_id
+        OR (x.rt_score IS NOT NULL AND t.rt_score IS DISTINCT FROM x.rt_score)
+      );
+    GET DIAGNOSTICS v_rows = ROW_COUNT;
+    v_total := v_total + v_rows;
+  END IF;
+
+  RETURN v_total;
+END;
+$$;
+
+ALTER FUNCTION "public"."set_critic_links"(jsonb, jsonb) OWNER TO "postgres";
+
+REVOKE ALL ON FUNCTION "public"."set_critic_links"(jsonb, jsonb) FROM PUBLIC, "anon", "authenticated";
+
+GRANT EXECUTE ON FUNCTION "public"."set_critic_links"(jsonb, jsonb) TO "service_role";
 
 -- Update one custom franchise membership against the row's current array.
 -- A single UPDATE serializes concurrent edits so one device cannot replace

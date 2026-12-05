@@ -19,7 +19,7 @@ export interface WatchlistLibrary {
 // item in loadItemDescription instead.
 const MOVIE_COLUMNS = `id, title, platform, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime,
   watched, watched_at, library_state, collection_id, collection_name, franchise,
-  imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes` as const;
+  imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id` as const;
 const MOVIE_COLUMNS_WITH_EXTRA = `${MOVIE_COLUMNS}, additional_franchises` as const;
 
 // Deliberately not `tv_show_episodes (*)`. Every mount of this page was
@@ -29,7 +29,7 @@ const MOVIE_COLUMNS_WITH_EXTRA = `${MOVIE_COLUMNS}, additional_franchises` as co
 // when a detail dialog opens. As above: no `overview` (62 kB of tv_shows'
 // 108 kB).
 const SHOW_COLUMNS = `id, title, platform, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state, franchise,
-  imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes,
+  imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id,
   tv_show_seasons (
     id, season_number, release_date, watched,
     tv_show_episodes (id, episode_number, watched, runtime, release_date)
@@ -161,6 +161,8 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
       tmdb_rating: movie.tmdb_rating ?? undefined,
       tmdb_votes: movie.tmdb_votes ?? undefined,
       rt_score: movie.rt_score ?? undefined,
+      rt_id: (('rt_id' in movie ? movie.rt_id : null) as string | null) ?? undefined,
+      metacritic_id: (('metacritic_id' in movie ? movie.metacritic_id : null) as string | null) ?? undefined,
       metascore: movie.metascore ?? undefined,
       collection_id: movie.collection_id ?? undefined,
       collection_name: movie.collection_name ?? undefined,
@@ -206,6 +208,8 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
       tmdb_rating: show.tmdb_rating ?? undefined,
       tmdb_votes: show.tmdb_votes ?? undefined,
       rt_score: show.rt_score ?? undefined,
+      rt_id: (('rt_id' in show ? show.rt_id : null) as string | null) ?? undefined,
+      metacritic_id: (('metacritic_id' in show ? show.metacritic_id : null) as string | null) ?? undefined,
       metascore: show.metascore ?? undefined,
       episodesLoaded: false,
       seasons: (show.tv_show_seasons || [])

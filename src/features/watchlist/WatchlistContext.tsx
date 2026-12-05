@@ -145,6 +145,9 @@ export interface WatchlistItem {
   tmdb_votes?: number;
   rt_score?: number;
   metascore?: number;
+  /** Wikidata's page paths for the score links (`m/<slug>`, `movie/<slug>`); absent when unknown. */
+  rt_id?: string;
+  metacritic_id?: string;
   /** Films only: the TMDB collection (film series) it belongs to. */
   collection_id?: number;
   collection_name?: string;
@@ -842,7 +845,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
                     tv_show_id: show.id,
                     season_number: s.season_number,
                     release_date: s.air_date || null,
-                    trailer_key: pickTrailerKey(sDetails.videos?.results),
+                    trailer_key: pickTrailerKey(sDetails.videos?.results, s.season_number),
                     // Checked, so the sync's trailer backfill skips it.
                     trailer_checked_at: new Date().toISOString(),
                   };
@@ -1527,7 +1530,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
           if (target.category === 'Movies') {
             const { data: movie } = await supabase
               .from('movies')
-              .select('id, title, platform, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime, watched, watched_at, library_state, collection_id, collection_name, overview, trailer_key, directors, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes')
+              .select('id, title, platform, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime, watched, watched_at, library_state, collection_id, collection_name, overview, trailer_key, directors, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id')
               .eq('id', targetId)
               .maybeSingle();
             if (!movie) return;
@@ -1563,6 +1566,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
                       tmdb_rating: movie.tmdb_rating ?? undefined,
                       tmdb_votes: movie.tmdb_votes ?? undefined,
                       rt_score: movie.rt_score ?? undefined,
+                      rt_id: movie.rt_id ?? undefined,
+                      metacritic_id: movie.metacritic_id ?? undefined,
                       metascore: movie.metascore ?? undefined,
                     }
                   : row,
@@ -1570,7 +1575,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
             );
           } else {
             const baseShowColumns = `id, title, platform, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state,
-              overview, trailer_key, creators, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes`;
+              overview, trailer_key, creators, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id`;
             const [showResult, { data: lastWatched }] = await Promise.all([
               (async () => {
                 const withEpScores = await supabase
@@ -1665,6 +1670,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
                       tmdb_rating: show.tmdb_rating ?? undefined,
                       tmdb_votes: show.tmdb_votes ?? undefined,
                       rt_score: show.rt_score ?? undefined,
+                      rt_id: show.rt_id ?? undefined,
+                      metacritic_id: show.metacritic_id ?? undefined,
                       metascore: show.metascore ?? undefined,
                       episodesLoaded: true,
                       seasons: refreshedSeasons,

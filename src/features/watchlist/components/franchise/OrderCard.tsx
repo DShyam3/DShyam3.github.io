@@ -26,6 +26,7 @@ export function OrderCard({
   busy = false,
   open: controlledOpen,
   onToggle: controlledToggle,
+  onOpenRatings,
   onOpen,
   onAddToLibrary,
   onSeenIt,
@@ -40,6 +41,7 @@ export function OrderCard({
   busy?: boolean;
   open?: boolean;
   onToggle?: () => void;
+  onOpenRatings?: () => void;
   onOpen: (entry: OrderEntryView) => void;
   onAddToLibrary?: (entry: OrderEntryView) => void;
   onSeenIt?: (entry: OrderEntryView, when: WatchedWhen) => void;
@@ -74,6 +76,7 @@ export function OrderCard({
       }))}
       open={open}
       onToggle={handleToggle}
+      onOpenRatings={onOpenRatings}
     >
       {actions && (
         <div className="flex flex-wrap items-center gap-2">

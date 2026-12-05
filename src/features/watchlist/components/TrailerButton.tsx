@@ -18,6 +18,8 @@ interface TrailerButtonProps {
   title: string;
   /** Button text; defaults to "Watch trailer". */
   label?: string;
+  /** Renders either a standard button or a centered circular play overlay on a poster. */
+  variant?: 'button' | 'poster-overlay';
   className?: string;
 }
 
@@ -26,7 +28,13 @@ interface TrailerButtonProps {
  * only while the dialog is open, so nothing is requested from YouTube until
  * the button is pressed, and closing the dialog stops playback.
  */
-export function TrailerButton({ trailerKey, title, label = 'Watch trailer', className }: TrailerButtonProps) {
+export function TrailerButton({
+  trailerKey,
+  title,
+  label = 'Watch trailer',
+  variant = 'button',
+  className,
+}: TrailerButtonProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const embedUrl = trailerKey ? trailerEmbedUrl(trailerKey) : null;
@@ -35,17 +43,35 @@ export function TrailerButton({ trailerKey, title, label = 'Watch trailer', clas
 
   return (
     <>
-      <Button
-        ref={triggerRef}
-        variant="outline"
-        size="sm"
-        onClick={() => setOpen(true)}
-        className={cn('text-xs justify-center', className)}
-        aria-label={`${label}: ${title}`}
-      >
-        <Play className="h-3.5 w-3.5" />
-        {label}
-      </Button>
+      {variant === 'poster-overlay' ? (
+        <button
+          ref={triggerRef}
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label={`${label}: ${title}`}
+          title={label}
+          className={cn(
+            'group absolute inset-0 flex cursor-pointer items-center justify-center bg-black/20 transition-colors duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:bg-black/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+            className,
+          )}
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-black shadow-md transition-transform duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-105 group-active:scale-95">
+            <Play className="translate-x-px h-4 w-4 fill-current" aria-hidden="true" />
+          </span>
+        </button>
+      ) : (
+        <Button
+          ref={triggerRef}
+          variant="outline"
+          size="sm"
+          onClick={() => setOpen(true)}
+          className={cn('text-xs justify-center', className)}
+          aria-label={`${label}: ${title}`}
+        >
+          <Play className="h-3.5 w-3.5" />
+          {label}
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           className="max-w-4xl"

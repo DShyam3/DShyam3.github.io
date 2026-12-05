@@ -18,6 +18,7 @@ export function TvFranchiseCard({
   lookup,
   open: controlledOpen,
   onToggle: controlledToggle,
+  onOpenRatings,
   onOpen,
   onAddToLibrary,
   onSeenIt,
@@ -30,6 +31,7 @@ export function TvFranchiseCard({
   lookup: LibraryLookup;
   open?: boolean;
   onToggle?: () => void;
+  onOpenRatings?: (view: ReturnType<typeof buildOrderView>) => void;
   onOpen: (entry: OrderEntryView) => void;
   onAddToLibrary?: (entry: OrderEntryView) => void;
   onSeenIt?: (entry: OrderEntryView, when: WatchedWhen) => void;
@@ -62,6 +64,7 @@ export function TvFranchiseCard({
       }))}
       open={open}
       onToggle={handleToggle}
+      onOpenRatings={onOpenRatings ? () => onOpenRatings(view) : undefined}
     >
       {onSave && (
         <Button

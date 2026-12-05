@@ -13,12 +13,15 @@ import {
   lastTouched,
   libraryLookup,
   orderByLastTouched,
+  recognisedFranchise,
   sortByRelease,
   tvFranchisesFromLinks,
   unseenFilmCount,
   franchiseStarted,
   type LibraryLookup,
+  type FilmUniverseSummary,
   type OrderEntryInput,
+  type TvFranchiseSummary,
   type UniverseLibraryFilm,
 } from './franchise';
 import type { FilmUniverseMember } from './tmdb-types';
@@ -727,5 +730,36 @@ describe('collectionsInsideUniverses', () => {
 
   it('folds nothing without a universe', () => {
     expect(collectionsInsideUniverses([{ collectionId: 131292, entries: keys(1726) }], []).size).toBe(0);
+  });
+});
+
+describe('recognisedFranchise', () => {
+  const tvGroups: TvFranchiseSummary[] = [
+    { key: 'tv:76479', name: 'The Boys Universe', entries: [entry({ key: 'tv:76479', mediaType: 'tv' }), entry({ key: 'tv:205715', mediaType: 'tv' })] },
+  ];
+  const universes: FilmUniverseSummary[] = [{
+    id: 'Q642878',
+    name: 'Marvel Cinematic Universe',
+    entries: [entry({ key: 'movie:1726' }), entry({ key: 'movie:24428' })],
+    memberKeys: ['movie:1726', 'movie:24428'],
+    touched: { at: -1, id: -1 },
+  }];
+
+  it("names a show's spin-off group, or nothing", () => {
+    expect(recognisedFranchise({ category: 'TV Shows', tmdb_id: 205715 }, tvGroups, universes))
+      .toEqual({ name: 'The Boys Universe', source: 'spin-offs' });
+    expect(recognisedFranchise({ category: 'TV Shows', tmdb_id: 1, collection_name: 'Ignored' }, tvGroups, universes)).toBeNull();
+  });
+
+  it("prefers a film's universe over its collection, else the collection", () => {
+    expect(recognisedFranchise({ category: 'Movies', tmdb_id: 1726, collection_name: 'Iron Man Collection' }, tvGroups, universes))
+      .toEqual({ name: 'Marvel Cinematic Universe', source: 'universe' });
+    expect(recognisedFranchise({ category: 'Movies', tmdb_id: 251937, collection_name: ' A Haunted House Collection ' }, tvGroups, universes))
+      .toEqual({ name: 'A Haunted House Collection', source: 'collection' });
+  });
+
+  it('gives nothing without a TMDB id or any group', () => {
+    expect(recognisedFranchise({ category: 'Movies', tmdb_id: undefined, collection_name: 'X' }, tvGroups, universes)).toBeNull();
+    expect(recognisedFranchise({ category: 'Movies', tmdb_id: 5, collection_name: '  ' }, tvGroups, universes)).toBeNull();
   });
 });

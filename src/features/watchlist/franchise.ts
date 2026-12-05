@@ -504,6 +504,36 @@ export function collectionsInsideUniverses(
   );
 }
 
+export interface RecognisedFranchise {
+  name: string;
+  /** Where the grouping comes from: Wikidata spin-offs or universes, or a TMDB collection. */
+  source: 'spin-offs' | 'universe' | 'collection';
+}
+
+/**
+ * The card Franchises puts a library title on from outside data, ignoring
+ * its own `franchise`: a show's spin-off group, else nothing; a film's
+ * shared universe, which folds its collection in, else its TMDB collection.
+ * `tvGroups` and `universes` are the ones Franchises builds from the same library.
+ */
+export function recognisedFranchise(
+  item: Pick<WatchlistItem, 'category' | 'tmdb_id' | 'collection_name'>,
+  tvGroups: readonly TvFranchiseSummary[],
+  universes: readonly FilmUniverseSummary[],
+): RecognisedFranchise | null {
+  if (item.tmdb_id == null) return null;
+  if (item.category === 'TV Shows') {
+    const key = `tv:${item.tmdb_id}`;
+    const group = tvGroups.find((g) => g.entries.some((e) => e.key === key));
+    return group ? { name: group.name, source: 'spin-offs' } : null;
+  }
+  const key = `movie:${item.tmdb_id}`;
+  const universe = universes.find((u) => u.entries.some((e) => e.key === key));
+  if (universe) return { name: universe.name, source: 'universe' };
+  const collection = item.collection_name?.trim();
+  return collection ? { name: collection, source: 'collection' } : null;
+}
+
 export interface CustomFranchiseGroup {
   name: string;
   view: OrderView;

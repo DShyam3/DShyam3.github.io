@@ -157,6 +157,33 @@ export function useTMDB() {
         }
     }, [fetchTMDB, getPosterUrl, getBackdropUrl, queryClient]);
 
+    /** Season-specific synopsis, poster, and cast for a TV show's selected season. */
+    const getSeasonDetails = useCallback(async (tmdbId: number, seasonNumber: number) => {
+        try {
+            return await queryClient.fetchQuery({
+                queryKey: ['watchlist', 'tmdb-season-details', tmdbId, seasonNumber],
+                staleTime: 30 * 60 * 1000,
+                retry: detailRetry,
+                queryFn: async () => {
+                    const data = await fetchTMDB<{
+                        overview?: string | null;
+                        poster_path?: string | null;
+                        credits?: { cast?: { name?: string; order?: number }[] };
+                    }>(`tv/${tmdbId}/season/${seasonNumber}`, {
+                        append_to_response: 'credits',
+                    });
+                    if (!data) throw new Error('Season details unavailable');
+                    const overview = data.overview?.trim() || null;
+                    const poster = data.poster_path ? getPosterUrl(data.poster_path) : null;
+                    const top_cast = data.credits?.cast ? pickTopCast(data.credits.cast) : null;
+                    return { overview, poster, top_cast };
+                },
+            });
+        } catch {
+            return null;
+        }
+    }, [fetchTMDB, getPosterUrl, queryClient]);
+
     /** A film series and its parts; null when TMDB or the proxy fails. */
     /**
      * A film collection and its parts, or null on failure unless
@@ -335,6 +362,7 @@ export function useTMDB() {
         searchMulti,
         getPosterUrl,
         getMovieDetails,
+        getSeasonDetails,
         getCollection,
         getTvSpinoffs,
         getFilmUniverses,

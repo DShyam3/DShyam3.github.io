@@ -11,9 +11,16 @@ export const PUBLIC_CACHE_VERSION = 1;
 export const MAX_PERSISTED_AGE_MS = 24 * 60 * 60 * 1000;
 
 const PERSIST_INTERVAL_MS = 1_500;
-/** Longest a cache-aware fetch waits for the startup read before going to the network. */
+/** Longest a cache-aware fetch waits for browser storage before continuing. */
 export const RESTORE_TIMEOUT_MS = 1_500;
 const pendingRestores = new WeakMap<QueryClient, Promise<void>>();
+const flushers = new WeakMap<QueryClient, () => Promise<void>>();
+
+function waitForStorage(work: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout>;
+  const timeout = new Promise<void>((resolve) => { timer = setTimeout(resolve, RESTORE_TIMEOUT_MS); });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
 
 const PUBLIC_COLLECTION_TABLES = new Set([
   'site_content',
@@ -186,6 +193,12 @@ export function waitForPublicQueryRestore(queryClient: QueryClient): Promise<voi
   return pendingRestores.get(queryClient) ?? Promise.resolve();
 }
 
+/** Commit completed batches before the user can reload away their results. */
+export function flushPublicQueryPersistence(queryClient: QueryClient): Promise<void> {
+  const flush = flushers.get(queryClient);
+  return flush ? waitForStorage(flush()) : Promise.resolve();
+}
+
 /**
  * Hydrates public queries from IndexedDB on startup and batches subsequent
  * public cache updates back to IndexedDB. Safe no-op when IndexedDB is absent
@@ -202,27 +215,26 @@ export function attachPublicQueryPersistence(queryClient: QueryClient): () => vo
   }).catch(() => { /* An unreadable snapshot leaves the live queries available. */ });
   // WebKit can leave an IndexedDB open or get without any callback; a late
   // read still hydrates, and never over fresher data.
-  const restore = Promise.race([
-    read,
-    new Promise<void>((resolve) => { setTimeout(resolve, RESTORE_TIMEOUT_MS); }),
-  ]);
+  const restore = waitForStorage(read);
   pendingRestores.set(queryClient, restore);
 
   // Keep writes in order, including a pagehide that arrives during startup.
   let writes = restore;
   let queued = false;
   const flush = () => {
-    if (timer === null) return;
+    if (timer === null) return writes;
     clearTimeout(timer);
     timer = null;
-    if (queued) return;
+    if (queued) return writes;
     queued = true;
     writes = writes.then(async () => {
       queued = false;
       if (disposed) return;
       await writeSnapshot(buildPublicSnapshot(queryClient));
     }).catch(() => { /* A failed save must not stop every later one. */ });
+    return writes;
   };
+  flushers.set(queryClient, flush);
   const onVisibilityChange = () => {
     if (document.visibilityState === 'hidden') flush();
   };
@@ -238,6 +250,7 @@ export function attachPublicQueryPersistence(queryClient: QueryClient): () => vo
 
   return () => {
     disposed = true;
+    if (flushers.get(queryClient) === flush) flushers.delete(queryClient);
     if (timer !== null) clearTimeout(timer);
     window.removeEventListener('pagehide', flush);
     document.removeEventListener('visibilitychange', onVisibilityChange);

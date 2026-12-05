@@ -5,7 +5,6 @@ import { Footer } from '@/components/layout/Footer';
 import { WorkspaceRail } from '@/components/layout/WorkspaceRail';
 import { WorkspaceInspector } from '@/components/layout/WorkspaceInspector';
 import { CommandDock } from '@/components/layout/CommandDock';
-import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import { useDisplayMode } from '@/contexts/DisplayModeContext';
 import { useActiveApp } from '@/apps/useActiveApp';
 
@@ -46,9 +45,7 @@ export function AppShell({
   const { pathname } = useLocation();
   const activeApp = useActiveApp();
   const section = activeApp?.id ?? (pathname.split('/')[1] || 'about');
-  const { target, dockedDetail } = useWorkspaceInspector();
   const { railCollapsed, railCompact } = useDisplayMode();
-  const inspectorOpen = Boolean(target) || Boolean(dockedDetail);
   const mainRef = useRef<HTMLElement>(null);
   const toolbarRef = useRef<HTMLDivElement>(null);
   const hasToolbar = Boolean(toolbar);
@@ -98,11 +95,11 @@ export function AppShell({
         <Header title={title} subtitle={subtitle} />
       </div>
 
-      {/* The inspector column exists only while a record is picked; otherwise
-          the centre takes its width. Collapsing the left rail gives the active
-          app the full viewport width in standalone mode. */}
+      {/* Inspector details open in a centered popup dialog on desktop/tablet
+          and a bottom drawer on phones, so the centre workspace always keeps
+          its full width without reflowing. */}
       <div
-        data-inspector={inspectorOpen ? 'open' : 'closed'}
+        data-inspector="closed"
         data-rail={railCollapsed ? 'collapsed' : railCompact ? 'compact' : 'open'}
         className="app-frame-slot workspace-shell-grid flex-1 min-h-0"
       >

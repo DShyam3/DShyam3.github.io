@@ -31,13 +31,33 @@ export const TRAILER_VIDEO_PARAMS = { include_video_language: 'en,null' } as con
 /** How much a video type is wanted. Types not listed are never picked. */
 const TYPE_RANK: Record<string, number> = { Trailer: 2, Teaser: 1 };
 
+const SEASON_MENTION = /\b(?:season|series)\s+(\d{1,2})\b|\bS(\d{1,2})\b/gi;
+
+function seasonMentionRank(name: string | undefined, targetSeason?: number): number {
+  if (!name) return 1;
+  const mentioned = new Set<number>();
+  for (const m of name.matchAll(SEASON_MENTION)) {
+    const n = Number(m[1] || m[2]);
+    if (Number.isInteger(n) && n >= 1 && n <= 40) mentioned.add(n);
+  }
+  if (mentioned.size === 0) return 1;
+  if (targetSeason != null && targetSeason >= 1) {
+    return mentioned.has(targetSeason) ? 2 : 0;
+  }
+  // Show-level fallback (used for Season 1 when S1 has no trailer): penalize Season 2+ videos.
+  return mentioned.has(1) ? 1 : 0;
+}
+
 /**
  * The best YouTube trailer in a TMDB `videos` list, or null when there is
- * none. Trailers beat teasers, official beats fan-uploaded, English beats
- * other languages, and among equals the most recently published wins (a
- * "final trailer" over the first teaser-length cut).
+ * none. Prefers season-appropriate titles (avoiding Season 2+ trailers on
+ * show-level/Season 1 picks), then Trailers > Teasers, official > unofficial,
+ * English > other, and newest published_at.
  */
-export function pickTrailerKey(videos: TMDBVideo[] | undefined | null): string | null {
+export function pickTrailerKey(
+  videos: TMDBVideo[] | undefined | null,
+  targetSeason?: number,
+): string | null {
   let best: TMDBVideo | null = null;
   let bestScore: number[] = [];
   for (const video of videos ?? []) {
@@ -46,6 +66,7 @@ export function pickTrailerKey(videos: TMDBVideo[] | undefined | null): string |
     if (!typeRank) continue;
     const published = Date.parse(video.published_at ?? '');
     const score = [
+      seasonMentionRank(video.name, targetSeason),
       typeRank,
       video.official ? 1 : 0,
       video.iso_639_1 === 'en' ? 1 : 0,

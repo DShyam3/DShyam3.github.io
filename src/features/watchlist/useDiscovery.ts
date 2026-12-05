@@ -284,7 +284,7 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
   const feedsReady = !loading && ratingsStatus !== 'loading' && answersSettled;
   const recommendationFeed = (media: DiscoveryMedia, seeds: DiscoverySeed[]) => ({
     queryKey: ['watchlist', 'discovery', 'recommendations', media, week, isAdmin],
-    enabled: feedsReady && (type === 'all' || type === media),
+    enabled: feedsReady && (visible.recommendations || visible.likelySeen) && (type === 'all' || type === media),
     staleTime: 60 * 60 * 1000,
     limit: MAX_PAGES,
     context: { seeds, taste: liveTaste[media] },
@@ -361,7 +361,7 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
   const poolCutoff = new Date(week * 7 * 86_400_000).toISOString().slice(0, 10);
   const likelySeenPool = useDiscoveryPages({
     queryKey: ['watchlist', 'discovery', 'likely-seen-pool', week, isAdmin],
-    enabled: feedsReady,
+    enabled: feedsReady && visible.likelySeen,
     staleTime: Infinity,
     limit: LIKELY_SEEN_POOL_PAGES,
     context: likelySeenLanguages,
@@ -654,6 +654,7 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
   const personCredits = useQueries({
     queries: people.map((person) => ({
       queryKey: ['watchlist', 'discovery-person', person.role, person.name],
+      enabled: visible.likelySeen,
       staleTime: 7 * 24 * 60 * 60 * 1000,
       retry: false,
       queryFn: async (): Promise<{ cast: PersonCreditEntry[]; crew: PersonCreditEntry[] }> => {
@@ -901,7 +902,7 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
   // moves the ref, as it asks for a page, and that fetch re-renders.
   const likelySeenAutoPagesLeft = AUTO_LIKELY_SEEN_PAGES - autoLikelySeenRef.current;
   const likelySeenPaging = likelySeenStillPaging({
-    ready: likelySeenReady,
+    ready: likelySeenReady && visible.likelySeen,
     shown: likelySeen.length,
     target: TARGET_LIKELY_SEEN,
     libraryLoading: loading,

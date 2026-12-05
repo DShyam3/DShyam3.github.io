@@ -86,9 +86,9 @@ export const SERVICES: ServiceDefinition[] = [
   {
     id: 'wikidata',
     name: 'Wikidata',
-    description: 'Links TV series to their spin-offs and shared universes.',
+    description: 'Links TV series to their spin-offs and shared universes, and gives Rotten Tomatoes and Metacritic page links and Tomatometer scores.',
     howUsed: 'Queried by tmdb-proxy with your library’s TV IDs, cached for 24 hours.',
-    whyUsed: 'TMDB groups films into collections but not TV; Wikidata links connected series.',
+    whyUsed: 'TMDB groups films into collections but not TV; Wikidata links connected series. OMDb has mostly stopped returning Rotten Tomatoes scores and gives no page links.',
     providers: ['wikidata'],
     limitLabel: 'Counts towards the TMDB proxy limit',
     timeoutMs: null,
