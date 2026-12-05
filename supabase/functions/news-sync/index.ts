@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supa
 import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { corsOriginHeader } from '../_shared/site-origins.ts'
-import { recordApiUsage } from '../_shared/api-usage.ts'
+import { createUsageBatcher } from '../_shared/api-usage.ts'
 import { fetchPublic } from '../_shared/public-fetch.ts'
 import { resolveWithDns } from '../_shared/public-address.ts'
 import { readCapped } from '../_shared/read-capped.ts'
@@ -27,14 +27,24 @@ const FEED_MAX_BYTES = 4 * 1024 * 1024
 const KEEP_ITEMS_DAYS = 180
 /** shortcut: repos that never answer (private, renamed) are retried each run up to this cap; record misses if the cap starts to bind. */
 const HF_LOOKUPS_PER_RUN = 150
+/** No new Hugging Face batch starts after this, so a stalled host cannot cost the catalogue upsert that follows. */
+const HF_PHASE_MS = 45_000
 
-async function getJson(url: string, provider: string, endpoint: string): Promise<unknown> {
+type Usage = ReturnType<typeof createUsageBatcher>
+
+async function getJson(usage: Usage, url: string, provider: string, endpoint: string): Promise<unknown> {
   const startedAt = Date.now()
-  const res = await fetch(url, {
-    headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
-    signal: AbortSignal.timeout(20_000),
-  })
-  await recordApiUsage({ provider, endpoint, source: 'cron', statusCode: res.status, durationMs: Date.now() - startedAt })
+  let res: Response
+  try {
+    res = await fetch(url, {
+      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+      signal: AbortSignal.timeout(20_000),
+    })
+  } catch (err) {
+    usage.record({ provider, endpoint, statusCode: null, outcome: 'error', durationMs: Date.now() - startedAt })
+    throw err
+  }
+  usage.record({ provider, endpoint, statusCode: res.status, durationMs: Date.now() - startedAt })
   if (!res.ok) {
     await res.body?.cancel()
     throw new Error(`${provider} ${endpoint} returned ${res.status}`)
@@ -50,11 +60,18 @@ async function inBatches<T>(items: readonly T[], width: number, task: (item: T) 
 }
 
 async function syncHeadlines(db: SupabaseClient) {
-  const { data: sources, error } = await db.from('news_sources').select('id, feed_url').eq('enabled', true)
+  const { data: all, error } = await db.from('news_sources').select('id, feed_url, enabled')
   if (error) throw error
+  const sources = (all ?? []).filter((source) => source.enabled)
+  // Turning a source off takes its headlines with it.
+  const disabled = (all ?? []).filter((source) => !source.enabled).map((source) => source.id as string)
+  if (disabled.length) {
+    const { error: disabledError } = await db.from('news_items').delete().in('source_id', disabled)
+    if (disabledError) console.error('news-sync: disabled-source prune failed:', disabledError)
+  }
   let inserted = 0
   const failed: string[] = []
-  await inBatches(sources ?? [], 4, async (source: { id: string; feed_url: string }) => {
+  await inBatches(sources, 4, async (source: { id: string; feed_url: string }) => {
     try {
       // Feed addresses are data the admin can edit, so every hop passes the address rules.
       const signal = AbortSignal.timeout(15_000)
@@ -94,11 +111,11 @@ async function syncHeadlines(db: SupabaseClient) {
   const cutoff = new Date(Date.now() - KEEP_ITEMS_DAYS * 86_400_000).toISOString()
   const { error: pruneError } = await db.from('news_items').delete().lt('first_seen_at', cutoff)
   if (pruneError) console.error('news-sync: prune failed:', pruneError)
-  return { sources: sources?.length ?? 0, inserted, failed }
+  return { sources: sources.length, inserted, failed }
 }
 
-async function syncModels(db: SupabaseClient) {
-  const rows = modelRows(await getJson(OPENROUTER_MODELS, 'openrouter', 'models'))
+async function syncModels(db: SupabaseClient, usage: Usage) {
+  const rows = modelRows(await getJson(usage, OPENROUTER_MODELS, 'openrouter', 'models'))
   // A short catalogue is a failed answer, not a real one: never prune on it.
   if (rows.length < 100) throw new Error(`OpenRouter returned only ${rows.length} models`)
 
@@ -113,10 +130,13 @@ async function syncModels(db: SupabaseClient) {
     if (row.hugging_face_id && !(prior?.parameters_b || prior?.license)) wanted.add(row.hugging_face_id)
   }
   const details = new Map<string, ReturnType<typeof huggingFaceDetails>>()
+  const deadline = Date.now() + HF_PHASE_MS
   await inBatches([...wanted].slice(0, HF_LOOKUPS_PER_RUN), 6, async (repo) => {
-    if (!HF_REPO.test(repo)) return
+    // Past the deadline the rest wait for the next run; what came back is still saved.
+    if (!HF_REPO.test(repo) || Date.now() > deadline) return
     try {
       const json = await getJson(
+        usage,
         `https://huggingface.co/api/models/${repo}?expand[]=safetensors&expand[]=cardData&expand[]=tags`,
         'huggingface',
         'api/models',
@@ -150,13 +170,15 @@ async function syncModels(db: SupabaseClient) {
   return { models: full.length, sized: details.size, removed: gone.length }
 }
 
-async function syncArena(db: SupabaseClient) {
-  const rows: ArenaRow[] = []
+async function syncArena(db: SupabaseClient, usage: Usage) {
+  // Keyed by name: pages read by offset from a live dataset can repeat a row, and one upsert cannot touch a row twice.
+  const byName = new Map<string, ArenaRow>()
   for (let offset = 0; offset < 1000; offset += 100) {
-    const page = arenaRows(await getJson(`${ARENA_FILTER}&offset=${offset}&length=100`, 'lmarena', 'filter'), 'text')
-    rows.push(...page)
+    const page = arenaRows(await getJson(usage, `${ARENA_FILTER}&offset=${offset}&length=100`, 'lmarena', 'filter'), 'text')
+    for (const row of page) byName.set(row.model_name, row)
     if (page.length < 100) break
   }
+  const rows = [...byName.values()]
   if (rows.length < 50) throw new Error(`Arena returned only ${rows.length} rows`)
 
   const updatedAt = new Date().toISOString()
@@ -196,7 +218,8 @@ serve(async (req) => {
     if (!supabaseUrl || !serviceRoleKey || !anonKey) throw new Error('Supabase environment is not configured')
 
     const authHeader = req.headers.get('Authorization')
-    if (!isServiceRoleRequest(authHeader, serviceRoleKey)) {
+    const isServiceRole = isServiceRoleRequest(authHeader, serviceRoleKey)
+    if (!isServiceRole) {
       if (!authHeader) return json({ error: 'Unauthorized' }, 401)
       const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } })
       const denial = await requireAdmin(userClient)
@@ -204,11 +227,13 @@ serve(async (req) => {
     }
 
     const db = createClient(supabaseUrl, serviceRoleKey)
+    const usage = createUsageBatcher(isServiceRole ? 'cron' : 'edge')
     const [headlines, models, arena] = await Promise.all([
       settle('headlines', syncHeadlines(db)),
-      settle('models', syncModels(db)),
-      settle('arena', syncArena(db)),
+      settle('models', syncModels(db, usage)),
+      settle('arena', syncArena(db, usage)),
     ])
+    await usage.flush()
     return json({ ok: true, headlines, models, arena })
   } catch (error) {
     console.error('news-sync failed:', error)

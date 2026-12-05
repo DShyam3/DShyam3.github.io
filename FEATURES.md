@@ -509,7 +509,10 @@ memory available at full speed, the slower system RAM beside it, and the largest
 dense model that runs at 4-bit at full speed. Below is a table of open-weight
 models with their size (total and active), the memory needed at 4-bit and 8-bit,
 and for each machine a verdict: Runs well (20 tokens a second or more), Usable
-(5 or more), Too slow, or Won't fit. A row also gives the precision, whether it
+(5 or more), Too slow, Fits (it fits, but the machine's memory speed is not
+known, so there is no speed estimate), or Won't fit. A model that spills into
+system RAM is called Too slow whenever the RAM alone would hold it under 5
+tokens a second. A row also gives the precision, whether it
 spills into system RAM, and an estimated tokens a second. "Runs on mine" is the
 default; "All open models" removes the filter. The info button explains the
 estimate: weights at the chosen precision, plus 10% and 1 GB for context, with

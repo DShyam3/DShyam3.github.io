@@ -52,6 +52,20 @@ describe('parseMachine', () => {
     expect(machine.slowBandwidth).toBe(45);
   });
 
+  it('adds up a RAM kit and names a non-GeForce GPU by its own spec text', () => {
+    const machine = parseMachine({ id: 'r', name: 'Red Rig', specs: 'GPU: Radeon RX 7900 XTX 24GB\nRAM: 2x16GB DDR5' })!;
+    expect(machine.ramGb).toBe(32);
+    expect(machine.vramGb).toBe(24);
+    expect(machine.fastBandwidth).toBeNull();
+    expect(machine.summary).toBe('Radeon RX 7900 XTX 24GB · 24 GB VRAM + 32 GB RAM');
+  });
+
+  it('never reads a memory type or a GPU name as a kit', () => {
+    expect(parseMachine({ id: 'l', name: 'Thin', specs: 'CPU: Ryzen AI 9\nRAM: LPDDR5X 32GB' })!.ramGb).toBe(32);
+    expect(parseMachine({ id: 'g', name: 'Rig', specs: 'GPU: RTX 4090 GDDR6X 24GB\nRAM: 64GB DDR5' })!.vramGb).toBe(24);
+    expect(parseMachine({ id: 'w', name: 'Rig', specs: 'GPU: Gigabyte RTX 4080 Windforce 3X 16G\nRAM: 32GB DDR5' })!.vramGb).toBe(16);
+  });
+
   it('skips wishlist items and rows without a memory size', () => {
     expect(parseMachine({ ...LAPTOP, is_wishlist: true })).toBeNull();
     expect(parseMachine({ id: 'm', name: 'Mac Mini M4', specs: '' })).toBeNull();
@@ -114,6 +128,13 @@ describe('fitModel', () => {
   it('gives no speed when the bandwidth is unknown', () => {
     const unknown = { ...desktop, fastBandwidth: null };
     expect(fitModel(unknown, 8)).toMatchObject({ placement: 'gpu', tokensPerSecond: null, verdict: 'fits' });
+  });
+
+  it('still calls a spill slow when the GPU bandwidth is unknown but the RAM share alone is too slow', () => {
+    const unknown = { ...desktop, fastBandwidth: null };
+    expect(fitModel(unknown, 70)).toMatchObject({ placement: 'split', tokensPerSecond: null, verdict: 'slow' });
+    // A small mixture of experts could still be quick, so it stays "fits".
+    expect(fitModel(unknown, 35, 3)).toMatchObject({ placement: 'split', tokensPerSecond: null, verdict: 'fits' });
   });
 });
 
