@@ -1,7 +1,9 @@
 import { Fragment, useLayoutEffect, useRef, useState } from 'react';
-import { Clock } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ChevronDown, Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatMoneyCompact, languageAndCountryLabel } from '@/features/watchlist/detail-facts';
 import { formatRuntime } from '@/features/watchlist/watchlist-utils';
 import { PersonFilmographyDialog } from '@/features/watchlist/components/PersonFilmographyDialog';
 import type { WatchlistItem } from '@/features/watchlist/useWatchlist';
@@ -277,5 +279,166 @@ export function CreditsList({
         }}
       />
     </>
+  );
+}
+
+/**
+ * Compact cinema & TV metadata strip rendered below controls: language/origin,
+ * network/studio, budget & box office, writers/music, UK rent/buy providers,
+ * collection link, and an expandable full-cast disclosure with character names.
+ */
+export function TitleFactsStrip({
+  kind,
+  originalLanguage,
+  originCountry,
+  collectionName,
+  studios,
+  budget,
+  revenue,
+  writers,
+  composers,
+  rentProviders,
+  buyProviders,
+  extendedCast,
+}: {
+  kind: 'movie' | 'tv';
+  originalLanguage?: string | null;
+  originCountry?: readonly string[] | null;
+  collectionName?: string | null;
+  studios?: readonly string[];
+  budget?: number | null;
+  revenue?: number | null;
+  writers?: readonly string[];
+  composers?: readonly string[];
+  rentProviders?: readonly string[];
+  buyProviders?: readonly string[];
+  extendedCast?: readonly { name: string; character: string | null }[];
+}) {
+  const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
+  const [castOpen, setCastOpen] = useState(false);
+
+  const originLabel = languageAndCountryLabel(originalLanguage, originCountry);
+  const budgetLabel = formatMoneyCompact(budget);
+  const revenueLabel = formatMoneyCompact(revenue);
+  const financeLabel = [
+    budgetLabel ? `${budgetLabel} budget` : null,
+    revenueLabel ? `${revenueLabel} box office` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const rentBuyNames = Array.from(new Set([...(rentProviders ?? []), ...(buyProviders ?? [])])).slice(0, 5);
+  const hasAny =
+    Boolean(originLabel) ||
+    Boolean(collectionName) ||
+    Boolean(studios?.length) ||
+    Boolean(financeLabel) ||
+    Boolean(writers?.length) ||
+    Boolean(composers?.length) ||
+    rentBuyNames.length > 0 ||
+    (extendedCast?.length ?? 0) > 3;
+
+  if (!hasAny) return null;
+
+  return (
+    <div className="space-y-2 rounded-lg border border-border/50 bg-secondary/20 p-3 text-xs">
+      <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+        {originLabel ? (
+          <div className="min-w-0">
+            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Origin</dt>
+            <dd className="truncate text-foreground">{originLabel}</dd>
+          </div>
+        ) : null}
+        {studios && studios.length > 0 ? (
+          <div className="min-w-0">
+            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+              {kind === 'tv' ? 'Network' : 'Studio'}
+            </dt>
+            <dd className="truncate text-foreground">{studios.join(', ')}</dd>
+          </div>
+        ) : null}
+        {financeLabel ? (
+          <div className="min-w-0">
+            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Box office</dt>
+            <dd className="truncate font-mono text-[11px] tabular-nums text-foreground">{financeLabel}</dd>
+          </div>
+        ) : null}
+        {collectionName ? (
+          <div className="min-w-0">
+            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Collection</dt>
+            <dd className="truncate">
+              <Link
+                to="/watchlist/franchises"
+                className="text-foreground underline decoration-border underline-offset-4 transition-colors hover:decoration-foreground"
+              >
+                {collectionName}
+              </Link>
+            </dd>
+          </div>
+        ) : null}
+        {writers && writers.length > 0 ? (
+          <div className="min-w-0">
+            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Written by</dt>
+            <dd className="text-foreground">
+              <ClickableNameList names={[...writers]} onSelect={setSelectedPerson} />
+            </dd>
+          </div>
+        ) : null}
+        {composers && composers.length > 0 ? (
+          <div className="min-w-0">
+            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Music</dt>
+            <dd className="text-foreground">
+              <ClickableNameList names={[...composers]} onSelect={setSelectedPerson} max={2} />
+            </dd>
+          </div>
+        ) : null}
+        {rentBuyNames.length > 0 ? (
+          <div className="min-w-0 sm:col-span-2">
+            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Rent / Buy (UK)</dt>
+            <dd className="truncate text-foreground">{rentBuyNames.join(', ')}</dd>
+          </div>
+        ) : null}
+      </dl>
+
+      {extendedCast && extendedCast.length > 3 ? (
+        <div className="border-t border-border/50 pt-2">
+          <button
+            type="button"
+            aria-expanded={castOpen}
+            onClick={() => setCastOpen((open) => !open)}
+            className="inline-flex min-h-8 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
+          >
+            <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', castOpen && 'rotate-180')} aria-hidden="true" />
+            <span>{castOpen ? 'Hide full cast' : `Full cast (${extendedCast.length})`}</span>
+          </button>
+          {castOpen ? (
+            <ul className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+              {extendedCast.map((member) => (
+                <li key={`${member.name}-${member.character ?? ''}`} className="flex min-w-0 items-baseline justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPerson(member.name)}
+                    className="truncate text-left font-medium text-foreground underline decoration-border/70 underline-offset-4 transition-colors hover:decoration-foreground"
+                  >
+                    {member.name}
+                  </button>
+                  {member.character ? (
+                    <span className="truncate text-[11px] text-muted-foreground">{member.character}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
+
+      <PersonFilmographyDialog
+        name={selectedPerson}
+        open={selectedPerson !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedPerson(null);
+        }}
+      />
+    </div>
   );
 }

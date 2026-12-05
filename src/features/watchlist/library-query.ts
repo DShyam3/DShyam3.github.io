@@ -33,7 +33,7 @@ const SHOW_COLUMNS = `id, title, platform, platforms, watch_links, genre, genre_
   imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id,
   tv_show_seasons (
     id, season_number, release_date, watched,
-    tv_show_episodes (id, episode_number, watched, runtime, release_date)
+    tv_show_episodes (id, episode_number, watched, watched_at, runtime, release_date)
   )` as const;
 const SHOW_COLUMNS_WITH_EXTRA = `${SHOW_COLUMNS}, additional_franchises` as const;
 
@@ -98,7 +98,7 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
         .select(`id, title, platform, genre, status, poster, release_date, tmdb_id, library_state,
           imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes,
           tv_show_seasons (id, season_number, release_date, watched,
-            tv_show_episodes (id, episode_number, watched, runtime, release_date))`, { count: 'exact' })
+            tv_show_episodes (id, episode_number, watched, watched_at, runtime, release_date))`, { count: 'exact' })
         .order('title', { ascending: true }).order('id', { ascending: true }).range(from, to), (show) => String(show.id));
     })(),
     selectAllPages((from, to) => supabase
@@ -235,6 +235,7 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
               // Filled in by loadShowEpisodes.
               title: '',
               watched: ep.watched,
+              watched_at: 'watched_at' in ep ? (ep.watched_at ?? null) : null,
               runtime: ep.runtime ?? undefined,
               release_date: ep.release_date ?? undefined,
             })),

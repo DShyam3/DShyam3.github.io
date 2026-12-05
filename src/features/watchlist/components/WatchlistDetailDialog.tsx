@@ -9,7 +9,8 @@ import { TrailerButton } from './TrailerButton';
 import { LibraryActions } from './LibraryActions';
 import { PersonalRating } from './PersonalRating';
 import { useAuth } from '@/contexts/AuthContext';
-import { CreditsList, CreditsPlaceholder, DetailSynopsis } from './WatchlistDetailParts';
+import { CreditsList, CreditsPlaceholder, DetailSynopsis, TitleFactsStrip } from './WatchlistDetailParts';
+import { formatVoteCount } from '@/features/watchlist/detail-facts';
 import { ImdbLogo, MetacriticLogo, RottenTomatoesLogo, TmdbLogo } from './ScoreLogos';
 import {
   currentSeasonNumber,
@@ -145,6 +146,7 @@ export function WatchlistDetailDialog({
     removeFavourite,
     removeWatchlistItem,
     subscribedPlatforms,
+    toggleSeasonWatched: contextToggleSeasonWatched,
   } = useWatchlist();
   const { removeFromScheduleByWatchlistId } = useSchedule();
   const removeFromScheduleRef = useRef(removeFromScheduleByWatchlistId);
@@ -153,6 +155,11 @@ export function WatchlistDetailDialog({
   }, [removeFromScheduleByWatchlistId]);
   const { getMovieDetails, getSeasonDetails } = useTMDB();
   const { isAdmin } = useAuth();
+
+  // Several entry points (Today, Franchises, Discover, Schedule) open this
+  // dialog without threading toggleSeasonWatched; fall back to context for admins.
+  const resolvedToggleSeasonWatched =
+    toggleSeasonWatched ?? (isAdmin ? contextToggleSeasonWatched : undefined);
 
   const handleDelete = useMemo(() => {
     if (onDelete) return onDelete;
@@ -454,6 +461,11 @@ export function WatchlistDetailDialog({
                     ) : null;
                   })()}
                   {releaseLabel ? <span>{heroPlatform ? '· ' : ''}{releaseLabel}</span> : null}
+                  {tmdbDetail?.certification ? (
+                    <span className="rounded border border-white/30 px-1 text-[10px] font-semibold text-white/90">
+                      {tmdbDetail.certification}
+                    </span>
+                  ) : null}
                   {regularSeasonCount > 0 ? (
                     <span>
                       · {regularSeasonCount} season{regularSeasonCount === 1 ? '' : 's'}
@@ -470,6 +482,11 @@ export function WatchlistDetailDialog({
                 {item.genres && item.genres.length > 0 ? (
                   <p className="truncate text-[11px] text-white/75">{item.genres.join(' · ')}</p>
                 ) : null}
+                {tmdbDetail?.tagline ? (
+                  <p className="truncate text-[11px] italic text-white/70" title={tmdbDetail.tagline}>
+                    “{tmdbDetail.tagline}”
+                  </p>
+                ) : null}
 
                 {/* Unified Score + Personal Rating + Favourite Row */}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-xs [text-shadow:0_1px_2px_rgb(0_0_0/0.6)]">
@@ -482,7 +499,12 @@ export function WatchlistDetailDialog({
                       className={HERO_SCORE}
                     >
                       <ImdbLogo className="h-5 w-10" />
-                      {item.imdb_rating.toFixed(1)}
+                      <span>{item.imdb_rating.toFixed(1)}</span>
+                      {formatVoteCount(item.imdb_votes) ? (
+                        <span className="font-mono text-[10px] font-normal text-white/65">
+                          ({formatVoteCount(item.imdb_votes)})
+                        </span>
+                      ) : null}
                     </a>
                   ) : null}
                   {item.rt_score != null && item.rt_score > 0 ? (
@@ -518,7 +540,12 @@ export function WatchlistDetailDialog({
                       className={HERO_SCORE}
                     >
                       <TmdbLogo className="h-5 w-11" />
-                      {tmdbRating.toFixed(1)}
+                      <span>{tmdbRating.toFixed(1)}</span>
+                      {formatVoteCount(item.tmdb_votes ?? tmdbDetail?.tmdb_votes) ? (
+                        <span className="font-mono text-[10px] font-normal text-white/65">
+                          ({formatVoteCount(item.tmdb_votes ?? tmdbDetail?.tmdb_votes)})
+                        </span>
+                      ) : null}
                     </a>
                   ) : null}
 
@@ -631,6 +658,22 @@ export function WatchlistDetailDialog({
             isScheduled={isScheduled}
           />
 
+          {/* Compact Cinema & TV Facts (Origin, Studio/Network, Box Office, Writers, Rent/Buy, Full Cast) */}
+          <TitleFactsStrip
+            kind={isTVShow ? 'tv' : 'movie'}
+            originalLanguage={item.original_language}
+            originCountry={item.origin_country}
+            collectionName={item.collection_name ?? item.franchise}
+            studios={tmdbDetail?.studios}
+            budget={tmdbDetail?.budget}
+            revenue={tmdbDetail?.revenue}
+            writers={tmdbDetail?.writers}
+            composers={tmdbDetail?.composers}
+            rentProviders={tmdbDetail?.rent_providers}
+            buyProviders={tmdbDetail?.buy_providers}
+            extendedCast={tmdbDetail?.extended_cast}
+          />
+
           {/* Always-Open Rating Map + Active Season Episodes + Horizontal Best -> Worst Bar */}
           {hasSeasons && item.seasons ? (
             <div role="region" aria-label="Episodes">
@@ -646,7 +689,7 @@ export function WatchlistDetailDialog({
                 selectedSeason={selectedSeason}
                 onSelectSeason={pickSeason}
                 toggleEpisodeWatched={toggleEpisodeWatched}
-                toggleSeasonWatched={toggleSeasonWatched}
+                toggleSeasonWatched={resolvedToggleSeasonWatched}
                 isEpisodeWatched={isEpisodeWatched}
                 isSeasonWatched={isSeasonWatched}
               />
@@ -716,6 +759,7 @@ export function WatchlistDetailDialog({
     activeDescription,
     activeCast,
     tmdbRating,
+    tmdbDetail,
     hasCredits,
     detailsPending,
     showSynopsis,
@@ -738,7 +782,7 @@ export function WatchlistDetailDialog({
     selectedSeason,
     pickSeason,
     toggleEpisodeWatched,
-    toggleSeasonWatched,
+    resolvedToggleSeasonWatched,
     isEpisodeWatched,
     isSeasonWatched,
     onSchedule,

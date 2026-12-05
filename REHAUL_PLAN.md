@@ -341,12 +341,9 @@ browser-first and quick. Its first step, steady detail views, working offline,
 and addresses for titles and shelves, is in REHAUL_HISTORY.md. Scores only: no
 user or critic review text, by the owner's choice.
 
-1. **Title details, filled in.** Fill the gaps against Letterboxd, IMDb and
-   streaming apps from data already held or cheaply read: where to watch,
-   runtimes, collections, people.
-2. **Announced, not dated.** New films and series from people and franchises
+1. **Announced, not dated.** New films and series from people and franchises
    the owner rates highly, shown before a release date exists.
-3. **Diary heatmap and a spoiler guard.** A year-at-a-glance grid of watches,
+2. **Diary heatmap and a spoiler guard.** A year-at-a-glance grid of watches,
    and episode titles and stills hidden past the next unwatched episode.
 
 Left from step 1's review, small, before item 1 if a session has room:

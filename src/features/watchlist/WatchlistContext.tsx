@@ -86,6 +86,7 @@ export interface Episode {
   release_date?: string;
   runtime?: number;
   watched?: boolean;
+  watched_at?: string | null;
   imdb_id?: string;
   imdb_rating?: number;
   tmdb_rating?: number;
