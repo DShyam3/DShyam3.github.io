@@ -113,6 +113,67 @@ export function getPlatform(providers: TMDBRegionProviders | undefined): string 
   return getPlatforms(providers)[0] ?? 'Online'
 }
 
+const STREAMING_AVAILABILITY_SERVICE_MAP: Record<string, string> = {
+  netflix: 'Netflix',
+  prime: 'Prime Video',
+  disney: 'Disney+',
+  apple: 'Apple TV+',
+  iplayer: 'BBC iPlayer',
+  bbc: 'BBC iPlayer',
+  itvx: 'ITVX',
+  itv: 'ITVX',
+  now: 'NOW',
+  paramount: 'Paramount+',
+  all4: 'Channel 4',
+  channel4: 'Channel 4',
+  crunchyroll: 'Crunchyroll',
+}
+
+/**
+ * Parse UK (`gb`) direct deep links from Movie of the Night's Streaming
+ * Availability API (`GET /shows/{imdb_id}?country=gb`). Accepts subscription,
+ * free, and addon options only (ignoring rent/buy), and validates https URLs.
+ */
+export function parseStreamingAvailabilityLinks(payload: unknown): Record<string, string> {
+  if (!payload || typeof payload !== 'object') return {}
+  const root = payload as {
+    streamingOptions?: { gb?: unknown }
+    result?: { streamingOptions?: { gb?: unknown } }
+  }
+  const options = root.streamingOptions?.gb ?? root.result?.streamingOptions?.gb
+  if (!Array.isArray(options)) return {}
+
+  const links: Record<string, string> = {}
+  for (const raw of options) {
+    if (!raw || typeof raw !== 'object') continue
+    const opt = raw as {
+      service?: { id?: unknown; name?: unknown }
+      type?: unknown
+      link?: unknown
+    }
+    const type = typeof opt.type === 'string' ? opt.type.toLowerCase() : ''
+    if (type !== 'subscription' && type !== 'free' && type !== 'addon') continue
+
+    const serviceId = typeof opt.service?.id === 'string' ? opt.service.id.toLowerCase() : ''
+    const platform = STREAMING_AVAILABILITY_SERVICE_MAP[serviceId]
+    if (!platform || links[platform]) continue
+
+    const link = typeof opt.link === 'string' ? opt.link.trim() : ''
+    if (!/^https:\/\//i.test(link)) continue
+
+    // Normalise Amazon shopping/video URLs to primevideo.com/detail/<id> for mobile app handoff.
+    if (platform === 'Prime Video') {
+      const m = /^https:\/\/(?:www\.)?amazon\.(?:co\.uk|com)\/(?:gp\/video\/detail|dp)\/([A-Za-z0-9]{6,40})/i.exec(link)
+      if (m) {
+        links[platform] = `https://www.primevideo.com/detail/${m[1]}`
+        continue
+      }
+    }
+    links[platform] = link
+  }
+  return links
+}
+
 // Mirror of src/features/watchlist/trailer.ts. Deno cannot import from src/,
 // so this is a hand-maintained copy -- change both together.
 const YOUTUBE_KEY = /^[A-Za-z0-9_-]{6,20}$/
