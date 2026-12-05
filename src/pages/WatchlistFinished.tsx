@@ -99,7 +99,7 @@ export default function WatchlistFinished() {
   const sortOptions = searching
     ? []
     : SHELF_SORTS.Finished.filter((option) => option !== 'rating' || isAdmin);
-  const [chosenSort, setSortOrder] = useState<LibrarySort>(() => SHELF_SORTS.Finished[0] ?? 'watched');
+  const [chosenSort, setSortOrder] = useState<LibrarySort>(() => SHELF_SORTS.Finished[0] ?? 'alphabetical');
   const sortOrder = sortOptions.includes(chosenSort) ? chosenSort : sortOptions[0] ?? 'alphabetical';
   const sortable = sortOptions.length > 1;
 
