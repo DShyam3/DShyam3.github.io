@@ -1,6 +1,7 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Skeleton } from '@/components/ui/skeleton';
 import { formatRuntime } from '@/features/watchlist/watchlist-utils';
 import { PersonFilmographyDialog } from '@/features/watchlist/components/PersonFilmographyDialog';
 import type { WatchlistItem } from '@/features/watchlist/useWatchlist';
@@ -67,15 +68,61 @@ export function RuntimeRow({
   );
 }
 
-export function DetailDescription({
-  text,
-  className,
-}: {
-  text: string;
-  className?: string;
-}) {
+/**
+ * A synopsis held to four lines in a box that is four lines tall from the
+ * first paint, loading or not, so a season's longer synopsis or a late load
+ * never moves the controls below it. `Read more` sits over the last line;
+ * only the reader's own click changes the height. Sized in `em`, so the box
+ * grows with the text when it is enlarged.
+ */
+export function DetailSynopsis({ text, loading }: { text?: string; loading: boolean }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [clipped, setClipped] = useState(false);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || expanded) return;
+    const measure = () => setClipped(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text, expanded]);
+
+  if (loading && !text) {
+    return (
+      <div aria-hidden="true" className="flex min-h-[6.5em] flex-col justify-around py-[0.3em]">
+        {['w-full', 'w-full', 'w-11/12', 'w-2/3'].map((width, index) => (
+          <Skeleton key={index} className={cn('h-[0.75em]', width)} />
+        ))}
+      </div>
+    );
+  }
   return (
-    <p className={cn('text-sm text-muted-foreground mt-4', className)}>{text}</p>
+    <div className="relative">
+      <p
+        ref={ref}
+        className={cn('min-h-[6.5em] leading-relaxed text-muted-foreground', !expanded && 'line-clamp-4')}
+      >
+        {text}
+      </p>
+      {clipped || expanded ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((open) => !open)}
+          className={cn(
+            "cursor-pointer rounded font-medium text-foreground underline decoration-border underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-foreground [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-y-3 [@media(pointer:coarse)]:before:-inset-x-2 [@media(pointer:coarse)]:before:content-['']",
+            expanded
+              ? 'relative mt-1 leading-relaxed'
+              : 'absolute bottom-0 right-0 bg-popover pl-1 leading-relaxed shadow-[-1.5em_0_1em_hsl(var(--popover))]',
+          )}
+        >
+          {expanded ? 'Show less' : 'Read more'}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
@@ -116,6 +163,24 @@ function ClickableNameList({
       })}
       {remaining > 0 ? ` and ${remaining} more` : null}
     </>
+  );
+}
+
+/** CreditsList's column layout while its names load: the same two blocks, no text. */
+export function CreditsPlaceholder({ className }: { className?: string }) {
+  return (
+    <div aria-hidden="true" className={cn('space-y-3', className)}>
+      <div className="space-y-1">
+        <Skeleton className="h-2.5 w-16" />
+        <Skeleton className="h-3 w-28" />
+      </div>
+      <div className="space-y-1">
+        <Skeleton className="h-2.5 w-14" />
+        <Skeleton className="h-3 w-24" />
+        <Skeleton className="h-3 w-28" />
+        <Skeleton className="h-3 w-20" />
+      </div>
+    </div>
   );
 }
 
@@ -167,7 +232,9 @@ export function CreditsList({
                 Starring
               </div>
               <ul className="space-y-1">
-                {cast.slice(0, 4).map((name) => (
+                {/* Three, as the library stores: a season's longer cast
+                    swapping in must not add a line. */}
+                {cast.slice(0, 3).map((name) => (
                   <li key={name}>
                     <button
                       type="button"

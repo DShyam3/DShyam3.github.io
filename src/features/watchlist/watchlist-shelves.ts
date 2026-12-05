@@ -8,6 +8,7 @@ import {
   MORE_SHELVES,
   matchesLibraryType,
   nextAirDate,
+  shelfFromParam,
   type LibraryShelf,
   type LibraryType,
 } from '@/features/watchlist/library-state';
@@ -89,6 +90,98 @@ export const writeStoredType = (type: LibraryType): void => {
     // Unavailable storage only means the choice resets next visit.
   }
 };
+
+/** Everything that decides which titles the Library shows, and in what order. */
+export interface LibraryView {
+  shelf: Shelf;
+  type: LibraryType;
+  query: string;
+  searchAllShelves: boolean;
+  platform: string | null;
+  genre: string | null;
+  autoCategory: LibraryCategory | null;
+  status: string | null;
+  sort: LibrarySort;
+}
+
+const VIEW_KEYS = ['shelf', 'type', 'q', 'in', 'platform', 'genre', 'kind', 'status', 'sort', 'category'];
+const shelfSlug = (shelf: Shelf) => shelf.toLowerCase().replace(/ /g, '-');
+const defaultSort = (shelf: Shelf): LibrarySort => SHELF_SORTS[shelf][0] ?? 'alphabetical';
+/** A filter value from the address: free text, bounded. An unknown one matches nothing. */
+const filterParam = (value: string | null) => (value && value.length <= 80 ? value : null);
+
+/**
+ * The view an address names. `shelf` is this page's own; an old `?category=`
+ * slug still lands on its shelf. Finished has its own tab, so neither names it. A
+ * link opens on All unless it names a type; a plain visit takes the last
+ * type picked.
+ */
+export function libraryViewFromParams(params: URLSearchParams, storedType: LibraryType): LibraryView {
+  const named = SHELVES.find((shelf) => shelf !== 'Finished' && shelfSlug(shelf) === params.get('shelf'));
+  const legacy = shelfFromParam(params.get('category'));
+  const shelf = named ?? (legacy && legacy.shelf !== 'Finished' ? legacy.shelf : 'Watching');
+  const typeParam = params.get('type');
+  const type: LibraryType = typeParam === 'all' || typeParam === 'movie' || typeParam === 'tv'
+    ? typeParam
+    : named || legacy ? legacy?.type ?? 'all' : storedType;
+  const sortParam = params.get('sort') as LibrarySort | null;
+  const kind = params.get('kind') as LibraryCategory | null;
+  const query = (params.get('q') ?? '').slice(0, 200);
+  return {
+    shelf,
+    type,
+    query,
+    searchAllShelves: !(query && params.get('in') === 'shelf'),
+    platform: filterParam(params.get('platform')),
+    genre: filterParam(params.get('genre')),
+    autoCategory: kind && LIBRARY_CATEGORIES.includes(kind) ? kind : null,
+    status: filterParam(params.get('status')),
+    sort: sortParam && SHELF_SORTS[shelf].includes(sortParam) ? sortParam : defaultSort(shelf),
+  };
+}
+
+const PLACE_KEY = 'watchlist-library-place';
+
+/** How far down a view the list was: the scroll offset and how many cards were drawn. */
+export interface LibraryPlace {
+  view: string;
+  top: number;
+  count: number;
+}
+
+/** The place kept for this tab, if it was in the same view. */
+export function readLibraryPlace(view: string): LibraryPlace | null {
+  try {
+    const place = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null') as LibraryPlace | null;
+    return place?.view === view && Number.isFinite(place.top) && Number.isInteger(place.count) ? place : null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeLibraryPlace(place: LibraryPlace): void {
+  try {
+    sessionStorage.setItem(PLACE_KEY, JSON.stringify(place));
+  } catch {
+    // Unavailable storage only means Back starts at the top.
+  }
+}
+
+/** The address for a view, keeping any other parameter (an open title). */
+export function withLibraryView(params: URLSearchParams, view: LibraryView): URLSearchParams {
+  const next = new URLSearchParams();
+  next.set('shelf', shelfSlug(view.shelf));
+  next.set('type', view.type);
+  if (view.query) next.set('q', view.query);
+  if (view.query && !view.searchAllShelves) next.set('in', 'shelf');
+  if (view.platform) next.set('platform', view.platform);
+  if (view.genre) next.set('genre', view.genre);
+  if (view.autoCategory) next.set('kind', view.autoCategory);
+  if (view.status) next.set('status', view.status);
+  if (view.sort !== defaultSort(view.shelf)) next.set('sort', view.sort);
+  for (const [key, value] of params) if (!VIEW_KEYS.includes(key)) next.append(key, value);
+  return next;
+}
 
 export const ALL_PLATFORMS = [
   'Netflix',

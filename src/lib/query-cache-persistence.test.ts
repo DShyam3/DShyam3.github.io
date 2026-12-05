@@ -8,32 +8,45 @@ import {
   hydratePublicSnapshot,
   isPersistablePublicQueryKey,
   MAX_PERSISTED_AGE_MS,
+  maxPersistedAgeMs,
+  OFFLINE_PERSISTED_AGE_MS,
   PUBLIC_CACHE_VERSION,
   RESTORE_TIMEOUT_MS,
   waitForPublicQueryRestore,
 } from './query-cache-persistence';
 
-it('flushes continuous updates and pending background saves after restoring the original snapshot', async () => {
-  vi.useFakeTimers();
-  const previous = new QueryClient();
-  previous.setQueryData(['books'], ['saved before reload']);
-  const read = { result: buildPublicSnapshot(previous), onsuccess: () => {} };
-  const put = vi.fn();
-  let commit = (complete: () => void) => queueMicrotask(complete);
+interface StoredRecord {
+  version: number;
+  entry: { queryKey: unknown; queryHash: string; state: { data: unknown } };
+}
+
+/** An IndexedDB stand-in: one store of records, each transaction logged with what it put. */
+function fakeIndexedDb(stored: Map<string, StoredRecord>) {
+  const read = { result: [...stored.values()], onsuccess: () => {} };
+  const transactions: string[][] = [];
+  const control = { commit: (complete: () => void) => queueMicrotask(complete) };
   const db = {
     close: () => {},
     transaction: () => {
-      const tx = {
-        oncomplete: () => {},
-        objectStore: () => ({
-          get: () => read,
-          put: (snapshot: ReturnType<typeof buildPublicSnapshot>) => {
-            put(snapshot);
-            commit(() => tx.oncomplete());
-          },
-        }),
+      const tx = { oncomplete: () => {}, onerror: () => {}, onabort: () => {} };
+      const puts: string[] = [];
+      let ending = false;
+      const end = () => {
+        if (ending) return;
+        ending = true;
+        queueMicrotask(() => {
+          transactions.push(puts);
+          control.commit(() => tx.oncomplete());
+        });
       };
-      return tx;
+      return Object.assign(tx, {
+        objectStore: () => ({
+          getAll: () => read,
+          clear: () => { stored.clear(); end(); },
+          delete: (key: string) => { stored.delete(key); end(); },
+          put: (value: StoredRecord, key: string) => { stored.set(key, value); puts.push(key); end(); },
+        }),
+      });
     },
   };
   vi.stubGlobal('indexedDB', { open: () => {
@@ -41,54 +54,90 @@ it('flushes continuous updates and pending background saves after restoring the 
     queueMicrotask(() => request.onsuccess());
     return request;
   } });
+  return { read, transactions, control };
+}
+
+const storedData = (stored: Map<string, StoredRecord>) =>
+  Object.fromEntries([...stored.values()].map((record) => [JSON.stringify(record.entry.queryKey), record.entry.state.data]));
+
+it('saves only the queries that changed, in order, and empties the store on a forced flush', async () => {
+  vi.useFakeTimers();
+  const previous = new QueryClient();
+  previous.setQueryData(['books'], ['saved before reload']);
+  const stored = new Map<string, StoredRecord>();
+  for (const entry of buildPublicSnapshot(previous).state.queries) {
+    stored.set(entry.queryHash, { version: PUBLIC_CACHE_VERSION, entry } as StoredRecord);
+  }
+  const { read, transactions, control } = fakeIndexedDb(stored);
   vi.stubGlobal('window', new EventTarget());
   vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'hidden' }));
   const client = new QueryClient();
   const detach = attachPublicQueryPersistence(client);
+  const hashOf = (key: unknown[]) => client.getQueryCache().find({ queryKey: key, exact: true })!.queryHash;
   try {
     client.setQueryData(['links'], ['new during startup']);
     window.dispatchEvent(new Event('pagehide'));
     await vi.advanceTimersByTimeAsync(0);
-    expect(put).not.toHaveBeenCalled();
+    expect(transactions).toHaveLength(0);
     read.onsuccess();
     await waitForPublicQueryRestore(client);
     await vi.advanceTimersByTimeAsync(0);
-    expect(put.mock.calls[0][0].state.queries).toHaveLength(2);
+    expect(client.getQueryData(['books'])).toEqual(['saved before reload']);
+    expect(transactions.at(-1)).toContain(hashOf(['links']));
+    expect(storedData(stored)).toMatchObject({ '["books"]': ['saved before reload'], '["links"]': ['new during startup'] });
 
+    const before = transactions.length;
     client.setQueryData(['articles'], ['initial']);
     await vi.advanceTimersByTimeAsync(1_000);
     client.setQueryData(['articles'], ['latest']);
     await vi.advanceTimersByTimeAsync(500);
-    expect(put).toHaveBeenCalledTimes(2);
-    expect(put.mock.lastCall?.[0].state.queries).toContainEqual(expect.objectContaining({
-      queryKey: ['articles'], state: expect.objectContaining({ data: ['latest'] }),
-    }));
+    expect(transactions).toHaveLength(before + 1);
+    expect(transactions.at(-1)).toEqual([hashOf(['articles'])]);
+    expect(storedData(stored)['["articles"]']).toEqual(['latest']);
 
     client.setQueryData(['photos'], ['last change']);
     document.dispatchEvent(new Event('visibilitychange'));
     window.dispatchEvent(new Event('pagehide'));
     await vi.advanceTimersByTimeAsync(1_500);
-    expect(put).toHaveBeenCalledTimes(3);
+    expect(transactions).toHaveLength(before + 2);
+    expect(transactions.at(-1)).toEqual([hashOf(['photos'])]);
 
     let finishWrite = () => {};
-    commit = (complete) => { finishWrite = complete; };
+    control.commit = (complete) => { finishWrite = complete; };
     client.setQueryData(['articles'], ['completed batch']);
     const committed = vi.fn();
     const save = flushPublicQueryPersistence(client).then(committed);
     await vi.advanceTimersByTimeAsync(0);
-    expect(put).toHaveBeenCalledTimes(4);
+    expect(transactions).toHaveLength(before + 3);
     expect(committed).not.toHaveBeenCalled();
     finishWrite();
     await save;
     await flushPublicQueryPersistence(client);
-    expect(put).toHaveBeenCalledTimes(4);
+    expect(transactions).toHaveLength(before + 3);
 
-    // Forced flush after clear() overwrites IndexedDB with an empty snapshot (sign-out).
-    commit = (complete) => queueMicrotask(complete);
+    // A forced flush after clear() empties IndexedDB (sign-out).
+    control.commit = (complete) => queueMicrotask(complete);
     client.clear();
     await flushPublicQueryPersistence(client, { force: true });
-    expect(put).toHaveBeenCalledTimes(5);
-    expect(put.mock.lastCall?.[0].state.queries).toEqual([]);
+    expect(stored.size).toBe(0);
+
+    // A force asked for while a plain save waits behind another still clears
+    // the store, including records this tab never loaded.
+    let release = () => {};
+    control.commit = (complete) => { release = complete; };
+    client.setQueryData(['links'], ['held']);
+    const held = flushPublicQueryPersistence(client);
+    await vi.advanceTimersByTimeAsync(0);
+    client.setQueryData(['books'], ['queued']);
+    window.dispatchEvent(new Event('pagehide'));
+    stored.set('["other-tab"]', { version: PUBLIC_CACHE_VERSION, entry: { queryKey: ['other-tab'], queryHash: '["other-tab"]', state: { data: 1 } } });
+    client.clear();
+    const forced = flushPublicQueryPersistence(client, { force: true });
+    control.commit = (complete) => queueMicrotask(complete);
+    release();
+    await held;
+    await forced;
+    expect(stored.size).toBe(0);
   } finally {
     detach();
     client.clear();
@@ -140,13 +189,13 @@ it('keeps saving after one save fails', async () => {
       const tx = {
         oncomplete: () => {},
         objectStore: () => ({
-          get: () => {
+          getAll: () => {
             const request = { result: undefined, onsuccess: () => {} };
             queueMicrotask(() => request.onsuccess());
             return request;
           },
-          put: (snapshot: ReturnType<typeof buildPublicSnapshot>) => {
-            put(snapshot);
+          put: (record: StoredRecord) => {
+            put(record);
             queueMicrotask(() => tx.oncomplete());
           },
         }),
@@ -175,7 +224,7 @@ it('keeps saving after one save fails', async () => {
     client.setQueryData(['books'], ['saved']);
     await vi.advanceTimersByTimeAsync(1_500);
     expect(put).toHaveBeenCalledTimes(1);
-    expect(put.mock.lastCall?.[0].state.queries).toContainEqual(expect.objectContaining({
+    expect(put.mock.lastCall?.[0].entry).toEqual(expect.objectContaining({
       queryKey: ['books'], state: expect.objectContaining({ data: ['saved'] }),
     }));
   } finally {
@@ -210,7 +259,6 @@ describe('isPersistablePublicQueryKey', () => {
     expect(isPersistablePublicQueryKey(['finance', 'truelayer-connection'])).toBe(false);
     expect(isPersistablePublicQueryKey(['finance', 'merchant-logos'])).toBe(false);
     expect(isPersistablePublicQueryKey(['beliefs', '*', undefined])).toBe(false);
-    expect(isPersistablePublicQueryKey(['watchlist', 'ratings'])).toBe(false);
     expect(isPersistablePublicQueryKey(['watchlist', 'sync-log'])).toBe(false);
     expect(isPersistablePublicQueryKey(['watchlist', 'dismissed-suggestions'])).toBe(false);
     expect(isPersistablePublicQueryKey(['watchlist', 'not-seen'])).toBe(false);
@@ -249,7 +297,7 @@ describe('buildPublicSnapshot & hydratePublicSnapshot', () => {
     source.setQueryData(['books', '*'], [{ id: '1', title: 'Dune' }], { updatedAt: now });
     source.setQueryData(['beliefs', '*'], [{ id: 'secret' }], { updatedAt: now });
     source.setQueryData(['finance', 'bank-sync-log'], [{ id: 'tx' }], { updatedAt: now });
-    source.setQueryData(['watchlist', 'ratings'], [{ id: 'r1' }], { updatedAt: now });
+    source.setQueryData(['watchlist', 'sync-log'], [{ id: 's1' }], { updatedAt: now });
 
     const snapshot = buildPublicSnapshot(source, now);
     expect(snapshot.version).toBe(PUBLIC_CACHE_VERSION);
@@ -260,6 +308,26 @@ describe('buildPublicSnapshot & hydratePublicSnapshot', () => {
     expect(restored).toBe(1);
     expect(target.getQueryData(['books', '*'])).toEqual([{ id: '1', title: 'Dune' }]);
     expect(target.getQueryData(['beliefs', '*'])).toBeUndefined();
+  });
+
+  it('keeps the Watchlist library for offline reopening after discovery pages expire', () => {
+    const now = 1_700_000_000_000;
+    expect(isPersistablePublicQueryKey(['watchlist', 'ratings'])).toBe(true);
+    expect(isPersistablePublicQueryKey(['watchlist', 'title-details'])).toBe(true);
+    expect(maxPersistedAgeMs(['watchlist', 'library'])).toBe(OFFLINE_PERSISTED_AGE_MS);
+    expect(maxPersistedAgeMs(['watchlist', 'discovery-source', 'x'])).toBe(MAX_PERSISTED_AGE_MS);
+
+    const source = new QueryClient();
+    source.setQueryData(['watchlist', 'library'], { watchlist: [], favourites: [] }, { updatedAt: now });
+    source.setQueryData(['watchlist', 'discovery-source', 'page-1'], ['tmdb'], { updatedAt: now });
+    const snapshot = buildPublicSnapshot(source, now);
+
+    const nextDay = new QueryClient();
+    expect(hydratePublicSnapshot(nextDay, snapshot, now + 2 * MAX_PERSISTED_AGE_MS)).toBe(1);
+    expect(nextDay.getQueryData(['watchlist', 'library'])).toEqual({ watchlist: [], favourites: [] });
+    expect(nextDay.getQueryData(['watchlist', 'discovery-source', 'page-1'])).toBeUndefined();
+
+    expect(hydratePublicSnapshot(new QueryClient(), snapshot, now + OFFLINE_PERSISTED_AGE_MS + 1)).toBe(0);
   });
 
   it('ignores expired snapshots and never overwrites fresher in-memory data', () => {

@@ -14,9 +14,10 @@ export interface WatchlistLibrary {
   favourites: FavouriteItem[];
 }
 
-// Every column except `overview`. Plot summaries are 218 kB of the movies
-// table's 357 kB and are only read by the detail dialog, so they load per
-// item in loadItemDescription instead.
+// Every column except the detail view's: `overview` alone is 218 kB of the
+// movies table's 357 kB. Those load in idle time into titleDetailsQuery
+// (title-details-query.ts), or per item in loadItemDescription when a detail
+// opens first.
 const MOVIE_COLUMNS = `id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime,
   watched, watched_at, library_state, collection_id, collection_name, franchise,
   imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id` as const;
@@ -25,9 +26,9 @@ const MOVIE_COLUMNS_WITH_EXTRA = `${MOVIE_COLUMNS}, additional_franchises` as co
 // Deliberately not `tv_show_episodes (*)`. Every mount of this page was
 // pulling all ~7,600 episode rows in full (~474 kB) purely to render a grid
 // of posters. The grid needs episode_number and watched, runtime for the
-// watched total, and air dates for scheduling; episode titles load per show
-// when a detail dialog opens. As above: no `overview` (62 kB of tv_shows'
-// 108 kB).
+// watched total, and air dates for scheduling; episode titles and scores
+// load with the other detail fields, as above. No `overview` either (62 kB of
+// tv_shows' 108 kB).
 const SHOW_COLUMNS = `id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state, franchise,
   imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id,
   tv_show_seasons (
@@ -112,8 +113,8 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
     // fails and series simply carry no watch date.
     supabase.from('watchlist_show_last_watched').select('tv_show_id, last_watched_at'),
   ]);
-  // Personal scores are not read here: they live in the owner-only
-  // watchlist_ratings table, which this public read cannot see (ratings-query).
+  // Personal scores are not read here: watchlist_ratings has its own query
+  // (ratings-query), so a new score does not refetch the whole library.
 
   const lastWatched = new Map<string, string>();
   if (!lastWatchedResult.error) {

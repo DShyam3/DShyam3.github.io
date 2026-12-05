@@ -1,5 +1,6 @@
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin, type Rollup } from "vite";
 import react from "@vitejs/plugin-react-swc";
+import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
 import SITE from "./src/config/site.json" with { type: "json" };
@@ -158,6 +159,71 @@ const sitePlugin = (): Plugin => {
   };
 };
 
+/** Chunks of the Watchlist's pages, which reopen offline. */
+const OFFLINE_MODULES = /\/src\/(features\/watchlist\/|pages\/Watchlist)/;
+/** Small public files a Watchlist page draws: platform logos and the app icons. */
+const FONT_FILE = /\.(woff2?|ttf|otf)$/;
+const OFFLINE_PUBLIC = ["platform-logos", "manifest.webmanifest", "favicon.ico", "icon-192.png", "apple-touch-icon.png"];
+
+/**
+ * Emits /sw.js from scripts/service-worker.js with this build's version and
+ * the files it precaches: the index, the entry's code, every Watchlist page's
+ * code and what it imports, the fonts, and OFFLINE_PUBLIC. Other sections'
+ * code is not precached, so a visitor's first load does not fetch all of it.
+ * Build-only; src/lib/service-worker.ts registers it.
+ */
+const serviceWorkerPlugin = (): Plugin => ({
+  name: "emit-service-worker",
+  apply: "build",
+  enforce: "post",
+  generateBundle(_options, bundle) {
+    const chunks = Object.values(bundle).filter((file): file is Rollup.OutputChunk => file.type === "chunk");
+    const byFile = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
+    const files = new Set<string>();
+    const visit = (chunk: Rollup.OutputChunk | undefined) => {
+      if (!chunk || files.has(chunk.fileName)) return;
+      files.add(chunk.fileName);
+      chunk.viteMetadata?.importedCss.forEach((file) => files.add(file));
+      // Fonts are picked below, by subset; the CSS names every subset and format.
+      chunk.viteMetadata?.importedAssets.forEach((file) => { if (!FONT_FILE.test(file)) files.add(file); });
+      chunk.imports.forEach((file) => visit(byFile.get(file)));
+      // A lazy part of a Watchlist page is followed; another section's is not.
+      chunk.dynamicImports
+        .map((file) => byFile.get(file))
+        .filter((next) => next?.facadeModuleId && OFFLINE_MODULES.test(next.facadeModuleId))
+        .forEach(visit);
+    };
+    chunks
+      .filter((chunk) => chunk.isEntry || (chunk.facadeModuleId && OFFLINE_MODULES.test(chunk.facadeModuleId)))
+      .forEach(visit);
+    // Latin and Latin Extended cover every title; other subsets load on first use.
+    for (const file of Object.keys(bundle)) if (file.endsWith(".woff2") && file.includes("-latin-")) files.add(file);
+
+    const publicFiles = OFFLINE_PUBLIC.flatMap((name) => {
+      const full = path.resolve(import.meta.dirname, "public", name);
+      if (!fs.existsSync(full)) return [];
+      return fs.statSync(full).isDirectory() ? fs.readdirSync(full).map((file) => `${name}/${file}`) : [name];
+    });
+    const precache = ["/", ...[...files].sort().map((file) => `/${file}`), ...publicFiles.map((file) => `/${file}`)];
+    const template = fs.readFileSync(path.resolve(import.meta.dirname, "scripts/service-worker.js"), "utf8");
+    // A new version whenever anything it serves could differ: hashed names
+    // cover /assets/; the index, the worker and public files (unhashed) are
+    // hashed by content, so a changed logo is fetched again.
+    const index = bundle["index.html"];
+    const hash = createHash("sha256")
+      .update(precache.join("\n"))
+      .update(index && index.type === "asset" ? String(index.source) : "")
+      .update(template);
+    for (const file of publicFiles) hash.update(fs.readFileSync(path.resolve(import.meta.dirname, "public", file)));
+    const version = hash.digest("hex").slice(0, 12);
+    this.emitFile({
+      type: "asset",
+      fileName: "sw.js",
+      source: template.replace("__SW_VERSION__", version).replace("__SW_PRECACHE__", JSON.stringify(precache)),
+    });
+  },
+});
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "VITE_");
@@ -178,6 +244,7 @@ export default defineConfig(({ mode }) => {
       react(),
       cspPlugin(env.VITE_SUPABASE_URL, SITE.analytics.umamiWebsiteId ? SITE.analytics.umamiScriptUrl : null),
       sitePlugin(),
+      serviceWorkerPlugin(),
     ].filter(Boolean),
     resolve: {
       alias: {
