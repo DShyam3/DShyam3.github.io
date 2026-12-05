@@ -20,7 +20,9 @@ import {
 import { detailTrailer } from '@/features/watchlist/trailer';
 import { ratingLinks } from '@/features/watchlist/rating-links';
 import { countdownRelease, libraryStatus, nextSeasonToWatch, releaseDay } from '@/features/watchlist/library-state';
-import { PlatformBadge } from './PlatformLogo';
+import { PlatformBadge, PlatformLogo } from './PlatformLogo';
+import { providerSearchUrl } from '@/features/watchlist/provider-links';
+import { resolveWatchAvailability } from '@/features/watchlist/subscriptions';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import type { WatchedWhen } from '@/features/watchlist/watched-when';
@@ -140,6 +142,7 @@ export function WatchlistDetailDialog({
     addFavourite,
     removeFavourite,
     removeWatchlistItem,
+    subscribedPlatforms,
   } = useWatchlist();
   const { removeFromScheduleByWatchlistId } = useSchedule();
   const removeFromScheduleRef = useRef(removeFromScheduleByWatchlistId);
@@ -292,6 +295,15 @@ export function WatchlistDetailDialog({
     ? formatShortReleaseDate(item.release_date) ?? (item.year ? String(item.year) : null)
     : formatShowYearRange(item.year, regularSeasons);
 
+  const availability = useMemo(
+    () => resolveWatchAvailability(item, subscribedPlatforms),
+    [item, subscribedPlatforms],
+  );
+  const heroPlatform =
+    availability.mode === 'subscribed' || availability.mode === 'default'
+      ? availability.platform
+      : 'Online';
+
   const hasCredits = Boolean((isTVShow ? item.creators : item.directors)?.length || activeCast?.length);
 
   useEffect(() => {
@@ -356,12 +368,12 @@ export function WatchlistDetailDialog({
 
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[10px] uppercase tracking-wider text-white/80">
-                  {item.streaming_platform ? (
+                  {heroPlatform ? (
                     <span className="inline-flex items-center drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
-                      <PlatformBadge platform={item.streaming_platform} size={15} />
+                      <PlatformBadge platform={heroPlatform} size={15} />
                     </span>
                   ) : null}
-                  {releaseLabel ? <span>{item.streaming_platform ? '· ' : ''}{releaseLabel}</span> : null}
+                  {releaseLabel ? <span>{heroPlatform ? '· ' : ''}{releaseLabel}</span> : null}
                   {regularSeasonCount > 0 ? (
                     <span>
                       · {regularSeasonCount} season{regularSeasonCount === 1 ? '' : 's'}
@@ -487,6 +499,79 @@ export function WatchlistDetailDialog({
               </div>
             </div>
           </div>
+
+          {/* Where to watch — Universal Link search handoff (opens native app on mobile) */}
+          {(() => {
+            if (availability.mode === 'subscribed' || (availability.mode === 'default' && availability.platform && availability.platform !== 'Online')) {
+              const primary = availability.mode === 'subscribed' ? availability.platform : availability.platform!;
+              const primaryUrl = providerSearchUrl(primary, item.title);
+              const extras = availability.mode === 'subscribed' ? availability.otherSubscribed : [];
+              if (!primaryUrl) return null;
+              return (
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={primaryUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="t-press inline-flex min-h-11 items-center gap-2 rounded-lg border border-border/70 bg-secondary/50 px-3 py-2 text-xs font-medium text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary"
+                  >
+                    <PlatformLogo platform={primary} size={15} maxWidth={78} />
+                    <span>Open on {primary}</span>
+                    <span aria-hidden="true" className="text-muted-foreground">↗</span>
+                  </a>
+                  {extras.map((extra) => {
+                    const extraUrl = providerSearchUrl(extra, item.title);
+                    if (!extraUrl) return null;
+                    return (
+                      <a
+                        key={extra}
+                        href={extraUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Also on ${extra}`}
+                        aria-label={`Open on ${extra}`}
+                        className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-2 text-xs text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-accent/50"
+                      >
+                        <PlatformLogo platform={extra} size={14} maxWidth={68} />
+                        <span aria-hidden="true">↗</span>
+                      </a>
+                    );
+                  })}
+                </div>
+              );
+            }
+            if (availability.mode === 'online-unsubscribed') {
+              const fallbackUrl = providerSearchUrl(availability.fallbackPlatform, item.title);
+              return (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <PlatformBadge platform="Online" />
+                  {fallbackUrl ? (
+                    <a
+                      href={fallbackUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="t-press inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-accent/50"
+                    >
+                      <span>Also on</span>
+                      <PlatformLogo platform={availability.fallbackPlatform} size={14} maxWidth={70} muted />
+                      <span aria-hidden="true">↗</span>
+                    </a>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span>Also on</span>
+                      <PlatformLogo platform={availability.fallbackPlatform} size={14} maxWidth={70} muted />
+                    </span>
+                  )}
+                </div>
+              );
+            }
+            return (
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <PlatformBadge platform="Online" />
+                <span>Not on a tracked UK service</span>
+              </div>
+            );
+          })()}
 
           {/* Inline Personal Rating Picker (opens on Rate click or completion prompt) */}
           {showRatingPicker ? (
@@ -621,6 +706,8 @@ export function WatchlistDetailDialog({
     activeCast,
     tmdbRating,
     hasCredits,
+    availability,
+    heroPlatform,
     item,
     itemKey,
     status,

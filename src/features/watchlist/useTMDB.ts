@@ -10,7 +10,7 @@ import type {
     TMDBSearchResponse,
     WikidataTvSpinoffLink,
 } from './tmdb-types';
-import { getPlatform } from './sync-logic';
+import { getPlatform, getPlatforms } from './sync-logic';
 import { pickTrailerKey, TRAILER_VIDEO_PARAMS } from './trailer';
 import { CREDITS_APPEND, pickCreators, pickDirectors, pickTopCast } from './credits';
 import { pickCollection } from './tmdb-score';
@@ -106,7 +106,8 @@ export function useTMDB() {
                     // Extract platform based on UK (GB) region. Same allowlist and
                     // same precedence as the sync path, so an item added by hand and
                     // the same item refreshed by the nightly sync agree.
-                    const platform = getPlatform(data['watch/providers']?.results?.GB);
+                    const platforms = getPlatforms(data['watch/providers']?.results?.GB);
+                    const platform = platforms[0] ?? getPlatform(data['watch/providers']?.results?.GB);
                     // Missing only if TMDB left the block out; null then, so the
                     // sync's backfill asks again. An empty cast is [], as the sync
                     // stores it.
@@ -131,6 +132,7 @@ export function useTMDB() {
                         origin_country: data.origin_country?.length ? data.origin_country : data.production_countries?.map((country) => country.iso_3166_1) ?? [],
                         tmdb_id: data.id,
                         platform: platform,
+                        platforms: platforms,
                         // Same pick as the sync, so the title has its trailer from
                         // the moment it is added rather than from the next sync.
                         trailer_key: pickTrailerKey(data.videos?.results),

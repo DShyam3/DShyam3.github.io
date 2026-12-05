@@ -10,7 +10,7 @@ import {
 import { Trash2, Calendar, Heart, MoreHorizontal } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { WatchlistItem, Season } from '@/features/watchlist/useWatchlist';
+import { WatchlistItem, Season, useWatchlist } from '@/features/watchlist/useWatchlist';
 import type { TitleRef } from '@/features/watchlist/title-ref';
 import { WatchlistDetailDialog } from './WatchlistDetailDialog';
 import {
@@ -19,9 +19,10 @@ import {
   getStatusColor,
   isUpcomingStatus,
 } from '@/features/watchlist/watchlist-utils';
-import { PlatformBadge } from './PlatformLogo';
+import { PlatformBadge, PlatformLogo } from './PlatformLogo';
 import { countdownRelease, releaseDay } from '@/features/watchlist/library-state';
 import { providerSearchUrl } from '@/features/watchlist/provider-links';
+import { resolveWatchAvailability } from '@/features/watchlist/subscriptions';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import type { ScheduleItem as ScheduleEntry } from '@/features/watchlist/useSchedule';
 import { PosterCard } from './PosterCard';
@@ -93,14 +94,22 @@ export const WatchlistCard = React.memo(function WatchlistCard({
     setScheduleDialogOpen(false);
   };
 
+  const { subscribedPlatforms } = useWatchlist();
   const status = getAutoStatus(item);
   // The status pill already says Watched, Stopped watching or Hidden; a
   // paused series keeps its shelf status, so it is the one that needs a label.
   const holdLabel = item.library_state === 'paused' ? 'Paused' : null;
   const categories = libraryCategories(item);
+  const availability = resolveWatchAvailability(item, subscribedPlatforms);
+  const primaryPlatform =
+    availability.mode === 'subscribed' || availability.mode === 'default'
+      ? availability.platform
+      : availability.mode === 'online-unsubscribed'
+        ? availability.fallbackPlatform
+        : undefined;
   // A search page on the provider's own site, not a deep link -- see
   // provider-links.ts.
-  const watchUrl = providerSearchUrl(item.streaming_platform, item.title);
+  const watchUrl = providerSearchUrl(primaryPlatform, item.title);
 
   // The date the status pill counts down to, from the same pure source.
   const upcomingReleaseDate = React.useMemo(() => {
@@ -117,20 +126,44 @@ export const WatchlistCard = React.memo(function WatchlistCard({
         onOpen={() => setDetailOpen(true)}
         subtitle={timeLeft ?? <>{item.year}{item.year && (categories.length || item.genres?.length) ? ' · ' : ''}{categories[0] ?? item.genres?.[0]}</>}
         meta={<>
-            {watchUrl ? (
+            {availability.mode === 'online-unsubscribed' ? (
+              <span
+                className="inline-flex items-center gap-1.5"
+                title={`Watch online · Also on ${availability.fallbackPlatform}`}
+              >
+                <PlatformBadge platform="Online" />
+                {watchUrl ? (
+                  <a
+                    href={watchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    title={`Watch online · Also on ${availability.fallbackPlatform} (open search)`}
+                    aria-label={`Also on ${availability.fallbackPlatform} — open search`}
+                    className="inline-flex items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-100"
+                  >
+                    <PlatformLogo platform={availability.fallbackPlatform} size={13} maxWidth={60} muted />
+                  </a>
+                ) : (
+                  <PlatformLogo platform={availability.fallbackPlatform} size={13} maxWidth={60} muted />
+                )}
+              </span>
+            ) : availability.mode === 'online-only' ? (
+              <PlatformBadge platform="Online" />
+            ) : watchUrl && primaryPlatform ? (
               <a
                 href={watchUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
-                title={`Watch on ${item.streaming_platform}`}
-                aria-label={`Watch on ${item.streaming_platform}`}
-                className="hover:opacity-80"
+                title={`Open on ${primaryPlatform}`}
+                aria-label={`Open on ${primaryPlatform}`}
+                className="inline-flex items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80"
               >
-                <PlatformBadge platform={item.streaming_platform} size={18} />
+                <PlatformBadge platform={primaryPlatform} size={18} />
               </a>
             ) : (
-              <PlatformBadge platform={item.streaming_platform} size={18} />
+              <PlatformBadge platform={primaryPlatform} size={18} />
             )}
             <span className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
             {status && (

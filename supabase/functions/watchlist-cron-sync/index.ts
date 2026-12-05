@@ -21,6 +21,7 @@ import {
 } from '../_shared/wikidata-lookups.ts'
 import {
   getPlatform,
+  getPlatforms,
   hasAirDate,
   isImdbId,
   isMissingRpcError,
@@ -189,6 +190,7 @@ interface MovieRow {
   release_year: number | null
   release_date: string | null
   platform: string | null
+  platforms?: string[] | null
   trailer_key: string | null
   runtime: number | null
   collection_id: number | null
@@ -237,6 +239,7 @@ interface ShowRow {
   tmdb_status: string | null
   release_date: string | null
   platform: string | null
+  platforms?: string[] | null
   trailer_key: string | null
   library_state: string | null
   top_cast: string[] | null
@@ -290,6 +293,7 @@ interface SyncItem {
   year?: number
   release_date?: string | null
   platform?: string | null
+  platforms?: string[] | null
   trailer_key?: string | null
   runtime?: number | null
   collection_id?: number | null
@@ -471,8 +475,8 @@ serve(async (req) => {
     // library would go unsynced under a green log row. Paging is on the
     // top-level rows; seasons and episodes stay embedded. A single-title
     // resync reads only that title's row and skips the other table outright.
-    const MOVIE_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, release_year, release_date, platform, trailer_key, runtime, collection_id, collection_name, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at'
-    const SHOW_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tv_show_seasons (id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes))'
+    const MOVIE_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, release_year, release_date, platform, platforms, trailer_key, runtime, collection_id, collection_name, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at'
+    const SHOW_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tv_show_seasons (id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes))'
     const none = { data: [], error: null }
     const [moviesResult, showsResult] = await Promise.all([
       !target
@@ -512,6 +516,7 @@ serve(async (req) => {
       year: m.release_year || undefined,
       release_date: m.release_date ?? null,
       platform: m.platform ?? null,
+      platforms: m.platforms ?? null,
       trailer_key: m.trailer_key ?? null,
       runtime: m.runtime ?? null,
       collection_id: m.collection_id ?? null,
@@ -538,6 +543,7 @@ serve(async (req) => {
       origin_country: s.origin_country ?? null,
       release_date: s.release_date ?? null,
       platform: s.platform ?? null,
+      platforms: s.platforms ?? null,
       trailer_key: s.trailer_key ?? null,
       series_status: s.status,
       tmdb_status: s.tmdb_status,
@@ -662,7 +668,9 @@ serve(async (req) => {
                 ? data.origin_country
                 : data.production_countries?.map((country) => country.iso_3166_1)
             }
-            commonUpdates.platform = getPlatform(data['watch/providers']?.results?.GB)
+            const matchedPlatforms = getPlatforms(data['watch/providers']?.results?.GB)
+            commonUpdates.platform = matchedPlatforms[0] ?? getPlatform(data['watch/providers']?.results?.GB)
+            commonUpdates.platforms = matchedPlatforms
             // Rewritten every run, like platform: the append costs no extra
             // call, and a trailer TMDB has since removed should go too.
             commonUpdates.trailer_key = pickTrailerKey(data.videos?.results)
@@ -715,6 +723,7 @@ serve(async (req) => {
                 original_language: item.original_language ?? null,
                 origin_country: item.origin_country ?? null,
                 platform: item.platform ?? null,
+                platforms: item.platforms ?? null,
                 trailer_key: item.trailer_key ?? null,
                 imdb_id: item.imdb_id ?? null,
                 tmdb_rating: item.tmdb_rating ?? null,
@@ -760,6 +769,7 @@ serve(async (req) => {
                 original_language: item.original_language ?? null,
                 origin_country: item.origin_country ?? null,
                 platform: item.platform ?? null,
+                platforms: item.platforms ?? null,
                 trailer_key: item.trailer_key ?? null,
                 imdb_id: item.imdb_id ?? null,
                 tmdb_rating: item.tmdb_rating ?? null,

@@ -30,9 +30,9 @@ export const PLATFORM_ALLOWLIST: { tmdbNames: string[]; displayName: string }[] 
   { tmdbNames: ['Crunchyroll', 'Crunchyroll Amazon Channel'], displayName: 'Crunchyroll' },
 ];
 
-/** Pick a display platform from a TMDB `watch/providers` region block. */
-export function getPlatform(providers: TMDBRegionProviders | undefined): string {
-  if (!providers) return 'Online';
+/** Return every allowlisted display platform matched in a TMDB region block. */
+export function getPlatforms(providers: TMDBRegionProviders | undefined): string[] {
+  if (!providers) return [];
 
   const available = [
     ...(providers.flatrate || []),
@@ -40,16 +40,22 @@ export function getPlatform(providers: TMDBRegionProviders | undefined): string 
     ...(providers.ads || []),
   ];
 
+  const matched: string[] = [];
   for (const entry of PLATFORM_ALLOWLIST) {
     const match = available.some((provider: { provider_name?: string }) =>
       entry.tmdbNames.some(
         (name) => provider.provider_name?.toLowerCase() === name.toLowerCase(),
       ),
     );
-    if (match) return entry.displayName;
+    if (match) matched.push(entry.displayName);
   }
 
-  return 'Online';
+  return matched;
+}
+
+/** Pick a display platform from a TMDB `watch/providers` region block. */
+export function getPlatform(providers: TMDBRegionProviders | undefined): string {
+  return getPlatforms(providers)[0] ?? 'Online';
 }
 
 export interface DisplaySyncLogEntry {

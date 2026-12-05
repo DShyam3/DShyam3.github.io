@@ -5,6 +5,7 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -13,6 +14,7 @@ import { PlatformLogo, hasPlatformLogo, platformLabel } from '@/features/watchli
 import { LIBRARY_CATEGORIES, type LibraryCategory } from '@/features/watchlist/library-categories';
 import type { LibraryType } from '@/features/watchlist/library-state';
 import { ALL_GENRES, ALL_PLATFORMS } from '@/features/watchlist/watchlist-shelves';
+import { FILTER_MY_SUBSCRIPTIONS, FILTER_WATCH_ONLINE } from '@/features/watchlist/subscriptions';
 
 interface LibraryFiltersPopoverProps {
   open: boolean;
@@ -27,6 +29,7 @@ interface LibraryFiltersPopoverProps {
   selectedStatus: string | null;
   onStatusChange: (value: string | null) => void;
   platformCounts: Record<string, number>;
+  subscribedPlatforms?: ReadonlySet<string> | null;
   autoCategoryCounts: Record<LibraryCategory, number>;
   genreCounts: Record<string, number>;
   statusCounts: Record<string, number>;
@@ -48,6 +51,7 @@ export function LibraryFiltersPopover({
   selectedStatus,
   onStatusChange,
   platformCounts,
+  subscribedPlatforms,
   autoCategoryCounts,
   genreCounts,
   statusCounts,
@@ -63,6 +67,7 @@ export function LibraryFiltersPopover({
   ].filter(Boolean).length;
 
   const getPlatformCount = (platform: string) => platformCounts[platform] || 0;
+  const hasSubscriptions = Boolean(subscribedPlatforms && subscribedPlatforms.size > 0);
   const getGenreCount = (genre: string) => genreCounts[genre] || 0;
   const getStatusCount = (status: string) => statusCounts[status] || 0;
 
@@ -98,6 +103,10 @@ export function LibraryFiltersPopover({
               <SelectValue placeholder="Platform">
                 {!selectedPlatform ? (
                   'All Platforms'
+                ) : selectedPlatform === FILTER_MY_SUBSCRIPTIONS ? (
+                  'My subscriptions'
+                ) : selectedPlatform === FILTER_WATCH_ONLINE ? (
+                  'Watch online (incl. unsubscribed)'
                 ) : hasPlatformLogo(selectedPlatform) ? (
                   <PlatformLogo platform={selectedPlatform} size={16} maxWidth={90} />
                 ) : (
@@ -108,6 +117,23 @@ export function LibraryFiltersPopover({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Platforms</SelectItem>
+            {hasSubscriptions && (
+              <>
+                <SelectItem value={FILTER_MY_SUBSCRIPTIONS}>
+                  <div className="flex items-center justify-between gap-4 w-full">
+                    <span>My subscriptions</span>
+                    <span className="text-xs text-muted-foreground">({getPlatformCount(FILTER_MY_SUBSCRIPTIONS)})</span>
+                  </div>
+                </SelectItem>
+                <SelectItem value={FILTER_WATCH_ONLINE}>
+                  <div className="flex items-center justify-between gap-4 w-full">
+                    <span>Watch online (incl. unsubscribed)</span>
+                    <span className="text-xs text-muted-foreground">({getPlatformCount(FILTER_WATCH_ONLINE)})</span>
+                  </div>
+                </SelectItem>
+                <SelectSeparator />
+              </>
+            )}
             {ALL_PLATFORMS.filter((p) => getPlatformCount(p) > 0).map((p) => (
               <SelectItem key={p} value={p}>
                 <div className="flex items-center justify-between gap-4 w-full">

@@ -67,6 +67,7 @@ export default function WatchlistFinished() {
     isEpisodeWatched,
     isSeasonWatched,
     getAutoStatus,
+    subscribedPlatforms,
   } = useWatchlist();
   const {
     addToSchedule,
@@ -144,7 +145,10 @@ export default function WatchlistFinished() {
     [watchlist, libraryType, gridShelfOf],
   );
 
-  const platformCounts = useMemo(() => computePlatformCounts(finishedItems), [finishedItems]);
+  const platformCounts = useMemo(
+    () => computePlatformCounts(finishedItems, subscribedPlatforms),
+    [finishedItems, subscribedPlatforms],
+  );
   const genreCounts = useMemo(() => computeGenreCounts(finishedItems), [finishedItems]);
   const autoCategoryCounts = useMemo(() => computeAutoCategoryCounts(finishedItems), [finishedItems]);
   const statusCounts = useMemo(() => computeStatusCounts(finishedItems), [finishedItems]);
@@ -166,6 +170,7 @@ export default function WatchlistFinished() {
       filterAndSortWatchlist({
         items: finishedItems,
         selectedPlatform,
+        subscribedPlatforms,
         selectedGenre,
         selectedAutoCategory,
         selectedStatus,
@@ -181,6 +186,7 @@ export default function WatchlistFinished() {
     [
       finishedItems,
       selectedPlatform,
+      subscribedPlatforms,
       selectedGenre,
       selectedAutoCategory,
       selectedStatus,
@@ -278,6 +284,7 @@ export default function WatchlistFinished() {
           selectedStatus={selectedStatus}
           onStatusChange={setSelectedStatus}
           platformCounts={platformCounts}
+          subscribedPlatforms={subscribedPlatforms}
           autoCategoryCounts={autoCategoryCounts}
           genreCounts={genreCounts}
           statusCounts={statusCounts}

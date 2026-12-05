@@ -45,6 +45,8 @@ interface PlatformLogoProps {
   /** Logo height in pixels; wordmarks keep their aspect ratio up to `maxWidth`. */
   size?: number;
   maxWidth?: number;
+  /** Dimmed/desaturated treatment for services the owner does not subscribe to. */
+  muted?: boolean;
   className?: string;
 }
 
@@ -53,6 +55,7 @@ export function PlatformLogo({
   platform,
   size = 18,
   maxWidth = 76,
+  muted = false,
   className,
 }: PlatformLogoProps) {
   const logo = platform ? PLATFORM_LOGOS[platform] : undefined;
@@ -71,6 +74,7 @@ export function PlatformLogo({
         'object-contain shrink-0 no-outline',
         logo.square && 'rounded-[4px] ring-1 ring-border/40',
         logo.whiteInDark && 'dark:brightness-0 dark:invert',
+        muted && 'opacity-50 grayscale',
         className,
       )}
       style={{

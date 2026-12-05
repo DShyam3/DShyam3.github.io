@@ -9,6 +9,7 @@ import { useTMDB, type TMDBResult } from '@/features/watchlist/useTMDB';
 import { newItemFromDetails } from '@/features/watchlist/new-item';
 import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { LibraryFiltersPopover } from '@/features/watchlist/components/LibraryFiltersPopover';
+import { ServicesPopover } from '@/features/watchlist/components/ServicesPopover';
 import type { LibraryCategory } from '@/features/watchlist/library-categories';
 import { useAuth } from '@/contexts/AuthContext';
 import { titleKey, type TitleRef } from './title-ref';
@@ -129,6 +130,8 @@ const Watchlist = () => {
     isEpisodeWatched,
     isSeasonWatched,
     getAutoStatus,
+    subscribedPlatforms,
+    toggleSubscription,
   } = useWatchlist();
   const {
     addToSchedule,
@@ -149,6 +152,7 @@ const Watchlist = () => {
   );
 
   const [open, setOpen] = useState(false);
+  const [servicesOpen, setServicesOpen] = useState(false);
   const [viewParams] = useSearchParams();
   // ?category=favourites and ?category=finished redirect to their own tabs
   // below. Old tab slugs map onto the active shelves (shelfFromParam).
@@ -328,7 +332,10 @@ const Watchlist = () => {
     [watchlist, libraryType, searching, searchAllShelves, shelfByItem, gridShelfOf, selectedCategory, isAdmin],
   );
 
-  const platformCounts = useMemo(() => computePlatformCounts(categoryItems), [categoryItems]);
+  const platformCounts = useMemo(
+    () => computePlatformCounts(categoryItems, subscribedPlatforms),
+    [categoryItems, subscribedPlatforms],
+  );
   const genreCounts = useMemo(() => computeGenreCounts(categoryItems), [categoryItems]);
   const autoCategoryCounts = useMemo(() => computeAutoCategoryCounts(categoryItems), [categoryItems]);
   const statusCounts = useMemo(() => computeStatusCounts(categoryItems), [categoryItems]);
@@ -365,6 +372,7 @@ const Watchlist = () => {
       filterAndSortWatchlist({
         items: categoryItems,
         selectedPlatform,
+        subscribedPlatforms,
         selectedGenre,
         selectedAutoCategory,
         selectedStatus,
@@ -380,6 +388,7 @@ const Watchlist = () => {
     [
       categoryItems,
       selectedPlatform,
+      subscribedPlatforms,
       selectedGenre,
       selectedAutoCategory,
       selectedStatus,
@@ -526,6 +535,15 @@ const Watchlist = () => {
             }
           />
         )}
+
+          {isAdmin && (
+            <ServicesPopover
+              open={servicesOpen}
+              onOpenChange={setServicesOpen}
+              subscribedPlatforms={subscribedPlatforms}
+              onToggle={toggleSubscription}
+            />
+          )}
 
           {isAdmin && (
             <Popover open={showSyncLog} onOpenChange={setShowSyncLog}>
@@ -780,6 +798,7 @@ const Watchlist = () => {
           selectedStatus={selectedStatus}
           onStatusChange={setSelectedStatus}
           platformCounts={platformCounts}
+          subscribedPlatforms={subscribedPlatforms}
           autoCategoryCounts={autoCategoryCounts}
           genreCounts={genreCounts}
           statusCounts={statusCounts}
