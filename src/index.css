@@ -436,12 +436,20 @@
    own border colour, which only shows itself on hover. */
 
 .app-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: hsl(var(--border)) transparent;
   /* Stop at its own ends. Without this, a flick that runs out of content
      hands the rest of the gesture to the shell and then to the document,
      which is the other half of how the frame moved on a tablet. */
   overscroll-behavior: contain;
+}
+
+/* Chrome 121+ disables all ::-webkit-scrollbar* rules whenever scrollbar-width
+   or scrollbar-color is set, which ignored our track margins on rounded cards.
+   Limit the standard properties to browsers without ::-webkit-scrollbar (Firefox). */
+@supports not selector(::-webkit-scrollbar) {
+  .app-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
 }
 
 .app-scroll::-webkit-scrollbar {
