@@ -18,6 +18,8 @@ const ALLOWED_ENDPOINT_PATTERNS = [
     /^movie\/\d+$/,
     /^tv\/\d+$/,
     /^tv\/\d+\/season\/\d+$/,
+    /^tv\/\d+\/episode_groups$/,
+    /^tv\/episode_group\/[a-f0-9]{16,32}$/i,
     // A film collection's parts, for Franchises: which films a collection
     // holds is the one thing the library's own rows cannot answer.
     /^collection\/\d+$/,

@@ -3361,6 +3361,7 @@ export type Database = {
           scores_checked_at: string | null
           status: string | null
           title: string
+          tmdb_episode_group_id: string | null
           tmdb_id: number | null
           tmdb_rating: number | null
           tmdb_status: string | null
@@ -3398,6 +3399,7 @@ export type Database = {
           scores_checked_at?: string | null
           status?: string | null
           title: string
+          tmdb_episode_group_id?: string | null
           tmdb_id?: number | null
           tmdb_rating?: number | null
           tmdb_status?: string | null
@@ -3434,6 +3436,7 @@ export type Database = {
           scores_checked_at?: string | null
           status?: string | null
           title?: string
+          tmdb_episode_group_id?: string | null
           tmdb_id?: number | null
           tmdb_rating?: number | null
           tmdb_status?: string | null

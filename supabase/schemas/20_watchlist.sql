@@ -247,6 +247,7 @@ CREATE TABLE IF NOT EXISTS "public"."tv_shows" (
     "last_activity_at" timestamp with time zone,
     "rt_id" text,
     "metacritic_id" text,
+    "tmdb_episode_group_id" "text",
     CONSTRAINT "tv_shows_additional_franchises_check" CHECK (cardinality("additional_franchises") <= 20 AND char_length(array_to_string("additional_franchises", '')) <= 1600 AND array_position("additional_franchises", NULL) IS NULL),
     CONSTRAINT "tv_shows_additional_franchise_names_check" CHECK ("public"."valid_watchlist_franchise_names"("additional_franchises")),
     CONSTRAINT "tv_shows_imdb_id_check" CHECK ("imdb_id" ~ '^tt[0-9]{7,10}$'),
@@ -259,7 +260,8 @@ CREATE TABLE IF NOT EXISTS "public"."tv_shows" (
     CONSTRAINT "tv_shows_rt_id_check" CHECK ("rt_id" ~ '^(m|tv)/[a-z0-9][a-z0-9_-]{0,149}$'),
     CONSTRAINT "tv_shows_metacritic_id_check" CHECK ("metacritic_id" ~ '^(movie|tv)/[a-z0-9][a-z0-9_+!-]{0,149}$'),
     CONSTRAINT "tv_shows_platforms_check" CHECK ("platforms" IS NULL OR (cardinality("platforms") <= 10 AND array_position("platforms", NULL) IS NULL)),
-    CONSTRAINT "tv_shows_watch_links_check" CHECK (jsonb_typeof("watch_links") = 'object')
+    CONSTRAINT "tv_shows_watch_links_check" CHECK (jsonb_typeof("watch_links") = 'object'),
+    CONSTRAINT "tv_shows_tmdb_episode_group_id_check" CHECK ("tmdb_episode_group_id" IS NULL OR "tmdb_episode_group_id" = 'none' OR "tmdb_episode_group_id" ~ '^[a-f0-9]{16,32}$')
 );
 
 ALTER TABLE "public"."tv_shows" OWNER TO "postgres";
@@ -364,6 +366,9 @@ ALTER TABLE ONLY "public"."tv_show_episodes"
 
 ALTER TABLE ONLY "public"."tv_show_seasons"
     ADD CONSTRAINT "tv_show_seasons_pkey" PRIMARY KEY ("id");
+
+ALTER TABLE ONLY "public"."tv_show_seasons"
+    ADD CONSTRAINT "tv_show_seasons_season_number_check" CHECK (("season_number" >= 1));
 
 ALTER TABLE ONLY "public"."tv_show_seasons"
     ADD CONSTRAINT "tv_show_seasons_trailer_key_format" CHECK ((trailer_key IS NULL OR trailer_key ~ '^[A-Za-z0-9_-]{6,20}$'));

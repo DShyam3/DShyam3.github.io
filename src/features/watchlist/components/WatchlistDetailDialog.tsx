@@ -261,11 +261,11 @@ export function WatchlistDetailDialog({
     queryKey: ['watchlist', 'detail-dialog-season', item.tmdb_id, selectedSeason],
     enabled: open && isTVShow && !!item.tmdb_id && selectedSeason !== undefined,
     staleTime: 30 * 60 * 1000,
-    queryFn: async () => {
-      const details = await getSeasonDetails(item.tmdb_id!, selectedSeason!);
-      if (!details) throw new Error('Season details unavailable');
-      return details;
-    },
+    retry: false,
+    refetchOnWindowFocus: false,
+    // Episode-group shows (e.g. JJK S2/S3) have seasons TMDB's default
+    // `/tv/{id}/season/{n}` endpoint does not list; cache `null` cleanly.
+    queryFn: () => getSeasonDetails(item.tmdb_id!, selectedSeason!),
   });
   const trailer = detailTrailer(
     item,

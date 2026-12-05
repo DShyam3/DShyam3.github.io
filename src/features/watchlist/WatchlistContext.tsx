@@ -18,6 +18,14 @@ import { useToast } from '@/hooks/use-toast';
 import { useCooldown } from '@/hooks/useCooldown';
 import { supabase } from '@/integrations/supabase/client';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
+import {
+  normalizeEpisodeGroup,
+  pickSeasonEpisodeGroup,
+  shouldProbeEpisodeGroups,
+  type NormalizedGroupSeason,
+  type TmdbEpisodeGroupDetail,
+  type TmdbEpisodeGroupSummary,
+} from '../../../supabase/functions/_shared/episode-groups';
 import type { TMDBDetails, TMDBSeasonDetails, TMDBSeasonSummary } from './tmdb-types';
 import { missingCategoryColumns } from './category-schema';
 import { isSameTitle, isShowWithId, titleKey, type TitleRef } from './title-ref';
@@ -241,6 +249,8 @@ interface WatchlistContextType {
    * runs server-side, which reports nothing until it finishes.
    */
   syncProgress: number | null;
+  /** Short step label for sharded server syncs (e.g. "1/3"). */
+  syncStep: string | null;
   /** When the server's cooldown on a full sync ends; null when none is known. */
   syncAvailableAt: number | null;
   lastSyncTime: string | null;
@@ -335,6 +345,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   );
   const [syncing, setSyncing] = useState(false);
   const [syncProgress, setSyncProgress] = useState<number | null>(0);
+  const [syncStep, setSyncStep] = useState<string | null>(null);
   const { until: syncAvailableAt, start: startSyncCooldown } = useCooldown('watchlist-sync');
   const [watchedEpisodes, setWatchedEpisodes] = useState<Set<string>>(() => {
     const cached = queryClient.getQueryData(watchlistLibraryQuery.queryKey);
@@ -972,128 +983,201 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
               (s) => s.season_number !== 0 && s.episode_count !== 0,
             );
 
+            // When TMDB merges multiple seasons into a single long Season 1
+            // (common for anime), check TMDB's episode groups for a Seasons split.
+            let groupedSeasons: NormalizedGroupSeason[] | null = null;
+            if (shouldProbeEpisodeGroups(rawSeasons)) {
+              try {
+                const egList = await fetchTMDBProxy<{ results?: TmdbEpisodeGroupSummary[] }>(
+                  `tv/${item.tmdb_id}/episode_groups`,
+                );
+                const picked = pickSeasonEpisodeGroup(egList?.results, validSeasons[0]?.episode_count ?? 0);
+                if (picked) {
+                  const detail = await fetchTMDBProxy<TmdbEpisodeGroupDetail>(
+                    `tv/episode_group/${picked.id}`,
+                  );
+                  groupedSeasons = normalizeEpisodeGroup(detail);
+                  if (groupedSeasons) {
+                    await supabase
+                      .from('tv_shows')
+                      .update({ tmdb_episode_group_id: picked.id })
+                      .eq('id', show.id);
+                  }
+                }
+              } catch (egError) {
+                console.warn(`Episode groups lookup failed while adding "${item.title}":`, egError);
+              }
+            }
+
+            const insertSeasonWithEpisodes = async (
+              seasonNumber: number,
+              releaseDate: string | null,
+              trailerKey: string | null,
+              trailerChecked: boolean,
+              validEpisodes: {
+                episode_number: number;
+                name?: string;
+                title?: string;
+                runtime?: number | null;
+                air_date?: string | null;
+                release_date?: string | null;
+                vote_average?: number | null;
+                vote_count?: number | null;
+              }[],
+            ): Promise<boolean> => {
+              const seasonPayload = {
+                tv_show_id: show.id,
+                season_number: seasonNumber,
+                release_date: releaseDate,
+                trailer_key: trailerKey,
+                ...(trailerChecked ? { trailer_checked_at: new Date().toISOString() } : {}),
+              };
+              const firstSeasonInsert = await supabase
+                .from('tv_show_seasons')
+                .insert({
+                  ...seasonPayload,
+                  episodes_checked_at: new Date().toISOString(),
+                })
+                .select()
+                .single();
+              const { data: season, error: sErr } =
+                firstSeasonInsert.error && /episodes_checked_at/i.test(firstSeasonInsert.error.message)
+                  ? await supabase
+                      .from('tv_show_seasons')
+                      .insert(seasonPayload)
+                      .select()
+                      .single()
+                  : firstSeasonInsert;
+              if (sErr) return false;
+
+              if (validEpisodes.length > 0) {
+                const baseEps = validEpisodes.map((v) => {
+                  const airDate = v.release_date ?? v.air_date ?? null;
+                  return {
+                    season_id: season.id,
+                    episode_number: v.episode_number,
+                    title: v.title ?? v.name ?? `Episode ${v.episode_number}`,
+                    runtime: v.runtime || null,
+                    release_date: airDate,
+                    // "Seen it": every episode aired so far is watched; the
+                    // season trigger follows from the episodes.
+                    watched: !laterWhen && item.watched === true && !!airDate && airDate <= todayIso,
+                  };
+                });
+                const eps = validEpisodes.map((v, idx) => ({
+                  ...baseEps[idx],
+                  ...pickTmdbEpisodeScores(v),
+                }));
+                const firstEpInsert = await supabase
+                  .from('tv_show_episodes')
+                  .insert(eps)
+                  .select('id, episode_number, title, release_date, runtime, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes');
+                const { data: insertedEps } =
+                  firstEpInsert.error && /(?:imdb_id|imdb_rating|tmdb_rating|tmdb_votes)/i.test(firstEpInsert.error.message)
+                    ? await supabase
+                        .from('tv_show_episodes')
+                        .insert(baseEps)
+                        .select('id, episode_number, title, release_date, runtime, watched')
+                    : firstEpInsert;
+                type InsertedEpisodeRow = {
+                  id: number;
+                  episode_number: number;
+                  title: string | null;
+                  release_date: string | null;
+                  runtime: number | null;
+                  watched: boolean | null;
+                  imdb_id?: string | null;
+                  imdb_rating?: number | null;
+                  tmdb_rating?: number | null;
+                  tmdb_votes?: number | null;
+                };
+                const insertedRows: InsertedEpisodeRow[] = insertedEps ?? [];
+                const mappedEpisodes: Episode[] = insertedRows
+                  .sort((a, b) => (a.episode_number || 0) - (b.episode_number || 0))
+                  .map((ep) => {
+                    if (ep.release_date && ep.release_date <= todayIso) {
+                      airedEpisodeIds.push(ep.id);
+                      airedReleaseDates.set(ep.id, ep.release_date);
+                    }
+                    return {
+                      id: ep.id,
+                      episode_number: ep.episode_number,
+                      title: ep.title || `Episode ${ep.episode_number}`,
+                      release_date: ep.release_date || undefined,
+                      runtime: ep.runtime || undefined,
+                      watched: ep.watched ?? undefined,
+                      imdb_id: ep.imdb_id ?? undefined,
+                      imdb_rating: ep.imdb_rating ?? undefined,
+                      tmdb_rating: ep.tmdb_rating ?? undefined,
+                      tmdb_votes: ep.tmdb_votes ?? undefined,
+                    };
+                  });
+                insertedSeasons.push({
+                  id: season.id,
+                  season_number: season.season_number,
+                  release_date: season.release_date || undefined,
+                  trailer_key: season.trailer_key || undefined,
+                  watched: mappedEpisodes.length > 0 && mappedEpisodes.every((ep) => ep.watched),
+                  episodes: mappedEpisodes,
+                });
+              } else {
+                // No valid episodes, remove the season
+                await supabase.from('tv_show_seasons')
+                  .delete()
+                  .eq('id', season.id);
+              }
+              return true;
+            };
+
             // Seasons are independent of each other, so fetch/write them all
             // in parallel instead of one at a time.
-            const results = await Promise.all(
-              validSeasons.map(async (s) => {
-                try {
-                  const sDetails = await fetchTMDBProxy<TMDBSeasonDetails>(
-                    `tv/${item.tmdb_id}/season/${s.season_number}`,
-                    { append_to_response: 'videos', ...TRAILER_VIDEO_PARAMS },
-                  );
-                  const seasonPayload = {
-                    tv_show_id: show.id,
-                    season_number: s.season_number,
-                    release_date: s.air_date || null,
-                    trailer_key: pickTrailerKey(sDetails.videos?.results, s.season_number),
-                    // Checked, so the sync's trailer backfill skips it.
-                    trailer_checked_at: new Date().toISOString(),
-                  };
-                  const firstSeasonInsert = await supabase
-                    .from('tv_show_seasons')
-                    .insert({
-                      ...seasonPayload,
-                      episodes_checked_at: new Date().toISOString(),
-                    })
-                    .select()
-                    .single();
-                  const { data: season, error: sErr } =
-                    firstSeasonInsert.error && /episodes_checked_at/i.test(firstSeasonInsert.error.message)
-                      ? await supabase
-                          .from('tv_show_seasons')
-                          .insert(seasonPayload)
-                          .select()
-                          .single()
-                      : firstSeasonInsert;
-                  if (sErr) return false;
-
-                  // Filter out TBA episodes (episodes with no air date)
-                  const validEpisodes = (sDetails.episodes || []).filter(
-                    hasAirDate,
-                  );
-                  if (validEpisodes.length > 0) {
-                    const baseEps = validEpisodes.map((v) => ({
-                      season_id: season.id,
-                      episode_number: v.episode_number,
-                      title: v.name,
-                      runtime: v.runtime || null,
-                      release_date: v.air_date,
-                      // "Seen it": every episode aired so far is watched; the
-                      // season trigger follows from the episodes.
-                      watched: !laterWhen && item.watched === true && !!v.air_date && v.air_date <= todayIso,
-                    }));
-                    const eps = validEpisodes.map((v, idx) => ({
-                      ...baseEps[idx],
-                      ...pickTmdbEpisodeScores(v),
-                    }));
-                    const firstEpInsert = await supabase
-                      .from('tv_show_episodes')
-                      .insert(eps)
-                      .select('id, episode_number, title, release_date, runtime, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes');
-                    const { data: insertedEps } =
-                      firstEpInsert.error && /(?:imdb_id|imdb_rating|tmdb_rating|tmdb_votes)/i.test(firstEpInsert.error.message)
-                        ? await supabase
-                            .from('tv_show_episodes')
-                            .insert(baseEps)
-                            .select('id, episode_number, title, release_date, runtime, watched')
-                        : firstEpInsert;
-                    type InsertedEpisodeRow = {
-                      id: number;
-                      episode_number: number;
-                      title: string | null;
-                      release_date: string | null;
-                      runtime: number | null;
-                      watched: boolean | null;
-                      imdb_id?: string | null;
-                      imdb_rating?: number | null;
-                      tmdb_rating?: number | null;
-                      tmdb_votes?: number | null;
-                    };
-                    const insertedRows: InsertedEpisodeRow[] = insertedEps ?? [];
-                    const mappedEpisodes: Episode[] = insertedRows
-                      .sort((a, b) => (a.episode_number || 0) - (b.episode_number || 0))
-                      .map((ep) => {
-                        if (ep.release_date && ep.release_date <= todayIso) {
-                          airedEpisodeIds.push(ep.id);
-                          airedReleaseDates.set(ep.id, ep.release_date);
-                        }
-                        return {
-                          id: ep.id,
-                          episode_number: ep.episode_number,
-                          title: ep.title || `Episode ${ep.episode_number}`,
-                          release_date: ep.release_date || undefined,
-                          runtime: ep.runtime || undefined,
-                          watched: ep.watched ?? undefined,
-                          imdb_id: ep.imdb_id ?? undefined,
-                          imdb_rating: ep.imdb_rating ?? undefined,
-                          tmdb_rating: ep.tmdb_rating ?? undefined,
-                          tmdb_votes: ep.tmdb_votes ?? undefined,
-                        };
-                      });
-                    insertedSeasons.push({
-                      id: season.id,
-                      season_number: season.season_number,
-                      release_date: season.release_date || undefined,
-                      trailer_key: season.trailer_key || undefined,
-                      watched: mappedEpisodes.length > 0 && mappedEpisodes.every((ep) => ep.watched),
-                      episodes: mappedEpisodes,
-                    });
-                  } else {
-                    // No valid episodes, remove the season
-                    await supabase.from('tv_show_seasons')
-                      .delete()
-                      .eq('id', season.id);
-                  }
-                  return true;
-                } catch (seasonError) {
-                  console.error(
-                    `Failed to sync season ${s.season_number} while adding "${item.title}":`,
-                    seasonError,
-                  );
-                  return false;
-                }
-              }),
-            );
+            const results = groupedSeasons
+              ? await Promise.all(
+                  groupedSeasons.map(async (gs) => {
+                    try {
+                      return await insertSeasonWithEpisodes(
+                        gs.season_number,
+                        gs.release_date,
+                        null,
+                        false,
+                        gs.episodes,
+                      );
+                    } catch (seasonError) {
+                      console.error(
+                        `Failed to sync grouped season ${gs.season_number} while adding "${item.title}":`,
+                        seasonError,
+                      );
+                      return false;
+                    }
+                  }),
+                )
+              : await Promise.all(
+                  validSeasons.map(async (s) => {
+                    try {
+                      const sDetails = await fetchTMDBProxy<TMDBSeasonDetails>(
+                        `tv/${item.tmdb_id}/season/${s.season_number}`,
+                        { append_to_response: 'videos', ...TRAILER_VIDEO_PARAMS },
+                      );
+                      // Filter out TBA episodes (episodes with no air date)
+                      const validEpisodes = (sDetails.episodes || []).filter(
+                        hasAirDate,
+                      );
+                      return await insertSeasonWithEpisodes(
+                        s.season_number,
+                        s.air_date || null,
+                        pickTrailerKey(sDetails.videos?.results, s.season_number),
+                        true,
+                        validEpisodes,
+                      );
+                    } catch (seasonError) {
+                      console.error(
+                        `Failed to sync season ${s.season_number} while adding "${item.title}":`,
+                        seasonError,
+                      );
+                      return false;
+                    }
+                  }),
+                );
             failedSeasonCount = results.filter((ok) => !ok).length;
           }
 
@@ -1682,26 +1766,65 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   const runServerSync = async (target?: WatchlistItem) => {
     if (syncing) return; // Prevent concurrent syncs
     setSyncing(true);
-    // No per-title progress comes back from a server run.
     setSyncProgress(null);
+    setSyncStep(null);
     try {
-      const { data, error } = await supabase.functions.invoke<ServerSyncResult>(
-        'watchlist-cron-sync',
-        { body: target ? { category: target.category, id: target.id } : {} },
-      );
-
-      if (error) {
-        const detail = await readFunctionError(error);
-        if (!target) startSyncCooldown(detail.retry_after);
-        toast({
-          title: detail.status === 429 ? 'Sync not run' : 'Error',
-          description: detail.error ?? 'Sync failed',
-          variant: 'destructive',
-        });
-        return;
+      let data: ServerSyncResult | null = null;
+      if (target) {
+        const res = await supabase.functions.invoke<ServerSyncResult>(
+          'watchlist-cron-sync',
+          { body: { category: target.category, id: target.id } },
+        );
+        if (res.error) {
+          const detail = await readFunctionError(res.error);
+          toast({
+            title: detail.status === 429 ? 'Sync not run' : 'Error',
+            description: detail.error ?? 'Sync failed',
+            variant: 'destructive',
+          });
+          return;
+        }
+        data = res.data;
+      } else {
+        // Mirror pg_cron's 3-shard split so a manual full sync stays well
+        // under the Edge Function CPU time limit.
+        const MANUAL_SYNC_SHARDS = 3;
+        const agg: ServerSyncResult = {
+          itemsSynced: 0,
+          itemsTotal: 0,
+          durationMs: 0,
+          failedTitles: [],
+          changes: [],
+          truncated: false,
+        };
+        for (let shard = 0; shard < MANUAL_SYNC_SHARDS; shard++) {
+          setSyncStep(`${shard + 1}/${MANUAL_SYNC_SHARDS}`);
+          const res = await supabase.functions.invoke<ServerSyncResult>(
+            'watchlist-cron-sync',
+            { body: { shard, shards: MANUAL_SYNC_SHARDS } },
+          );
+          if (res.error) {
+            const detail = await readFunctionError(res.error);
+            if (shard === 0) startSyncCooldown(detail.retry_after);
+            toast({
+              title: detail.status === 429 ? 'Sync not run' : 'Error',
+              description: detail.error ?? `Sync failed on part ${shard + 1}/${MANUAL_SYNC_SHARDS}`,
+              variant: 'destructive',
+            });
+            if (shard > 0) await Promise.all([fetchData(), fetchSyncLog()]);
+            return;
+          }
+          if (shard === 0) startSyncCooldown(res.data?.retry_after);
+          agg.itemsSynced = (agg.itemsSynced ?? 0) + (res.data?.itemsSynced ?? 0);
+          agg.itemsTotal = (agg.itemsTotal ?? 0) + (res.data?.itemsTotal ?? 0);
+          agg.durationMs = (agg.durationMs ?? 0) + (res.data?.durationMs ?? 0);
+          if (res.data?.failedTitles?.length) agg.failedTitles!.push(...res.data.failedTitles);
+          if (res.data?.changes?.length) agg.changes!.push(...res.data.changes);
+          if (res.data?.truncated) agg.truncated = true;
+        }
+        data = agg;
       }
 
-      if (!target) startSyncCooldown(data?.retry_after);
       if (target) {
         const targetId = Number(target.id);
         const refreshOne = async () => {
@@ -1903,6 +2026,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     } finally {
       setSyncing(false);
       setSyncProgress(0);
+      setSyncStep(null);
     }
   };
 
@@ -2110,6 +2234,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       loading,
       syncing,
       syncProgress,
+      syncStep,
       syncAvailableAt,
       lastSyncTime,
       lastAutoSyncTime,
@@ -2150,6 +2275,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       loading,
       syncing,
       syncProgress,
+      syncStep,
       syncAvailableAt,
       lastSyncTime,
       lastAutoSyncTime,

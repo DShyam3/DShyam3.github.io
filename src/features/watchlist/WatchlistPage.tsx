@@ -121,6 +121,7 @@ const Watchlist = () => {
     loading,
     syncing,
     syncProgress,
+    syncStep,
     syncAvailableAt,
     lastSyncTime,
     lastAutoSyncTime,
@@ -291,7 +292,10 @@ const Watchlist = () => {
   const [showSyncLog, setShowSyncLog] = useState(false);
   const [selectedSyncEntry, setSelectedSyncEntry] = useState<DisplaySyncLogEntry | null>(null);
   const displaySyncLog = useMemo(() => buildDisplaySyncLog(syncLog), [syncLog]);
-  const showSyncPercent = syncing && syncProgress !== null;
+  const syncBadgeLabel = syncing
+    ? syncStep ?? (syncProgress === null ? 'Syncing…' : `${syncProgress}%`)
+    : 'Sync';
+  const showSyncCompact = syncing && (syncStep !== null || syncProgress !== null);
   const observerTarget = useRef<HTMLDivElement>(null);
 
   const {
@@ -620,9 +624,9 @@ const Watchlist = () => {
                     a percentage is known it takes the icon's place instead:
                     beside the icon it would push the actions onto a second
                     line at 375px for as long as the sync runs. */}
-                <Button variant="ghost" className="gap-2 px-3 sm:px-4" aria-label={syncing ? (syncProgress === null ? 'Syncing' : `Syncing ${syncProgress}%`) : 'Sync'}>
-                  <SyncHistoryIcon spinning={syncing} className={cn('h-4 w-4', showSyncPercent && 'max-sm:hidden')} />
-                  <span className={showSyncPercent ? 'tabular-nums' : 'sr-only sm:not-sr-only'}>{syncing ? (syncProgress === null ? 'Syncing…' : `${syncProgress}%`) : 'Sync'}</span>
+                <Button variant="ghost" className="gap-2 px-3 sm:px-4" aria-label={syncing ? (syncStep ? `Syncing part ${syncStep}` : syncProgress === null ? 'Syncing' : `Syncing ${syncProgress}%`) : 'Sync'}>
+                  <SyncHistoryIcon spinning={syncing} className={cn('h-4 w-4', showSyncCompact && 'max-sm:hidden')} />
+                  <span className={showSyncCompact ? 'tabular-nums' : 'sr-only sm:not-sr-only'}>{syncBadgeLabel}</span>
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="end" collisionPadding={12} className="flex w-[380px] max-w-[calc(100vw-24px)] flex-col gap-3 overflow-hidden" style={{ maxHeight: 'min(480px, var(--radix-popover-content-available-height))' }} aria-label="Sync history">
@@ -651,9 +655,9 @@ const Watchlist = () => {
                   <RefreshCcw
                     className={cn('h-3.5 w-3.5', syncing && 'animate-spin')}
                   />
-                  <span>
+                  <span className="tabular-nums">
                     {syncing
-                      ? syncProgress === null ? 'Syncing…' : `${syncProgress}%`
+                      ? syncStep ?? (syncProgress === null ? 'Syncing…' : `${syncProgress}%`)
                       : syncAvailableAt !== null
                         ? `Next sync ${formatCooldownEnd(syncAvailableAt)}`
                         : 'Sync now'}

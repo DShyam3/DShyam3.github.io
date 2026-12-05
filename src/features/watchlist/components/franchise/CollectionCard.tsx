@@ -95,7 +95,7 @@ export function CollectionCard({
       strip={
         view
           ? view.entries.map((e) => ({ key: e.key, title: e.title, poster: e.poster, mediaType: e.mediaType, watched: e.state === 'watched' }))
-          : collection.films.map((f) => ({ key: String(f.tmdbId), title: f.title, poster: f.poster, mediaType: 'movie', watched: f.watched }))
+          : collection.films.map((f, idx) => ({ key: `${f.tmdbId}-${idx}`, title: f.title, poster: f.poster, mediaType: 'movie', watched: f.watched }))
       }
       open={open}
       onToggle={handleToggle}
