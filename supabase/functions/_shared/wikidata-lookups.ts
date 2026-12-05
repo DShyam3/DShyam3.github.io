@@ -677,3 +677,119 @@ export function tvSpinoffCacheRow(seedIds: number[], links: TvSpinoffLink[], syn
 export function filmUniverseCacheRow(members: FilmUniverseMember[], syncedAt: string): WikidataCacheRow {
     return { lookup: 'film-universes', seed_ids: [], results: members, synced_at: syncedAt }
 }
+
+// --- Critic page ids ------------------------------------------------------
+
+/** Wikidata items: Rotten Tomatoes as the "review score by", and its Tomatometer method. */
+const ROTTEN_TOMATOES = 'Q105584'
+const TOMATOMETER = 'Q108403393'
+
+/** IMDb ids one critic-link query reads. A VALUES list this long answers in about a second. */
+export const CRITIC_LINK_BATCH = 250
+
+/**
+ * The same patterns as the `*_rt_id_check` and `*_metacritic_id_check`
+ * constraints, by kind: a value that fails is dropped here, so one odd
+ * Wikidata statement cannot fail the whole night's write.
+ */
+const RT_ID = { movie: /^m\/[a-z0-9][a-z0-9_-]{0,149}$/, tv: /^tv\/[a-z0-9][a-z0-9_-]{0,149}$/ }
+const METACRITIC_ID = { movie: /^movie\/[a-z0-9][a-z0-9_+!-]{0,149}$/, tv: /^tv\/[a-z0-9][a-z0-9_+!-]{0,149}$/ }
+
+export type CriticMedia = 'movie' | 'tv'
+
+export interface CriticTitle {
+    imdbId: string
+    media: CriticMedia
+}
+
+/** One title's critic page ids and Tomatometer, in the shape `set_critic_links` takes. */
+export interface CriticLinks {
+    imdb_id: string
+    rt_id: string | null
+    metacritic_id: string | null
+    rt_score: number | null
+}
+
+export interface CriticBinding {
+    imdb?: { value: string }
+    rt?: { value: string }
+    mc?: { value: string }
+    score?: { value: string }
+    date?: { value: string }
+}
+
+/**
+ * Folds the query's rows into one entry per asked title. The OPTIONALs
+ * multiply rows, so an id can come back many times: the page id whose prefix
+ * fits the title's kind wins (a film's `m/`, a show's `tv/`), the smallest
+ * when there are several so the answer does not flip between nights, and the
+ * Tomatometer with the latest point-in-time. Every asked id gets an entry, so
+ * a page id Wikidata has since removed is cleared.
+ */
+export function criticLinksFromBindings(bindings: CriticBinding[], titles: CriticTitle[]): CriticLinks[] {
+    const entries = new Map(titles.map((title) => [title.imdbId, {
+        media: title.media,
+        scoreDate: '',
+        links: { imdb_id: title.imdbId, rt_id: null, metacritic_id: null, rt_score: null } as CriticLinks,
+    }]))
+    for (const row of bindings) {
+        const entry = entries.get(row.imdb?.value ?? '')
+        if (!entry) continue
+        const { links } = entry
+        const rt = row.rt?.value
+        if (rt && RT_ID[entry.media].test(rt) && (!links.rt_id || rt < links.rt_id)) links.rt_id = rt
+        const mc = row.mc?.value
+        if (mc && METACRITIC_ID[entry.media].test(mc) && (!links.metacritic_id || mc < links.metacritic_id)) links.metacritic_id = mc
+        const percent = /^(\d{1,3})%$/.exec(row.score?.value.trim() ?? '')
+        const score = percent ? Number(percent[1]) : null
+        const date = row.date?.value ?? ''
+        if (score !== null && score <= 100 && (
+            links.rt_score === null || date > entry.scoreDate || (date === entry.scoreDate && score > links.rt_score)
+        )) {
+            links.rt_score = score
+            entry.scoreDate = date
+        }
+    }
+    return [...entries.values()].map((entry) => entry.links)
+}
+
+/**
+ * Rotten Tomatoes and Metacritic page ids (P1258, P1712) and the latest
+ * Tomatometer (P444 by Rotten Tomatoes, method Tomatometer) for titles, by
+ * IMDb id (P345). OMDb returns the scores with no page id, and has mostly
+ * stopped returning RT at all. A batch that fails is left out of `links`, so
+ * its titles keep what they had.
+ */
+export async function fetchCriticLinks(
+    titles: CriticTitle[],
+    signal?: AbortSignal,
+): Promise<{ links: CriticLinks[]; failedBatches: number }> {
+    const valid = titles.filter((title) => /^tt[0-9]{7,10}$/.test(title.imdbId))
+    const links: CriticLinks[] = []
+    let failedBatches = 0
+    for (let start = 0; start < valid.length; start += CRITIC_LINK_BATCH) {
+        if (signal?.aborted) {
+            failedBatches += Math.ceil((valid.length - start) / CRITIC_LINK_BATCH)
+            break
+        }
+        const batch = valid.slice(start, start + CRITIC_LINK_BATCH)
+        const query = `SELECT ?imdb ?rt ?mc ?score ?date WHERE {
+  VALUES ?imdb { ${batch.map((title) => `"${title.imdbId}"`).join(' ')} }
+  ?item wdt:P345 ?imdb .
+  OPTIONAL { ?item wdt:P1258 ?rt }
+  OPTIONAL { ?item wdt:P1712 ?mc }
+  OPTIONAL {
+    ?item p:P444 ?review .
+    ?review ps:P444 ?score ; pq:P447 wd:${ROTTEN_TOMATOES} ; pq:P459 wd:${TOMATOMETER} ; wikibase:rank ?rank .
+    FILTER(?rank != wikibase:DeprecatedRank)
+    OPTIONAL { ?review pq:P585 ?date }
+  }
+}`
+        try {
+            links.push(...criticLinksFromBindings(await askWikidata<CriticBinding>(query, signal), batch))
+        } catch {
+            failedBatches++
+        }
+    }
+    return { links, failedBatches }
+}

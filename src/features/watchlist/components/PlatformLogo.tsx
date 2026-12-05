@@ -32,7 +32,7 @@ const PLATFORM_LOGOS: Record<string, LogoSpec> = {
   'BBC iPlayer': { src: '/platform-logos/bbc-iplayer.svg' },
   ITVX: { src: '/platform-logos/itvx.png', square: true },
   NOW: { src: '/platform-logos/now.svg' },
-  'Paramount+': { src: '/platform-logos/paramount-plus.svg' },
+  'Paramount+': { src: '/platform-logos/paramount-plus.svg', whiteInDark: true },
   'Channel 4': { src: '/platform-logos/channel-4.svg', whiteInDark: true, scale: 1.15 },
   Crunchyroll: { src: '/platform-logos/crunchyroll.svg' },
 };

@@ -9,12 +9,22 @@ import { cn } from '@/lib/utils';
  * buttons do sit behind this ⓘ, opened by click or tap (a drawer on a phone),
  * never by hover alone.
  */
-export function InfoTip({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+export function InfoTip({
+  title,
+  children,
+  className,
+  align = 'start',
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+  align?: 'start' | 'end';
+}) {
   return (
     <ResponsivePopover
       title={title}
       label={`About ${title}`}
-      align="start"
+      align={align}
       trigger={
         <button
           type="button"

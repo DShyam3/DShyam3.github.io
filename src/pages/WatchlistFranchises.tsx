@@ -15,6 +15,10 @@ import { SectionFailure } from '@/features/watchlist/components/SectionFailure';
 import { WatchlistDetailDialog } from '@/features/watchlist/components/WatchlistDetailDialog';
 import { CollectionCard } from '@/features/watchlist/components/franchise/CollectionCard';
 import { FranchiseCard } from '@/features/watchlist/components/franchise/FranchiseCard';
+import {
+  FranchiseRatingsInspector,
+  type FranchiseRatingsTarget,
+} from '@/features/watchlist/components/franchise/FranchiseRatingsInspector';
 import { EntryList, POSTER_BASE } from '@/features/watchlist/components/franchise/EntryList';
 import { EntryPreviewDialog } from '@/features/watchlist/components/franchise/EntryPreviewDialog';
 import { NewOrderForm } from '@/features/watchlist/components/franchise/NewOrderForm';
@@ -94,6 +98,7 @@ export default function WatchlistFranchises() {
   const orders = useQuery(viewingOrdersQueryOptions);
   const [selected, setSelected] = useState<{ id: string; category: 'Movies' | 'TV Shows' } | null>(null);
   const [previewEntry, setPreviewEntry] = useState<OrderEntryView | null>(null);
+  const [ratingsTarget, setRatingsTarget] = useState<FranchiseRatingsTarget | null>(null);
   const [collectionLimit, setCollectionLimit] = useState(COLLECTIONS_PER_BATCH);
   const [categoryFilter, setCategoryFilter] = useState<FranchiseCategory>('all');
   const [progressFilter, setProgressFilter] = useState<FranchiseProgress>('all');
@@ -756,6 +761,10 @@ export default function WatchlistFranchises() {
                       }))}
                       open={openCards.has(cardKey)}
                       onToggle={() => toggleCard(cardKey)}
+                      onOpenRatings={() => {
+                        setSelected(null);
+                        setRatingsTarget({ key: cardKey, name: group.name, kindLabel: 'Library Franchise', view: group.view });
+                      }}
                     >
                       <EntryList
                         view={group.view}
@@ -800,6 +809,10 @@ export default function WatchlistFranchises() {
                         view={view}
                         open={openCards.has(cardKey)}
                         onToggle={() => toggleCard(cardKey)}
+                        onOpenRatings={() => {
+                          setSelected(null);
+                          setRatingsTarget({ key: cardKey, name: order.name, kindLabel: 'Viewing Order', view });
+                        }}
                         actions={isAdmin ? actionsFor(order) : undefined}
                         busy={busyOrders.has(order.id)}
                         onOpen={openEntry}
@@ -848,6 +861,10 @@ export default function WatchlistFranchises() {
                         lookup={lookup}
                         open={openCards.has(cardKey)}
                         onToggle={() => toggleCard(cardKey)}
+                        onOpenRatings={(view) => {
+                          setSelected(null);
+                          setRatingsTarget({ key: cardKey, name: franchise.name, kindLabel: 'TV Universe', view });
+                        }}
                         onOpen={openEntry}
                         onAddToLibrary={isAdmin ? (entry) => void addToLibrary(entry) : undefined}
                         onSeenIt={isAdmin ? (entry, when) => void addToLibrary(entry, { watched: true, watchedWhen: when }) : undefined}
@@ -908,6 +925,10 @@ export default function WatchlistFranchises() {
                         lookup={lookup}
                         open={openCards.has(cardKey)}
                         onToggle={() => toggleCard(cardKey)}
+                        onOpenRatings={(view) => {
+                          setSelected(null);
+                          setRatingsTarget({ key: cardKey, name: universe.name, kindLabel: 'Film Universe', view });
+                        }}
                         onOpen={openEntry}
                         onAddToLibrary={isAdmin ? (entry) => void addToLibrary(entry) : undefined}
                         onSeenIt={isAdmin ? (entry, when) => void addToLibrary(entry, { watched: true, watchedWhen: when }) : undefined}
@@ -937,6 +958,10 @@ export default function WatchlistFranchises() {
                         prefetchedCollection={prefetched}
                         open={openCards.has(cardKey)}
                         onToggle={() => toggleCard(cardKey)}
+                        onOpenRatings={(view) => {
+                          setSelected(null);
+                          setRatingsTarget({ key: cardKey, name: collection.name, kindLabel: 'Film Series', view });
+                        }}
                         onOpen={openEntry}
                         onAddToLibrary={isAdmin ? (entry) => void addToLibrary(entry) : undefined}
                         onSeenIt={isAdmin ? (entry, when) => void addToLibrary(entry, { watched: true, watchedWhen: when }) : undefined}
@@ -967,6 +992,15 @@ export default function WatchlistFranchises() {
           )}
 
           {deleteDialog}
+          <FranchiseRatingsInspector
+            target={ratingsTarget}
+            watchlist={visibleWatchlist}
+            onClose={() => setRatingsTarget(null)}
+            onOpenEntry={(entry) => {
+              setRatingsTarget(null);
+              openEntry(entry);
+            }}
+          />
           {selectedItem && (
             <WatchlistDetailDialog
               open

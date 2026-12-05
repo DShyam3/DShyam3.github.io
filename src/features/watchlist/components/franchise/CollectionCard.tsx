@@ -24,6 +24,7 @@ export function CollectionCard({
   prefetchedCollection,
   open: controlledOpen,
   onToggle: controlledToggle,
+  onOpenRatings,
   onOpen,
   onAddToLibrary,
   onSeenIt,
@@ -36,6 +37,7 @@ export function CollectionCard({
   prefetchedCollection?: TMDBCollection;
   open?: boolean;
   onToggle?: () => void;
+  onOpenRatings?: (view: ReturnType<typeof buildOrderView>) => void;
   onOpen: (entry: OrderEntryView) => void;
   onAddToLibrary?: (entry: OrderEntryView) => void;
   onSeenIt?: (entry: OrderEntryView, when: WatchedWhen) => void;
@@ -97,6 +99,7 @@ export function CollectionCard({
       }
       open={open}
       onToggle={handleToggle}
+      onOpenRatings={onOpenRatings ? () => onOpenRatings(activeView) : undefined}
     >
       {!prefetchedCollection && query.isPending && <p role="status" className="text-xs text-muted-foreground">Checking TMDB for any missing parts…</p>}
       {!prefetchedCollection && query.isError && <SectionFailure>Could not load missing parts from TMDB</SectionFailure>}

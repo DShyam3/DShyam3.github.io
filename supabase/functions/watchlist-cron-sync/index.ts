@@ -10,6 +10,7 @@ import { createUsageBatcher } from '../_shared/api-usage.ts'
 import { syncedSeriesStatus } from '../_shared/series-status.ts'
 import { collectionPartRows, type CollectionPartRow } from '../_shared/collection-parts.ts'
 import {
+  fetchCriticLinks,
   fetchFilmUniverses,
   fetchTvSpinoffs,
   filmUniverseCacheRow,
@@ -25,6 +26,7 @@ import {
   isMissingRpcError,
   parseItemTarget,
   parseOmdbResponse,
+  matchOmdbSeasonEpisodes,
   parseOmdbSeasonResponse,
   parseShard,
   pickCollection,
@@ -1011,7 +1013,7 @@ serve(async (req) => {
                           }
                         }
 
-                        const nextTrailerKey = pickTrailerKey(sDetails?.videos?.results) ?? null
+                        const nextTrailerKey = pickTrailerKey(sDetails?.videos?.results, s.season_number) ?? null
                         const seasonCheckedAt = new Date().toISOString()
                         if (
                           !localSeason?.episodes_checked_at ||
@@ -1122,6 +1124,9 @@ serve(async (req) => {
     // 48 hours), and a row for any other list is deleted: it can no longer
     // match a visitor, and it may name a show hidden or stopped since.
     //
+    // Beside them it reads every title's Rotten Tomatoes and Metacritic page
+    // ids and Tomatometer by IMDb id, for the Inspector's score links.
+    //
     // It starts once the titles are synced and runs beside the best-effort
     // passes below, which can each run to the ceiling, so they cannot starve
     // it; it is awaited before the run logs. Its calls are network waits.
@@ -1159,14 +1164,35 @@ serve(async (req) => {
           return null
         }
       }
-      const [spinoffs, universes] = await Promise.all([
+      // Critic page ids and the Tomatometer for every title with an IMDb id,
+      // in batches, written in one RPC that touches only changed rows.
+      const movieImdbIds = new Set(movies.flatMap((movie) => movie.imdb_id ? [movie.imdb_id] : []))
+      const criticTitles = [
+        ...[...movieImdbIds].map((imdbId) => ({ imdbId, media: 'movie' as const })),
+        ...shows.flatMap((show) => show.imdb_id ? [{ imdbId: show.imdb_id, media: 'tv' as const }] : []),
+      ]
+      const [spinoffs, universes, critics] = await Promise.all([
         seeds.length === 0
           ? Promise.resolve(null)
           : timed('tv-spinoffs', () => fetchTvSpinoffs(spinoffSeedIds(seeds), { tmdbApiKey: TMDB_API_KEY, signal, usage })),
         TMDB_API_KEY
           ? timed('film-universes', () => fetchFilmUniverses(usage, { tmdbApiKey: TMDB_API_KEY, signal }))
           : Promise.resolve(null),
+        timed('critic-links', () => fetchCriticLinks(criticTitles, signal)),
       ])
+      let criticOutcome = 'failed'
+      if (critics && critics.links.length > 0) {
+        const { data: criticRows, error: criticError } = await supabaseAdmin.rpc('set_critic_links', {
+          p_movies: critics.links.filter((link) => movieImdbIds.has(link.imdb_id)),
+          p_shows: critics.links.filter((link) => !movieImdbIds.has(link.imdb_id)),
+        })
+        criticOutcome = criticError
+          ? `write failed (${criticError.message})`
+          : `${critics.links.length} read, ${criticRows ?? 0} changed`
+      } else if (critics) {
+        criticOutcome = 'none read'
+      }
+      if (critics?.failedBatches) criticOutcome += `, ${critics.failedBatches} batches failed`
       const spinoffsStored = spinoffs?.complete === true && spinoffs.siblings !== 'failed' &&
         await storeLookup(tvSpinoffCacheRow(seeds, spinoffs.links, new Date().toISOString()))
       if (!spinoffsStored) await clearOtherSeedLists()
@@ -1178,7 +1204,7 @@ serve(async (req) => {
       const universeOutcome = !TMDB_API_KEY
         ? 'no TMDB key'
         : !universes ? 'failed' : `${universes.length} films, ${universesStored ? 'stored' : 'not stored'}`
-      console.log(`[Sync ${runLabel}] Wikidata cache: tv-spinoffs (${seeds.length} seeds) ${spinoffOutcome}; film-universes ${universeOutcome}.`)
+      console.log(`[Sync ${runLabel}] Wikidata cache: tv-spinoffs (${seeds.length} seeds) ${spinoffOutcome}; film-universes ${universeOutcome}; critic links (${criticTitles.length} titles) ${criticOutcome}.`)
     }
     const wikidataPass = shard && shard.index === shard.count - 1
       ? runWikidataPass().catch((error) => console.warn(`[Sync ${runLabel}] Wikidata pass failed:`, error))
@@ -1201,7 +1227,7 @@ serve(async (req) => {
             )
             check(await supabaseAdmin
               .from('tv_show_seasons')
-              .update({ trailer_key: pickTrailerKey(videos?.results), trailer_checked_at: new Date().toISOString() })
+              .update({ trailer_key: pickTrailerKey(videos?.results, season.seasonNumber), trailer_checked_at: new Date().toISOString() })
               .eq('id', season.seasonId))
             trailersBackfilled++
           } catch (e) {
@@ -1289,8 +1315,10 @@ serve(async (req) => {
         }
         consecutiveErrors = 0
         const checkedAt = new Date().toISOString()
+        // OMDb has mostly stopped sending RT: undefined drops the key, so a
+        // missing one never clears the Tomatometer the Wikidata pass wrote.
         const patch = outcome.kind === 'scores'
-          ? { ...outcome.scores, scores_checked_at: checkedAt }
+          ? { ...outcome.scores, rt_score: outcome.scores.rt_score ?? undefined, scores_checked_at: checkedAt }
           : { scores_checked_at: checkedAt }
         const { error: omdbWriteError } = await supabaseAdmin
           .from(item.category === 'Movies' ? 'movies' : 'tv_shows')
@@ -1407,17 +1435,17 @@ serve(async (req) => {
               const checkedAt = new Date().toISOString()
               const epsToUpdate = outcome.kind === 'episodes'
                 ? (() => {
-                  const omdbByNumber = new Map(outcome.episodes.map((ep) => [ep.episode_number, ep]))
+                  const matched = matchOmdbSeasonEpisodes(entry.season.episodes, outcome.episodes)
                   return entry.season.episodes.flatMap((localEp) => {
-                    const omdbEp = omdbByNumber.get(localEp.episode_number)
+                    const omdbEp = matched.get(localEp.episode_number)
                     if (!omdbEp) return []
-                    const ratingChanged = (omdbEp.imdb_rating ?? null) !== (localEp.imdb_rating ?? null)
+                    const ratingChanged = omdbEp.imdb_rating !== null && omdbEp.imdb_rating !== (localEp.imdb_rating ?? null)
                     const idChanged = omdbEp.imdb_id !== null && omdbEp.imdb_id !== (localEp.imdb_id ?? null)
                     if (!ratingChanged && !idChanged) return []
                     return [{
                       episode_number: localEp.episode_number,
                       imdb_id: omdbEp.imdb_id ?? localEp.imdb_id ?? null,
-                      imdb_rating: omdbEp.imdb_rating,
+                      imdb_rating: omdbEp.imdb_rating ?? localEp.imdb_rating ?? null,
                     }]
                   })
                 })()

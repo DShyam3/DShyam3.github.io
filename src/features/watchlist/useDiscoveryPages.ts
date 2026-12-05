@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from '@tanstack/react-query';
-import { MAX_PERSISTED_AGE_MS, waitForPublicQueryRestore } from '@/lib/query-cache-persistence';
+import { flushPublicQueryPersistence, MAX_PERSISTED_AGE_MS, waitForPublicQueryRestore } from '@/lib/query-cache-persistence';
 import { discoverySourceOptions } from './discovery-source-cache';
 import type { DiscoveryItem, DiscoverySource } from './discovery';
 import type { TMDBSearchResponse } from './tmdb-types';
@@ -101,6 +101,7 @@ export function useDiscoveryPages<C>(feed: Feed<C>) {
       const context = pageParam.context ?? feed.context;
       const loaded = await loadSources(feed.sources(context, pageParam.index), (endpoint, params) =>
         client.fetchQuery(discoverySourceOptions(endpoint, params, () => feed.read(endpoint, params))));
+      await flushPublicQueryPersistence(client);
       return { ...loaded, context };
     },
     getNextPageParam: (last, _pages, _param, params) => {

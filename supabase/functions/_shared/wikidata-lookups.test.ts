@@ -1,4 +1,5 @@
 import {
+  criticLinksFromBindings,
   fetchTvSpinoffs,
   filmUniverseCacheRow,
   parseSpinoffSeedIds,
@@ -80,4 +81,29 @@ Deno.test('the caller signal ends the lookup', async () => {
   } finally {
     globalThis.fetch = original
   }
+})
+
+Deno.test('folds critic page ids and the latest Tomatometer per title', () => {
+  const v = (value: string) => ({ value })
+  const links = criticLinksFromBindings(
+    [
+      { imdb: v('tt0816692'), rt: v('m/interstellar_2014'), mc: v('movie/interstellar'), score: v('72%'), date: v('2021-10-09T00:00:00Z') },
+      { imdb: v('tt0816692'), rt: v('m/interstellar_2014'), mc: v('movie/interstellar'), score: v('73%'), date: v('2025-10-08T00:00:00Z') },
+      // A season page and a film page on a show: only the show's own tv/ page fits.
+      { imdb: v('tt14452776'), rt: v('tv/the_bear/s01'), mc: v('movie/the-bear') },
+      { imdb: v('tt14452776'), rt: v('tv/the_bear'), mc: v('tv/the-bear'), score: v('n/a') },
+      { imdb: v('tt0000001'), rt: v('m/not_asked') },
+    ],
+    [
+      { imdbId: 'tt0816692', media: 'movie' },
+      { imdbId: 'tt14452776', media: 'tv' },
+      { imdbId: 'tt23849204', media: 'movie' },
+    ],
+  )
+  assertJsonEquals(links, [
+    { imdb_id: 'tt0816692', rt_id: 'm/interstellar_2014', metacritic_id: 'movie/interstellar', rt_score: 73 },
+    { imdb_id: 'tt14452776', rt_id: 'tv/the_bear', metacritic_id: 'tv/the-bear', rt_score: null },
+    // Asked but unanswered: cleared, not skipped.
+    { imdb_id: 'tt23849204', rt_id: null, metacritic_id: null, rt_score: null },
+  ])
 })

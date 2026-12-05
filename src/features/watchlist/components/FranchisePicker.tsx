@@ -11,7 +11,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
  * Picks a franchise from the library's names, or names a new one, in the
  * site's own menu: a `<datalist>` opens the browser's unthemed one.
  */
-export function FranchisePicker({ label, placeholder, options, taken = [], current, note, disabled, onPick, className }: {
+export function FranchisePicker({ label, placeholder, options, taken = [], current, note, searchPlaceholder, disabled, onPick, className }: {
   /** Accessible name of the trigger. */
   label: string;
   /** Shown on the trigger when nothing is picked. */
@@ -23,6 +23,8 @@ export function FranchisePicker({ label, placeholder, options, taken = [], curre
   current?: string | null;
   /** One line above the list, e.g. where `current` comes from. */
   note?: string;
+  /** The search field's hint; by default it reads as a move once `current` is set. */
+  searchPlaceholder?: string;
   disabled?: boolean;
   onPick: (name: string) => void;
   className?: string;
@@ -64,7 +66,7 @@ export function FranchisePicker({ label, placeholder, options, taken = [], curre
           <CommandInput
             value={search}
             onValueChange={(value) => setSearch(value.slice(0, MAX_NAME))}
-            placeholder={current ? 'Move to another franchise…' : 'Find or name a franchise…'}
+            placeholder={searchPlaceholder ?? (current ? 'Move to another franchise…' : 'Find or name a franchise…')}
             aria-label={`${label}: find or name a franchise`}
             aria-describedby={note ? noteId : undefined}
             className="text-base sm:text-sm"

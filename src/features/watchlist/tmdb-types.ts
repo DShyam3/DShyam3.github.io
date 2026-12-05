@@ -54,6 +54,7 @@ export interface TMDBEpisode {
 /** One entry of an `append_to_response: 'videos'` block. */
 export interface TMDBVideo {
   key?: string;
+  name?: string;
   site?: string;
   type?: string;
   official?: boolean;

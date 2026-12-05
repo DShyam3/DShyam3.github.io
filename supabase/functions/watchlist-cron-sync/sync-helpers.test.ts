@@ -12,6 +12,7 @@ import {
   omdbVotes,
   parseItemTarget,
   parseOmdbResponse,
+  matchOmdbSeasonEpisodes,
   parseOmdbSeasonResponse,
   parseShard,
   pickCollection,
@@ -146,6 +147,15 @@ Deno.test('pickTrailerKey filters invalid entries and ranks Trailer > Teaser > o
     ]),
     'newer_en_off',
   )
+
+  // Show-level / Season 1 picks avoid Season 2+ trailers; Season N prefers Season N.
+  const multiSeason = [
+    { site: 'YouTube', key: 'series_tr01', name: 'Official Trailer', type: 'Trailer', official: true, iso_639_1: 'en', published_at: '2023-11-16T00:00:00Z' },
+    { site: 'YouTube', key: 'season2_tr1', name: 'Season 2 Official Trailer', type: 'Trailer', official: true, iso_639_1: 'en', published_at: '2025-11-01T00:00:00Z' },
+  ]
+  assertEquals(pickTrailerKey(multiSeason), 'series_tr01')
+  assertEquals(pickTrailerKey(multiSeason, 1), 'series_tr01')
+  assertEquals(pickTrailerKey(multiSeason, 2), 'season2_tr1')
 })
 
 Deno.test('pickCollection distinguishes absent field, null/invalid collection, and valid collection', () => {
@@ -378,4 +388,39 @@ Deno.test('parseOmdbSeasonResponse classifies errors and parses deduplicated pos
       ],
     },
   )
+})
+
+Deno.test('matchOmdbSeasonEpisodes aligns bundled two-parters without shifting later episodes', () => {
+  const local = [
+    { episode_number: 15, title: 'The One That Could Have Been', release_date: '2000-02-17' },
+    { episode_number: 16, title: 'The One with Unagi', release_date: '2000-02-24' },
+    { episode_number: 23, title: 'The One with the Proposal', release_date: '2000-05-18' },
+  ]
+  const omdb = [
+    { episode_number: 15, title: 'The One That Could Have Been: Part 1', released: '2000-02-17', imdb_id: 'tt0583503', imdb_rating: 8.5 },
+    { episode_number: 16, title: 'The One That Could Have Been: Part 2', released: '2000-02-17', imdb_id: 'tt0583504', imdb_rating: 8.7 },
+    { episode_number: 17, title: 'The One with Unagi', released: '2000-02-24', imdb_id: 'tt0583442', imdb_rating: 9.1 },
+    { episode_number: 24, title: 'The One with the Proposal: Part 1', released: '2000-05-18', imdb_id: 'tt0583640', imdb_rating: 8.9 },
+    { episode_number: 25, title: 'The One with the Proposal: Part 2', released: '2000-05-18', imdb_id: 'tt0583641', imdb_rating: 9.3 },
+  ]
+  const matched = matchOmdbSeasonEpisodes(local, omdb)
+  assertJsonEquals(matched.get(15), { imdb_id: 'tt0583503', imdb_rating: 8.6 })
+  assertJsonEquals(matched.get(16), { imdb_id: 'tt0583442', imdb_rating: 9.1 })
+  assertJsonEquals(matched.get(23), { imdb_id: 'tt0583640', imdb_rating: 9.1 })
+})
+
+Deno.test('matchOmdbSeasonEpisodes avoids shifted number fallback when season counts differ', () => {
+  const local = [
+    { episode_number: 1, title: 'Translated Title One', release_date: '2024-01-01' },
+    { episode_number: 2, title: 'Translated Title Two', release_date: '2024-01-08' },
+  ]
+  const omdb = [
+    { episode_number: 1, title: 'Different Name A', released: '2024-01-01', imdb_id: 'tt0000001', imdb_rating: 8.4 },
+    { episode_number: 2, title: 'Different Name B', released: '2024-01-15', imdb_id: 'tt0000002', imdb_rating: 7.5 },
+    { episode_number: 3, title: 'Different Name C', released: '2024-01-22', imdb_id: 'tt0000003', imdb_rating: 9.0 },
+  ]
+  const matched = matchOmdbSeasonEpisodes(local, omdb)
+  // Episode 1 matches by air date; Episode 2 must not fall back to shifted number 2 when counts differ.
+  assertJsonEquals(matched.get(1), { imdb_id: 'tt0000001', imdb_rating: 8.4 })
+  assertJsonEquals(matched.get(2), undefined)
 })

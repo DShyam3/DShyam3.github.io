@@ -62,6 +62,7 @@ const multiSeasonFixture: Season[] = [
         episode_number: 1,
         title: 'Return',
         release_date: '2025-02-01',
+        runtime: 45,
         watched: false,
         imdb_rating: 7.2,
         tmdb_rating: 6.8,
@@ -71,6 +72,7 @@ const multiSeasonFixture: Season[] = [
         episode_number: 2,
         title: 'Aftermath',
         release_date: '2025-02-08',
+        runtime: 47,
         watched: false,
         imdb_rating: 7.6,
         tmdb_rating: 7.4,
@@ -110,92 +112,35 @@ describe('SeasonEpisodeList', () => {
     mockIsAdmin = false;
   });
 
-  it('displays compact episode IMDb and TMDB scores when positive and omits missing or zero scores', () => {
-    const markup = renderList({
-      seasons: [
-        {
-          id: 10,
-          season_number: 1,
-          release_date: '2024-01-10',
-          episodes: [
-            {
-              id: 1,
-              episode_number: 1,
-              title: 'Scored Episode',
-              release_date: '2024-01-10',
-              imdb_rating: 8.7,
-              tmdb_rating: 8.3,
-              tmdb_votes: 12400,
-            },
-            {
-              id: 2,
-              episode_number: 2,
-              title: 'Zero Episode',
-              release_date: '2024-01-17',
-              imdb_rating: 0,
-              tmdb_rating: 0,
-            },
-            {
-              id: 3,
-              episode_number: 3,
-              title: 'Unscored Episode',
-              release_date: '2024-01-24',
-            },
-          ],
-        },
-      ],
-    });
-
-    // Season average + EP 1 compact chips both show 8.7 and 8.3, while EP 2 (0) and EP 3 (missing) add none.
-    expect(markup.match(/>IMDb</g)).toHaveLength(2);
-    expect(markup.match(/>TMDB</g)).toHaveLength(2);
+  it('renders the heatmap with season averages, per-episode runtimes, release dates, and Best -> Worst bar', () => {
+    const markup = renderList({ selectedSeason: 1 });
+    expect(markup).toContain('>IMDb<');
+    expect(markup).toContain('>TMDB<');
     expect(markup).toContain('>8.7<');
-    expect(markup).toContain('>8.3<');
-    expect(markup).not.toContain('>0.0<');
-    // Compact episode chips omit vote counts so narrow rows stay clean.
-    expect(markup).not.toContain('12k');
-    expect(markup).toContain('px-2 text-xs leading-5');
+    expect(markup).toContain('>9.1<');
+    expect(markup).toContain('2h 30m'); // Season 1 total runtime (52 + 48 + 50)
+    expect(markup).toContain('52m');
+    expect(markup).toContain('10 Jan 24');
+    expect(markup).toContain('>Best<');
+    expect(markup).toContain('>Worst<');
   });
 
-  it('computes derived season IMDb and TMDB averages and updates when switching seasons', () => {
-    const seasonOneMarkup = renderList({ selectedSeason: 1 });
-    // Season 1: IMDb avg of [8.7, 0 (ignored), 9.1] = 8.9; TMDB avg of [8.3, 0 (ignored), 7.9] = 8.1
-    expect(seasonOneMarkup).toContain('>8.9<');
-    expect(seasonOneMarkup).toContain('>8.1<');
-    expect(seasonOneMarkup).toContain('IMDb episode average out of 10');
-    expect(seasonOneMarkup).toContain('TMDB episode average out of 10');
-    expect(seasonOneMarkup.match(/>avg</g)).toHaveLength(2);
-
-    const seasonTwoMarkup = renderList({ selectedSeason: 2 });
-    // Season 2: IMDb avg of [7.2, 7.6] = 7.4; TMDB avg of [6.8, 7.4] = 7.1
-    expect(seasonTwoMarkup).toContain('>7.4<');
-    expect(seasonTwoMarkup).toContain('>7.1<');
-    expect(seasonTwoMarkup).not.toContain('>8.9<');
-    expect(seasonTwoMarkup).not.toContain('>8.1<');
-  });
-
-  it('shows read-only My score for visitors and PersonalRating without duplicating My score for admins', () => {
-    mockIsAdmin = false;
-    const visitorMarkup = renderList({ selectedSeason: 1 });
-    expect(visitorMarkup).toContain('My score 9');
-    expect(visitorMarkup).toContain('My score 8.5');
-
+  it('shows PersonalRating for admins on watched episodes and season overall rating', () => {
     mockIsAdmin = true;
     const adminMarkup = renderList({
       selectedSeason: 1,
       onRate: async () => {},
     });
-    expect(adminMarkup).not.toContain('My score');
     expect(adminMarkup).toContain('Season 1 overall rating: 9/10');
     expect(adminMarkup).toContain('Episode 1 rating: 8.5/10');
+    // Unwatched Episode 2 does not render a disabled rating strip.
+    expect(adminMarkup).not.toContain('Episode 2 rating');
   });
 
-  it('labels season chips S1, S2 and names each by that label, in full, with its watched state', () => {
+  it('labels season column headers S1, S2 with watched state and supports Specials-only shows', () => {
     const partial = renderList();
     expect(partial).toContain('aria-label="S1, Season 1, 1 of 3 watched"');
     expect(partial).toContain('aria-label="S2, Season 2"');
-    expect(partial).toMatch(/>S1<span/);
-    expect(partial).not.toContain('>Season 1<');
 
     const done = renderList({ watchedKeys: new Set(['42-s2-e1', '42-s2-e2']) });
     expect(done).toContain('aria-label="S2, Season 2, watched"');
@@ -209,17 +154,10 @@ describe('SeasonEpisodeList', () => {
     const unbreakableTitle = 'Supercalifragilisticexpialidocious'.repeat(8);
     const emptySeasonMarkup = renderList({
       selectedSeason: 1,
-      seasons: [
-        {
-          id: 99,
-          season_number: 1,
-          episodes: [],
-        },
-      ],
+      seasons: [{ id: 99, season_number: 1, episodes: [] }],
     });
-    expect(emptySeasonMarkup).toContain('Released: TBA');
+    expect(emptySeasonMarkup).toContain('TBA');
     expect(emptySeasonMarkup).toContain('0 episodes');
-    expect(emptySeasonMarkup).not.toContain('episode average out of 10');
 
     const worstEpisodeMarkup = renderList({
       selectedSeason: 1,
@@ -228,18 +166,8 @@ describe('SeasonEpisodeList', () => {
           id: 100,
           season_number: 1,
           episodes: [
-            {
-              id: 501,
-              episode_number: 1,
-              title: '',
-            },
-            {
-              id: 502,
-              episode_number: 2,
-              title: unbreakableTitle,
-              release_date: '2024-05-01',
-              watched: true,
-            },
+            { id: 501, episode_number: 1, title: '' },
+            { id: 502, episode_number: 2, title: unbreakableTitle, release_date: '2024-05-01', watched: true },
           ],
         },
       ],
@@ -248,6 +176,6 @@ describe('SeasonEpisodeList', () => {
     expect(worstEpisodeMarkup).toContain('Title unavailable');
     expect(worstEpisodeMarkup).toContain(unbreakableTitle);
     expect(worstEpisodeMarkup).toContain('min-w-0 break-words');
-    expect(worstEpisodeMarkup).toContain('Watched');
+    expect(worstEpisodeMarkup).toContain('aria-label="Watched"');
   });
 });

@@ -124,11 +124,13 @@ export function CreditsList({
   kind,
   leads,
   cast,
+  layout = 'inline',
   className,
 }: {
   kind: 'movie' | 'tv';
   leads?: string[];
   cast?: string[];
+  layout?: 'inline' | 'column';
   className?: string;
 }) {
   const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
@@ -137,24 +139,69 @@ export function CreditsList({
   if (!hasLeads && !hasCast) return null;
   return (
     <>
-      <dl className={cn('grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm', className)}>
-        {hasLeads && leads ? (
-          <>
-            <dt className="text-muted-foreground">{kind === 'tv' ? 'Created by' : 'Directed by'}</dt>
-            <dd className="text-foreground">
-              <ClickableNameList names={leads} onSelect={setSelectedPerson} />
-            </dd>
-          </>
-        ) : null}
-        {hasCast && cast ? (
-          <>
-            <dt className="text-muted-foreground">Starring</dt>
-            <dd className="text-foreground">
-              <ClickableNameList names={cast} onSelect={setSelectedPerson} />
-            </dd>
-          </>
-        ) : null}
-      </dl>
+      {layout === 'column' ? (
+        <div className={cn('space-y-3 text-xs', className)}>
+          {hasLeads && leads ? (
+            <div className="space-y-1">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                {kind === 'tv' ? 'Created by' : 'Directed by'}
+              </div>
+              <ul className="space-y-1">
+                {leads.slice(0, 3).map((name) => (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPerson(name)}
+                      className="cursor-pointer text-left leading-snug text-foreground underline decoration-border/70 underline-offset-4 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {hasCast && cast ? (
+            <div className="space-y-1">
+              <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                Starring
+              </div>
+              <ul className="space-y-1">
+                {cast.slice(0, 4).map((name) => (
+                  <li key={name}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPerson(name)}
+                      className="cursor-pointer text-left leading-snug text-foreground underline decoration-border/70 underline-offset-4 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <dl className={cn('grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm', className)}>
+          {hasLeads && leads ? (
+            <>
+              <dt className="text-muted-foreground">{kind === 'tv' ? 'Created by' : 'Directed by'}</dt>
+              <dd className="text-foreground">
+                <ClickableNameList names={leads} onSelect={setSelectedPerson} />
+              </dd>
+            </>
+          ) : null}
+          {hasCast && cast ? (
+            <>
+              <dt className="text-muted-foreground">Starring</dt>
+              <dd className="text-foreground">
+                <ClickableNameList names={cast} onSelect={setSelectedPerson} />
+              </dd>
+            </>
+          ) : null}
+        </dl>
+      )}
       <PersonFilmographyDialog
         name={selectedPerson}
         open={selectedPerson !== null}

@@ -4,6 +4,7 @@ import { discoverySourceOptions } from '@/features/watchlist/discovery-source-ca
 import {
   attachPublicQueryPersistence,
   buildPublicSnapshot,
+  flushPublicQueryPersistence,
   hydratePublicSnapshot,
   isPersistablePublicQueryKey,
   MAX_PERSISTED_AGE_MS,
@@ -18,6 +19,7 @@ it('flushes continuous updates and pending background saves after restoring the 
   previous.setQueryData(['books'], ['saved before reload']);
   const read = { result: buildPublicSnapshot(previous), onsuccess: () => {} };
   const put = vi.fn();
+  let commit = (complete: () => void) => queueMicrotask(complete);
   const db = {
     close: () => {},
     transaction: () => {
@@ -27,7 +29,7 @@ it('flushes continuous updates and pending background saves after restoring the 
           get: () => read,
           put: (snapshot: ReturnType<typeof buildPublicSnapshot>) => {
             put(snapshot);
-            queueMicrotask(() => tx.oncomplete());
+            commit(() => tx.oncomplete());
           },
         }),
       };
@@ -67,6 +69,19 @@ it('flushes continuous updates and pending background saves after restoring the 
     window.dispatchEvent(new Event('pagehide'));
     await vi.advanceTimersByTimeAsync(1_500);
     expect(put).toHaveBeenCalledTimes(3);
+
+    let finishWrite = () => {};
+    commit = (complete) => { finishWrite = complete; };
+    client.setQueryData(['articles'], ['completed batch']);
+    const committed = vi.fn();
+    const save = flushPublicQueryPersistence(client).then(committed);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(put).toHaveBeenCalledTimes(4);
+    expect(committed).not.toHaveBeenCalled();
+    finishWrite();
+    await save;
+    await flushPublicQueryPersistence(client);
+    expect(put).toHaveBeenCalledTimes(4);
   } finally {
     detach();
     client.clear();
@@ -91,6 +106,10 @@ it('stops waiting for an IndexedDB read that never answers', async () => {
     expect(settled).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     expect(settled).toBe(true);
+    client.setQueryData(['books'], ['still usable']);
+    const save = flushPublicQueryPersistence(client);
+    await vi.advanceTimersByTimeAsync(RESTORE_TIMEOUT_MS);
+    await save;
   } finally {
     detach();
     client.clear();

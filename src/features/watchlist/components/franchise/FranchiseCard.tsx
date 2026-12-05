@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Check, ChevronDown, Play } from 'lucide-react';
+import { BarChart3, Check, ChevronDown, Play } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { Poster } from './EntryList';
@@ -31,6 +31,7 @@ export function FranchiseCard({
   strip,
   open,
   onToggle,
+  onOpenRatings,
   children,
 }: {
   name: string;
@@ -43,6 +44,7 @@ export function FranchiseCard({
   strip: StripItem[];
   open: boolean;
   onToggle: () => void;
+  onOpenRatings?: () => void;
   children: ReactNode;
 }) {
   const bodyId = useId();
@@ -69,12 +71,13 @@ export function FranchiseCard({
         open && 'border-primary/45',
       )}
     >
+      <div className="flex items-start">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={bodyId}
-        className="t-press group flex w-full items-start justify-between gap-3 p-4 sm:p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="t-press group flex min-w-0 flex-1 items-start justify-between gap-3 p-4 sm:p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
         <span className="min-w-0 flex-1 space-y-3">
           <span className="flex flex-wrap items-center justify-between gap-2">
@@ -171,6 +174,20 @@ export function FranchiseCard({
           />
         </span>
       </button>
+      {onOpenRatings && (
+        <div className="shrink-0 pr-3 pt-4 sm:pr-4 sm:pt-5">
+          <button
+            type="button"
+            onClick={onOpenRatings}
+            aria-label={`View ${name} ratings`}
+            title="Ratings heatmap"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-background/60 text-muted-foreground transition-colors hover:border-border hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <BarChart3 className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+      </div>
 
       <div
         id={bodyId}

@@ -90,10 +90,10 @@ const WorkspaceInspectorContext = createContext<WorkspaceInspectorContextValue |
 const DockedDetailOpenContext = createContext(false);
 
 /**
- * When the inspector has its own column, rather than opening as a sheet. The
- * same query shows `.workspace-right-inspector` in src/theme/responsive.css.
+ * Above this width, inspector details open in a centered modal dialog instead
+ * of a mobile bottom drawer.
  */
-const RIGHT_RAIL_QUERY = '(min-width: 1280px) and (min-height: 600px)';
+const RIGHT_RAIL_QUERY = '(min-width: 768px)';
 
 /** The element that has focus, unless that is nothing in particular. */
 const focusedElement = (): HTMLElement | null => {
