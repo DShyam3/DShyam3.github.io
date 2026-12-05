@@ -10,6 +10,14 @@ import { createUsageBatcher } from '../_shared/api-usage.ts'
 import { syncedSeriesStatus } from '../_shared/series-status.ts'
 import { collectionPartRows, type CollectionPartRow } from '../_shared/collection-parts.ts'
 import {
+  isValidEpisodeGroupId,
+  normalizeEpisodeGroup,
+  pickSeasonEpisodeGroup,
+  shouldProbeEpisodeGroups,
+  type TmdbEpisodeGroupDetail,
+  type TmdbEpisodeGroupSummary,
+} from '../_shared/episode-groups.ts'
+import {
   fetchCriticLinks,
   fetchWatchLinks,
   watchLinkFromUrl,
@@ -252,6 +260,7 @@ interface ShowRow {
   tmdb_rating: number | null
   tmdb_votes: number | null
   scores_checked_at: string | null
+  tmdb_episode_group_id?: string | null
   tv_show_seasons: SeasonRow[] | null
 }
 
@@ -314,6 +323,8 @@ interface SyncItem {
   tmdb_votes?: number | null
   /** When OMDb was last asked; unset means never. */
   scores_checked_at?: string
+  /** Optional TMDB episode group id used instead of default TMDB seasons. */
+  tmdb_episode_group_id?: string | null
   seasons?: SyncSeason[]
 }
 
@@ -440,7 +451,9 @@ serve(async (req) => {
   }
   const syncType = isServiceRole ? 'auto' : 'manual'
   const runLabel = shard ? `${syncType} ${shard.index + 1}/${shard.count}` : syncType
-  const holdsCooldown = !isServiceRole && !target
+  // A manual full sync runs in shards from the browser (like pg_cron) so a
+  // single isolate never hits the CPU limit; shard 0 claims the cooldown once.
+  const holdsCooldown = !isServiceRole && !target && (!shard || shard.index === 0)
 
   // The schedule is trusted; a person pressing a button is rate-limited here
   // rather than by the button, which only stops a double click.
@@ -484,7 +497,7 @@ serve(async (req) => {
     // top-level rows; seasons and episodes stay embedded. A single-title
     // resync reads only that title's row and skips the other table outright.
     const MOVIE_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, release_year, release_date, platform, platforms, watch_links, trailer_key, runtime, collection_id, collection_name, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at'
-    const SHOW_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, watch_links, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tv_show_seasons (id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes))'
+    const SHOW_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, watch_links, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tmdb_episode_group_id, tv_show_seasons (id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes))'
     const none = { data: [], error: null }
     const [moviesResult, showsResult] = await Promise.all([
       !target
@@ -562,6 +575,7 @@ serve(async (req) => {
       tmdb_rating: s.tmdb_rating ?? null,
       tmdb_votes: s.tmdb_votes ?? null,
       scores_checked_at: s.scores_checked_at || undefined,
+      tmdb_episode_group_id: s.tmdb_episode_group_id ?? null,
       seasons: (s.tv_show_seasons || []).map((season) => ({
         id: season.id,
         season_number: season.season_number,
@@ -811,23 +825,264 @@ serve(async (req) => {
                 item.tmdb_status = nextStatus.tmdbStatus
               }
 
-              // Seasons TMDB no longer lists or has emptied, and stale Season 0
-              // specials. Deleted only if they hold nothing of the owner's,
-              // checked against the tables just before the delete below.
+              // Seasons TMDB no longer lists or has emptied. Deleted only if they
+              // hold nothing of the owner's, checked against the tables just
+              // before the delete below. (Season 0 is prevented by DB CHECK.)
               const seasonDeleteCandidates: number[] = []
-              // Season 0 cleanup (specials that TMDB removed or that duplicate a real season)
-              const tmdbSeason0 = data.seasons?.find((s) => s.season_number === 0)
-              const localSeason0 = item.seasons?.find((s) => s.season_number === 0)
-              if (localSeason0) {
-                let shouldDelete = !tmdbSeason0 || tmdbSeason0.episode_count === 0
-                if (!shouldDelete && localSeason0.release_date) {
-                  const otherSeasons = item.seasons?.filter((s) => s.season_number !== 0) || []
-                  shouldDelete = otherSeasons.some((s) => s.release_date && s.release_date === localSeason0.release_date)
+
+              // Check whether this show should sync via a TMDB Episode Group
+              // (e.g. anime whose seasons TMDB merges into one long Season 1).
+              let effectiveGroupId: string | null = isValidEpisodeGroupId(item.tmdb_episode_group_id)
+                ? item.tmdb_episode_group_id
+                : null
+              if (!effectiveGroupId && shouldProbeEpisodeGroups(data.seasons, item.tmdb_episode_group_id)) {
+                try {
+                  const egList = await fetchTMDB<{ results?: TmdbEpisodeGroupSummary[] }>(
+                    `tv/${item.tmdb_id}/episode_groups`,
+                    usage,
+                  )
+                  const regularSeason = data.seasons?.find((s) => s.season_number > 0 && (s.episode_count ?? 0) > 0)
+                  const picked = pickSeasonEpisodeGroup(egList?.results, regularSeason?.episode_count ?? 0)
+                  if (picked) effectiveGroupId = picked.id
+                } catch (e) {
+                  console.warn(`Episode groups lookup failed for "${item.title}":`, e)
                 }
-                if (shouldDelete) seasonDeleteCandidates.push(localSeason0.id)
               }
 
-              if (data.seasons) {
+              let syncedViaEpisodeGroup = false
+              if (effectiveGroupId) {
+                try {
+                  const groupDetail = await fetchTMDB<TmdbEpisodeGroupDetail>(
+                    `tv/episode_group/${effectiveGroupId}`,
+                    usage,
+                  )
+                  const groupedSeasons = normalizeEpisodeGroup(groupDetail, data.episode_run_time?.[0] ?? null)
+                  if (groupedSeasons) {
+                    syncedViaEpisodeGroup = true
+                    if (item.tmdb_episode_group_id !== effectiveGroupId) {
+                      check(await supabaseAdmin
+                        .from('tv_shows')
+                        .update({ tmdb_episode_group_id: effectiveGroupId })
+                        .eq('id', parseInt(item.id)))
+                      item.tmdb_episode_group_id = effectiveGroupId
+                      changes.push(`${item.title}: split into ${groupedSeasons.length} seasons via TMDB episode group`)
+                    }
+
+                    const existingSeasonByNumber = new Map(
+                      (item.seasons ?? []).map((ls) => [ls.season_number, ls]),
+                    )
+                    const existingEpBySource = new Map<string, { seasonId: number; ep: SyncSeason['episodes'][number] }>()
+                    for (const ls of item.seasons ?? []) {
+                      for (const ep of ls.episodes) {
+                        existingEpBySource.set(`${ls.season_number}:${ep.episode_number}`, { seasonId: ls.id, ep })
+                      }
+                    }
+
+                    const seasonCheckedAt = new Date().toISOString()
+                    const claimedEpisodeIds = new Set<number>()
+                    const nextSeasons: SyncSeason[] = []
+
+                    // 1. Ensure all target tv_show_seasons rows exist first so
+                    //    episodes can be moved cleanly across season_ids.
+                    const targetSeasonIds = new Map<number, number>()
+                    for (const gs of groupedSeasons) {
+                      const localSeason = existingSeasonByNumber.get(gs.season_number)
+                      if (!localSeason?.id) {
+                        const { data: insertedSeason, error: sErr } = await supabaseAdmin
+                          .from('tv_show_seasons')
+                          .upsert(
+                            {
+                              tv_show_id: parseInt(item.id),
+                              season_number: gs.season_number,
+                              release_date: gs.release_date,
+                            },
+                            { onConflict: 'tv_show_id,season_number' },
+                          )
+                          .select('id')
+                          .single()
+                        if (sErr || !insertedSeason) throw sErr ?? new Error(`grouped season ${gs.season_number} upsert returned no row`)
+                        targetSeasonIds.set(gs.season_number, insertedSeason.id)
+                      } else {
+                        targetSeasonIds.set(gs.season_number, localSeason.id)
+                        if ((localSeason.release_date ?? null) !== (gs.release_date ?? null)) {
+                          check(await supabaseAdmin
+                            .from('tv_show_seasons')
+                            .update({ release_date: gs.release_date })
+                            .eq('id', localSeason.id))
+                        }
+                      }
+                    }
+
+                    // 2. Move or upsert each episode into its grouped season.
+                    for (const gs of groupedSeasons) {
+                      const seasonId = targetSeasonIds.get(gs.season_number)!
+                      const localSeason = existingSeasonByNumber.get(gs.season_number)
+                      const existingByTargetNum = new Map(
+                        (localSeason?.episodes ?? []).map((e) => [e.episode_number, e]),
+                      )
+                      const nextSeasonEpisodes: SyncSeason['episodes'] = []
+                      const epsToUpsert: Record<string, unknown>[] = []
+
+                      for (const ep of gs.episodes) {
+                        const { tmdb_rating, tmdb_votes } = pickTmdbEpisodeScores({
+                          vote_average: ep.vote_average ?? undefined,
+                          vote_count: ep.vote_count ?? undefined,
+                        })
+                        const atTarget = existingByTargetNum.get(ep.episode_number)
+                        const atSource = existingEpBySource.get(`${ep.source_season_number}:${ep.source_episode_number}`)
+
+                        if (atTarget && atTarget.id != null && !claimedEpisodeIds.has(atTarget.id)) {
+                          claimedEpisodeIds.add(atTarget.id)
+                          nextSeasonEpisodes.push({
+                            id: atTarget.id,
+                            episode_number: ep.episode_number,
+                            title: ep.title,
+                            runtime: ep.runtime,
+                            release_date: ep.release_date,
+                            watched: atTarget.watched ?? null,
+                            imdb_id: atTarget.imdb_id ?? null,
+                            imdb_rating: atTarget.imdb_rating ?? null,
+                            tmdb_rating,
+                            tmdb_votes,
+                          })
+                          if (
+                            (atTarget.title ?? null) !== ep.title ||
+                            (atTarget.runtime ?? null) !== ep.runtime ||
+                            (atTarget.release_date ?? null) !== ep.release_date ||
+                            (atTarget.tmdb_rating ?? null) !== tmdb_rating ||
+                            (atTarget.tmdb_votes ?? null) !== tmdb_votes
+                          ) {
+                            epsToUpsert.push({
+                              season_id: seasonId,
+                              episode_number: ep.episode_number,
+                              title: ep.title,
+                              runtime: ep.runtime,
+                              release_date: ep.release_date,
+                              tmdb_rating,
+                              tmdb_votes,
+                            })
+                          }
+                        } else if (
+                          !atTarget &&
+                          atSource &&
+                          atSource.ep.id != null &&
+                          !claimedEpisodeIds.has(atSource.ep.id) &&
+                          atSource.seasonId !== seasonId
+                        ) {
+                          // Move the existing row across seasons in place so
+                          // watched, watched_at, and watchlist_ratings FKs survive.
+                          claimedEpisodeIds.add(atSource.ep.id)
+                          check(await supabaseAdmin
+                            .from('tv_show_episodes')
+                            .update({
+                              season_id: seasonId,
+                              episode_number: ep.episode_number,
+                              title: ep.title,
+                              runtime: ep.runtime,
+                              release_date: ep.release_date,
+                              tmdb_rating,
+                              tmdb_votes,
+                            })
+                            .eq('id', atSource.ep.id))
+                          nextSeasonEpisodes.push({
+                            id: atSource.ep.id,
+                            episode_number: ep.episode_number,
+                            title: ep.title,
+                            runtime: ep.runtime,
+                            release_date: ep.release_date,
+                            watched: atSource.ep.watched ?? null,
+                            imdb_id: atSource.ep.imdb_id ?? null,
+                            imdb_rating: atSource.ep.imdb_rating ?? null,
+                            tmdb_rating,
+                            tmdb_votes,
+                          })
+                        } else {
+                          epsToUpsert.push({
+                            season_id: seasonId,
+                            episode_number: ep.episode_number,
+                            title: ep.title,
+                            runtime: ep.runtime,
+                            release_date: ep.release_date,
+                            tmdb_rating,
+                            tmdb_votes,
+                          })
+                          nextSeasonEpisodes.push({
+                            episode_number: ep.episode_number,
+                            title: ep.title,
+                            runtime: ep.runtime,
+                            release_date: ep.release_date,
+                            watched: null,
+                            imdb_id: null,
+                            imdb_rating: null,
+                            tmdb_rating,
+                            tmdb_votes,
+                          })
+                        }
+                      }
+
+                      if (epsToUpsert.length > 0) {
+                        check(await supabaseAdmin.from('tv_show_episodes').upsert(epsToUpsert, { onConflict: 'season_id,episode_number' }))
+                      }
+
+                      // Never write `watched: false` onto tv_show_seasons — its
+                      // AFTER UPDATE trigger would unwatch every episode in the
+                      // season. Only promote to `true` when every episode is
+                      // already watched.
+                      const allWatched = nextSeasonEpisodes.length > 0 && nextSeasonEpisodes.every((e) => e.watched === true)
+                      const { error: seasonMetaErr } = await supabaseAdmin
+                        .from('tv_show_seasons')
+                        .update({
+                          episodes_checked_at: seasonCheckedAt,
+                          ...(allWatched ? { watched: true } : {}),
+                        })
+                        .eq('id', seasonId)
+                      if (seasonMetaErr) console.warn(`Grouped season meta update failed for "${item.title}" S${gs.season_number}:`, seasonMetaErr)
+
+                      nextSeasons.push({
+                        id: seasonId,
+                        season_number: gs.season_number,
+                        release_date: gs.release_date ?? undefined,
+                        trailer_key: localSeason?.trailer_key,
+                        trailer_checked_at: localSeason?.trailer_checked_at,
+                        episodes_checked_at: seasonCheckedAt,
+                        scores_checked_at: localSeason?.scores_checked_at,
+                        episodes: nextSeasonEpisodes,
+                      })
+                    }
+
+                    // 3. Prune any unclaimed leftover episodes and extra seasons.
+                    const leftoverIds: number[] = []
+                    for (const ls of item.seasons ?? []) {
+                      for (const ep of ls.episodes) {
+                        if (typeof ep.id === 'number' && !claimedEpisodeIds.has(ep.id)) {
+                          leftoverIds.push(ep.id)
+                        }
+                      }
+                      if (!targetSeasonIds.has(ls.season_number)) {
+                        seasonDeleteCandidates.push(ls.id)
+                      }
+                    }
+                    if (leftoverIds.length > 0) {
+                      const rpcResult = await supabaseAdmin.rpc('prune_unowned_tv_episodes', { p_ids: leftoverIds })
+                      if (isMissingRpcError(rpcResult.error)) {
+                        const rated = await ratedEpisodes(supabaseAdmin, leftoverIds)
+                        const doomed = rated ? leftoverIds.filter((id) => !rated.has(id)) : []
+                        if (doomed.length > 0) {
+                          check(await supabaseAdmin.from('tv_show_episodes').delete().in('id', doomed).or(UNWATCHED_ONLY))
+                        }
+                      } else {
+                        check(rpcResult)
+                      }
+                    }
+
+                    item.seasons = nextSeasons
+                  }
+                } catch (e) {
+                  console.error(`Episode group sync failed for "${item.title}" (${effectiveGroupId}):`, e)
+                }
+              }
+
+              if (!syncedViaEpisodeGroup && data.seasons) {
                 // A season that fails fails its title: counted as synced, the
                 // show would sit with stale episodes under a green log row.
                 let seasonFailed = false
@@ -1561,10 +1816,14 @@ serve(async (req) => {
                     const ratingChanged = omdbEp.imdb_rating !== null && omdbEp.imdb_rating !== (localEp.imdb_rating ?? null)
                     const idChanged = omdbEp.imdb_id !== null && omdbEp.imdb_id !== (localEp.imdb_id ?? null)
                     if (!ratingChanged && !idChanged) return []
+                    const nextImdbId = omdbEp.imdb_id ?? localEp.imdb_id ?? null
+                    const nextImdbRating = omdbEp.imdb_rating ?? localEp.imdb_rating ?? null
+                    localEp.imdb_id = nextImdbId
+                    localEp.imdb_rating = nextImdbRating
                     return [{
                       episode_number: localEp.episode_number,
-                      imdb_id: omdbEp.imdb_id ?? localEp.imdb_id ?? null,
-                      imdb_rating: omdbEp.imdb_rating ?? localEp.imdb_rating ?? null,
+                      imdb_id: nextImdbId,
+                      imdb_rating: nextImdbRating,
                     }]
                   })
                 })()
@@ -1625,6 +1884,118 @@ serve(async (req) => {
       console.log(
         `[Sync ${runLabel}] OMDb seasons: asked ${omdbSeasonStats.asked}, updated ${omdbSeasonStats.updated}, not found ${omdbSeasonStats.notFound}, stopped by limit ${omdbSeasonStats.stoppedByLimit ? 'yes' : 'no'}.`,
       )
+
+      // Per-episode OMDb fallback: OMDb's ?Season=N list occasionally returns
+      // "N/A" for individual aired episodes even when it provides their tt...
+      // imdb_id and the direct ?i=tt... endpoint has the rating.
+      const omdbEpBudget = Math.min(40, Math.max(0, omdbRunCap - omdbStats.asked - omdbSeasonStats.asked))
+      if (
+        !omdbStats.stoppedByLimit &&
+        !omdbSeasonStats.stoppedByLimit &&
+        omdbEpBudget > 0 &&
+        consecutiveErrors < OMDB_MAX_CONSECUTIVE_ERRORS &&
+        Date.now() - startTime < MAX_EXECUTION_TIME_MS
+      ) {
+        const todayIso = new Date().toISOString().slice(0, 10)
+        const gapEpisodes = shows
+          .filter((show) => show.category === 'TV Shows' && !failedShowIds.has(show.id))
+          .flatMap((show) =>
+            (show.seasons ?? [])
+              .filter((season) => season.season_number > 0)
+              .flatMap((season) =>
+                season.episodes
+                  .filter(
+                    (ep) =>
+                      isImdbId(ep.imdb_id) &&
+                      ep.imdb_rating == null &&
+                      typeof ep.release_date === 'string' &&
+                      ep.release_date <= todayIso,
+                  )
+                  .map((ep) => ({
+                    title: show.title,
+                    seasonId: season.id,
+                    seasonNumber: season.season_number,
+                    episodeNumber: ep.episode_number,
+                    imdbId: ep.imdb_id!,
+                  })),
+              ),
+          )
+          .slice(0, omdbEpBudget)
+
+        let epCursor = 0
+        let epAsked = 0
+        let epUpdated = 0
+        await Promise.all(
+          Array.from({ length: Math.min(OMDB_SEASON_CONCURRENCY, gapEpisodes.length) }, async () => {
+            while (epCursor < gapEpisodes.length) {
+              if (
+                omdbSeasonStats.stoppedByLimit ||
+                consecutiveErrors >= OMDB_MAX_CONSECUTIVE_ERRORS ||
+                Date.now() - startTime >= MAX_EXECUTION_TIME_MS
+              ) {
+                break
+              }
+              const gap = gapEpisodes[epCursor++]
+              epAsked++
+              let outcome: OmdbOutcome
+              const omdbT0 = Date.now()
+              try {
+                const res = await fetch(
+                  `https://www.omdbapi.com/?${new URLSearchParams({
+                    i: gap.imdbId,
+                    apikey: omdbKey,
+                  })}`,
+                  { signal: AbortSignal.timeout(15000) },
+                )
+                outcome = parseOmdbResponse(await res.json().catch(() => null))
+                usage.record({
+                  provider: 'omdb',
+                  endpoint: 'episode-by-imdb',
+                  statusCode: res.status,
+                  outcome: outcome.kind === 'limit' ? 'rate_limited' : outcome.kind === 'error' ? 'error' : 'ok',
+                  durationMs: Date.now() - omdbT0,
+                })
+              } catch {
+                usage.record({
+                  provider: 'omdb',
+                  endpoint: 'episode-by-imdb',
+                  statusCode: null,
+                  outcome: 'error',
+                  durationMs: Date.now() - omdbT0,
+                })
+                outcome = { kind: 'error', message: 'OMDb request failed' }
+              }
+              if (outcome.kind === 'limit') {
+                omdbSeasonStats.stoppedByLimit = true
+                break
+              }
+              if (outcome.kind === 'error') {
+                if (++consecutiveErrors >= OMDB_MAX_CONSECUTIVE_ERRORS) break
+                continue
+              }
+              consecutiveErrors = 0
+              if (outcome.kind === 'scores' && outcome.scores.imdb_rating != null) {
+                const { error: epErr } = await supabaseAdmin
+                  .from('tv_show_episodes')
+                  .update({ imdb_rating: outcome.scores.imdb_rating })
+                  .eq('season_id', gap.seasonId)
+                  .eq('episode_number', gap.episodeNumber)
+                if (epErr) {
+                  console.warn(
+                    `[Sync ${runLabel}] OMDb episode fallback write failed for "${gap.title}" S${gap.seasonNumber}E${gap.episodeNumber}:`,
+                    epErr.message,
+                  )
+                } else {
+                  epUpdated++
+                }
+              }
+            }
+          }),
+        )
+        if (epAsked > 0) {
+          console.log(`[Sync ${runLabel}] OMDb episode fallback: asked ${epAsked}, updated ${epUpdated}.`)
+        }
+      }
     }
 
     // Collection pass: check each active film collection once a night

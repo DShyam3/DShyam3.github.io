@@ -224,7 +224,7 @@ export function useTMDB() {
                     }>(`tv/${tmdbId}/season/${seasonNumber}`, {
                         append_to_response: 'credits',
                     });
-                    if (!data) throw new Error('Season details unavailable');
+                    if (!data) return null;
                     const overview = data.overview?.trim() || null;
                     const poster = data.poster_path ? getPosterUrl(data.poster_path) : null;
                     const top_cast = data.credits?.cast ? pickTopCast(data.credits.cast) : null;
