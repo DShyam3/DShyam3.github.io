@@ -41,7 +41,8 @@ export function providerSearchUrl(
   if (!platform) return null;
   const buildUrl = PROVIDER_SEARCH_URLS[platform];
   if (!buildUrl) return null;
-  return buildUrl(encodeURIComponent(title));
+  const cleanTitle = title.replace(/\s*\(\d{4}\)\s*$/, '').trim() || title;
+  return buildUrl(encodeURIComponent(cleanTitle));
 }
 
 /**
@@ -115,7 +116,7 @@ export function watchLinkFromUrl(raw: string | null | undefined): [string, strin
     return null;
   }
   if (host === 'crunchyroll.com') {
-    if (/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:series|watch)\/[A-Za-z0-9/_-]{4,120}$/i.test(path)) {
+    if (/^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?(?:series|watch)\/G[A-Z0-9]{8,12}(?:\/[A-Za-z0-9_-]+)?$/i.test(path)) {
       return ['Crunchyroll', `https://www.crunchyroll.com${path}`];
     }
     return null;

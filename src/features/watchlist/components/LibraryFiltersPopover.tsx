@@ -134,7 +134,11 @@ export function LibraryFiltersPopover({
                 <SelectSeparator />
               </>
             )}
-            {ALL_PLATFORMS.filter((p) => getPlatformCount(p) > 0).map((p) => (
+            {ALL_PLATFORMS.filter(
+              (p) =>
+                getPlatformCount(p) > 0 &&
+                (!hasSubscriptions || Boolean(subscribedPlatforms?.has(p))),
+            ).map((p) => (
               <SelectItem key={p} value={p}>
                 <div className="flex items-center justify-between gap-4 w-full">
                   <span className="flex items-center gap-2">

@@ -27,9 +27,12 @@ describe('providerSearchUrl', () => {
     );
   });
 
-  it('uses primevideo.com for Prime Video so mobile triggers the Prime Video app', () => {
+  it('uses primevideo.com for Prime Video and strips trailing release year from search queries', () => {
     expect(providerSearchUrl('Prime Video', 'The Boys')).toBe(
       'https://www.primevideo.com/search/ref=atv_nb_sr?phrase=The%20Boys',
+    );
+    expect(providerSearchUrl('Prime Video', '12 Strong (2018)')).toBe(
+      'https://www.primevideo.com/search/ref=atv_nb_sr?phrase=12%20Strong',
     );
   });
 
