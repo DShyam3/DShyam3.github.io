@@ -150,6 +150,13 @@ function calendarDate(property: CalendarValue): { date: string; time: string | n
 }
 const calendarText = (value: string) => value.replace(/\\[nN]/g, '\n').replace(/\\([,;\\])/g, '$1');
 
+/** Classify flight-like calendar summaries so flights imported from .ics stay private under the flights-never-public rule. */
+function isFlightLikeSummary(title: string): boolean {
+  if (/\bflight\b/i.test(title) || title.includes('✈')) return true;
+  if (/\b[A-Z]{3}\s*(?:→|->|–|—|-|\bto\b)\s*[A-Z]{3}\b/.test(title)) return true;
+  return false;
+}
+
 /** Deliberately bounded ICS subset. Recurrences/overrides and floating times need manual review. */
 export function parseTravelIcs(text: string, sourceName = 'Calendar import'): TravelImportResult {
   assertSize(text);
@@ -206,6 +213,7 @@ export function parseTravelIcs(text: string, sourceName = 'Calendar import'): Tr
       if (properties.has('DURATION')) throw new Error('Duration-based events need explicit end dates; review manually.');
       row.title = calendarText(properties.get('SUMMARY')?.value ?? 'Calendar activity');
       if (row.title.length > 200) throw new Error('Event title exceeds 200 characters.');
+      if (isFlightLikeSummary(row.title)) row.kind = 'flight';
       // DESCRIPTION/LOCATION/ATTENDEE are intentionally not copied: bookings and other people can appear there.
       row.source_key = `ics:${uid}`; row.source_name = sourceLabel(sourceName);
       result.rows.push(row);

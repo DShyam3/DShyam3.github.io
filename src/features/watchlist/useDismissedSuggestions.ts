@@ -172,9 +172,32 @@ export function useDismissedSuggestions() {
       if (error) throw new Error(error.message);
     }
   };
-  const resettable = localAnswers.size + (ownerSynced ? remoteAnswers?.size ?? 0 : 0);
+  const resettableMap = useMemo(
+    () => (ownerSynced ? answers : localAnswers),
+    [ownerSynced, answers, localAnswers],
+  );
+  const resettableNotInterested = useMemo(
+    () => notInterestedKeys(resettableMap).size,
+    [resettableMap],
+  );
+  const resettableActiveSkips = useMemo(
+    () => Math.max(0, hiddenFromSuggestionKeys(resettableMap, Date.now()).size - resettableNotInterested),
+    [resettableMap, resettableNotInterested],
+  );
+  const resettable = resettableNotInterested + resettableActiveSkips;
 
-  return { answers, answersSettled, notInterested, hiddenFromSuggestions, dismissMany, resetDismissed, resettable, ownerSynced };
+  return {
+    answers,
+    answersSettled,
+    notInterested,
+    hiddenFromSuggestions,
+    dismissMany,
+    resetDismissed,
+    resettable,
+    resettableNotInterested,
+    resettableActiveSkips,
+    ownerSynced,
+  };
 }
 
 /**

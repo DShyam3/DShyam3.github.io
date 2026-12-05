@@ -226,6 +226,15 @@
     overscroll-behavior: none;
   }
 
+  /* Every normal route renders inside .app-shell (h-[100dvh] with internal
+     scrolling on .app-frame). Lock the document viewport while .app-shell is
+     mounted so portals or stray overflow can never make the footer scrollable. */
+  html:has(.app-shell),
+  body:has(.app-shell) {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
   h1,
   h2,
   h3,
@@ -458,6 +467,22 @@
 
 .app-scroll::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+/* Rounded pop-up cards: keep the scrollbar pill inset from the edge and clear
+   of the bottom corner radius so it never cuts into the card's curve. */
+.card-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+
+.card-scroll::-webkit-scrollbar-track {
+  margin-top: 4px;
+  margin-bottom: 16px;
+}
+
+.card-scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  background-clip: content-box;
 }
 
 /* ─── Chrome, scaled to the height it is spending ──────────────────────

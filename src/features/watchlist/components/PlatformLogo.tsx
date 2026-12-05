@@ -95,7 +95,7 @@ const OTHER_SERVICES_HINT = 'Not on any tracked streaming service';
  * The sync stores "Online" for a title on none of the tracked services --
  * rent, buy, another service or not streaming yet. Shown as what it means.
  */
-export const platformLabel = (platform: string) => (platform === 'Online' ? 'Other services' : platform);
+export const platformLabel = (platform: string) => (platform === 'Online' ? 'Watch online' : platform);
 
 /**
  * Platform indicator for cards and the detail dialog: the wordmark where the

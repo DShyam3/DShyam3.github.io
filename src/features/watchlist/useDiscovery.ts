@@ -68,7 +68,6 @@ import {
 import { languageDisplayName } from './language-groups';
 import {
   MIN_CREDIT_VOTES,
-  PEOPLE_AFFINITY_BOOST,
   historyPeople,
   lovedPeopleMovieKeys,
   matchPerson,
@@ -252,7 +251,18 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
   const { watchlist, favourites, loading, ratingsStatus } = useWatchlist();
   const { getCollection, getTvSpinoffs, getFilmUniverses } = useTMDB();
   const { isAdmin } = useAuth();
-  const { answers, answersSettled, notInterested, hiddenFromSuggestions, dismissMany, resetDismissed, resettable, ownerSynced } = useDismissedSuggestions();
+  const {
+    answers,
+    answersSettled,
+    notInterested,
+    hiddenFromSuggestions,
+    dismissMany,
+    resetDismissed,
+    resettable,
+    resettableNotInterested,
+    resettableActiveSkips,
+    ownerSynced,
+  } = useDismissedSuggestions();
   const { notSeen, settled: notSeenSettled, markNotSeen, markManyNotSeen, unmarkNotSeen, resetNotSeen, resettable: notSeenResettable, ownerSynced: notSeenSynced } = useNotSeen();
   // Both answer lists are read each visit (never kept on disk), so until they
   // are in, every list they filter would show titles already answered and
@@ -690,18 +700,24 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
     [people, personCreditsVersion],
   );
   const recommendationItems = useMemo(() => {
-    // Each seed offers its best fits first, by the profile its page was
-    // picked with: films by the film profile, series by the series one,
-    // plus a small boost when a film shares a director/lead from your ≥ 8 or favourited films.
-    const scoreFor = (taste: TasteProfile) => (item: DiscoveryItem) => (
+    // Each seed caps its top 4 purely by the page's fixed taste profile so
+    // late-arriving person credits or a new 8+ rating never evict a tile
+    // already on screen; loved-people affinity only lifts matching films
+    // among the already-capped items.
+    const scoreFor = (taste: TasteProfile) => (item: DiscoveryItem) =>
       tasteScore(taste, {
         genre_ids: item.genre_ids,
         year: yearOf(discoveryDate(item)),
         original_language: item.original_language,
-      }) + (lovedPeopleKeys.has(discoveryKey(item.media, item.id)) ? PEOPLE_AFFINITY_BOOST : 0)
-    );
-    const fresh = (page: { items: DiscoveryItem[]; context: { taste: TasteProfile } }) =>
-      interleaveFreshBySeed(page.items, knownKeys, scoreFor(page.context.taste));
+      });
+    const fresh = (page: { items: DiscoveryItem[]; context: { taste: TasteProfile } }) => {
+      const capped = interleaveFreshBySeed(page.items, knownKeys, scoreFor(page.context.taste));
+      if (lovedPeopleKeys.size === 0) return capped;
+      const boosted = capped.filter((item) => lovedPeopleKeys.has(discoveryKey(item.media, item.id)));
+      if (boosted.length === 0) return capped;
+      const rest = capped.filter((item) => !lovedPeopleKeys.has(discoveryKey(item.media, item.id)));
+      return [...boosted, ...rest];
+    };
     const moviePages = movieRecommendations.data?.pages ?? [];
     const tvPages = tvRecommendations.data?.pages ?? [];
     if (type === 'movie') return moviePages.flatMap(fresh);
@@ -716,13 +732,26 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
     return interleaved;
   }, [type, movieRecommendations.data, tvRecommendations.data, knownKeys, lovedPeopleKeys]);
   const peopleSettled = type === 'tv' || (!historyFilms.isPending && personCredits.every((q) => !q.isPending));
+  // Brief settle gate so rating-weighted people get their first-turn slots in
+  // Likely seen before the pool locks the first 12 tiles, capped at 1.5s.
+  const [peopleWaitDone, setPeopleWaitDone] = useState(false);
+  useEffect(() => {
+    if (!visible.likelySeen || peopleSettled || peopleWaitDone) return;
+    const timer = setTimeout(() => setPeopleWaitDone(true), 1_500);
+    return () => clearTimeout(timer);
+  }, [visible.likelySeen, peopleSettled, peopleWaitDone]);
 
   const recommendationsOrderByType = useRef<Record<LibraryType, Map<string, number>>>({
     all: new Map(),
     movie: new Map(),
     tv: new Map(),
   });
-  const likelySeenReady = feedsReady && notSeenSettled;
+  const upcomingOrderByType = useRef<Record<LibraryType, Map<string, number>>>({
+    all: new Map(),
+    movie: new Map(),
+    tv: new Map(),
+  });
+  const likelySeenReady = feedsReady && notSeenSettled && (peopleSettled || peopleWaitDone);
   const likelySeenHidden = useMemo(
     () => new Set([...hiddenFromSuggestions, ...notSeen]),
     [hiddenFromSuggestions, notSeen],
@@ -858,10 +887,11 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
     const curated = curateDiscovery(recommendationItems, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys);
     return keepFirstSeenOrder(admitWildcards(curated, keyOf, seen), keyOf, seen);
   }, [feedsReady, recommendationItems, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
-  const upcomingCurated = useMemo(
-    () => curateDiscovery([...upcomingFranchiseItems, ...upcomingItems], watchlist, favourites, hiddenFromSuggestions),
-    [upcomingFranchiseItems, upcomingItems, watchlist, favourites, hiddenFromSuggestions],
-  );
+  const upcomingCurated = useMemo(() => {
+    if (!answersSettled) return [];
+    const curated = curateDiscovery([...upcomingFranchiseItems, ...upcomingItems], watchlist, favourites, hiddenFromSuggestions);
+    return keepFirstSeenOrder(curated, (item) => discoveryKey(item.media, item.id), upcomingOrderByType.current[type]);
+  }, [answersSettled, upcomingFranchiseItems, upcomingItems, watchlist, favourites, hiddenFromSuggestions, type]);
 
   // The walk stops when the latest batch failed whole, even after waiting out
   // 429s: earlier successes must not let it run on through the library.
@@ -1043,9 +1073,9 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
     resetDismissed: async () => { await Promise.all([resetDismissed(), resetNotSeen()]); },
     dismissedCount: resettable + notSeenResettable,
     answerCounts: {
-      notInterested: notInterested.size,
-      skip: Math.max(0, answers.size - notInterested.size),
-      notSeen: notSeen.size,
+      notInterested: resettableNotInterested,
+      skip: resettableActiveSkips,
+      notSeen: notSeenResettable,
     },
     // Only when both tables are, so the footnote never claims more.
     synced: ownerSynced && notSeenSynced,

@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { setClientTelemetryAuth } from '@/integrations/supabase/api-usage-fetch';
 import { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
+import { flushPublicQueryPersistence } from '@/lib/query-cache-persistence';
 import { mfaStepRequired } from '@/lib/auth-aal';
 
 interface AuthContextType {
@@ -85,7 +86,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             // The query cache lives for the tab (`gcTime: Infinity`), so rows
             // read as admin would otherwise outlast the session that could
             // read them. Covers expiry as well as the sign-out button.
-            if (event === 'SIGNED_OUT') queryClient.clear();
+            if (event === 'SIGNED_OUT') {
+                queryClient.clear();
+                // Immediately overwrite IndexedDB so rating-derived Discover
+                // pages (`discovery-source` / `discovery-person`) never outlast sign-out.
+                void flushPublicQueryPersistence(queryClient, { force: true });
+            }
             setSession(session);
             // Read off the session itself, never by calling back into
             // `supabase.auth` from this callback, which can deadlock.
