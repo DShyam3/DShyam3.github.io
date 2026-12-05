@@ -233,7 +233,6 @@ extract in the browser.
 ### Left-over from provider and save-safety work (2026-09-27)
 
 - **Shared default rows — transactions and bank accounts only** — Transactions and bank accounts refuse to write shared rows. Latent: no profile shows shared rows in these tables today. Decide: treat shared rows as read-only in the UI, or materialise them per profile as the budget does.
-- **`handleEditItem` in BudgetSurface** — pre-existing: drops `linkedAccountId` on save, unlike `handleAddItem`. Owner's call whether to preserve it.
 - **Preset provider names** — existing items like "Streaming (Netflix)" fold provider into the name (transactions match by name); the `provider` column is separate. Owner decided not to split existing names into the provider field. Existing and new items can diverge on this point.
 
 ### Row-level save follow-ups (what is left)
@@ -246,9 +245,7 @@ extract in the browser.
 
 ### Database follow-ups found in the 2026-10-24 schema repair
 
-One item, also described in `supabase/schemas/40_finance.sql`, which points here.
-
-- **`schemas/` cannot rebuild the database from empty.** `finance_bank_accounts_id_profile_id_key` and `idx_finance_transactions_profile_id_id` exist only in migrations, so the composite foreign keys in 40_finance.sql fail on a schemas-only build (first at `finance_transfer_links_profile_outflow_fkey`). Audit schemas/ against a migrated database object by object and add what is missing; no migration for objects that already exist.
+All previously missing composite keys (`finance_bank_accounts_id_profile_id_key`, `idx_finance_transactions_profile_id_id`) and `finance_tax_configs` effective-from indexes are now declared in `supabase/schemas/40_finance.sql`. Full empty-DB rebuild against `supabase/schemas/` has not been executed locally yet.
 
 ### Security audit and scan, 2026-10-24 — what is left
 

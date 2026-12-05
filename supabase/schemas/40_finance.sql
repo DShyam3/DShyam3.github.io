@@ -577,6 +577,11 @@ ALTER TABLE "public"."finance_profile_transfers" OWNER TO "postgres";
 ALTER TABLE ONLY "public"."finance_bank_accounts"
     ADD CONSTRAINT "finance_bank_accounts_pkey" PRIMARY KEY ("id");
 
+-- Target of profile-scoped foreign keys on finance_investment_holdings and
+-- finance_account_balance_anchors (20260910074712_finance_investment_holdings.sql).
+ALTER TABLE ONLY "public"."finance_bank_accounts"
+    ADD CONSTRAINT "finance_bank_accounts_id_profile_id_key" UNIQUE ("id", "profile_id");
+
 ALTER TABLE ONLY "public"."finance_budget_categories"
     ADD CONSTRAINT "finance_budget_categories_pkey" PRIMARY KEY ("id");
 
@@ -660,8 +665,20 @@ ALTER TABLE ONLY "public"."finance_student_loan_rates"
 ALTER TABLE ONLY "public"."finance_tax_configs"
     ADD CONSTRAINT "finance_tax_configs_pkey" PRIMARY KEY ("id");
 
+CREATE UNIQUE INDEX IF NOT EXISTS "finance_tax_configs_scope_effective_from_key"
+    ON "public"."finance_tax_configs" ("is_default", "effective_from");
+
+CREATE INDEX IF NOT EXISTS "finance_tax_configs_scope_effective_from_desc_idx"
+    ON "public"."finance_tax_configs" ("is_default", "effective_from" DESC);
+
 ALTER TABLE ONLY "public"."finance_transactions"
     ADD CONSTRAINT "finance_transactions_pkey" PRIMARY KEY ("id");
+
+-- Target of profile-scoped foreign keys on finance_payslip_transaction_reconciliations,
+-- finance_transfer_links, finance_transfer_dismissals, and finance_transfer_single_legs
+-- (20260909155110_payslip_transaction_reconciliations.sql).
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_finance_transactions_profile_id_id"
+    ON "public"."finance_transactions" ("profile_id", "id");
 
 ALTER TABLE ONLY "public"."finance_truelayer_connection"
     ADD CONSTRAINT "finance_truelayer_connection_pkey" PRIMARY KEY ("id");
@@ -1593,24 +1610,16 @@ COMMENT ON COLUMN "public"."finance_transfer_single_legs"."verdict" IS
 -- Position matters: the foreign keys reference finance_profiles,
 -- finance_debts (profile_id, id), finance_bank_accounts (id, profile_id) and
 -- finance_transactions (profile_id, id), so this section follows all of them.
--- finance_debts_profile_id_id_key is declared beside finance_debts_pkey above.
--- The other two composite keys, finance_bank_accounts_id_profile_id_key and
--- idx_finance_transactions_profile_id_id, are still created only by migrations
--- (20260910074712_finance_investment_holdings.sql and
--- 20260909155110_payslip_transaction_reconciliations.sql) and are not yet
--- declared in this file.
+-- All three composite keys (finance_debts_profile_id_id_key,
+-- finance_bank_accounts_id_profile_id_key, and
+-- idx_finance_transactions_profile_id_id) are declared beside their primary
+-- keys above.
 --
 -- authenticated holds SELECT, INSERT, UPDATE, DELETE on all six, as in the
 -- finance_transfer_* blocks above. The live grant was ALL (TRUNCATE included,
 -- which RLS does not govern); 20261024150000_authenticated_grants_least_privilege.sql
 -- narrows it. For finance_merchant_logos, anon's revoke and the policy are
 -- 20261024140000_merchant_logo_index_admin_only.sql.
---
--- Known gap, an open line in REHAUL_PLAN.md rather than fixed here (fixing it
--- changes the database, which this section does not): the two composite keys
--- above that migrations create and this file does not yet declare.
--- finance_debt_observations.debt_id is no longer a gap: its foreign key is
--- composite (20261025090000_debt_observations_profile_scoped_fk.sql).
 
 -- Debt balance observations (20260907230000_finance_debt_observations.sql).
 -- Anchors a loan balance to a known date -- a statement date or a portal

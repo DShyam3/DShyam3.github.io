@@ -1,4 +1,4 @@
-Updated 2026-12-05. Branch `main` pushed to `origin/main` with Watchlist streaming subscriptions & mobile Universal Link handoff, plus live migration `20261205143000_watchlist_subscriptions` and deployed `watchlist-cron-sync`. **Not clean:** the News tab is uncommitted in the tree plus the News tab (`d3b3d557`, pushed; Pages run 47534950365 succeeded, CI Test step green).
+Updated 2026-12-05. Branch `main` pushed to `origin/main` with Watchlist streaming subscriptions & mobile Universal Link handoff, plus live migration `20261205143000_watchlist_subscriptions` and deployed `watchlist-cron-sync`, plus the News tab (`d3b3d557`, pushed; Pages run 47534950365 succeeded, CI Test step green). News review fixes `a054839f` pushed and `news-sync` redeployed.
 
 ## Live DB & Edge Functions (2026-12-05)
 
@@ -10,7 +10,7 @@ Updated 2026-12-05. Branch `main` pushed to `origin/main` with Watchlist streami
 
 ## Landed (2026-12-05)
 
-- **News tab `/news`** (committed `d3b3d557`, pushed; verified live 2026-12-05: "Synced 12m ago", 8 new models, 12 headlines, 15 leaderboard rows, Run it yourself shows Big Compute and Daily Driver; no console errors): New models, Headlines, LMArena Leaderboard, Run it yourself (machines parsed from Inventory specs). `src/features/news/`, `supabase/functions/news-sync/`, `supabase/schemas/50_news.sql`, manifest + lazy route, `useSupabaseTable` `limit`. The commit title is misleading: a parallel session's `git commit` took the News files staged in the shared index along with its provider-links change. `main` is not rewritten.
+- **Hygiene & quick wins (pushed to `main`):** `npm run ship-check` verified at **90/100 with 0 blockers** (remaining app-code HIGHs are `react-router@7.18.3` and `ws@8.21.1`; other 4 HIGHs are in `.agents/skills/`); added missing composite keys (`finance_bank_accounts_id_profile_id_key`, `idx_finance_transactions_profile_id_id`) and `finance_tax_configs` effective-from indexes to `supabase/schemas/40_finance.sql`; fixed `BudgetSurface.tsx` `handleEditItem` to preserve `linkedAccountId` via `...item`.
 
 - **Watchlist streaming subscriptions & Universal Links** (pushed to `main`):
   - `src/features/watchlist/subscriptions.ts` (+ `subscriptions.test.ts`), `useWatchlistSubscriptions.ts`, `ServicesPopover.tsx` (admin-only toolbar popover grouped into Subscriptions & Free UK TV).
@@ -25,12 +25,12 @@ Updated 2026-12-05. Branch `main` pushed to `origin/main` with Watchlist streami
 | Check | Ref | Date | Result |
 |---|---|---|---|
 | `lint` + `typecheck` + `typecheck:functions` + `test:functions` (129) + Vitest Watchlist & RLS (51 files / 720 tests) + `build` + `impeccable detect src/` + `graphify` + `floorplan` | `main` (pushed) | 2026-12-05 | All green: lint 0/0, both typechecks clean, Deno & Vitest green, build green, 0 anti-patterns (3 advisories) |
-| News, on the exact staged tree before the commit: `lint` 0/0 + `typecheck` + `typecheck:functions` + Deno `news-sync` (9/9) + Vitest (158 files / 3329 tests) + `build` | `d3b3d557` (pushed) | 2026-12-05 | Green |
+| `ship-check` + `lint` + `typecheck` + `rls-admin-check.test.ts` (5/5) + `build` + `graphify` + `floorplan` | `main` (pushed) | 2026-12-05 | `ship-check` 90/100 (0 blockers, up from 86/100); lint 0/0, typecheck clean, RLS 5/5, build green |
 
 ## Still open / not verified
 
 - **News — open, unverified:** speed figures are estimates, not measured on real hardware; Anthropic has no RSS feed; ~12 open repos give Hugging Face 401 (no size/licence).
-- **News reviewer findings — not fixed, not decided:** (1) `local-fit.ts` labels any 4-digit GPU "RTX ####" (Radeon RX 7900 shows as RTX 7900); (2) `gigabytes` reads "2x16GB" as 16 GB; (3) unknown fast bandwidth + RAM spill gives verdict "fits", which counts as runnable; (4) headlines from a disabled source stay on the page up to 180 days; (5) `news-sync` HF lookup phase has no overall deadline, so a stalled HF could lose the `ai_models` upsert; (6) Arena pages fetched by offset can repeat a `model_name` and fail the upsert.
+- **News review fixes** (`a054839f`, pushed; Pages run 47561321036 succeeded; `news-sync` deployed, hosted run 200 on 2026-12-05: 9/9 feeds, 332 models, 427 Arena rows, usage batched to 3 rows): RAM kits read only on RAM lines (LPDDR5X/GDDR6X/"3X" GPU names safe), RTX label only for known GeForce, RAM spill with unknown GPU bandwidth is Too slow when the RAM share caps it under 5 tok/s, disabled-source headlines dropped in the query (inner join before the limit) and deleted at sync start, 45 s Hugging Face budget, Arena deduped by name. Unexercised: the Hugging Face deadline path (only 4 lookups ran). Accepted: a run killed by the platform time limit loses that run's usage rows.
 
 - **Watchlist subscriptions — live check:** once GitHub Pages finishes deploying, sign in as admin to toggle services in `Services` popover, confirm *Tulsa King* shows `Watch online` + muted `Paramount+`, trigger sync to backfill `platforms[]`, and verify `Open on Prime Video` / `Netflix` / `Apple TV+` / `Disney+` Universal Link app handoff on iPhone.
 - **Previous Pages live checks:** verify footer scroll lock, rounded-card scrollbars, per-season synopsis/cast swap, Discover/franchise hero pop-ups, Franchise picker admin save, and Holiday Optimiser on `/finance`.
@@ -40,8 +40,7 @@ Updated 2026-12-05. Branch `main` pushed to `origin/main` with Watchlist streami
 ## Next
 
 1. Confirm GitHub Pages deploy succeeds and spot-check Watchlist subscriptions + iPhone Universal Links live.
-2. Decide whether to fix the six News review findings.
-3. Pick next code track from `REHAUL_PLAN.md` (`supabase/schemas/` parity audit, Library card-contained scrolling, or Finance 8.H).
+2. Pick next code track from `REHAUL_PLAN.md` (`supabase/schemas/` parity audit, Library card-contained scrolling, or Finance 8.H).
 
 ## Blockers
 

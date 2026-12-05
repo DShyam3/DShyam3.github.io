@@ -242,12 +242,12 @@ export default function BudgetSurface({ totalSpent }: { totalSpent: number }) {
         return {
           ...cat,
           items: cat.items.map(item => item.id === activeBudgetItem.id ? {
-            id: item.id,
+            ...item,
             name: activeBudgetItem.name,
             budgeted: 0,
             spent: activeBudgetItem.spent,
             emoji: activeBudgetItem.emoji || item.emoji,
-            provider: activeBudgetItem.provider?.trim() || undefined
+            provider: activeBudgetItem.provider?.trim() || undefined,
           } : item)
         };
       }
