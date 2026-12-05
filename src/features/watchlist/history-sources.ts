@@ -205,3 +205,98 @@ export function personHistoryItems(
       shortReason,
     }));
 }
+
+const MAX_ANNOUNCED_PER_PERSON = 3;
+
+const isAnnouncedLead = (entry: PersonCreditEntry) =>
+  !playsThemself(entry.character) &&
+  !/uncredited/i.test(entry.character ?? '') &&
+  (entry.order == null || entry.order < TOP_CAST_SIZE);
+
+/**
+ * Unreleased and undated ("announced, not dated") films from directors and
+ * actors you rated ≥ 8 or favourited, so Discover's Upcoming catches projects
+ * before a release date exists. Dated releases come first (soonest first),
+ * followed by undated announced titles.
+ */
+export function personAnnouncedItems(
+  people: readonly HistoryPerson[],
+  creditsByPerson: readonly ({ cast?: readonly PersonCreditEntry[]; crew?: readonly PersonCreditEntry[] } | undefined)[],
+  todayIso: string,
+): DiscoveryItem[] {
+  const byId = new Map<number, { item: DiscoveryItem; date: string; isDirector: boolean }>();
+
+  for (let i = 0; i < people.length; i += 1) {
+    const person = people[i];
+    const credits = creditsByPerson[i];
+    if (!person.loved || !credits) continue;
+
+    const entries = person.role === 'director'
+      ? (credits.crew ?? []).filter((entry) => entry.job === 'Director')
+      : (credits.cast ?? []).filter(isAnnouncedLead);
+
+    let addedForPerson = 0;
+    const candidates = entries
+      .filter((entry) => {
+        if (entry.media_type !== 'movie' || entry.adult || typeof entry.id !== 'number' || !Number.isInteger(entry.id) || entry.id <= 0) {
+          return false;
+        }
+        if (!entry.title?.trim()) return false;
+        const date = (entry.release_date ?? '').slice(0, 10);
+        // Keep future-dated releases and undated ("announced, not dated") titles.
+        return !date || date > todayIso;
+      })
+      .sort((a, b) => {
+        const da = (a.release_date ?? '').slice(0, 10);
+        const db = (b.release_date ?? '').slice(0, 10);
+        if (da && db && da !== db) return da.localeCompare(db);
+        if (da && !db) return -1;
+        if (!da && db) return 1;
+        return (a.title ?? '').localeCompare(b.title ?? '', 'en');
+      });
+
+    for (const entry of candidates) {
+      if (addedForPerson >= MAX_ANNOUNCED_PER_PERSON) break;
+      const date = (entry.release_date ?? '').slice(0, 10);
+      const existing = byId.get(entry.id!);
+      const isDirector = person.role === 'director';
+      if (existing && (existing.isDirector || !isDirector)) continue;
+
+      const shortReason = isDirector ? `Next from ${person.name}` : `Upcoming with ${person.name}`;
+      const reason = isDirector
+        ? `Directed by ${person.name}${date ? '' : ' · Announced (date TBC)'}`
+        : `Starring ${person.name}${date ? '' : ' · Announced (date TBC)'}`;
+
+      byId.set(entry.id!, {
+        date,
+        isDirector,
+        item: {
+          id: entry.id!,
+          title: entry.title,
+          release_date: date || undefined,
+          poster_path: entry.poster_path ?? null,
+          backdrop_path: entry.backdrop_path ?? null,
+          overview: entry.overview ?? '',
+          original_language: entry.original_language,
+          genre_ids: entry.genre_ids,
+          vote_average: entry.vote_average,
+          vote_count: entry.vote_count,
+          media: 'movie',
+          kind: 'upcoming',
+          reason,
+          shortReason,
+        },
+      });
+      addedForPerson += 1;
+    }
+  }
+
+  return [...byId.values()]
+    .sort((a, b) => {
+      if (a.date && b.date && a.date !== b.date) return a.date.localeCompare(b.date);
+      if (a.date && !b.date) return -1;
+      if (!a.date && b.date) return 1;
+      return (a.item.title ?? '').localeCompare(b.item.title ?? '', 'en');
+    })
+    .map((entry) => entry.item);
+}

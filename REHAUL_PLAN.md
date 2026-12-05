@@ -341,14 +341,7 @@ browser-first and quick. Its first step, steady detail views, working offline,
 and addresses for titles and shelves, is in REHAUL_HISTORY.md. Scores only: no
 user or critic review text, by the owner's choice.
 
-1. **Announced, not dated.** New films and series from people and franchises
-   the owner rates highly, shown before a release date exists.
-
-Left from step 1's review, small, before item 1 if a session has room:
-- The offline edit queue (`offline-edits.ts`) is not bound to a user and has
-  no age limit. A queued edit replays under whichever admin session comes
-  next, however old. Bind it to the user id, and drop entries past 30 days with
-  a toast that says so.
+Left from step 1's review, small:
 - `title-details-query.ts` repeats the detail-field mapping and the episode
   scores fallback regex that WatchlistContext's per-title loaders use. Share
   one mapping.
