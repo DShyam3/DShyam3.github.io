@@ -24,11 +24,9 @@ interface TonightSectionProps {
 export function TonightSection({ type, onSelect }: TonightSectionProps) {
   const { watchlist, favourites, subscribedPlatforms, loading } = useWatchlist();
   const [duration, setDuration] = useState<TonightDuration>('any');
-  const [onlySubscribed, setOnlySubscribed] = useState(false);
   const [offset, setOffset] = useState(0);
   const [snoozedKeys, setSnoozedKeys] = useState<Set<string>>(() => readTonightSnoozes());
 
-  const hasSubs = subscribedPlatforms !== null && subscribedPlatforms.size > 0;
   const maxMinutes = TONIGHT_DURATION_OPTIONS.find((opt) => opt.key === duration)?.maxMinutes ?? null;
 
   const { picks, totalCandidates } = useMemo(
@@ -39,12 +37,11 @@ export function TonightSection({ type, onSelect }: TonightSectionProps) {
         subscribedPlatforms,
         type,
         maxMinutes,
-        onlySubscribed: hasSubs && onlySubscribed,
         snoozedKeys,
         offset,
         limit: 3,
       }),
-    [watchlist, favourites, subscribedPlatforms, type, maxMinutes, hasSubs, onlySubscribed, snoozedKeys, offset],
+    [watchlist, favourites, subscribedPlatforms, type, maxMinutes, snoozedKeys, offset],
   );
 
   if (loading && watchlist.length === 0) return null;
@@ -98,26 +95,6 @@ export function TonightSection({ type, onSelect }: TonightSectionProps) {
               );
             })}
           </div>
-
-          {hasSubs && (
-            <button
-              type="button"
-              aria-pressed={onlySubscribed}
-              onClick={() => {
-                setOnlySubscribed((prev) => !prev);
-                setOffset(0);
-              }}
-              className={cn(
-                't-press inline-flex min-h-9 items-center rounded-full border px-3 text-xs font-medium transition-colors',
-                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                onlySubscribed
-                  ? 'border-primary/60 bg-primary/10 text-foreground'
-                  : 'border-border/60 bg-muted/40 text-muted-foreground hover:text-foreground',
-              )}
-            >
-              My services
-            </button>
-          )}
 
           {totalCandidates > picks.length && (
             <Button
