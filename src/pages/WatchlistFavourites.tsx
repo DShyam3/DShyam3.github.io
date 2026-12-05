@@ -21,7 +21,7 @@ import {
   type FavouriteItem,
 } from '@/features/watchlist/useWatchlist';
 import { useTMDB, type TMDBResult } from '@/features/watchlist/useTMDB';
-import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
+import { LibrarySubNav, WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { TmdbSearchDialog } from '@/features/watchlist/components/TmdbSearchDialog';
 import { LanguageGroupedSections } from '@/features/watchlist/components/LanguageGroupedSections';
@@ -172,7 +172,8 @@ export default function WatchlistFavourites() {
   const toolbar = (
     <div className="watchlist-toolbar watchlist-library-toolbar space-y-2 py-2">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <WatchlistNav current="favourites" />
+        <WatchlistNav current="library" />
+        <LibrarySubNav current="favourites" />
         {isAdmin && (
           <div className="ml-auto flex items-center gap-2">
             <TmdbSearchDialog

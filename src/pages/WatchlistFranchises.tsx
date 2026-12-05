@@ -9,7 +9,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { Input } from '@/components/ui/input';
 import { MetricTile } from '@/components/ui/metric-tile';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
+import { LibrarySubNav, WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { SectionFailure } from '@/features/watchlist/components/SectionFailure';
 import { WatchlistDetailDialog } from '@/features/watchlist/components/WatchlistDetailDialog';
@@ -518,7 +518,8 @@ export default function WatchlistFranchises() {
   const toolbar = (
     <div className="watchlist-toolbar space-y-3 py-2">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <WatchlistNav current="franchises" />
+        <WatchlistNav current="library" />
+        <LibrarySubNav current="franchises" />
         {isAdmin ? (
           <NewOrderForm
             onCreate={(name) => run(() => createOrder({ name }), 'Could not create the order')}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
@@ -16,14 +17,24 @@ import { useWatchlist } from '@/features/watchlist/useWatchlist';
 import { buildYearReview, yearsWithData, type RatedThing } from '@/features/watchlist/year-review';
 import { cn } from '@/lib/utils';
 
-type Tab = 'diary' | 'year';
+type Tab = 'diary' | 'year' | 'stats';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'diary', label: 'DIARY' },
   { key: 'year', label: 'YEAR IN REVIEW' },
+  { key: 'stats', label: 'STATS' },
 ];
 
 export default function WatchlistDiary() {
-  const [tab, setTab] = useState<Tab>('diary');
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: Tab = searchParams.get('tab') === 'year' ? 'year' : 'diary';
+  const setTab = (next: Tab) => {
+    if (next === 'stats') {
+      navigate('/watchlist/facts');
+      return;
+    }
+    setSearchParams(next === 'year' ? { tab: 'year' } : {}, { replace: true });
+  };
   const [pickedYear, setPickedYear] = useState<number | null>(null);
   const { isAdmin } = useAuth();
   const { watchlist, setWatchedDates } = useWatchlist();
