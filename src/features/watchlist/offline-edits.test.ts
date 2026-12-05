@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { rpc, upsert } = vi.hoisted(() => ({ rpc: vi.fn(), upsert: vi.fn() }));
+const { rpc, upsert, toastInfo } = vi.hoisted(() => ({ rpc: vi.fn(), upsert: vi.fn(), toastInfo: vi.fn() }));
 vi.mock('@/integrations/supabase/client', () => ({ supabase: { rpc, from: () => ({ upsert }) } }));
+vi.mock('sonner', () => ({ toast: { info: toastInfo } }));
 import {
+  MAX_OFFLINE_EDIT_AGE_MS,
   forgetQueued,
   groupWatches,
   isNetworkFailure,
@@ -162,5 +164,27 @@ describe('sending offline edits', () => {
 
     forgetQueued({ kind: 'episode', ids: [301] }, { movie_id: 3 });
     expect(readOfflineEdits()).toEqual({ watched: { 'episode:302': expect.objectContaining({ id: 302 }) }, ratings: {} });
+  });
+
+  it('refuses to replay a queue bound to another user id', async () => {
+    queueWatched('movie', [3], true, undefined, 'user-a');
+    expect(readOfflineEdits('user-b')).toEqual({ watched: {}, ratings: {} });
+    expect(await sendOfflineEdits('user-b')).toEqual({ sent: 0, refused: 0 });
+    expect(rpc).not.toHaveBeenCalled();
+
+    expect(await sendOfflineEdits('user-a')).toEqual({ sent: 1, refused: 0 });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops queued edits older than 30 days and notifies via toast', async () => {
+    toastInfo.mockReset();
+    const oldTs = now.getTime() - MAX_OFFLINE_EDIT_AGE_MS - 1000;
+    queueWatched('movie', [3], true, undefined, 'user-a', oldTs);
+    queueRating({ movie_id: 3 }, 8, 'user-a', now.getTime());
+
+    expect(await sendOfflineEdits('user-a', now.getTime())).toEqual({ sent: 1, refused: 0, expired: 1 });
+    expect(toastInfo).toHaveBeenCalledTimes(1);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(upsert).toHaveBeenCalledTimes(1);
   });
 });

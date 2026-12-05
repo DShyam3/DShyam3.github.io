@@ -7,6 +7,7 @@ import {
   historyPeople,
   lovedPeopleMovieKeys,
   matchPerson,
+  personAnnouncedItems,
   personHistoryItems,
   type HistoryPerson,
   type PersonCreditEntry,
@@ -153,5 +154,33 @@ describe('rating-weighted historyPeople and lovedPeopleMovieKeys', () => {
       { crew: [{ id: 77, media_type: 'movie', job: 'Director' }] },
     ]);
     expect([...keys]).toEqual(['movie:42']);
+  });
+});
+
+describe('personAnnouncedItems', () => {
+  it('surfaces future-dated and undated announced films from loved people only, soonest first then undated', () => {
+    const people: HistoryPerson[] = [
+      { name: 'Christopher Nolan', role: 'director', watched: 5, loved: true },
+      { name: 'Unloved Actor', role: 'actor', watched: 4 },
+    ];
+    const credits = [
+      {
+        crew: [
+          { id: 1, media_type: 'movie', job: 'Director', title: 'Released Film', release_date: '2023-07-21' },
+          { id: 2, media_type: 'movie', job: 'Director', title: 'Undated Project', release_date: '' },
+          { id: 3, media_type: 'movie', job: 'Director', title: 'The Odyssey', release_date: '2026-07-17' },
+          { id: 4, media_type: 'movie', job: 'Producer', title: 'Produced Only', release_date: '' },
+        ],
+      },
+      {
+        cast: [
+          { id: 5, media_type: 'movie', order: 0, title: 'Ignored Film', release_date: '2027-01-01' },
+        ],
+      },
+    ];
+    const items = personAnnouncedItems(people, credits, '2026-06-01');
+    expect(items.map((item) => item.id)).toEqual([3, 2]);
+    expect(items[0].shortReason).toBe('Next from Christopher Nolan');
+    expect(items[1].reason).toContain('Announced (date TBC)');
   });
 });

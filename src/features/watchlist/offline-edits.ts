@@ -1,3 +1,4 @@
+import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { saveRating, withRating, type RatingRow, type RatingTarget } from './ratings-query';
 import { localNoonIso, type SetWatchedArgs, type WatchedWhen } from './watched-when';
@@ -17,6 +18,8 @@ import type { WatchlistItem } from './WatchlistContext';
  * synchronously whenever a library read is put on screen.
  */
 const STORAGE_KEY = 'watchlist-offline-edits';
+/** Offline edits older than 30 days are dropped rather than replayed stale. */
+export const MAX_OFFLINE_EDIT_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 type WatchMode = SetWatchedArgs['p_when'];
 
@@ -26,29 +29,65 @@ export interface QueuedWatch {
   watched: boolean;
   when: WatchMode;
   at: string | null;
+  queuedAt?: number;
 }
 
 export interface QueuedRating {
   target: RatingTarget;
   rating: number | null;
+  queuedAt?: number;
 }
 
 export interface OfflineEdits {
+  userId?: string | null;
   watched: Record<string, QueuedWatch>;
   ratings: Record<string, QueuedRating>;
 }
 
 const empty = (): OfflineEdits => ({ watched: {}, ratings: {} });
 
-export function readOfflineEdits(): OfflineEdits {
+function readRawOfflineEdits(): OfflineEdits {
   try {
     const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<OfflineEdits> | null;
     return stored && typeof stored === 'object'
-      ? { watched: stored.watched ?? {}, ratings: stored.ratings ?? {} }
+      ? {
+          ...(stored.userId ? { userId: stored.userId } : {}),
+          watched: stored.watched ?? {},
+          ratings: stored.ratings ?? {},
+        }
       : empty();
   } catch {
     return empty();
   }
+}
+
+export function pruneExpiredOfflineEdits(
+  edits: OfflineEdits,
+  now = Date.now(),
+): { edits: OfflineEdits; expired: number } {
+  let expired = 0;
+  const fresh = <T extends { queuedAt?: number }>(rows: Record<string, T>) =>
+    Object.fromEntries(
+      Object.entries(rows).filter(([, row]) => {
+        if (typeof row.queuedAt === 'number' && now - row.queuedAt > MAX_OFFLINE_EDIT_AGE_MS) {
+          expired += 1;
+          return false;
+        }
+        return true;
+      }),
+    );
+  const next: OfflineEdits = {
+    ...(edits.userId ? { userId: edits.userId } : {}),
+    watched: fresh(edits.watched),
+    ratings: fresh(edits.ratings),
+  };
+  return { edits: next, expired };
+}
+
+export function readOfflineEdits(userId?: string | null, now = Date.now()): OfflineEdits {
+  const raw = readRawOfflineEdits();
+  if (userId && raw.userId && raw.userId !== userId) return empty();
+  return pruneExpiredOfflineEdits(raw, now).edits;
 }
 
 function writeOfflineEdits(edits: OfflineEdits) {
@@ -76,9 +115,21 @@ export function queuedWatches(
 }
 
 /** Keeps a watched change for later; returns what was kept. */
-export function queueWatched(kind: QueuedWatch['kind'], ids: number[], watched: boolean, when?: WatchedWhen): QueuedWatch[] {
-  const edits = readOfflineEdits();
-  const queued = queuedWatches(kind, ids, watched, when);
+export function queueWatched(
+  kind: QueuedWatch['kind'],
+  ids: number[],
+  watched: boolean,
+  when?: WatchedWhen,
+  userId?: string | null,
+  now = Date.now(),
+): QueuedWatch[] {
+  const raw = readRawOfflineEdits();
+  const edits = userId && raw.userId && raw.userId !== userId ? empty() : raw;
+  if (userId) edits.userId = userId;
+  const queued = queuedWatches(kind, ids, watched, when, new Date(now)).map((entry) => ({
+    ...entry,
+    queuedAt: now,
+  }));
   for (const entry of queued) edits.watched[`${kind}:${entry.id}`] = entry;
   writeOfflineEdits(edits);
   return queued;
@@ -90,9 +141,16 @@ const ratingKey = (target: RatingTarget) => {
 };
 
 /** Keeps a score for later; null clears it. */
-export function queueRating(target: RatingTarget, rating: number | null) {
-  const edits = readOfflineEdits();
-  edits.ratings[ratingKey(target)] = { target, rating };
+export function queueRating(
+  target: RatingTarget,
+  rating: number | null,
+  userId?: string | null,
+  now = Date.now(),
+) {
+  const raw = readRawOfflineEdits();
+  const edits = userId && raw.userId && raw.userId !== userId ? empty() : raw;
+  if (userId) edits.userId = userId;
+  edits.ratings[ratingKey(target)] = { target, rating, queuedAt: now };
   writeOfflineEdits(edits);
 }
 
@@ -188,24 +246,45 @@ export function withoutSettled(current: OfflineEdits, settled: OfflineEdits): Of
   const keep = <T>(rows: Record<string, T>, done: Record<string, T>) => Object.fromEntries(
     Object.entries(rows).filter(([key, row]) => !(key in done) || JSON.stringify(done[key]) !== JSON.stringify(row)),
   );
-  return { watched: keep(current.watched, settled.watched), ratings: keep(current.ratings, settled.ratings) };
+  return {
+    ...(current.userId ? { userId: current.userId } : {}),
+    watched: keep(current.watched, settled.watched),
+    ratings: keep(current.ratings, settled.ratings),
+  };
 }
 
 export interface SendResult {
   sent: number;
   /** Refused by the database for good (a removed episode, a bad date), so not kept. */
   refused: number;
+  /** Dropped because the queued edit was older than 30 days. */
+  expired?: number;
 }
 
 /**
  * Sends the queue and removes what the database settled.
- * Stops at the first write that should wait (still offline, the session
- * not yet refreshed) and keeps it and everything after it.
+ * Refuses to replay a queue bound to a different user id, drops entries older
+ * than 30 days with a toast, and stops at the first transient failure.
  */
-export async function sendOfflineEdits(): Promise<SendResult> {
-  const edits = readOfflineEdits();
+export async function sendOfflineEdits(userId?: string | null, now = Date.now()): Promise<SendResult> {
+  const activeUserId =
+    userId !== undefined
+      ? userId
+      : (await supabase.auth?.getSession?.())?.data?.session?.user?.id ?? null;
+
+  const raw = readRawOfflineEdits();
+  if (activeUserId && raw.userId && raw.userId !== activeUserId) {
+    return { sent: 0, refused: 0 };
+  }
+
+  const { edits, expired } = pruneExpiredOfflineEdits(raw, now);
+  if (expired > 0) {
+    writeOfflineEdits(edits);
+    toast.info(`Dropped ${expired} offline watchlist ${expired === 1 ? 'edit' : 'edits'} older than 30 days.`);
+  }
+
   const settled = empty();
-  const result: SendResult = { sent: 0, refused: 0 };
+  const result: SendResult = expired > 0 ? { sent: 0, refused: 0, expired } : { sent: 0, refused: 0 };
   const settle = (error: WriteError | null, count: number) => {
     if (error) result.refused += count;
     else result.sent += count;
@@ -232,6 +311,6 @@ export async function sendOfflineEdits(): Promise<SendResult> {
     }
     return result;
   } finally {
-    writeOfflineEdits(withoutSettled(readOfflineEdits(), settled));
+    writeOfflineEdits(withoutSettled(readRawOfflineEdits(), settled));
   }
 }

@@ -73,6 +73,7 @@ import {
   historyPeople,
   lovedPeopleMovieKeys,
   matchPerson,
+  personAnnouncedItems,
   personHistoryItems,
   type PersonCreditEntry,
   type PersonSearchResult,
@@ -696,8 +697,8 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
   // the browser's saved copy lasts a day (query-cache-persistence.ts).
   const personCredits = useQueries({
     queries: people.map((person) => ({
-      queryKey: ['watchlist', 'discovery-person', person.role, person.name],
-      enabled: visible.likelySeen,
+      queryKey: ['watchlist', 'discovery-person', 'v2', person.role, person.name],
+      enabled: visible.likelySeen || visible.upcoming,
       staleTime: 7 * 24 * 60 * 60 * 1000,
       retry: false,
       queryFn: async (): Promise<{ cast: PersonCreditEntry[]; crew: PersonCreditEntry[] }> => {
@@ -709,10 +710,15 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
         const credits = await request<{ cast?: PersonCreditEntry[]; crew?: PersonCreditEntry[] }>(
           `person/${match.id}/combined_credits`, {}, walkSlot,
         );
-        // Only what could ever be shown, so the cache stays small.
-        const notable = (entries?: PersonCreditEntry[]) =>
-          (entries ?? []).filter((entry) => entry.media_type === 'movie' && (entry.vote_count ?? 0) >= MIN_CREDIT_VOTES);
-        return { cast: notable(credits.cast), crew: notable(credits.crew) };
+        // Keep widely-watched released films (for Likely seen) plus future or
+        // undated announced films (for Upcoming's personalised radar).
+        const keep = (entries?: PersonCreditEntry[]) =>
+          (entries ?? []).filter((entry) => {
+            if (entry.media_type !== 'movie' || entry.adult) return false;
+            const date = (entry.release_date ?? '').slice(0, 10);
+            return (entry.vote_count ?? 0) >= MIN_CREDIT_VOTES || !date || date > start;
+          });
+        return { cast: keep(credits.cast), crew: keep(credits.crew) };
       },
     })),
   });
@@ -731,6 +737,11 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
     () => lovedPeopleMovieKeys(people, personCredits.map((q) => q.data)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `personCreditsVersion` stands in for `personCredits`.
     [people, personCreditsVersion],
+  );
+  const announcedPersonItems = useMemo(
+    () => (type === 'tv' ? [] : personAnnouncedItems(people, personCredits.map((q) => q.data), start)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `personCreditsVersion` stands in for `personCredits`.
+    [type, people, start, personCreditsVersion],
   );
   const recommendationItems = useMemo(() => {
     // Each seed caps its top 4 purely by the page's fixed taste profile so
@@ -922,9 +933,14 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
   }, [feedsReady, recommendationItems, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
   const upcomingCurated = useMemo(() => {
     if (!answersSettled) return [];
-    const curated = curateDiscovery([...upcomingFranchiseItems, ...upcomingItems], watchlist, favourites, hiddenFromSuggestions);
+    const curated = curateDiscovery(
+      [...upcomingFranchiseItems, ...announcedPersonItems, ...upcomingItems],
+      watchlist,
+      favourites,
+      hiddenFromSuggestions,
+    );
     return keepFirstSeenOrder(curated, (item) => discoveryKey(item.media, item.id), upcomingOrderByType.current[type]);
-  }, [answersSettled, upcomingFranchiseItems, upcomingItems, watchlist, favourites, hiddenFromSuggestions, type]);
+  }, [answersSettled, upcomingFranchiseItems, announcedPersonItems, upcomingItems, watchlist, favourites, hiddenFromSuggestions, type]);
 
   // The walk stops when the latest batch failed whole, even after waiting out
   // 429s: earlier successes must not let it run on through the library.
