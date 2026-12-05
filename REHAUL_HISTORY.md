@@ -3676,3 +3676,18 @@ Why: The News page needs RSS headlines, the OpenRouter catalogue, LMArena scores
 Decision: One Edge Function, `news-sync`, runs every two hours from pg_cron and writes four public-read, admin-write tables: `news_sources`, `news_items`, `ai_models` and `ai_arena_scores`. The page reads only those tables. Sources are registry rows, not code, matching the rule that providers are registry rows; a new feed, or a non-AI topic through the `topic` column, is an insert. Benchmarks come from LMArena's public leaderboard through the Hugging Face dataset viewer, with no key. Artificial Analysis was ruled out because its free API key does not permit redistribution on a public site. The "what can I run" view is deterministic arithmetic over the inventory's RAM specs and each model's size and precision (weights × bits, plus 10% and 1 GB; speed from memory bandwidth). No model is involved, so a wrong figure cannot come from generated prose.
 
 Closure: Hosted on 2026-12-05: migration `20261205170000_news.sql` pushed with `supabase db push --linked`, `news-sync` deployed, and its first run returned 9 of 9 feeds, 340 models and 427 Arena rows. The page `src/features/news/` lands with the commit carrying this entry; whether Pages serves it is for `STATE.md` to say. Speed figures are estimates and have not been checked against real hardware.
+
+### Watchlist works offline, and the open title and Library view live in the address — 2026-12-05
+
+Why: The Watchlist had to open with no connection, and a detail view that resized as its data arrived was corrected by the owner. The query cache was one snapshot of 8.6 MB that took 48 ms to clone on every save, which is too costly to keep writing for an offline reopen. The Library's place also had to survive a reload and Back.
+
+Decision:
+
+1. **Build-time service worker, scoped to the Watchlist.** `scripts/service-worker.js`, emitted by `serviceWorkerPlugin` in `vite.config.ts`, precaches the shell and only the Watchlist's chunks, so a first visit to another section does not fetch everything. Page loads are network-first with a 4 s fall back to the stored index. `/assets/` is cache-first and matched with `ignoreVary`, because hashed files never change.
+2. **The query cache is persisted per query.** One IndexedDB record per query, writing only what changed, instead of one snapshot. Watchlist keys are kept 30 days, everything else 24 h. Ratings are persisted because they have been publicly readable since 2026-11-18.
+3. **Offline edits are stored as the end state per row.** Never a toggle, so a replay cannot undo itself. They sit in localStorage and are replayed through `set_watched` with `p_when` `'at'`, so the diary keeps the real watch time (`src/features/watchlist/offline-edits.ts`).
+4. **The offline admin flag only decides what renders.** `AuthContext` keeps it as localStorage `admin-answer`. It is cleared on every `SIGNED_OUT` and whenever `is_admin` answers no. The database checks every replayed write.
+5. **Title addresses use the history stack.** Opening a title pushes one entry, opening another from there replaces it, and closing pops the entry it pushed (`src/features/watchlist/useTitleInAddress.ts`).
+6. **Owner decision, 2026-12-05.** The Watchlist shows aggregate scores (IMDb, Rotten Tomatoes, Metacritic, TMDB) and the owner's own rating only, with no user or critic review text.
+
+Closure: Lands uncommitted on branch `worktree-watchlist-steady-offline`, based on `a054839f`. Checks were green on 2026-12-05 (see `STATE.md`). Not verified on iOS Safari, nor against a real network-offline run or a live replay. `STATE.md` carries those.

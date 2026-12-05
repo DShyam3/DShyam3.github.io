@@ -550,6 +550,15 @@ brands, in portrait and landscape.
 Validate both orientations, short landscape windows, large monitors and both
 reading sizes. Browser viewport checks do not replace physical device tests.
 
+### Detail views hold their size from the first frame
+
+Owner correction: detail views resized after opening, and the synopsis changed size as it loaded. A detail view keeps one size from its first frame, so nothing under the reader moves when data arrives.
+
+- The synopsis sits in a fixed box (`min-h-[6.5em]` with a four-line `line-clamp-4`). `Read more` sits over the end of the last line; `Show less` sits under the opened text.
+- Columns still loading show skeleton placeholders in place.
+- A docked detail passed `stableSize` opens top-anchored on desktop (`top-[6dvh] origin-top`) and as a fixed `h-[86dvh]` sheet on phones.
+- Focus returned after a dialog closes uses `focus({ preventScroll: true })` (`src/components/layout/useReturnFocus.ts`), so the reader keeps their place.
+
 ## Interaction, accessibility and performance
 
 - Text should meet at least 4.5:1 contrast for normal sizes, 3:1 for large text.
