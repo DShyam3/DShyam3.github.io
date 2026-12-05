@@ -29,7 +29,28 @@ export interface TitleDetails {
   seasonTrailers: Record<string, string>;
 }
 
-const EPISODE_SCORES = /(?:imdb_id|imdb_rating|tmdb_rating|tmdb_votes)/i;
+export const EPISODE_SCORES_PATTERN = /(?:imdb_id|imdb_rating|tmdb_rating|tmdb_votes)/i;
+
+export interface RawTitleDetailRow {
+  overview?: string | null;
+  trailer_key?: string | null;
+  directors?: string[] | null;
+  creators?: string[] | null;
+  top_cast?: string[] | null;
+  backdrop?: string | null;
+}
+
+/** Shared row -> TitleDetail mapping used by both bulk idle preload and per-title open. */
+export function mapTitleDetailRow(row: RawTitleDetailRow | null | undefined): TitleDetail {
+  return {
+    description: row?.overview || '',
+    trailer_key: row?.trailer_key || undefined,
+    ...(row && 'directors' in row ? { directors: row.directors ?? undefined } : {}),
+    ...(row && 'creators' in row ? { creators: row.creators ?? undefined } : {}),
+    top_cast: row?.top_cast ?? undefined,
+    backdrop_url: row?.backdrop || undefined,
+  };
+}
 
 async function readTitleDetails(): Promise<TitleDetails> {
   const [movies, shows, seasons, scoredEpisodes] = await Promise.all([
@@ -48,7 +69,7 @@ async function readTitleDetails(): Promise<TitleDetails> {
       .order('id', { ascending: true }).range(from, to), (row) => String(row.id)),
   ]);
   // A stack without the episode score columns still gets episode titles.
-  const episodes = scoredEpisodes.error && EPISODE_SCORES.test(scoredEpisodes.error.message)
+  const episodes = scoredEpisodes.error && EPISODE_SCORES_PATTERN.test(scoredEpisodes.error.message)
     ? await selectAllPages((from, to) => supabase.from('tv_show_episodes')
       .select('id, title', { count: 'exact' })
       .order('id', { ascending: true }).range(from, to), (row) => String(row.id))
@@ -57,22 +78,10 @@ async function readTitleDetails(): Promise<TitleDetails> {
 
   const details: TitleDetails = { titles: {}, episodes: {}, seasonTrailers: {} };
   for (const row of movies.data ?? []) {
-    details.titles[titleKey({ category: 'Movies', id: String(row.id) })] = {
-      description: row.overview || '',
-      trailer_key: row.trailer_key || undefined,
-      directors: row.directors ?? undefined,
-      top_cast: row.top_cast ?? undefined,
-      backdrop_url: row.backdrop || undefined,
-    };
+    details.titles[titleKey({ category: 'Movies', id: String(row.id) })] = mapTitleDetailRow(row);
   }
   for (const row of shows.data ?? []) {
-    details.titles[titleKey({ category: 'TV Shows', id: String(row.id) })] = {
-      description: row.overview || '',
-      trailer_key: row.trailer_key || undefined,
-      creators: row.creators ?? undefined,
-      top_cast: row.top_cast ?? undefined,
-      backdrop_url: row.backdrop || undefined,
-    };
+    details.titles[titleKey({ category: 'TV Shows', id: String(row.id) })] = mapTitleDetailRow(row);
   }
   for (const row of seasons.data ?? []) {
     if (row.trailer_key) details.seasonTrailers[String(row.id)] = row.trailer_key;
