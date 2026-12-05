@@ -841,7 +841,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
           sectionRef={comingSoonRef}
           info={
             <InfoTip title="Upcoming">
-              <p>Popular releases in the next six months that aren’t in your library.</p>
+              <p>Future films and series matched to your taste that aren’t in your library yet, with sequels from your franchises first and sooner releases prioritised.</p>
               <p>Dates can change, and a cinema release isn’t streaming.</p>
             </InfoTip>
           }

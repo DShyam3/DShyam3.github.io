@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIKELY_SEEN_POOL_PAGES, LIKELY_SEEN_TOP_PAGES, admitWildcards, curateDiscovery, discoverySeeds, filmGroupsNeeded, franchiseUpcomingItems, interleaveBySeed, interleaveFreshBySeed, interleaveUpcoming, keepFirstSeenOrder, keepHeldInPlace, LIKELY_SEEN_LANGUAGE_MIN_VOTES, likelySeenConsensus, likelySeenLanguage, likelySeenPoolPageItems, likelySeenPoolSources, likelySeenStillPaging, likelySeenTmdbPage, type DiscoveryItem } from './discovery';
+import { LIKELY_SEEN_POOL_PAGES, LIKELY_SEEN_TOP_PAGES, admitWildcards, curateDiscovery, discoverySeeds, filmGroupsNeeded, franchiseUpcomingItems, interleaveBySeed, interleaveFreshBySeed, interleaveUpcoming, keepFirstSeenOrder, keepHeldInPlace, LIKELY_SEEN_LANGUAGE_MIN_VOTES, likelySeenConsensus, likelySeenLanguage, likelySeenPoolPageItems, likelySeenPoolSources, likelySeenStillPaging, likelySeenTmdbPage, upcomingGenreParams, upcomingRelevanceScore, type DiscoveryItem } from './discovery';
 import { buildTasteProfiles, tasteTitles } from './taste-profile';
 import type { DismissalAnswer, DismissalAnswers } from './discovery-answers';
 import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
@@ -682,6 +682,35 @@ describe('taste-scored upcoming and likely-seen ranking', () => {
     const scores = new Map([[2, -0.5], [3, 0.8], [4, -0.2], [5, 0.9]]);
     const ranked = interleaveUpcoming(items, (item) => scores.get(item.id) ?? 0);
     expect(ranked.map((i) => i.id)).toEqual([1, 3, 5, 2, 4]);
+  });
+
+  it('prefers higher taste relevance over imminent dates, and sooner dates when relevance is equal', () => {
+    const todayIso = '2026-12-05';
+    const highFar = upcomingRelevanceScore(0.85, '2028-06-01', todayIso);
+    const lowSoon = upcomingRelevanceScore(0.2, '2026-12-20', todayIso);
+    expect(highFar).toBeGreaterThan(lowSoon);
+
+    const sameSoon = upcomingRelevanceScore(0.7, '2027-01-15', todayIso);
+    const sameLater = upcomingRelevanceScore(0.7, '2027-10-01', todayIso);
+    expect(sameSoon).toBeGreaterThan(sameLater);
+
+    const tied: DiscoveryItem[] = [
+      { id: 1, media: 'movie', title: 'Later Film', release_date: '2027-09-01', poster_path: null, overview: '', kind: 'upcoming', reason: 'Upcoming film' },
+      { id: 2, media: 'movie', title: 'Sooner Film', release_date: '2027-01-10', poster_path: null, overview: '', kind: 'upcoming', reason: 'Upcoming film' },
+    ];
+    expect(interleaveUpcoming(tied, () => 0.7).map((i) => i.id)).toEqual([2, 1]);
+  });
+
+  it('extracts top positive genres and avoided genres for TMDB upcoming discovery', () => {
+    const profile = {
+      genre: new Map([[878, 0.4], [28, 0.3], [18, 0.2], [53, 0.15], [35, 0.08], [27, -0.3]]),
+      decade: new Map(),
+      language: new Map(),
+    };
+    expect(upcomingGenreParams(profile)).toEqual({
+      with_genres: '878|28|18|53',
+      without_genres: '27',
+    });
   });
 
   it('ranks likelySeenPoolPageItems within each sub-pool by score while keeping ties in TMDB order', () => {

@@ -1,5 +1,6 @@
 import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
 import { libraryShelf, libraryStatus, nextAirDate, type LibraryType } from './library-state';
+import { avoidedGenres, type TasteProfile } from './taste-profile';
 import type { TMDBSearchItem } from './tmdb-types';
 import { languageDisplayName } from './language-groups';
 
@@ -516,9 +517,47 @@ export function franchiseUpcomingItems(
 }
 
 /**
- * Keep priority franchise releases at the front of Coming soon, then give
+ * Combines taste fit with a gentle soonness boost (0..0.15 over 365 days) so
+ * high-relevance future releases always beat low-relevance imminent ones, while
+ * sooner releases naturally rise to the top among equally relevant titles.
+ */
+export function upcomingRelevanceScore(fit: number, releaseDate: string, todayIso: string): number {
+  if (!releaseDate) return fit;
+  const todayMs = Date.parse(`${todayIso}T00:00:00Z`);
+  const relMs = Date.parse(`${releaseDate}T00:00:00Z`);
+  if (!Number.isFinite(todayMs) || !Number.isFinite(relMs)) return fit;
+  const daysAway = Math.max(0, (relMs - todayMs) / (24 * 60 * 60 * 1000));
+  const soonness = Math.max(0, 1 - daysAway / 365) * 0.15;
+  return fit + soonness;
+}
+
+/**
+ * Taste-driven genre filters for TMDB's `discover` upcoming query: OR-joins
+ * the top 4 positive genres (`with_genres`) and excludes avoided genres
+ * (`without_genres`) so pages fill with relevant future releases regardless
+ * of how far out they are.
+ */
+export function upcomingGenreParams(profile: TasteProfile): {
+  with_genres?: string;
+  without_genres?: string;
+} {
+  const topGenres = [...profile.genre.entries()]
+    .filter(([, weight]) => weight > 0.05)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([id]) => id);
+  const avoided = avoidedGenres(profile);
+  const out: { with_genres?: string; without_genres?: string } = {};
+  if (topGenres.length > 0) out.with_genres = topGenres.join('|');
+  if (avoided.length > 0) out.without_genres = avoided.join(',');
+  return out;
+}
+
+/**
+ * Keep priority franchise releases at the front of Upcoming, then give
  * general films and series alternating space. With `score`, each media group
- * is ordered best taste fit first while preserving TMDB's popularity order on ties.
+ * is ordered best score first, breaking ties by sooner release date (dated
+ * before undated) and then TMDB order.
  */
 export function interleaveUpcoming(
   items: DiscoveryItem[],
@@ -529,8 +568,14 @@ export function interleaveUpcoming(
   const rank = (list: DiscoveryItem[]) => (
     score
       ? list
-        .map((item, index) => ({ item, index, fit: score(item) }))
-        .sort((a, b) => b.fit - a.fit || a.index - b.index)
+        .map((item, index) => ({ item, index, fit: score(item), date: discoveryDate(item) }))
+        .sort((a, b) => {
+          if (b.fit !== a.fit) return b.fit - a.fit;
+          if (a.date && b.date && a.date !== b.date) return a.date.localeCompare(b.date);
+          if (a.date && !b.date) return -1;
+          if (!a.date && b.date) return 1;
+          return a.index - b.index;
+        })
         .map(({ item }) => item)
       : list
   );
