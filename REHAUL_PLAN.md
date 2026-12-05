@@ -336,6 +336,36 @@ Open after the News and Library redesign, 2026-11-17. Its three migrations are a
    therefore sorts after dated titles under Recently watched. Backfilling is not
    possible from what is stored.
 
+### Watchlist as one place — what is left
+
+The owner's order, 2026-12-05: the Watchlist is the most used section, so it
+becomes the one place to decide what to watch and to hear about new titles,
+browser-first and quick. Its first step, steady detail views, working offline,
+and addresses for titles and shelves, is in REHAUL_HISTORY.md. Scores only: no
+user or critic review text, by the owner's choice.
+
+1. **Seven tabs become four: Today · Library · Discover · Diary.** News is
+   renamed Today. Favourites, Finished, Franchises and Cool facts fold into
+   the others; the tabs read as separate apps today.
+2. **Title details, filled in.** Fill the gaps against Letterboxd, IMDb and
+   streaming apps from data already held or cheaply read: where to watch,
+   runtimes, collections, people.
+3. **Tonight.** A few picks from the backlog, ranked by rules over the owner's
+   ratings, genres and time available, never by a model (Part 1).
+4. **Announced, not dated.** New films and series from people and franchises
+   the owner rates highly, shown before a release date exists.
+5. **Diary heatmap and a spoiler guard.** A year-at-a-glance grid of watches,
+   and episode titles and stills hidden past the next unwatched episode.
+
+Left from step 1's review, small, before item 1 if a session has room:
+- The offline edit queue (`offline-edits.ts`) is not bound to a user and has
+  no age limit. A queued edit replays under whichever admin session comes
+  next, however old. Bind it to the user id, and drop entries past 30 days with
+  a toast that says so.
+- `title-details-query.ts` repeats the detail-field mapping and the episode
+  scores fallback regex that WatchlistContext's per-title loaders use. Share
+  one mapping.
+
 ### Discover as taste data — what is left
 
 The owner's aim, 2026-11-22: Discover's answers become a record of what they

@@ -193,7 +193,9 @@ export function WorkspaceInspector() {
   return (
     <>
       {/* Tablet & desktop: centered pop-up card that hugs its content height
-          (no 3rd column reflow, no dead vertical space on compact records). */}
+          (no 3rd column reflow, no dead vertical space on compact records).
+          A detail with `stableSize` is pinned to the top instead, so it grows
+          only downward. */}
       <DialogPrimitive.Root
         open={dialogOpen}
         onOpenChange={(open) => {
@@ -209,7 +211,10 @@ export function WorkspaceInspector() {
             onEscapeKeyDown={(event) => {
               if (commandOpen) event.preventDefault();
             }}
-            className="fixed left-1/2 top-1/2 z-50 flex max-h-[88dvh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-border/75 bg-popover shadow-2xl duration-150 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95"
+            className={cn(
+              'fixed left-1/2 z-50 flex max-h-[88dvh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border/75 bg-popover shadow-2xl duration-150 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
+              dockedDetail?.stableSize ? 'top-[6dvh] origin-top' : 'top-1/2 -translate-y-1/2',
+            )}
           >
             <DialogPrimitive.Title className="sr-only">
               {dockedDetail?.title ?? target?.title ?? 'Inspector'}
@@ -243,7 +248,10 @@ export function WorkspaceInspector() {
           overlayClassName="bg-background/75"
           onOpenAutoFocus={() => returnFocus.remember(selectionOpener)}
           onCloseAutoFocus={returnFocus.restore}
-          className="inset-x-2 bottom-0 z-50 mx-auto max-h-[86dvh] max-w-lg rounded-t-2xl border border-border/75 bg-popover/95 shadow-2xl focus:outline-none sm:inset-x-4"
+          className={cn(
+            'inset-x-2 bottom-0 z-50 mx-auto max-w-lg rounded-t-2xl border border-border/75 bg-popover/95 shadow-2xl focus:outline-none sm:inset-x-4',
+            dockedDetail?.stableSize ? 'h-[86dvh]' : 'max-h-[86dvh]',
+          )}
         >
           <DrawerTitle className="sr-only">
             {dockedDetail?.title ?? target?.title ?? 'Inspector'}

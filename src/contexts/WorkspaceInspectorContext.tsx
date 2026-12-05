@@ -49,6 +49,12 @@ export interface DockedInspectorDetail {
    * that opened the other record put it. Falls back to onClose.
    */
   onReplaced?: () => void;
+  /**
+   * The content changes height while open (a season with more episodes, a
+   * synopsis expanded). The pop-up is then pinned to the top and the sheet
+   * held at one height, so nothing above a control moves under the pointer.
+   */
+  stableSize?: boolean;
   node: ReactNode;
 }
 

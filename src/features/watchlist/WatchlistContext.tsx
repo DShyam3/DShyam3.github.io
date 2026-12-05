@@ -12,6 +12,8 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateWatchDerived, persistWatchedProgress } from './up-next-query';
 import { watchedEpisodeKeys, watchlistLibraryQuery, type WatchlistLibrary } from './library-query';
+import { mergeTitleDetails, titleDetailsQuery, withoutTitleDetails } from './title-details-query';
+import { waitForPublicQueryRestore } from '@/lib/query-cache-persistence';
 import { useToast } from '@/hooks/use-toast';
 import { useCooldown } from '@/hooks/useCooldown';
 import { supabase } from '@/integrations/supabase/client';
@@ -19,7 +21,18 @@ import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import type { TMDBDetails, TMDBSeasonDetails, TMDBSeasonSummary } from './tmdb-types';
 import { missingCategoryColumns } from './category-schema';
 import { isSameTitle, isShowWithId, titleKey, type TitleRef } from './title-ref';
-import { applyRatings, ratingColumn, watchlistRatingsQuery, withRating, type RatingTarget } from './ratings-query';
+import { applyRatings, saveRating, watchlistRatingsQuery, withRating, type RatingTarget } from './ratings-query';
+import {
+  countOfflineEdits,
+  forgetQueued,
+  isNetworkFailure,
+  queueRating,
+  queueWatched,
+  readOfflineEdits,
+  sendOfflineEdits,
+  withOfflineEdits,
+  withQueuedRatings,
+} from './offline-edits';
 import { pickTrailerKey, TRAILER_VIDEO_PARAMS } from './trailer';
 import { pickTmdbEpisodeScores } from './tmdb-score';
 import { localNoonIso, setWatchedArgs, type WatchedWhen } from './watched-when';
@@ -305,8 +318,13 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   const queryClient = useQueryClient();
   // Seeded from the cache when the site warm-up or an earlier visit has
   // filled it, so the page renders its library without waiting on a read.
+  // Detail fields (synopsis, credits, episode titles) come from their own
+  // cache entry, so a title opened offline or before any request is complete.
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>(
-    () => queryClient.getQueryData(watchlistLibraryQuery.queryKey)?.watchlist ?? [],
+    () => mergeTitleDetails(
+      queryClient.getQueryData(watchlistLibraryQuery.queryKey)?.watchlist ?? [],
+      queryClient.getQueryData(titleDetailsQuery.queryKey),
+    ),
   );
   const [favourites, setFavourites] = useState<FavouriteItem[]>(
     () => queryClient.getQueryData(watchlistLibraryQuery.queryKey)?.favourites ?? [],
@@ -337,7 +355,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   const loadedShowsRef = useRef<Set<string>>(new Set());
   /** Same, for plot summaries. */
   const loadedDescriptionsRef = useRef<Set<string>>(new Set());
-  const { isAdmin, isAuthLoading } = useAuth();
+  const { isAdmin, isAuthLoading, session } = useAuth();
+  const accessToken = session?.access_token ?? null;
   // Public visitors can browse the watchlist (fetchData below), but the
   // auto-sync writes to sync_log/tv_shows/etc. and is admin-only -- RLS now
   // enforces that at the DB level, so gate it client-side too rather than
@@ -345,15 +364,34 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   const autoSyncEnabled = isAdmin;
   const { toast } = useToast();
 
+  // The lists the library cache entry already matches: a read, or the last
+  // edit written back. Title details are not part of that entry
+  // (titleDetailsQuery keeps them), so laying them on keeps the lists synced.
+  const syncedRef = useRef({ watchlist, favourites });
+  /** Sets detail fields only: no edit to write back, no News to mark stale. */
+  const setDetails = useCallback((update: (prev: WatchlistItem[]) => WatchlistItem[]) => {
+    setWatchlist((prev) => {
+      const next = update(prev);
+      if (next !== prev && syncedRef.current.watchlist === prev) syncedRef.current = { ...syncedRef.current, watchlist: next };
+      return next;
+    });
+  }, []);
+
   /** Puts a library read into state. The lists are replaced, so per-show and
-   *  per-item detail loads start again. */
+   *  per-item detail loads start again. Watched marks made offline and not
+   *  yet sent are laid over it. */
   const applyLibrary = useCallback((library: WatchlistLibrary) => {
     loadedShowsRef.current.clear();
     loadedDescriptionsRef.current.clear();
-    setWatchlist(library.watchlist);
+    const items = mergeTitleDetails(
+      withOfflineEdits(library.watchlist, readOfflineEdits()),
+      queryClient.getQueryData(titleDetailsQuery.queryKey),
+    );
+    syncedRef.current = { watchlist: items, favourites: library.favourites };
+    setWatchlist(items);
     setFavourites(library.favourites);
-    setWatchedEpisodes(watchedEpisodeKeys(library.watchlist));
-  }, []);
+    setWatchedEpisodes(watchedEpisodeKeys(items));
+  }, [queryClient]);
 
   /**
    * `force` re-reads the database whatever the cache holds, which is what
@@ -362,9 +400,23 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
    * query client's staleTime, so returning to the page does not reload it.
    */
   const loadLibrary = useCallback(async (force: boolean) => {
+    if (!force && !queryClient.getQueryData(watchlistLibraryQuery.queryKey)) {
+      // A reload: the copy kept in the browser is restored first and shown at
+      // once, offline included, and the read below only refreshes it. Without
+      // this wait an offline reload waits on the network for good.
+      await waitForPublicQueryRestore(queryClient);
+      const restored = queryClient.getQueryData(watchlistLibraryQuery.queryKey);
+      if (restored) {
+        applyLibrary(restored);
+        setLoading(false);
+      }
+    }
     if (force || !queryClient.getQueryData(watchlistLibraryQuery.queryKey)) {
       setLoading(true);
     }
+    // A forced read follows a write or a sync, which can change details too:
+    // the idle read below takes them again once this one is on screen.
+    if (force) void queryClient.invalidateQueries({ queryKey: titleDetailsQuery.queryKey, refetchType: 'none' });
     try {
       applyLibrary(await queryClient.fetchQuery(
         force ? { ...watchlistLibraryQuery, staleTime: 0 } : watchlistLibraryQuery,
@@ -384,23 +436,98 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   // is not a fresh read, and must not stop a stale library being re-read.
   // News rows (watched flags, pins) are derived from the same tables, so they
   // are marked stale too -- without refetching while the page is still open.
-  // Lazy detail hydrations (description / episode titles) don't change DB
-  // state, so they write back to the library cache without invalidating News.
-  const skipNewsInvalidationRef = useRef(false);
+  // Reads and detail loads (setDetails) leave syncedRef matching, so only an
+  // edit reaches here. The entry is kept without detail fields:
+  // titleDetailsQuery holds those.
   useEffect(() => {
     if (loading) return;
+    const synced = syncedRef.current;
+    if (synced.watchlist === watchlist && synced.favourites === favourites) return;
+    syncedRef.current = { watchlist, favourites };
     const key = watchlistLibraryQuery.queryKey;
-    const cached = queryClient.getQueryData(key);
-    if (cached?.watchlist === watchlist && cached.favourites === favourites) return;
-    queryClient.setQueryData(key, { watchlist, favourites }, {
+    queryClient.setQueryData(key, { watchlist: watchlist.map(withoutTitleDetails), favourites }, {
       updatedAt: queryClient.getQueryState(key)?.dataUpdatedAt,
     });
-    if (skipNewsInvalidationRef.current) {
-      skipNewsInvalidationRef.current = false;
-      return;
-    }
     void queryClient.invalidateQueries({ queryKey: ['watchlist', 'news'], refetchType: 'none' });
   }, [queryClient, loading, watchlist, favourites]);
+
+  // Every title's details, read once the library is on screen and the page
+  // is idle, then kept in the browser: the next detail view needs no request.
+  // The owner's only: it is what reopens offline, and a visitor's detail view
+  // loads its one title (about 2.4 MB of JSON for the whole library).
+  useEffect(() => {
+    if (loading || !isAdmin) return;
+    let cancelled = false;
+    const run = () => {
+      const before = queryClient.getQueryState(titleDetailsQuery.queryKey)?.dataUpdatedAt;
+      void queryClient.fetchQuery(titleDetailsQuery).then((details) => {
+        if (cancelled) return;
+        const fresh = queryClient.getQueryState(titleDetailsQuery.queryKey)?.dataUpdatedAt !== before;
+        setDetails((prev) => mergeTitleDetails(prev, details, fresh));
+      }).catch(() => { /* Offline or failed: each detail view loads its own. */ });
+    };
+    const idle = window.requestIdleCallback?.(run, { timeout: 4000 });
+    const timer = idle === undefined ? window.setTimeout(run, 1500) : undefined;
+    return () => {
+      cancelled = true;
+      if (idle !== undefined) window.cancelIdleCallback?.(idle);
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
+  }, [queryClient, loading, isAdmin, setDetails]);
+
+  // Watched marks and ratings made offline (offline-edits.ts) are sent once a
+  // signed-in session and a connection are both back. `online` can fire before
+  // requests work, so it is tried again on a refreshed token, on returning to
+  // the tab, and every half minute while anything waits. One toast says an
+  // edit was kept, not one per tap.
+  const keptOfflineRef = useRef(false);
+  const keepForLater = useCallback(() => {
+    if (keptOfflineRef.current) return;
+    keptOfflineRef.current = true;
+    toast({ title: 'Saved on this device', description: 'It syncs when you are back online.' });
+  }, [toast]);
+  const sendingEditsRef = useRef(false);
+  useEffect(() => {
+    if (!isAdmin || !accessToken) return;
+    const send = async () => {
+      if (sendingEditsRef.current || !navigator.onLine || countOfflineEdits(readOfflineEdits()) === 0) return;
+      sendingEditsRef.current = true;
+      try {
+        const { sent, refused } = await sendOfflineEdits();
+        if (sent + refused === 0) return;
+        keptOfflineRef.current = false;
+        await Promise.all([
+          invalidateWatchDerived(queryClient),
+          queryClient.invalidateQueries({ queryKey: watchlistRatingsQuery.queryKey }, { throwOnError: false }),
+        ]);
+        if (refused > 0) {
+          // The marks on screen include the refused ones: read the truth back.
+          void fetchData();
+          toast({
+            title: 'Some offline changes were not saved',
+            description: `${refused} change${refused === 1 ? ' was' : 's were'} refused by the database.`,
+            variant: 'destructive',
+          });
+        } else {
+          toast({ title: 'Offline changes synced', description: `${sent} change${sent === 1 ? '' : 's'} saved.` });
+        }
+      } finally {
+        sendingEditsRef.current = false;
+      }
+    };
+    const trySend = () => {
+      if (document.visibilityState === 'visible') void send();
+    };
+    trySend();
+    const retry = window.setInterval(trySend, 30_000);
+    window.addEventListener('online', trySend);
+    document.addEventListener('visibilitychange', trySend);
+    return () => {
+      window.clearInterval(retry);
+      window.removeEventListener('online', trySend);
+      document.removeEventListener('visibilitychange', trySend);
+    };
+  }, [isAdmin, accessToken, queryClient, fetchData, toast]);
 
   /**
    * Fetch one item's plot summary, which the list query deliberately skips.
@@ -419,11 +546,11 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     const isMovie = item.category === 'Movies';
     const { data, error } = isMovie
       ? await supabase.from('movies')
-        .select('overview, trailer_key, directors, top_cast')
+        .select('overview, trailer_key, directors, top_cast, backdrop')
         .eq('id', id)
         .maybeSingle()
       : await supabase.from('tv_shows')
-        .select('overview, trailer_key, creators, top_cast')
+        .select('overview, trailer_key, creators, top_cast, backdrop')
         .eq('id', id)
         .maybeSingle();
 
@@ -434,8 +561,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
-    skipNewsInvalidationRef.current = true;
-    setWatchlist((prev) =>
+    setDetails((prev) =>
       prev.map((i) =>
         isSameTitle(i, item)
           ? {
@@ -445,12 +571,13 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
             directors: (data && 'directors' in data ? data.directors : null) ?? undefined,
             creators: (data && 'creators' in data ? data.creators : null) ?? undefined,
             top_cast: data?.top_cast ?? undefined,
+            backdrop_url: i.backdrop_url ?? (data?.backdrop || undefined),
             descriptionLoaded: true,
           }
           : i,
       ),
     );
-  }, []);
+  }, [setDetails]);
 
   /**
    * Load a single show's episodes in full -- titles, air dates and runtimes --
@@ -514,8 +641,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       if (season.trailer_key) trailerBySeason.set(season.id, season.trailer_key);
     });
 
-    skipNewsInvalidationRef.current = true;
-    setWatchlist((prev) =>
+    setDetails((prev) =>
       prev.map((item) => {
         if (!isShowWithId(item, showId)) return item;
         return {
@@ -546,7 +672,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         };
       }),
     );
-  }, []);
+  }, [setDetails]);
 
   // Fetch sync log from Supabase via React Query (in-memory only, never
   // persisted to IndexedDB). Admin-only: `sync_log`'s RLS restricts reads to
@@ -1073,34 +1199,73 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   }) => pendingAddKeys.has(addItemKey(item));
 
   const reportPersonalUpdateError = (error: unknown) => {
-    toast({ title: 'Could not save', description: 'Your library change was not saved. Please try again.', variant: 'destructive' });
+    toast({
+      title: 'Could not save',
+      description: navigator.onLine
+        ? 'Your library change was not saved. Please try again.'
+        : 'You are offline. This change needs a connection.',
+      variant: 'destructive',
+    });
     throw error;
+  };
+
+  /** Watched episodes and ratings are kept on the device when a write
+   *  cannot reach the database; every other edit needs a connection. */
+  const saveEpisodesWatched = async (ids: (number | undefined)[], watched: boolean, when?: WatchedWhen) => {
+    if (ids.length === 0 || ids.some((id) => id == null)) throw new Error('Missing episode IDs');
+    if (navigator.onLine) {
+      try {
+        await persistWatchedProgress(queryClient, ids, watched, when);
+        forgetQueued({ kind: 'episode', ids: ids as number[] });
+        return;
+      } catch (error) {
+        if (!isNetworkFailure(error)) throw error;
+      }
+    }
+    queueWatched('episode', ids as number[], watched, when);
+    keepForLater();
+  };
+
+  const writeMovieWatched = async (id: number, watched: boolean, when?: WatchedWhen) => {
+    // Any "when" but now goes through set_watched: the trigger stamps now()
+    // whenever `watched` flips, so a client-sent watched_at cannot win.
+    if (watched && when && when.mode !== 'now') {
+      const { error: rpcError } = await supabase.rpc('set_watched', setWatchedArgs('movie', [id], true, when));
+      if (rpcError) throw rpcError;
+      const { data, error } = await supabase.from('movies').select('id, watched, watched_at').eq('id', id).single();
+      if (error || !data) throw error ?? new Error('Movie update failed');
+      return data;
+    }
+    const { data, error } = await supabase
+      .from('movies')
+      .update({ watched })
+      .eq('id', id)
+      .select('id, watched, watched_at')
+      .single();
+    if (error || !data) throw error ?? new Error('Movie update failed');
+    return data;
   };
 
   const setMovieWatched = async (item: WatchlistItem, watched: boolean, when?: WatchedWhen) => {
     try {
       if (!isAdmin || item.category !== 'Movies') throw new Error('Movie update unavailable');
       const id = Number(item.id);
-      let updated: { id: number; watched: boolean; watched_at: string | null } | null = null;
-      // Any "when" but now goes through set_watched: the trigger stamps now()
-      // whenever `watched` flips, so a client-sent watched_at cannot win.
-      if (watched && when && when.mode !== 'now') {
-        const { error: rpcError } = await supabase.rpc('set_watched', setWatchedArgs('movie', [id], true, when));
-        if (rpcError) throw rpcError;
-        const { data, error } = await supabase.from('movies').select('id, watched, watched_at').eq('id', id).single();
-        if (error || !data) throw error ?? new Error('Movie update failed');
-        updated = data;
-      } else {
-        const { data, error: updateError } = await supabase
-          .from('movies')
-          .update({ watched })
-          .eq('id', id)
-          .select('id, watched, watched_at')
-          .single();
-        if (updateError || !data) throw updateError ?? new Error('Movie update failed');
-        updated = data;
+      let updated: { watched: boolean; watched_at: string | null } | null = null;
+      if (navigator.onLine) {
+        try {
+          updated = await writeMovieWatched(id, watched, when);
+          forgetQueued({ kind: 'movie', ids: [id] });
+        } catch (error) {
+          if (!isNetworkFailure(error)) throw error;
+        }
       }
-      setWatchlist((prev) => prev.map((row) => row.category === item.category && row.id === item.id ? { ...row, watched: updated.watched, watched_at: updated.watched_at, ...touchedNow() } : row));
+      if (!updated) {
+        const [queued] = queueWatched('movie', [id], watched, when);
+        updated = { watched, watched_at: queued.at };
+        keepForLater();
+      }
+      const { watched: nextWatched, watched_at } = updated;
+      setWatchlist((prev) => prev.map((row) => row.category === item.category && row.id === item.id ? { ...row, watched: nextWatched, watched_at, ...touchedNow() } : row));
       await invalidateWatchDerived(queryClient);
     } catch (error) { reportPersonalUpdateError(error); }
   };
@@ -1175,15 +1340,12 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         : seasonNumber !== undefined
           ? { season_id: targetId }
           : item.category === 'Movies' ? { movie_id: targetId } : { tv_show_id: targetId };
-      const column = ratingColumn(target);
-      const { error } = personal_rating === null
-        ? await supabase.from('watchlist_ratings').delete().eq(column, targetId)
-        // Omit rated_at so Postgres sets DEFAULT now() on insert and preserves it on edit.
-        : await supabase.from('watchlist_ratings').upsert(
-          { ...target, rating: personal_rating, updated_at: new Date().toISOString() },
-          { onConflict: column },
-        );
-      if (error) throw error;
+      const error = navigator.onLine ? (await saveRating(target, personal_rating)).error : null;
+      if (!navigator.onLine || isNetworkFailure(error)) {
+        queueRating(target, personal_rating);
+        keepForLater();
+      } else if (error) throw error;
+      else forgetQueued(null, target);
       // A read still in flight would land after this and undo the new score.
       await queryClient.cancelQueries({ queryKey: watchlistRatingsQuery.queryKey });
       queryClient.setQueryData(watchlistRatingsQuery.queryKey, (rows) => withRating(rows ?? [], target, personal_rating));
@@ -1398,7 +1560,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       const episode = season?.episodes.find(
         (e) => e.episode_number === episodeNumber,
       );
-      await persistWatchedProgress(queryClient, [episode?.id], nextWatched);
+      await saveEpisodesWatched([episode?.id], nextWatched);
       markEpisodesWatched(
         showId,
         seasonNumber,
@@ -1449,7 +1611,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     const nextWatched = !allWatched;
 
     try {
-      await persistWatchedProgress(queryClient, episodes.map((ep) => ep.id), nextWatched, when);
+      await saveEpisodesWatched(episodes.map((ep) => ep.id), nextWatched, when);
       const isNow = nextWatched && (!when || when.mode === 'now');
       markEpisodesWatched(
         showId,
@@ -1701,6 +1863,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
           }
         };
         await Promise.all([refreshOne(), fetchSyncLog()]);
+        // The kept details hold this title's old synopsis and scores.
+        void queryClient.invalidateQueries({ queryKey: titleDetailsQuery.queryKey, refetchType: 'none' });
       } else {
         await Promise.all([fetchData(), fetchSyncLog()]);
       }
@@ -1927,8 +2091,10 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   // visitor reads them and sees them beside TMDB's; only the admin writes.
   const ratings = useQuery(watchlistRatingsQuery);
   const { subscribedPlatforms, toggleSubscription } = useWatchlistSubscriptions();
+  // Scores kept offline are laid over each read until they are sent. The
+  // queue changes only with a write, and every write sets the ratings data.
   const ratedWatchlist = useMemo(
-    () => (ratings.data ? applyRatings(watchlist, ratings.data) : watchlist),
+    () => (ratings.data ? applyRatings(watchlist, withQueuedRatings(ratings.data, readOfflineEdits())) : watchlist),
     [ratings.data, watchlist],
   );
   const ratingsStatus: WatchlistContextType['ratingsStatus'] = isAuthLoading

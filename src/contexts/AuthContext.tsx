@@ -36,9 +36,41 @@ const LOGIN_EMAIL = import.meta.env.VITE_ADMIN_EMAIL;
 // loading state until the browser gave up on the request.
 const ADMIN_CHECK_TIMEOUT_MS = 8000;
 
+// The database's last yes, kept on this device so an offline reload still
+// renders the owner's Watchlist controls: with no network the saved session
+// can be neither refreshed nor asked. Like the answer it stands for, it only
+// decides what renders -- an edit made offline waits in offline-edits.ts
+// until a real session sends it, and the database checks it then. It grants
+// nothing the stored session does not already: it is cleared on every
+// SIGNED_OUT, which is also when that session leaves storage, and whenever
+// the database answers no. It names the user it was given for: another
+// user's session never inherits it.
+const OFFLINE_ADMIN_KEY = 'admin-answer';
+const storedAdmin = () => {
+    try {
+        return localStorage.getItem(OFFLINE_ADMIN_KEY);
+    } catch {
+        return null;
+    }
+};
+const storeAdmin = (userId: string | null) => {
+    try {
+        if (userId) localStorage.setItem(OFFLINE_ADMIN_KEY, userId);
+        else localStorage.removeItem(OFFLINE_ADMIN_KEY);
+    } catch {
+        // Storage refused (private mode, quota): an offline reload shows the visitor's page.
+    }
+};
+/** With no user to name (an expired session offline), the stored session is the one it was given for. */
+const offlineAdmin = (userId?: string) => {
+    if (navigator.onLine) return false;
+    const held = storedAdmin();
+    return held !== null && (userId === undefined || held === userId);
+};
+
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const queryClient = useQueryClient();
-    const [isAdmin, setIsAdmin] = useState(false);
+    const [isAdmin, setIsAdmin] = useState(() => offlineAdmin());
     const [isAuthLoading, setIsAuthLoading] = useState(true);
     const [session, setSession] = useState<Session | null>(null);
     const [mfaRequired, setMfaRequired] = useState(false);
@@ -59,7 +91,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             const current = ++generation;
             if (!session) {
                 lastAnswer = null;
-                return { current, admin: false };
+                // Offline, an expired session is reported as none until it can be refreshed.
+                return { current, admin: offlineAdmin() };
             }
             const userId = session.user.id;
             const { data, error } = await supabase
@@ -71,9 +104,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 // only decides what renders -- the database refuses the write
                 // regardless of what the UI shows.
                 console.error('Could not resolve admin status:', error.message);
-                return { current, admin: lastAnswer?.userId === userId ? lastAnswer.admin : false };
+                return { current, admin: lastAnswer?.userId === userId ? lastAnswer.admin : offlineAdmin(userId) };
             }
             lastAnswer = { userId, admin: data === true };
+            storeAdmin(lastAnswer.admin ? userId : null);
             return { current, admin: lastAnswer.admin };
         };
 
@@ -88,6 +122,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             // read them. Covers expiry as well as the sign-out button.
             if (event === 'SIGNED_OUT') {
                 queryClient.clear();
+                storeAdmin(null);
                 // Immediately overwrite IndexedDB so rating-derived Discover
                 // pages (`discovery-source` / `discovery-person`) never outlast sign-out.
                 void flushPublicQueryPersistence(queryClient, { force: true });
