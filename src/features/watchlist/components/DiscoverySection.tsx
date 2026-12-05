@@ -644,7 +644,7 @@ export type DiscoverSection = 'all' | 'coming_soon' | 'already_watched' | 'might
 
 export const DISCOVER_SECTION_OPTIONS: ReadonlyArray<{ key: DiscoverSection; label: string }> = [
   { key: 'all', label: 'All sections' },
-  { key: 'coming_soon', label: 'Coming soon' },
+  { key: 'coming_soon', label: 'Upcoming' },
   { key: 'already_watched', label: 'Have you already watched?' },
   { key: 'might_like', label: 'You might like' },
 ];
@@ -836,11 +836,11 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
         <DiscoverPart
           id="discover-coming-soon"
           {...comingSoonDisclosure}
-          title="COMING SOON"
+          title="UPCOMING"
           collapsible={section === 'all'}
           sectionRef={comingSoonRef}
           info={
-            <InfoTip title="Coming soon">
+            <InfoTip title="Upcoming">
               <p>Popular releases in the next six months that aren’t in your library.</p>
               <p>Dates can change, and a cinema release isn’t streaming.</p>
             </InfoTip>
@@ -851,7 +851,7 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
           )}
           {discovery.upcomingFailed && <p role="status" className="text-sm text-muted-foreground">Some new releases couldn’t load.</p>}
           {!discovery.upcomingLoading && !discovery.upcomingLoadingMore && !discovery.upcomingFailed && comingSoon.length === 0 && (
-            <p className="text-sm text-muted-foreground">Nothing new coming soon.</p>
+            <p className="text-sm text-muted-foreground">Nothing upcoming right now.</p>
           )}
           {/* Mounted while empty too (it draws nothing): its last tile's focus goes to the section. */}
           <TileGrid items={comingSoon} onDismiss={(item) => discovery.dismiss(item, 'coming_soon')} fallbackRef={comingSoonRef} />
