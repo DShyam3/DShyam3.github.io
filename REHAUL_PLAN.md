@@ -632,12 +632,6 @@ Open now that it is live:
   published and a real private row, and one signed-in photo upload through
   `travel-photo`, checking the stored file has no EXIF or GPS (so far only
   signed-out requests and unauthenticated probes have run on production).
-- Regenerate the Supabase types so `useTravelJournal.ts` stops casting the
-  client; the cast hides column-name typos, payload shapes and the
-  `travel_restore` signature.
-- `supabase/tests/travel_journal.sql` is plain SQL, not pgTAP, so
-  `supabase test db` would fail on it. Convert it, or move it and give it a
-  script.
 
 Later:
 
