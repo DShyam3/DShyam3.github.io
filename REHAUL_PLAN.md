@@ -335,16 +335,7 @@ Open after the News and Library redesign, 2026-11-17. Its three migrations are a
 
 ### Watchlist as one place — what is left
 
-The owner's order, 2026-12-05: the Watchlist is the most used section, so it
-becomes the one place to decide what to watch and to hear about new titles,
-browser-first and quick. Its first step, steady detail views, working offline,
-and addresses for titles and shelves, is in REHAUL_HISTORY.md. Scores only: no
-user or critic review text, by the owner's choice.
-
-Left from step 1's review, small:
-- `title-details-query.ts` repeats the detail-field mapping and the episode
-  scores fallback regex that WatchlistContext's per-title loaders use. Share
-  one mapping.
+Complete as of 2026-12-05 (all five items plus Step 1 review follow-ups landed on `main`).
 
 ### Discover as taste data — what is left
 
