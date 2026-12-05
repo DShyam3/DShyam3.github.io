@@ -14,6 +14,7 @@ end, at the database rather than in the UI.
 | Collections | Ten curated lists, one system |
 | Watchlist | TV and film tracking against TMDB |
 | Travel | Countries and cities visited |
+| News | New AI models, leaderboard, headlines, and what the owner's machines can run |
 | Inventory | Gear, wardrobe, kitchen — plus EDC showcase |
 | Finance | Private income, tax, spending and wealth dashboard |
 
@@ -476,6 +477,47 @@ The owner imports itinerary from a Flighty CSV, a structured itinerary CSV or an
 Backup & restore is owner-only. A complete archive holds the resized photos (up to 60 MB); a metadata-only export lists photo paths without image files. Both cover up to 10,000 records. Restore adds the records with their publication settings and refuses any record whose ID already exists.
 
 Visitors receive only published trips, visits, memories and itinerary items. Flight records stay private, and the source identifiers of imported bookings are never sent to visitors.
+
+## News
+
+AI models, benchmark scores and headlines, at `/news`. The page sits in the
+apps group after Travel. It has four sections, in this order.
+
+**New models** lists models added to OpenRouter in the last 30 days. Each row
+shows the name, author, when it was listed, a licence chip (Closed, or Open
+source or Open weights with its licence), size for open-weight models (total
+parameters, and active parameters for mixture-of-experts models), context
+window, input and output price per million tokens, and the LMArena score when
+the model is on the leaderboard, or "Not rated yet". Eight show at first;
+"Show more models" reveals the rest.
+
+**Headlines** shows the newest AI headlines from nine feeds: OpenAI, Google AI,
+Google DeepMind, Hugging Face, Mistral AI, Simon Willison's blog, The Verge (AI),
+Ars Technica (AI) and MIT Technology Review (AI). Each has its source, relative
+time and a two-line summary, and opens the article in a new tab. Twelve show at
+first, up to 60 with "Show more headlines". The info button lists the sources.
+
+**Leaderboard** shows the LMArena text leaderboard with style control on: rank,
+model, organisation, licence, score with its 95% interval, vote count, and the
+OpenRouter price where the same model is listed there, or "Not on OpenRouter".
+All, Open and Closed switch the list; 15 rows show at a time.
+
+**Run it yourself** works out what the owner's own computers can run. Each
+computer in Inventory whose specs list RAM is one machine. For each it shows the
+memory available at full speed, the slower system RAM beside it, and the largest
+dense model that runs at 4-bit at full speed. Below is a table of open-weight
+models with their size (total and active), the memory needed at 4-bit and 8-bit,
+and for each machine a verdict: Runs well (20 tokens a second or more), Usable
+(5 or more), Too slow, or Won't fit. A row also gives the precision, whether it
+spills into system RAM, and an estimated tokens a second. "Runs on mine" is the
+default; "All open models" removes the filter. The info button explains the
+estimate: weights at the chosen precision, plus 10% and 1 GB for context, with
+speed taken as 60% of memory bandwidth divided by the weights read per token.
+The figures are estimates, not measurements.
+
+Headlines, models and scores are refreshed on a schedule by a server job, from
+public sources that need no key. A model's size and licence come from its
+Hugging Face model card; where that card cannot be read, the row shows neither.
 
 ## Inventory and EDC
 

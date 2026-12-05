@@ -1,0 +1,143 @@
+/**
+ * The synced model catalogue (OpenRouter), leaderboard (LMArena) and their
+ * join, as plain functions over rows: licence class, size from a name, and
+ * which leaderboard score belongs to which priced model.
+ */
+
+export interface AiModelRow {
+  id: string;
+  name: string;
+  author: string;
+  listed_at: string | null;
+  context_length: number | null;
+  input_usd_per_mtok: number | null;
+  output_usd_per_mtok: number | null;
+  is_open_weight: boolean;
+  hugging_face_id: string | null;
+  license: string | null;
+  parameters_b: number | null;
+  updated_at: string;
+}
+
+export interface ArenaScoreRow {
+  model_name: string;
+  organization: string | null;
+  license: string | null;
+  rating: number;
+  rating_lower: number | null;
+  rating_upper: number | null;
+  votes: number | null;
+  rank: number | null;
+  published_on: string | null;
+}
+
+export type LicenceKind = 'open-source' | 'open-weights' | 'closed';
+
+export const LICENCE_LABELS: Record<LicenceKind, string> = {
+  'open-source': 'Open source',
+  'open-weights': 'Open weights',
+  closed: 'Closed',
+};
+
+/** OSI-style licences that let anyone use, change and ship the weights. */
+const PERMISSIVE = new Set(['apache-2.0', 'mit', 'bsd-2-clause', 'bsd-3-clause', 'mpl-2.0', 'cc-by-4.0', 'isc', 'unlicense']);
+
+const LICENCE_NAMES: Record<string, string> = {
+  'apache-2.0': 'Apache 2.0',
+  mit: 'MIT',
+  'bsd-2-clause': 'BSD 2-Clause',
+  'bsd-3-clause': 'BSD 3-Clause',
+  'mpl-2.0': 'MPL 2.0',
+  'cc-by-4.0': 'CC BY 4.0',
+  proprietary: 'Proprietary',
+};
+
+/**
+ * Closed when the weights are not published. Published weights under a
+ * permissive licence are open source; under anything else (a community or
+ * custom licence with conditions) they are open weights.
+ */
+export function licenceKind(openWeight: boolean, licence: string | null): LicenceKind {
+  if (!openWeight) return 'closed';
+  return licence && PERMISSIVE.has(licence.toLowerCase()) ? 'open-source' : 'open-weights';
+}
+
+/** Arena rows say "Proprietary" for closed models and name the licence otherwise. */
+export const arenaIsOpen = (row: Pick<ArenaScoreRow, 'license'>) =>
+  Boolean(row.license && row.license.toLowerCase() !== 'proprietary');
+
+export function licenceName(licence: string | null, kind: LicenceKind): string {
+  if (!licence) return kind === 'closed' ? 'Proprietary' : 'Licence unknown';
+  return LICENCE_NAMES[licence.toLowerCase()] ?? licence;
+}
+
+/**
+ * A name reduced so the two sources agree: "Claude Opus 5.5 (High)" and
+ * "Claude Opus 5.5" both become "claude opus 5 5". Reasoning-effort and date
+ * suffixes in brackets, and "preview", are dropped.
+ */
+export function modelKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\bpreview\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** Each model key's best leaderboard row (a model listed at several efforts keeps its top one). */
+export function bestArenaByKey(rows: readonly ArenaScoreRow[]): Map<string, ArenaScoreRow> {
+  const best = new Map<string, ArenaScoreRow>();
+  for (const row of rows) {
+    const key = modelKey(row.model_name);
+    const held = best.get(key);
+    if (!held || row.rating > held.rating) best.set(key, row);
+  }
+  return best;
+}
+
+/** Each model key's catalogue row, for pricing a leaderboard row. */
+export function catalogueByKey(models: readonly AiModelRow[]): Map<string, AiModelRow> {
+  const byKey = new Map<string, AiModelRow>();
+  for (const model of models) {
+    const key = modelKey(model.name);
+    if (!byKey.has(key)) byKey.set(key, model);
+  }
+  return byKey;
+}
+
+export interface ModelSize {
+  /** Billions of weights memory must hold. */
+  totalB: number | null;
+  /** Billions read per token: fewer than total for a mixture of experts. */
+  activeB: number | null;
+}
+
+/**
+ * Size from the name where it states one ("Qwen4 35B A3B": 35 total, 3
+ * active), else the stored weights. The name wins because a checkpoint's
+ * stored total can include vision or draft heads a text runner never loads.
+ */
+export function modelSize(name: string, storedB: number | null): ModelSize {
+  const named = name.match(/(?<![a-z\d.])(\d+(?:\.\d+)?)\s?b\b/i);
+  const active = name.match(/(?<![a-z\d])a(\d+(?:\.\d+)?)b\b/i);
+  const totalB = named ? Number(named[1]) : storedB;
+  const activeB = active ? Number(active[1]) : totalB;
+  return { totalB, activeB: activeB !== null && totalB !== null ? Math.min(activeB, totalB) : activeB };
+}
+
+export const formatBillions = (b: number) => (b >= 10 ? `${Math.round(b)}B` : `${Math.round(b * 10) / 10}B`);
+
+/** "$0.06" per million tokens; "Free" at zero; a dash when unknown. */
+export function formatPerMillion(usd: number | null): string {
+  if (usd === null) return '—';
+  if (usd === 0) return 'Free';
+  return `$${usd < 0.1 ? usd.toFixed(3) : usd < 10 ? usd.toFixed(2) : usd.toFixed(0)}`;
+}
+
+/** Context window: "128K", "1M". */
+export function formatContext(tokens: number | null): string {
+  if (!tokens) return '—';
+  if (tokens >= 1_000_000) return `${Math.round(tokens / 100_000) / 10}M`;
+  return `${Math.round(tokens / 1000)}K`;
+}

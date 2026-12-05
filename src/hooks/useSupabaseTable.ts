@@ -20,6 +20,8 @@ export interface TableReadOptions {
   columns?: string;
   filter?: { column: string; value: FilterValue };
   orderBy?: { column: string; ascending?: boolean };
+  /** At most this many rows, after ordering. */
+  limit?: number;
 }
 
 /**
@@ -34,7 +36,8 @@ export function supabaseTableQuery<T>(tableName: string, options?: TableReadOpti
   const columns = options?.columns ?? '*';
 
   return queryOptions({
-    queryKey: [tableName, columns, options?.filter],
+    // The limit joins the key only when set, so existing keys (and persisted caches) are unchanged.
+    queryKey: [tableName, columns, options?.filter, ...(options?.limit ? [options.limit] : [])],
     queryFn: async () => {
       let q = db.from(tableName).select(columns);
 
@@ -47,6 +50,8 @@ export function supabaseTableQuery<T>(tableName: string, options?: TableReadOpti
       q = q.order(options?.orderBy?.column ?? 'created_at', {
         ascending: options?.orderBy?.ascending ?? false,
       });
+
+      if (options?.limit) q = q.limit(options.limit);
 
       const { data, error } = await q;
 
