@@ -36,6 +36,7 @@ const WatchlistFinished = lazy(() => import('@/pages/WatchlistFinished'));
 const WatchlistDiary = lazy(() => import('@/pages/WatchlistDiary'));
 const WatchlistFranchises = lazy(() => import('@/pages/WatchlistFranchises'));
 const Dev = lazy(() => import('@/pages/Dev'));
+const News = lazy(() => import('@/features/news/NewsPage'));
 
 /**
  * Shared provider layout for all `/watchlist/*` routes so moving between News,
@@ -67,6 +68,7 @@ const CORE_ROUTE_BINDINGS: Record<string, AppRouteBinding> = {
   about: { id: 'about', element: <Index /> },
   finance: { id: 'finance', element: <FinanceRoute /> },
   travel: { id: 'travel', element: <Travel /> },
+  news: { id: 'news', element: <News /> },
   watchlist: {
     id: 'watchlist',
     layout: WatchlistLayout,

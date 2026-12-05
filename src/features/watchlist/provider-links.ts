@@ -18,13 +18,15 @@
 const PROVIDER_SEARCH_URLS: Record<string, (encodedTitle: string) => string> = {
   Netflix: (title) => `https://www.netflix.com/search?q=${title}`,
   'Prime Video': (title) => `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${title}`,
-  'Disney+': (title) => `https://www.disneyplus.com/search?q=${title}`,
-  'Apple TV+': (title) => `https://tv.apple.com/search?term=${title}`,
+  // Disney+ and Channel 4 are SPAs with no public `?q=` search route (their
+  // `/search?q=...` paths return 404), so open the service home/app instead.
+  'Disney+': () => 'https://www.disneyplus.com/home',
+  'Apple TV+': (title) => `https://tv.apple.com/gb/search?term=${title}`,
   'BBC iPlayer': (title) => `https://www.bbc.co.uk/iplayer/search?q=${title}`,
   ITVX: (title) => `https://www.itv.com/search?query=${title}`,
   NOW: (title) => `https://www.nowtv.com/watch/search?q=${title}`,
   'Paramount+': (title) => `https://www.paramountplus.com/gb/search/?q=${title}`,
-  'Channel 4': (title) => `https://www.channel4.com/search?q=${title}`,
+  'Channel 4': () => 'https://www.channel4.com/',
   Crunchyroll: (title) => `https://www.crunchyroll.com/search?q=${title}`,
 };
 

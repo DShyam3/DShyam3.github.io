@@ -241,7 +241,7 @@ are authoritative. Hex values below are rounded equivalents for design tools.
 | `sage` *(Indicolite)* | `#0F646D` | `#278591` | About, Finance, Recipes |
 | `sky` *(Gulf Blue)* | `#1E4B80` | `#5286B8` | Travel, Inventory, Links |
 | `lavender` *(Tyrian Purple)* | `#5E276B` | `#8D569F` | Books, Articles, Watchlist, Auth |
-| `peach` *(Saffron Orange)* | `#B36212` | `#C67825` | Inspiration, Thoughts, Projects |
+| `peach` *(Saffron Orange)* | `#B36212` | `#C67825` | Inspiration, Thoughts, Projects, News |
 | `rose` *(Tudor Crimson)* | `#871F30` | `#AA3649` | Photos, Beliefs |
 
 Keep `positive`, `destructive`, and `chart-1` through `chart-5` separate from

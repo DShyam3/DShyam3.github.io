@@ -1,0 +1,97 @@
+import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
+import { arenaRows, huggingFaceDetails, modelRows } from './catalogue.ts'
+
+Deno.test('modelRows splits names, converts prices, and keeps one row per model', () => {
+  const rows = modelRows({
+    data: [
+      {
+        id: 'qwen/qwen4-35b-a3b',
+        name: 'Qwen: Qwen4 35B A3B',
+        created: 1796350868,
+        context_length: 1048576,
+        pricing: { prompt: '0.00000006', completion: '0.00000036' },
+        is_open_weight: true,
+        hugging_face_id: 'Qwen/Qwen4-35B-A3B',
+      },
+      { id: 'qwen/qwen4-35b-a3b:free', name: 'Qwen: Qwen4 35B A3B (free)', pricing: { prompt: '0', completion: '0' } },
+      { id: 'recursive/flint-v1.1:free', name: 'Recursive: Flint 1.1 (free)', pricing: { prompt: '0', completion: '0' } },
+      { id: '~google/gemini-carbon-latest', name: 'Google: Gemini Carbon' },
+      { id: 'openrouter/auto', name: 'Auto Router', pricing: { prompt: '-1', completion: '-1' } },
+      { id: 'evil/model', name: 'Evil: Model', hugging_face_id: '../../etc/passwd' },
+    ],
+  })
+  assertEquals(rows.length, 3)
+  assertJsonEquals(rows[0], {
+    id: 'qwen/qwen4-35b-a3b',
+    name: 'Qwen4 35B A3B',
+    author: 'Qwen',
+    listed_at: new Date(1796350868 * 1000).toISOString(),
+    context_length: 1048576,
+    input_usd_per_mtok: 0.06,
+    output_usd_per_mtok: 0.36,
+    is_open_weight: true,
+    hugging_face_id: 'Qwen/Qwen4-35B-A3B',
+  })
+  assertEquals(rows[1].id, 'recursive/flint-v1.1:free')
+  assertEquals(rows[1].name, 'Flint 1.1')
+  assertEquals(rows[1].input_usd_per_mtok, 0)
+  assertEquals(rows[2].hugging_face_id, null)
+  assertEquals(rows[2].is_open_weight, false)
+})
+
+Deno.test('modelRows tolerates a broken payload', () => {
+  assertJsonEquals(modelRows(null), [])
+  assertJsonEquals(modelRows({ data: 'nope' }), [])
+})
+
+Deno.test('arenaRows keeps valid rows and rounds', () => {
+  const rows = arenaRows(
+    {
+      rows: [
+        {
+          row: {
+            model_name: 'Claude Opus 5.5 (High)',
+            organization: 'anthropic',
+            license: 'Proprietary',
+            rating: 1507.0327,
+            rating_lower: 1501.395,
+            rating_upper: 1512.67,
+            vote_count: 18959.0,
+            rank: 5,
+            leaderboard_publish_date: '2026-11-22',
+          },
+        },
+        { row: { model_name: 'No rating' } },
+        { nope: true },
+      ],
+    },
+    'text',
+  )
+  assertJsonEquals(rows, [
+    {
+      arena: 'text',
+      model_name: 'Claude Opus 5.5 (High)',
+      organization: 'anthropic',
+      license: 'Proprietary',
+      rating: 1507.03,
+      rating_lower: 1501.4,
+      rating_upper: 1512.67,
+      votes: 18959,
+      rank: 5,
+      published_on: '2026-11-22',
+    },
+  ])
+})
+
+Deno.test('huggingFaceDetails reads size and licence, falling back to tags and license_name', () => {
+  assertJsonEquals(
+    huggingFaceDetails({ safetensors: { total: 56823261843 }, cardData: { license: 'apache-2.0' } }),
+    { parameters_b: 56.82, license: 'apache-2.0' },
+  )
+  assertJsonEquals(
+    huggingFaceDetails({ cardData: { license: 'other', license_name: 'kimi-license' } }),
+    { parameters_b: null, license: 'kimi-license' },
+  )
+  assertJsonEquals(huggingFaceDetails({ tags: ['text-generation', 'license:mit'] }), { parameters_b: null, license: 'mit' })
+  assertJsonEquals(huggingFaceDetails({ error: 'Invalid username or password.' }), { parameters_b: null, license: null })
+})

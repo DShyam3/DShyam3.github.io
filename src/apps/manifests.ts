@@ -2,6 +2,7 @@ import {
   SFBanknoteFill,
   SFBooksVerticalFill,
   SFCompassDrawing,
+  SFCpuFill,
   SFForkKnife,
   SFGlobeEuropeAfricaFill,
   SFHammerFill,
@@ -66,6 +67,15 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     tagline: 'World Atlas',
     description: 'Interactive dot-matrix globe and log of visited countries, territories, and cities.',
     icon: SFGlobeEuropeAfricaFill,
+    group: 'app',
+  }),
+  defineApp({
+    id: 'news',
+    basePath: '/news',
+    name: 'News',
+    tagline: 'AI Models & Headlines',
+    description: 'New AI models, leaderboard scores and prices, open-model sizes against my own hardware, and the latest AI headlines.',
+    icon: SFCpuFill,
     group: 'app',
   }),
   defineApp({

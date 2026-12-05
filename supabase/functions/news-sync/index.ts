@@ -1,0 +1,217 @@
+import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
+import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
+import { requireAdmin } from '../_shared/require-admin.ts'
+import { isServiceRoleRequest } from '../_shared/service-role.ts'
+import { corsOriginHeader } from '../_shared/site-origins.ts'
+import { recordApiUsage } from '../_shared/api-usage.ts'
+import { fetchPublic } from '../_shared/public-fetch.ts'
+import { resolveWithDns } from '../_shared/public-address.ts'
+import { readCapped } from '../_shared/read-capped.ts'
+import { parseFeed } from './feeds.ts'
+import { arenaRows, HF_REPO, huggingFaceDetails, modelRows, type ArenaRow } from './catalogue.ts'
+
+/**
+ * Refreshes the News section: headlines from every enabled `news_sources`
+ * row, the OpenRouter model catalogue (with size and licence from Hugging
+ * Face for open-weight models), and the LMArena text leaderboard. Each part
+ * runs on its own, so one source failing leaves the others fresh. Called by
+ * pg_cron every two hours, or by the admin.
+ */
+
+const USER_AGENT = 'DShyamNews/1.0 (+https://dshyam3.github.io/news)'
+const OPENROUTER_MODELS = 'https://openrouter.ai/api/v1/models'
+const ARENA_FILTER =
+  'https://datasets-server.huggingface.co/filter?dataset=lmarena-ai/leaderboard-dataset&config=text_style_control&split=latest&where=%22category%22%3D%27overall%27'
+const ITEMS_PER_FEED = 20
+const FEED_MAX_BYTES = 4 * 1024 * 1024
+const KEEP_ITEMS_DAYS = 180
+/** shortcut: repos that never answer (private, renamed) are retried each run up to this cap; record misses if the cap starts to bind. */
+const HF_LOOKUPS_PER_RUN = 150
+
+async function getJson(url: string, provider: string, endpoint: string): Promise<unknown> {
+  const startedAt = Date.now()
+  const res = await fetch(url, {
+    headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+    signal: AbortSignal.timeout(20_000),
+  })
+  await recordApiUsage({ provider, endpoint, source: 'cron', statusCode: res.status, durationMs: Date.now() - startedAt })
+  if (!res.ok) {
+    await res.body?.cancel()
+    throw new Error(`${provider} ${endpoint} returned ${res.status}`)
+  }
+  return res.json()
+}
+
+/** Runs `task` over `items`, `width` at a time. */
+async function inBatches<T>(items: readonly T[], width: number, task: (item: T) => Promise<void>) {
+  for (let i = 0; i < items.length; i += width) {
+    await Promise.all(items.slice(i, i + width).map(task))
+  }
+}
+
+async function syncHeadlines(db: SupabaseClient) {
+  const { data: sources, error } = await db.from('news_sources').select('id, feed_url').eq('enabled', true)
+  if (error) throw error
+  let inserted = 0
+  const failed: string[] = []
+  await inBatches(sources ?? [], 4, async (source: { id: string; feed_url: string }) => {
+    try {
+      // Feed addresses are data the admin can edit, so every hop passes the address rules.
+      const signal = AbortSignal.timeout(15_000)
+      const result = await fetchPublic(source.feed_url, { fetch, resolve: resolveWithDns, signal }, (url) =>
+        fetch(url, {
+          redirect: 'manual',
+          signal,
+          headers: { 'User-Agent': USER_AGENT, Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5' },
+        }))
+      if (!result.ok) throw new Error(result.error)
+      if (!result.response.ok) {
+        await result.response.body?.cancel()
+        throw new Error(`status ${result.response.status}`)
+      }
+      const { bytes } = await readCapped(result.response, FEED_MAX_BYTES)
+      const items = parseFeed(new TextDecoder().decode(bytes), result.url.href, ITEMS_PER_FEED)
+      if (items.length === 0) throw new Error('no items parsed')
+      const rows = items.map((item) => ({
+        source_id: source.id,
+        title: item.title,
+        url: item.url,
+        summary: item.summary,
+        // An undated item is dated by when it was first seen, so it sorts with its peers.
+        published_at: item.publishedAt ?? new Date().toISOString(),
+      }))
+      const { data, error: upsertError } = await db
+        .from('news_items')
+        .upsert(rows, { onConflict: 'url', ignoreDuplicates: true })
+        .select('id')
+      if (upsertError) throw upsertError
+      inserted += data?.length ?? 0
+    } catch (err) {
+      console.error(`news-sync: feed ${source.id} failed:`, err)
+      failed.push(source.id)
+    }
+  })
+  const cutoff = new Date(Date.now() - KEEP_ITEMS_DAYS * 86_400_000).toISOString()
+  const { error: pruneError } = await db.from('news_items').delete().lt('first_seen_at', cutoff)
+  if (pruneError) console.error('news-sync: prune failed:', pruneError)
+  return { sources: sources?.length ?? 0, inserted, failed }
+}
+
+async function syncModels(db: SupabaseClient) {
+  const rows = modelRows(await getJson(OPENROUTER_MODELS, 'openrouter', 'models'))
+  // A short catalogue is a failed answer, not a real one: never prune on it.
+  if (rows.length < 100) throw new Error(`OpenRouter returned only ${rows.length} models`)
+
+  const { data: existing, error } = await db.from('ai_models').select('id, parameters_b, license')
+  if (error) throw error
+  const known = new Map((existing ?? []).map((row) => [row.id as string, row]))
+
+  // Size and licence come from Hugging Face once per repo and are carried after.
+  const wanted = new Set<string>()
+  for (const row of rows) {
+    const prior = known.get(row.id)
+    if (row.hugging_face_id && !(prior?.parameters_b || prior?.license)) wanted.add(row.hugging_face_id)
+  }
+  const details = new Map<string, ReturnType<typeof huggingFaceDetails>>()
+  await inBatches([...wanted].slice(0, HF_LOOKUPS_PER_RUN), 6, async (repo) => {
+    if (!HF_REPO.test(repo)) return
+    try {
+      const json = await getJson(
+        `https://huggingface.co/api/models/${repo}?expand[]=safetensors&expand[]=cardData&expand[]=tags`,
+        'huggingface',
+        'api/models',
+      )
+      details.set(repo, huggingFaceDetails(json))
+    } catch (err) {
+      console.error(`news-sync: Hugging Face ${repo} failed:`, err)
+    }
+  })
+
+  const updatedAt = new Date().toISOString()
+  const full = rows.map((row) => {
+    const prior = known.get(row.id)
+    const looked = row.hugging_face_id ? details.get(row.hugging_face_id) : undefined
+    return {
+      ...row,
+      parameters_b: looked?.parameters_b ?? (prior?.parameters_b as number | null) ?? null,
+      license: looked?.license ?? (prior?.license as string | null) ?? null,
+      updated_at: updatedAt,
+    }
+  })
+  const { error: upsertError } = await db.from('ai_models').upsert(full, { onConflict: 'id' })
+  if (upsertError) throw upsertError
+
+  const current = new Set(full.map((row) => row.id))
+  const gone = [...known.keys()].filter((id) => !current.has(id))
+  if (gone.length) {
+    const { error: deleteError } = await db.from('ai_models').delete().in('id', gone)
+    if (deleteError) throw deleteError
+  }
+  return { models: full.length, sized: details.size, removed: gone.length }
+}
+
+async function syncArena(db: SupabaseClient) {
+  const rows: ArenaRow[] = []
+  for (let offset = 0; offset < 1000; offset += 100) {
+    const page = arenaRows(await getJson(`${ARENA_FILTER}&offset=${offset}&length=100`, 'lmarena', 'filter'), 'text')
+    rows.push(...page)
+    if (page.length < 100) break
+  }
+  if (rows.length < 50) throw new Error(`Arena returned only ${rows.length} rows`)
+
+  const updatedAt = new Date().toISOString()
+  const { error } = await db
+    .from('ai_arena_scores')
+    .upsert(rows.map((row) => ({ ...row, updated_at: updatedAt })), { onConflict: 'arena,model_name' })
+  if (error) throw error
+  // Models that left the leaderboard: everything this run did not touch.
+  const { error: deleteError } = await db.from('ai_arena_scores').delete().eq('arena', 'text').lt('updated_at', updatedAt)
+  if (deleteError) throw deleteError
+  return { rows: rows.length }
+}
+
+async function settle<T>(label: string, task: Promise<T>): Promise<T | { error: string }> {
+  try {
+    return await task
+  } catch (err) {
+    console.error(`news-sync: ${label} failed:`, err)
+    return { error: 'failed' }
+  }
+}
+
+serve(async (req) => {
+  const corsHeaders = {
+    ...corsOriginHeader(req),
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Vary': 'Origin',
+  }
+  if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders })
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+
+  try {
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+    const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
+    if (!supabaseUrl || !serviceRoleKey || !anonKey) throw new Error('Supabase environment is not configured')
+
+    const authHeader = req.headers.get('Authorization')
+    if (!isServiceRoleRequest(authHeader, serviceRoleKey)) {
+      if (!authHeader) return json({ error: 'Unauthorized' }, 401)
+      const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } })
+      const denial = await requireAdmin(userClient)
+      if (denial) return json({ error: denial.error }, denial.status)
+    }
+
+    const db = createClient(supabaseUrl, serviceRoleKey)
+    const [headlines, models, arena] = await Promise.all([
+      settle('headlines', syncHeadlines(db)),
+      settle('models', syncModels(db)),
+      settle('arena', syncArena(db)),
+    ])
+    return json({ ok: true, headlines, models, arena })
+  } catch (error) {
+    console.error('news-sync failed:', error)
+    return json({ error: 'Failed to sync news' }, 500)
+  }
+})
