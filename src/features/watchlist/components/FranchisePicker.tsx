@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Check, ChevronDown, Plus } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -11,7 +11,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
  * Picks a franchise from the library's names, or names a new one, in the
  * site's own menu: a `<datalist>` opens the browser's unthemed one.
  */
-export function FranchisePicker({ label, placeholder, options, taken = [], current, disabled, onPick, className }: {
+export function FranchisePicker({ label, placeholder, options, taken = [], current, note, disabled, onPick, className }: {
   /** Accessible name of the trigger. */
   label: string;
   /** Shown on the trigger when nothing is picked. */
@@ -21,11 +21,14 @@ export function FranchisePicker({ label, placeholder, options, taken = [], curre
   taken?: readonly string[];
   /** The value shown on the trigger and ticked in the list. */
   current?: string | null;
+  /** One line above the list, e.g. where `current` comes from. */
+  note?: string;
   disabled?: boolean;
   onPick: (name: string) => void;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const noteId = useId();
   // Kept when the list closes without a pick, so a stray tap loses nothing.
   const [search, setSearch] = useState('');
   const typed = search.trim();
@@ -61,10 +64,12 @@ export function FranchisePicker({ label, placeholder, options, taken = [], curre
           <CommandInput
             value={search}
             onValueChange={(value) => setSearch(value.slice(0, MAX_NAME))}
-            placeholder="Find or name a franchise…"
+            placeholder={current ? 'Move to another franchise…' : 'Find or name a franchise…'}
             aria-label={`${label}: find or name a franchise`}
+            aria-describedby={note ? noteId : undefined}
             className="text-base sm:text-sm"
           />
+          {note && <p id={noteId} className="border-b border-border/50 px-3 py-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">{note}</p>}
           <CommandList className="max-h-64 space-y-0 p-1">
             {!canCreate && <CommandEmpty>{isTaken ? 'Already on this title.' : 'No franchises yet. Type a name to add one.'}</CommandEmpty>}
             {canCreate && (

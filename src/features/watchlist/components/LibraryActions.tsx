@@ -1,11 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Heart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
 import { useWatchlist, type WatchlistItem } from '../useWatchlist';
-import { libraryStatus, type LibraryState } from '../library-state';
+import { libraryStatus, visibleLibraryFor, type LibraryState } from '../library-state';
 import { describeWatchedAt } from '../watched-when';
+import { tvFranchisesFromLinks } from '../franchise';
+import { useTMDB } from '../useTMDB';
+import { tvSeedIdsOf } from '../wikidata-cache-query';
 import { WatchedWhenMenu } from './WatchedWhenMenu';
 import { PersonalRating } from './PersonalRating';
 import { FranchisePicker } from './FranchisePicker';
@@ -16,6 +20,35 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const [skipped, setSkipped] = useState(false);
+  const { getTvSpinoffs } = useTMDB();
+
+  // A show with no `franchise` of its own can still sit in a Wikidata
+  // spin-off group (Gen V in The Boys). Same key and seeds as Franchises and
+  // Discover, so the persisted answer is shared rather than asked again.
+  // shortcut: third copy of this query; hoist it into wikidata-cache-query.ts
+  // once the uncommitted edits to the other two callers land.
+  const isShow = item.category === 'TV Shows';
+  const visibleLibrary = useMemo(() => visibleLibraryFor(watchlist, isAdmin), [watchlist, isAdmin]);
+  const tvSeedIds = useMemo(() => tvSeedIdsOf(visibleLibrary), [visibleLibrary]);
+  const tvSpinoffs = useQuery({
+    queryKey: ['watchlist', 'tv-spinoffs', 'v3', tvSeedIds],
+    enabled: isAdmin && isShow && tvSeedIds.length > 0,
+    staleTime: 24 * 60 * 60 * 1000,
+    retry: false,
+    placeholderData: keepPreviousData,
+    queryFn: () => getTvSpinoffs(tvSeedIds, { throwOnError: true }),
+  });
+  const tvFranchises = useMemo(
+    () => (tvSpinoffs.data ? tvFranchisesFromLinks(tvSpinoffs.data, visibleLibrary) : []),
+    [tvSpinoffs.data, visibleLibrary],
+  );
+
+  const ownFranchise = item.franchise?.trim() || null;
+  const autoFranchise = isShow && !ownFranchise && item.tmdb_id != null
+    ? tvFranchises.find((group) => group.entries.some((entry) => entry.key === `tv:${item.tmdb_id}`))?.name ?? null
+    : null;
+  const currentFranchise = ownFranchise ?? autoFranchise;
+
   const franchiseOptions = Array.from(
     new Set(
       watchlist
@@ -23,9 +56,14 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
         .filter((f): f is string => Boolean(f)),
     ),
   ).sort((a, b) => a.localeCompare(b));
+  // Main picker only: naming a spin-off group there moves the show into it
+  // (`tvFranchisesFromLinks`); as an Other franchise it would not join it.
+  const mainFranchiseOptions = isShow
+    ? [...new Set([...franchiseOptions, ...tvFranchises.map((group) => group.name.trim())])].sort((a, b) => a.localeCompare(b))
+    : franchiseOptions;
   if (!isAdmin) return null;
   // Already on this title, so not offered or added again under Other franchises.
-  const taken = [item.franchise?.trim(), ...(item.additional_franchises ?? [])].filter((name): name is string => Boolean(name));
+  const taken = [currentFranchise, ...(item.additional_franchises ?? [])].filter((name): name is string => Boolean(name));
   const isMovie = item.category === 'Movies';
   const unrated = item.personal_rating == null;
   const prompt = skipped || !unrated
@@ -142,9 +180,16 @@ export function LibraryActions({ item }: { item: WatchlistItem }) {
             <FranchisePicker
               label="Franchise"
               placeholder="None"
-              options={franchiseOptions}
-              current={item.franchise}
-              onPick={(name) => { if (name !== item.franchise?.trim()) void save(() => setFranchise(item, name)); }}
+              options={mainFranchiseOptions}
+              current={currentFranchise}
+              note={
+                autoFranchise
+                  ? `In ${autoFranchise} through Wikidata spin-offs. Pick another franchise to move it.`
+                  : isShow && !ownFranchise && tvSpinoffs.isError
+                    ? "Couldn't check Wikidata spin-off groups. Reload to try again."
+                    : undefined
+              }
+              onPick={(name) => { if (name !== currentFranchise) void save(() => setFranchise(item, name)); }}
               className="min-w-44 max-w-full"
             />
             {item.franchise ? (
