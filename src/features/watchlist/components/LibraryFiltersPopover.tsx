@@ -5,7 +5,6 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
@@ -14,7 +13,7 @@ import { PlatformLogo, hasPlatformLogo, platformLabel } from '@/features/watchli
 import { LIBRARY_CATEGORIES, type LibraryCategory } from '@/features/watchlist/library-categories';
 import type { LibraryType } from '@/features/watchlist/library-state';
 import { ALL_GENRES, ALL_PLATFORMS } from '@/features/watchlist/watchlist-shelves';
-import { FILTER_MY_SUBSCRIPTIONS, FILTER_WATCH_ONLINE } from '@/features/watchlist/subscriptions';
+import { FILTER_WATCH_ONLINE } from '@/features/watchlist/subscriptions';
 
 interface LibraryFiltersPopoverProps {
   open: boolean;
@@ -103,10 +102,8 @@ export function LibraryFiltersPopover({
               <SelectValue placeholder="Platform">
                 {!selectedPlatform ? (
                   'All Platforms'
-                ) : selectedPlatform === FILTER_MY_SUBSCRIPTIONS ? (
-                  'My subscriptions'
                 ) : selectedPlatform === FILTER_WATCH_ONLINE ? (
-                  'Watch online (incl. unsubscribed)'
+                  'Watch online'
                 ) : hasPlatformLogo(selectedPlatform) ? (
                   <PlatformLogo platform={selectedPlatform} size={16} maxWidth={90} />
                 ) : (
@@ -117,23 +114,6 @@ export function LibraryFiltersPopover({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Platforms</SelectItem>
-            {hasSubscriptions && (
-              <>
-                <SelectItem value={FILTER_MY_SUBSCRIPTIONS}>
-                  <div className="flex items-center justify-between gap-4 w-full">
-                    <span>My subscriptions</span>
-                    <span className="text-xs text-muted-foreground">({getPlatformCount(FILTER_MY_SUBSCRIPTIONS)})</span>
-                  </div>
-                </SelectItem>
-                <SelectItem value={FILTER_WATCH_ONLINE}>
-                  <div className="flex items-center justify-between gap-4 w-full">
-                    <span>Watch online (incl. unsubscribed)</span>
-                    <span className="text-xs text-muted-foreground">({getPlatformCount(FILTER_WATCH_ONLINE)})</span>
-                  </div>
-                </SelectItem>
-                <SelectSeparator />
-              </>
-            )}
             {ALL_PLATFORMS.filter(
               (p) =>
                 getPlatformCount(p) > 0 &&
@@ -151,6 +131,14 @@ export function LibraryFiltersPopover({
                 </div>
               </SelectItem>
             ))}
+            {hasSubscriptions && getPlatformCount(FILTER_WATCH_ONLINE) > 0 && (
+              <SelectItem value={FILTER_WATCH_ONLINE}>
+                <div className="flex items-center justify-between gap-4 w-full">
+                  <span>Watch online</span>
+                  <span className="text-xs text-muted-foreground">({getPlatformCount(FILTER_WATCH_ONLINE)})</span>
+                </div>
+              </SelectItem>
+            )}
           </SelectContent>
         </Select>
 
