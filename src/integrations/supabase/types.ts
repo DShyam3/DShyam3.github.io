@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "12.2.3 (519615d)"
+    PostgrestVersion: "14.18"
   }
   graphql_public: {
     Tables: {
@@ -46,6 +46,7 @@ export type Database = {
           note: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -72,6 +73,7 @@ export type Database = {
           source: string
           status_code: number | null
         }
+        ComputedFields: never
         Insert: {
           duration_ms?: number | null
           endpoint: string
@@ -107,6 +109,7 @@ export type Database = {
           notes: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           author?: string | null
           category?: string
@@ -136,6 +139,7 @@ export type Database = {
           id: string
           quote: string
         }
+        ComputedFields: never
         Insert: {
           author?: string | null
           created_at?: string
@@ -164,6 +168,7 @@ export type Database = {
           tags: string[] | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           author: string
           category?: string
@@ -205,6 +210,7 @@ export type Database = {
           title: string
           tmdb_id: number | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           created_at?: string | null
@@ -241,6 +247,7 @@ export type Database = {
           id: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           account_name: string
@@ -286,6 +293,7 @@ export type Database = {
           updated_at: string
           use_case: string | null
         }
+        ComputedFields: never
         Insert: {
           annual_fee?: number
           balance?: number
@@ -341,6 +349,7 @@ export type Database = {
           profile_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           budgeted?: number
           created_at?: string
@@ -391,6 +400,7 @@ export type Database = {
           spent: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           budgeted?: number
           category_id: string
@@ -449,6 +459,7 @@ export type Database = {
           preset_type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           emoji?: string | null
@@ -481,6 +492,7 @@ export type Database = {
           rename_to: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           created_at?: string
@@ -522,6 +534,7 @@ export type Database = {
           max_score: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           created_at?: string
@@ -560,6 +573,7 @@ export type Database = {
           storage_path: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bureau: string
           created_at?: string
@@ -598,6 +612,7 @@ export type Database = {
           key: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           content?: string | null
           key: string
@@ -622,6 +637,7 @@ export type Database = {
           source: string
           statement_date: string | null
         }
+        ComputedFields: never
         Insert: {
           balance?: number
           created_at?: string
@@ -667,7 +683,7 @@ export type Database = {
           color: string | null
           course_end_date: string | null
           created_at: string
-          draws: Json
+          draws: NonNullable<Json>
           emoji: string | null
           final_payment: number
           id: string
@@ -680,7 +696,7 @@ export type Database = {
           original_amount: number
           payoff_date: string | null
           profile_id: string | null
-          rate_periods: Json
+          rate_periods: NonNullable<Json>
           repayment_type: string
           start_date: string | null
           student_loan_plan: string | null
@@ -688,12 +704,13 @@ export type Database = {
           updated_at: string
           write_off_years: number | null
         }
+        ComputedFields: never
         Insert: {
           balance?: number
           color?: string | null
           course_end_date?: string | null
           created_at?: string
-          draws?: Json
+          draws?: NonNullable<Json>
           emoji?: string | null
           final_payment?: number
           id: string
@@ -706,7 +723,7 @@ export type Database = {
           original_amount?: number
           payoff_date?: string | null
           profile_id?: string | null
-          rate_periods?: Json
+          rate_periods?: NonNullable<Json>
           repayment_type?: string
           start_date?: string | null
           student_loan_plan?: string | null
@@ -719,7 +736,7 @@ export type Database = {
           color?: string | null
           course_end_date?: string | null
           created_at?: string
-          draws?: Json
+          draws?: NonNullable<Json>
           emoji?: string | null
           final_payment?: number
           id?: string
@@ -732,7 +749,7 @@ export type Database = {
           original_amount?: number
           payoff_date?: string | null
           profile_id?: string | null
-          rate_periods?: Json
+          rate_periods?: NonNullable<Json>
           repayment_type?: string
           start_date?: string | null
           student_loan_plan?: string | null
@@ -756,6 +773,7 @@ export type Database = {
           key: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           content?: string | null
           key: string
@@ -781,6 +799,7 @@ export type Database = {
           profile_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           bank_account_id?: string | null
@@ -839,6 +858,7 @@ export type Database = {
           target_date: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           current_amount?: number
@@ -892,6 +912,7 @@ export type Database = {
           occasion: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           created_at?: string
@@ -930,6 +951,7 @@ export type Database = {
           unit_price_gbp: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_id: string
           activity_type: string
@@ -993,6 +1015,7 @@ export type Database = {
           ticker: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           avg_price: number
@@ -1053,6 +1076,7 @@ export type Database = {
           updated_at: string
           use_case: string | null
         }
+        ComputedFields: never
         Insert: {
           annual_fee?: number
           created_at?: string
@@ -1094,6 +1118,7 @@ export type Database = {
           source_domain: string | null
           storage_path: string | null
         }
+        ComputedFields: never
         Insert: {
           resolved_at?: string
           slug: string
@@ -1118,6 +1143,7 @@ export type Database = {
           net_worth: number
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           assets?: number
           captured_on: string
@@ -1157,6 +1183,7 @@ export type Database = {
           profile_id: string
           transaction_id: string
         }
+        ComputedFields: never
         Insert: {
           confirmed_at?: string
           id?: string
@@ -1179,18 +1206,18 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "finance_payslip_reimbursement_links_profile_id_fkey"
-            columns: ["profile_id"]
-            isOneToOne: false
-            referencedRelation: "finance_profiles"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "finance_payslip_reimbursement_links_payslip_fkey"
             columns: ["profile_id", "payslip_id"]
             isOneToOne: false
             referencedRelation: "finance_payslips"
             referencedColumns: ["profile_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_payslip_reimbursement_links_profile_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "finance_profiles"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "finance_payslip_reimbursement_links_transaction_fkey"
@@ -1210,6 +1237,7 @@ export type Database = {
           profile_id: string
           transaction_id: string
         }
+        ComputedFields: never
         Insert: {
           confirmed_at?: string
           created_at?: string
@@ -1257,7 +1285,7 @@ export type Database = {
           gross: number
           id: string
           income_tax: number
-          lines: Json
+          lines: NonNullable<Json>
           national_insurance: number
           net: number
           notes: string | null
@@ -1272,13 +1300,14 @@ export type Database = {
           student_loan: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           employer?: string
           gross?: number
           id: string
           income_tax?: number
-          lines?: Json
+          lines?: NonNullable<Json>
           national_insurance?: number
           net?: number
           notes?: string | null
@@ -1299,7 +1328,7 @@ export type Database = {
           gross?: number
           id?: string
           income_tax?: number
-          lines?: Json
+          lines?: NonNullable<Json>
           national_insurance?: number
           net?: number
           notes?: string | null
@@ -1337,6 +1366,7 @@ export type Database = {
           to_transaction_id: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           created_at?: string
@@ -1408,6 +1438,7 @@ export type Database = {
           retirement_age: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           birth_year?: number | null
           created_at?: string
@@ -1442,13 +1473,10 @@ export type Database = {
       }
       finance_recurring_bills: {
         Row: {
-          status: string
-          detection_key: string | null
-          last_paid_date: string | null
-          paid_for_due_date: string | null
           amount: number
           category: string | null
           created_at: string
+          detection_key: string | null
           due_date: number
           due_month: number | null
           emoji: string | null
@@ -1456,22 +1484,23 @@ export type Database = {
           id: string
           is_default: boolean
           is_paid: boolean
+          last_paid_date: string | null
           linked_account_id: string | null
           linked_budget_item_id: string | null
           name: string
+          paid_for_due_date: string | null
           profile_id: string | null
           provider: string | null
+          status: string
           tag: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          status?: string
-          detection_key?: string | null
-          last_paid_date?: string | null
-          paid_for_due_date?: string | null
           amount?: number
           category?: string | null
           created_at?: string
+          detection_key?: string | null
           due_date: number
           due_month?: number | null
           emoji?: string | null
@@ -1479,22 +1508,22 @@ export type Database = {
           id: string
           is_default?: boolean
           is_paid?: boolean
+          last_paid_date?: string | null
           linked_account_id?: string | null
           linked_budget_item_id?: string | null
           name: string
+          paid_for_due_date?: string | null
           profile_id?: string | null
           provider?: string | null
+          status?: string
           tag?: string | null
           updated_at?: string
         }
         Update: {
-          status?: string
-          detection_key?: string | null
-          last_paid_date?: string | null
-          paid_for_due_date?: string | null
           amount?: number
           category?: string | null
           created_at?: string
+          detection_key?: string | null
           due_date?: number
           due_month?: number | null
           emoji?: string | null
@@ -1502,11 +1531,14 @@ export type Database = {
           id?: string
           is_default?: boolean
           is_paid?: boolean
+          last_paid_date?: string | null
           linked_account_id?: string | null
           linked_budget_item_id?: string | null
           name?: string
+          paid_for_due_date?: string | null
           profile_id?: string | null
           provider?: string | null
+          status?: string
           tag?: string | null
           updated_at?: string
         }
@@ -1535,6 +1567,7 @@ export type Database = {
           tag: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           budget_category_name?: string | null
           category: string
@@ -1577,7 +1610,7 @@ export type Database = {
           gross_salary: number
           id: string
           is_default: boolean
-          package_benefits: Json
+          package_benefits: NonNullable<Json>
           pay_day_of_month: number | null
           payday_biweekly_anchor: string | null
           payday_schedule: string | null
@@ -1595,6 +1628,7 @@ export type Database = {
           work_holidays: number
           working_hours_per_day: number
         }
+        ComputedFields: never
         Insert: {
           active_savings_types?: string[] | null
           bank_holidays?: number
@@ -1606,7 +1640,7 @@ export type Database = {
           gross_salary?: number
           id?: string
           is_default?: boolean
-          package_benefits?: Json
+          package_benefits?: NonNullable<Json>
           pay_day_of_month?: number | null
           payday_biweekly_anchor?: string | null
           payday_schedule?: string | null
@@ -1635,7 +1669,7 @@ export type Database = {
           gross_salary?: number
           id?: string
           is_default?: boolean
-          package_benefits?: Json
+          package_benefits?: NonNullable<Json>
           pay_day_of_month?: number | null
           payday_biweekly_anchor?: string | null
           payday_schedule?: string | null
@@ -1677,6 +1711,7 @@ export type Database = {
           source: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bank_rate_percent?: number | null
           cap_percent?: number | null
@@ -1708,7 +1743,7 @@ export type Database = {
       finance_sync_log: {
         Row: {
           accounts_synced: number
-          banks: Json
+          banks: NonNullable<Json>
           connections_synced: number
           duration_ms: number
           error_message: string | null
@@ -1720,9 +1755,10 @@ export type Database = {
           transactions_synced: number
           trigger: string
         }
+        ComputedFields: never
         Insert: {
           accounts_synced?: number
-          banks?: Json
+          banks?: NonNullable<Json>
           connections_synced?: number
           duration_ms?: number
           error_message?: string | null
@@ -1736,7 +1772,7 @@ export type Database = {
         }
         Update: {
           accounts_synced?: number
-          banks?: Json
+          banks?: NonNullable<Json>
           connections_synced?: number
           duration_ms?: number
           error_message?: string | null
@@ -1763,33 +1799,34 @@ export type Database = {
           created_at: string
           effective_from: string
           id: string
-          income_tax_bands: Json
+          income_tax_bands: NonNullable<Json>
           is_default: boolean
-          national_insurance_bands: Json
-          student_loan_rates: Json
-          student_loan_thresholds: Json
+          national_insurance_bands: NonNullable<Json>
+          student_loan_rates: NonNullable<Json>
+          student_loan_thresholds: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           effective_from: string
           id?: string
-          income_tax_bands: Json
+          income_tax_bands: NonNullable<Json>
           is_default?: boolean
-          national_insurance_bands: Json
-          student_loan_rates: Json
-          student_loan_thresholds: Json
+          national_insurance_bands: NonNullable<Json>
+          student_loan_rates: NonNullable<Json>
+          student_loan_thresholds: NonNullable<Json>
           updated_at?: string
         }
         Update: {
           created_at?: string
           effective_from?: string
           id?: string
-          income_tax_bands?: Json
+          income_tax_bands?: NonNullable<Json>
           is_default?: boolean
-          national_insurance_bands?: Json
-          student_loan_rates?: Json
-          student_loan_thresholds?: Json
+          national_insurance_bands?: NonNullable<Json>
+          student_loan_rates?: NonNullable<Json>
+          student_loan_thresholds?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
@@ -1816,6 +1853,7 @@ export type Database = {
           tags: string[] | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           account_id?: string | null
           amount?: number
@@ -1884,6 +1922,7 @@ export type Database = {
           outflow_transaction_id: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dismissed_at?: string
@@ -1933,6 +1972,7 @@ export type Database = {
           outflow_transaction_id: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           confirmed_at?: string
           created_at?: string
@@ -1982,6 +2022,7 @@ export type Database = {
           transaction_id: string
           verdict: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decided_at?: string
@@ -2032,6 +2073,7 @@ export type Database = {
           refresh_token: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           access_token?: string | null
           backfill_complete?: boolean
@@ -2083,6 +2125,7 @@ export type Database = {
           redirect_uri: string
           state_hash: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           expires_at: string
@@ -2121,6 +2164,7 @@ export type Database = {
           source_kind: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           backfill_complete?: boolean
           backfilled_from?: string | null
@@ -2167,6 +2211,7 @@ export type Database = {
           type: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           created_at?: string
@@ -2217,6 +2262,7 @@ export type Database = {
           transparent: boolean
           width: number | null
         }
+        ComputedFields: never
         Insert: {
           backdrop?: string | null
           failure?: string | null
@@ -2256,6 +2302,7 @@ export type Database = {
           name: string
           why_i_like: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string
           created_at?: string
@@ -2297,6 +2344,7 @@ export type Database = {
           specs: string | null
           subcategory: string | null
         }
+        ComputedFields: never
         Insert: {
           brand?: string | null
           category?: string
@@ -2345,6 +2393,7 @@ export type Database = {
           link_id: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           check_error?: string | null
           check_failures?: number
@@ -2383,6 +2432,7 @@ export type Database = {
           name: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
           created_at?: string
@@ -2406,27 +2456,23 @@ export type Database = {
       movies: {
         Row: {
           additional_franchises: string[]
-          genre_ids: number[] | null
-          original_language: string | null
-          origin_country: string[] | null
-          library_state: string
-          watched: boolean
-          watched_at: string | null
           backdrop: string | null
           collection_id: number | null
           collection_name: string | null
           directors: string[] | null
           franchise: string | null
-          last_activity_at: string | null
           genre: string | null
+          genre_ids: number[] | null
           id: number
           imdb_id: string | null
           imdb_rating: number | null
           imdb_votes: number | null
-          tmdb_rating: number | null
-          tmdb_votes: number | null
+          last_activity_at: string | null
+          library_state: string
           metacritic_id: string | null
           metascore: number | null
+          origin_country: string[] | null
+          original_language: string | null
           overview: string | null
           pinned: boolean
           platform: string | null
@@ -2439,32 +2485,33 @@ export type Database = {
           scores_checked_at: string | null
           title: string
           tmdb_id: number | null
+          tmdb_rating: number | null
+          tmdb_votes: number | null
           top_cast: string[] | null
           trailer_key: string | null
+          watched: boolean
+          watched_at: string | null
         }
+        ComputedFields: never
         Insert: {
           additional_franchises?: string[]
-          genre_ids?: number[] | null
-          original_language?: string | null
-          origin_country?: string[] | null
-          library_state?: string
-          watched?: boolean
-          watched_at?: string | null
           backdrop?: string | null
           collection_id?: number | null
           collection_name?: string | null
           directors?: string[] | null
           franchise?: string | null
-          last_activity_at?: string | null
           genre?: string | null
+          genre_ids?: number[] | null
           id?: number
           imdb_id?: string | null
           imdb_rating?: number | null
           imdb_votes?: number | null
-          tmdb_rating?: number | null
-          tmdb_votes?: number | null
+          last_activity_at?: string | null
+          library_state?: string
           metacritic_id?: string | null
           metascore?: number | null
+          origin_country?: string[] | null
+          original_language?: string | null
           overview?: string | null
           pinned?: boolean
           platform?: string | null
@@ -2477,32 +2524,32 @@ export type Database = {
           scores_checked_at?: string | null
           title: string
           tmdb_id?: number | null
+          tmdb_rating?: number | null
+          tmdb_votes?: number | null
           top_cast?: string[] | null
           trailer_key?: string | null
+          watched?: boolean
+          watched_at?: string | null
         }
         Update: {
           additional_franchises?: string[]
-          genre_ids?: number[] | null
-          original_language?: string | null
-          origin_country?: string[] | null
-          library_state?: string
-          watched?: boolean
-          watched_at?: string | null
           backdrop?: string | null
           collection_id?: number | null
           collection_name?: string | null
           directors?: string[] | null
           franchise?: string | null
-          last_activity_at?: string | null
           genre?: string | null
+          genre_ids?: number[] | null
           id?: number
           imdb_id?: string | null
           imdb_rating?: number | null
           imdb_votes?: number | null
-          tmdb_rating?: number | null
-          tmdb_votes?: number | null
+          last_activity_at?: string | null
+          library_state?: string
           metacritic_id?: string | null
           metascore?: number | null
+          origin_country?: string[] | null
+          original_language?: string | null
           overview?: string | null
           pinned?: boolean
           platform?: string | null
@@ -2515,8 +2562,12 @@ export type Database = {
           scores_checked_at?: string | null
           title?: string
           tmdb_id?: number | null
+          tmdb_rating?: number | null
+          tmdb_votes?: number | null
           top_cast?: string[] | null
           trailer_key?: string | null
+          watched?: boolean
+          watched_at?: string | null
         }
         Relationships: []
       }
@@ -2530,6 +2581,7 @@ export type Database = {
           location: string | null
           photographer: string | null
         }
+        ComputedFields: never
         Insert: {
           caption?: string | null
           created_at?: string
@@ -2561,6 +2613,7 @@ export type Database = {
           title: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -2589,6 +2642,7 @@ export type Database = {
           key: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           key: string
@@ -2614,6 +2668,7 @@ export type Database = {
           link: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           category?: string
           created_at?: string
@@ -2649,6 +2704,7 @@ export type Database = {
           section: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           content?: string | null
           key: string
@@ -2679,6 +2735,7 @@ export type Database = {
           sync_type: string
           synced_at: string
         }
+        ComputedFields: never
         Insert: {
           duration_ms?: number | null
           error_message?: string | null
@@ -2713,6 +2770,7 @@ export type Database = {
           image_url: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           body?: string | null
           category?: string
@@ -2733,6 +2791,274 @@ export type Database = {
         }
         Relationships: []
       }
+      travel_itinerary: {
+        Row: {
+          arrival_time_zone: string | null
+          created_at: string
+          destination: string | null
+          end_date: string | null
+          end_time: string | null
+          id: string
+          is_public: boolean
+          kind: string
+          notes: string
+          origin: string | null
+          owner_id: string
+          source_key: string | null
+          source_name: string | null
+          start_date: string | null
+          start_time: string | null
+          status: string
+          time_zone: string | null
+          title: string
+          trip_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          arrival_time_zone?: string | null
+          created_at?: string
+          destination?: string | null
+          end_date?: string | null
+          end_time?: string | null
+          id?: string
+          is_public?: boolean
+          kind: string
+          notes?: string
+          origin?: string | null
+          owner_id?: string
+          source_key?: string | null
+          source_name?: string | null
+          start_date?: string | null
+          start_time?: string | null
+          status?: string
+          time_zone?: string | null
+          title: string
+          trip_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          arrival_time_zone?: string | null
+          created_at?: string
+          destination?: string | null
+          end_date?: string | null
+          end_time?: string | null
+          id?: string
+          is_public?: boolean
+          kind?: string
+          notes?: string
+          origin?: string | null
+          owner_id?: string
+          source_key?: string | null
+          source_name?: string | null
+          start_date?: string | null
+          start_time?: string | null
+          status?: string
+          time_zone?: string | null
+          title?: string
+          trip_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "travel_itinerary_trip_id_owner_id_fkey"
+            columns: ["trip_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "travel_trips"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
+      }
+      travel_memories: {
+        Row: {
+          body: string
+          category: string
+          city_key: string
+          city_name: string
+          country_code: string
+          created_at: string
+          id: string
+          is_cover: boolean
+          is_public: boolean
+          kind: string
+          link_url: string | null
+          owner_id: string
+          photo_path: string | null
+          sort_order: number
+          title: string
+          trip_id: string | null
+          updated_at: string
+          visit_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          body?: string
+          category?: string
+          city_key: string
+          city_name: string
+          country_code: string
+          created_at?: string
+          id?: string
+          is_cover?: boolean
+          is_public?: boolean
+          kind: string
+          link_url?: string | null
+          owner_id?: string
+          photo_path?: string | null
+          sort_order?: number
+          title: string
+          trip_id?: string | null
+          updated_at?: string
+          visit_id?: string | null
+        }
+        Update: {
+          body?: string
+          category?: string
+          city_key?: string
+          city_name?: string
+          country_code?: string
+          created_at?: string
+          id?: string
+          is_cover?: boolean
+          is_public?: boolean
+          kind?: string
+          link_url?: string | null
+          owner_id?: string
+          photo_path?: string | null
+          sort_order?: number
+          title?: string
+          trip_id?: string | null
+          updated_at?: string
+          visit_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "travel_memories_trip_id_owner_id_fkey"
+            columns: ["trip_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "travel_trips"
+            referencedColumns: ["id", "owner_id"]
+          },
+          {
+            foreignKeyName: "travel_memories_visit_id_owner_id_country_code_city_key_fkey"
+            columns: ["visit_id", "owner_id", "country_code", "city_key"]
+            isOneToOne: false
+            referencedRelation: "travel_visits"
+            referencedColumns: ["id", "owner_id", "country_code", "city_key"]
+          },
+          {
+            foreignKeyName: "travel_memories_visit_id_owner_id_fkey"
+            columns: ["visit_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "travel_visits"
+            referencedColumns: ["id", "owner_id"]
+          },
+          {
+            foreignKeyName: "travel_memories_visit_id_owner_id_trip_id_fkey"
+            columns: ["visit_id", "owner_id", "trip_id"]
+            isOneToOne: false
+            referencedRelation: "travel_visits"
+            referencedColumns: ["id", "owner_id", "trip_id"]
+          },
+        ]
+      }
+      travel_trips: {
+        Row: {
+          created_at: string
+          end_date: string | null
+          id: string
+          is_public: boolean
+          notes: string
+          owner_id: string
+          start_date: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          end_date?: string | null
+          id?: string
+          is_public?: boolean
+          notes?: string
+          owner_id?: string
+          start_date?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          end_date?: string | null
+          id?: string
+          is_public?: boolean
+          notes?: string
+          owner_id?: string
+          start_date?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      travel_visits: {
+        Row: {
+          city_key: string
+          city_name: string
+          country_code: string
+          created_at: string
+          end_date: string | null
+          id: string
+          is_public: boolean
+          notes: string
+          owner_id: string
+          start_date: string | null
+          status: string
+          trip_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          city_key: string
+          city_name: string
+          country_code: string
+          created_at?: string
+          end_date?: string | null
+          id?: string
+          is_public?: boolean
+          notes?: string
+          owner_id?: string
+          start_date?: string | null
+          status?: string
+          trip_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          city_key?: string
+          city_name?: string
+          country_code?: string
+          created_at?: string
+          end_date?: string | null
+          id?: string
+          is_public?: boolean
+          notes?: string
+          owner_id?: string
+          start_date?: string | null
+          status?: string
+          trip_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "travel_visits_trip_id_owner_id_fkey"
+            columns: ["trip_id", "owner_id"]
+            isOneToOne: false
+            referencedRelation: "travel_trips"
+            referencedColumns: ["id", "owner_id"]
+          },
+        ]
+      }
       tv_show_episodes: {
         Row: {
           created_at: string | null
@@ -2749,6 +3075,7 @@ export type Database = {
           watched: boolean | null
           watched_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           episode_number: number
@@ -2803,6 +3130,7 @@ export type Database = {
           tv_show_id: number | null
           watched: boolean | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           episodes_checked_at?: string | null
@@ -2839,6 +3167,112 @@ export type Database = {
           },
         ]
       }
+      tv_shows: {
+        Row: {
+          additional_franchises: string[]
+          backdrop: string | null
+          creators: string[] | null
+          franchise: string | null
+          genre: string | null
+          genre_ids: number[] | null
+          id: number
+          imdb_id: string | null
+          imdb_rating: number | null
+          imdb_votes: number | null
+          last_activity_at: string | null
+          library_state: string
+          metacritic_id: string | null
+          metascore: number | null
+          origin_country: string[] | null
+          original_language: string | null
+          overview: string | null
+          pinned: boolean
+          platform: string
+          poster: string | null
+          release_date: string | null
+          rt_id: string | null
+          rt_score: number | null
+          scores_checked_at: string | null
+          status: string | null
+          title: string
+          tmdb_id: number | null
+          tmdb_rating: number | null
+          tmdb_status: string | null
+          tmdb_votes: number | null
+          top_cast: string[] | null
+          trailer_key: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          additional_franchises?: string[]
+          backdrop?: string | null
+          creators?: string[] | null
+          franchise?: string | null
+          genre?: string | null
+          genre_ids?: number[] | null
+          id?: number
+          imdb_id?: string | null
+          imdb_rating?: number | null
+          imdb_votes?: number | null
+          last_activity_at?: string | null
+          library_state?: string
+          metacritic_id?: string | null
+          metascore?: number | null
+          origin_country?: string[] | null
+          original_language?: string | null
+          overview?: string | null
+          pinned?: boolean
+          platform: string
+          poster?: string | null
+          release_date?: string | null
+          rt_id?: string | null
+          rt_score?: number | null
+          scores_checked_at?: string | null
+          status?: string | null
+          title: string
+          tmdb_id?: number | null
+          tmdb_rating?: number | null
+          tmdb_status?: string | null
+          tmdb_votes?: number | null
+          top_cast?: string[] | null
+          trailer_key?: string | null
+        }
+        Update: {
+          additional_franchises?: string[]
+          backdrop?: string | null
+          creators?: string[] | null
+          franchise?: string | null
+          genre?: string | null
+          genre_ids?: number[] | null
+          id?: number
+          imdb_id?: string | null
+          imdb_rating?: number | null
+          imdb_votes?: number | null
+          last_activity_at?: string | null
+          library_state?: string
+          metacritic_id?: string | null
+          metascore?: number | null
+          origin_country?: string[] | null
+          original_language?: string | null
+          overview?: string | null
+          pinned?: boolean
+          platform?: string
+          poster?: string | null
+          release_date?: string | null
+          rt_id?: string | null
+          rt_score?: number | null
+          scores_checked_at?: string | null
+          status?: string | null
+          title?: string
+          tmdb_id?: number | null
+          tmdb_rating?: number | null
+          tmdb_status?: string | null
+          tmdb_votes?: number | null
+          top_cast?: string[] | null
+          trailer_key?: string | null
+        }
+        Relationships: []
+      }
       uk_bank_holidays: {
         Row: {
           date: string
@@ -2846,6 +3280,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           date: string
           region: string
@@ -2857,168 +3292,6 @@ export type Database = {
           region?: string
           title?: string
           updated_at?: string
-        }
-        Relationships: []
-      }
-      tv_shows: {
-        Row: {
-          additional_franchises: string[]
-          genre_ids: number[] | null
-          original_language: string | null
-          origin_country: string[] | null
-          library_state: string
-          backdrop: string | null
-          creators: string[] | null
-          genre: string | null
-          id: number
-          imdb_id: string | null
-          imdb_rating: number | null
-          imdb_votes: number | null
-          tmdb_rating: number | null
-          tmdb_votes: number | null
-          metacritic_id: string | null
-          metascore: number | null
-          overview: string | null
-          pinned: boolean
-          platform: string
-          poster: string | null
-          release_date: string | null
-          rt_id: string | null
-          rt_score: number | null
-          scores_checked_at: string | null
-          status: string | null
-          tmdb_status: string | null
-          franchise: string | null
-          last_activity_at: string | null
-          title: string
-          tmdb_id: number | null
-          top_cast: string[] | null
-          trailer_key: string | null
-        }
-        Insert: {
-          additional_franchises?: string[]
-          genre_ids?: number[] | null
-          original_language?: string | null
-          origin_country?: string[] | null
-          library_state?: string
-          backdrop?: string | null
-          creators?: string[] | null
-          genre?: string | null
-          id?: number
-          imdb_id?: string | null
-          imdb_rating?: number | null
-          imdb_votes?: number | null
-          tmdb_rating?: number | null
-          tmdb_votes?: number | null
-          metacritic_id?: string | null
-          metascore?: number | null
-          overview?: string | null
-          pinned?: boolean
-          platform: string
-          poster?: string | null
-          release_date?: string | null
-          rt_id?: string | null
-          rt_score?: number | null
-          scores_checked_at?: string | null
-          status?: string | null
-          tmdb_status?: string | null
-          franchise?: string | null
-          last_activity_at?: string | null
-          title: string
-          tmdb_id?: number | null
-          top_cast?: string[] | null
-          trailer_key?: string | null
-        }
-        Update: {
-          additional_franchises?: string[]
-          genre_ids?: number[] | null
-          original_language?: string | null
-          origin_country?: string[] | null
-          library_state?: string
-          backdrop?: string | null
-          creators?: string[] | null
-          genre?: string | null
-          id?: number
-          imdb_id?: string | null
-          imdb_rating?: number | null
-          imdb_votes?: number | null
-          tmdb_rating?: number | null
-          tmdb_votes?: number | null
-          metacritic_id?: string | null
-          metascore?: number | null
-          overview?: string | null
-          pinned?: boolean
-          platform?: string
-          poster?: string | null
-          release_date?: string | null
-          rt_id?: string | null
-          rt_score?: number | null
-          scores_checked_at?: string | null
-          status?: string | null
-          tmdb_status?: string | null
-          franchise?: string | null
-          last_activity_at?: string | null
-          title?: string
-          tmdb_id?: number | null
-          top_cast?: string[] | null
-          trailer_key?: string | null
-        }
-        Relationships: []
-      }
-      visited_cities: {
-        Row: {
-          city_name: string
-          country_code: string
-          created_at: string | null
-          dot_col: number
-          dot_row: number
-          id: number
-          lat: number
-          lon: number
-        }
-        Insert: {
-          city_name: string
-          country_code: string
-          created_at?: string | null
-          dot_col: number
-          dot_row: number
-          id?: number
-          lat: number
-          lon: number
-        }
-        Update: {
-          city_name?: string
-          country_code?: string
-          created_at?: string | null
-          dot_col?: number
-          dot_row?: number
-          id?: number
-          lat?: number
-          lon?: number
-        }
-        Relationships: []
-      }
-      visited_countries: {
-        Row: {
-          country_code: string
-          country_name: string
-          created_at: string
-          flag_url: string | null
-          id: number
-        }
-        Insert: {
-          country_code: string
-          country_name: string
-          created_at?: string
-          flag_url?: string | null
-          id?: number
-        }
-        Update: {
-          country_code?: string
-          country_name?: string
-          created_at?: string
-          flag_url?: string | null
-          id?: number
         }
         Relationships: []
       }
@@ -3034,6 +3307,7 @@ export type Database = {
           title: string
           tmdb_id: number
         }
+        ComputedFields: never
         Insert: {
           id?: never
           media_type: string
@@ -3074,6 +3348,7 @@ export type Database = {
           name: string
           tmdb_collection_id: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -3090,6 +3365,65 @@ export type Database = {
         }
         Relationships: []
       }
+      visited_cities: {
+        Row: {
+          city_name: string
+          country_code: string
+          created_at: string | null
+          dot_col: number
+          dot_row: number
+          id: number
+          lat: number
+          lon: number
+        }
+        ComputedFields: never
+        Insert: {
+          city_name: string
+          country_code: string
+          created_at?: string | null
+          dot_col: number
+          dot_row: number
+          id?: number
+          lat: number
+          lon: number
+        }
+        Update: {
+          city_name?: string
+          country_code?: string
+          created_at?: string | null
+          dot_col?: number
+          dot_row?: number
+          id?: number
+          lat?: number
+          lon?: number
+        }
+        Relationships: []
+      }
+      visited_countries: {
+        Row: {
+          country_code: string
+          country_name: string
+          created_at: string
+          flag_url: string | null
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          country_code: string
+          country_name: string
+          created_at?: string
+          flag_url?: string | null
+          id?: number
+        }
+        Update: {
+          country_code?: string
+          country_name?: string
+          created_at?: string
+          flag_url?: string | null
+          id?: number
+        }
+        Relationships: []
+      }
       watchlist_collection_parts: {
         Row: {
           collection_id: number
@@ -3099,6 +3433,7 @@ export type Database = {
           title: string
           tmdb_id: number
         }
+        ComputedFields: never
         Insert: {
           collection_id: number
           poster_path?: string | null
@@ -3127,6 +3462,7 @@ export type Database = {
           title: string
           tmdb_id: number
         }
+        ComputedFields: never
         Insert: {
           collection_id: number
           collection_name: string
@@ -3160,6 +3496,7 @@ export type Database = {
           source: string
           tmdb_id: number
         }
+        ComputedFields: never
         Insert: {
           answered_at?: string
           created_at?: string
@@ -3193,15 +3530,16 @@ export type Database = {
           id: number
           kind: string
           occurred_at: string
-          payload: Json
+          payload: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           entity_id: number
           entity_type: string
           id?: never
           kind: string
           occurred_at?: string
-          payload?: Json
+          payload?: NonNullable<Json>
         }
         Update: {
           entity_id?: number
@@ -3209,7 +3547,7 @@ export type Database = {
           id?: never
           kind?: string
           occurred_at?: string
-          payload?: Json
+          payload?: NonNullable<Json>
         }
         Relationships: []
       }
@@ -3220,6 +3558,7 @@ export type Database = {
           media: string
           tmdb_id: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: never
@@ -3245,6 +3584,7 @@ export type Database = {
           tv_show_id: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           episode_id?: number | null
           id?: never
@@ -3299,19 +3639,20 @@ export type Database = {
       watchlist_wikidata_cache: {
         Row: {
           lookup: string
-          results: Json
+          results: NonNullable<Json>
           seed_ids: number[]
           synced_at: string
         }
+        ComputedFields: never
         Insert: {
           lookup: string
-          results: Json
+          results: NonNullable<Json>
           seed_ids?: number[]
           synced_at?: string
         }
         Update: {
           lookup?: string
-          results?: Json
+          results?: NonNullable<Json>
           seed_ids?: number[]
           synced_at?: string
         }
@@ -3326,6 +3667,7 @@ export type Database = {
           scheduled_date: string | null
           tv_show_id: number | null
         }
+        ComputedFields: never
         Insert: {
           day_of_week: string
           id?: number
@@ -3366,6 +3708,7 @@ export type Database = {
           last_watched_at: string | null
           tv_show_id: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "tv_show_seasons_tv_show_id_fkey"
@@ -3391,6 +3734,7 @@ export type Database = {
           title: string | null
           tv_show_id: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "tv_show_seasons_tv_show_id_fkey"
@@ -3403,10 +3747,22 @@ export type Database = {
       }
     }
     Functions: {
-      capture_finance_snapshots: { Args: never; Returns: undefined }
+      capture_finance_snapshots: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       check_rate_limit: {
         Args: { p_key: string; p_limit: number; p_window_seconds: number }
         Returns: boolean
+      }
+      edit_watchlist_franchise_membership: {
+        Args: {
+          p_add: boolean
+          p_id: number
+          p_media_type: string
+          p_name: string
+        }
+        Returns: string[]
       }
       get_active_rate_limits: {
         Args: Record<PropertyKey, never>
@@ -3415,10 +3771,6 @@ export type Database = {
           key: string
           window_start: string
         }[]
-      }
-      edit_watchlist_franchise_membership: {
-        Args: { p_media_type: string; p_id: number; p_name: string; p_add: boolean }
-        Returns: string[]
       }
       import_watch_history: {
         Args: {
@@ -3429,20 +3781,38 @@ export type Database = {
         }
         Returns: Json
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      prune_unowned_tv_episodes: {
+        Args: { p_ids: number[] }
+        Returns: number[]
+      }
+      prune_unowned_tv_seasons: { Args: { p_ids: number[] }; Returns: number[] }
       reorder_viewing_order: {
         Args: { p_entry_ids: number[]; p_order_id: number }
         Returns: undefined
       }
+      set_critic_links: {
+        Args: { p_movies: Json; p_shows: Json }
+        Returns: number
+      }
+      set_season_omdb_scores: {
+        Args: { p_checked_at: string; p_episodes: Json; p_season_id: number }
+        Returns: undefined
+      }
       set_watched: {
         Args: {
-          p_at?: string | null
+          p_at?: string
           p_ids: number[]
           p_kind: string
           p_watched: boolean
           p_when?: string
         }
         Returns: number
+      }
+      travel_restore: { Args: { payload: Json }; Returns: Json }
+      valid_watchlist_franchise_names: {
+        Args: { p_names: string[] }
+        Returns: boolean
       }
     }
     Enums: {

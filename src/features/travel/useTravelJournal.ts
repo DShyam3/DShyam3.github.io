@@ -1,13 +1,12 @@
 import { useCallback, useMemo } from 'react';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import type { Database, Json } from '@/integrations/supabase/types';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import { EMPTY_JOURNAL, type JournalDraft, type JournalRows, type JournalTable, type TravelItinerary, type TravelJournal } from './journal-types';
 
-// Same dynamic-table boundary as useSupabaseTable. Row contracts live beside the feature.
-const db = supabase as unknown as SupabaseClient;
+type PublicTables = Database['public']['Tables'];
 const tables = { trips: 'travel_trips', visits: 'travel_visits', memories: 'travel_memories', itinerary: 'travel_itinerary' } as const;
 const commonColumns = 'id,owner_id,created_at,updated_at,is_public';
 const columns = {
@@ -15,7 +14,7 @@ const columns = {
   visits: `${commonColumns},trip_id,country_code,city_key,city_name,start_date,end_date,status,notes`,
   memories: `${commonColumns},trip_id,visit_id,country_code,city_key,city_name,kind,title,body,category,link_url,photo_path,is_cover,sort_order`,
   itinerary: `${commonColumns},trip_id,kind,title,start_date,end_date,start_time,end_time,time_zone,arrival_time_zone,origin,destination,notes,source_key,source_name,status`,
-};
+} as const;
 // Anonymous readers have no grant on source_key / source_name, so the public list omits them.
 const publicItineraryColumns = `${commonColumns},trip_id,kind,title,start_date,end_date,start_time,end_time,time_zone,arrival_time_zone,origin,destination,notes,status`;
 
@@ -26,9 +25,13 @@ export const travelJournalQuery = (userId: string | undefined, isAdmin: boolean)
       async function read<K extends JournalTable>(table: K): Promise<JournalRows[K][]> {
         const result = await selectAllPages<JournalRows[K]>(
           async (from, to) => {
-            const { data, error, count } = await db.from(tables[table]).select(table === 'itinerary' && !isAdmin ? publicItineraryColumns : columns[table], { count: 'exact' })
-              .order('id').range(from, to).abortSignal(signal);
-            return { data: data as unknown as JournalRows[K][] | null, error, count };
+            const { data, error, count } = await supabase
+              .from(tables[table])
+              .select(table === 'itinerary' && !isAdmin ? publicItineraryColumns : columns[table], { count: 'exact' })
+              .order('id')
+              .range(from, to)
+              .abortSignal(signal);
+            return { data: data as JournalRows[K][] | null, error, count };
           },
           row => row.id,
         );
@@ -63,19 +66,46 @@ export function useTravelJournal() {
 
   const save = useCallback(async <K extends JournalTable>(table: K, draft: JournalDraft<JournalRows[K]>, existing?: JournalRows[K]) => {
     await mutateAsync(async () => {
-      const values = { ...draft, owner_id: userId };
-      const result = existing
-        ? await db.from(tables[table]).update(values).eq('id', existing.id).eq('owner_id', userId)
-          .eq('updated_at', existing.updated_at).select('id').single()
-        : await db.from(tables[table]).insert(values).select('id').single();
+      if (!userId) throw new Error('Sign in as the owner to edit travel.');
+      const runSave = async (tableName: keyof Pick<PublicTables, 'travel_trips' | 'travel_visits' | 'travel_memories' | 'travel_itinerary'>) => {
+        if (tableName === 'travel_trips') {
+          const values: PublicTables['travel_trips']['Insert'] = { ...(draft as JournalDraft<JournalRows['trips']>), owner_id: userId };
+          return existing
+            ? supabase.from('travel_trips').update(values).eq('id', existing.id).eq('owner_id', userId).eq('updated_at', existing.updated_at).select('id').single()
+            : supabase.from('travel_trips').insert(values).select('id').single();
+        }
+        if (tableName === 'travel_visits') {
+          const values: PublicTables['travel_visits']['Insert'] = { ...(draft as JournalDraft<JournalRows['visits']>), owner_id: userId };
+          return existing
+            ? supabase.from('travel_visits').update(values).eq('id', existing.id).eq('owner_id', userId).eq('updated_at', existing.updated_at).select('id').single()
+            : supabase.from('travel_visits').insert(values).select('id').single();
+        }
+        if (tableName === 'travel_memories') {
+          const values: PublicTables['travel_memories']['Insert'] = { ...(draft as JournalDraft<JournalRows['memories']>), owner_id: userId };
+          return existing
+            ? supabase.from('travel_memories').update(values).eq('id', existing.id).eq('owner_id', userId).eq('updated_at', existing.updated_at).select('id').single()
+            : supabase.from('travel_memories').insert(values).select('id').single();
+        }
+        const values: PublicTables['travel_itinerary']['Insert'] = { ...(draft as JournalDraft<JournalRows['itinerary']>), owner_id: userId };
+        return existing
+          ? supabase.from('travel_itinerary').update(values).eq('id', existing.id).eq('owner_id', userId).eq('updated_at', existing.updated_at).select('id').single()
+          : supabase.from('travel_itinerary').insert(values).select('id').single();
+      };
+      const result = await runSave(tables[table]);
       if (result.error || !result.data) throw new Error('Could not save. Refresh if this record changed in another tab.');
     });
   }, [mutateAsync, userId]);
 
   const remove = useCallback(async <K extends JournalTable>(table: K, row: JournalRows[K]) => {
     await mutateAsync(async () => {
-      const { data, error } = await db.from(tables[table]).delete().eq('id', row.id).eq('owner_id', userId)
-        .eq('updated_at', row.updated_at).select('id').single();
+      if (!userId) throw new Error('Sign in as the owner to edit travel.');
+      const runDelete = async (tableName: keyof Pick<PublicTables, 'travel_trips' | 'travel_visits' | 'travel_memories' | 'travel_itinerary'>) => {
+        if (tableName === 'travel_trips') return supabase.from('travel_trips').delete().eq('id', row.id).eq('owner_id', userId).eq('updated_at', row.updated_at).select('id').single();
+        if (tableName === 'travel_visits') return supabase.from('travel_visits').delete().eq('id', row.id).eq('owner_id', userId).eq('updated_at', row.updated_at).select('id').single();
+        if (tableName === 'travel_memories') return supabase.from('travel_memories').delete().eq('id', row.id).eq('owner_id', userId).eq('updated_at', row.updated_at).select('id').single();
+        return supabase.from('travel_itinerary').delete().eq('id', row.id).eq('owner_id', userId).eq('updated_at', row.updated_at).select('id').single();
+      };
+      const { data, error } = await runDelete(tables[table]);
       if (error || !data) throw new Error('Could not remove. Unlink dependent records first, or refresh if the record changed.');
     });
   }, [mutateAsync, userId]);
@@ -83,15 +113,18 @@ export function useTravelJournal() {
   const importItinerary = useCallback(async (rows: JournalDraft<TravelItinerary>[]) => {
     if (!rows.length || rows.length > 2000) throw new Error('Choose between 1 and 2,000 rows.');
     await mutateAsync(async () => {
+      if (!userId) throw new Error('Sign in as the owner to edit travel.');
       // One statement: either the entire reviewed batch saves, or none does.
-      const { error } = await db.from('travel_itinerary').insert(rows.map(row => ({ ...row, owner_id: userId, is_public: false })));
+      const { error } = await supabase
+        .from('travel_itinerary')
+        .insert(rows.map(row => ({ ...row, owner_id: userId, is_public: false })));
       if (error) throw new Error('Import was not saved. Refresh and check for duplicate journeys before retrying.');
     });
   }, [mutateAsync, userId]);
 
   const restore = useCallback(async (backup: TravelJournal & { version: 1 }) => {
     await mutateAsync(async () => {
-      const { error } = await db.rpc('travel_restore', { payload: backup });
+      const { error } = await supabase.rpc('travel_restore', { payload: backup as unknown as Json });
       if (error) throw new Error('Restore was not saved. Existing records or missing photo files may conflict with this backup.');
     });
   }, [mutateAsync]);
