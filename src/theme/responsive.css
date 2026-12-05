@@ -53,6 +53,22 @@
     border-radius: 1.5rem;
     background-color: hsl(var(--card) / .22);
   }
+  /* Keep the main card's scrollbar inset from the edge and clear of both
+     1.5rem rounded corners (and below any pinned toolbar). */
+  .app-frame::-webkit-scrollbar {
+    width: 12px;
+  }
+  .app-frame::-webkit-scrollbar-track {
+    margin-top: 20px;
+    margin-bottom: 20px;
+  }
+  .app-frame[data-toolbar-pin="on"]::-webkit-scrollbar-track {
+    margin-top: calc(var(--toolbar-h, 0px) + 8px);
+  }
+  .app-frame::-webkit-scrollbar-thumb {
+    border: 4px solid transparent;
+    background-clip: content-box;
+  }
 }
 /* round() is Chrome 125+, Firefox 118+; before it the gutters would compute to 0. */
 @supports not (width: round(1px, 1px)) {
