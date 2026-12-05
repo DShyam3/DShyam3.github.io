@@ -95,10 +95,15 @@ function specLines(specs: string): Map<string, string> {
   return lines;
 }
 
-const gigabytes = (text: string | undefined): number | null => {
-  const match = text?.match(/(\d+(?:\.\d+)?)\s*(tb|gb?)\b/i);
+/**
+ * "64GB", "1 TB", "16G". With `kits`, "2x16GB" is 32: only RAM lines are kits,
+ * since a GPU name such as "Windforce 3X 16G" is not. The leading \b keeps
+ * "LPDDR5X 32GB" and "GDDR6X 24GB" from reading as multipliers.
+ */
+const gigabytes = (text: string | undefined, kits = false): number | null => {
+  const match = text?.match(/(?:\b(\d{1,2})\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(tb|gb?)\b/i);
   if (!match) return null;
-  return Number(match[1]) * (match[2].toLowerCase() === 'tb' ? 1024 : 1);
+  return Number((kits && match[1]) || 1) * Number(match[2]) * (match[3].toLowerCase() === 'tb' ? 1024 : 1);
 };
 
 const firstOf = (lines: Map<string, string>, labels: readonly string[]) =>
@@ -114,7 +119,7 @@ export function parseMachine(device: InventoryDevice): Machine | null {
   if (!device.specs || device.is_wishlist) return null;
   const lines = specLines(device.specs);
   const ram = firstOf(lines, ['ram', 'memory', 'unified memory']);
-  const ramGb = gigabytes(ram);
+  const ramGb = gigabytes(ram, true);
   if (!ramGb) return null;
 
   const chipText = [firstOf(lines, ['chip', 'soc', 'cpu', 'processor']), lines.get('model'), device.name].join(' ');
@@ -148,7 +153,8 @@ export function parseMachine(device: InventoryDevice): Machine | null {
     return {
       id: device.id,
       name: device.name,
-      summary: `${key ? `RTX ${key.replace(/\b\w/g, (c) => c.toUpperCase())}` : gpu} · ${vramGb} GB VRAM + ${ramGb} GB RAM`,
+      // Only a GeForce from the table is named RTX; anything else keeps its own spec text.
+      summary: `${known ? `RTX ${key!.replace(/\b\w/g, (c) => c.toUpperCase())}` : gpu} · ${vramGb} GB VRAM + ${ramGb} GB RAM`,
       kind: 'discrete',
       ramGb,
       vramGb,
@@ -226,12 +232,16 @@ export function fitModel(machine: Machine, totalB: number, activeB: number = tot
   if (machine.slowGb > 0 && needGb <= machine.fastGb + machine.slowGb) {
     const fastShare = Math.min(machine.fastGb / needGb, 1);
     const tps = speed(Q4.bits, fastShare);
+    // With the GPU's bandwidth unknown, the RAM share alone caps the speed; a cap under usable is enough to say slow.
+    const ceiling = tps === null && machine.slowBandwidth
+      ? (BANDWIDTH_EFFICIENCY * machine.slowBandwidth) / (((activeB * Q4.bits) / 8) * (1 - fastShare))
+      : null;
     return {
       quant: Q4,
       placement: machine.fastGb > 0 ? 'split' : 'cpu',
       needGb,
       tokensPerSecond: tps,
-      verdict: verdictFor(tps),
+      verdict: ceiling !== null && ceiling < USABLE_TOKENS_PER_SECOND ? 'slow' : verdictFor(tps),
     };
   }
   return { quant: null, placement: null, needGb, tokensPerSecond: null, verdict: 'no' };

@@ -26,7 +26,9 @@ const HEADLINES = 60;
 export function useNewsData() {
   const headlines = useQuery(
     supabaseTableQuery<HeadlineRow>('news_items', {
-      columns: 'id, source_id, title, url, summary, published_at',
+      // The inner join drops a disabled source's items before the limit, not after it.
+      columns: 'id, source_id, title, url, summary, published_at, news_sources!inner(enabled)',
+      filter: { column: 'news_sources.enabled', value: true },
       orderBy: { column: 'published_at' },
       limit: HEADLINES,
     }),
