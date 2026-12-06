@@ -564,64 +564,6 @@ CREATE OR REPLACE TRIGGER "tr_log_tv_show_watchlist_event" AFTER UPDATE ON "publ
 
 CREATE OR REPLACE TRIGGER "tr_log_movie_watchlist_event" AFTER UPDATE ON "public"."movies" FOR EACH ROW EXECUTE FUNCTION "public"."log_watchlist_event"();
 
--- Derives "what to watch next" per show so the same rule lives in one place
--- for both the Vite bundle and the watchlist-cron-sync Deno function, instead
--- of being reimplemented in TypeScript on each side.
---
--- `security_invoker = true` is load-bearing, not decoration: without it this
--- view runs as its owner and reads straight past the RLS on the three
--- underlying tables, turning a public-read surface into an admin-only-in-name
--- one. Postgres 15.8 supports it; this must not ship without it.
---
--- Season 0 is TMDB's "Specials". It sorts ahead of season 1 under the
--- DISTINCT ON ordering, so without `season_number > 0` a show with an unwatched
--- special led Watch Next with it. A show whose only unwatched episodes are
--- specials is therefore absent from the view; that is intended.
-CREATE OR REPLACE VIEW "public"."watchlist_up_next" WITH (security_invoker = true) AS
-SELECT DISTINCT ON (s.tv_show_id)
-       s.tv_show_id,
-       sh.title,
-       sh.poster,
-       sh.platform,
-       s.season_number,
-       e.episode_number,
-       e.title         AS episode_title,
-       e.release_date,
-       e.runtime,
-       CASE
-         WHEN e.release_date IS NULL            THEN 'unscheduled'
-         WHEN e.release_date <= CURRENT_DATE     THEN 'ready'
-         ELSE                                         'upcoming'
-       END             AS state,
-       -- Distinguishes "continue watching" from "start watching". Without it
-       -- the view cannot tell a show mid-run from one never opened, and the
-       -- Up Next rail would invite you to begin twelve things at once.
-       EXISTS (
-         SELECT 1
-         FROM   "public"."tv_show_episodes" we
-         JOIN   "public"."tv_show_seasons"  ws ON ws.id = we.season_id
-         WHERE  ws.tv_show_id = s.tv_show_id
-           AND  we.watched = true
-       )               AS has_started,
-       -- True when an episode of THIS SAME season is already watched, i.e. you
-       -- are mid-run rather than merely having finished something years ago.
-       -- has_started cannot make that distinction: a show whose S1 you
-       -- completed in 2023 has_started forever, which is what turned the Up
-       -- Next rail into the whole library. The rail filters on this OR a
-       -- recent air date; the difference is "keep going" versus "just dropped".
-       EXISTS (
-         SELECT 1
-         FROM   "public"."tv_show_episodes" se
-         WHERE  se.season_id = e.season_id
-           AND  se.watched = true
-       )               AS season_in_progress
-FROM   "public"."tv_show_episodes" e
-JOIN   "public"."tv_show_seasons"  s  ON s.id = e.season_id
-JOIN   "public"."tv_shows"         sh ON sh.id = s.tv_show_id
-WHERE  e.watched = false
-  AND  s.season_number > 0
-ORDER  BY s.tv_show_id, s.season_number, e.episode_number;
-
 -- Grants
 
 GRANT SELECT ON TABLE "public"."favourites" TO "anon";
@@ -709,19 +651,6 @@ GRANT ALL ON TABLE "public"."weekly_schedule" TO "service_role";
 GRANT ALL ON SEQUENCE "public"."weekly_schedule_id_seq" TO "authenticated";
 
 GRANT ALL ON SEQUENCE "public"."weekly_schedule_id_seq" TO "service_role";
-
--- watchlist_up_next is a read composition of three already-public-read
--- tables (see the "Public Read Access" policies above), so it is a public
--- surface deliberately, not an oversight -- it carries no is_admin() gate.
---
--- SELECT only: a fresh build starts from the image's default of ALL on a newly
--- created view (90_privileges.sql narrows the default last), and pg_dump emits
--- GRANT and never REVOKE, so without the REVOKE below anon and authenticated
--- would hold INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES and TRIGGER on it
--- as they did before 20260929202643.
-REVOKE ALL ON TABLE "public"."watchlist_up_next" FROM PUBLIC, "anon", "authenticated";
-
-GRANT SELECT ON TABLE "public"."watchlist_up_next" TO "anon", "authenticated";
 
 -- watchlist_events grants: narrower than every other table in this file, on
 -- purpose. A fresh build starts from the image's default of ALL on a newly
