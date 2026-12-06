@@ -65,7 +65,6 @@ const PUBLIC_WATCHLIST_KEYS = new Set([
   'tmdb-film-universes',
   'film-universes',
   // A person's best-known films on TMDB, for Discover's Likely seen.
-  'discovery',
   'discovery-person',
   'discovery-source',
   // Every title's synopsis, credits and episode titles (title-details-query).
@@ -115,6 +114,7 @@ export function isPersistablePublicQueryKey(queryKey: QueryKey): boolean {
   if (root === 'favourites' && second === 'titles') return true;
   if (root === 'travel' && (second === 'visited-countries' || second === 'visited-cities')) return true;
   if (root === 'travel-journal' && second === 'public' && third === false) return true;
+  if (root === 'watchlist' && second === 'discovery' && third === 'upcoming') return true;
   if (root === 'watchlist' && typeof second === 'string' && PUBLIC_WATCHLIST_KEYS.has(second)) return true;
 
   return false;
