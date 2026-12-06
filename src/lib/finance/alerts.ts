@@ -56,7 +56,9 @@ export type FinanceAlert =
       thresholdPercent: number;
       highestCardName: string;
       highestCardPercent: number;
-    };
+    }
+  /** Bureaus that have been logged before but not yet this calendar month. */
+  | { code: 'credit_scores_due'; severity: 'info'; bureauNames: string[] };
 
 export interface AlertBill {
   id: string;
@@ -98,6 +100,13 @@ export interface AlertCreditCard {
   creditLimit: number | null;
 }
 
+export interface AlertCreditBureau {
+  /** Display name, as the bureau is labelled on screen. */
+  name: string;
+  /** YYYY-MM-DD of every score logged for it. Empty = not tracked. */
+  scoreDates: string[];
+}
+
 export interface AlertInput {
   hasBudget: boolean;
   totalBudget: number;
@@ -109,6 +118,7 @@ export interface AlertInput {
   goals: AlertGoal[];
   debts: AlertDebt[];
   creditCards: AlertCreditCard[];
+  creditBureaus: AlertCreditBureau[];
 }
 
 /** A bill falling due within this many days counts as imminent. */
@@ -317,6 +327,16 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
       severity: 'info',
       count: input.unreviewedCount,
     });
+  }
+
+  // Scores refresh monthly, so a bureau is due once a new month starts without
+  // one. A bureau never logged is not being tracked, so it never nags.
+  const thisMonth = today.slice(0, 7);
+  const dueBureaus = input.creditBureaus
+    .filter(b => b.scoreDates.length > 0 && b.scoreDates.every(d => d.slice(0, 7) < thisMonth))
+    .map(b => b.name);
+  if (dueBureaus.length > 0) {
+    alerts.push({ code: 'credit_scores_due', severity: 'info', bureauNames: dueBureaus });
   }
 
   return alerts.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);

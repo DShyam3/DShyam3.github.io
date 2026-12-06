@@ -11,7 +11,8 @@ import { deriveAlerts, rateInForce, type FinanceAlert } from '@/lib/finance';
 import { isDueThisMonth } from './finance-defaults';
 
 export function useFinanceAlerts(today: string): FinanceAlert[] {
-  const { recurrings, mockTransactions, goals, bankAccounts, debts } = useFinanceData();
+  const { recurrings, mockTransactions, goals, bankAccounts, debts, creditBureaus, creditScores } =
+    useFinanceData();
   const { hasBudget, totalBudget, totalSpent, currentMonth } = useFinanceTotals();
 
   const liquidAssets = bankAccounts
@@ -58,6 +59,10 @@ export function useFinanceAlerts(today: string): FinanceAlert[] {
       creditCards: bankAccounts
         .filter(a => a.type === 'credit')
         .map(a => ({ id: a.id, name: a.name, balance: a.balance, creditLimit: a.creditLimit ?? null })),
+      creditBureaus: creditBureaus.map(b => ({
+        name: b.label,
+        scoreDates: (creditScores[b.key] ?? []).map(s => s.date),
+      })),
     },
     today,
   );
