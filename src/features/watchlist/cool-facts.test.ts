@@ -93,4 +93,56 @@ describe('computeCoolFacts', () => {
     expect(facts.mostWatchedShow).toMatchObject({ title: 'Finished Mini-Series', episodes: 2, minutes: 120 });
     expect(facts.longestWatchedMovie).toBeNull();
   });
+
+  it('ranks highest rated watched titles across My score, IMDb, TMDB, RT, and Metacritic', () => {
+    const items: WatchlistItem[] = [
+      {
+        id: '1',
+        title: 'Watched Classic',
+        category: 'Movies',
+        created_at: '2026-01-01',
+        watched: true,
+        personal_rating: 9.5,
+        imdb_rating: 8.8,
+        imdb_votes: 500_000,
+        tmdb_rating: 8.4,
+        tmdb_votes: 20_000,
+        rt_score: 96,
+        metascore: 91,
+      },
+      {
+        id: '2',
+        title: 'Tie Breaker Film',
+        category: 'Movies',
+        created_at: '2026-01-02',
+        watched: true,
+        personal_rating: 10,
+        imdb_rating: 8.8,
+        imdb_votes: 900_000,
+        tmdb_rating: 8.6,
+        tmdb_votes: 10_000,
+        rt_score: 98,
+        metascore: 88,
+      },
+      {
+        id: '3',
+        title: 'Unwatched Gem',
+        category: 'Movies',
+        created_at: '2026-01-03',
+        watched: false,
+        personal_rating: 10,
+        imdb_rating: 9.9,
+        tmdb_rating: 9.9,
+        rt_score: 100,
+        metascore: 100,
+      },
+    ];
+
+    const facts = computeCoolFacts(items, new Map());
+    expect(facts.highestRated.mine.map((x) => x.title)).toEqual(['Tie Breaker Film', 'Watched Classic']);
+    expect(facts.highestRated.imdb.map((x) => x.title)).toEqual(['Tie Breaker Film', 'Watched Classic']);
+    expect(facts.highestRated.tmdb.map((x) => x.title)).toEqual(['Tie Breaker Film', 'Watched Classic']);
+    expect(facts.highestRated.rt.map((x) => x.title)).toEqual(['Tie Breaker Film', 'Watched Classic']);
+    expect(facts.highestRated.metacritic.map((x) => x.title)).toEqual(['Watched Classic', 'Tie Breaker Film']);
+  });
 });

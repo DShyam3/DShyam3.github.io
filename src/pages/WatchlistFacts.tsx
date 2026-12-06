@@ -10,6 +10,7 @@ import {
   ListVideo,
   Loader2,
   Search,
+  Star,
   Trophy,
   Tv,
   User,
@@ -30,10 +31,13 @@ import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { PersonFilmographyDialog } from '@/features/watchlist/components/PersonFilmographyDialog';
 import { PlatformLogo, hasPlatformLogo } from '@/features/watchlist/components/PlatformLogo';
+import { ImdbLogo, MetacriticLogo, RottenTomatoesLogo, TmdbLogo } from '@/features/watchlist/components/ScoreLogos';
 import { SectionFailure } from '@/features/watchlist/components/SectionFailure';
 import {
   computeCoolFacts,
+  type CoolFactsRatingSource,
   type LabelCount,
+  type RatedHighlight,
   type WatchedPersonStat,
 } from '@/features/watchlist/cool-facts';
 import { fetchWatchlistCreditsIndex } from '@/features/watchlist/cool-facts-query';
@@ -49,6 +53,125 @@ const DIARY_SUB_TABS: { key: DiarySubTab; label: string }[] = [
 ];
 
 type PeopleTab = 'all' | 'cast' | 'directors' | 'creators';
+
+const RATING_SOURCE_TABS: readonly { key: CoolFactsRatingSource; label: string }[] = [
+  { key: 'mine', label: 'My score' },
+  { key: 'imdb', label: 'IMDb' },
+  { key: 'tmdb', label: 'TMDB' },
+  { key: 'rt', label: 'RT' },
+  { key: 'metacritic', label: 'Metacritic' },
+];
+
+function RatingSourceBadge({ source, score }: { source: CoolFactsRatingSource; score: number }) {
+  if (source === 'mine') {
+    return (
+      <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums text-foreground">
+        <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
+        {score}/10
+      </span>
+    );
+  }
+  if (source === 'imdb') {
+    return (
+      <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums text-foreground">
+        <ImdbLogo className="h-4 w-8" />
+        {score.toFixed(1)}
+      </span>
+    );
+  }
+  if (source === 'tmdb') {
+    return (
+      <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums text-foreground">
+        <TmdbLogo className="h-4 w-9" />
+        {score.toFixed(1)}
+      </span>
+    );
+  }
+  if (source === 'rt') {
+    return (
+      <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums text-foreground">
+        <RottenTomatoesLogo score={score} className="h-4 w-4" />
+        {Math.round(score)}%
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold tabular-nums text-foreground">
+      <MetacriticLogo className="h-4 w-4" />
+      {Math.round(score)}
+    </span>
+  );
+}
+
+function HighestRatedSection({
+  highestRated,
+}: {
+  highestRated: Record<CoolFactsRatingSource, RatedHighlight[]>;
+}) {
+  const availableTabs = RATING_SOURCE_TABS.filter((tab) => highestRated[tab.key].length > 0);
+  const [pickedSource, setPickedSource] = useState<CoolFactsRatingSource | null>(null);
+  if (availableTabs.length === 0) return null;
+
+  const activeSource =
+    pickedSource && availableTabs.some((t) => t.key === pickedSource)
+      ? pickedSource
+      : availableTabs[0].key;
+  const items = highestRated[activeSource];
+
+  return (
+    <section aria-labelledby="facts-highest-rated-heading" className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3">
+        <h2 id="facts-highest-rated-heading" className="text-[1.4rem] leading-tight">
+          <DotMatrixText text="HIGHEST RATED WATCHED" size="sm" />
+        </h2>
+        <SegmentedControl
+          label="Rating source"
+          options={availableTabs}
+          value={activeSource}
+          onChange={setPickedSource}
+        />
+      </div>
+
+      <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {items.map((entry, idx) => (
+          <li
+            key={`${entry.category}:${entry.id}`}
+            className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3 sm:flex-col sm:items-stretch"
+          >
+            <div className="relative aspect-[2/3] w-14 shrink-0 overflow-hidden rounded-lg bg-muted sm:w-full">
+              {entry.imageUrl ? (
+                <img
+                  src={entry.imageUrl}
+                  alt={entry.title}
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                  {entry.category === 'Movies' ? <Film className="h-5 w-5" /> : <Tv className="h-5 w-5" />}
+                </div>
+              )}
+              <span className="absolute left-2 top-2 rounded-full bg-background/85 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-foreground shadow-sm">
+                #{idx + 1}
+              </span>
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="truncate font-serif text-sm font-semibold text-foreground" title={entry.title}>
+                {entry.title}
+              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {entry.year ?? (entry.category === 'Movies' ? 'Film' : 'Series')}
+                </span>
+                <RatingSourceBadge source={activeSource} score={entry.score} />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 
 const PEOPLE_TABS: readonly { key: PeopleTab; label: string }[] = [
   { key: 'all', label: 'All roles' },
@@ -682,6 +805,8 @@ export default function WatchlistFacts() {
                 </div>
               ) : null}
             </div>
+
+            <HighestRatedSection highestRated={facts.highestRated} />
 
             <section aria-labelledby="facts-people-heading" className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3">

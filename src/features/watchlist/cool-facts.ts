@@ -40,6 +40,20 @@ export interface MostWatchedShowHighlight {
   imageUrl?: string;
 }
 
+export type CoolFactsRatingSource = 'mine' | 'imdb' | 'tmdb' | 'rt' | 'metacritic';
+
+export interface RatedHighlight {
+  id: string;
+  category: WatchlistItem['category'];
+  title: string;
+  year?: number;
+  imageUrl?: string;
+  score: number;
+  votes?: number;
+}
+
+export type HighestRatedBySource = Record<CoolFactsRatingSource, RatedHighlight[]>;
+
 export interface CoolFactsSummary {
   watchedMoviesCount: number;
   watchedShowsCount: number;
@@ -51,6 +65,7 @@ export interface CoolFactsSummary {
   averageMovieMinutes: number;
   longestWatchedMovie: LongestMovieHighlight | null;
   mostWatchedShow: MostWatchedShowHighlight | null;
+  highestRated: HighestRatedBySource;
   topCast: WatchedPersonStat[];
   topDirectors: WatchedPersonStat[];
   topCreators: WatchedPersonStat[];
@@ -138,6 +153,17 @@ function rankBuckets(map: Map<string, number>, limit: number): LabelCount[] {
     .slice(0, limit);
 }
 
+function rankRated(items: RatedHighlight[], limit = 5): RatedHighlight[] {
+  return [...items]
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        (b.votes ?? 0) - (a.votes ?? 0) ||
+        a.title.localeCompare(b.title),
+    )
+    .slice(0, limit);
+}
+
 /**
  * Compute deterministic "Cool facts" over watched titles in the library,
  * joining `watchlist` with per-title `directors`, `creators`, and `top_cast`.
@@ -162,6 +188,13 @@ export function computeCoolFacts(
   const genreMap = new Map<string, number>();
   const platformMap = new Map<string, number>();
   const decadeMap = new Map<string, number>();
+  const ratedBySource: HighestRatedBySource = {
+    mine: [],
+    imdb: [],
+    tmdb: [],
+    rt: [],
+    metacritic: [],
+  };
 
   for (const item of watchlist) {
     if (item.library_state === 'hidden') continue;
@@ -230,6 +263,29 @@ export function computeCoolFacts(
       const decade = `${Math.floor(item.year / 10) * 10}s`;
       incrementBucket(decadeMap, decade);
     }
+
+    const base = {
+      id: item.id,
+      category: item.category,
+      title: item.title,
+      year: item.year,
+      imageUrl: item.image_url,
+    };
+    if (item.personal_rating != null && item.personal_rating > 0) {
+      ratedBySource.mine.push({ ...base, score: item.personal_rating, votes: item.imdb_votes ?? item.tmdb_votes ?? 0 });
+    }
+    if (item.imdb_rating != null && item.imdb_rating > 0) {
+      ratedBySource.imdb.push({ ...base, score: item.imdb_rating, votes: item.imdb_votes ?? 0 });
+    }
+    if (item.tmdb_rating != null && item.tmdb_rating > 0) {
+      ratedBySource.tmdb.push({ ...base, score: item.tmdb_rating, votes: item.tmdb_votes ?? 0 });
+    }
+    if (item.rt_score != null && item.rt_score > 0) {
+      ratedBySource.rt.push({ ...base, score: item.rt_score, votes: item.imdb_votes ?? 0 });
+    }
+    if (item.metascore != null && item.metascore > 0) {
+      ratedBySource.metacritic.push({ ...base, score: item.metascore, votes: item.imdb_votes ?? 0 });
+    }
   }
 
   const totalWatchedMinutes = movieWatchedMinutes + showWatchedMinutes;
@@ -247,6 +303,13 @@ export function computeCoolFacts(
     averageMovieMinutes,
     longestWatchedMovie,
     mostWatchedShow,
+    highestRated: {
+      mine: rankRated(ratedBySource.mine),
+      imdb: rankRated(ratedBySource.imdb),
+      tmdb: rankRated(ratedBySource.tmdb),
+      rt: rankRated(ratedBySource.rt),
+      metacritic: rankRated(ratedBySource.metacritic),
+    },
     topCast: rankPeople(castMap, 10),
     topDirectors: rankPeople(directorMap, 10),
     topCreators: rankPeople(creatorMap, 10),
