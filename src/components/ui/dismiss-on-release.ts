@@ -44,10 +44,17 @@ export function dismissOnRelease<T extends HTMLElement>(
   };
 }
 
+const NESTED_PORTAL_SELECTOR = [
+  `[${DISMISS_OVERLAY_ATTR}]`,
+  '[data-radix-popper-content-wrapper]',
+  '[data-radix-menu-content]',
+  '[data-vaul-drawer]',
+].join(', ');
+
 /**
- * Stops Radix dismissing on a press that landed on a release-dismiss overlay;
- * the overlay closes the layer on release instead. Presses anywhere else keep
- * Radix's behaviour.
+ * Stops Radix dismissing a parent Dialog/Sheet when a press lands on a
+ * release-dismiss overlay or inside a nested portaled menu/popover/drawer
+ * (e.g. `WatchedWhenMenu` inside `TmdbSearchDialog`).
  *
  * @param onPointerDownOutside any handler the caller passed through, run first
  */
@@ -57,6 +64,6 @@ export function ignoreOverlayPointerDown<E extends CustomEvent<{ originalEvent: 
   return (event) => {
     onPointerDownOutside?.(event);
     const target = event.detail.originalEvent.target;
-    if (target instanceof Element && target.closest(`[${DISMISS_OVERLAY_ATTR}]`)) event.preventDefault();
+    if (target instanceof Element && target.closest(NESTED_PORTAL_SELECTOR)) event.preventDefault();
   };
 }
