@@ -57,7 +57,7 @@ export const SHELF_SORTS: Record<Shelf, LibrarySort[]> = {
 export const SHELF_HINTS: Record<Shelf, string> = {
   Watching: 'Series mid-season or airing within two weeks.',
   'To watch': 'Out now and not started, or a new season is out.',
-  Upcoming: 'Nothing to watch until a dated release. Soonest first.',
+  Upcoming: 'Upcoming releases, soonest first. Announcements without dates follow.',
   'Up to date': 'Running series fully watched, no next date known.',
   Finished: 'Films watched and series watched to the end.',
   'Stopped watching': 'Set aside, progress and ratings kept.',

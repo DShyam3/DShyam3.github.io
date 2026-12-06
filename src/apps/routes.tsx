@@ -3,6 +3,7 @@ import { Navigate, Outlet, Route } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { PageLoader } from '@/components/layout/PageLoader';
 import { FinanceRoute } from '@/features/finance/FinanceSession';
+import { AddressedTitle } from '@/features/watchlist/components/AddressedTitle';
 import { WatchlistProvider } from '@/features/watchlist/WatchlistContext';
 import { ALL_APP_MANIFESTS } from './useActiveApp';
 import { PORTABLE_APPS } from './portable';
@@ -47,6 +48,7 @@ function WatchlistLayout() {
     <WatchlistProvider>
       <Suspense fallback={<PageLoader />}>
         <Outlet />
+        <AddressedTitle />
       </Suspense>
     </WatchlistProvider>
   );

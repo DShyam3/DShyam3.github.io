@@ -18,7 +18,7 @@ export interface WatchlistLibrary {
 // movies table's 357 kB. Those load in idle time into titleDetailsQuery
 // (title-details-query.ts), or per item in loadItemDescription when a detail
 // opens first.
-const MOVIE_COLUMNS = `id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime,
+const MOVIE_COLUMNS = `id, title, announced, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime,
   watched, watched_at, library_state, collection_id, collection_name, franchise,
   imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id` as const;
 const MOVIE_COLUMNS_WITH_EXTRA = `${MOVIE_COLUMNS}, additional_franchises` as const;
@@ -29,7 +29,7 @@ const MOVIE_COLUMNS_WITH_EXTRA = `${MOVIE_COLUMNS}, additional_franchises` as co
 // watched total, and air dates for scheduling; episode titles and scores
 // load with the other detail fields, as above. No `overview` either (62 kB of
 // tv_shows' 108 kB).
-const SHOW_COLUMNS = `id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state, franchise,
+const SHOW_COLUMNS = `id, title, announced, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state, franchise,
   imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id,
   tv_show_seasons (
     id, season_number, release_date, watched,
@@ -152,6 +152,7 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
         : undefined,
       tmdb_id: movie.tmdb_id || undefined,
       release_date: movie.release_date || undefined,
+      announced: 'announced' in movie && movie.announced === true,
       created_at: movie.release_date
         ? new Date(movie.release_date).toISOString()
         : new Date().toISOString(),
@@ -200,6 +201,7 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
         : undefined,
       tmdb_id: show.tmdb_id || undefined,
       release_date: show.release_date || undefined,
+      announced: 'announced' in show && show.announced === true,
       created_at: show.release_date
         ? new Date(show.release_date).toISOString()
         : new Date().toISOString(),

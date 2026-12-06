@@ -9,6 +9,7 @@ import { mfaStepRequired } from '@/lib/auth-aal';
 interface AuthContextType {
     isAdmin: boolean;
     isAuthLoading: boolean;
+    ownerId: string | null;
     /** True while a password-only session waits for its authenticator code. */
     mfaRequired: boolean;
     /** 'needs-code': the password was right, but a second factor is still to be presented. */
@@ -70,9 +71,11 @@ const offlineAdmin = (userId?: string) => {
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const queryClient = useQueryClient();
-    const [isAdmin, setIsAdmin] = useState(() => offlineAdmin());
+    const [verifiedOwner, setVerifiedOwner] = useState<string | null>(() => offlineAdmin() ? storedAdmin() : null);
     const [isAuthLoading, setIsAuthLoading] = useState(true);
     const [session, setSession] = useState<Session | null>(null);
+    const ownerId = session && session.user.id !== verifiedOwner ? null : verifiedOwner;
+    const isAdmin = ownerId !== null;
     const [mfaRequired, setMfaRequired] = useState(false);
 
     useEffect(() => {
@@ -136,7 +139,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 // flight must win. Without this the resolved older answer
                 // could restore admin state after the session had gone.
                 if (current !== generation) return;
-                setIsAdmin(admin);
+                setVerifiedOwner(admin ? session?.user.id ?? storedAdmin() : null);
                 setIsAuthLoading(false);
             });
         });
@@ -208,14 +211,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             // If the session was already removed locally despite the server error, clear state
             const { data } = await supabase.auth.getSession();
             if (!data.session) {
-                setIsAdmin(false);
+                setVerifiedOwner(null);
                 setSession(null);
                 setMfaRequired(false);
                 return true;
             }
             return false;
         }
-        setIsAdmin(false);
+        setVerifiedOwner(null);
         setSession(null);
         setMfaRequired(false);
         return true;
@@ -228,8 +231,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }, [isAdmin, isAuthLoading, session?.access_token]);
 
     const value = useMemo(
-        () => ({ isAdmin, isAuthLoading, mfaRequired, login, verifyCode, logout, session }),
-        [isAdmin, isAuthLoading, mfaRequired, login, verifyCode, logout, session],
+        () => ({ isAdmin, isAuthLoading, ownerId, mfaRequired, login, verifyCode, logout, session }),
+        [isAdmin, isAuthLoading, ownerId, mfaRequired, login, verifyCode, logout, session],
     );
 
     return (

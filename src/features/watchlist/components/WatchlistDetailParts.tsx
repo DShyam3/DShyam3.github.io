@@ -282,6 +282,8 @@ export function CreditsList({
   );
 }
 
+const ukDate = new Intl.DateTimeFormat('en-GB', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
 /**
  * Compact cinema & TV metadata strip rendered below controls: language/origin,
  * network/studio, budget & box office, writers/music, UK rent/buy providers,
@@ -297,6 +299,8 @@ export function TitleFactsStrip({
   revenue,
   writers,
   composers,
+  cinemaDate,
+  digitalDate,
   rentProviders,
   buyProviders,
   extendedCast,
@@ -310,6 +314,8 @@ export function TitleFactsStrip({
   revenue?: number | null;
   writers?: readonly string[];
   composers?: readonly string[];
+  cinemaDate?: string | null;
+  digitalDate?: string | null;
   rentProviders?: readonly string[];
   buyProviders?: readonly string[];
   extendedCast?: readonly { name: string; character: string | null }[];
@@ -327,7 +333,12 @@ export function TitleFactsStrip({
     .filter(Boolean)
     .join(' · ');
 
-  const rentBuyNames = Array.from(new Set([...(rentProviders ?? []), ...(buyProviders ?? [])])).slice(0, 5);
+  const ukDetails = [
+    ['UK cinema release', cinemaDate && ukDate.format(new Date(cinemaDate))],
+    ['UK digital release', digitalDate && ukDate.format(new Date(digitalDate))],
+    ['Rent in the UK', rentProviders?.join(', ')],
+    ['Buy in the UK', buyProviders?.join(', ')],
+  ].filter((row) => row[1]);
   const hasAny =
     Boolean(originLabel) ||
     Boolean(collectionName) ||
@@ -335,7 +346,7 @@ export function TitleFactsStrip({
     Boolean(financeLabel) ||
     Boolean(writers?.length) ||
     Boolean(composers?.length) ||
-    rentBuyNames.length > 0 ||
+    ukDetails.length > 0 ||
     (extendedCast?.length ?? 0) > 3;
 
   if (!hasAny) return null;
@@ -392,12 +403,12 @@ export function TitleFactsStrip({
             </dd>
           </div>
         ) : null}
-        {rentBuyNames.length > 0 ? (
-          <div className="min-w-0 sm:col-span-2">
-            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">Rent / Buy (UK)</dt>
-            <dd className="truncate text-foreground">{rentBuyNames.join(', ')}</dd>
+        {ukDetails.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">{label}</dt>
+            <dd className="break-words text-foreground">{value}</dd>
           </div>
-        ) : null}
+        ))}
       </dl>
 
       {extendedCast && extendedCast.length > 3 ? (

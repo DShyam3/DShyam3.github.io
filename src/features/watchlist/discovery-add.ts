@@ -49,6 +49,8 @@ export function discoveryAddPayload(item: DiscoveryItem, data: Detail, watched: 
     imdb_id: data.imdb_id ?? undefined,
     collection_id: data.collection_id ?? undefined,
     collection_name: data.collection_name ?? undefined,
+    cinema_facts: data.cinema_facts,
+    announced: !watched && !data.release_date && (data.announced || item.kind === 'upcoming'),
     watched,
   };
 }

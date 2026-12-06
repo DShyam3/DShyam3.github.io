@@ -259,7 +259,9 @@ export function EpisodeRatingHeatmap({
     if (onSourceChange) onSourceChange(next);
     else setUncontrolledSource(next);
   };
-  const matrix = useMemo(() => buildEpisodeMatrix(seasons, source), [seasons, source]);
+  const matrix = useMemo(() => buildEpisodeMatrix(seasons, source, spoilerGuard
+    ? (season, episode, watched) => isEpisodeWatched?.(season, episode) ?? watched
+    : undefined), [seasons, source, spoilerGuard, isEpisodeWatched]);
 
   const seasonProgress = useMemo(() => {
     const progress = new Map<number, { watched: number; total: number }>();

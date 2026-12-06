@@ -213,7 +213,7 @@ export function WorkspaceInspector() {
             }}
             className={cn(
               'fixed left-1/2 z-50 flex max-h-[88dvh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border/75 bg-popover shadow-2xl duration-150 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
-              dockedDetail?.stableSize ? 'top-[6dvh] origin-top' : 'top-1/2 -translate-y-1/2',
+              dockedDetail?.stableSize ? 'top-[6dvh] h-[88dvh] origin-top' : 'top-1/2 -translate-y-1/2',
             )}
           >
             <DialogPrimitive.Title className="sr-only">

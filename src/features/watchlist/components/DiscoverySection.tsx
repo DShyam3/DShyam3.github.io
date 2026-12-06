@@ -34,6 +34,7 @@ import { RateWatchedEntry } from './RateWatchedEntry';
 import { PosterCard } from './PosterCard';
 import { TmdbSearchDialog } from './TmdbSearchDialog';
 import { WatchedWhenMenu } from './WatchedWhenMenu';
+import { previewSlug, useTitleInAddress } from '../useTitleInAddress';
 import { WatchlistDetailDialog } from './WatchlistDetailDialog';
 
 type Detail = NonNullable<Awaited<ReturnType<ReturnType<typeof useTMDB>['getMovieDetails']>>>;
@@ -322,6 +323,7 @@ function SuggestionInspector({
 }) {
   const instanceId = useId();
   const { claimDockedDetail, updateDockedDetail, releaseDockedDetail } = useWorkspaceInspector();
+  useTitleInAddress(previewSlug(item.media, item.id), instanceId, true, onClose);
   const claimedRef = useRef(false);
   const isTVShow = item.media === 'tv';
 

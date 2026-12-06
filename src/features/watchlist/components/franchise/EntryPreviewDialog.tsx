@@ -4,6 +4,7 @@ import { Check, Loader2, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
+import { previewSlug, useTitleInAddress } from '../../useTitleInAddress';
 import { useTMDB } from '@/features/watchlist/useTMDB';
 import type { OrderEntryView } from '@/features/watchlist/franchise';
 import type { WatchedWhen } from '@/features/watchlist/watched-when';
@@ -197,6 +198,7 @@ export function TmdbPreviewBody({
 
 /** TMDB preview inspector for a franchise/collection entry that is not in the library yet. */
 export function EntryPreviewDialog({
+  fromAddress = false,
   entry,
   onOpenChange,
   onAddToLibrary,
@@ -204,6 +206,7 @@ export function EntryPreviewDialog({
   onDismiss,
   adding = false,
 }: {
+  fromAddress?: boolean;
   entry: OrderEntryView;
   onOpenChange: (open: boolean) => void;
   onAddToLibrary?: (entry: OrderEntryView) => Promise<void> | void;
@@ -212,6 +215,7 @@ export function EntryPreviewDialog({
   adding?: boolean;
 }) {
   const instanceId = useId();
+  useTitleInAddress(previewSlug(entry.mediaType, entry.tmdbId), instanceId, !fromAddress, () => onOpenChange(false));
   const { claimDockedDetail, updateDockedDetail, releaseDockedDetail } = useWorkspaceInspector();
   const claimedKeyRef = useRef<string | null>(null);
   const { getMovieDetails } = useTMDB();
@@ -242,12 +246,12 @@ export function EntryPreviewDialog({
     dock(instanceId, {
       id: `entry-preview-${entry.mediaType}-${entry.tmdbId}-${instanceId}`,
       eyebrow: isTVShow ? 'TV Series Inspector' : 'Movie Inspector',
-      title: entry.title,
+      title: detail?.title || entry.title,
       onClose: () => onOpenChange(false),
       onReplaced: () => onOpenChange(false),
       node: (
         <TmdbPreviewBody
-          title={entry.title}
+          title={detail?.title || entry.title}
           mediaType={entry.mediaType}
           tmdbId={entry.tmdbId}
           poster={poster}

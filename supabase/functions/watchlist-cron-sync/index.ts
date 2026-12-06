@@ -1,3 +1,4 @@
+import { cinemaFacts, inProduction, type CinemaSource, type CinemaFacts } from '../_shared/cinema-facts.ts'
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
 import { requireAdmin } from '../_shared/require-admin.ts'
@@ -100,7 +101,7 @@ interface TMDBCredits {
   cast?: TMDBCastMember[]
   crew?: TMDBCrewMember[]
 }
-interface TMDBDetails {
+interface TMDBDetails extends CinemaSource {
   id?: number
   original_language?: string
   origin_country?: string[]
@@ -188,6 +189,8 @@ const OMDB_MAX_CONSECUTIVE_ERRORS = 5
 // The rows this function selects. The Deno client is untyped (there are no
 // generated Database types to import here), so the shapes are spelled out.
 interface MovieRow {
+  cinema_facts: CinemaFacts | null
+  announced: boolean
   id: number
   title: string
   tmdb_id: number | null
@@ -237,6 +240,8 @@ interface SeasonRow {
   tv_show_episodes: EpisodeRow[] | null
 }
 interface ShowRow {
+  cinema_facts: CinemaFacts | null
+  announced: boolean
   id: number
   title: string
   tmdb_id: number | null
@@ -292,6 +297,8 @@ interface SyncSeason {
 
 /** A movie or show being synced. `seasons` is TV-only. */
 interface SyncItem {
+  cinema_facts: CinemaFacts | null
+  announced: boolean
   id: string
   title: string
   category: 'Movies' | 'TV Shows'
@@ -496,8 +503,8 @@ serve(async (req) => {
     // library would go unsynced under a green log row. Paging is on the
     // top-level rows; seasons and episodes stay embedded. A single-title
     // resync reads only that title's row and skips the other table outright.
-    const MOVIE_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, release_year, release_date, platform, platforms, watch_links, trailer_key, runtime, collection_id, collection_name, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at'
-    const SHOW_COLUMNS = 'id, title, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, watch_links, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tmdb_episode_group_id, tv_show_seasons (id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes))'
+    const MOVIE_COLUMNS = 'id, title, announced, cinema_facts, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, release_year, release_date, platform, platforms, watch_links, trailer_key, runtime, collection_id, collection_name, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at'
+    const SHOW_COLUMNS = 'id, title, announced, cinema_facts, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, watch_links, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tmdb_episode_group_id, tv_show_seasons (id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes))'
     const none = { data: [], error: null }
     const [moviesResult, showsResult] = await Promise.all([
       !target
@@ -535,6 +542,8 @@ serve(async (req) => {
       original_language: m.original_language ?? null,
       origin_country: m.origin_country ?? null,
       year: m.release_year || undefined,
+      announced: m.announced,
+      cinema_facts: m.cinema_facts,
       release_date: m.release_date ?? null,
       platform: m.platform ?? null,
       platforms: m.platforms ?? null,
@@ -563,6 +572,8 @@ serve(async (req) => {
       genre_ids: s.genre_ids ?? null,
       original_language: s.original_language ?? null,
       origin_country: s.origin_country ?? null,
+      announced: s.announced,
+      cinema_facts: s.cinema_facts,
       release_date: s.release_date ?? null,
       platform: s.platform ?? null,
       platforms: s.platforms ?? null,
@@ -652,12 +663,12 @@ serve(async (req) => {
             // See MAX_CREDITS_BACKFILL_PER_RUN. The allowance is taken before
             // the first await, so the chunk's parallel callbacks cannot
             // overspend it.
-            const wantCredits = Boolean(target) || (!item.has_credits && creditsBackfillLeft > 0)
+            const wantCredits = Boolean(target) || ((!item.has_credits || !item.cinema_facts) && creditsBackfillLeft > 0)
             if (wantCredits && !target) creditsBackfillLeft--
             const detailPath = `${tmdbType}/${item.tmdb_id}`
             const detailParams = (append: string) => ({ append_to_response: append, ...VIDEO_PARAMS })
             // A movie's details carry imdb_id; a show's need external_ids.
-            const baseAppend = tmdbType === 'tv' ? 'watch/providers,videos,external_ids' : 'watch/providers,videos'
+            const baseAppend = tmdbType === 'tv' ? 'watch/providers,videos,external_ids,content_ratings' : 'watch/providers,videos,release_dates'
             let data: TMDBDetails | null
             if (wantCredits) {
               try {
@@ -678,6 +689,25 @@ serve(async (req) => {
             if (!data?.id) return
 
             const commonUpdates: Record<string, unknown> = {}
+            const dated = data.release_date || data.first_air_date
+            if (dated || data.status === 'Released' || data.status === 'Ended' || data.status === 'Returning Series') {
+              if (item.announced) commonUpdates.announced = false
+            } else if (inProduction(data.status) && !item.announced) {
+              commonUpdates.announced = true
+            }
+            if (data.credits || data.aggregate_credits || item.cinema_facts) {
+              const facts = cinemaFacts(tmdbType, data)
+              // The regular sync omits credits; keep the last complete credits until the next credit refresh.
+              if (!(data.credits || data.aggregate_credits) && item.cinema_facts) {
+                facts.extended_cast = item.cinema_facts.extended_cast
+                facts.composers = item.cinema_facts.composers
+                facts.writers = item.cinema_facts.writers
+              }
+              if (Object.entries(facts).some(([key, value]) =>
+                JSON.stringify(value) !== JSON.stringify(item.cinema_facts?.[key as keyof CinemaFacts]))) {
+                commonUpdates.cinema_facts = facts
+              }
+            }
             if (!item.image_url && data.poster_path) commonUpdates.poster = `https://image.tmdb.org/t/p/w500${data.poster_path}`
             if (!item.backdrop && data.backdrop_path) commonUpdates.backdrop = `https://image.tmdb.org/t/p/w1280${data.backdrop_path}`
             if (!item.description && data.overview) commonUpdates.overview = data.overview

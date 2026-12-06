@@ -145,6 +145,7 @@ function pickTopAndBottom(ranked: RankedEntry[]): { top3: RankedEntry[]; bottom3
 export function buildEpisodeMatrix(
   seasons: readonly Season[],
   source: RatingSource,
+  visibleScore?: (seasonNumber: number, episodeNumber: number, watched: boolean) => boolean,
 ): EpisodeMatrix {
   const ordered = [...seasons]
     .filter((s) => s.season_number >= 0 && s.episodes.length > 0)
@@ -173,7 +174,7 @@ export function buildEpisodeMatrix(
       if (typeof ep.tmdb_rating === 'number' && Number.isFinite(ep.tmdb_rating)) sourceCounts.tmdb += 1;
       if (typeof ep.personal_rating === 'number' && Number.isFinite(ep.personal_rating)) sourceCounts.mine += 1;
 
-      const score = pickEpisodeScore(ep, source);
+      const score = !visibleScore || visibleScore(season.season_number, ep.episode_number, Boolean(ep.watched)) ? pickEpisodeScore(ep, source) : null;
       const cellKey = `${season.season_number}:${ep.episode_number}`;
       cells.set(cellKey, {
         seasonNumber: season.season_number,
