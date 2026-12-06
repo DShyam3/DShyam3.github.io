@@ -255,6 +255,14 @@ const fitUpcomingFor = (profiles: { movie: TasteProfile; tv: TasteProfile }, tod
     todayIso,
   );
 
+export interface RecentDiscoverAnswer {
+  key: string;
+  media: DiscoveryMedia;
+  id: number;
+  kind: 'not_interested' | 'skip' | 'not_seen';
+  answeredAt: string | null;
+}
+
 export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; recommendations: boolean; upcoming: boolean }) {
   const { watchlist, favourites, loading, ratingsStatus } = useWatchlist();
   const { getCollection, getTvSpinoffs, getFilmUniverses } = useTMDB();
@@ -265,13 +273,14 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
     notInterested,
     hiddenFromSuggestions,
     dismissMany,
+    undismiss,
     resetDismissed,
     resettable,
     resettableNotInterested,
     resettableActiveSkips,
     ownerSynced,
   } = useDismissedSuggestions();
-  const { notSeen, settled: notSeenSettled, markNotSeen, markManyNotSeen, unmarkNotSeen, resetNotSeen, resettable: notSeenResettable, ownerSynced: notSeenSynced } = useNotSeen();
+  const { notSeen, notSeenEntries, settled: notSeenSettled, markNotSeen, markManyNotSeen, unmarkNotSeen, resetNotSeen, resettable: notSeenResettable, ownerSynced: notSeenSynced } = useNotSeen();
   // Both answer lists are read each visit (never kept on disk), so until they
   // are in, every list they filter would show titles already answered and
   // then drop them. Sections hold their tiles back until then.
@@ -1062,6 +1071,48 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
     (type !== 'tv' && ((!collectionsPending && collectionQueries.some((q) => q.isError)) || filmUniverses.isError)) ||
     (type !== 'movie' && tvSpinoffs.isError);
 
+  const recentAnswers = useMemo((): RecentDiscoverAnswer[] => {
+    const rows: RecentDiscoverAnswer[] = [];
+    for (const [key, answer] of answers) {
+      if (answer.reason === 'skip' && !hiddenFromSuggestions.has(key)) continue;
+      const [media, rawId] = key.split(':');
+      const id = Number(rawId);
+      if ((media !== 'movie' && media !== 'tv') || !Number.isInteger(id) || id <= 0) continue;
+      rows.push({
+        key: `${answer.reason}:${key}`,
+        media,
+        id,
+        kind: answer.reason,
+        answeredAt: answer.answeredAt ?? null,
+      });
+    }
+    for (const entry of notSeenEntries) {
+      rows.push({
+        key: `not_seen:${entry.key}`,
+        media: entry.media,
+        id: entry.id,
+        kind: 'not_seen',
+        answeredAt: entry.answeredAt,
+      });
+    }
+    return rows.sort((a, b) => {
+      if (a.answeredAt && b.answeredAt && a.answeredAt !== b.answeredAt) {
+        return b.answeredAt.localeCompare(a.answeredAt);
+      }
+      if (a.answeredAt && !b.answeredAt) return -1;
+      if (!a.answeredAt && b.answeredAt) return 1;
+      return b.id - a.id;
+    });
+  }, [answers, hiddenFromSuggestions, notSeenEntries]);
+
+  const revertAnswer = async (entry: RecentDiscoverAnswer) => {
+    if (entry.kind === 'not_seen') {
+      await unmarkNotSeen([{ media: entry.media, id: entry.id }]);
+    } else {
+      await undismiss(entry.media, entry.id);
+    }
+  };
+
   return {
     recommendations,
     likelySeen,
@@ -1119,6 +1170,8 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
       setAnsweredAtPage(likelySeenPageCount);
     },
     unmarkNotSeen,
+    recentAnswers,
+    revertAnswer,
     resetDismissed: async () => { await Promise.all([resetDismissed(), resetNotSeen()]); },
     dismissedCount: resettable + notSeenResettable,
     answerCounts: {

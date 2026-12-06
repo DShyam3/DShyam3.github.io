@@ -160,6 +160,25 @@ export function useDismissedSuggestions() {
       return next;
     });
   };
+  const undismiss = async (media: DiscoveryMedia, id: number) => {
+    const key = discoveryKey(media, id);
+    setLocalAnswers((prev) => {
+      if (!prev.has(key)) return prev;
+      const next = new Map(prev);
+      next.delete(key);
+      writeAnswers(next);
+      return next;
+    });
+    if (!ownerSynced) return;
+    await Promise.allSettled([...writesRef.current]);
+    const { error } = await supabase
+      .from('watchlist_dismissed_suggestions')
+      .delete()
+      .eq('media', media)
+      .eq('tmdb_id', id);
+    await queryClient.invalidateQueries({ queryKey: DISMISSED_QUERY_KEY });
+    if (error) throw new Error(error.message);
+  };
   // Visitors can only reset their own browser's answers; the owner's table
   // is theirs alone to clear.
   const resetDismissed = async () => {
@@ -192,6 +211,7 @@ export function useDismissedSuggestions() {
     notInterested,
     hiddenFromSuggestions,
     dismissMany,
+    undismiss,
     resetDismissed,
     resettable,
     resettableNotInterested,

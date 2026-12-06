@@ -22,6 +22,13 @@ function writeNotSeen(keys: ReadonlySet<string>) {
   } catch { /* Still works for this visit. */ }
 }
 
+export interface NotSeenEntry {
+  key: string;
+  media: DiscoveryMedia;
+  id: number;
+  answeredAt: string | null;
+}
+
 /**
  * Titles answered "Not seen" under HAVE YOU ALREADY WATCHED?, as
  * `media:tmdbId` keys: this browser's copy plus, once it is reachable, the
@@ -43,19 +50,37 @@ export function useNotSeen() {
       // Paged: answers only grow, and the Data API stops at 1,000 rows.
       const { data, error } = await selectAllPages((from, to) => supabase
         .from('watchlist_not_seen')
-        .select('id, media, tmdb_id', { count: 'exact' })
+        .select('id, media, tmdb_id, created_at', { count: 'exact' })
         .order('id', { ascending: true })
         .range(from, to), (row) => String(row.id));
       if (error) throw new Error(error.message);
-      return data.map((row) => discoveryKey(row.media as DiscoveryMedia, row.tmdb_id));
+      return data.map((row): NotSeenEntry => ({
+        key: discoveryKey(row.media as DiscoveryMedia, row.tmdb_id),
+        media: row.media as DiscoveryMedia,
+        id: row.tmdb_id,
+        answeredAt: row.created_at ?? null,
+      }));
     },
   });
   const ownerSynced = isAdmin && remote.isSuccess;
   // Read, failed, or paused offline and left to the browser copy: what
   // Discover waits for before showing titles this list may hide.
   const settled = remote.status !== 'pending' || remote.fetchStatus === 'paused';
-  const remoteKeys = useMemo(() => (remote.data ? new Set(remote.data) : undefined), [remote.data]);
+  const remoteKeys = useMemo(() => (remote.data ? new Set(remote.data.map((row) => row.key)) : undefined), [remote.data]);
   const notSeen = useMemo(() => new Set([...local, ...(remoteKeys ?? [])]), [local, remoteKeys]);
+  const notSeenEntries = useMemo((): NotSeenEntry[] => {
+    const byKey = new Map<string, NotSeenEntry>();
+    for (const row of remote.data ?? []) byKey.set(row.key, row);
+    for (const key of local) {
+      if (byKey.has(key)) continue;
+      const [media, rawId] = key.split(':');
+      const id = Number(rawId);
+      if ((media === 'movie' || media === 'tv') && Number.isInteger(id) && id > 0) {
+        byKey.set(key, { key, media, id, answeredAt: null });
+      }
+    }
+    return [...byKey.values()];
+  }, [remote.data, local]);
 
   // The owner's browser answers move into the table; a key stays in the
   // browser copy until a read of the table has it (see `keySetHandover`).
@@ -136,5 +161,5 @@ export function useNotSeen() {
   };
   const resettable = local.size + (ownerSynced ? remoteKeys?.size ?? 0 : 0);
 
-  return { notSeen, settled, markNotSeen, markManyNotSeen, unmarkNotSeen, resetNotSeen, resettable, ownerSynced };
+  return { notSeen, notSeenEntries, settled, markNotSeen, markManyNotSeen, unmarkNotSeen, resetNotSeen, resettable, ownerSynced };
 }
