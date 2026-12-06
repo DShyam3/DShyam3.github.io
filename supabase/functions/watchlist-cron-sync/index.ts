@@ -2000,58 +2000,22 @@ serve(async (req) => {
 
     // Collection pass: check each active film collection once a night
     // (sharded by collection_id % shard.count) or on a single-movie resync,
-    // caching any dated future instalments in watchlist_collection_upcoming so
-    // Discover's Coming soon catches newly announced sequels across every
-    // franchise without hammering TMDB from the browser, and every part in
-    // watchlist_collection_parts, which Discover's collection walk reads in
-    // place of one tmdb-proxy call per collection. Best-effort only.
+    // caching every part in watchlist_collection_parts, which Discover's
+    // collection walk and Coming soon read in place of one tmdb-proxy call per
+    // collection. Best-effort only.
     if (shard || target) {
-      const todayIso = new Date().toISOString().slice(0, 10)
       const allActiveCollectionIds = new Set<number>()
-      const collectionsToCheck = new Map<number, string>()
+      const collectionsToCheck = new Set<number>()
       for (const movie of movies) {
         // Never cache collections for hidden or stopped movies (even on a
-        // single-movie resync), since watchlist_collection_upcoming is public-read.
+        // single-movie resync), since watchlist_collection_parts is public-read.
         if (movie.library_state === 'hidden' || movie.library_state === 'stopped' || !movie.collection_id) continue
         allActiveCollectionIds.add(movie.collection_id)
         if (target && (target.category !== 'Movies' || Number(movie.id) !== target.id)) continue
         if (shard && movie.collection_id % shard.count !== shard.index) continue
-        if (!collectionsToCheck.has(movie.collection_id)) {
-          collectionsToCheck.set(movie.collection_id, movie.collection_name || `Collection ${movie.collection_id}`)
-        }
-      }
-      // Pre-read existing cached collection IDs once so we only issue DELETE
-      // calls for collections that actually have cached rows, and prune any
-      // orphaned collections whose movies were removed/hidden/stopped.
-      const existingCachedCollectionIds = new Set<number>()
-      const { data: existingCachedRows, error: existingCachedError } = await supabaseAdmin
-        .from('watchlist_collection_upcoming')
-        .select('collection_id')
-      if (existingCachedError) {
-        console.warn(`[Sync ${runLabel}] Collection upcoming pre-read failed:`, existingCachedError.message)
-      } else {
-        for (const row of existingCachedRows ?? []) {
-          if (typeof row.collection_id === 'number') existingCachedCollectionIds.add(row.collection_id)
-        }
+        collectionsToCheck.add(movie.collection_id)
       }
       if (!target && shard?.index === 0) {
-        const { error: pruneError } = await supabaseAdmin
-          .from('watchlist_collection_upcoming')
-          .delete()
-          .lte('release_date', todayIso)
-        if (pruneError) {
-          console.warn(`[Sync ${runLabel}] Collection upcoming prune failed:`, pruneError.message)
-        }
-        const orphanedIds = [...existingCachedCollectionIds].filter((id) => !allActiveCollectionIds.has(id))
-        if (orphanedIds.length > 0) {
-          const { error: orphanError } = await supabaseAdmin
-            .from('watchlist_collection_upcoming')
-            .delete()
-            .in('collection_id', orphanedIds)
-          if (orphanError) {
-            console.warn(`[Sync ${runLabel}] Collection upcoming orphan prune failed:`, orphanError.message)
-          }
-        }
         // A collection whose last visible film was removed, hidden or stopped
         // leaves the public parts cache too. `movies` is the whole library on
         // a shard run, so every other collection is still active. Read in
@@ -2086,7 +2050,7 @@ serve(async (req) => {
       // keep (gone from TMDB, empty, or not storable exactly; see
       // collectionPartRows) has its rows removed, so the walk asks TMDB for
       // it. A failed upsert keeps the previous night's rows, which the walk
-      // stops trusting after a week.
+      // stops trusting after 48 hours.
       let partsCollectionsStored = 0
       const storeCollectionParts = async (collectionId: number, rows: CollectionPartRow[] | null) => {
         const clear = supabaseAdmin.from('watchlist_collection_parts').delete().eq('collection_id', collectionId)
@@ -2108,108 +2072,35 @@ serve(async (req) => {
         const { error: cleanError } = await clear.not('tmdb_id', 'in', `(${rows.map((row) => row.tmdb_id).join(',')})`)
         if (cleanError) console.warn(`[Sync ${runLabel}] Collection parts cleanup failed for ${collectionId}:`, cleanError.message)
       }
-      const collectionQueue = [...collectionsToCheck.entries()]
+      const collectionQueue = [...collectionsToCheck]
       let collectionCursor = 0
       let collectionsChecked = 0
-      let upcomingUpserted = 0
       const COLLECTION_CONCURRENCY = 6
       await Promise.all(
         Array.from({ length: Math.min(COLLECTION_CONCURRENCY, collectionQueue.length) }, async () => {
           while (collectionCursor < collectionQueue.length) {
             if (Date.now() - startTime >= MAX_EXECUTION_TIME_MS) break
-            const [collectionId, fallbackName] = collectionQueue[collectionCursor++]
+            const collectionId = collectionQueue[collectionCursor++]
             try {
               const col = await fetchTMDB<{
                 id?: number
-                name?: string
                 parts?: { id?: number; title?: string; release_date?: string | null; poster_path?: string | null }[]
               }>(`collection/${collectionId}`, usage)
               if (!col) {
-                if (existingCachedCollectionIds.has(collectionId)) {
-                  await supabaseAdmin.from('watchlist_collection_upcoming').delete().eq('collection_id', collectionId)
-                }
                 await storeCollectionParts(collectionId, null)
                 continue
               }
               collectionsChecked++
               await storeCollectionParts(collectionId, collectionPartRows(collectionId, col.parts, new Date().toISOString()))
-              const colName = col.name?.trim() || fallbackName
-              const syncedAt = new Date().toISOString()
-              const futureRows: {
-                collection_id: number
-                tmdb_id: number
-                collection_name: string
-                title: string
-                release_date: string
-                poster_path: string | null
-                synced_at: string
-              }[] = []
-              const seenIds = new Set<number>()
-              for (const part of col.parts ?? []) {
-                const partId = part.id
-                const title = part.title?.trim()
-                const releaseDate = part.release_date?.trim()
-                if (
-                  typeof partId !== 'number' ||
-                  !Number.isInteger(partId) ||
-                  partId <= 0 ||
-                  seenIds.has(partId) ||
-                  !title ||
-                  !releaseDate ||
-                  !/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) ||
-                  releaseDate <= todayIso
-                ) {
-                  continue
-                }
-                seenIds.add(partId)
-                futureRows.push({
-                  collection_id: collectionId,
-                  tmdb_id: partId,
-                  collection_name: colName,
-                  title,
-                  release_date: releaseDate,
-                  poster_path: part.poster_path || null,
-                  synced_at: syncedAt,
-                })
-              }
-              if (futureRows.length > 0) {
-                const { error: upsertError } = await supabaseAdmin
-                  .from('watchlist_collection_upcoming')
-                  .upsert(futureRows, { onConflict: 'collection_id,tmdb_id' })
-                if (upsertError) {
-                  console.warn(`[Sync ${runLabel}] Collection upcoming upsert failed for ${collectionId}:`, upsertError.message)
-                  continue
-                }
-                upcomingUpserted += futureRows.length
-                if (existingCachedCollectionIds.has(collectionId)) {
-                  const keepList = `(${futureRows.map((r) => r.tmdb_id).join(',')})`
-                  const { error: cleanError } = await supabaseAdmin
-                    .from('watchlist_collection_upcoming')
-                    .delete()
-                    .eq('collection_id', collectionId)
-                    .not('tmdb_id', 'in', keepList)
-                  if (cleanError) {
-                    console.warn(`[Sync ${runLabel}] Collection upcoming cleanup failed for ${collectionId}:`, cleanError.message)
-                  }
-                }
-              } else if (existingCachedCollectionIds.has(collectionId)) {
-                const { error: clearError } = await supabaseAdmin
-                  .from('watchlist_collection_upcoming')
-                  .delete()
-                  .eq('collection_id', collectionId)
-                if (clearError) {
-                  console.warn(`[Sync ${runLabel}] Collection upcoming clear failed for ${collectionId}:`, clearError.message)
-                }
-              }
             } catch (e) {
-              console.warn(`[Sync ${runLabel}] Collection upcoming check failed for ${collectionId}:`, e)
+              console.warn(`[Sync ${runLabel}] Collection parts check failed for ${collectionId}:`, e)
             }
           }
         }),
       )
       if (collectionQueue.length > 0) {
         console.log(
-          `[Sync ${runLabel}] Collection upcoming: checked ${collectionsChecked}/${collectionQueue.length}, future titles saved ${upcomingUpserted}, parts cached for ${partsCollectionsStored}.`,
+          `[Sync ${runLabel}] Collection parts: checked ${collectionsChecked}/${collectionQueue.length}, parts cached for ${partsCollectionsStored}.`,
         )
       }
     }

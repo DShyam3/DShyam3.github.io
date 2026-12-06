@@ -7,6 +7,8 @@ import { createUsageBatcher, measuredFetch } from '../_shared/api-usage.ts'
 import { fetchPublic } from '../_shared/public-fetch.ts'
 import { resolveWithDns } from '../_shared/public-address.ts'
 import { readCapped } from '../_shared/read-capped.ts'
+import { changedRows } from '../_shared/changed-rows.ts'
+import { selectAllPages } from '../_shared/select-all-pages.ts'
 import { parseFeed } from './feeds.ts'
 import { arenaRows, eciRows, HF_REPO, huggingFaceDetails, modelRows, type ArenaRow } from './catalogue.ts'
 
@@ -36,6 +38,10 @@ const KEEP_ITEMS_DAYS = 180
 const HF_LOOKUPS_PER_RUN = 150
 /** No new Hugging Face batch starts after this, so a stalled host cannot cost the catalogue upsert that follows. */
 const HF_PHASE_MS = 45_000
+
+const ARENA_COMPARED: (keyof ArenaRow)[] = [
+  'organization', 'license', 'rating', 'rating_lower', 'rating_upper', 'votes', 'rank', 'published_on',
+]
 
 type Usage = ReturnType<typeof createUsageBatcher>
 
@@ -188,15 +194,38 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
 
 async function upsertArenaBoard(db: SupabaseClient, arena: string, rows: ArenaRow[], minRows: number) {
   if (rows.length < minRows) throw new Error(`${arena} returned only ${rows.length} rows`)
+  const stored = await selectAllPages<Partial<ArenaRow>>(
+    (from, to) => db
+      .from('ai_arena_scores')
+      .select('model_name, organization, license, rating, rating_lower, rating_upper, votes, rank, published_on', { count: 'exact' })
+      .eq('arena', arena)
+      .order('model_name')
+      .range(from, to),
+    (row) => row.model_name as string,
+  )
+  if (stored.error) throw stored.error
+  // updated_at records when a row last changed, not when it was last seen.
   const updatedAt = new Date().toISOString()
-  const { error } = await db
-    .from('ai_arena_scores')
-    .upsert(rows.map((row) => ({ ...row, updated_at: updatedAt })), { onConflict: 'arena,model_name' })
-  if (error) throw error
-  // Models that left this leaderboard: everything this run did not touch.
-  const { error: deleteError } = await db.from('ai_arena_scores').delete().eq('arena', arena).lt('updated_at', updatedAt)
-  if (deleteError) throw deleteError
-  return { rows: rows.length }
+  const changed = changedRows<ArenaRow>(stored.data, rows, (row) => row.model_name as string, ARENA_COMPARED)
+  if (changed.length) {
+    const { error } = await db
+      .from('ai_arena_scores')
+      .upsert(changed.map((row) => ({ ...row, updated_at: updatedAt })), { onConflict: 'arena,model_name' })
+    if (error) throw error
+  }
+  // Models that left this leaderboard: stored names this run did not see.
+  const current = new Set(rows.map((row) => row.model_name))
+  const gone = stored.data.map((row) => row.model_name as string).filter((name) => !current.has(name))
+  for (let i = 0; i < gone.length; i += 100) {
+    const { error: deleteError } = await db
+      .from('ai_arena_scores')
+      .delete()
+      .eq('arena', arena)
+      // PostgREST list quoting: a name with a quote or backslash must still match.
+      .filter('model_name', 'in', `(${gone.slice(i, i + 100).map((name) => `"${name.replace(/["\\]/g, '\\$&')}"`).join(',')})`)
+    if (deleteError) throw deleteError
+  }
+  return { rows: rows.length, written: changed.length, removed: gone.length }
 }
 
 async function syncLmArena(db: SupabaseClient, usage: Usage, arena: string, config: string, minRows: number) {

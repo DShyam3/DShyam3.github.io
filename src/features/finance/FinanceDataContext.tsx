@@ -581,8 +581,8 @@ function useProvideFinanceData() {
   };
 
   /**
-   * Scopes queries for profile-specific tables that don't have an `is_default`
-   * template column (e.g. debt observations).
+   * Scopes queries for tables whose rows are never templates, so there are no
+   * default rows to merge (e.g. debt observations, the transaction ledger).
    */
   const scopedByProfile = <T,>(q: T): T => {
     const id = requireProfile('scopedByProfile');
@@ -1684,7 +1684,8 @@ function useProvideFinanceData() {
           scoped(supabase.from('finance_budget_items').select('id, is_default, is_template, category_id, name, budgeted, spent, linked_account_id, emoji, provider')),
           scoped(supabase.from('finance_recurring_bills').select('id, is_default, name, amount, due_date, is_paid, frequency, due_month, emoji, category, tag, linked_budget_item_id, linked_account_id, provider, status, detection_key, last_paid_date, paid_for_due_date')),
           // The ledger outgrows one response (max_rows), so it is read in pages.
-          selectAllPages((from, to) => scoped(supabase.from('finance_transactions').select('id, is_default, name, merchant, provider_category, category, amount, date, is_reviewed, account_id, bank_account_id, goal_id, notes, tags, is_recurring', { count: 'exact' }))
+          // Ledger rows are never templates (a check constraint forces is_default rows to a null profile), and the is_default OR defeats the profile_id index.
+          selectAllPages((from, to) => scopedByProfile(supabase.from('finance_transactions').select('id, name, merchant, provider_category, category, amount, date, is_reviewed, account_id, bank_account_id, goal_id, notes, tags, is_recurring', { count: 'exact' }))
             .order('date', { ascending: true })
             .order('id', { ascending: true })
             .range(from, to), row => row.id),
@@ -2103,11 +2104,7 @@ function useProvideFinanceData() {
           ? loadedRules
           : clearing.has('category_rules') ? [] : categoryRulesRef.current;
 
-        const userTransactions = transactionsRes.data?.filter(d => !d.is_default) || [];
-        const defaultTransactions = transactionsRes.data?.filter(d => d.is_default) || [];
-        const activeTransactions = userTransactions.length > 0 ? userTransactions : defaultTransactions;
-
-        const mappedTransactions: MockTransaction[] = activeTransactions.map(t => {
+        const mappedTransactions: MockTransaction[] = (transactionsRes.data ?? []).map(t => {
           const tx = transactionFromRow(t);
           const goalId = tx.goalId && goalIdFor.get(tx.goalId);
           return goalId && goalId !== tx.goalId ? { ...tx, goalId } : tx;
@@ -2116,7 +2113,7 @@ function useProvideFinanceData() {
           rawTransactionsRef.current = mappedTransactions;
           const appliedTransactions = applyCategoryRules(mappedTransactions, rulesShown);
           setMockTransactions(appliedTransactions);
-          rememberStoredRows('finance_transactions', mappedTransactions, t => transactionRow(t, profileId), userTransactions.length > 0 ? profileId : null, true);
+          rememberStoredRows('finance_transactions', mappedTransactions, t => transactionRow(t, profileId), profileId, true);
           markLoaded('finance_transactions', appliedTransactions);
         } else if (clearing.has('transactions')) {
           rawTransactionsRef.current = [];

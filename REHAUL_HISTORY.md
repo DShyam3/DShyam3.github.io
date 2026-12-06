@@ -3699,3 +3699,17 @@ Why: The owner wants every external call tracked. Raw call rows grew without lim
 Decision: Raw `api_usage_events` rows are kept 30 days, plus each provider's newest 50. Daily totals per Europe/London day, provider, source, endpoint, outcome and status are kept forever, with the day's last call time. A nightly job (`rollup_api_usage()`, 03:30 UTC) writes them. Inside the recent window the rollup recomputes a day's totals from the raw rows (replace), so late-arriving rows self-heal. Outside it, it only fills days with no total yet (fill-only), so a trimmed survivor can never overwrite a total. Saved-link hosts are not stored, because the totals are kept forever; the links and images calls count against a constant endpoint instead.
 
 Closure: Shipped 2026-12-06. Migration `20261206190000_api_usage_daily` pushed to hosted, where the backfill matched the raw total exactly (107,288 requests over 2026-11-20..2026-12-05). The five functions that count calls are deployed. The first nightly run had not happened at closure; `STATE.md` says what is still open.
+
+### Supabase audit batch A: what was dropped, and which rewrites stay — 2026-12-06
+
+Why: The audit found dead tables, an unused index, and an `OR is_default` in the ledger read that stopped the profile index from being used. news-sync also rewrote about 1,025 unchanged leaderboard rows every two hours (11,618 updates on hosted). Other unchanged-row rewrites looked like waste too, but some are what the app reads, so each was checked before it was touched.
+
+Decision:
+
+1. **Dead objects are dropped, exported first.** `finance_data` and `finance_defaults` go; both were exported to gitignored `backups/` and matched hosted by md5 (11 and 12 rows). `watchlist_collection_upcoming` goes: Discover's Coming soon reads the parts cache the collection walk already loads (`fetchCachedCollections`, `watchlist_collection_parts`), under the same 48-hour freshness rule, so one query fewer.
+2. **The ledger read is profile-only.** The table holds 0 template ledger rows, so `OR is_default` bought nothing and blocked the index. The dead default-transaction fallback is removed.
+3. **Indexes follow the queries.** `tv_show_episodes(created_at)` is added for the recent-episodes query in `useWatchlistNews`. `tv_show_episodes_up_next_idx` is dropped: 0 scans, 424 kB.
+4. **news-sync writes only changed leaderboard rows,** and prunes departed models by name. The comparison lives in `supabase/functions/_shared/changed-rows.ts`, with tests.
+5. **Four rewrites stay, by decision.** `ai_models` keeps stamping every row, because the News page's "Synced X ago" reads `max(updated_at)` and no other run record exists. `watchlist_collection_parts` keeps rewriting `synced_at` nightly (95% HOT updates, 731 rows), because the client's 48-hour freshness and newest-sync rules depend on it. `link_checks.checked_at` must be written on every run, since it is the rotation key (least recently checked first; 7 rows). `uk_bank_holidays` is quarterly (280 rows, 0 updates so far), not worth code.
+
+Closure: Built and verified on the local stack only. Uncommitted on `main`; not pushed, not deployed, not applied to hosted. The deployed cron and the live client still use `watchlist_collection_upcoming`, so the migration waits behind the deploy and push. `STATE.md` holds the ship order. The unused `watchlist_up_next` view is not decided here; it stays in `REHAUL_PLAN.md`.

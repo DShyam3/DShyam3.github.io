@@ -740,25 +740,6 @@ export type Database = {
           },
         ]
       }
-      finance_data: {
-        Row: {
-          content: string | null
-          key: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          content?: string | null
-          key: string
-          updated_at?: string
-        }
-        Update: {
-          content?: string | null
-          key?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
       finance_debt_observations: {
         Row: {
           balance: number
@@ -900,25 +881,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      finance_defaults: {
-        Row: {
-          content: string | null
-          key: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          content?: string | null
-          key: string
-          updated_at?: string
-        }
-        Update: {
-          content?: string | null
-          key?: string
-          updated_at?: string
-        }
-        Relationships: []
       }
       finance_goal_contributions: {
         Row: {
@@ -3665,37 +3627,6 @@ export type Database = {
           collection_id?: number
           poster_path?: string | null
           release_date?: string | null
-          synced_at?: string
-          title?: string
-          tmdb_id?: number
-        }
-        Relationships: []
-      }
-      watchlist_collection_upcoming: {
-        Row: {
-          collection_id: number
-          collection_name: string
-          poster_path: string | null
-          release_date: string
-          synced_at: string
-          title: string
-          tmdb_id: number
-        }
-        ComputedFields: never
-        Insert: {
-          collection_id: number
-          collection_name: string
-          poster_path?: string | null
-          release_date: string
-          synced_at?: string
-          title: string
-          tmdb_id: number
-        }
-        Update: {
-          collection_id?: number
-          collection_name?: string
-          poster_path?: string | null
-          release_date?: string
           synced_at?: string
           title?: string
           tmdb_id?: number
