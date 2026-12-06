@@ -12,7 +12,7 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { invalidateWatchDerived, persistWatchedProgress } from './up-next-query';
 import { watchedEpisodeKeys, watchlistLibraryQuery, type WatchlistLibrary } from './library-query';
-import { mergeTitleDetails, titleDetailsQuery, withoutTitleDetails } from './title-details-query';
+import { EPISODE_SCORES_PATTERN, mapTitleDetailRow, mergeTitleDetails, titleDetailsQuery, withoutTitleDetails } from './title-details-query';
 import { waitForPublicQueryRestore } from '@/lib/query-cache-persistence';
 import { useToast } from '@/hooks/use-toast';
 import { useCooldown } from '@/hooks/useCooldown';
@@ -368,6 +368,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   /** Same, for plot summaries. */
   const loadedDescriptionsRef = useRef<Set<string>>(new Set());
   const { isAdmin, isAuthLoading, session } = useAuth();
+  const userId = session?.user?.id ?? null;
   const accessToken = session?.access_token ?? null;
   // Public visitors can browse the watchlist (fetchData below), but the
   // auto-sync writes to sync_log/tv_shows/etc. and is admin-only -- RLS now
@@ -396,14 +397,14 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     loadedShowsRef.current.clear();
     loadedDescriptionsRef.current.clear();
     const items = mergeTitleDetails(
-      withOfflineEdits(library.watchlist, readOfflineEdits()),
+      withOfflineEdits(library.watchlist, readOfflineEdits(userId)),
       queryClient.getQueryData(titleDetailsQuery.queryKey),
     );
     syncedRef.current = { watchlist: items, favourites: library.favourites };
     setWatchlist(items);
     setFavourites(library.favourites);
     setWatchedEpisodes(watchedEpisodeKeys(items));
-  }, [queryClient]);
+  }, [queryClient, userId]);
 
   /**
    * `force` re-reads the database whatever the cache holds, which is what
@@ -502,10 +503,10 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!isAdmin || !accessToken) return;
     const send = async () => {
-      if (sendingEditsRef.current || !navigator.onLine || countOfflineEdits(readOfflineEdits()) === 0) return;
+      if (sendingEditsRef.current || !navigator.onLine || countOfflineEdits(readOfflineEdits(userId)) === 0) return;
       sendingEditsRef.current = true;
       try {
-        const { sent, refused } = await sendOfflineEdits();
+        const { sent, refused } = await sendOfflineEdits(userId);
         if (sent + refused === 0) return;
         keptOfflineRef.current = false;
         await Promise.all([
@@ -539,7 +540,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       window.removeEventListener('online', trySend);
       document.removeEventListener('visibilitychange', trySend);
     };
-  }, [isAdmin, accessToken, queryClient, fetchData, toast]);
+  }, [isAdmin, accessToken, userId, queryClient, fetchData, toast]);
 
   /**
    * Fetch one item's plot summary, which the list query deliberately skips.
@@ -573,17 +574,14 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
+    const mapped = mapTitleDetailRow(data);
     setDetails((prev) =>
       prev.map((i) =>
         isSameTitle(i, item)
           ? {
             ...i,
-            description: data?.overview || '',
-            trailer_key: data?.trailer_key || undefined,
-            directors: (data && 'directors' in data ? data.directors : null) ?? undefined,
-            creators: (data && 'creators' in data ? data.creators : null) ?? undefined,
-            top_cast: data?.top_cast ?? undefined,
-            backdrop_url: i.backdrop_url ?? (data?.backdrop || undefined),
+            ...mapped,
+            backdrop_url: i.backdrop_url ?? mapped.backdrop_url,
             descriptionLoaded: true,
           }
           : i,
@@ -610,7 +608,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       )
       .eq('tv_show_id', showIdNum);
     const { data, error } =
-      firstQuery.error && /(?:imdb_id|imdb_rating|tmdb_rating|tmdb_votes)/i.test(firstQuery.error.message)
+      firstQuery.error && EPISODE_SCORES_PATTERN.test(firstQuery.error.message)
         ? await supabase
             .from('tv_show_seasons')
             .select(
@@ -1073,7 +1071,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
                   .insert(eps)
                   .select('id, episode_number, title, release_date, runtime, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes');
                 const { data: insertedEps } =
-                  firstEpInsert.error && /(?:imdb_id|imdb_rating|tmdb_rating|tmdb_votes)/i.test(firstEpInsert.error.message)
+                  firstEpInsert.error && EPISODE_SCORES_PATTERN.test(firstEpInsert.error.message)
                     ? await supabase
                         .from('tv_show_episodes')
                         .insert(baseEps)
@@ -1307,7 +1305,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         if (!isNetworkFailure(error)) throw error;
       }
     }
-    queueWatched('episode', ids as number[], watched, when);
+    queueWatched('episode', ids as number[], watched, when, userId);
     keepForLater();
   };
 
@@ -1345,7 +1343,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         }
       }
       if (!updated) {
-        const [queued] = queueWatched('movie', [id], watched, when);
+        const [queued] = queueWatched('movie', [id], watched, when, userId);
         updated = { watched, watched_at: queued.at };
         keepForLater();
       }
@@ -1427,7 +1425,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
           : item.category === 'Movies' ? { movie_id: targetId } : { tv_show_id: targetId };
       const error = navigator.onLine ? (await saveRating(target, personal_rating)).error : null;
       if (!navigator.onLine || isNetworkFailure(error)) {
-        queueRating(target, personal_rating);
+        queueRating(target, personal_rating, userId);
         keepForLater();
       } else if (error) throw error;
       else forgetQueued(null, target);
@@ -1888,7 +1886,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
                       tv_show_episodes (id, episode_number, title, watched, runtime, release_date, imdb_id, imdb_rating, tmdb_rating, tmdb_votes))`)
                   .eq('id', targetId)
                   .maybeSingle();
-                if (!withEpScores.error || !/(?:imdb_id|imdb_rating|tmdb_rating|tmdb_votes)/i.test(withEpScores.error.message)) {
+                if (!withEpScores.error || !EPISODE_SCORES_PATTERN.test(withEpScores.error.message)) {
                   return withEpScores;
                 }
                 return supabase
@@ -2219,8 +2217,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   // Scores kept offline are laid over each read until they are sent. The
   // queue changes only with a write, and every write sets the ratings data.
   const ratedWatchlist = useMemo(
-    () => (ratings.data ? applyRatings(watchlist, withQueuedRatings(ratings.data, readOfflineEdits())) : watchlist),
-    [ratings.data, watchlist],
+    () => (ratings.data ? applyRatings(watchlist, withQueuedRatings(ratings.data, readOfflineEdits(userId))) : watchlist),
+    [ratings.data, watchlist, userId],
   );
   const ratingsStatus: WatchlistContextType['ratingsStatus'] = isAuthLoading
     ? 'loading'
