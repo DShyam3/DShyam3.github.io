@@ -407,9 +407,9 @@ CREATE INDEX "idx_weekly_schedule_movie_id" ON "public"."weekly_schedule" USING 
 -- remain keyed by their weekday and are not included in this partial index.
 CREATE INDEX "idx_weekly_schedule_scheduled_date" ON "public"."weekly_schedule" USING "btree" ("scheduled_date") WHERE ("schedule_mode" = 'date'::"text");
 
--- Partial: the view below (and every "what's next" query) only ever reads
--- unwatched rows, so there is no reason to index the rest.
-CREATE INDEX IF NOT EXISTS "tv_show_episodes_up_next_idx" ON "public"."tv_show_episodes" USING "btree" ("season_id", "episode_number") WHERE ("watched" = false);
+-- The News feed reads recently added episodes newest-first
+-- (useWatchlistNews: created_at > cutoff ORDER BY created_at DESC).
+CREATE INDEX IF NOT EXISTS "tv_show_episodes_created_at_idx" ON "public"."tv_show_episodes" USING "btree" ("created_at");
 
 -- Every consumer of watchlist_events (the News page feed) reads newest-first
 -- and nothing reads it any other way.
@@ -1647,44 +1647,6 @@ COMMENT ON COLUMN "public"."tv_shows"."rt_id" IS
 
 COMMENT ON COLUMN "public"."tv_shows"."metacritic_id" IS
     'Metacritic page path (movie/<slug> or tv/<slug>) from Wikidata P1712, read by IMDb id in the nightly last shard of watchlist-cron-sync; the Inspector links the Metacritic score pill to https://www.metacritic.com/<metacritic_id>/. Null = Wikidata has none; the pill then links to a Metacritic search.';
-
--- Cached future dated instalments for TMDB film collections present in the
--- library, refreshed nightly by watchlist-cron-sync so Discover's Coming soon
--- catches newly announced sequels across every franchise (including older
--- watched films) without hammering TMDB from the browser. Public read matches
--- movies/viewing_orders; only service_role writes.
-CREATE TABLE IF NOT EXISTS "public"."watchlist_collection_upcoming" (
-    "collection_id" integer NOT NULL,
-    "tmdb_id" integer NOT NULL,
-    "collection_name" "text" NOT NULL,
-    "title" "text" NOT NULL,
-    "release_date" "date" NOT NULL,
-    "poster_path" "text",
-    "synced_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "watchlist_collection_upcoming_pkey" PRIMARY KEY ("collection_id", "tmdb_id"),
-    CONSTRAINT "watchlist_collection_upcoming_collection_id_pos" CHECK ("collection_id" > 0),
-    CONSTRAINT "watchlist_collection_upcoming_tmdb_id_pos" CHECK ("tmdb_id" > 0),
-    CONSTRAINT "watchlist_collection_upcoming_title_check" CHECK (char_length(btrim("title")) BETWEEN 1 AND 300)
-);
-
-ALTER TABLE "public"."watchlist_collection_upcoming" OWNER TO "postgres";
-
-COMMENT ON TABLE "public"."watchlist_collection_upcoming" IS
-    'Nightly-synced cache of dated future films belonging to TMDB collections in the library, used to prioritise franchise sequels in Discover Coming soon. Public read; service_role write only.';
-
-CREATE INDEX IF NOT EXISTS "idx_watchlist_collection_upcoming_release_date"
-    ON "public"."watchlist_collection_upcoming" USING "btree" ("release_date");
-
-ALTER TABLE "public"."watchlist_collection_upcoming" ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Public Read Access" ON "public"."watchlist_collection_upcoming"
-    FOR SELECT TO "anon", "authenticated" USING (true);
-
-REVOKE ALL ON TABLE "public"."watchlist_collection_upcoming" FROM PUBLIC, "anon", "authenticated";
-
-GRANT SELECT ON TABLE "public"."watchlist_collection_upcoming" TO "anon", "authenticated";
-
-GRANT ALL ON TABLE "public"."watchlist_collection_upcoming" TO "service_role";
 
 -- Cached list of every part of each TMDB collection
 -- with a visible library film, refreshed nightly by watchlist-cron-sync so

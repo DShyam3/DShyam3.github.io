@@ -99,14 +99,6 @@ CREATE TABLE IF NOT EXISTS "public"."finance_credit_scores" (
 
 ALTER TABLE "public"."finance_credit_scores" OWNER TO "postgres";
 
-CREATE TABLE IF NOT EXISTS "public"."finance_data" (
-    "key" "text" NOT NULL,
-    "content" "text",
-    "updated_at" timestamp with time zone DEFAULT "timezone"('utc'::"text", "now"()) NOT NULL
-);
-
-ALTER TABLE "public"."finance_data" OWNER TO "postgres";
-
 CREATE TABLE IF NOT EXISTS "public"."finance_debts" (
     "id" "text" NOT NULL,
     "is_default" boolean DEFAULT false NOT NULL,
@@ -134,14 +126,6 @@ CREATE TABLE IF NOT EXISTS "public"."finance_debts" (
 );
 
 ALTER TABLE "public"."finance_debts" OWNER TO "postgres";
-
-CREATE TABLE IF NOT EXISTS "public"."finance_defaults" (
-    "key" "text" NOT NULL,
-    "content" "text",
-    "updated_at" timestamp with time zone DEFAULT "timezone"('utc'::"text", "now"()) NOT NULL
-);
-
-ALTER TABLE "public"."finance_defaults" OWNER TO "postgres";
 
 CREATE TABLE IF NOT EXISTS "public"."finance_goal_contributions" (
     "id" "text" NOT NULL,
@@ -597,9 +581,6 @@ ALTER TABLE ONLY "public"."finance_credit_bureaus"
 ALTER TABLE ONLY "public"."finance_credit_scores"
     ADD CONSTRAINT "finance_credit_scores_pkey" PRIMARY KEY ("id");
 
-ALTER TABLE ONLY "public"."finance_data"
-    ADD CONSTRAINT "finance_data_pkey" PRIMARY KEY ("key");
-
 ALTER TABLE ONLY "public"."finance_debts"
     ADD CONSTRAINT "finance_debts_pkey" PRIMARY KEY ("id");
 
@@ -613,9 +594,6 @@ ALTER TABLE ONLY "public"."finance_debts"
 -- alone for this table.
 ALTER TABLE ONLY "public"."finance_debts"
     ADD CONSTRAINT "finance_debts_profile_id_id_key" UNIQUE ("profile_id", "id");
-
-ALTER TABLE ONLY "public"."finance_defaults"
-    ADD CONSTRAINT "finance_defaults_pkey" PRIMARY KEY ("key");
 
 ALTER TABLE ONLY "public"."finance_goal_contributions"
     ADD CONSTRAINT "finance_goal_contributions_pkey" PRIMARY KEY ("id");
@@ -739,11 +717,7 @@ CREATE POLICY "Admin Only" ON "public"."finance_credit_bureaus" TO "authenticate
 
 CREATE POLICY "Admin Only" ON "public"."finance_credit_scores" TO "authenticated" USING ((SELECT "public"."is_admin"())) WITH CHECK ((SELECT "public"."is_admin"()));
 
-CREATE POLICY "Admin Only" ON "public"."finance_data" TO "authenticated" USING ((SELECT "public"."is_admin"())) WITH CHECK ((SELECT "public"."is_admin"()));
-
 CREATE POLICY "Admin Only" ON "public"."finance_debts" TO "authenticated" USING ((SELECT "public"."is_admin"())) WITH CHECK ((SELECT "public"."is_admin"()));
-
-CREATE POLICY "Admin Only" ON "public"."finance_defaults" TO "authenticated" USING ((SELECT "public"."is_admin"())) WITH CHECK ((SELECT "public"."is_admin"()));
 
 CREATE POLICY "Admin Only" ON "public"."finance_goal_contributions" TO "authenticated" USING ((SELECT "public"."is_admin"())) WITH CHECK ((SELECT "public"."is_admin"()));
 
@@ -779,11 +753,7 @@ ALTER TABLE "public"."finance_credit_bureaus" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "public"."finance_credit_scores" ENABLE ROW LEVEL SECURITY;
 
-ALTER TABLE "public"."finance_data" ENABLE ROW LEVEL SECURITY;
-
 ALTER TABLE "public"."finance_debts" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "public"."finance_defaults" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "public"."finance_goal_contributions" ENABLE ROW LEVEL SECURITY;
 
@@ -863,27 +833,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."finance_credit_scores" T
 
 GRANT ALL ON TABLE "public"."finance_credit_scores" TO "service_role";
 
-REVOKE ALL ON TABLE "public"."finance_data" FROM "anon";
-
-REVOKE ALL ON TABLE "public"."finance_data" FROM "authenticated";
-
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."finance_data" TO "authenticated";
-
-GRANT ALL ON TABLE "public"."finance_data" TO "service_role";
-
 REVOKE ALL ON TABLE "public"."finance_debts" FROM "authenticated";
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."finance_debts" TO "authenticated";
 
 GRANT ALL ON TABLE "public"."finance_debts" TO "service_role";
-
-REVOKE ALL ON TABLE "public"."finance_defaults" FROM "anon";
-
-REVOKE ALL ON TABLE "public"."finance_defaults" FROM "authenticated";
-
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."finance_defaults" TO "authenticated";
-
-GRANT ALL ON TABLE "public"."finance_defaults" TO "service_role";
 
 REVOKE ALL ON TABLE "public"."finance_goal_contributions" FROM "anon";
 

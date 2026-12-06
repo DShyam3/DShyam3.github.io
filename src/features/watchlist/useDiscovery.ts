@@ -862,44 +862,20 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
   const hasMore = activeQueries.some((q) => q.hasNextPage);
   const loadingMore = activeQueries.some((q) => q.isFetchingNextPage);
 
-  const cachedCollectionUpcoming = useQuery({
-    queryKey: ['watchlist', 'collection-upcoming', start],
-    enabled: !loading && type !== 'tv' && libraryCollections.length > 0,
-    staleTime: 60 * 60 * 1000,
-    retry: false,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from('watchlist_collection_upcoming')
-        .select('collection_id, tmdb_id, collection_name, title, release_date, poster_path')
-        .gt('release_date', start)
-        .order('release_date', { ascending: true });
-      if (error) throw error;
-      return data ?? [];
-    },
-  });
-
   const upcomingFranchiseItems = useMemo(() => {
     const stripPosterBase = (poster: string | null) =>
       poster && poster.startsWith(POSTER_BASE) ? poster.slice(POSTER_BASE.length) : poster;
     const byId = new Map(libraryCollections.map((c) => [c.collectionId, c.name]));
-    // Only include cached rows whose collection belongs to a visible film in
-    // this viewer's library (so hidden/stopped collections never leak to visitors).
-    const cachedByCollection = new Map<number, { name: string; entries: { mediaType: 'movie'; tmdbId: number; title: string; releaseDate: string; posterPath: string | null }[] }>();
-    for (const row of cachedCollectionUpcoming.data ?? []) {
-      const libraryName = byId.get(row.collection_id);
-      if (!libraryName) continue;
-      const group = cachedByCollection.get(row.collection_id) ?? {
-        name: row.collection_name || libraryName,
-        entries: [],
-      };
-      group.entries.push({
-        mediaType: 'movie',
-        tmdbId: row.tmdb_id,
-        title: row.title,
-        releaseDate: row.release_date,
-        posterPath: row.poster_path,
-      });
-      cachedByCollection.set(row.collection_id, group);
+    // Only library collections are walked, so hidden/stopped collections never
+    // leak to visitors; the parts come from the walk's own cached read.
+    const cachedByCollection: { name: string; entries: { mediaType: 'movie'; tmdbId: number; title: string; releaseDate: string; posterPath: string | null }[] }[] = [];
+    for (const c of libraryCollections) {
+      const entries = [];
+      for (const part of cachedCollections.data?.get(c.collectionId)?.parts ?? []) {
+        if (part.id === undefined || !part.title || !part.release_date || part.release_date <= start) continue;
+        entries.push({ mediaType: 'movie' as const, tmdbId: part.id, title: part.title, releaseDate: part.release_date, posterPath: part.poster_path ?? null });
+      }
+      if (entries.length > 0) cachedByCollection.push({ name: c.name, entries });
     }
     const sources = [
       ...(type !== 'tv'
@@ -914,7 +890,7 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
             })),
           }))
         : []),
-      ...(type !== 'tv' ? [...cachedByCollection.values()] : []),
+      ...(type !== 'tv' ? cachedByCollection : []),
       ...(type !== 'movie'
         ? tvFranchiseSummaries.map((franchise) => ({
             name: franchise.name,
@@ -931,7 +907,7 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
     return franchiseUpcomingItems(sources, start).filter(
       (item) => type === 'all' || item.media === type,
     );
-  }, [type, libraryCollections, cachedCollectionUpcoming.data, expandedCollectionsData, tvFranchiseSummaries, start]);
+  }, [type, libraryCollections, cachedCollections.data, expandedCollectionsData, tvFranchiseSummaries, start]);
 
   const recommendations = useMemo(() => {
     if (!feedsReady) return [];

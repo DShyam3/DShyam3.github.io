@@ -249,11 +249,7 @@ All previously missing composite keys (`finance_bank_accounts_id_profile_id_key`
 
 ### Supabase audit, 2026-12-06 — batch A (tracking first, owner's call)
 
-- Drop dead `finance_data` and `finance_defaults`; export both first.
-- Replace `watchlist_collection_upcoming` with a query on `watchlist_collection_parts`.
-- Drop `OR is_default` on the `finance_transactions` ledger read (0 default rows; blocks the index).
-- Add index `tv_show_episodes(created_at)`; drop unused `tv_show_episodes_up_next_idx`.
-- Stop news-sync, collection-parts, bank-holidays and link_checks rewriting unchanged rows.
+- View `watchlist_up_next` (`supabase/schemas/20_watchlist.sql`, ~line 580): nothing in `src/`, `supabase/functions/` or `scripts/` reads it, though its comment says both runtimes do. Drop it, or justify it.
 
 ### Security audit and scan, 2026-10-24 — what is left
 
