@@ -222,8 +222,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }, []);
 
     useEffect(() => {
+        // Wait for the first admin answer: telemetry holds page-start counts until then.
+        if (isAuthLoading) return;
         setClientTelemetryAuth(isAdmin, session?.access_token ?? null);
-    }, [isAdmin, session?.access_token]);
+    }, [isAdmin, isAuthLoading, session?.access_token]);
 
     const value = useMemo(
         () => ({ isAdmin, isAuthLoading, mfaRequired, login, verifyCode, logout, session }),

@@ -6,7 +6,7 @@ import { claimCooldown, cooldownResponse, releaseCooldown } from '../_shared/coo
 import { corsOriginHeader } from '../_shared/site-origins.ts'
 import { selectAllPages } from '../_shared/select-all-pages.ts'
 import { ratedEpisodes, seasonsToKeep, UNWATCHED_ONLY } from '../_shared/owner-data.ts'
-import { createUsageBatcher } from '../_shared/api-usage.ts'
+import { createUsageBatcher, measuredFetch } from '../_shared/api-usage.ts'
 import { syncedSeriesStatus } from '../_shared/series-status.ts'
 import { collectionPartRows, type CollectionPartRow } from '../_shared/collection-parts.ts'
 import {
@@ -1535,7 +1535,7 @@ serve(async (req) => {
       for (const item of candidates) {
         if (Date.now() - startTime >= MAX_EXECUTION_TIME_MS - 5_000) break
         try {
-          const res = await fetch(
+          const res = await measuredFetch(fetch, usage, 'streaming_availability', () => 'shows/:id')(
             `https://streaming-availability.p.rapidapi.com/shows/${encodeURIComponent(item.imdb_id!)}?country=gb`,
             {
               headers: {

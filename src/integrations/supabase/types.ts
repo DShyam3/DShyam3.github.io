@@ -150,6 +150,51 @@ export type Database = {
         }
         Relationships: []
       }
+      api_usage_daily: {
+        Row: {
+          day: string
+          duration_total_ms: number
+          endpoint: string
+          id: number
+          last_at: string
+          outcome: string
+          provider: string
+          requests: number
+          rolled_up_at: string
+          source: string
+          status_code: number | null
+          timed_requests: number
+        }
+        Insert: {
+          day: string
+          duration_total_ms?: number
+          endpoint: string
+          id?: never
+          last_at: string
+          outcome: string
+          provider: string
+          requests: number
+          rolled_up_at?: string
+          source: string
+          status_code?: number | null
+          timed_requests?: number
+        }
+        Update: {
+          day?: string
+          duration_total_ms?: number
+          endpoint?: string
+          id?: never
+          last_at?: string
+          outcome?: string
+          provider?: string
+          requests?: number
+          rolled_up_at?: string
+          source?: string
+          status_code?: number | null
+          timed_requests?: number
+        }
+        Relationships: []
+      }
       api_usage_events: {
         Row: {
           duration_ms: number | null
@@ -3893,6 +3938,22 @@ export type Database = {
       }
     }
     Views: {
+      api_usage_by_day: {
+        Row: {
+          day: string | null
+          duration_total_ms: number | null
+          endpoint: string | null
+          last_at: string | null
+          outcome: string | null
+          provider: string | null
+          requests: number | null
+          source: string | null
+          status_code: number | null
+          timed_requests: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       watchlist_show_last_watched: {
         Row: {
           last_watched_at: string | null

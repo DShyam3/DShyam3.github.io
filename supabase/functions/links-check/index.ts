@@ -2,6 +2,7 @@ import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
 import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
+import { createUsageBatcher } from '../_shared/api-usage.ts'
 import { corsOriginHeader } from '../_shared/site-origins.ts'
 import { resolveWithDns } from '../_shared/public-address.ts'
 import { selectAllPages } from '../_shared/select-all-pages.ts'
@@ -53,6 +54,7 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders })
   }
 
+  let usage = createUsageBatcher('edge')
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
@@ -62,7 +64,9 @@ serve(async (req) => {
     }
 
     const authHeader = req.headers.get('Authorization')
-    if (!isServiceRoleRequest(authHeader, serviceRoleKey)) {
+    const isServiceRole = isServiceRoleRequest(authHeader, serviceRoleKey)
+    if (isServiceRole) usage = createUsageBatcher('cron')
+    else {
       if (!authHeader) return json({ error: 'Unauthorized' }, 401)
       const userClient = createClient(supabaseUrl, anonKey, {
         global: { headers: { Authorization: authHeader } },
@@ -99,10 +103,21 @@ serve(async (req) => {
     const worker = async () => {
       for (let link = queue.shift(); link; link = queue.shift()) {
         if (Date.now() - startedAt > RUN_BUDGET_MS) return
+        const checkStarted = Date.now()
         const result = await checkLink(link.url, {
           fetch,
           resolve: resolveWithDns,
           signal: AbortSignal.timeout(PER_LINK_MS),
+        })
+        // One record per link, not per hop: a site that answered at all is a
+        // working call, whatever its status. Never the link's host: saved links
+        // are the owner's, and these totals are kept forever.
+        usage.record({
+          provider: 'link_check',
+          endpoint: 'check',
+          statusCode: result.status,
+          outcome: result.status == null ? 'error' : 'ok',
+          durationMs: Date.now() - checkStarted,
         })
         // Stored with the URL it is for: if the owner changes the link
         // mid-run, the page ignores this result and the next run starts its
@@ -127,5 +142,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('links-check failed:', error instanceof Error ? error.message : error)
     return json({ error: 'Something went wrong' }, 500)
+  } finally {
+    await usage.flush()
   }
 })
