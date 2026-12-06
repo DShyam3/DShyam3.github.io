@@ -53,7 +53,7 @@ import {
 import { POSTER_BASE } from './components/franchise/EntryList';
 import { loadSources, useDiscoveryPages } from './useDiscoveryPages';
 import { createCallPacer } from './call-pacer';
-import { fetchCachedCollections } from './collection-parts-query';
+import { collectionPartsQuery } from './collection-parts-query';
 import { yearOf, type DismissSource } from './discovery-answers';
 import { detailRetry, detailRetryDelay, isNotFound, useTMDB } from './useTMDB';
 import { useDismissedSuggestions, type AnswerTarget } from './useDismissedSuggestions';
@@ -62,6 +62,7 @@ import { tvSeedIdsOf } from './wikidata-cache-query';
 import { useNotSeen } from './useNotSeen';
 import {
   buildTasteProfiles,
+  recommendationFitScore,
   tasteScore,
   tasteSummary,
   tasteTitles,
@@ -231,13 +232,13 @@ export interface DiscoveryFranchiseGroup {
 //   LIKELY_SEEN_LANGUAGE_PAGES (likelySeenPoolSources).
 const COLLECTIONS_PER_BATCH = 12;
 const FRANCHISES_PER_STEP = 6;
-const MAX_UPCOMING_PAGES = 10;
+const MAX_UPCOMING_PAGES = 4;
 const TARGET_UPCOMING = 12;
 const TARGET_RECOMMENDATIONS = 12;
 const TARGET_LIKELY_SEEN = 12;
-const AUTO_PAGE_CAP = 6;
+const AUTO_PAGE_CAP = 3;
 const AUTO_EMPTY_ROUNDS = 2;
-const AUTO_LIKELY_SEEN_PAGES = 5;
+const AUTO_LIKELY_SEEN_PAGES = 2;
 /**
  * Pages a "None of these" may still ask for once the automatic ones are
  * spent. With a large library a whole page of widely watched titles can
@@ -327,40 +328,46 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
   const tvUpcomingGenres = useMemo(() => upcomingGenreParams(liveTaste.tv), [liveTaste.tv]);
   const upcomingGenreKey = `${movieUpcomingGenres.with_genres ?? ''}/${movieUpcomingGenres.without_genres ?? ''}|${tvUpcomingGenres.with_genres ?? ''}/${tvUpcomingGenres.without_genres ?? ''}`;
   const upcoming = useInfiniteQuery({
-    queryKey: ['watchlist', 'discovery', 'upcoming', start, upcomingGenreKey],
+    queryKey: ['watchlist', 'discovery', 'upcoming', type, start, upcomingGenreKey],
     enabled: feedsReady && visible.upcoming,
     staleTime: 60 * 60 * 1000,
     retry: false,
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => loadSources([
-      {
-        endpoint: 'discover/movie',
-        params: {
-          region: 'GB',
-          'release_date.gte': start,
-          sort_by: 'popularity.desc',
-          include_adult: 'false',
-          page: String(pageParam),
-          ...movieUpcomingGenres,
-        },
-        media: 'movie' as const,
-        reason: 'Upcoming film',
-        kind: 'upcoming' as const,
-      },
-      {
-        endpoint: 'discover/tv',
-        params: {
-          'first_air_date.gte': start,
-          sort_by: 'popularity.desc',
-          include_adult: 'false',
-          page: String(pageParam),
-          ...tvUpcomingGenres,
-        },
-        media: 'tv' as const,
-        reason: 'Upcoming series',
-        kind: 'upcoming' as const,
-      },
-    ], request),
+    queryFn: ({ pageParam }) => {
+      const sources: Source[] = [];
+      if (type !== 'tv') {
+        sources.push({
+          endpoint: 'discover/movie',
+          params: {
+            region: 'GB',
+            'release_date.gte': start,
+            sort_by: 'popularity.desc',
+            include_adult: 'false',
+            page: String(pageParam),
+            ...movieUpcomingGenres,
+          },
+          media: 'movie' as const,
+          reason: 'Upcoming film',
+          kind: 'upcoming' as const,
+        });
+      }
+      if (type !== 'movie') {
+        sources.push({
+          endpoint: 'discover/tv',
+          params: {
+            'first_air_date.gte': start,
+            sort_by: 'popularity.desc',
+            include_adult: 'false',
+            page: String(pageParam),
+            ...tvUpcomingGenres,
+          },
+          media: 'tv' as const,
+          reason: 'Upcoming series',
+          kind: 'upcoming' as const,
+        });
+      }
+      return loadSources(sources, request);
+    },
     getNextPageParam: (_lastPage, _pages, lastParam) => (
       lastParam < MAX_UPCOMING_PAGES ? lastParam + 1 : undefined
     ),
@@ -472,11 +479,9 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
   // The nightly parts cache answers most collections in one read, before the
   // walk starts; a failed read leaves every collection to tmdb-proxy.
   const cachedCollections = useQuery({
-    queryKey: ['watchlist', 'collection-parts'],
+    ...collectionPartsQuery,
     enabled: !loading && type !== 'tv' && libraryCollections.length > 0,
-    staleTime: 60 * 60 * 1000,
     retry: false,
-    queryFn: fetchCachedCollections,
   });
   // Read, or failed and not being read again: a failed read retried on a
   // later visit must not send the walk to tmdb-proxy while it is in flight.
@@ -753,23 +758,58 @@ export function useDiscovery(type: LibraryType, visible: { likelySeen: boolean; 
     [type, people, start, personCreditsVersion],
   );
   const recommendationItems = useMemo(() => {
-    // Each seed caps its top 4 purely by the page's fixed taste profile so
-    // late-arriving person credits or a new 8+ rating never evict a tile
-    // already on screen; loved-people affinity only lifts matching films
-    // among the already-capped items.
-    const scoreFor = (taste: TasteProfile) => (item: DiscoveryItem) =>
-      tasteScore(taste, {
-        genre_ids: item.genre_ids,
-        year: yearOf(discoveryDate(item)),
-        original_language: item.original_language,
-      });
+    // Each seed caps its top 4 by the page's fixed taste profile plus
+    // multi-seed consensus, unfamiliar-language nudge, and quality signal;
+    // consensus hits (2+ recommending seeds) and loved-people matches rise first.
     const fresh = (page: { items: DiscoveryItem[]; context: { taste: TasteProfile } }) => {
-      const capped = interleaveFreshBySeed(page.items, knownKeys, scoreFor(page.context.taste));
-      if (lovedPeopleKeys.size === 0) return capped;
-      const boosted = capped.filter((item) => lovedPeopleKeys.has(discoveryKey(item.media, item.id)));
-      if (boosted.length === 0) return capped;
-      const rest = capped.filter((item) => !lovedPeopleKeys.has(discoveryKey(item.media, item.id)));
-      return [...boosted, ...rest];
+      const seedNamesByKey = new Map<string, string[]>();
+      for (const item of page.items) {
+        if (item.wildcard || !item.seedKey || item.seedKey.startsWith('filler:')) continue;
+        const key = discoveryKey(item.media, item.id);
+        const list = seedNamesByKey.get(key) ?? [];
+        const label = item.shortReason?.startsWith('Like ') ? item.shortReason.slice(5) : null;
+        if (label && !list.includes(label)) list.push(label);
+        seedNamesByKey.set(key, list);
+      }
+      const score = (item: DiscoveryItem) => {
+        const key = discoveryKey(item.media, item.id);
+        const consensusCount = Math.max(1, seedNamesByKey.get(key)?.length ?? 1);
+        return recommendationFitScore(
+          page.context.taste,
+          {
+            genre_ids: item.genre_ids,
+            year: yearOf(discoveryDate(item)),
+            original_language: item.original_language,
+            vote_average: item.vote_average,
+            vote_count: item.vote_count,
+          },
+          consensusCount,
+        );
+      };
+      const capped = interleaveFreshBySeed(page.items, knownKeys, score).map((item) => {
+        const key = discoveryKey(item.media, item.id);
+        const seeds = seedNamesByKey.get(key);
+        if (!item.wildcard && seeds && seeds.length >= 2) {
+          const reason =
+            seeds.length === 2
+              ? `Like ${seeds[0]} & ${seeds[1]}`
+              : `Like ${seeds[0]} +${seeds.length - 1}`;
+          return { ...item, shortReason: reason };
+        }
+        return item;
+      });
+      const priority = (item: DiscoveryItem) => {
+        const key = discoveryKey(item.media, item.id);
+        const multiSeed = (seedNamesByKey.get(key)?.length ?? 0) >= 2;
+        const lovedPerson = lovedPeopleKeys.has(key);
+        return (multiSeed ? 2 : 0) + (lovedPerson ? 1 : 0);
+      };
+      const hasPriority = capped.some((item) => priority(item) > 0);
+      if (!hasPriority) return capped;
+      return capped
+        .map((item, idx) => ({ item, idx, p: priority(item) }))
+        .sort((a, b) => b.p - a.p || a.idx - b.idx)
+        .map(({ item }) => item);
     };
     const moviePages = movieRecommendations.data?.pages ?? [];
     const tvPages = tvRecommendations.data?.pages ?? [];

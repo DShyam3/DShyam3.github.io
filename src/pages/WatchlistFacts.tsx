@@ -136,7 +136,10 @@ function HighestRatedSection({
         {items.map((entry, idx) => (
           <li
             key={`${entry.category}:${entry.id}`}
-            className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3 sm:flex-col sm:items-stretch"
+            className={cn(
+              'flex items-center gap-3 rounded-2xl border bg-card p-3 sm:flex-col sm:items-stretch',
+              idx === 0 ? 'border-primary/60' : 'border-border/60',
+            )}
           >
             <div className="relative aspect-[2/3] w-14 shrink-0 overflow-hidden rounded-lg bg-muted sm:w-full">
               {entry.imageUrl ? (
@@ -151,7 +154,7 @@ function HighestRatedSection({
                   {entry.category === 'Movies' ? <Film className="h-5 w-5" /> : <Tv className="h-5 w-5" />}
                 </div>
               )}
-              <span className="absolute left-2 top-2 rounded-full bg-background/85 px-2 py-1 font-mono text-[11px] font-semibold tabular-nums text-foreground shadow-sm">
+              <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-1 font-mono text-xs font-semibold tabular-nums text-foreground shadow-sm">
                 #{idx + 1}
               </span>
             </div>
@@ -525,11 +528,19 @@ function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
     [rows],
   );
   const maxCount = Math.max(...rows.map((r) => r.count), 1);
+  const peakDecade = rows.reduce((best, r) => (r.count > best.count ? r : best), rows[0]);
 
   return (
     <Card className="surface-card md:col-span-2">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">Release decades</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-base">Release decades</CardTitle>
+          {peakDecade && peakDecade.count > 0 ? (
+            <span className="inline-flex min-h-6 items-center rounded-full border border-border/60 bg-secondary/60 px-3 font-mono text-xs tabular-nums text-foreground">
+              Peak: {peakDecade.label} · {peakDecade.count}
+            </span>
+          ) : null}
+        </div>
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? (
@@ -553,7 +564,7 @@ function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
                     <div className="flex min-h-0 w-full flex-1 items-end justify-center">
                       <div
                         className={cn(
-                          'w-full max-w-16 rounded-t-sm transition-[height] duration-200',
+                          'w-full max-w-16 rounded-t-md transition-[height] duration-200 motion-reduce:transition-none',
                           isPeak ? 'bg-primary' : 'bg-primary/45',
                         )}
                         style={{ height: `${heightPct}%` }}
@@ -602,7 +613,7 @@ function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
 export default function WatchlistFacts() {
   const { watchlist, loading: libraryLoading } = useWatchlist();
   const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
-  const [peopleTab, setPeopleTab] = useState<PeopleTab>('all');
+  const [peopleTab, setPeopleTab] = useState<PeopleTab>('cast');
   const [personQuery, setPersonQuery] = useState('');
 
   const creditsQuery = useQuery({

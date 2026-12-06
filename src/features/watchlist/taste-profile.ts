@@ -96,6 +96,16 @@ export const EMPTY_TASTE: TasteProfile = { genre: new Map(), decade: new Map(), 
  * them on its own (the favourites table keeps genres and language but no
  * year; favourites are public).
  */
+/** Effective personal rating: movie rating, or mean of rated TV seasons. */
+function effectiveRating(item: WatchlistItem): number | null {
+  if (item.personal_rating != null) return item.personal_rating;
+  const seasonRatings = (item.seasons ?? [])
+    .map((s) => s.personal_rating)
+    .filter((r): r is number => r != null && Number.isFinite(r));
+  if (seasonRatings.length === 0) return null;
+  return seasonRatings.reduce((sum, r) => sum + r, 0) / seasonRatings.length;
+}
+
 export function libraryTasteTitles(
   watchlist: readonly WatchlistItem[],
   favourites: readonly FavouriteItem[],
@@ -113,7 +123,7 @@ export function libraryTasteTitles(
       genreIds: item.genre_ids,
       year: yearOf(item.year ?? item.release_date),
       language: item.original_language,
-      weight: titleWeight({ status: libraryStatus(item, today), rating: item.personal_rating, favourite: key != null && favouriteKeys.has(key) }),
+      weight: titleWeight({ status: libraryStatus(item, today), rating: effectiveRating(item), favourite: key != null && favouriteKeys.has(key) }),
     };
   });
   for (const item of favourites) {
@@ -273,6 +283,39 @@ export function tasteScore(
   const genres = tasteGenres(title.genre_ids);
   const genrePart = genres.length === 0 ? 0 : genres.reduce((sum, id) => sum + relative(profile.genre, id), 0) / genres.length;
   return 0.6 * genrePart + 0.2 * relative(profile.decade, decadeOf(title.year)) + 0.2 * relative(profile.language, title.original_language);
+}
+
+/**
+ * Enhanced recommendation ranking for Discover's "For you" tab:
+ * - Starts from `tasteScore` (genres, decade, language)
+ * - Gently penalises languages absent from the viewer's library (-0.18)
+ * - Strongly boosts multi-seed consensus (+0.35 per extra recommending seed, up to 3)
+ * - Adds a modest quality confidence signal from TMDB rating + vote count
+ */
+export function recommendationFitScore(
+  profile: TasteProfile,
+  title: {
+    genre_ids?: readonly number[] | null;
+    year?: number | null;
+    original_language?: string | null;
+    vote_average?: number | null;
+    vote_count?: number | null;
+  },
+  consensusCount = 1,
+): number {
+  let score = tasteScore(profile, title);
+  const lang = title.original_language?.trim().toLowerCase();
+  if (lang && profile.language.size > 0 && !profile.language.has(lang)) {
+    score -= 0.18;
+  }
+  if (consensusCount > 1) {
+    score += 0.35 * Math.min(consensusCount - 1, 3);
+  }
+  const avg = title.vote_average ?? 0;
+  const votes = title.vote_count ?? 0;
+  if (votes >= 150 && avg >= 7.6) score += 0.14;
+  else if (votes >= 50 && avg > 0 && avg < 6.0) score -= 0.18;
+  return score;
 }
 
 export interface TasteSummary {

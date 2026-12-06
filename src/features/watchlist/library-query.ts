@@ -243,22 +243,34 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
     }),
   );
 
+  const libraryByTmdb = new Map<string, WatchlistItem>();
+  const libraryByTitle = new Map<string, WatchlistItem>();
+  for (const item of [...mappedMovies, ...mappedShows]) {
+    const media = item.category === 'TV Shows' ? 'tv' : 'movie';
+    if (item.tmdb_id) libraryByTmdb.set(`${media}:${item.tmdb_id}`, item);
+    libraryByTitle.set(`${media}:${item.title.trim().toLowerCase()}`, item);
+  }
+
   const mappedFavourites: FavouriteItem[] = (
     favouritesResult.data || []
   ).map((fav) => {
+    const media = fav.media_type as FavouriteItem['media_type'];
+    const match =
+      (fav.tmdb_id ? libraryByTmdb.get(`${media}:${fav.tmdb_id}`) : undefined) ??
+      libraryByTitle.get(`${media}:${fav.title.trim().toLowerCase()}`);
     const facts: TmdbFacts = {
-      original_language: fav.original_language,
-      origin_country: fav.origin_country,
-      genre_ids: fav.genre_ids,
+      original_language: fav.original_language || match?.original_language || null,
+      origin_country: fav.origin_country ?? match?.origin_country ?? null,
+      genre_ids: fav.genre_ids ?? match?.genre_ids ?? null,
     };
     return {
       id: fav.id.toString(),
       title: fav.title,
-      poster: fav.poster || undefined,
+      poster: fav.poster || match?.image_url || undefined,
       // A plain text column; the union is this file's contract for
       // what the add flows are allowed to write.
-      media_type: fav.media_type as FavouriteItem['media_type'],
-      tmdb_id: fav.tmdb_id || undefined,
+      media_type: media,
+      tmdb_id: fav.tmdb_id || match?.tmdb_id || undefined,
       created_at: fav.created_at || new Date().toISOString(),
       // TMDB facts first, the stored string only as a fallback. A row
       // synced from TMDB reclassifies itself when the rules improve; a

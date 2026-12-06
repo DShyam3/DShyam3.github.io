@@ -19,12 +19,13 @@ import { cn } from '@/lib/utils';
 import {
   useWatchlist,
   type FavouriteItem,
+  type WatchlistItem,
 } from '@/features/watchlist/useWatchlist';
 import { useTMDB, type TMDBResult } from '@/features/watchlist/useTMDB';
 import { LibrarySubNav, WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { TmdbSearchDialog } from '@/features/watchlist/components/TmdbSearchDialog';
-import { LanguageGroupedSections } from '@/features/watchlist/components/LanguageGroupedSections';
+import { WatchlistDetailDialog } from '@/features/watchlist/components/WatchlistDetailDialog';
 import {
   LIBRARY_CATEGORIES,
   libraryCategories,
@@ -34,7 +35,7 @@ import {
   resolveFavouriteCategory,
   type TmdbFacts,
 } from '@/features/watchlist/favourite-category';
-import { groupByLanguage } from '@/features/watchlist/language-groups';
+import { languageDisplayName } from '@/features/watchlist/language-groups';
 import {
   LIBRARY_TYPE_OPTIONS,
   type LibraryType,
@@ -60,9 +61,14 @@ const factsFor = (result: TMDBResult): TmdbFacts => ({
 export default function WatchlistFavourites() {
   const { isAdmin } = useAuth();
   const {
+    watchlist,
     favourites,
     addFavourite,
     removeFavourite,
+    getAutoStatus,
+    isEpisodeWatched,
+    isSeasonWatched,
+    toggleEpisodeWatched,
     loading,
     syncing,
     syncProgress,
@@ -81,11 +87,36 @@ export default function WatchlistFavourites() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedAutoCategory, setSelectedAutoCategory] =
     useState<LibraryCategory | null>(null);
+  const [selectedLanguage, setSelectedLanguage] = useState<string>('all');
+  const [selectedDetail, setSelectedDetail] = useState<WatchlistItem | null>(null);
   const [favDialogOpen, setFavDialogOpen] = useState(false);
   const [favSearchQuery, setFavSearchQuery] = useState('');
   const [favAddedItems, setFavAddedItems] = useState<Set<string>>(new Set());
 
   const searching = searchQuery.trim() !== '';
+
+  // Map library titles by tmdb_id and normalised title so clicking a favourite opens its detail sheet.
+  const libraryLookup = useMemo(() => {
+    const byTmdb = new Map<string, WatchlistItem>();
+    const byTitle = new Map<string, WatchlistItem>();
+    for (const item of watchlist) {
+      const media = item.category === 'TV Shows' ? 'tv' : 'movie';
+      if (item.tmdb_id) byTmdb.set(`${media}:${item.tmdb_id}`, item);
+      byTitle.set(`${media}:${item.title.trim().toLowerCase()}`, item);
+    }
+    return { byTmdb, byTitle };
+  }, [watchlist]);
+
+  const matchLibraryItem = useCallback(
+    (fav: FavouriteItem): WatchlistItem | null => {
+      if (fav.tmdb_id) {
+        const hit = libraryLookup.byTmdb.get(`${fav.media_type}:${fav.tmdb_id}`);
+        if (hit) return hit;
+      }
+      return libraryLookup.byTitle.get(`${fav.media_type}:${fav.title.trim().toLowerCase()}`) ?? null;
+    },
+    [libraryLookup],
+  );
 
   const handleAddFavourite = useCallback(
     async (result: TMDBResult) => {
@@ -126,52 +157,88 @@ export default function WatchlistFavourites() {
     return () => clearTimeout(timer);
   }, [favSearchQuery, tmdbSearchMulti]);
 
+  const typeScopedFavourites = useMemo(
+    () =>
+      favourites.filter(
+        (favourite) =>
+          libraryType === 'all' || favourite.media_type === libraryType,
+      ),
+    [favourites, libraryType],
+  );
+
   const favouriteCategoryCounts = useMemo(() => {
     const counts = Object.fromEntries(
       LIBRARY_CATEGORIES.map((category) => [category, 0]),
     ) as Record<LibraryCategory, number>;
-    favourites
-      .filter(
-        (favourite) =>
-          libraryType === 'all' || favourite.media_type === libraryType,
-      )
-      .forEach((favourite) =>
-        favouriteAutoCategories(favourite).forEach((category) => {
-          counts[category]++;
-        }),
-      );
+    typeScopedFavourites.forEach((favourite) =>
+      favouriteAutoCategories(favourite).forEach((category) => {
+        counts[category]++;
+      }),
+    );
     return counts;
-  }, [favourites, libraryType]);
+  }, [typeScopedFavourites]);
+
+  const languageOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    let unknownCount = 0;
+    for (const fav of typeScopedFavourites) {
+      const code = fav.facts.original_language?.trim().toLowerCase() || '';
+      if (!code) unknownCount += 1;
+      else counts.set(code, (counts.get(code) ?? 0) + 1);
+    }
+    const list = [...counts.entries()]
+      .map(([code, count]) => ({
+        code,
+        label: languageDisplayName(code),
+        count,
+      }))
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    if (unknownCount > 0) {
+      list.push({ code: 'unknown', label: 'Unknown', count: unknownCount });
+    }
+    return list;
+  }, [typeScopedFavourites]);
 
   const filteredFavourites = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
-    return favourites.filter(
-      (favourite) =>
-        (libraryType === 'all' || favourite.media_type === libraryType) &&
-        (!selectedAutoCategory ||
-          favouriteAutoCategories(favourite).includes(selectedAutoCategory)) &&
-        (!normalizedQuery ||
-          favourite.title.toLowerCase().includes(normalizedQuery)),
-    );
-  }, [favourites, libraryType, selectedAutoCategory, searchQuery]);
+    return typeScopedFavourites.filter((favourite) => {
+      if (
+        selectedAutoCategory &&
+        !favouriteAutoCategories(favourite).includes(selectedAutoCategory)
+      ) {
+        return false;
+      }
+      if (selectedLanguage !== 'all') {
+        const code = favourite.facts.original_language?.trim().toLowerCase() || '';
+        if (selectedLanguage === 'unknown' ? code !== '' : code !== selectedLanguage) {
+          return false;
+        }
+      }
+      if (normalizedQuery && !favourite.title.toLowerCase().includes(normalizedQuery)) {
+        return false;
+      }
+      return true;
+    });
+  }, [typeScopedFavourites, selectedAutoCategory, selectedLanguage, searchQuery]);
 
-  const favouriteGroups = useMemo(
+  const staleFactsCount = useMemo(
     () =>
-      groupByLanguage(
-        filteredFavourites,
-        (fav) => ({
-          original_language: fav.facts.original_language,
-          genre_ids: fav.facts.genre_ids,
-          mediaType: fav.media_type,
-        }),
-        { minGroupSize: 1, otherLabel: 'Language unknown' },
-      ),
-    [filteredFavourites],
+      favourites.filter(
+        (f) =>
+          f.tmdb_id &&
+          (f.facts.original_language == null ||
+            f.facts.origin_country == null ||
+            f.facts.genre_ids == null),
+      ).length,
+    [favourites],
   );
+
+  const hasActiveFilters =
+    Boolean(selectedAutoCategory) || selectedLanguage !== 'all' || searching;
 
   const toolbar = (
     <div className="watchlist-toolbar watchlist-library-toolbar space-y-2 py-2">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-start gap-3">
         <WatchlistNav current="library" />
         <LibrarySubNav current="favourites" />
         {isAdmin && (
@@ -246,6 +313,24 @@ export default function WatchlistFavourites() {
             </Button>
           )}
         </div>
+        {languageOptions.length > 1 && (
+          <Select value={selectedLanguage} onValueChange={setSelectedLanguage}>
+            <SelectTrigger
+              aria-label="Filter by language"
+              className="h-11 w-auto min-w-[11rem] shrink-0 whitespace-nowrap text-sm"
+            >
+              <SelectValue placeholder="Language" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All languages</SelectItem>
+              {languageOptions.map((lang) => (
+                <SelectItem key={lang.code} value={lang.code}>
+                  {lang.label} ({lang.count})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
         <Select
           value={selectedAutoCategory ?? 'all'}
           onValueChange={(value) =>
@@ -256,12 +341,12 @@ export default function WatchlistFavourites() {
         >
           <SelectTrigger
             aria-label="Automatic category"
-            className="h-11 w-[180px] shrink-0 text-sm"
+            className="h-11 w-auto min-w-[11rem] shrink-0 whitespace-nowrap text-sm"
           >
             <SelectValue placeholder="Category" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All Categories</SelectItem>
+            <SelectItem value="all">All categories</SelectItem>
             {LIBRARY_CATEGORIES.filter(
               (category) =>
                 favouriteCategoryCounts[category] > 0 ||
@@ -285,7 +370,7 @@ export default function WatchlistFavourites() {
             <CountLabel
               count={loading ? undefined : filteredFavourites.length}
               noun={
-                searching
+                hasActiveFilters
                   ? filteredFavourites.length === 1
                     ? 'result'
                     : 'results'
@@ -295,26 +380,41 @@ export default function WatchlistFavourites() {
             <p className="text-sm text-muted-foreground">
               {searching
                 ? `Searching favourites for “${searchQuery.trim()}”.`
-                : 'Titles you have hearted.'}
+                : 'Your curated all-time favourites.'}
             </p>
           </div>
-          {isAdmin && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={syncFavouriteFacts}
-              disabled={syncing}
-            >
-              <RefreshCcw
-                className={cn('mr-2 h-4 w-4', syncing && 'animate-spin')}
-              />
-              {syncing && syncProgress !== null
-                ? `Refreshing ${syncProgress}%`
-                : 'Refresh favourite details'}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearchQuery('');
+                  setSelectedAutoCategory(null);
+                  setSelectedLanguage('all');
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
+            {isAdmin && (staleFactsCount > 0 || syncing) && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={syncFavouriteFacts}
+                disabled={syncing}
+              >
+                <RefreshCcw
+                  className={cn('mr-2 h-4 w-4', syncing && 'animate-spin')}
+                />
+                {syncing && syncProgress !== null
+                  ? `Refreshing ${syncProgress}%`
+                  : `Fill details (${staleFactsCount})`}
+              </Button>
+            )}
+          </div>
         </div>
-        <div className="px-4 md:px-0 py-6 space-y-8">
+        <div className="py-4">
           {loading ? (
             <CardGrid>
               {[...Array(12)].map((_, i) => (
@@ -323,74 +423,114 @@ export default function WatchlistFavourites() {
             </CardGrid>
           ) : filteredFavourites.length === 0 ? (
             <p className="text-center py-16 text-muted-foreground">
-              {searching
-                ? `No favourites${selectedAutoCategory ? ` in ${selectedAutoCategory}` : ''} match “${searchQuery.trim()}”`
-                : selectedAutoCategory
-                  ? `No favourites in ${selectedAutoCategory}`
-                  : 'No favourites yet'}
+              {hasActiveFilters
+                ? 'No favourites match the current filters.'
+                : 'No favourites yet.'}
             </p>
           ) : (
-            <LanguageGroupedSections
-              groups={favouriteGroups}
-              forceExpand={searching || Boolean(selectedAutoCategory)}
-              renderGrid={(items) => (
-                <CardGrid>
-                  {items.map((fav) => (
-                    <div key={fav.id} className="item-card group">
-                      <div className="aspect-[2/3] bg-muted relative overflow-hidden">
-                        {fav.poster ? (
-                          <img
-                            src={fav.poster}
-                            alt={fav.title}
-                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-secondary/30">
-                            <Heart className="h-8 w-8 text-muted-foreground/30" />
-                          </div>
-                        )}
-                        {isAdmin && (
-                          <div
-                            className="card-actions absolute top-2 right-2"
-                            onClick={(e) => e.stopPropagation()}
+            <CardGrid>
+              {filteredFavourites.map((fav) => {
+                const libraryMatch = matchLibraryItem(fav);
+                const langCode = fav.facts.original_language?.trim().toLowerCase() || '';
+                const subtitleParts = [
+                  fav.media_type === 'tv' ? 'Series' : 'Film',
+                  langCode ? languageDisplayName(langCode) : null,
+                ].filter(Boolean);
+
+                const cardBody = (
+                  <>
+                    <div className="aspect-[2/3] bg-muted relative overflow-hidden">
+                      {fav.poster ? (
+                        <img
+                          src={fav.poster}
+                          alt={fav.title}
+                          className="w-full h-full object-cover transition-transform duration-500 motion-reduce:transition-none group-hover:scale-105"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center bg-secondary/30">
+                          <Heart className="h-8 w-8 text-muted-foreground/30" />
+                        </div>
+                      )}
+                      {isAdmin && (
+                        <div
+                          className="card-actions absolute top-2 right-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <Button
+                            variant="secondary"
+                            size="icon"
+                            aria-label={`Remove ${fav.title} from favourites`}
+                            className="h-11 w-11 bg-background/80 backdrop-blur-sm"
+                            onClick={() =>
+                              askDelete({
+                                name: fav.title,
+                                onConfirm: () => removeFavourite(fav.id),
+                              })
+                            }
                           >
-                            <Button
-                              variant="secondary"
-                              size="icon"
-                              aria-label={`Remove ${fav.title} from favourites`}
-                              className="h-11 w-11 bg-background/80 backdrop-blur-sm"
-                              onClick={() =>
-                                askDelete({
-                                  name: fav.title,
-                                  onConfirm: () => removeFavourite(fav.id),
-                                })
-                              }
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                      <div className="p-3">
-                        <h3 className="font-serif text-sm font-medium leading-tight">
-                          <span
-                            className="line-clamp-2"
-                            style={{ textWrap: 'balance' }}
-                          >
-                            {fav.title}
-                          </span>
-                        </h3>
-                      </div>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      )}
                     </div>
-                  ))}
-                </CardGrid>
-              )}
-            />
+                    <div className="space-y-1 p-3">
+                      <h3 className="font-serif text-sm font-medium leading-tight">
+                        <span
+                          className="line-clamp-2"
+                          style={{ textWrap: 'balance' }}
+                        >
+                          {fav.title}
+                        </span>
+                      </h3>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {subtitleParts.join(' · ')}
+                      </p>
+                    </div>
+                  </>
+                );
+
+                return libraryMatch ? (
+                  <div
+                    key={fav.id}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Open details for ${fav.title}`}
+                    onClick={() => setSelectedDetail(libraryMatch)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedDetail(libraryMatch);
+                      }
+                    }}
+                    className="item-card group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                  >
+                    {cardBody}
+                  </div>
+                ) : (
+                  <div key={fav.id} className="item-card group">
+                    {cardBody}
+                  </div>
+                );
+              })}
+            </CardGrid>
           )}
         </div>
       </div>
 
+      {selectedDetail && (
+        <WatchlistDetailDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setSelectedDetail(null);
+          }}
+          item={selectedDetail}
+          status={getAutoStatus(selectedDetail)}
+          toggleEpisodeWatched={isAdmin ? toggleEpisodeWatched : undefined}
+          isEpisodeWatched={isEpisodeWatched}
+          isSeasonWatched={isSeasonWatched}
+        />
+      )}
       {deleteDialog}
     </AppShell>
   );

@@ -467,7 +467,7 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
   const [newsWindow, setNewsWindow] = useState<UpdatesWindow>(readStoredNewsWindow);
   const [newsType, setNewsType] = useState<LibraryType>(() => readStored('watchlist-news-type', ['all', 'movie', 'tv'], 'all'));
   const [discoverSection, setDiscoverSection] = useState<DiscoverSection>(() =>
-    readStored('watchlist-discover-section', ['all', 'coming_soon', 'already_watched', 'might_like'], 'all'),
+    readStored('watchlist-discover-section', ['coming_soon', 'might_like'], 'coming_soon'),
   );
   useEffect(() => writeStored('watchlist-news-type', newsType), [newsType]);
   useEffect(() => writeStored('watchlist-discover-section', discoverSection), [discoverSection]);
@@ -771,21 +771,12 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
             {panel === 'today' ? (
               <SegmentedControl label="Today time range" options={NEWS_WINDOW_OPTIONS} value={newsWindow} onChange={setNewsWindow} />
             ) : (
-              <Select value={discoverSection} onValueChange={(value) => setDiscoverSection(value as DiscoverSection)}>
-                <SelectTrigger aria-label="Discover section" className="h-11 w-[235px] shrink-0 text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {DISCOVER_SECTION_OPTIONS.map((option) => (
-                    <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <SegmentedControl label="Discover section" options={DISCOVER_SECTION_OPTIONS} value={discoverSection} onChange={setDiscoverSection} />
             )}
           </div>
         </div>
         {panel === 'today' ? (
-          <div className="space-y-4">
+          <>
             <TonightSection type={newsType} onSelect={openDetail} />
             <div className="ultrawide-news-grid">
             <div className="news-left-col flex flex-col gap-5 min-w-0">
@@ -837,7 +828,7 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
               {updatesLoading ? <p role="status" className="text-sm text-muted-foreground">Loading updates…</p> : <UpdatesList rows={visibleUpdates} activeWindow={newsWindow} today={today} onSelect={openDetail} failed={updatesFailed} />}
             </div>
           </div>
-          </div>
+          </>
         ) : <DiscoverySection type={newsType} section={discoverSection} />}
       </div>
 

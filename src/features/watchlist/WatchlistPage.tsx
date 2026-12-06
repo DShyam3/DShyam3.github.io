@@ -576,7 +576,7 @@ const Watchlist = () => {
     <div className="watchlist-toolbar watchlist-library-toolbar space-y-2 py-2">
       {/* Wraps rather than overflowing: past the viewport edge it widens the
           whole page on a phone. ml-auto keeps the actions right if they drop. */}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-start gap-3">
         <WatchlistNav current="library" />
         <LibrarySubNav current="active" />
         <div className="ml-auto flex items-center gap-1">

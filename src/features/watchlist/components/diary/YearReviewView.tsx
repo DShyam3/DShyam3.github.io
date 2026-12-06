@@ -1,147 +1,413 @@
+import { useState } from 'react';
+import { Calendar, Clock, Film, Flame, Sparkles, Star, Tv } from 'lucide-react';
 import type { YearReview } from '@/features/watchlist/year-review';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { MetricTile } from '@/components/ui/metric-tile';
-import { BarList } from '@/components/ui/bar-list';
+import { BarList, CategoryBar } from '@/components/ui/bar-list';
 import { InfoTip } from '@/components/ui/info-tip';
+import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
+import { AnimatedNumber } from '@/components/ui/animated-number';
+import { cn } from '@/lib/utils';
 import { formatDayHeading, formatMinutes, formatTotal } from './format';
 
 const MONTH_NAMES = Array.from({ length: 12 }, (_, i) =>
-  new Intl.DateTimeFormat('en-GB', { month: 'short' }).format(new Date(2000, i, 1)));
+  new Intl.DateTimeFormat('en-GB', { month: 'short' }).format(new Date(2000, i, 1)),
+);
 
-function Heading({ children }: { children: string }) {
-  return <h2 className="font-serif text-base font-semibold">{children}</h2>;
+const FULL_MONTH_NAMES = Array.from({ length: 12 }, (_, i) =>
+  new Intl.DateTimeFormat('en-GB', { month: 'long' }).format(new Date(2000, i, 1)),
+);
+
+function PosterThumb({ src, alt, kind }: { src: string | null; alt: string; kind: 'movie' | 'tv' }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <div className="aspect-[2/3] w-full overflow-hidden rounded-lg bg-muted">
+      {src && !broken ? (
+        <img
+          src={src}
+          alt={alt}
+          loading="lazy"
+          onError={() => setBroken(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+          {kind === 'movie' ? <Film className="h-5 w-5" aria-hidden="true" /> : <Tv className="h-5 w-5" aria-hidden="true" />}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function MonthChart({ months }: { months: YearReview['months'] }) {
   const max = Math.max(...months.map((m) => m.minutes), 1);
+  const peak = months.reduce((best, m) => (m.minutes > best.minutes ? m : best), months[0]);
+  const [activeMonth, setActiveMonth] = useState<number | null>(null);
+  const focused = activeMonth !== null ? months.find((m) => m.month === activeMonth) ?? null : null;
+
   return (
-    <section className="space-y-2">
-      <Heading>By month</Heading>
-      <div className="flex h-32 items-end gap-1 sm:gap-2" role="img" aria-label="Minutes watched per month, values in the table below">
-        {months.map((m) => (
-          <div key={m.month} className="flex h-full min-w-0 flex-1 flex-col justify-end" aria-hidden="true">
-            <div className="w-full rounded-t bg-primary/70" style={{ height: `${(m.minutes / max) * 100}%` }} title={`${MONTH_NAMES[m.month - 1]}: ${formatMinutes(m.minutes)}`} />
-          </div>
-        ))}
-      </div>
-      <div className="flex gap-1 sm:gap-2" aria-hidden="true">
-        {months.map((m) => (
-          <span key={m.month} className="min-w-0 flex-1 text-center text-xs text-muted-foreground">{MONTH_NAMES[m.month - 1].slice(0, 1)}<span className="hidden sm:inline">{MONTH_NAMES[m.month - 1].slice(1)}</span></span>
-        ))}
-      </div>
-      <table className="sr-only">
-        <caption>Time watched per month</caption>
-        <thead><tr><th>Month</th><th>Time watched</th></tr></thead>
-        <tbody>
-          {months.map((m) => <tr key={m.month}><td>{MONTH_NAMES[m.month - 1]}</td><td>{formatMinutes(m.minutes)}</td></tr>)}
-        </tbody>
-      </table>
-    </section>
+    <Card className="surface-card">
+      <CardHeader className="pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="text-base">Monthly rhythm</CardTitle>
+          {focused ? (
+            <span className="font-mono text-xs tabular-nums text-foreground">
+              {FULL_MONTH_NAMES[focused.month - 1]}: {formatMinutes(focused.minutes)}
+              {focused.films > 0 ? ` · ${focused.films} film${focused.films === 1 ? '' : 's'}` : ''}
+              {focused.episodes > 0 ? ` · ${focused.episodes} ep` : ''}
+            </span>
+          ) : peak && peak.minutes > 0 ? (
+            <span className="inline-flex min-h-6 items-center rounded-full border border-border/60 bg-secondary/60 px-3 font-mono text-xs tabular-nums text-foreground">
+              Peak: {MONTH_NAMES[peak.month - 1]} · {formatMinutes(peak.minutes)}
+            </span>
+          ) : null}
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <div
+          className="flex h-40 items-end gap-1 sm:gap-3"
+          role="img"
+          aria-label="Minutes watched per month, values in the table below"
+        >
+          {months.map((m) => {
+            const isPeak = peak && m.month === peak.month && m.minutes > 0;
+            const isSelected = activeMonth === m.month;
+            const pct = m.minutes > 0 ? Math.max(6, Math.round((m.minutes / max) * 100)) : 2;
+            const hours = Math.round(m.minutes / 60);
+            return (
+              <button
+                key={m.month}
+                type="button"
+                onClick={() => setActiveMonth(isSelected ? null : m.month)}
+                aria-pressed={isSelected}
+                aria-label={`${FULL_MONTH_NAMES[m.month - 1]}: ${formatMinutes(m.minutes)}, ${m.films} films, ${m.episodes} episodes`}
+                className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'hidden font-mono text-xs tabular-nums sm:inline',
+                    isPeak || isSelected ? 'font-semibold text-primary' : 'text-muted-foreground',
+                  )}
+                >
+                  {m.minutes > 0 ? (hours > 0 ? `${hours}h` : `${m.minutes}m`) : ''}
+                </span>
+                <div className="flex min-h-0 w-full flex-1 items-end justify-center">
+                  <div
+                    className={cn(
+                      'w-full max-w-10 rounded-t-md transition-colors duration-200 motion-reduce:transition-none',
+                      m.minutes === 0
+                        ? 'bg-muted/60'
+                        : isPeak || isSelected
+                          ? 'bg-primary'
+                          : 'bg-primary/45 group-hover:bg-primary/75',
+                    )}
+                    style={{ height: `${pct}%` }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex gap-1 border-t border-border/60 pt-2 sm:gap-3" aria-hidden="true">
+          {months.map((m) => (
+            <span
+              key={m.month}
+              className={cn(
+                'min-w-0 flex-1 text-center font-mono text-xs',
+                activeMonth === m.month ? 'font-semibold text-foreground' : 'text-muted-foreground',
+              )}
+            >
+              {MONTH_NAMES[m.month - 1].slice(0, 1)}
+              <span className="hidden sm:inline">{MONTH_NAMES[m.month - 1].slice(1)}</span>
+            </span>
+          ))}
+        </div>
+        <table className="sr-only">
+          <caption>Time watched per month</caption>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Time watched</th>
+              <th>Films</th>
+              <th>Episodes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {months.map((m) => (
+              <tr key={m.month}>
+                <td>{FULL_MONTH_NAMES[m.month - 1]}</td>
+                <td>{formatMinutes(m.minutes)}</td>
+                <td>{m.films}</td>
+                <td>{m.episodes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </CardContent>
+    </Card>
   );
 }
 
-function Rated({ title, things }: { title: string; things: YearReview['topRatedFilms'] }) {
+function RatedCard({ title, things }: { title: string; things: YearReview['topRatedFilms'] }) {
   if (things.length === 0) return null;
   return (
-    <section className="space-y-2">
-      <Heading>{title}</Heading>
-      <ol className="divide-y divide-border/50">
-        {things.map((t) => (
-          <li key={`${t.kind}:${t.titleId}:${t.seasonNumber ?? ''}`} className="flex items-baseline justify-between gap-3 py-2 text-sm">
-            <span className="min-w-0 truncate">{t.title}{t.kind === 'season' ? ` · Season ${t.seasonNumber}` : ''}</span>
-            <span className="shrink-0 tabular-nums text-muted-foreground">{t.rating}/10</span>
-          </li>
-        ))}
-      </ol>
-    </section>
+    <Card className="surface-card">
+      <CardHeader className="pb-3">
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="text-base">{title}</CardTitle>
+          <Star className="h-4 w-4 text-primary" aria-hidden="true" />
+        </div>
+      </CardHeader>
+      <CardContent>
+        <ol className="divide-y divide-border/50">
+          {things.map((t, idx) => (
+            <li
+              key={`${t.kind}:${t.titleId}:${t.seasonNumber ?? ''}`}
+              className="flex items-center gap-3 py-2 first:pt-0 last:pb-0"
+            >
+              <span className="w-5 shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+                #{idx + 1}
+              </span>
+              <div className="w-9 shrink-0">
+                <PosterThumb src={t.poster} alt="" kind={t.kind === 'movie' ? 'movie' : 'tv'} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-serif text-sm font-medium text-foreground">{t.title}</p>
+                {t.kind === 'season' && (
+                  <p className="text-xs text-muted-foreground">Season {t.seasonNumber}</p>
+                )}
+              </div>
+              <span className="inline-flex min-h-6 shrink-0 items-center rounded-full border border-border/60 bg-secondary/60 px-2 font-mono text-xs font-semibold tabular-nums text-foreground">
+                {t.rating}/10
+              </span>
+            </li>
+          ))}
+        </ol>
+      </CardContent>
+    </Card>
   );
 }
 
 export function YearReviewView({ review }: { review: YearReview }) {
   const { totals } = review;
+  const totalHours = Math.round(totals.minutes / 60);
+  const totalDays = (totals.minutes / (60 * 24)).toFixed(1);
+  const underAnHour = totals.minutes < 60;
   const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
+
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      {/* Hero Bento */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <section
+          aria-labelledby="year-review-hero-label"
+          className="ambient-card gradient-metric-tile col-span-2 flex flex-col justify-between gap-6 border p-5 [container-type:inline-size] sm:p-6 lg:row-span-2"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <h2
+              id="year-review-hero-label"
+              className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground"
+            >
+              {review.year} watch time
+            </h2>
+            <Clock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </div>
+
+          <div className="space-y-2">
+            <p className="flex items-baseline gap-2 font-matrix font-black leading-none tracking-tight tabular-nums text-foreground text-5xl [@container(min-width:24rem)]:text-7xl">
+              {underAnHour ? (
+                <AnimatedNumber value={totals.minutes} suffix="m" />
+              ) : (
+                <>
+                  <AnimatedNumber value={totalHours} />
+                  <span className="text-2xl text-muted-foreground [@container(min-width:24rem)]:text-3xl">
+                    hours
+                  </span>
+                </>
+              )}
+            </p>
+            <p className="font-mono text-sm tabular-nums text-muted-foreground">
+              {totals.unknownRuntime > 0
+                ? `At least ${formatTotal(totals.minutes, 0)} · ≈ ${totalDays} days`
+                : `≈ ${totalDays} days of screen time`}
+            </p>
+          </div>
+
+          {totals.minutes > 0 && (totals.filmMinutes > 0 || totals.episodeMinutes > 0) ? (
+            <CategoryBar
+              ariaLabel="Screen-time split between films and series"
+              segments={[
+                { label: 'Films', value: totals.filmMinutes, color: 'hsl(var(--primary))' },
+                { label: 'Series', value: totals.episodeMinutes, color: 'hsl(var(--chart-2))' },
+              ]}
+              valueFormatter={(val, pct) => `${formatMinutes(val)} (${pct.toFixed(0)}%)`}
+            />
+          ) : null}
+        </section>
+
         <MetricTile
-          label="Time watched"
-          value={formatTotal(totals.minutes, totals.unknownRuntime)}
-          variant="gradient"
+          label="Films"
+          value={totals.films}
+          icon={<Film className="h-4 w-4" aria-hidden="true" />}
+          detail={totals.filmMinutes > 0 ? formatMinutes(totals.filmMinutes) : undefined}
         />
-        <MetricTile label="Episodes" value={totals.episodes} />
-        <MetricTile label="Films" value={totals.films} />
+        <MetricTile
+          label="Episodes"
+          value={totals.episodes}
+          icon={<Tv className="h-4 w-4" aria-hidden="true" />}
+          detail={totals.episodeMinutes > 0 ? formatMinutes(totals.episodeMinutes) : undefined}
+        />
         <MetricTile label="Shows" value={totals.shows} />
-        <MetricTile label="Active days" value={totals.days} />
+        <MetricTile
+          label="Active days"
+          value={totals.days}
+          icon={<Calendar className="h-4 w-4" aria-hidden="true" />}
+        />
       </div>
 
+      {/* Highlights Strip */}
+      {(review.busiestDay || review.longestStreak) && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {review.busiestDay && (
+            <Card className="surface-card">
+              <CardContent className="flex items-start justify-between gap-4 p-5">
+                <div className="space-y-1">
+                  <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                    Busiest day
+                  </p>
+                  <p className="font-matrix text-3xl font-black tabular-nums text-foreground">
+                    {formatMinutes(review.busiestDay.minutes)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatDayHeading(review.busiestDay.day)} · {review.busiestDay.records} watch
+                    {review.busiestDay.records === 1 ? '' : 'es'}
+                  </p>
+                </div>
+                <Sparkles className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              </CardContent>
+            </Card>
+          )}
+          {review.longestStreak && (
+            <Card className="surface-card">
+              <CardContent className="flex items-start justify-between gap-4 p-5">
+                <div className="space-y-1">
+                  <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                    Longest streak
+                  </p>
+                  <p className="font-matrix text-3xl font-black tabular-nums text-foreground">
+                    {days(review.longestStreak.days)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatDayHeading(review.longestStreak.start)} to {formatDayHeading(review.longestStreak.end)}
+                  </p>
+                </div>
+                <Flame className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {/* Monthly activity */}
       <MonthChart months={review.months} />
 
-      <div className="grid gap-8 md:grid-cols-2">
-        {review.topShows.length > 0 && (
-          <section className="space-y-2">
-            <Heading>Top shows</Heading>
-            <ol className="divide-y divide-border/50">
-              {review.topShows.map((s) => (
-                <li key={s.titleId} className="flex items-baseline justify-between gap-3 py-2 text-sm">
-                  <span className="min-w-0 truncate">{s.title}</span>
-                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{s.episodes} ep · {formatMinutes(s.minutes)}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
+      {/* Poster-led Top Shows shelf */}
+      {review.topShows.length > 0 && (
+        <section aria-labelledby="year-top-shows" className="space-y-4">
+          <div className="border-b border-border/50 pb-2">
+            <h2 id="year-top-shows" className="leading-tight">
+              <DotMatrixText text="TOP SHOWS" size="sm" />
+            </h2>
+          </div>
+          <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {review.topShows.map((s, idx) => (
+              <li
+                key={s.titleId}
+                className={cn(
+                  'flex flex-col gap-2 rounded-2xl border bg-card p-3',
+                  idx === 0 ? 'border-primary/60' : 'border-border/60',
+                )}
+              >
+                <div className="relative">
+                  <PosterThumb src={s.poster} alt={s.title} kind="tv" />
+                  <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-1 font-mono text-xs font-semibold tabular-nums text-foreground shadow-sm">
+                    #{idx + 1}
+                  </span>
+                </div>
+                <div className="space-y-1">
+                  <p className="truncate font-serif text-sm font-semibold text-foreground" title={s.title}>
+                    {s.title}
+                  </p>
+                  <p className="text-xs tabular-nums text-muted-foreground">
+                    {s.episodes} ep · {formatMinutes(s.minutes)}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
-        {review.genres.length > 0 && (
-          <section className="space-y-2">
-            <Heading>Genres</Heading>
-            <BarList
-              data={review.genres.map((g) => {
-                const percent = Math.round(g.share * 100);
-                return {
-                  key: g.genre,
-                  name: g.genre,
-                  value: percent,
-                  valueLabel: `${percent}%`,
-                  color: 'hsl(var(--primary))',
-                };
-              })}
-              maxValue={100}
-            />
-          </section>
-        )}
+      {/* Top rated films & seasons */}
+      {(review.topRatedFilms.length > 0 || review.topRatedSeasons.length > 0) && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <RatedCard title="Top rated films" things={review.topRatedFilms} />
+          <RatedCard title="Top rated seasons" things={review.topRatedSeasons} />
+        </div>
+      )}
 
-        {review.platforms.length > 0 && (
-          <section className="space-y-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <Heading>Where they stream now</Heading>
-              <InfoTip title="Where they stream now">
-                <p>Where each title streams today, not where you watched it.</p>
-              </InfoTip>
-            </div>
-            <BarList
-              data={review.platforms.map((p) => ({
-                key: p.platform,
-                name: p.platform,
-                value: p.minutes,
-                valueLabel: formatMinutes(p.minutes),
-                color: 'hsl(var(--chart-2))',
-              }))}
-            />
-          </section>
-        )}
+      {/* Genres & Streaming */}
+      {(review.genres.length > 0 || review.platforms.length > 0) && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {review.genres.length > 0 && (
+            <Card className="surface-card">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base">Genres</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <BarList
+                  data={review.genres.map((g) => {
+                    const percent = Math.round(g.share * 100);
+                    return {
+                      key: g.genre,
+                      name: g.genre,
+                      value: percent,
+                      valueLabel: `${percent}%`,
+                      color: 'hsl(var(--primary))',
+                    };
+                  })}
+                  maxValue={100}
+                />
+              </CardContent>
+            </Card>
+          )}
 
-        {(review.busiestDay || review.longestStreak) && (
-          <section className="space-y-2">
-            <Heading>Highlights</Heading>
-            <ul className="space-y-1 text-sm">
-              {review.busiestDay && <li>Busiest day: {formatDayHeading(review.busiestDay.day)}, {formatMinutes(review.busiestDay.minutes)} across {review.busiestDay.records} watch{review.busiestDay.records === 1 ? '' : 'es'}.</li>}
-              {review.longestStreak && <li>Longest streak: {days(review.longestStreak.days)}, {formatDayHeading(review.longestStreak.start)} to {formatDayHeading(review.longestStreak.end)}.</li>}
-            </ul>
-          </section>
-        )}
-
-        <Rated title="Top rated films" things={review.topRatedFilms} />
-        <Rated title="Top rated seasons" things={review.topRatedSeasons} />
-      </div>
+          {review.platforms.length > 0 && (
+            <Card className="surface-card">
+              <CardHeader className="pb-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <CardTitle className="text-base">Where they stream now</CardTitle>
+                  <InfoTip title="Where they stream now">
+                    <p>Where each title streams today, not where you watched it.</p>
+                  </InfoTip>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <BarList
+                  data={review.platforms.map((p) => ({
+                    key: p.platform,
+                    name: p.platform,
+                    value: p.minutes,
+                    valueLabel: formatMinutes(p.minutes),
+                    color: 'hsl(var(--chart-2))',
+                  }))}
+                />
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
 
       <p className="text-xs text-muted-foreground">
         Dated watches only.

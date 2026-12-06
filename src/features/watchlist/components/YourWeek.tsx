@@ -37,6 +37,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
   const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState<'week' | 'month'>('week');
   const [anchor, setAnchor] = useState(() => new Date());
+  const [pickedDayKey, setPickedDayKey] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);
   const [scheduleEvent, setScheduleEvent] = useState<CalendarEvent | null>(null);
   const [localDeclined, setLocalDeclined] = useState<string[]>(readDeclinedReleases);
@@ -162,9 +163,109 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
     );
   };
 
-  const navigate = (direction: number) => setAnchor((current) => view === 'month'
-    ? new Date(current.getFullYear(), current.getMonth() + direction, 1)
-    : new Date(current.getFullYear(), current.getMonth(), current.getDate() + direction * 7));
+  const navigate = (direction: number) => {
+    setPickedDayKey(null);
+    setAnchor((current) => view === 'month'
+      ? new Date(current.getFullYear(), current.getMonth() + direction, 1)
+      : new Date(current.getFullYear(), current.getMonth(), current.getDate() + direction * 7));
+  };
+
+  const weekKeys = weekDates.map(calendarDateKey);
+  const activeDayKey =
+    pickedDayKey && weekKeys.includes(pickedDayKey)
+      ? pickedDayKey
+      : weekKeys.includes(todayKey)
+        ? todayKey
+        : weekKeys.find((k) => events.some((e) => e.date === k)) ?? weekKeys[0];
+  const activeDate = weekDates.find((d) => calendarDateKey(d) === activeDayKey) ?? weekDates[0];
+  const activeDayEvents = events.filter((event) => event.date === activeDayKey);
+
+  const renderInteractiveWeek = () => (
+    <div className="space-y-3">
+      <div className="grid grid-cols-7 gap-1 sm:gap-2" role="group" aria-label="Days of the week">
+        {weekDates.map((date) => {
+          const key = calendarDateKey(date);
+          const count = events.filter((e) => e.date === key).length;
+          const isToday = key === todayKey;
+          const isSelected = key === activeDayKey;
+          const levelClass =
+            count === 0
+              ? 'bg-muted/40'
+              : count === 1
+                ? 'bg-primary/20'
+                : 'bg-primary/35';
+          const label = `${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}${isToday ? ' (Today)' : ''}: ${count === 0 ? 'no plans' : `${count} ${count === 1 ? 'item' : 'items'}`}`;
+
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-label={label}
+              aria-pressed={isSelected}
+              onClick={() => setPickedDayKey(key)}
+              className={cn(
+                'flex min-h-14 flex-col items-center justify-between rounded-xl border p-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                levelClass,
+                isSelected
+                  ? 'border-primary ring-1 ring-primary'
+                  : isToday
+                    ? 'border-primary/60'
+                    : 'border-border/50 hover:border-primary/50',
+              )}
+            >
+              <span className="font-mono text-xs text-muted-foreground">
+                {date.toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2)}
+              </span>
+              <span
+                className={cn(
+                  'inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums',
+                  isToday
+                    ? 'bg-primary text-primary-foreground'
+                    : isSelected
+                      ? 'bg-foreground text-background'
+                      : 'text-foreground',
+                )}
+              >
+                {date.getDate()}
+              </span>
+              <span
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full',
+                  count > 0 ? 'bg-primary' : 'bg-transparent',
+                )}
+                aria-hidden="true"
+              />
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="rounded-xl border border-border/60 bg-background/50 p-3 space-y-2">
+        <div className="flex items-baseline justify-between gap-2 border-b border-border/40 pb-2">
+          <p className="font-serif text-sm font-semibold text-foreground">
+            {activeDate.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+            {activeDayKey === todayKey && (
+              <span className="ml-2 font-mono text-xs font-medium text-primary">Today</span>
+            )}
+          </p>
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {activeDayEvents.length === 0
+              ? 'No plans'
+              : `${activeDayEvents.length} ${activeDayEvents.length === 1 ? 'item' : 'items'}`}
+          </span>
+        </div>
+        {activeDayEvents.length === 0 ? (
+          <p className="py-2 text-xs text-muted-foreground">
+            Nothing planned or releasing on this day. Tap another highlighted day above to preview it.
+          </p>
+        ) : (
+          <div className="min-w-0 divide-y divide-border/50">
+            {activeDayEvents.map(renderEvent)}
+          </div>
+        )}
+      </div>
+    </div>
+  );
 
   const calendarToolbar = (
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -174,17 +275,17 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
       </div>
       <p className="text-sm font-medium" aria-live="polite">{view === 'week' ? `Week of ${weekDates[0].toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : anchor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</p>
       <div className="flex gap-1">
-        <Button variant="outline" size="icon" aria-label={`Previous ${view}`} onClick={() => navigate(-1)}><ChevronLeft /></Button>
-        <Button variant="outline" size="sm" onClick={() => setAnchor(new Date())}>{view === 'week' ? 'This week' : 'This month'}</Button>
-        <Button variant="outline" size="icon" aria-label={`Next ${view}`} onClick={() => navigate(1)}><ChevronRight /></Button>
+        <Button variant="outline" size="icon" className="h-9 w-9 rounded-full" aria-label={`Previous ${view}`} onClick={() => navigate(-1)}><ChevronLeft className="h-4 w-4" /></Button>
+        <Button variant="outline" size="sm" onClick={() => { setPickedDayKey(null); setAnchor(new Date()); }}>{view === 'week' ? 'This week' : 'This month'}</Button>
+        <Button variant="outline" size="icon" className="h-9 w-9 rounded-full" aria-label={`Next ${view}`} onClick={() => navigate(1)}><ChevronRight className="h-4 w-4" /></Button>
       </div>
     </div>
   );
 
-  const calendarBody = loading ? (
+  const inlineCalendarBody = loading ? (
     <p role="status" className="text-sm text-muted-foreground">Loading your schedule…</p>
   ) : view === 'week' ? (
-    renderAgenda(weekDates)
+    renderInteractiveWeek()
   ) : (
     <>
       <div className="md:hidden">{renderAgenda(monthDates.filter(inMonth), false, true)}</div>
@@ -214,6 +315,12 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
     </>
   );
 
+  const calendarBody = loading ? (
+    <p role="status" className="text-sm text-muted-foreground">Loading your schedule…</p>
+  ) : view === 'week' ? (
+    renderAgenda(weekDates)
+  ) : inlineCalendarBody;
+
   return (
     <section id="your-week" className="news-pane news-pane-your-week col-span-full flex min-h-0 min-w-0 flex-col scroll-mt-4 space-y-3" tabIndex={0} role="region" aria-label="Your week calendar">
       <div className="news-pane-heading flex shrink-0 flex-wrap items-center justify-between gap-2">
@@ -236,7 +343,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
           view === 'month' && 'max-h-[45dvh] overflow-y-auto app-scroll pr-1',
         )}
       >
-        {calendarBody}
+        {inlineCalendarBody}
       </div>
       <Dialog open={expanded} onOpenChange={setExpanded}>
         <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden sm:max-w-[min(96vw,100rem)]">

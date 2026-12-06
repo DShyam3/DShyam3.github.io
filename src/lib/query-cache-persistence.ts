@@ -65,6 +65,7 @@ const PUBLIC_WATCHLIST_KEYS = new Set([
   'tmdb-film-universes',
   'film-universes',
   // A person's best-known films on TMDB, for Discover's Likely seen.
+  'discovery',
   'discovery-person',
   'discovery-source',
   // Every title's synopsis, credits and episode titles (title-details-query).

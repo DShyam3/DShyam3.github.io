@@ -10,6 +10,7 @@ import { trueLayerConnectionQuery } from '@/features/finance/useTrueLayer';
 import { travelJournalQuery } from '@/features/travel/useTravelJournal';
 import { visitedCitiesQuery } from '@/features/travel/useVisitedCities';
 import { visitedCountriesQuery } from '@/features/travel/useVisitedCountries';
+import { collectionPartsQuery } from '@/features/watchlist/collection-parts-query';
 import { diaryQueryOptions } from '@/features/watchlist/diary-query';
 import { watchlistLibraryQuery } from '@/features/watchlist/library-query';
 import { watchlistRatingsQuery } from '@/features/watchlist/ratings-query';
@@ -91,6 +92,7 @@ export function useSiteWarmup() {
       scheduleQuery,
       diaryQueryOptions,
       viewingOrdersQueryOptions,
+      collectionPartsQuery,
       pinnedTitleQuery,
       recentEpisodesQuery(30),
       recentMoviesQuery(30),

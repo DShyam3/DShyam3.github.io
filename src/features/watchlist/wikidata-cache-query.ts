@@ -87,9 +87,19 @@ const sameIds = (a: readonly number[], b: readonly number[]): boolean =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 
 /**
- * The cached spin-off links for exactly `seedIds` (as `spinoffSeedList`
- * builds it), or null when the row is for another list, stale, or not the
- * shape the proxy sends. An empty array is an answer: no spin-offs.
+ * Minimum share of requested TV seeds that must be present in the nightly
+ * cache row to serve it directly for larger libraries (5+ shows), avoiding
+ * a 30–45s live SPARQL + TMDB fan-out when an admin has hidden/stopped shows
+ * or added a single show since last night's sync.
+ */
+const SPINOFF_CACHE_OVERLAP_MIN = 0.85;
+const SPINOFF_CACHE_OVERLAP_MIN_SEEDS = 5;
+
+/**
+ * The cached spin-off links for `seedIds` (as `spinoffSeedList` builds it),
+ * or null when the row is stale, malformed, or covers too few of `seedIds`.
+ * Accepts exact matches, strict subsets, and >=85% overlap for libraries of
+ * 5+ shows, filtering returned links to the caller's `seedIds`.
  */
 export function spinoffLinksFromCacheRow(
   row: WikidataCacheRow | null,
@@ -98,9 +108,20 @@ export function spinoffLinksFromCacheRow(
   maxAgeMs: number = WIKIDATA_CACHE_MAX_AGE_MS,
 ): WikidataTvSpinoffLink[] | null {
   if (!row || row.lookup !== 'tv-spinoffs' || !isFresh(row, now, maxAgeMs)) return null;
-  if (!Array.isArray(row.seed_ids) || !sameIds(row.seed_ids, seedIds)) return null;
+  if (!Array.isArray(row.seed_ids)) return null;
   if (!Array.isArray(row.results) || !row.results.every(isSpinoffLink)) return null;
-  return row.results;
+  if (sameIds(row.seed_ids, seedIds)) return row.results;
+
+  const cachedSet = new Set(row.seed_ids);
+  const seedSet = new Set(seedIds);
+  const covered = seedIds.filter((id) => cachedSet.has(id)).length;
+  const isSubset = seedIds.length > 0 && covered === seedIds.length;
+  const hasHighOverlap =
+    seedIds.length >= SPINOFF_CACHE_OVERLAP_MIN_SEEDS &&
+    covered / seedIds.length >= SPINOFF_CACHE_OVERLAP_MIN;
+
+  if (!isSubset && !hasHighOverlap) return null;
+  return row.results.filter((link) => seedSet.has(link.seedTmdbId));
 }
 
 /**
