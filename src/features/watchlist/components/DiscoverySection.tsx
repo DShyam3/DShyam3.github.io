@@ -26,6 +26,7 @@ import { todayLocal } from '../watched-when';
 import { useKeepFocusInList } from '../keep-focus';
 import { EntryList } from './franchise/EntryList';
 import { EntryPreviewDialog, TmdbPreviewBody } from './franchise/EntryPreviewDialog';
+import { DiscoverAnswersDialog } from './DiscoverAnswersDialog';
 import { FranchiseCard } from './franchise/FranchiseCard';
 import { useAddToLibrary } from './franchise/useAddToLibrary';
 import { PersonalRating } from './PersonalRating';
@@ -1034,6 +1035,12 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
             <p>{discovery.synced ? 'Saved across your devices.' : 'Remembered on this browser.'}</p>
           </InfoTip>
         </span>
+        {discovery.recentAnswers.length > 0 && (
+          <DiscoverAnswersDialog
+            answers={discovery.recentAnswers}
+            onRevert={discovery.revertAnswer}
+          />
+        )}
         {discovery.dismissedCount > 0 && (
           <HoldButton
             label={`Hold to reset ${discovery.dismissedCount} Discover ${discovery.dismissedCount === 1 ? 'answer' : 'answers'}`}
