@@ -1,7 +1,7 @@
 /**
- * The synced model catalogue (OpenRouter), leaderboard (LMArena) and their
- * join, as plain functions over rows: licence class, size from a name, and
- * which leaderboard score belongs to which priced model.
+ * The synced model catalogue (OpenRouter), benchmarks (LMArena + Epoch ECI)
+ * and their join, as plain functions over rows: licence class, size from a
+ * name, and which benchmark scores belong to which priced model.
  */
 
 export interface AiModelRow {
@@ -19,7 +19,25 @@ export interface AiModelRow {
   updated_at: string;
 }
 
+export const BENCHMARK_IDS = ['text', 'webdev', 'vision', 'eci'] as const;
+export type BenchmarkId = (typeof BENCHMARK_IDS)[number];
+
+export interface BenchmarkMeta {
+  label: string;
+  title: string;
+  hasVotes: boolean;
+  decimals: 0 | 1;
+}
+
+export const BENCHMARK_META: Record<BenchmarkId, BenchmarkMeta> = {
+  text: { label: 'Text', title: 'LMArena Text', hasVotes: true, decimals: 0 },
+  webdev: { label: 'Code', title: 'LMArena Code (WebDev)', hasVotes: true, decimals: 0 },
+  vision: { label: 'Vision', title: 'LMArena Vision', hasVotes: true, decimals: 0 },
+  eci: { label: 'ECI', title: 'Epoch Capabilities Index', hasVotes: false, decimals: 1 },
+};
+
 export interface ArenaScoreRow {
+  arena?: string;
   model_name: string;
   organization: string | null;
   license: string | null;
@@ -29,6 +47,19 @@ export interface ArenaScoreRow {
   votes: number | null;
   rank: number | null;
   published_on: string | null;
+}
+
+export interface UnifiedBenchmarkRow {
+  key: string;
+  modelName: string;
+  organization: string | null;
+  license: string | null;
+  isOpen: boolean;
+  scores: Partial<Record<BenchmarkId, ArenaScoreRow>>;
+}
+
+export function formatBenchmarkScore(rating: number, benchmark: BenchmarkId): string {
+  return BENCHMARK_META[benchmark].decimals === 1 ? rating.toFixed(1) : String(Math.round(rating));
 }
 
 export type LicenceKind = 'open-source' | 'open-weights' | 'closed';
@@ -94,6 +125,60 @@ export function bestArenaByKey(rows: readonly ArenaScoreRow[]): Map<string, Aren
     if (!held || row.rating > held.rating) best.set(key, row);
   }
   return best;
+}
+
+/**
+ * Combines all four benchmarks onto one row per model key so a reader can
+ * compare Text, Code, Vision and Epoch ECI side by side, sorted by `sortBy`.
+ */
+export function unifiedBenchmarkRows(
+  byBenchmark: Record<BenchmarkId, readonly ArenaScoreRow[]>,
+  sortBy: BenchmarkId,
+): UnifiedBenchmarkRow[] {
+  const maps: Record<BenchmarkId, Map<string, ArenaScoreRow>> = {
+    text: bestArenaByKey(byBenchmark.text),
+    webdev: bestArenaByKey(byBenchmark.webdev),
+    vision: bestArenaByKey(byBenchmark.vision),
+    eci: bestArenaByKey(byBenchmark.eci),
+  };
+  const keys = new Set<string>();
+  for (const id of BENCHMARK_IDS) {
+    for (const key of maps[id].keys()) keys.add(key);
+  }
+
+  const unified: UnifiedBenchmarkRow[] = [];
+  for (const key of keys) {
+    const scores: Partial<Record<BenchmarkId, ArenaScoreRow>> = {};
+    for (const id of BENCHMARK_IDS) {
+      const hit = maps[id].get(key);
+      if (hit) scores[id] = hit;
+    }
+    const modelName = scores.eci?.model_name ?? scores.text?.model_name ?? scores.webdev?.model_name ?? scores.vision?.model_name;
+    if (!modelName) continue;
+    const lmOpen = [scores.text, scores.webdev, scores.vision].find((r) => r && arenaIsOpen(r));
+    const eciOpen = scores.eci && arenaIsOpen(scores.eci) ? scores.eci : undefined;
+    const isOpen = Boolean(lmOpen || eciOpen);
+    unified.push({
+      key,
+      modelName,
+      organization: scores.text?.organization ?? scores.eci?.organization ?? scores.webdev?.organization ?? scores.vision?.organization ?? null,
+      license: isOpen ? (lmOpen?.license ?? eciOpen?.license ?? null) : 'Proprietary',
+      isOpen,
+      scores,
+    });
+  }
+
+  const scoreOf = (row: UnifiedBenchmarkRow, id: BenchmarkId) => row.scores[id]?.rating ?? -Infinity;
+  return unified.sort((a, b) => {
+    const primary = scoreOf(b, sortBy) - scoreOf(a, sortBy);
+    if (primary !== 0) return primary;
+    for (const id of BENCHMARK_IDS) {
+      if (id === sortBy) continue;
+      const diff = scoreOf(b, id) - scoreOf(a, id);
+      if (diff !== 0) return diff;
+    }
+    return a.modelName.localeCompare(b.modelName);
+  });
 }
 
 /** Each model key's catalogue row, for pricing a leaderboard row. */

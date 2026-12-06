@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { supabaseTableQuery } from '@/hooks/useSupabaseTable';
 import { collectionQuery } from '@/collections/useCollection';
 import { inventoryCollection } from '@/collections/inventory';
-import type { AiModelRow, ArenaScoreRow } from './ai-catalogue';
+import { BENCHMARK_IDS, type AiModelRow, type ArenaScoreRow, type BenchmarkId } from './ai-catalogue';
 
 export interface HeadlineRow {
   id: string;
@@ -47,15 +48,30 @@ export function useNewsData() {
       orderBy: { column: 'listed_at' },
     }),
   );
-  const arena = useQuery(
-    supabaseTableQuery<ArenaScoreRow>('ai_arena_scores', {
-      columns: 'model_name, organization, license, rating, rating_lower, rating_upper, votes, rank, published_on',
-      filter: { column: 'arena', value: 'text' },
-      orderBy: { column: 'rating' },
+  // One query per benchmark stays well under PostgREST's 1,000-row cap and caches each board independently.
+  const benchmarkQueries = useQueries({
+    queries: BENCHMARK_IDS.map((id) =>
+      supabaseTableQuery<ArenaScoreRow>('ai_arena_scores', {
+        columns: 'arena, model_name, organization, license, rating, rating_lower, rating_upper, votes, rank, published_on',
+        filter: { column: 'arena', value: id },
+        orderBy: { column: 'rating' },
+      }),
+    ),
+  });
+  const [textQ, webdevQ, visionQ, eciQ] = benchmarkQueries;
+  const benchmarks = useMemo<Record<BenchmarkId, readonly ArenaScoreRow[]>>(
+    () => ({
+      text: textQ.data ?? [],
+      webdev: webdevQ.data ?? [],
+      vision: visionQ.data ?? [],
+      eci: eciQ.data ?? [],
     }),
+    [textQ.data, webdevQ.data, visionQ.data, eciQ.data],
   );
+  const benchmarksPending = benchmarkQueries.every((q) => q.isPending);
+  const benchmarksError = benchmarkQueries.some((q) => q.isError);
   // Same key as the Inventory page, so one read serves both.
   const inventory = useQuery(collectionQuery(inventoryCollection));
 
-  return { headlines, sources, models, arena, inventory };
+  return { headlines, sources, models, benchmarks, benchmarksPending, benchmarksError, inventory };
 }

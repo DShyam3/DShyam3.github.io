@@ -504,10 +504,7 @@ Ars Technica (AI) and MIT Technology Review (AI). Each has its source, relative
 time and a two-line summary, and opens the article in a new tab. Twelve show at
 first, up to 60 with "Show more headlines". The info button lists the sources.
 
-**Leaderboard** shows the LMArena text leaderboard with style control on: rank,
-model, organisation, licence, score with its 95% interval, vote count, and the
-OpenRouter price where the same model is listed there, or "Not on OpenRouter".
-All, Open and Closed switch the list; 15 rows show at a time.
+**Leaderboard** compares models across four public benchmarks: LMArena Text (style-controlled), LMArena Code (WebDev), LMArena Vision (style-controlled), and the Epoch Capabilities Index (ECI, a composite of 57 objective benchmarks under CC BY 4.0). Overview shows all four scores side by side per model with clickable column sorting and OpenRouter pricing; switching to Text, Code, Vision or ECI shows that benchmark's rank, score with its 95% interval, vote count (for LMArena boards), and OpenRouter price. All, Open and Closed filter the list; 15 rows show at a time.
 
 **Run it yourself** works out what the owner's own computers can run. Each
 computer in Inventory whose specs list RAM is one machine. For each it shows the

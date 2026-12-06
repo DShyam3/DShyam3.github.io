@@ -8,20 +8,27 @@ import { fetchPublic } from '../_shared/public-fetch.ts'
 import { resolveWithDns } from '../_shared/public-address.ts'
 import { readCapped } from '../_shared/read-capped.ts'
 import { parseFeed } from './feeds.ts'
-import { arenaRows, HF_REPO, huggingFaceDetails, modelRows, type ArenaRow } from './catalogue.ts'
+import { arenaRows, eciRows, HF_REPO, huggingFaceDetails, modelRows, type ArenaRow } from './catalogue.ts'
 
 /**
  * Refreshes the News section: headlines from every enabled `news_sources`
  * row, the OpenRouter model catalogue (with size and licence from Hugging
- * Face for open-weight models), and the LMArena text leaderboard. Each part
- * runs on its own, so one source failing leaves the others fresh. Called by
- * pg_cron every two hours, or by the admin.
+ * Face for open-weight models), and four public benchmarks (LMArena Text,
+ * Code/WebDev, Vision, and Epoch AI's Capabilities Index). Each part runs on
+ * its own, so one source failing leaves the others fresh. Called by pg_cron
+ * every two hours, or by the admin.
  */
 
 const USER_AGENT = 'DShyamNews/1.0 (+https://dshyam3.github.io/news)'
 const OPENROUTER_MODELS = 'https://openrouter.ai/api/v1/models'
-const ARENA_FILTER =
-  'https://datasets-server.huggingface.co/filter?dataset=lmarena-ai/leaderboard-dataset&config=text_style_control&split=latest&where=%22category%22%3D%27overall%27'
+const ARENA_BASE =
+  'https://datasets-server.huggingface.co/filter?dataset=lmarena-ai/leaderboard-dataset&split=latest&where=%22category%22%3D%27overall%27'
+const LM_ARENAS = [
+  { arena: 'text', config: 'text_style_control', minRows: 50 },
+  { arena: 'webdev', config: 'webdev', minRows: 30 },
+  { arena: 'vision', config: 'vision_style_control', minRows: 30 },
+] as const
+const EPOCH_ECI = 'https://epoch.ai/data/eci_scores.csv'
 const ITEMS_PER_FEED = 20
 const FEED_MAX_BYTES = 4 * 1024 * 1024
 const KEEP_ITEMS_DAYS = 180
@@ -32,12 +39,12 @@ const HF_PHASE_MS = 45_000
 
 type Usage = ReturnType<typeof createUsageBatcher>
 
-async function getJson(usage: Usage, url: string, provider: string, endpoint: string): Promise<unknown> {
+async function fetchMeasured(usage: Usage, url: string, provider: string, endpoint: string, accept: string): Promise<Response> {
   const startedAt = Date.now()
   let res: Response
   try {
     res = await fetch(url, {
-      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+      headers: { Accept: accept, 'User-Agent': USER_AGENT },
       signal: AbortSignal.timeout(20_000),
     })
   } catch (err) {
@@ -49,7 +56,15 @@ async function getJson(usage: Usage, url: string, provider: string, endpoint: st
     await res.body?.cancel()
     throw new Error(`${provider} ${endpoint} returned ${res.status}`)
   }
-  return res.json()
+  return res
+}
+
+async function getJson(usage: Usage, url: string, provider: string, endpoint: string): Promise<unknown> {
+  return (await fetchMeasured(usage, url, provider, endpoint, 'application/json')).json()
+}
+
+async function getText(usage: Usage, url: string, provider: string, endpoint: string): Promise<string> {
+  return (await fetchMeasured(usage, url, provider, endpoint, 'text/csv, text/plain;q=0.9')).text()
 }
 
 /** Runs `task` over `items`, `width` at a time. */
@@ -170,26 +185,43 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
   return { models: full.length, sized: details.size, removed: gone.length }
 }
 
-async function syncArena(db: SupabaseClient, usage: Usage) {
-  // Keyed by name: pages read by offset from a live dataset can repeat a row, and one upsert cannot touch a row twice.
-  const byName = new Map<string, ArenaRow>()
-  for (let offset = 0; offset < 1000; offset += 100) {
-    const page = arenaRows(await getJson(usage, `${ARENA_FILTER}&offset=${offset}&length=100`, 'lmarena', 'filter'), 'text')
-    for (const row of page) byName.set(row.model_name, row)
-    if (page.length < 100) break
-  }
-  const rows = [...byName.values()]
-  if (rows.length < 50) throw new Error(`Arena returned only ${rows.length} rows`)
-
+async function upsertArenaBoard(db: SupabaseClient, arena: string, rows: ArenaRow[], minRows: number) {
+  if (rows.length < minRows) throw new Error(`${arena} returned only ${rows.length} rows`)
   const updatedAt = new Date().toISOString()
   const { error } = await db
     .from('ai_arena_scores')
     .upsert(rows.map((row) => ({ ...row, updated_at: updatedAt })), { onConflict: 'arena,model_name' })
   if (error) throw error
-  // Models that left the leaderboard: everything this run did not touch.
-  const { error: deleteError } = await db.from('ai_arena_scores').delete().eq('arena', 'text').lt('updated_at', updatedAt)
+  // Models that left this leaderboard: everything this run did not touch.
+  const { error: deleteError } = await db.from('ai_arena_scores').delete().eq('arena', arena).lt('updated_at', updatedAt)
   if (deleteError) throw deleteError
   return { rows: rows.length }
+}
+
+async function syncLmArena(db: SupabaseClient, usage: Usage, arena: string, config: string, minRows: number) {
+  // Keyed by name: pages read by offset from a live dataset can repeat a row, and one upsert cannot touch a row twice.
+  const byName = new Map<string, ArenaRow>()
+  for (let offset = 0; offset < 1000; offset += 100) {
+    const url = `${ARENA_BASE}&config=${config}&offset=${offset}&length=100`
+    const page = arenaRows(await getJson(usage, url, 'lmarena', `filter:${arena}`), arena)
+    for (const row of page) byName.set(row.model_name, row)
+    if (page.length < 100) break
+  }
+  return upsertArenaBoard(db, arena, [...byName.values()], minRows)
+}
+
+async function syncEpochEci(db: SupabaseClient, usage: Usage) {
+  const rows = eciRows(await getText(usage, EPOCH_ECI, 'epoch', 'eci_scores.csv'))
+  return upsertArenaBoard(db, 'eci', rows, 50)
+}
+
+async function syncArena(db: SupabaseClient, usage: Usage) {
+  const results = await Promise.all([
+    ...LM_ARENAS.map(({ arena, config, minRows }) =>
+      settle(`arena:${arena}`, syncLmArena(db, usage, arena, config, minRows)).then((res) => [arena, res] as const)),
+    settle('arena:eci', syncEpochEci(db, usage)).then((res) => ['eci', res] as const),
+  ])
+  return Object.fromEntries(results)
 }
 
 async function settle<T>(label: string, task: Promise<T>): Promise<T | { error: string }> {

@@ -105,6 +105,23 @@
   .app-frame[data-layout="workspace"] { overflow: hidden; display: flex; flex-direction: column; }
 }
 
+/* Contained layout (Library): the outer card never scrolls at any viewport
+   size. The toolbar stays fixed above a single inner results scroller. */
+.app-frame[data-layout="contained"] {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.app-frame[data-layout="contained"] > .app-toolbar {
+  flex-shrink: 0;
+  border-bottom: 1px solid hsl(var(--border) / .45);
+}
+@media (max-width: 639px), (max-height: 560px) {
+  .app-frame[data-layout="contained"] > .app-toolbar {
+    padding-block: .25rem;
+  }
+}
+
 /* Transactions is a master/detail view. The list always flows in the card's
    scroll. From 1024px wide the inspector is a sticky sibling pane with its
    own bounded scroll, so the selected row's details stay in view whatever the

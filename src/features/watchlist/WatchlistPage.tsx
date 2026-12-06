@@ -297,6 +297,7 @@ const Watchlist = () => {
     : 'Sync';
   const showSyncCompact = syncing && (syncStep !== null || syncProgress !== null);
   const observerTarget = useRef<HTMLDivElement>(null);
+  const resultsScrollRef = useRef<HTMLDivElement>(null);
 
   const {
     results: searchResults,
@@ -523,7 +524,7 @@ const Watchlist = () => {
           );
         }
       },
-      { rootMargin: '100px' },
+      { root: resultsScrollRef.current, rootMargin: '120px' },
     );
 
     const currentTarget = observerTarget.current;
@@ -537,6 +538,11 @@ const Watchlist = () => {
       }
     };
   }, [filteredWatchlist.length, visibleCount]);
+
+  // Reset the card-contained scroller to the top when switching shelf/search/sort.
+  useEffect(() => {
+    resultsScrollRef.current?.scrollTo({ top: 0 });
+  }, [selectedCategory, libraryType, searchQuery, sortOrder, selectedPlatform, selectedGenre, selectedAutoCategory, selectedStatus]);
 
   const visibleWatchlist = useMemo(() => {
     return filteredWatchlist.slice(0, visibleCount);
@@ -797,7 +803,7 @@ const Watchlist = () => {
         >
           {/* A search covers every shelf by default; picking a shelf narrows
               an active search to that shelf instead of clearing it. */}
-          <SelectTrigger aria-label="Library shelf" className="h-11 w-[210px] shrink-0 text-sm">
+          <SelectTrigger aria-label="Library shelf" className="h-11 w-[156px] sm:w-[210px] shrink-0 text-sm">
             {/* Always given children: Radix portals the picked item's text in
                 otherwise, and switching between the two crashes the tree. */}
             <SelectValue>
@@ -829,8 +835,8 @@ const Watchlist = () => {
           </SelectContent>
         </Select>
         <SegmentedControl label="Show films, series or both" options={LIBRARY_TYPE_OPTIONS} value={libraryType} onChange={setLibraryType} />
-        {/* 12rem holds the whole placeholder; narrower, the box drops below the category picker. */}
-        <div className="relative min-w-[12rem] flex-1">
+        {/* Compact min-width on phones so search shares a row where space allows. */}
+        <div className="relative min-w-[9rem] sm:min-w-[12rem] flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label="Search your whole library"
@@ -882,7 +888,7 @@ const Watchlist = () => {
           }}
         />
           {sortable && <Select value={sortOrder} onValueChange={value => setSortOrder(value as LibrarySort)}>
-            <SelectTrigger aria-label="Sort library" className="h-11 w-[208px] shrink-0"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Sort library" className="h-11 w-[148px] sm:w-[208px] shrink-0"><SelectValue /></SelectTrigger>
             <SelectContent>
               {sortOptions.map((option) => (
                 <SelectItem key={option} value={option}>
@@ -898,9 +904,9 @@ const Watchlist = () => {
   if (redirect) return <Navigate to={redirect} replace />;
 
   return (
-    <AppShell title="Watchlist" subtitle="What I'm watching" toolbar={toolbar}>
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2 py-3">
+    <AppShell title="Watchlist" subtitle="What I'm watching" layout="contained" toolbar={toolbar}>
+      <div className="flex flex-1 min-h-0 flex-col">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 py-2 sm:py-3">
           <div className="space-y-1">
             <CountLabel
               count={loading ? undefined : filteredWatchlist.length}
@@ -908,10 +914,18 @@ const Watchlist = () => {
                 ? `${filteredWatchlist.length === 1 ? 'result' : 'results'} ${searchAllShelves ? 'across your library' : `on ${selectedCategory}`}`
                 : selectedCategory.toLowerCase()}
             />
-            <p className="text-sm text-muted-foreground">{searching ? (searchAllShelves ? 'Searching every shelf.' : `Searching on ${selectedCategory} only.`) : SHELF_HINTS[selectedCategory]}</p>
+            <p className="text-sm text-muted-foreground [@media(max-height:560px)]:hidden">
+              {searching ? (searchAllShelves ? 'Searching every shelf.' : `Searching on ${selectedCategory} only.`) : SHELF_HINTS[selectedCategory]}
+            </p>
           </div>
         </div>
-        <div className="px-4 md:px-0 py-6">
+        <div
+          ref={resultsScrollRef}
+          tabIndex={0}
+          role="region"
+          aria-label="Library results"
+          className="app-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 md:px-0 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        >
           {loading ? (
             <CardGrid>
               {[...Array(12)].map((_, i) => (
@@ -941,7 +955,21 @@ const Watchlist = () => {
             <CardGrid>{visibleWatchlist.map(renderCard)}</CardGrid>
           )}
           {visibleCount < filteredWatchlist.length && (
-            <div ref={observerTarget} className="h-20 w-full" />
+            <div ref={observerTarget} className="flex items-center justify-center py-6">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11 px-4"
+                onClick={() =>
+                  setVisibleCount((prev) =>
+                    Math.min(prev + 48, filteredWatchlist.length),
+                  )
+                }
+              >
+                Show more ({filteredWatchlist.length - visibleCount} remaining)
+              </Button>
+            </div>
           )}
         </div>
 

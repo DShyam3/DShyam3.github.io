@@ -1,8 +1,9 @@
 /**
- * The model catalogue and leaderboard, shaped into rows. Pure, so the shapes
+ * The model catalogue and benchmarks, shaped into rows. Pure, so the shapes
  * are tested without the network: OpenRouter's `/api/v1/models`, the
- * LMArena leaderboard as the Hugging Face dataset viewer serves it, and a
- * Hugging Face model's card for its size and licence.
+ * LMArena leaderboards as the Hugging Face dataset viewer serves them,
+ * Epoch AI's Capabilities Index CSV, and a Hugging Face model's card for its
+ * size and licence.
  */
 
 export interface ModelRow {
@@ -127,6 +128,106 @@ export function arenaRows(payload: unknown, arena: string): ArenaRow[] {
     })
   }
   return out
+}
+
+/** Minimal RFC-4180 CSV parser: handles quoted fields, escaped quotes, and CRLF. */
+function parseCsv(input: string): string[][] {
+  const rows: string[][] = []
+  let row: string[] = []
+  let field = ''
+  let inQuotes = false
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i]
+    if (inQuotes) {
+      if (ch === '"' && input[i + 1] === '"') {
+        field += '"'
+        i++
+      } else if (ch === '"') {
+        inQuotes = false
+      } else {
+        field += ch
+      }
+    } else if (ch === '"') {
+      inQuotes = true
+    } else if (ch === ',') {
+      row.push(field)
+      field = ''
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && input[i + 1] === '\n') i++
+      row.push(field)
+      if (row.some((cell) => cell.length > 0)) rows.push(row)
+      row = []
+      field = ''
+    } else {
+      field += ch
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field)
+    if (row.some((cell) => cell.length > 0)) rows.push(row)
+  }
+  return rows
+}
+
+/** Maps Epoch AI's accessibility columns to a licence string compatible with `arenaIsOpen`. */
+function eciLicense(group: string | null, detail: string | null): string {
+  if (group?.toLowerCase() !== 'open weights') return 'Proprietary'
+  const match = detail?.match(/\(([^)]+)\)/)
+  if (!match) return 'Open weights'
+  const label = match[1].trim()
+  return label ? label.charAt(0).toUpperCase() + label.slice(1) : 'Open weights'
+}
+
+/** Epoch AI's Capabilities Index (`eci_scores.csv`), sorted by ECI score and ranked 1..N. */
+export function eciRows(csvText: string): ArenaRow[] {
+  const table = parseCsv(csvText)
+  if (table.length < 2) return []
+  const header = table[0].map((col) => col.trim().toLowerCase())
+  const col = (name: string) => header.indexOf(name)
+  const iDisplay = col('display name')
+  const iModel = col('model')
+  const iEci = col('eci')
+  const iLow = col('eci_ci_low')
+  const iHigh = col('eci_ci_high')
+  const iDate = col('date')
+  const iOrg = col('organization')
+  const iGroup = col('accessibility group')
+  const iAccess = col('model accessibility')
+  if (iEci === -1 || (iDisplay === -1 && iModel === -1)) return []
+
+  const cell = (row: string[], idx: number) => (idx >= 0 && idx < row.length ? text(row[idx]) : null)
+  const byName = new Map<string, Omit<ArenaRow, 'rank' | 'published_on'>>()
+  let latestDate: string | null = null
+
+  for (let i = 1; i < table.length; i++) {
+    const r = table[i]
+    const name = cell(r, iDisplay) ?? cell(r, iModel)
+    const rating = finite(cell(r, iEci))
+    if (!name || rating === null) continue
+    const low = finite(cell(r, iLow))
+    const high = finite(cell(r, iHigh))
+    const date = cell(r, iDate)
+    if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && (!latestDate || date > latestDate)) {
+      latestDate = date
+    }
+    const rounded = round(rating, 2)
+    const prev = byName.get(name)
+    if (prev && prev.rating >= rounded) continue
+    byName.set(name, {
+      arena: 'eci',
+      model_name: name,
+      organization: cell(r, iOrg),
+      license: eciLicense(cell(r, iGroup), cell(r, iAccess)),
+      rating: rounded,
+      rating_lower: low === null ? null : round(low, 2),
+      rating_upper: high === null ? null : round(high, 2),
+      votes: null,
+    })
+  }
+
+  return [...byName.values()]
+    .sort((a, b) => b.rating - a.rating)
+    .map((row, idx) => ({ ...row, rank: idx + 1, published_on: latestDate }))
 }
 
 /**
