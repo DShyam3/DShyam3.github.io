@@ -247,6 +247,14 @@ extract in the browser.
 
 All previously missing composite keys (`finance_bank_accounts_id_profile_id_key`, `idx_finance_transactions_profile_id_id`) and `finance_tax_configs` effective-from indexes are now declared in `supabase/schemas/40_finance.sql`. Full empty-DB rebuild against `supabase/schemas/` has not been executed locally yet.
 
+### Supabase audit, 2026-12-06 — batch A (tracking first, owner's call)
+
+- Drop dead `finance_data` and `finance_defaults`; export both first.
+- Replace `watchlist_collection_upcoming` with a query on `watchlist_collection_parts`.
+- Drop `OR is_default` on the `finance_transactions` ledger read (0 default rows; blocks the index).
+- Add index `tv_show_episodes(created_at)`; drop unused `tv_show_episodes_up_next_idx`.
+- Stop news-sync, collection-parts, bank-holidays and link_checks rewriting unchanged rows.
+
 ### Security audit and scan, 2026-10-24 — what is left
 
 The audit (`security/AI-CHECKLIST.md`) found nothing critical or high; its

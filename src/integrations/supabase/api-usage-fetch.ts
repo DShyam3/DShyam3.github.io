@@ -8,6 +8,7 @@
  */
 
 import { hrefOf } from './rest-timeout-fetch';
+import { classifyResourceEntry } from './resource-usage';
 
 export type ClientTelemetryOutcome = 'ok' | 'rate_limited' | 'error';
 
@@ -27,7 +28,6 @@ interface PendingBucket {
   outcome: ClientTelemetryOutcome;
   totalDurationMs: number;
   count: number;
-  lastOccurredAt: string;
 }
 
 const FLUSH_INTERVAL_MS = 15_000;
@@ -39,17 +39,23 @@ const pendingBuckets = new Map<string, PendingBucket>();
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 let telemetryEnabled = false;
+// Page-start loads land before sign-in resolves, so counts wait unsent until the
+// first answer: kept for the admin, discarded for anyone else.
+let authResolved = false;
 let rawFetchRef: typeof fetch | null = null;
 let supabaseUrlRef = '';
 let anonKeyRef = '';
 let accessTokenRef: string | null = null;
 
-/** Called by AuthContext (or Dev page) so only the signed-in admin flushes to Postgres. */
+/** Called by AuthContext once sign-in has resolved, so only the signed-in admin flushes to Postgres. */
 export function setClientTelemetryAuth(enabled: boolean, accessToken: string | null) {
+  authResolved = true;
   telemetryEnabled = enabled;
   accessTokenRef = accessToken;
   if (!enabled) {
     pendingBuckets.clear();
+  } else if (pendingBuckets.size > 0) {
+    scheduleFlush();
   }
 }
 
@@ -75,6 +81,42 @@ export function recordExternalClientUsage(
   });
 }
 
+/**
+ * Records a browser load of an external asset. Cross-origin loads report status 0,
+ * so a missing status is 'ok' here: failures are invisible, not errors.
+ */
+export function recordResourceUsage(provider: string, endpoint: string, statusCode: number | null, durationMs: number) {
+  recordSample({
+    occurredAt: new Date().toISOString(),
+    provider,
+    endpoint,
+    statusCode,
+    outcome: statusCode == null ? 'ok' : outcomeFromStatus(statusCode),
+    durationMs: Math.max(0, Math.round(durationMs)),
+  }, false);
+}
+
+/** Counts image, map-tile and script loads from other origins via one PerformanceObserver. */
+export function observeExternalResourceLoads(siteOrigin: string, supabaseUrl: string) {
+  if (typeof PerformanceObserver === 'undefined') return;
+  let supabase: string;
+  try {
+    supabase = new URL(supabaseUrl).origin;
+  } catch {
+    return;
+  }
+  try {
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as PerformanceResourceTiming[]) {
+        const hit = classifyResourceEntry(entry, { site: siteOrigin, supabase });
+        if (hit) recordResourceUsage(hit.provider, hit.endpoint, hit.statusCode, hit.durationMs);
+      }
+    }).observe({ type: 'resource', buffered: true });
+  } catch {
+    // Resource timing unsupported; telemetry is best-effort.
+  }
+}
+
 /** Classifies a Supabase request URL into provider + normalized endpoint, or null to skip. */
 export function classifySupabaseRequest(
   href: string,
@@ -92,7 +134,7 @@ export function classifySupabaseRequest(
 
   const path = url.pathname;
   // Never track telemetry writes/reads themselves.
-  if (path.includes('/api_usage_events') || path.includes('/rpc/get_active_rate_limits')) {
+  if (path.includes('/api_usage_') || path.includes('/rpc/get_active_rate_limits')) {
     return null;
   }
 
@@ -151,8 +193,9 @@ export async function flushClientUsage(): Promise<void> {
     flushTimer = null;
   }
 
+  // No occurred_at: the server's clock stamps the row, so a wrong device clock
+  // cannot date it outside the window the nightly roll-up recomputes.
   const rows = snapshot.map((b) => ({
-    occurred_at: b.lastOccurredAt,
     provider: b.provider,
     endpoint: b.endpoint,
     source: 'client',
@@ -193,20 +236,21 @@ function scheduleFlush() {
   }, FLUSH_INTERVAL_MS);
 }
 
-function recordSample(sample: ClientUsageSample) {
+// `eager` lets a burst of calls flush early. Asset loads pass false: a map pan
+// loads dozens of tiles, and they can wait for the timer.
+function recordSample(sample: ClientUsageSample, eager = true) {
   sessionSamples.push(sample);
   if (sessionSamples.length > MAX_SESSION_SAMPLES) {
     sessionSamples.splice(0, sessionSamples.length - MAX_SESSION_SAMPLES);
   }
 
-  if (!telemetryEnabled) return;
+  if (!telemetryEnabled && authResolved) return;
 
   const bucketKey = `${sample.provider}|${sample.endpoint}|${sample.outcome}|${sample.statusCode ?? 'err'}`;
   const existing = pendingBuckets.get(bucketKey);
   if (existing) {
     existing.count += 1;
     existing.totalDurationMs += sample.durationMs;
-    existing.lastOccurredAt = sample.occurredAt;
   } else {
     pendingBuckets.set(bucketKey, {
       provider: sample.provider,
@@ -215,13 +259,12 @@ function recordSample(sample: ClientUsageSample) {
       outcome: sample.outcome,
       totalDurationMs: sample.durationMs,
       count: 1,
-      lastOccurredAt: sample.occurredAt,
     });
   }
 
   let totalPending = 0;
   for (const b of pendingBuckets.values()) totalPending += b.count;
-  if (totalPending >= FLUSH_BATCH_THRESHOLD) {
+  if (eager && totalPending >= FLUSH_BATCH_THRESHOLD) {
     void flushClientUsage();
   } else {
     scheduleFlush();

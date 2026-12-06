@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
+import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import { flushClientUsage, getSessionUsageSamples } from '@/integrations/supabase/api-usage-fetch';
 import { formatRelativeTime } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
@@ -28,10 +29,12 @@ import {
   serviceStatus,
   summarise,
   topEndpoints,
+  usageRowFromDay,
   type ApiHealth,
   type ServiceDefinition,
   type ServiceId,
   type TimeRange,
+  type UsageDayRow,
   type UsageRow,
 } from '@/features/dev/api-status';
 
@@ -185,10 +188,31 @@ export default function Dev() {
   // History is read only while the dialog is open, for the one API it shows.
   const historyProviders = historyService === 'all' ? null : SERVICES.find(s => s.id === historyService)?.providers ?? null;
   const historyQuery = useQuery({
-    queryKey: ['dev', 'api-history', historyRange, historyService],
-    enabled: isAdmin && historyOpen,
+    queryKey: ['dev', 'api-history', historyRange, historyService, historyTab === 'overview'],
+    // This tab shows the in-memory session log, never these rows.
+    enabled: isAdmin && historyOpen && historyTab !== 'session',
     staleTime: 30_000,
     queryFn: async (): Promise<UsageRow[]> => {
+      // Week and month overviews read the daily roll-up: raw rows would pass the cap.
+      if (historyTab === 'overview' && (historyRange === '7d' || historyRange === '30d')) {
+        const d = new Date(Date.now() - RANGE_MS[historyRange]);
+        const since = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const result = await selectAllPages<UsageDayRow>(
+          (from, to) => {
+            let query = supabase
+              .from('api_usage_by_day')
+              .select('day, provider, source, endpoint, outcome, status_code, requests, duration_total_ms, timed_requests, last_at', { count: 'exact' })
+              .gte('day', since);
+            if (historyProviders) query = query.in('provider', historyProviders);
+            return query
+              .order('day').order('provider').order('source').order('endpoint').order('outcome').order('status_code')
+              .range(from, to);
+          },
+          row => [row.day, row.provider, row.source, row.endpoint, row.outcome, row.status_code].join('|'),
+        );
+        if (result.error) throw new Error(result.error.message);
+        return result.data.map(usageRowFromDay);
+      }
       // PostgREST caps a single query at 1,000 rows; page in 1,000-row slices
       // up to HISTORY_ROW_LIMIT so Overview/charts never silently undercount.
       const PAGE_SIZE = 1000;
@@ -219,7 +243,7 @@ export default function Dev() {
     },
   });
 
-  // Eight APIs of at most 50 rows each: cheap enough to recompute on the
+  // A dozen APIs of at most 50 rows each: cheap enough to recompute on the
   // one-second tick that keeps the countdowns true.
   const cards = SERVICES.map((svc, i) => {
     const query = statusQueries[i];
@@ -399,7 +423,7 @@ export default function Dev() {
             {historyTab !== 'session' && historyQuery.isError && (
               <p role="alert" className="text-sm text-destructive">Could not load history.</p>
             )}
-            {historyTab !== 'session' && historyRows.length >= HISTORY_ROW_LIMIT && (
+            {historyTab !== 'session' && !(historyTab === 'overview' && (historyRange === '7d' || historyRange === '30d')) && historyRows.length >= HISTORY_ROW_LIMIT && (
               <p className="text-xs text-muted-foreground">
                 Showing the newest {HISTORY_ROW_LIMIT.toLocaleString()} records; pick one API or a shorter range to see all of it.
               </p>

@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
 import { requireAdmin } from '../_shared/require-admin.ts'
+import { createUsageBatcher, measuredFetch } from '../_shared/api-usage.ts'
 import { corsOriginHeader } from '../_shared/site-origins.ts'
 import { resolveWithDns } from '../_shared/public-address.ts'
 import { readLinkMetadata } from './metadata.ts'
@@ -34,6 +35,7 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders })
   }
 
+  const usage = createUsageBatcher('edge')
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
@@ -61,7 +63,8 @@ serve(async (req) => {
     if (!url || url.length > MAX_URL_LENGTH) return json({ error: 'Invalid request' }, 400)
 
     const metadata = await readLinkMetadata(url, {
-      fetch,
+      // Endpoint is constant: the address is a saved link, kept out of telemetry.
+      fetch: measuredFetch(fetch, usage, 'link_metadata', () => 'fetch'),
       resolve: resolveWithDns,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
@@ -69,5 +72,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('links-metadata failed:', error)
     return json({ error: 'Something went wrong' }, 500)
+  } finally {
+    await usage.flush()
   }
 })

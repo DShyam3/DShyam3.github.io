@@ -3691,3 +3691,11 @@ Decision:
 6. **Owner decision, 2026-12-05.** The Watchlist shows aggregate scores (IMDb, Rotten Tomatoes, Metacritic, TMDB) and the owner's own rating only, with no user or critic review text.
 
 Closure: Lands uncommitted on branch `worktree-watchlist-steady-offline`, based on `a054839f`. Checks were green on 2026-12-05 (see `STATE.md`). Not verified on iOS Safari, nor against a real network-offline run or a live replay. `STATE.md` carries those.
+
+### API usage is rolled up, not deleted — 2026-12-06
+
+Why: The owner wants every external call tracked. Raw call rows grew without limit, and the /dev Overview read only the newest 5,000, so a 7d or 30d view was cut off. The status cards need the newest calls per provider, and the bank-holiday feed runs only quarterly, so trimming by age alone would empty its card.
+
+Decision: Raw `api_usage_events` rows are kept 30 days, plus each provider's newest 50. Daily totals per Europe/London day, provider, source, endpoint, outcome and status are kept forever, with the day's last call time. A nightly job (`rollup_api_usage()`, 03:30 UTC) writes them. Inside the recent window the rollup recomputes a day's totals from the raw rows (replace), so late-arriving rows self-heal. Outside it, it only fills days with no total yet (fill-only), so a trimmed survivor can never overwrite a total. Saved-link hosts are not stored, because the totals are kept forever; the links and images calls count against a constant endpoint instead.
+
+Closure: Shipped 2026-12-06. Migration `20261206190000_api_usage_daily` pushed to hosted, where the backfill matched the raw total exactly (107,288 requests over 2026-11-20..2026-12-05). The five functions that count calls are deployed. The first nightly run had not happened at closure; `STATE.md` says what is still open.

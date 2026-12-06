@@ -135,3 +135,35 @@ export function createUsageBatcher(defaultSource: 'edge' | 'cron' = 'edge') {
     },
   };
 }
+
+export type UsageBatcher = ReturnType<typeof createUsageBatcher>
+
+/**
+ * Wraps `fetchImpl` so every call is recorded. The endpoint defaults to the
+ * hostname only, never a path or query string. For addresses the owner saved,
+ * pass a constant instead: daily totals are kept forever.
+ */
+export function measuredFetch(
+  fetchImpl: typeof fetch,
+  usage: UsageBatcher,
+  provider: string,
+  endpointOf: (url: URL) => string = (u) => u.hostname,
+): typeof fetch {
+  return async (input, init) => {
+    const startedAt = Date.now()
+    let endpoint = 'unknown'
+    try {
+      endpoint = endpointOf(new URL(input instanceof Request ? input.url : String(input)))
+    } catch {
+      // Unparseable input: the call itself will fail or be refused; still count it.
+    }
+    try {
+      const res = await fetchImpl(input, init)
+      usage.record({ provider, endpoint, statusCode: res.status, durationMs: Date.now() - startedAt })
+      return res
+    } catch (err) {
+      usage.record({ provider, endpoint, statusCode: null, outcome: 'error', durationMs: Date.now() - startedAt })
+      throw err
+    }
+  }
+}

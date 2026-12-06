@@ -595,6 +595,19 @@ and Call log lists recorded calls. The API and range filters apply to Overview a
 Call log. The This tab view lists the latest 30 calls this browser tab made, with no
 filter.
 
+Every external call the site makes is counted. The page has cards for Book
+Catalogues, Streaming Availability (RapidAPI), News sources (LMArena, OpenRouter,
+Hugging Face, Epoch AI and the RSS feeds), Saved links and images, and Images and
+map tiles. The last card covers what the browser loads from other hosts (posters,
+flags, covers, map tiles and analytics), counted by hostname. Cross-origin image
+loads show counts and timings, not failures.
+
+Overview's 7d and 30d windows read per-day totals, which are kept without an end,
+so they reach back as far as the totals do. Those windows cover whole London
+calendar days, so they can run up to a day past 7 or 30 days. The 1h and 24h
+windows, and Call log, read individual calls, which are kept for 30 days, plus each
+API's newest 50.
+
 ---
 
 ## Finance

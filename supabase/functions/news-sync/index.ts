@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from 'https://esm.sh/@supabase/supa
 import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { corsOriginHeader } from '../_shared/site-origins.ts'
-import { createUsageBatcher } from '../_shared/api-usage.ts'
+import { createUsageBatcher, measuredFetch } from '../_shared/api-usage.ts'
 import { fetchPublic } from '../_shared/public-fetch.ts'
 import { resolveWithDns } from '../_shared/public-address.ts'
 import { readCapped } from '../_shared/read-capped.ts'
@@ -74,7 +74,7 @@ async function inBatches<T>(items: readonly T[], width: number, task: (item: T) 
   }
 }
 
-async function syncHeadlines(db: SupabaseClient) {
+async function syncHeadlines(db: SupabaseClient, usage: Usage) {
   const { data: all, error } = await db.from('news_sources').select('id, feed_url, enabled')
   if (error) throw error
   const sources = (all ?? []).filter((source) => source.enabled)
@@ -90,8 +90,9 @@ async function syncHeadlines(db: SupabaseClient) {
     try {
       // Feed addresses are data the admin can edit, so every hop passes the address rules.
       const signal = AbortSignal.timeout(15_000)
+      const feedFetch = measuredFetch(fetch, usage, 'rss')
       const result = await fetchPublic(source.feed_url, { fetch, resolve: resolveWithDns, signal }, (url) =>
-        fetch(url, {
+        feedFetch(url, {
           redirect: 'manual',
           signal,
           headers: { 'User-Agent': USER_AGENT, Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.5' },
@@ -261,7 +262,7 @@ serve(async (req) => {
     const db = createClient(supabaseUrl, serviceRoleKey)
     const usage = createUsageBatcher(isServiceRole ? 'cron' : 'edge')
     const [headlines, models, arena] = await Promise.all([
-      settle('headlines', syncHeadlines(db)),
+      settle('headlines', syncHeadlines(db, usage)),
       settle('models', syncModels(db, usage)),
       settle('arena', syncArena(db, usage)),
     ])

@@ -8,6 +8,7 @@ import {
   serviceStatus,
   summarise,
   topEndpoints,
+  usageRowFromDay,
   type UsageRow,
 } from './api-status';
 
@@ -144,5 +145,24 @@ describe('summarise and topEndpoints', () => {
     ];
     expect(summarise(rows)).toEqual({ calls: 5, rateLimited: 1, errors: 0, avgMs: 140 });
     expect(topEndpoints(rows).map(e => [e.endpoint, e.calls])).toEqual([['movie/:id', 4], ['search/multi', 1]]);
+  });
+});
+
+describe('usageRowFromDay', () => {
+  const day = { day: '2026-03-29', provider: 'tmdb', source: 'edge', endpoint: 'movie/:id', outcome: 'ok', status_code: 200, requests: 10, duration_total_ms: 1000, timed_requests: 4, last_at: null };
+
+  it('stamps local noon, averages timed calls and gives a negative id', () => {
+    const out = usageRowFromDay(day, 0);
+    const at = new Date(out.occurred_at);
+    expect([at.getFullYear(), at.getMonth(), at.getDate(), at.getHours()]).toEqual([2026, 2, 29, 12]);
+    expect(out).toMatchObject({ id: -1, request_count: 10, duration_ms: 250, provider: 'tmdb', status_code: 200 });
+  });
+
+  it("uses the day's last call when it has one", () => {
+    expect(usageRowFromDay({ ...day, last_at: '2026-03-29T18:05:00.000Z' }, 1).occurred_at).toBe('2026-03-29T18:05:00.000Z');
+  });
+
+  it('has no duration when nothing was timed', () => {
+    expect(usageRowFromDay({ ...day, timed_requests: 0 }, 4)).toMatchObject({ id: -5, duration_ms: null });
   });
 });

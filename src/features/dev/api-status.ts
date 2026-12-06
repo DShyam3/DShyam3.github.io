@@ -12,6 +12,7 @@
  */
 
 import { REST_REQUEST_LIMIT_MS } from '@/integrations/supabase/rest-timeout-fetch';
+import type { Database } from '@/integrations/supabase/types';
 
 export type UsageOutcome = 'ok' | 'rate_limited' | 'error';
 
@@ -35,7 +36,11 @@ export type ServiceId =
   | 'truelayer'
   | 'brandfetch'
   | 'bank_holidays'
-  | 'books';
+  | 'books'
+  | 'streaming'
+  | 'news'
+  | 'web'
+  | 'assets';
 
 export interface ServiceDefinition {
   id: ServiceId;
@@ -156,6 +161,54 @@ export const SERVICES: ServiceDefinition[] = [
     timeoutLabel: '15 s',
     slowMs: 3_000,
   },
+  {
+    id: 'streaming',
+    name: 'Streaming Availability (RapidAPI)',
+    description: 'Where a title can be watched in the UK, with direct watch links.',
+    howUsed: 'Called by watchlist-cron-sync for direct watch links.',
+    whyUsed: 'TMDB lists the services but not the link to the title on each one.',
+    providers: ['streaming_availability'],
+    limitLabel: '1 call a second (free tier)',
+    timeoutMs: 8_000,
+    timeoutLabel: '8 s',
+    slowMs: 3_000,
+  },
+  {
+    id: 'news',
+    name: 'News sources',
+    description: 'Model leaderboards and RSS feeds shown on News.',
+    howUsed: 'Called by news-sync every 2 hours: LMArena, OpenRouter, Hugging Face and Epoch AI, then the RSS feeds.',
+    whyUsed: 'Keeps News current without the browser calling each source.',
+    providers: ['lmarena', 'openrouter', 'huggingface', 'epoch', 'rss'],
+    limitLabel: 'Every 2 hours',
+    timeoutMs: 20_000,
+    timeoutLabel: '20 s for leaderboards, 15 s per feed',
+    slowMs: 5_000,
+  },
+  {
+    id: 'web',
+    name: 'Saved links and images',
+    description: 'Link checks, link previews and item images.',
+    howUsed: 'links-check runs nightly; links-metadata and item-image run when you add an item.',
+    whyUsed: 'Flags dead links and fills in titles and pictures for saved items.',
+    providers: ['link_check', 'link_metadata', 'item_image'],
+    limitLabel: 'Nightly, and when you add an item',
+    timeoutMs: 10_000,
+    timeoutLabel: '10 s for checks and images, 8 s for previews',
+    slowMs: 3_000,
+  },
+  {
+    id: 'assets',
+    name: 'Images and map tiles (browser)',
+    description: 'Posters, flags, covers, map tiles and analytics loaded by the browser. Cross-origin loads show counts and timings but not failures.',
+    howUsed: 'Counted from the browser’s resource timings on any page that loads them.',
+    whyUsed: 'Shows which outside hosts the site leans on, which no server log can.',
+    providers: ['tmdb_images', 'map_tiles', 'flagcdn', 'open_library_covers', 'umami', 'other_hosts'],
+    limitLabel: 'No limit tracked',
+    timeoutMs: null,
+    timeoutLabel: 'None set',
+    slowMs: 3_000,
+  },
 ];
 
 const PROVIDER_LABELS: Record<string, string> = {
@@ -167,6 +220,21 @@ const PROVIDER_LABELS: Record<string, string> = {
   brandfetch: 'Brandfetch',
   open_library: 'Open Library',
   google_books: 'Google Books',
+  streaming_availability: 'Streaming Availability',
+  lmarena: 'LMArena',
+  epoch: 'Epoch AI',
+  openrouter: 'OpenRouter',
+  huggingface: 'Hugging Face',
+  rss: 'RSS feeds',
+  link_check: 'Link checks',
+  link_metadata: 'Link previews',
+  item_image: 'Item images',
+  tmdb_images: 'TMDB images',
+  map_tiles: 'Map tiles',
+  flagcdn: 'Flag images',
+  open_library_covers: 'Open Library covers',
+  umami: 'Umami analytics',
+  other_hosts: 'Other image hosts',
   supabase_rest: 'Supabase tables',
   supabase_rpc: 'Supabase RPC',
   supabase_functions: 'Edge Functions',
@@ -462,4 +530,27 @@ export function topEndpoints(rows: readonly UsageRow[], limit = 30): EndpointSum
     }))
     .sort((a, b) => b.calls - a.calls)
     .slice(0, limit);
+}
+
+export type UsageDayRow = Database['public']['Views']['api_usage_by_day']['Row'];
+
+/**
+ * A daily roll-up row as a UsageRow, stamped with its day's last call. Rows
+ * without one fall back to local noon, so day bucketing never slips across a
+ * clock change.
+ */
+export function usageRowFromDay(row: UsageDayRow, index: number): UsageRow {
+  const [y, m, d] = (row.day ?? '').split('-').map(Number);
+  const timed = row.timed_requests ?? 0;
+  return {
+    id: -(index + 1),
+    occurred_at: row.last_at ?? new Date(y, m - 1, d, 12).toISOString(),
+    provider: row.provider ?? '',
+    endpoint: row.endpoint ?? '',
+    source: row.source ?? '',
+    status_code: row.status_code,
+    outcome: row.outcome ?? 'ok',
+    duration_ms: timed > 0 ? Math.round((row.duration_total_ms ?? 0) / timed) : null,
+    request_count: row.requests ?? 0,
+  };
 }

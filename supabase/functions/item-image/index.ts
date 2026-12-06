@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
 import { requireAdmin } from '../_shared/require-admin.ts'
+import { createUsageBatcher, measuredFetch } from '../_shared/api-usage.ts'
 import { corsOriginHeader } from '../_shared/site-origins.ts'
 import { resolveWithDns } from '../_shared/public-address.ts'
 import { findPageImages, readImage, type Want } from './images.ts'
@@ -38,6 +39,7 @@ serve(async (req) => {
     return new Response(null, { headers: corsHeaders })
   }
 
+  const usage = createUsageBatcher('edge')
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const anonKey = Deno.env.get('SUPABASE_ANON_KEY')
@@ -63,7 +65,7 @@ serve(async (req) => {
     }
     const url = typeof body?.url === 'string' ? body.url.trim() : ''
     if (!url || url.length > MAX_URL_LENGTH) return json({ error: 'Invalid request' }, 400)
-    const deps = { fetch, resolve: resolveWithDns, signal: AbortSignal.timeout(TIMEOUT_MS) }
+    const deps = { fetch: measuredFetch(fetch, usage, 'item_image', () => 'fetch'), resolve: resolveWithDns, signal: AbortSignal.timeout(TIMEOUT_MS) }
 
     if (body.action === 'fetch') {
       const image = await readImage(url, deps)
@@ -80,5 +82,7 @@ serve(async (req) => {
   } catch (error) {
     console.error('item-image failed:', error)
     return json({ error: 'Something went wrong' }, 500)
+  } finally {
+    await usage.flush()
   }
 })
