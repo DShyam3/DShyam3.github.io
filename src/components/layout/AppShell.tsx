@@ -22,8 +22,10 @@ interface AppShellProps {
    * and the page's own panes scroll instead -- Travel's map beside its list.
    * Below that size a workspace falls back to content, so a stacked layout
    * always has somewhere to scroll.
+   * `contained`: the card never scrolls at any viewport size; the toolbar
+   * stays fixed above a single inner scroller owned by the page (Library).
    */
-  layout?: 'content' | 'workspace';
+  layout?: 'content' | 'workspace' | 'contained';
   /**
    * Section controls, e.g. a filter bar. They open the middle card and pin to
    * its top where there is room for them; elsewhere they scroll away with it.
@@ -65,7 +67,9 @@ export function AppShell({
     const wide = window.matchMedia?.('(min-width: 768px)');
     const publish = () => {
       const toolbarHeight = toolbarEl?.offsetHeight ?? 0;
-      const pinned = Boolean(toolbarEl && wide?.matches && toolbarHeight <= main.clientHeight * PIN_MAX_SHARE);
+      const pinned =
+        layout !== 'contained' &&
+        Boolean(toolbarEl && wide?.matches && toolbarHeight <= main.clientHeight * PIN_MAX_SHARE);
       main.dataset.toolbarPin = pinned ? 'on' : 'off';
       main.style.setProperty('--frame-h', `${main.clientHeight}px`);
       main.style.setProperty('--toolbar-h', `${pinned ? toolbarHeight : 0}px`);
@@ -76,7 +80,7 @@ export function AppShell({
     observer.observe(main);
     if (toolbarEl) observer.observe(toolbarEl);
     return () => observer.disconnect();
-  }, [hasToolbar]);
+  }, [hasToolbar, layout]);
 
   return (
     <div

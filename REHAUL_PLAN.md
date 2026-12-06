@@ -759,14 +759,6 @@ What was worth taking from Trakt is its `last_activities` delta shape, and the
 `created_at` column in 8.B is that idea at a tenth of the cost.
 
 ---
-## Library card-contained scrolling
-
-Keep the Library page within the viewport, with search and category controls
-fixed above a card-contained results scroller. Use compact controls on small
-screens. Verify portrait and landscape sizes, short viewports, keyboard access
-to the end of results, and no document or main-frame overflow. This remains
-unimplemented.
-
 ## Part 4 — Personal tracking expansion
 
 Proposed additions from the owner's personal-tracking discussion, 2026-11-17.

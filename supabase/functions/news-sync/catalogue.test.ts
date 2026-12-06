@@ -1,5 +1,5 @@
 import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
-import { arenaRows, huggingFaceDetails, modelRows } from './catalogue.ts'
+import { arenaRows, eciRows, huggingFaceDetails, modelRows } from './catalogue.ts'
 
 Deno.test('modelRows splits names, converts prices, and keeps one row per model', () => {
   const rows = modelRows({
@@ -81,6 +81,56 @@ Deno.test('arenaRows keeps valid rows and rounds', () => {
       published_on: '2026-11-22',
     },
   ])
+})
+
+Deno.test('eciRows parses CSV, sorts by score, assigns ranks, and maps accessibility', () => {
+  const csv = [
+    'Model,Display name,eci,eci_ci_low,eci_ci_high,date,Organization,Country (of organization),Model accessibility,Accessibility group,model_versions',
+    'Kimi K3,Kimi K3,158.37,156.41,160.48,2026-07-16,Moonshot,China,"Open weights (non-commercial)",Open weights,',
+    'Claude Fable 5.2,"Claude Fable 5.2",172.874,169.46,176.52,2026-11-09,Anthropic,USA,API access,Closed weights,',
+    'DeepSeek V4.1,DeepSeek V4.1,159.23,157.07,161.6,2026-11-20,DeepSeek,China,Open weights (unrestricted),Open weights,',
+    'Missing Score,Missing Score,,100,110,2026-11-21,Nobody,USA,API access,Closed weights,',
+  ].join('\r\n')
+
+  assertJsonEquals(eciRows(csv), [
+    {
+      arena: 'eci',
+      model_name: 'Claude Fable 5.2',
+      organization: 'Anthropic',
+      license: 'Proprietary',
+      rating: 172.87,
+      rating_lower: 169.46,
+      rating_upper: 176.52,
+      votes: null,
+      rank: 1,
+      published_on: '2026-11-20',
+    },
+    {
+      arena: 'eci',
+      model_name: 'DeepSeek V4.1',
+      organization: 'DeepSeek',
+      license: 'Unrestricted',
+      rating: 159.23,
+      rating_lower: 157.07,
+      rating_upper: 161.6,
+      votes: null,
+      rank: 2,
+      published_on: '2026-11-20',
+    },
+    {
+      arena: 'eci',
+      model_name: 'Kimi K3',
+      organization: 'Moonshot',
+      license: 'Non-commercial',
+      rating: 158.37,
+      rating_lower: 156.41,
+      rating_upper: 160.48,
+      votes: null,
+      rank: 3,
+      published_on: '2026-11-20',
+    },
+  ])
+  assertJsonEquals(eciRows(''), [])
 })
 
 Deno.test('huggingFaceDetails reads size and licence, falling back to tags and license_name', () => {

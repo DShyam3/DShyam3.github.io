@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   arenaIsOpen,
   bestArenaByKey,
+  formatBenchmarkScore,
   formatContext,
   formatPerMillion,
   licenceKind,
   licenceName,
   modelKey,
   modelSize,
+  unifiedBenchmarkRows,
   type ArenaScoreRow,
 } from './ai-catalogue';
 
@@ -57,6 +59,27 @@ describe('modelKey and bestArenaByKey', () => {
     const best = bestArenaByKey([arena('Claude Opus 5 (High)', 1490), arena('Claude Opus 5 (Max)', 1489), arena('Claude Opus 5', 1480)]);
     expect(best.size).toBe(1);
     expect(best.get('claude opus 5')?.rating).toBe(1490);
+  });
+
+  it('merges models across benchmarks and sorts by the selected benchmark', () => {
+    const rows = unifiedBenchmarkRows(
+      {
+        text: [arena('Gemini 4 Neon (High)', 1512), arena('Kimi K3 (Max)', 1470, 'MIT')],
+        webdev: [arena('Gemini 4 Neon (High)', 1790)],
+        vision: [arena('Gemini 4 Neon (High)', 1295)],
+        eci: [arena('Gemini 4 Neon', 171.58), arena('Kimi K3', 158.37, 'Non-commercial'), arena('GPT-6.2 Astra', 171.38)],
+      },
+      'eci',
+    );
+    expect(rows.map((r) => r.modelName)).toEqual(['Gemini 4 Neon', 'GPT-6.2 Astra', 'Kimi K3']);
+    expect(rows[0].scores.text?.rating).toBe(1512);
+    expect(rows[0].scores.webdev?.rating).toBe(1790);
+    expect(rows[0].scores.vision?.rating).toBe(1295);
+    expect(rows[0].scores.eci?.rating).toBe(171.58);
+    expect(rows[2].isOpen).toBe(true);
+    expect(rows[2].license).toBe('MIT');
+    expect(formatBenchmarkScore(171.58, 'eci')).toBe('171.6');
+    expect(formatBenchmarkScore(1512.4, 'text')).toBe('1512');
   });
 });
 
