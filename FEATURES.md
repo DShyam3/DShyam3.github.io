@@ -620,7 +620,11 @@ actual received, spent, net, and the biggest category movement. Every figure is
 computed from ledger rows. In-app alerts surface what needs attention: debt
 charging 10% APR or more while cash sits above the emergency fund target (with
 an estimate of annual interest on spare cash that could cover it), and credit
-card utilisation above 30% of known limits (naming the most-used card).
+card utilisation above 30% of known limits (naming the most-used card). A
+bureau that has ever had a credit score logged is named in `Credit scores not
+logged this month` from the start of each calendar month until a score dated
+that month is logged, with a `Log scores` link to Wealth, Accounts. The alert
+clears on its own once that score is logged; there is nothing to dismiss.
 
 The surface and section navigation wraps as space narrows. Wide budget and
 membership tables scroll horizontally within their panels.

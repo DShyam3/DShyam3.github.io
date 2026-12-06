@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AlertTriangle, ChevronDown, CircleAlert, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import type { AlertSeverity, FinanceAlert } from '@/lib/finance';
+import { pathForTab } from '../surfaces';
 
 /**
  * The phrasing layer for `deriveAlerts`, rendered as a collapsible Notification Stack
@@ -22,6 +24,10 @@ const TONE: Record<AlertSeverity, string> = {
 };
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "A", "A and B", "A, B and C". */
+const listOf = (names: string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
 function phrase(alert: FinanceAlert): string {
   switch (alert.code) {
@@ -43,7 +49,32 @@ function phrase(alert: FinanceAlert): string {
       return 'No budget set to measure spending against.';
     case 'unreviewed_transactions':
       return `${plural(alert.count, 'transaction', 'transactions')} waiting to be reviewed.`;
+    case 'credit_scores_due':
+      return `Credit scores not logged this month: ${listOf(alert.bureauNames)}.`;
   }
+}
+
+/** Where to go to clear an alert, for the few that have one place to fix them. */
+const actionOf = (alert: FinanceAlert): { to: string; label: string } | null =>
+  alert.code === 'credit_scores_due' ? { to: pathForTab('accounts'), label: 'Log scores' } : null;
+
+/** The sentence plus its action link. Not for the collapsed stack's head,
+ *  which is itself a button and cannot hold a link. */
+function AlertBody({ alert }: { alert: FinanceAlert }) {
+  const action = actionOf(alert);
+  return (
+    <div className="min-w-0">
+      <p className="font-sans text-xs text-foreground [overflow-wrap:anywhere]">{phrase(alert)}</p>
+      {action && (
+        <Link
+          to={action.to}
+          className="inline-flex min-h-7 [@media(pointer:coarse)]:min-h-11 items-center font-mono text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+        >
+          {action.label}
+        </Link>
+      )}
+    </div>
+  );
 }
 
 /** A stable key: one alert of each kind exists at a time, bar goals. */
@@ -69,7 +100,7 @@ export function AlertList({ alerts }: { alerts: FinanceAlert[] }) {
           <span className="flex h-4 shrink-0 items-center">
             <Icon className={cn('h-3.5 w-3.5', TONE[alert.severity])} aria-hidden />
           </span>
-          <span className="font-sans text-xs text-foreground">{phrase(alert)}</span>
+          <AlertBody alert={alert} />
         </li>
       </ul>
     );
@@ -125,7 +156,7 @@ export function AlertList({ alerts }: { alerts: FinanceAlert[] }) {
                   <span className="flex h-4 shrink-0 items-center">
                     <Icon className={cn('h-3.5 w-3.5', TONE[alert.severity])} aria-hidden />
                   </span>
-                  <span className="font-sans text-xs text-foreground">{phrase(alert)}</span>
+                  <AlertBody alert={alert} />
                 </li>
               );
             })}

@@ -21,6 +21,7 @@ const base: AlertInput = {
   goals: [],
   debts: [],
   creditCards: [],
+  creditBureaus: [],
 };
 
 const codes = (a: FinanceAlert[]) => a.map(x => x.code);
@@ -372,5 +373,44 @@ describe('ordering and determinism', () => {
     const input = { ...base, bills: [bill({ dueDate: 10 })] };
     expect(codes(deriveAlerts(input, '2026-09-05'))).toEqual(['bills_due_soon']);
     expect(codes(deriveAlerts(input, '2026-09-15'))).toEqual(['bills_overdue']);
+  });
+});
+
+describe('credit scores', () => {
+  const bureau = (name: string, scoreDates: string[]) => ({ name, scoreDates });
+
+  it('is due for a tracked bureau with nothing logged this month', () => {
+    const a = deriveAlerts(
+      {
+        ...base,
+        creditBureaus: [
+          bureau('Experian', ['2026-07-28', '2026-08-30']),
+          bureau('ClearScore', ['2026-09-01']),
+          bureau('Credit Karma', ['2026-08-02']),
+        ],
+      },
+      '2026-09-15',
+    );
+    expect(a).toEqual([
+      { code: 'credit_scores_due', severity: 'info', bureauNames: ['Experian', 'Credit Karma'] },
+    ]);
+  });
+
+  it('is due again on the first of the next month, across a year end', () => {
+    const a = deriveAlerts({ ...base, creditBureaus: [bureau('Experian', ['2026-12-31'])] }, '2027-01-01');
+    expect(codes(a)).toEqual(['credit_scores_due']);
+  });
+
+  it('stays silent once every tracked bureau is logged this month', () => {
+    const a = deriveAlerts(
+      { ...base, creditBureaus: [bureau('Experian', ['2026-08-30', '2026-09-01'])] },
+      '2026-09-15',
+    );
+    expect(a).toEqual([]);
+  });
+
+  it('never nags about a bureau that has never been logged', () => {
+    const a = deriveAlerts({ ...base, creditBureaus: [bureau('Experian', [])] }, '2026-09-15');
+    expect(a).toEqual([]);
   });
 });
