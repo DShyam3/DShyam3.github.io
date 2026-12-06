@@ -291,7 +291,9 @@ export function WatchlistDetailDialog({
   const showRatingPicker = isAdmin && ratingsStatus === 'ready' && (rateOpenId === itemKey || Boolean(ratingPrompt));
 
   const backdropUrl = item.backdrop_url ?? tmdbDetail?.backdrop ?? undefined;
-  const activePoster = (isTVShow && seasonDetail?.poster) ? seasonDetail.poster : item.image_url;
+  // Keep the series-level poster in the hero so it always matches the show's
+  // series-level backdrop (TMDB has no per-season backdrops).
+  const activePoster = item.image_url;
   const activeDescription = (isTVShow && seasonDetail?.overview) ? seasonDetail.overview : item.description;
   const activeCast = (isTVShow && seasonDetail?.top_cast && seasonDetail.top_cast.length > 0)
     ? seasonDetail.top_cast
