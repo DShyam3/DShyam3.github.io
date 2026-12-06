@@ -104,7 +104,7 @@ export function LibrarySubNav({ current, className }: { current: LibrarySubView;
     <nav
       aria-label="Library views"
       className={cn(
-        'inline-flex flex-wrap items-center gap-1 rounded-full border border-border/60 bg-muted/40 p-1',
+        'inline-flex flex-wrap items-center gap-1 rounded-2xl border border-border/60 bg-muted/40 p-1',
         className,
       )}
     >
