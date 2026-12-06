@@ -82,3 +82,9 @@ export async function fetchCachedCollections(): Promise<Map<number, TMDBCollecti
   if (error) throw new Error(error.message);
   return collectionsFromPartRows(data, Date.now());
 }
+
+export const collectionPartsQuery = {
+  queryKey: ['watchlist', 'collection-parts'] as const,
+  queryFn: fetchCachedCollections,
+  staleTime: 60 * 60 * 1000,
+};

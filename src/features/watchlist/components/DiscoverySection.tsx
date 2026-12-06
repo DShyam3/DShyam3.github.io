@@ -644,11 +644,44 @@ function DiscoverAddSearch({ type }: { type: LibraryType }) {
 export type DiscoverSection = 'all' | 'coming_soon' | 'already_watched' | 'might_like';
 
 export const DISCOVER_SECTION_OPTIONS: ReadonlyArray<{ key: DiscoverSection; label: string }> = [
-  { key: 'all', label: 'All sections' },
   { key: 'coming_soon', label: 'Upcoming' },
-  { key: 'already_watched', label: 'Have you already watched?' },
-  { key: 'might_like', label: 'You might like' },
+  { key: 'might_like', label: 'For you' },
 ];
+
+type UpcomingBucket = { key: string; label: string; items: DiscoveryItem[] };
+
+/** Group upcoming titles into calm release horizons: This month, Next month, Later. */
+function groupUpcomingByHorizon(items: readonly DiscoveryItem[], now = new Date()): UpcomingBucket[] {
+  const thisMonthKey = now.getFullYear() * 12 + now.getMonth();
+  const nextMonthKey = thisMonthKey + 1;
+  const thisMonth: DiscoveryItem[] = [];
+  const nextMonth: DiscoveryItem[] = [];
+  const later: DiscoveryItem[] = [];
+
+  for (const item of items) {
+    const raw = discoveryDate(item);
+    if (!raw || raw.length < 7) {
+      later.push(item);
+      continue;
+    }
+    const year = Number(raw.slice(0, 4));
+    const month = Number(raw.slice(5, 7)) - 1;
+    if (!Number.isFinite(year) || !Number.isFinite(month)) {
+      later.push(item);
+      continue;
+    }
+    const ym = year * 12 + month;
+    if (ym <= thisMonthKey) thisMonth.push(item);
+    else if (ym === nextMonthKey) nextMonth.push(item);
+    else later.push(item);
+  }
+
+  return [
+    { key: 'this-month', label: 'This month', items: thisMonth },
+    { key: 'next-month', label: 'Next month', items: nextMonth },
+    { key: 'later', label: 'Later', items: later },
+  ].filter((bucket) => bucket.items.length > 0);
+}
 
 function useDiscoverDisclosure(id: string) {
   const storageKey = `watchlist-${id}-open`;
@@ -786,6 +819,18 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
     }
   };
   const comingSoon = discovery.upcoming.slice(0, 12);
+  const upcomingBuckets = groupUpcomingByHorizon(comingSoon);
+  const tasteChips = [
+    ...new Set(
+      ([['movie'], ['tv']] as const)
+        .filter(([media]) => type === 'all' || type === media)
+        .flatMap(([media]) => {
+          const summary = discovery.taste[media];
+          if (!summary) return [];
+          return [...summary.genres.slice(0, 3), ...(summary.decade ? [summary.decade] : [])];
+        }),
+    ),
+  ].slice(0, 5);
   // "films lean to Comedy, Action, Adventure · 2010s · English", per tab.
   const tasteLines = ([['movie', 'films'], ['tv', 'series']] as const)
     .filter(([media]) => type === 'all' || type === media)
@@ -826,9 +871,9 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
   const selectedItem = selected && watchlist.find((i) => i.category === selected.category && i.id === selected.id);
 
   return (
-    <div className={section === 'all' ? 'ultrawide-discover-grid' : 'flex flex-col gap-10'}>
+    <div className={section === 'all' ? 'ultrawide-discover-grid' : 'flex flex-col gap-8'}>
       {isAdmin && (
-        <div className="space-y-2" style={{ gridColumn: '1 / -1' }}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" style={{ gridColumn: '1 / -1' }}>
           <DiscoverAddSearch type={type} />
           <RateWatchedEntry type={type} />
         </div>
@@ -854,8 +899,24 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
           {!discovery.upcomingLoading && !discovery.upcomingLoadingMore && !discovery.upcomingFailed && comingSoon.length === 0 && (
             <p className="text-sm text-muted-foreground">Nothing upcoming right now.</p>
           )}
-          {/* Mounted while empty too (it draws nothing): its last tile's focus goes to the section. */}
-          <TileGrid items={comingSoon} onDismiss={(item) => discovery.dismiss(item, 'coming_soon')} fallbackRef={comingSoonRef} />
+          {upcomingBuckets.length > 1 ? (
+            <div className="space-y-6">
+              {upcomingBuckets.map((bucket) => (
+                <div key={bucket.key} className="space-y-3">
+                  <div className="flex items-center gap-2 border-b border-border/50 pb-2">
+                    <h3 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                      {bucket.label}
+                    </h3>
+                    <span className="text-xs tabular-nums text-muted-foreground">({bucket.items.length})</span>
+                  </div>
+                  <TileGrid items={bucket.items} onDismiss={(item) => discovery.dismiss(item, 'coming_soon')} fallbackRef={comingSoonRef} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            /* Mounted while empty too (it draws nothing): its last tile's focus goes to the section. */
+            <TileGrid items={comingSoon} onDismiss={(item) => discovery.dismiss(item, 'coming_soon')} fallbackRef={comingSoonRef} />
+          )}
         </DiscoverPart>
       )}
 
@@ -895,21 +956,29 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
           </div>
         )}
         {discovery.franchises.length > 0 && (
-          <div ref={franchiseGridRef} onFocus={onFranchiseFocus} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-3">
-            {discovery.franchises.map((group) => (
-              <DiscoveryFranchiseCard
-                key={group.key}
-                group={group}
-                onOpen={openEntry}
-                onAddToLibrary={isAdmin ? (entry) => void addToLibrary(entry) : undefined}
-                onSeenIt={isAdmin ? (entry, when) => void addToLibrary(entry, { watched: true, watchedWhen: when }) : undefined}
-                onNotSeen={isAdmin ? (entry) => discovery.markNotSeen(entry.mediaType, entry.tmdbId) : undefined}
-                notSeen={discovery.notSeen}
-                onDismiss={(entry) => discovery.dismiss({ media: entry.mediaType, id: entry.tmdbId, release_date: entry.releaseDate }, 'franchise')}
-                onToggleStopped={isAdmin ? (entry) => void toggleStopped(entry) : undefined}
-                isAdding={isAdding}
-              />
-            ))}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 border-b border-border/50 pb-2">
+              <h3 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                From your franchises &amp; collections
+              </h3>
+              <span className="text-xs tabular-nums text-muted-foreground">({discovery.franchises.length})</span>
+            </div>
+            <div ref={franchiseGridRef} onFocus={onFranchiseFocus} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-3">
+              {discovery.franchises.map((group) => (
+                <DiscoveryFranchiseCard
+                  key={group.key}
+                  group={group}
+                  onOpen={openEntry}
+                  onAddToLibrary={isAdmin ? (entry) => void addToLibrary(entry) : undefined}
+                  onSeenIt={isAdmin ? (entry, when) => void addToLibrary(entry, { watched: true, watchedWhen: when }) : undefined}
+                  onNotSeen={isAdmin ? (entry) => discovery.markNotSeen(entry.mediaType, entry.tmdbId) : undefined}
+                  notSeen={discovery.notSeen}
+                  onDismiss={(entry) => discovery.dismiss({ media: entry.mediaType, id: entry.tmdbId, release_date: entry.releaseDate }, 'franchise')}
+                  onToggleStopped={isAdmin ? (entry) => void toggleStopped(entry) : undefined}
+                  isAdding={isAdding}
+                />
+              ))}
+            </div>
           </div>
         )}
         {discovery.hasMoreFranchises && (
@@ -935,8 +1004,13 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
               </Button>
             </div>
           )}
-          className="space-y-3 pt-2"
-          heading={<h3 className="text-sm font-medium">Likely seen</h3>}
+          className="space-y-3 pt-4"
+          heading={
+            <div className="flex items-center gap-2 border-b border-border/50 pb-2">
+              <h3 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Likely seen</h3>
+              <span className="text-xs tabular-nums text-muted-foreground">({discovery.likelySeen.length})</span>
+            </div>
+          }
         />
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
           <p role="status">
@@ -968,16 +1042,89 @@ export function DiscoverySection({ type, section = 'all' }: { type: LibraryType;
         <DiscoverPart
           id="discover-might-like"
           {...mightLikeDisclosure}
-          title="YOU MIGHT LIKE"
+          title="FOR YOU"
           collapsible={section === 'all'}
           sectionRef={mightLikeRef}
           info={
-            <InfoTip title="You might like">
-              <p>New films and series based on what you rate highly, favourite and watch. For each “Like” title, its closest fits to your taste come first.</p>
+            <InfoTip title="For you">
+              <p>Missing entries from franchises and spin-offs you’ve started, followed by films and series matched to your taste. Mark anything you’ve already watched with the tick button.</p>
               {tasteLines.length > 0 && <p>In your library, {tasteLines.join('; ')}.</p>}
             </InfoTip>
           }
         >
+        {section === 'might_like' && (
+          <>
+            {discovery.franchisesLoading && (
+              <p className="text-sm text-muted-foreground">
+                <span role="status">Checking your series and collections…</span>
+                {discovery.collectionsTotal > 0 && (
+                  <span className="tabular-nums"> {discovery.collectionsChecked} of {discovery.collectionsTotal} collections</span>
+                )}
+              </p>
+            )}
+            {discovery.franchisesFailed && (
+              <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+                <p>Some series and collections couldn’t load.</p>
+                <Button variant="outline" size="sm" onClick={discovery.retryFranchises}>Retry</Button>
+              </div>
+            )}
+            {discovery.franchises.length > 0 && (
+              <div className="space-y-3 pb-4">
+                <div className="flex items-center gap-2 border-b border-border/50 pb-2">
+                  <h3 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                    From your franchises &amp; collections
+                  </h3>
+                  <span className="text-xs tabular-nums text-muted-foreground">({discovery.franchises.length})</span>
+                </div>
+                <div ref={franchiseGridRef} onFocus={onFranchiseFocus} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-3">
+                  {discovery.franchises.map((group) => (
+                    <DiscoveryFranchiseCard
+                      key={group.key}
+                      group={group}
+                      onOpen={openEntry}
+                      onAddToLibrary={isAdmin ? (entry) => void addToLibrary(entry) : undefined}
+                      onSeenIt={isAdmin ? (entry, when) => void addToLibrary(entry, { watched: true, watchedWhen: when }) : undefined}
+                      onNotSeen={isAdmin ? (entry) => discovery.markNotSeen(entry.mediaType, entry.tmdbId) : undefined}
+                      notSeen={discovery.notSeen}
+                      onDismiss={(entry) => discovery.dismiss({ media: entry.mediaType, id: entry.tmdbId, release_date: entry.releaseDate }, 'franchise')}
+                      onToggleStopped={isAdmin ? (entry) => void toggleStopped(entry) : undefined}
+                      isAdding={isAdding}
+                    />
+                  ))}
+                </div>
+                {discovery.hasMoreFranchises && (
+                  <div className="flex justify-center pt-1">
+                    <Button variant="outline" onClick={discovery.loadMoreFranchises}>
+                      Show more series &amp; collections
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
+        <div className="space-y-3">
+          {section === 'might_like' && discovery.franchises.length > 0 && (
+            <div className="flex items-center gap-2 border-b border-border/50 pb-2">
+              <h3 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                Recommended for you
+              </h3>
+            </div>
+          )}
+          {tasteChips.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 pb-1">
+              <span className="text-xs text-muted-foreground">Tuned to</span>
+              {tasteChips.map((chip) => (
+                <span
+                  key={chip}
+                  className="inline-flex min-h-6 items-center rounded-full border border-border/60 bg-secondary/60 px-3 text-xs text-foreground"
+                >
+                  {chip}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
         {discovery.loading && <p role="status" className="text-sm text-muted-foreground">Finding films and shows for you…</p>}
         {!discovery.loading && discovery.loadingMore && discovery.recommendations.length === 0 && (
           <p role="status" className="text-sm text-muted-foreground">Finding more suggestions…</p>

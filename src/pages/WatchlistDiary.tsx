@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarDays, List } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
+import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
+import { DiaryCalendar } from '@/features/watchlist/components/diary/DiaryCalendar';
 import { DiaryHeatmap } from '@/features/watchlist/components/diary/DiaryHeatmap';
 import { DiaryList } from '@/features/watchlist/components/diary/DiaryList';
 import { WatchHistoryImport } from '@/features/watchlist/components/import/WatchHistoryImport';
@@ -16,7 +18,6 @@ import { buildDiary, type DiaryRow } from '@/features/watchlist/diary';
 import { diaryQueryOptions } from '@/features/watchlist/diary-query';
 import { useWatchlist } from '@/features/watchlist/useWatchlist';
 import { buildYearReview, yearsWithData, type RatedThing } from '@/features/watchlist/year-review';
-import { cn } from '@/lib/utils';
 
 type Tab = 'diary' | 'year' | 'stats';
 const TABS: { key: Tab; label: string }[] = [
@@ -24,6 +25,8 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'year', label: 'YEAR IN REVIEW' },
   { key: 'stats', label: 'STATS' },
 ];
+
+type DiaryMode = 'calendar' | 'list';
 
 export default function WatchlistDiary() {
   const navigate = useNavigate();
@@ -36,7 +39,9 @@ export default function WatchlistDiary() {
     }
     setSearchParams(next === 'year' ? { tab: 'year' } : {}, { replace: true });
   };
+  const [diaryMode, setDiaryMode] = useState<DiaryMode>('calendar');
   const [pickedYear, setPickedYear] = useState<number | null>(null);
+  const [pickedMonth, setPickedMonth] = useState<{ year: number; month: number } | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const { isAdmin } = useAuth();
   const { watchlist, setWatchedDates } = useWatchlist();
@@ -57,6 +62,18 @@ export default function WatchlistDiary() {
   );
   const years = useMemo(() => yearsWithData(records), [records]);
   const year = pickedYear !== null && years.includes(pickedYear) ? pickedYear : years[0];
+
+  const defaultMonth = useMemo(() => {
+    const latest = diary.days[0]?.day;
+    if (latest) {
+      const [y, m] = latest.split('-').map(Number);
+      return { year: y, month: m - 1 };
+    }
+    const now = new Date();
+    return { year: now.getFullYear(), month: now.getMonth() };
+  }, [diary.days]);
+
+  const activeMonth = pickedMonth ?? defaultMonth;
 
   const ratings = useMemo(() => {
     const things: RatedThing[] = [];
@@ -79,6 +96,30 @@ export default function WatchlistDiary() {
     [records, ratings, year, undated],
   );
 
+  const releaseDateFor = useMemo(() => {
+    const movieReleases = new Map<string, string>();
+    const episodeReleases = new Map<number, string>();
+    for (const item of watchlist) {
+      if (item.category === 'Movies' && item.release_date) {
+        movieReleases.set(item.id, item.release_date.slice(0, 10));
+      } else if (item.category === 'TV Shows') {
+        for (const season of item.seasons ?? []) {
+          for (const ep of season.episodes ?? []) {
+            if (ep.release_date) episodeReleases.set(ep.id, ep.release_date.slice(0, 10));
+          }
+        }
+      }
+    }
+    return (row: DiaryRow): string | null => {
+      if (row.kind === 'movie') return movieReleases.get(row.titleId) ?? null;
+      for (const rec of row.records) {
+        const d = episodeReleases.get(rec.id);
+        if (d) return d;
+      }
+      return null;
+    };
+  }, [watchlist]);
+
   const setDate = async (row: DiaryRow, watchedAt: string | null) => {
     try {
       for (const kind of ['episode', 'movie'] as const) {
@@ -89,6 +130,20 @@ export default function WatchlistDiary() {
       // Also after a failure: part of the row may already have been saved.
       await queryClient.invalidateQueries({ queryKey: diaryQueryOptions.queryKey });
     }
+  };
+
+  const handleSelectDay = (day: string | null) => {
+    setSelectedDay(day);
+    if (day) {
+      const [y, m] = day.split('-').map(Number);
+      setPickedYear(y);
+      setPickedMonth({ year: y, month: m - 1 });
+    }
+  };
+
+  const handleMonthChange = (nextYear: number, nextMonth: number) => {
+    setPickedMonth({ year: nextYear, month: nextMonth });
+    if (years.includes(nextYear)) setPickedYear(nextYear);
   };
 
   const toolbar = (
@@ -103,54 +158,117 @@ export default function WatchlistDiary() {
   return (
     <AppShell title="Watchlist" subtitle="Diary" toolbar={toolbar}>
       <div className="space-y-4">
-        <SegmentedControl label="Diary view" options={TABS} value={tab} onChange={setTab} />
-
-      {isPending && (
-        <div role="status" aria-label="Loading the diary" className="space-y-3">
-          {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-14 animate-pulse rounded-lg bg-muted" />)}
-        </div>
-      )}
-      {isError && <SectionFailure>Could not load the diary</SectionFailure>}
-
-      {data && tab === 'diary' && (
-        <div className="space-y-4">
-          {year !== undefined && (
-            <DiaryHeatmap
-              days={diary.days}
-              years={years}
-              year={year}
-              onYearChange={(nextYear) => {
-                setPickedYear(nextYear);
-                setSelectedDay(null);
-              }}
-              selectedDay={selectedDay}
-              onSelectDay={setSelectedDay}
-            />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl label="Diary view" options={TABS} value={tab} onChange={setTab} />
+          {data && tab === 'diary' && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11 gap-2 rounded-full px-4 text-xs"
+              onClick={() => setDiaryMode((mode) => (mode === 'calendar' ? 'list' : 'calendar'))}
+            >
+              {diaryMode === 'calendar' ? (
+                <>
+                  <List className="h-4 w-4" aria-hidden="true" />
+                  <span>List view</span>
+                </>
+              ) : (
+                <>
+                  <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                  <span>Calendar view</span>
+                </>
+              )}
+            </Button>
           )}
-          <DiaryList diary={filteredDiary} onSetDate={isAdmin ? setDate : undefined} />
         </div>
-      )}
 
-      {data && tab === 'year' && (
-        review && year !== undefined ? (
-          <div className="space-y-6">
-            <label className="flex items-center gap-3 text-sm">
-              <span>Year</span>
-              <Select value={String(year)} onValueChange={(value) => setPickedYear(Number(value))}>
-                <SelectTrigger className="h-11 w-32 rounded-lg">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {years.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </label>
-            <YearReviewView review={review} />
+        {isPending && (
+          <div role="status" aria-label="Loading the diary" className="space-y-3">
+            {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-14 animate-pulse rounded-lg bg-muted" />)}
           </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">Nothing in the diary yet.</p>
-        )
-      )}
+        )}
+        {isError && <SectionFailure>Could not load the diary</SectionFailure>}
+
+        {data && tab === 'diary' && (
+          diaryMode === 'calendar' ? (
+            <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+              <DiaryCalendar
+                days={diary.days}
+                undated={diary.undated}
+                year={activeMonth.year}
+                monthIndex={activeMonth.month}
+                selectedDay={selectedDay}
+                onMonthChange={handleMonthChange}
+                onSelectDay={handleSelectDay}
+                onSetDate={isAdmin ? setDate : undefined}
+                releaseDateFor={releaseDateFor}
+              />
+              {year !== undefined && (
+                <DiaryHeatmap
+                  days={diary.days}
+                  years={years}
+                  year={year}
+                  activeMonth={activeMonth.year === year ? activeMonth.month : undefined}
+                  onYearChange={(nextYear) => {
+                    setPickedYear(nextYear);
+                    setSelectedDay(null);
+                    setPickedMonth({ year: nextYear, month: 0 });
+                  }}
+                  selectedDay={selectedDay}
+                  onSelectDay={handleSelectDay}
+                  onSelectMonth={(y, m) => {
+                    handleMonthChange(y, m);
+                    setSelectedDay(null);
+                  }}
+                />
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {year !== undefined && (
+                <DiaryHeatmap
+                  days={diary.days}
+                  years={years}
+                  year={year}
+                  onYearChange={(nextYear) => {
+                    setPickedYear(nextYear);
+                    setSelectedDay(null);
+                  }}
+                  selectedDay={selectedDay}
+                  onSelectDay={handleSelectDay}
+                  onSelectMonth={(y, m) => {
+                    handleMonthChange(y, m);
+                    setSelectedDay(null);
+                    setDiaryMode('calendar');
+                  }}
+                />
+              )}
+              <DiaryList diary={filteredDiary} onSetDate={isAdmin ? setDate : undefined} releaseDateFor={releaseDateFor} />
+            </div>
+          )
+        )}
+
+        {data && tab === 'year' && (
+          review && year !== undefined ? (
+            <div className="space-y-6">
+              <label className="flex items-center gap-3 text-sm">
+                <span>Year</span>
+                <Select value={String(year)} onValueChange={(value) => setPickedYear(Number(value))}>
+                  <SelectTrigger className="h-11 w-32 rounded-lg">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {years.map((y) => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </label>
+              <YearReviewView review={review} />
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Nothing in the diary yet.</p>
+          )
+        )}
       </div>
     </AppShell>
   );

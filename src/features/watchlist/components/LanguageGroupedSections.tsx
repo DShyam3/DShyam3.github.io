@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { ChevronDown, ChevronRight, Film, Sparkles, Tv } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import type { LanguageGroup } from '@/features/watchlist/language-groups';
+
+const INITIAL_SUBSECTION_LIMIT = 48;
+const SUBSECTION_STEP = 48;
 
 interface LanguageGroupedSectionsProps<T> {
   groups: LanguageGroup<T>[];
@@ -12,7 +16,8 @@ interface LanguageGroupedSectionsProps<T> {
 /**
  * Renders language-grouped sections with collapsible headers and automatic
  * Movies / TV Shows / Cartoons sub-sections (skipping the sub-header when a
- * language only has one type).
+ * language only has one type). Large sub-sections render progressively (48 at
+ * a time) so switching to a 600-item shelf stays instant.
  */
 export function LanguageGroupedSections<T>({
   groups,
@@ -20,9 +25,55 @@ export function LanguageGroupedSections<T>({
   forceExpand = false,
 }: LanguageGroupedSectionsProps<T>) {
   const [toggles, setToggles] = useState<Record<string, boolean>>({});
+  const [limits, setLimits] = useState<Record<string, number>>({});
 
   const toggleGroup = (key: string, currentCollapsed: boolean) => {
     setToggles((prev) => ({ ...prev, [key]: !currentCollapsed }));
+  };
+
+  const renderPaged = (sliceKey: string, items: T[]) => {
+    const limit = limits[sliceKey] ?? INITIAL_SUBSECTION_LIMIT;
+    const visible = items.length > limit ? items.slice(0, limit) : items;
+    const remaining = items.length - visible.length;
+    return (
+      <div className="space-y-4">
+        {renderGrid(visible)}
+        {remaining > 0 && (
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-11"
+              onClick={() =>
+                setLimits((prev) => ({
+                  ...prev,
+                  [sliceKey]: (prev[sliceKey] ?? INITIAL_SUBSECTION_LIMIT) + SUBSECTION_STEP,
+                }))
+              }
+            >
+              Show {Math.min(SUBSECTION_STEP, remaining)} more ({remaining} left)
+            </Button>
+            {remaining > SUBSECTION_STEP && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-11"
+                onClick={() =>
+                  setLimits((prev) => ({
+                    ...prev,
+                    [sliceKey]: items.length,
+                  }))
+                }
+              >
+                Show all {items.length}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -75,7 +126,7 @@ export function LanguageGroupedSections<T>({
 
             {!isCollapsed &&
               (subSections.length === 1 ? (
-                renderGrid(subSections[0].items)
+                renderPaged(`${group.key}:${subSections[0].key}`, subSections[0].items)
               ) : (
                 <div className="space-y-4">
                   {subSections.map((sub, idx) => (
@@ -86,7 +137,7 @@ export function LanguageGroupedSections<T>({
                           {sub.label} ({sub.items.length})
                         </span>
                       </div>
-                      {renderGrid(sub.items)}
+                      {renderPaged(`${group.key}:${sub.key}`, sub.items)}
                     </div>
                   ))}
                 </div>

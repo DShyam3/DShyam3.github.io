@@ -1508,13 +1508,23 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       // under Others until the next facts refresh. A failed lookup keeps that
       // fallback rather than blocking the favourite.
       let facts: TmdbFacts = item.facts ?? {};
-      if (!item.facts && item.tmdb_id) {
+      const needsDetails =
+        !facts.original_language ||
+        facts.origin_country == null ||
+        facts.genre_ids == null;
+      if (needsDetails && item.tmdb_id) {
         const details = await fetchTMDBProxy<TMDBDetails>(`${item.media_type}/${item.tmdb_id}`).catch(() => null);
         if (details) {
           facts = {
-            original_language: details.original_language ?? null,
-            origin_country: details.origin_country?.length ? details.origin_country : details.production_countries?.map((country) => country.iso_3166_1) ?? [],
-            genre_ids: details.genres?.map((genre) => genre.id).filter((id): id is number => typeof id === 'number') ?? [],
+            original_language: facts.original_language || details.original_language || null,
+            origin_country:
+              facts.origin_country ??
+              (details.origin_country?.length
+                ? details.origin_country
+                : details.production_countries?.map((country) => country.iso_3166_1) ?? []),
+            genre_ids:
+              facts.genre_ids ??
+              (details.genres?.map((genre) => genre.id).filter((id): id is number => typeof id === 'number') ?? []),
           };
         }
       }
@@ -2055,6 +2065,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     const withTmdbId = favourites.filter((f) => f.tmdb_id);
     const stale = withTmdbId.filter(
       (f) =>
+        f.facts.original_language == null ||
         f.facts.origin_country == null ||
         f.facts.genre_ids == null,
     );
@@ -2110,7 +2121,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
                   ?.map((g) => g.id)
                   .filter((id): id is number => typeof id === 'number') ?? [];
               const facts: TmdbFacts = {
-                original_language: details.original_language ?? null,
+                original_language: details.original_language ?? '',
                 // Empty rather than null: see the note above on what marks a
                 // row finished.
                 origin_country: details.origin_country?.length ? details.origin_country : details.production_countries?.map((country) => country.iso_3166_1) ?? [],

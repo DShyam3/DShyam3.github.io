@@ -64,10 +64,28 @@ describe('spinoffLinksFromCacheRow', () => {
     expect(spinoffLinksFromCacheRow(spinoffRow({ results: [] }), [1, 2, 3], NOW)).toEqual([]);
   });
 
-  it('leaves any other seed list to the proxy', () => {
-    expect(spinoffLinksFromCacheRow(spinoffRow(), [1, 2], NOW)).toBeNull();
+  it('serves a subset of cached seeds filtered to the requested list', () => {
+    expect(spinoffLinksFromCacheRow(spinoffRow(), [1, 2], NOW)).toEqual([link(1, 10), link(2, 20)]);
+    expect(spinoffLinksFromCacheRow(spinoffRow(), [1], NOW)).toEqual([link(1, 10)]);
+  });
+
+  it('serves high-overlap larger libraries (>=85% covered) without hitting the proxy', () => {
+    const bigRow = spinoffRow({
+      seed_ids: [1, 2, 3, 4, 5, 6, 7],
+      results: [link(1, 10), link(2, 20), link(7, 70)],
+    });
+    // 7 of 8 seeds covered (87.5%) -> serves cached links for the requested seeds.
+    expect(spinoffLinksFromCacheRow(bigRow, [1, 2, 3, 4, 5, 6, 7, 8], NOW)).toEqual([
+      link(1, 10),
+      link(2, 20),
+      link(7, 70),
+    ]);
+  });
+
+  it('leaves uncovered or low-overlap seed lists to the proxy', () => {
     expect(spinoffLinksFromCacheRow(spinoffRow(), [1, 2, 3, 4], NOW)).toBeNull();
     expect(spinoffLinksFromCacheRow(spinoffRow(), [1, 2, 4], NOW)).toBeNull();
+    expect(spinoffLinksFromCacheRow(spinoffRow(), [], NOW)).toBeNull();
   });
 
   it('leaves a stale, missing or unreadable row to the proxy', () => {

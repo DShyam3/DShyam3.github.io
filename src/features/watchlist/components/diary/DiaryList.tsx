@@ -9,14 +9,37 @@ import { formatDayHeading, formatMinutes, formatTotal } from './format';
 const DAYS_PER_PAGE = 60;
 
 type SetDate = (row: DiaryRow, watchedAt: string | null) => Promise<void>;
+type ReleaseDateLookup = (row: DiaryRow) => string | null;
 
-function EditDate({ row, onSave }: { row: DiaryRow; onSave: SetDate }) {
+function EditDate({
+  row,
+  releaseDate,
+  onSave,
+}: {
+  row: DiaryRow;
+  releaseDate?: string | null;
+  onSave: SetDate;
+}) {
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const valid = isCalendarDate(date) && isOnOrBefore(date, todayLocal());
+  const today = todayLocal();
+  const valid = isCalendarDate(date) && isOnOrBefore(date, today);
+  const validReleaseDate =
+    releaseDate && isCalendarDate(releaseDate) && isOnOrBefore(releaseDate, today)
+      ? releaseDate
+      : null;
+
+  const handleOpenChange = (next: boolean) => {
+    setOpen(next);
+    if (next) {
+      setFailed(false);
+      const current = row.records[0]?.watchedAt?.slice(0, 10) ?? '';
+      setDate(isCalendarDate(current) ? current : '');
+    }
+  };
 
   const save = async (watchedAt?: string | null) => {
     setBusy(true);
@@ -32,24 +55,70 @@ function EditDate({ row, onSave }: { row: DiaryRow; onSave: SetDate }) {
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button variant="ghost" size="sm" className="min-h-11 shrink-0 text-xs" aria-label={`Edit date for ${row.title}`}>Edit date</Button>
       </PopoverTrigger>
-      <PopoverContent className="w-64 space-y-3">
+      <PopoverContent
+        side="top"
+        align="end"
+        collisionPadding={{ top: 16, right: 16, bottom: 72, left: 16 }}
+        className="w-72 space-y-3"
+      >
+        <div className="space-y-1">
+          <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+            Quick set
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-9 text-xs"
+              disabled={busy}
+              onClick={() => void save(localNoonIso(today))}
+            >
+              Today
+            </Button>
+            {validReleaseDate && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="min-h-9 text-xs"
+                disabled={busy}
+                onClick={() => void save(localNoonIso(validReleaseDate))}
+              >
+                Release day
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="min-h-9 text-xs"
+              disabled={busy}
+              onClick={() => void save(null)}
+            >
+              Date unknown
+            </Button>
+          </div>
+        </div>
+
         <label className="block space-y-1 text-sm">
-          <span>Watched on</span>
+          <span className="text-xs text-muted-foreground">Or pick a date</span>
           <input
             type="date"
             value={date}
-            max={todayLocal()}
+            max={today}
             onChange={(event) => setDate(event.target.value)}
             className="h-11 w-full rounded-lg border bg-background px-3 text-sm"
           />
         </label>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" className="min-h-11" disabled={busy || !valid} onClick={() => void save()}>Save</Button>
-          <Button size="sm" variant="outline" className="min-h-11" disabled={busy} onClick={() => void save(null)}>Date unknown</Button>
+        <div className="flex justify-end">
+          <Button size="sm" className="min-h-11" disabled={busy || !valid} onClick={() => void save()}>
+            Save date
+          </Button>
         </div>
         {failed && <p role="alert" className="text-xs text-muted-foreground">Could not save the date</p>}
       </PopoverContent>
@@ -57,7 +126,15 @@ function EditDate({ row, onSave }: { row: DiaryRow; onSave: SetDate }) {
   );
 }
 
-function Row({ row, onSetDate }: { row: DiaryRow; onSetDate?: SetDate }) {
+function Row({
+  row,
+  releaseDate,
+  onSetDate,
+}: {
+  row: DiaryRow;
+  releaseDate?: string | null;
+  onSetDate?: SetDate;
+}) {
   const [broken, setBroken] = useState(false);
   return (
     <li className="flex items-center gap-3 py-2">
@@ -75,13 +152,21 @@ function Row({ row, onSetDate }: { row: DiaryRow; onSetDate?: SetDate }) {
       <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground sm:text-sm">
         {row.minutes > 0 || row.unknownRuntime === 0 ? formatMinutes(row.minutes) : 'Unknown length'}
       </span>
-      {onSetDate && <EditDate row={row} onSave={onSetDate} />}
+      {onSetDate && <EditDate row={row} releaseDate={releaseDate} onSave={onSetDate} />}
     </li>
   );
 }
 
 /** The diary's day groups, newest first, 60 days at a time. */
-export function DiaryList({ diary, onSetDate }: { diary: Diary; onSetDate?: SetDate }) {
+export function DiaryList({
+  diary,
+  onSetDate,
+  releaseDateFor,
+}: {
+  diary: Diary;
+  onSetDate?: SetDate;
+  releaseDateFor?: ReleaseDateLookup;
+}) {
   const [shown, setShown] = useState(DAYS_PER_PAGE);
 
   if (diary.days.length === 0) {
@@ -102,7 +187,14 @@ export function DiaryList({ diary, onSetDate }: { diary: Diary; onSetDate?: SetD
             <span className="text-xs tabular-nums text-muted-foreground">{formatTotal(day.minutes, day.unknownRuntime)}</span>
           </div>
           <ul className="divide-y divide-border/50">
-            {day.rows.map((row) => <Row key={row.key} row={row} onSetDate={onSetDate} />)}
+            {day.rows.map((row) => (
+              <Row
+                key={row.key}
+                row={row}
+                releaseDate={releaseDateFor?.(row)}
+                onSetDate={onSetDate}
+              />
+            ))}
           </ul>
         </section>
       ))}

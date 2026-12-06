@@ -7,6 +7,7 @@ import {
   buildTasteProfile,
   buildTasteProfiles,
   libraryTasteTitles,
+  recommendationFitScore,
   tasteGenres,
   tasteScore,
   tasteSummary,
@@ -276,6 +277,40 @@ describe('answerTasteTitles', () => {
     profile.genre.delete(37);
     profile.genre.delete(36);
     expect(tasteSummary(profile, names)?.avoids).toEqual(['Horror']);
+  });
+
+  it('uses TV season ratings in libraryTasteTitles when show personal_rating is unset', () => {
+    const show = {
+      id: '10',
+      title: 'Loved Series',
+      category: 'TV Shows',
+      created_at: '2026-01-01',
+      tmdb_id: 10,
+      genre_ids: [18],
+      seasons: [
+        { id: 1, season_number: 1, watched: true, personal_rating: 9, episodes: [] },
+        { id: 2, season_number: 2, watched: true, personal_rating: 8, episodes: [] },
+      ],
+    } as unknown as WatchlistItem;
+    const titles = libraryTasteTitles([show], [], true, today);
+    expect(titles[0]?.weight).toBe(3);
+  });
+
+  it('boosts multi-seed consensus and penalises unfamiliar languages and low quality', () => {
+    const profile = buildTasteProfile([
+      { media: 'movie', genreIds: [878, 28], year: 2014, language: 'en', weight: 3 },
+    ]);
+    const base = { genre_ids: [878, 28], year: 2015, original_language: 'en', vote_average: 7.2, vote_count: 500 };
+    const consensus = recommendationFitScore(profile, base, 2);
+    const single = recommendationFitScore(profile, base, 1);
+    const unfamiliarLang = recommendationFitScore(profile, { ...base, original_language: 'ru' }, 1);
+    const acclaimed = recommendationFitScore(profile, { ...base, vote_average: 8.2, vote_count: 1000 }, 1);
+    const lowRated = recommendationFitScore(profile, { ...base, vote_average: 5.1, vote_count: 200 }, 1);
+
+    expect(consensus).toBeGreaterThan(single);
+    expect(unfamiliarLang).toBeLessThan(single);
+    expect(acclaimed).toBeGreaterThan(single);
+    expect(lowRated).toBeLessThan(single);
   });
 });
 

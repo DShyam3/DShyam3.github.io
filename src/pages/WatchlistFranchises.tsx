@@ -517,13 +517,15 @@ export default function WatchlistFranchises() {
 
   const toolbar = (
     <div className="watchlist-toolbar space-y-3 py-2">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-start gap-3">
         <WatchlistNav current="library" />
         <LibrarySubNav current="franchises" />
         {isAdmin ? (
-          <NewOrderForm
-            onCreate={(name) => run(() => createOrder({ name }), 'Could not create the order')}
-          />
+          <div className="ml-auto">
+            <NewOrderForm
+              onCreate={(name) => run(() => createOrder({ name }), 'Could not create the order')}
+            />
+          </div>
         ) : null}
       </div>
 
