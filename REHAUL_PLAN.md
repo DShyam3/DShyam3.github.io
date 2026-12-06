@@ -247,10 +247,6 @@ extract in the browser.
 
 All previously missing composite keys (`finance_bank_accounts_id_profile_id_key`, `idx_finance_transactions_profile_id_id`) and `finance_tax_configs` effective-from indexes are now declared in `supabase/schemas/40_finance.sql`. Full empty-DB rebuild against `supabase/schemas/` has not been executed locally yet.
 
-### Supabase audit, 2026-12-06 — batch A (tracking first, owner's call)
-
-- View `watchlist_up_next` (`supabase/schemas/20_watchlist.sql`, ~line 580): nothing in `src/`, `supabase/functions/` or `scripts/` reads it, though its comment says both runtimes do. Drop it, or justify it.
-
 ### Security audit and scan, 2026-10-24 — what is left
 
 The audit (`security/AI-CHECKLIST.md`) found nothing critical or high; its

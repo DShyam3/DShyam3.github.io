@@ -3901,32 +3901,6 @@ export type Database = {
           },
         ]
       }
-      watchlist_up_next: {
-        Row: {
-          episode_number: number | null
-          episode_title: string | null
-          has_started: boolean | null
-          platform: string | null
-          poster: string | null
-          release_date: string | null
-          runtime: number | null
-          season_in_progress: boolean | null
-          season_number: number | null
-          state: string | null
-          title: string | null
-          tv_show_id: number | null
-        }
-        ComputedFields: never
-        Relationships: [
-          {
-            foreignKeyName: "tv_show_seasons_tv_show_id_fkey"
-            columns: ["tv_show_id"]
-            isOneToOne: false
-            referencedRelation: "tv_shows"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
     }
     Functions: {
       capture_finance_snapshots: {
