@@ -2551,6 +2551,10 @@ export type Database = {
       }
       movies: {
         Row: {
+          announced: boolean
+          cinema_facts: Json | null
+          rating_edited_at: string | null
+          watched_edited_at: string | null
           additional_franchises: string[]
           backdrop: string | null
           collection_id: number | null
@@ -2592,6 +2596,10 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          announced?: boolean
+          cinema_facts?: Json | null
+          rating_edited_at?: string | null
+          watched_edited_at?: string | null
           additional_franchises?: string[]
           backdrop?: string | null
           collection_id?: number | null
@@ -2632,6 +2640,10 @@ export type Database = {
           watched_at?: string | null
         }
         Update: {
+          announced?: boolean
+          cinema_facts?: Json | null
+          rating_edited_at?: string | null
+          watched_edited_at?: string | null
           additional_franchises?: string[]
           backdrop?: string | null
           collection_id?: number | null
@@ -3233,6 +3245,8 @@ export type Database = {
       }
       tv_show_episodes: {
         Row: {
+          rating_edited_at: string | null
+          watched_edited_at: string | null
           created_at: string | null
           episode_number: number
           id: number
@@ -3249,6 +3263,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          rating_edited_at?: string | null
+          watched_edited_at?: string | null
           created_at?: string | null
           episode_number: number
           id?: number
@@ -3264,6 +3280,8 @@ export type Database = {
           watched_at?: string | null
         }
         Update: {
+          rating_edited_at?: string | null
+          watched_edited_at?: string | null
           created_at?: string | null
           episode_number?: number
           id?: number
@@ -3290,6 +3308,7 @@ export type Database = {
       }
       tv_show_seasons: {
         Row: {
+          rating_edited_at: string | null
           created_at: string | null
           episodes_checked_at: string | null
           id: number
@@ -3304,6 +3323,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          rating_edited_at?: string | null
           created_at?: string | null
           episodes_checked_at?: string | null
           id?: number
@@ -3317,6 +3337,7 @@ export type Database = {
           watched?: boolean | null
         }
         Update: {
+          rating_edited_at?: string | null
           created_at?: string | null
           episodes_checked_at?: string | null
           id?: number
@@ -3341,6 +3362,9 @@ export type Database = {
       }
       tv_shows: {
         Row: {
+          announced: boolean
+          cinema_facts: Json | null
+          rating_edited_at: string | null
           additional_franchises: string[]
           backdrop: string | null
           creators: string[] | null
@@ -3379,6 +3403,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          announced?: boolean
+          cinema_facts?: Json | null
+          rating_edited_at?: string | null
           additional_franchises?: string[]
           backdrop?: string | null
           creators?: string[] | null
@@ -3416,6 +3443,9 @@ export type Database = {
           watch_links?: NonNullable<Json>
         }
         Update: {
+          announced?: boolean
+          cinema_facts?: Json | null
+          rating_edited_at?: string | null
           additional_franchises?: string[]
           backdrop?: string | null
           creators?: string[] | null
@@ -3957,6 +3987,19 @@ export type Database = {
       }
       set_watch_links: {
         Args: { p_movies: Json; p_shows: Json }
+        Returns: number
+      }
+      replay_watchlist_edit: {
+        Args: {
+          p_at?: string | null
+          p_edited_at: string
+          p_ids: number[]
+          p_kind: string
+          p_owner: string
+          p_rating?: number | null
+          p_watched?: boolean
+          p_when?: string
+        }
         Returns: number
       }
       set_watched: {

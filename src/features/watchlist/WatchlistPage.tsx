@@ -247,13 +247,14 @@ const Watchlist = () => {
     setCountedView(placeView);
     setVisibleCount(48);
   }
+  const resultsScrollRef = useRef<HTMLDivElement>(null);
   const placeRef = useRef<LibraryPlace>({ view: placeView, top: savedPlace?.top ?? 0, count: visibleCount });
   placeRef.current.view = placeView;
   placeRef.current.count = visibleCount;
   // More cards drawn moves no scrollbar, but a reload must draw them again.
   useEffect(() => writeLibraryPlace(placeRef.current), [visibleCount]);
   useEffect(() => {
-    const main = document.getElementById('main');
+    const main = resultsScrollRef.current;
     if (!main) return;
     let timer: number | undefined;
     const save = () => {
@@ -275,7 +276,7 @@ const Watchlist = () => {
   useLayoutEffect(() => {
     if (restoredRef.current || !savedPlace || loading) return;
     restoredRef.current = true;
-    const main = document.getElementById('main');
+    const main = resultsScrollRef.current;
     if (main) main.scrollTop = savedPlace.top;
   }, [savedPlace, loading]);
 
@@ -297,7 +298,6 @@ const Watchlist = () => {
     : 'Sync';
   const showSyncCompact = syncing && (syncStep !== null || syncProgress !== null);
   const observerTarget = useRef<HTMLDivElement>(null);
-  const resultsScrollRef = useRef<HTMLDivElement>(null);
 
   const {
     results: searchResults,
@@ -540,9 +540,11 @@ const Watchlist = () => {
   }, [filteredWatchlist.length, visibleCount]);
 
   // Reset the card-contained scroller to the top when switching shelf/search/sort.
-  useEffect(() => {
-    resultsScrollRef.current?.scrollTo({ top: 0 });
-  }, [selectedCategory, libraryType, searchQuery, sortOrder, selectedPlatform, selectedGenre, selectedAutoCategory, selectedStatus]);
+  const lastView = useRef(placeView);
+  useLayoutEffect(() => {
+    if (lastView.current !== placeView) resultsScrollRef.current?.scrollTo({ top: 0 });
+    lastView.current = placeView;
+  }, [placeView]);
 
   const visibleWatchlist = useMemo(() => {
     return filteredWatchlist.slice(0, visibleCount);

@@ -155,10 +155,11 @@ function futureDates(item: WatchlistItem, today: Date): string[] {
 /** True when nothing of the title has come out yet. Unknown dates never count as future. */
 function isUnreleased(item: WatchlistItem, today: Date): boolean {
   const date = isoDay(today);
+  if (item.announced && !item.release_date && item.category === 'Movies') return true;
   if (item.category === 'Movies') return !!item.release_date && item.release_date.slice(0, 10) > date;
   const episodes = (item.seasons ?? []).filter((season) => season.season_number > 0).flatMap((season) => season.episodes);
   if (episodes.some((episode) => episode.release_date && episode.release_date.slice(0, 10) <= date)) return false;
-  return futureDates(item, today).length > 0;
+  return Boolean(item.announced && !item.release_date) || futureDates(item, today).length > 0;
 }
 
 export function libraryShelf(item: WatchlistItem, today = new Date()): LibraryShelf {

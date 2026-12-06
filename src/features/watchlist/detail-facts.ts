@@ -1,5 +1,3 @@
-import type { TMDBDetails, TMDBRegionProviders } from './tmdb-types';
-
 /** Compact vote count for IMDb/TMDB badges: 850 -> "850", 142300 -> "142K", 1240000 -> "1.2M". */
 export function formatVoteCount(count: number | null | undefined): string | null {
   if (count == null || !Number.isFinite(count) || count <= 0) return null;
@@ -15,51 +13,6 @@ export function formatMoneyCompact(amount: number | null | undefined): string | 
   if (amount >= 1_000_000) return `$${Math.round(amount / 1_000_000)}M`;
   if (amount >= 1_000) return `$${Math.round(amount / 1_000)}K`;
   return `$${Math.round(amount)}`;
-}
-
-/** Extract UK (BBFC) certification from TMDB `release_dates` / `content_ratings`, falling back to US. */
-export function extractUkCertification(type: 'movie' | 'tv', data: TMDBDetails): string | null {
-  if (type === 'movie') {
-    const regions = data.release_dates?.results ?? [];
-    for (const code of ['GB', 'US']) {
-      const match = regions.find((r) => r.iso_3166_1 === code);
-      const cert = match?.release_dates
-        ?.map((d) => d.certification?.trim())
-        .find((c): c is string => Boolean(c));
-      if (cert) return cert;
-    }
-    return null;
-  }
-
-  const ratings = data.content_ratings?.results ?? [];
-  for (const code of ['GB', 'US']) {
-    const cert = ratings.find((r) => r.iso_3166_1 === code)?.rating?.trim();
-    if (cert) return cert;
-  }
-  return null;
-}
-
-/** Deduplicated UK rent and buy provider names from TMDB `watch/providers.results.GB`. */
-export function extractRentBuyProviders(gb: TMDBRegionProviders | undefined): {
-  rent: string[];
-  buy: string[];
-} {
-  const uniqueNames = (list?: { provider_name?: string }[]) => {
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const p of list ?? []) {
-      const name = p.provider_name?.trim();
-      if (!name || seen.has(name)) continue;
-      seen.add(name);
-      out.push(name);
-      if (out.length >= 6) break;
-    }
-    return out;
-  };
-  return {
-    rent: uniqueNames(gb?.rent),
-    buy: uniqueNames(gb?.buy),
-  };
 }
 
 let langNames: Intl.DisplayNames | null = null;

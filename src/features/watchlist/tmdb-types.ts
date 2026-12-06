@@ -141,7 +141,7 @@ export interface TMDBDetails {
   networks?: { name?: string }[];
   production_companies?: { name?: string }[];
   release_dates?: {
-    results?: { iso_3166_1?: string; release_dates?: { certification?: string }[] }[];
+    results?: { iso_3166_1?: string; release_dates?: { certification?: string; type?: number; release_date?: string }[] }[];
   };
   content_ratings?: {
     results?: { iso_3166_1?: string; rating?: string }[];

@@ -46,19 +46,35 @@ export interface OfflineEdits {
 
 const empty = (): OfflineEdits => ({ watched: {}, ratings: {} });
 
-function readRawOfflineEdits(): OfflineEdits {
+export function offlineEditSnapshot(userId: string | null): string | null {
+  if (!userId) return null;
   try {
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Partial<OfflineEdits> | null;
-    return stored && typeof stored === 'object'
-      ? {
-          ...(stored.userId ? { userId: stored.userId } : {}),
-          watched: stored.watched ?? {},
-          ratings: stored.ratings ?? {},
-        }
+    return localStorage.getItem(`${STORAGE_KEY}:${userId}`) ?? localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function readRawOfflineEdits(userId: string | null, snapshot = offlineEditSnapshot(userId)): OfflineEdits {
+  if (!userId || !snapshot) return empty();
+  try {
+    const stored = JSON.parse(snapshot) as Partial<OfflineEdits> | null;
+    // Legacy queues with no recorded owner cannot be attributed to this session.
+    return stored?.userId === userId
+      ? { userId, watched: stored.watched ?? {}, ratings: stored.ratings ?? {} }
       : empty();
   } catch {
     return empty();
   }
+}
+
+export function subscribeToOfflineEdits(listener: () => void) {
+  window.addEventListener('storage', listener);
+  window.addEventListener(STORAGE_KEY, listener);
+  return () => {
+    window.removeEventListener('storage', listener);
+    window.removeEventListener(STORAGE_KEY, listener);
+  };
 }
 
 export function pruneExpiredOfflineEdits(
@@ -69,7 +85,7 @@ export function pruneExpiredOfflineEdits(
   const fresh = <T extends { queuedAt?: number }>(rows: Record<string, T>) =>
     Object.fromEntries(
       Object.entries(rows).filter(([, row]) => {
-        if (typeof row.queuedAt === 'number' && now - row.queuedAt > MAX_OFFLINE_EDIT_AGE_MS) {
+        if (typeof row.queuedAt !== 'number' || !Number.isFinite(row.queuedAt) || now - row.queuedAt > MAX_OFFLINE_EDIT_AGE_MS) {
           expired += 1;
           return false;
         }
@@ -84,15 +100,21 @@ export function pruneExpiredOfflineEdits(
   return { edits: next, expired };
 }
 
-export function readOfflineEdits(userId?: string | null, now = Date.now()): OfflineEdits {
-  const raw = readRawOfflineEdits();
-  if (userId && raw.userId && raw.userId !== userId) return empty();
-  return pruneExpiredOfflineEdits(raw, now).edits;
+export function readOfflineEdits(userId: string | null, now = Date.now(), snapshot = offlineEditSnapshot(userId)): OfflineEdits {
+  return pruneExpiredOfflineEdits(readRawOfflineEdits(userId, snapshot), now).edits;
 }
 
-function writeOfflineEdits(edits: OfflineEdits) {
-  if (countOfflineEdits(edits) === 0) localStorage.removeItem(STORAGE_KEY);
-  else localStorage.setItem(STORAGE_KEY, JSON.stringify(edits));
+function writeOfflineEdits(userId: string, edits: OfflineEdits) {
+  const key = `${STORAGE_KEY}:${userId}`;
+  if (countOfflineEdits(edits)) localStorage.setItem(key, JSON.stringify({ ...edits, userId }));
+  else localStorage.removeItem(key);
+  const legacy = localStorage.getItem(STORAGE_KEY);
+  if (legacy) {
+    try {
+      if (JSON.parse(legacy)?.userId === userId) localStorage.removeItem(STORAGE_KEY);
+    } catch { /* Unreadable legacy data cannot be attributed to an owner. */ }
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(STORAGE_KEY));
 }
 
 export const countOfflineEdits = (edits: OfflineEdits) =>
@@ -119,19 +141,18 @@ export function queueWatched(
   kind: QueuedWatch['kind'],
   ids: number[],
   watched: boolean,
-  when?: WatchedWhen,
-  userId?: string | null,
+  when: WatchedWhen | undefined,
+  userId: string | null,
   now = Date.now(),
 ): QueuedWatch[] {
-  const raw = readRawOfflineEdits();
-  const edits = userId && raw.userId && raw.userId !== userId ? empty() : raw;
-  if (userId) edits.userId = userId;
+  if (!userId) throw new Error('A remembered owner is required to save offline edits');
+  const edits = readRawOfflineEdits(userId);
   const queued = queuedWatches(kind, ids, watched, when, new Date(now)).map((entry) => ({
     ...entry,
     queuedAt: now,
   }));
   for (const entry of queued) edits.watched[`${kind}:${entry.id}`] = entry;
-  writeOfflineEdits(edits);
+  writeOfflineEdits(userId, edits);
   return queued;
 }
 
@@ -144,32 +165,41 @@ const ratingKey = (target: RatingTarget) => {
 export function queueRating(
   target: RatingTarget,
   rating: number | null,
-  userId?: string | null,
+  userId: string | null,
   now = Date.now(),
 ) {
-  const raw = readRawOfflineEdits();
-  const edits = userId && raw.userId && raw.userId !== userId ? empty() : raw;
-  if (userId) edits.userId = userId;
+  if (!userId) throw new Error('A remembered owner is required to save offline edits');
+  const edits = readRawOfflineEdits(userId);
   edits.ratings[ratingKey(target)] = { target, rating, queuedAt: now };
-  writeOfflineEdits(edits);
+  writeOfflineEdits(userId, edits);
 }
 
 /**
  * Drops what a write that did reach the database has overtaken: an older
  * queued state sent later would undo it.
  */
-export function forgetQueued(watched: { kind: QueuedWatch['kind']; ids: number[] } | null, rating: RatingTarget | null = null) {
-  const edits = readOfflineEdits();
+export function forgetQueued(userId: string | null, watched: { kind: QueuedWatch['kind']; ids: number[] } | null, rating: RatingTarget | null, editedAt: number) {
+  if (!userId) return;
+  const edits = readRawOfflineEdits(userId);
   if (countOfflineEdits(edits) === 0) return;
-  for (const id of watched?.ids ?? []) delete edits.watched[`${watched!.kind}:${id}`];
-  if (rating) delete edits.ratings[ratingKey(rating)];
-  writeOfflineEdits(edits);
+  for (const id of watched?.ids ?? []) {
+    const key = `${watched!.kind}:${id}`;
+    if ((edits.watched[key]?.queuedAt ?? 0) <= editedAt) delete edits.watched[key];
+  }
+  if (rating && (edits.ratings[ratingKey(rating)]?.queuedAt ?? 0) <= editedAt) delete edits.ratings[ratingKey(rating)];
+  writeOfflineEdits(userId, edits);
 }
 
 /** Scores read from the database with queued ones laid over, so a read taken before they were sent does not undo them. */
 export function withQueuedRatings(rows: RatingRow[], edits: OfflineEdits): RatingRow[] {
   const queued = Object.values(edits.ratings);
   return queued.reduce((acc, entry) => withRating(acc, entry.target, entry.rating), rows);
+}
+
+/** Matches set_watched's release-date noon UTC and unknown-date handling. */
+export function queuedWatchDate(entry: QueuedWatch, releaseDate?: string): string | null {
+  if (!entry.watched || (releaseDate && releaseDate > new Date(entry.queuedAt ?? Date.now()).toISOString().slice(0, 10))) return null;
+  return entry.when === 'release' && releaseDate ? `${releaseDate}T12:00:00.000Z` : entry.at;
 }
 
 /**
@@ -186,9 +216,11 @@ export function withOfflineEdits(items: WatchlistItem[], edits: OfflineEdits): W
   const next = items.map((item) => {
     if (item.category === 'Movies') {
       const entry = movies.get(item.id);
-      if (!entry || Boolean(item.watched) === entry.watched) return item;
+      if (!entry) return item;
+      const date = queuedWatchDate(entry, item.release_date);
+      if (Boolean(item.watched) === entry.watched && (item.watched_at ?? null) === date) return item;
       changed = true;
-      return { ...item, watched: entry.watched, watched_at: entry.at };
+      return { ...item, watched: entry.watched, watched_at: date };
     }
     if (!item.seasons || episodes.size === 0) return item;
     let showChanged = false;
@@ -196,9 +228,11 @@ export function withOfflineEdits(items: WatchlistItem[], edits: OfflineEdits): W
       let seasonChanged = false;
       const seasonEpisodes = season.episodes.map((ep) => {
         const entry = ep.id == null ? undefined : episodes.get(ep.id);
-        if (!entry || Boolean(ep.watched) === entry.watched) return ep;
+        if (!entry) return ep;
+        const date = queuedWatchDate(entry, ep.release_date);
+        if (Boolean(ep.watched) === entry.watched && (ep.watched_at ?? null) === date) return ep;
         seasonChanged = true;
-        return { ...ep, watched: entry.watched };
+        return { ...ep, watched: entry.watched, watched_at: date };
       });
       if (!seasonChanged) return season;
       showChanged = true;
@@ -235,7 +269,7 @@ export function groupWatches(watched: Record<string, QueuedWatch>): [string, Que
   const groups = new Map<string, [string, QueuedWatch][]>();
   for (const pair of Object.entries(watched)) {
     const { kind, watched: isWatched, when, at } = pair[1];
-    const group = `${kind}|${isWatched}|${when}|${at}`;
+    const group = `${kind}|${isWatched}|${when}|${at}|${pair[1].queuedAt}`;
     groups.set(group, [...(groups.get(group) ?? []), pair]);
   }
   return [...groups.values()];
@@ -259,6 +293,7 @@ export interface SendResult {
   refused: number;
   /** Dropped because the queued edit was older than 30 days. */
   expired?: number;
+  superseded?: number;
 }
 
 /**
@@ -266,51 +301,47 @@ export interface SendResult {
  * Refuses to replay a queue bound to a different user id, drops entries older
  * than 30 days with a toast, and stops at the first transient failure.
  */
-export async function sendOfflineEdits(userId?: string | null, now = Date.now()): Promise<SendResult> {
-  const activeUserId =
-    userId !== undefined
-      ? userId
-      : (await supabase.auth?.getSession?.())?.data?.session?.user?.id ?? null;
-
-  const raw = readRawOfflineEdits();
-  if (activeUserId && raw.userId && raw.userId !== activeUserId) {
-    return { sent: 0, refused: 0 };
+export async function sendOfflineEdits(userId: string | null, now = Date.now()): Promise<SendResult> {
+  const result: SendResult = { sent: 0, refused: 0 };
+  if (!userId) return result;
+  const { edits, expired } = pruneExpiredOfflineEdits(readRawOfflineEdits(userId), now);
+  if (expired) {
+    result.expired = expired;
+    writeOfflineEdits(userId, edits);
+    toast.info(`Dropped ${expired} expired offline watchlist ${expired === 1 ? 'edit' : 'edits'}.`);
   }
-
-  const { edits, expired } = pruneExpiredOfflineEdits(raw, now);
-  if (expired > 0) {
-    writeOfflineEdits(edits);
-    toast.info(`Dropped ${expired} offline watchlist ${expired === 1 ? 'edit' : 'edits'} older than 30 days.`);
-  }
-
+  if (!countOfflineEdits(edits)) return result;
   const settled = empty();
-  const result: SendResult = expired > 0 ? { sent: 0, refused: 0, expired } : { sent: 0, refused: 0 };
-  const settle = (error: WriteError | null, count: number) => {
+  const settle = (error: WriteError | null, applied: number | null, count: number) => {
     if (error) result.refused += count;
-    else result.sent += count;
+    else {
+      result.sent += applied ?? 0;
+      if (applied !== count) result.superseded = (result.superseded ?? 0) + count - (applied ?? 0);
+    }
   };
   try {
     for (const group of groupWatches(edits.watched)) {
       const [, first] = group[0];
-      const { error } = await supabase.rpc('set_watched', {
-        p_kind: first.kind,
-        p_ids: group.map(([, entry]) => entry.id),
-        p_watched: first.watched,
-        p_when: first.when,
-        p_at: first.at,
-      });
-      if (error && !refusedForGood(error)) return result;
-      for (const [key, entry] of group) settled.watched[key] = entry;
-      settle(error, group.length);
+      for (let offset = 0; offset < group.length; offset += 1000) {
+        const batch = group.slice(offset, offset + 1000);
+        const { data, error } = await supabase.rpc('replay_watchlist_edit', {
+          p_owner: userId, p_kind: first.kind, p_ids: batch.map(([, entry]) => entry.id),
+          p_edited_at: new Date(first.queuedAt!).toISOString(),
+          p_watched: first.watched, p_when: first.when, ...(first.at && { p_at: first.at }),
+        });
+        if (error && !refusedForGood(error)) return result;
+        for (const [key, entry] of batch) settled.watched[key] = entry;
+        settle(error, data, batch.length);
+      }
     }
     for (const [key, entry] of Object.entries(edits.ratings)) {
-      const { error } = await saveRating(entry.target, entry.rating);
+      const { data, error } = await saveRating(userId, entry.target, entry.rating, entry.queuedAt!);
       if (error && !refusedForGood(error)) return result;
       settled.ratings[key] = entry;
-      settle(error, 1);
+      settle(error, data, 1);
     }
     return result;
   } finally {
-    writeOfflineEdits(withoutSettled(readRawOfflineEdits(), settled));
+    if (countOfflineEdits(settled)) writeOfflineEdits(userId, withoutSettled(readRawOfflineEdits(userId), settled));
   }
 }

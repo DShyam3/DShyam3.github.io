@@ -12,7 +12,7 @@ import type {
 } from './tmdb-types';
 import { getPlatform, getPlatforms } from './sync-logic';
 import { watchLinkFromUrl } from './provider-links';
-import { extractRentBuyProviders, extractUkCertification } from './detail-facts';
+import { cinemaFacts, inProduction } from '../../../supabase/functions/_shared/cinema-facts';
 import { pickTrailerKey, TRAILER_VIDEO_PARAMS } from './trailer';
 import { CREDITS_APPEND, pickCreators, pickDirectors, pickTopCast } from './credits';
 import { pickCollection } from './tmdb-score';
@@ -120,56 +120,13 @@ export function useTMDB() {
                     const seasonCount = type === 'tv' ? (regularSeasons || data.number_of_seasons || data.seasons?.length || 0) : 0;
 
                     const imdbId = type === 'movie' ? data.imdb_id : data.external_ids?.imdb_id;
-                    const rentBuy = extractRentBuyProviders(data['watch/providers']?.results?.GB);
-                    const studios = (type === 'tv' ? data.networks : data.production_companies)
-                        ?.map((entry) => entry.name?.trim())
-                        .filter((name): name is string => Boolean(name))
-                        .slice(0, 3) ?? [];
-                    const crewJobs = (member: { job?: string; jobs?: { job?: string }[] }) =>
-                        member.jobs?.map((j) => j.job).filter((j): j is string => Boolean(j)) ?? (member.job ? [member.job] : []);
-                    const pickCrewByJobs = (jobs: Set<string>, limit: number) => {
-                        const seen = new Set<string>();
-                        const out: string[] = [];
-                        for (const m of credits?.crew ?? []) {
-                            const name = m.name?.trim();
-                            if (!name || seen.has(name)) continue;
-                            if (!crewJobs(m).some((j) => jobs.has(j))) continue;
-                            seen.add(name);
-                            out.push(name);
-                            if (out.length >= limit) break;
-                        }
-                        return out;
-                    };
-                    const writers = pickCrewByJobs(new Set(['Writer', 'Screenplay', 'Story']), 3);
-                    const composers = pickCrewByJobs(new Set(['Original Music Composer', 'Music']), 2);
-                    const extendedCast = [...(credits?.cast ?? [])]
-                        .sort((a, b) =>
-                            type === 'tv'
-                                ? (b.total_episode_count ?? 0) - (a.total_episode_count ?? 0)
-                                : (a.order ?? 999) - (b.order ?? 999),
-                        )
-                        .map((c) => ({
-                            name: c.name?.trim() ?? '',
-                            character: (c.character ?? c.roles?.[0]?.character ?? '').trim() || null,
-                        }))
-                        .filter((c) => c.name.length > 0)
-                        .slice(0, 10);
-
                     return {
                         title: data.title || data.name,
                         series_status: seriesStatus(type, data.status),
                         season_count: seasonCount,
                         overview: data.overview,
-                        tagline: data.tagline?.trim() || null,
-                        certification: extractUkCertification(type, data),
-                        studios,
-                        budget: type === 'movie' && data.budget && data.budget > 0 ? data.budget : null,
-                        revenue: type === 'movie' && data.revenue && data.revenue > 0 ? data.revenue : null,
-                        rent_providers: rentBuy.rent,
-                        buy_providers: rentBuy.buy,
-                        writers,
-                        composers,
-                        extended_cast: extendedCast,
+                        cinema_facts: cinemaFacts(type, data),
+                        announced: inProduction(data.status),
                         poster: data.poster_path ? getPosterUrl(data.poster_path) : null,
                         backdrop: data.backdrop_path ? getBackdropUrl(data.backdrop_path) : null,
                         release_date: data.release_date || data.first_air_date || null,

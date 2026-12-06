@@ -584,23 +584,27 @@ export const premiereSeasonEpisodesQuery = (seasonsKey: string) =>
       );
 
       try {
+        // Seasons first: filtering episodes on an embedded season column
+        // walks every episode in the table (~200 ms); this reads only the
+        // wanted shows' seasons through their index (~1 ms).
         const { data, error } = await selectAllPages((from, to) => supabase
-          .from('tv_show_episodes')
-          .select('id, release_date, watched, tv_show_seasons!inner(season_number, tv_show_id)', { count: 'exact' })
-          .in('tv_show_seasons.tv_show_id', showIds)
+          .from('tv_show_seasons')
+          .select('id, tv_show_id, season_number, tv_show_episodes(release_date, watched)', { count: 'exact' })
+          .in('tv_show_id', showIds)
           .order('id', { ascending: true })
           .range(from, to), (row) => String(row.id));
 
         if (error) throw error;
 
         const map = new Map<string, SeasonEpisodeCandidate[]>();
-        for (const row of data || []) {
-          const season = unwrapEmbed(row.tv_show_seasons) || {};
+        for (const season of data || []) {
           const key = `${season.tv_show_id}:${season.season_number}`;
           if (!wanted.has(key)) continue;
-          const list = map.get(key) ?? [];
-          list.push({ release_date: row.release_date, watched: !!row.watched });
-          map.set(key, list);
+          for (const ep of season.tv_show_episodes ?? []) {
+            const list = map.get(key) ?? [];
+            list.push({ release_date: ep.release_date, watched: !!ep.watched });
+            map.set(key, list);
+          }
         }
         return map;
       } catch (error) {

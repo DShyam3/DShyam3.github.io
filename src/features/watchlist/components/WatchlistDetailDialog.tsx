@@ -29,7 +29,7 @@ import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import type { WatchedWhen } from '@/features/watchlist/watched-when';
 import { useTMDB } from '../useTMDB';
 import { useSchedule } from '../useSchedule';
-import { useTitleInAddress } from '../useTitleInAddress';
+import { titleSlug, useTitleInAddress } from '../useTitleInAddress';
 
 // A bare hero control: no chip behind it, so the logos read at full colour on
 // the backdrop. The `before:` box stretches the tap target to 44px on touch.
@@ -38,6 +38,7 @@ const HERO_ACTION =
 const HERO_SCORE = `${HERO_ACTION} font-mono text-sm font-semibold tabular-nums`;
 
 interface WatchlistDetailDialogProps {
+  fromAddress?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCloseAutoFocus?: (event: Event) => void;
@@ -105,6 +106,7 @@ function formatShowYearRange(startYear: number | undefined, regularSeasons: read
 }
 
 export function WatchlistDetailDialog({
+  fromAddress = false,
   open,
   onOpenChange,
   onCloseAutoFocus,
@@ -122,7 +124,7 @@ export function WatchlistDetailDialog({
   syncing,
 }: WatchlistDetailDialogProps) {
   const instanceId = useId();
-  useTitleInAddress(item, instanceId, open, onOpenChange);
+  useTitleInAddress(titleSlug(item), instanceId, open && !fromAddress, () => onOpenChange(false));
   const { claimDockedDetail, updateDockedDetail, releaseDockedDetail } = useWorkspaceInspector();
   const wasOpenRef = useRef(false);
   const [seasonPick, setSeasonPick] = useState<{ itemId: string; season: number } | null>(null);
@@ -233,7 +235,7 @@ export function WatchlistDetailDialog({
   // so most titles open with no TMDB request at all.
   const { data: tmdbDetail } = useQuery({
     queryKey: ['watchlist', 'detail-dialog-tmdb', isTVShow ? 'tv' : 'movie', item.tmdb_id],
-    enabled: open && !!item.tmdb_id && item.descriptionLoaded === true && (!item.backdrop_url || item.tmdb_rating == null),
+    enabled: open && !!item.tmdb_id && item.descriptionLoaded === true && (!item.cinema_facts || !item.backdrop_url || item.tmdb_rating == null),
     staleTime: 30 * 60 * 1000,
     queryFn: async () => {
       const details = await getMovieDetails(item.tmdb_id!, isTVShow ? 'tv' : 'movie');
@@ -290,6 +292,7 @@ export function WatchlistDetailDialog({
           : undefined;
   const showRatingPicker = isAdmin && ratingsStatus === 'ready' && (rateOpenId === itemKey || Boolean(ratingPrompt));
 
+  const facts = item.cinema_facts ?? tmdbDetail?.cinema_facts;
   const backdropUrl = item.backdrop_url ?? tmdbDetail?.backdrop ?? undefined;
   // Keep the series-level poster in the hero so it always matches the show's
   // series-level backdrop (TMDB has no per-season backdrops).
@@ -463,9 +466,9 @@ export function WatchlistDetailDialog({
                     ) : null;
                   })()}
                   {releaseLabel ? <span>{heroPlatform ? '· ' : ''}{releaseLabel}</span> : null}
-                  {tmdbDetail?.certification ? (
+                  {facts?.certification ? (
                     <span className="rounded border border-white/30 px-1 text-[10px] font-semibold text-white/90">
-                      {tmdbDetail.certification}
+                      {facts.certification}
                     </span>
                   ) : null}
                   {regularSeasonCount > 0 ? (
@@ -484,9 +487,9 @@ export function WatchlistDetailDialog({
                 {item.genres && item.genres.length > 0 ? (
                   <p className="truncate text-[11px] text-white/75">{item.genres.join(' · ')}</p>
                 ) : null}
-                {tmdbDetail?.tagline ? (
-                  <p className="truncate text-[11px] italic text-white/70" title={tmdbDetail.tagline}>
-                    “{tmdbDetail.tagline}”
+                {facts?.tagline ? (
+                  <p className="truncate text-[11px] italic text-white/70" title={facts.tagline}>
+                    “{facts.tagline}”
                   </p>
                 ) : null}
 
@@ -631,7 +634,7 @@ export function WatchlistDetailDialog({
               )}
             >
               {showSynopsis ? (
-                <DetailSynopsis key={activeDescription ?? ''} text={activeDescription} loading={detailsPending} />
+                <DetailSynopsis key={`${itemKey}:${selectedSeason ?? 'title'}`} text={activeDescription} loading={detailsPending} />
               ) : null}
               {hasCredits ? (
                 <CreditsList
@@ -666,14 +669,16 @@ export function WatchlistDetailDialog({
             originalLanguage={item.original_language}
             originCountry={item.origin_country}
             collectionName={item.collection_name ?? item.franchise}
-            studios={tmdbDetail?.studios}
-            budget={tmdbDetail?.budget}
-            revenue={tmdbDetail?.revenue}
-            writers={tmdbDetail?.writers}
-            composers={tmdbDetail?.composers}
-            rentProviders={tmdbDetail?.rent_providers}
-            buyProviders={tmdbDetail?.buy_providers}
-            extendedCast={tmdbDetail?.extended_cast}
+            cinemaDate={facts?.uk_cinema_date}
+            digitalDate={facts?.uk_digital_date}
+            studios={facts?.studios}
+            budget={facts?.budget}
+            revenue={facts?.revenue}
+            writers={facts?.writers}
+            composers={facts?.composers}
+            rentProviders={facts?.rent_providers}
+            buyProviders={facts?.buy_providers}
+            extendedCast={facts?.extended_cast}
           />
 
           {/* Always-Open Rating Map + Active Season Episodes + Horizontal Best -> Worst Bar */}
@@ -762,6 +767,7 @@ export function WatchlistDetailDialog({
     activeCast,
     tmdbRating,
     tmdbDetail,
+    facts,
     hasCredits,
     detailsPending,
     showSynopsis,

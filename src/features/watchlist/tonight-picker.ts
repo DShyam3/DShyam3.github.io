@@ -128,10 +128,9 @@ function nextEpisodeInfo(item: WatchlistItem, today: Date): { label: string | nu
     const episodes = [...(season.episodes ?? [])].sort((a, b) => a.episode_number - b.episode_number);
     for (const ep of episodes) {
       if (ep.watched) continue;
-      if (ep.release_date) {
-        const air = new Date(`${ep.release_date}T00:00:00`);
-        if (!Number.isNaN(air.getTime()) && air.getTime() > todayTime) continue;
-      }
+      if (!ep.release_date) continue;
+      const air = new Date(`${ep.release_date}T00:00:00`).getTime();
+      if (!Number.isFinite(air) || air > todayTime) continue;
       const mins = ep.runtime != null && ep.runtime > 0 ? ep.runtime : fallbackRuntime;
       return {
         label: `S${season.season_number}E${ep.episode_number}`,
@@ -139,7 +138,7 @@ function nextEpisodeInfo(item: WatchlistItem, today: Date): { label: string | nu
       };
     }
   }
-  return { label: null, minutes: fallbackRuntime };
+  return { label: null, minutes: null };
 }
 
 function qualityScore(item: WatchlistItem): { score: number; label: string | null } {
@@ -225,6 +224,7 @@ export function pickForTonight({
 
     const isShow = item.category === 'TV Shows';
     const epInfo = isShow ? nextEpisodeInfo(item, today) : { label: null, minutes: item.runtime && item.runtime > 0 ? item.runtime : null };
+    if (isShow && !epInfo.label) continue;
     const minutes = epInfo.minutes;
 
     if (maxMinutes !== null && (minutes === null || minutes > maxMinutes)) {

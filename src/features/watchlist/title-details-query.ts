@@ -6,6 +6,7 @@ import type { Episode, Season, WatchlistItem } from './WatchlistContext';
 
 /** What a title's detail view shows that the library grid does not read. */
 export interface TitleDetail {
+  cinema_facts?: WatchlistItem['cinema_facts'];
   description: string;
   trailer_key?: string;
   directors?: string[];
@@ -32,6 +33,7 @@ export interface TitleDetails {
 export const EPISODE_SCORES_PATTERN = /(?:imdb_id|imdb_rating|tmdb_rating|tmdb_votes)/i;
 
 export interface RawTitleDetailRow {
+  cinema_facts?: import('@/integrations/supabase/types').Json | null;
   overview?: string | null;
   trailer_key?: string | null;
   directors?: string[] | null;
@@ -43,6 +45,8 @@ export interface RawTitleDetailRow {
 /** Shared row -> TitleDetail mapping used by both bulk idle preload and per-title open. */
 export function mapTitleDetailRow(row: RawTitleDetailRow | null | undefined): TitleDetail {
   return {
+    cinema_facts: row?.cinema_facts && typeof row.cinema_facts === 'object' && !Array.isArray(row.cinema_facts)
+      ? row.cinema_facts as WatchlistItem['cinema_facts'] : undefined,
     description: row?.overview || '',
     trailer_key: row?.trailer_key || undefined,
     ...(row && 'directors' in row ? { directors: row.directors ?? undefined } : {}),
@@ -55,10 +59,10 @@ export function mapTitleDetailRow(row: RawTitleDetailRow | null | undefined): Ti
 async function readTitleDetails(): Promise<TitleDetails> {
   const [movies, shows, seasons, scoredEpisodes] = await Promise.all([
     selectAllPages((from, to) => supabase.from('movies')
-      .select('id, overview, trailer_key, directors, top_cast, backdrop', { count: 'exact' })
+      .select('id, overview, trailer_key, directors, top_cast, backdrop, cinema_facts', { count: 'exact' })
       .order('id', { ascending: true }).range(from, to), (row) => String(row.id)),
     selectAllPages((from, to) => supabase.from('tv_shows')
-      .select('id, overview, trailer_key, creators, top_cast, backdrop', { count: 'exact' })
+      .select('id, overview, trailer_key, creators, top_cast, backdrop, cinema_facts', { count: 'exact' })
       .order('id', { ascending: true }).range(from, to), (row) => String(row.id)),
     selectAllPages((from, to) => supabase.from('tv_show_seasons')
       .select('id, trailer_key', { count: 'exact' })
@@ -144,6 +148,7 @@ export function withTitleDetails(item: WatchlistItem, details: TitleDetails, fre
   if (title) {
     next = {
       ...next,
+      cinema_facts: title.cinema_facts,
       description: title.description,
       trailer_key: title.trailer_key,
       directors: title.directors,
@@ -184,6 +189,7 @@ export function withoutTitleDetails(item: WatchlistItem): WatchlistItem {
   if (!item.descriptionLoaded && !item.episodesLoaded) return item;
   return {
     ...item,
+    cinema_facts: undefined,
     description: undefined,
     descriptionLoaded: false,
     trailer_key: undefined,

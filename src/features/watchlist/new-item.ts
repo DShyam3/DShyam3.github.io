@@ -18,6 +18,8 @@ export function newItemFromDetails(
     title: details.release_year ? `${details.title} (${details.release_year})` : details.title,
     category,
     description: details.overview,
+    cinema_facts: details.cinema_facts,
+    announced: !details.release_date && details.announced,
     year: details.release_year || undefined,
     image_url: details.poster || undefined,
     backdrop_url: details.backdrop || undefined,

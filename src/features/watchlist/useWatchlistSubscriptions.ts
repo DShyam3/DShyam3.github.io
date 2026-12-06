@@ -5,7 +5,21 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import type { TrackedPlatform } from './subscriptions';
 
-export const WATCHLIST_SUBSCRIPTIONS_QUERY_KEY = ['watchlist', 'subscriptions'] as const;
+const storageKey = (ownerId: string) => `watchlist-subscriptions:${ownerId}`;
+
+function loadServices(ownerId: string | null): string[] | undefined {
+  if (!ownerId) return undefined;
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(storageKey(ownerId)) ?? 'null');
+    if (Array.isArray(saved) && saved.every((platform) => typeof platform === 'string')) return saved;
+  } catch { /* Storage unavailable: read the owner's services online. */ }
+}
+
+function rememberServices(ownerId: string, platforms: string[]) {
+  try {
+    localStorage.setItem(storageKey(ownerId), JSON.stringify(platforms));
+  } catch { /* Browser storage can be full without affecting an online save. */ }
+}
 
 /**
  * Owner-only streaming subscriptions backed by `public.watchlist_subscriptions`.
@@ -13,13 +27,16 @@ export const WATCHLIST_SUBSCRIPTIONS_QUERY_KEY = ['watchlist', 'subscriptions'] 
  * views render raw platform badges unchanged.
  */
 export function useWatchlistSubscriptions() {
-  const { isAdmin } = useAuth();
+  const { ownerId } = useAuth();
+  const queryKey = useMemo(() => ['watchlist', 'subscriptions', ownerId] as const, [ownerId]);
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const query = useQuery({
-    queryKey: WATCHLIST_SUBSCRIPTIONS_QUERY_KEY,
-    enabled: isAdmin,
+    queryKey,
+    enabled: !!ownerId,
+    initialData: () => loadServices(ownerId),
+    initialDataUpdatedAt: 0,
     staleTime: 10 * 60 * 1000,
     queryFn: async (): Promise<string[]> => {
       const { data, error } = await supabase
@@ -27,25 +44,27 @@ export function useWatchlistSubscriptions() {
         .select('platform')
         .order('platform', { ascending: true });
       if (error) throw error;
-      return (data ?? []).map((row) => row.platform);
+      const platforms = (data ?? []).map((row) => row.platform);
+      if (ownerId) rememberServices(ownerId, platforms);
+      return platforms;
     },
   });
 
   const subscribedPlatforms = useMemo<ReadonlySet<string> | null>(
-    () => (isAdmin && query.data ? new Set(query.data) : null),
-    [isAdmin, query.data],
+    () => (ownerId && query.data ? new Set(query.data) : null),
+    [ownerId, query.data],
   );
 
   const toggleSubscription = useCallback(
     async (platform: TrackedPlatform) => {
-      if (!isAdmin) return;
-      const previous = queryClient.getQueryData<string[]>(WATCHLIST_SUBSCRIPTIONS_QUERY_KEY) ?? [];
+      if (!ownerId) return;
+      const previous = queryClient.getQueryData<string[]>(queryKey) ?? [];
       const currentlyActive = previous.includes(platform);
       const next = currentlyActive
         ? previous.filter((p) => p !== platform)
         : [...previous, platform];
 
-      queryClient.setQueryData<string[]>(WATCHLIST_SUBSCRIPTIONS_QUERY_KEY, next);
+      queryClient.setQueryData<string[]>(queryKey, next);
 
       const { error } = currentlyActive
         ? await supabase
@@ -57,20 +76,22 @@ export function useWatchlistSubscriptions() {
             .insert({ platform });
 
       if (error) {
-        queryClient.setQueryData<string[]>(WATCHLIST_SUBSCRIPTIONS_QUERY_KEY, previous);
+        queryClient.setQueryData<string[]>(queryKey, previous);
         toast({
           title: 'Could not update services',
           description: error.message,
           variant: 'destructive',
         });
+      } else {
+        rememberServices(ownerId, next);
       }
     },
-    [isAdmin, queryClient, toast],
+    [ownerId, queryKey, queryClient, toast],
   );
 
   return {
     subscribedPlatforms,
-    subscriptionsLoading: isAdmin && query.isLoading,
+    subscriptionsLoading: !!ownerId && query.isLoading,
     toggleSubscription,
   };
 }

@@ -46,15 +46,12 @@ export const ratingColumn = (target: RatingTarget) =>
   Object.keys(target)[0] as 'movie_id' | 'tv_show_id' | 'season_id' | 'episode_id';
 
 /** Writes one score to the database, or clears it with null. */
-export function saveRating(target: RatingTarget, rating: number | null) {
-  const column = ratingColumn(target);
-  return rating === null
-    ? supabase.from('watchlist_ratings').delete().eq(column, (target as Record<string, number>)[column])
-    // Omit rated_at so Postgres sets DEFAULT now() on insert and preserves it on edit.
-    : supabase.from('watchlist_ratings').upsert(
-      { ...target, rating, updated_at: new Date().toISOString() },
-      { onConflict: column },
-    );
+export function saveRating(ownerId: string, target: RatingTarget, rating: number | null, editedAt: number) {
+  const [[kind, id]] = Object.entries(target);
+  return supabase.rpc('replay_watchlist_edit', {
+    p_owner: ownerId, p_kind: kind, p_ids: [id], p_edited_at: new Date(editedAt).toISOString(),
+    ...(rating != null && { p_rating: rating }),
+  });
 }
 
 /** The rows after one score is set (or cleared, with null). */

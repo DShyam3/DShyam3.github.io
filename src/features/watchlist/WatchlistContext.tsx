@@ -2,6 +2,7 @@ import React, {
   createContext,
   useContext,
   useState,
+  useSyncExternalStore,
   useEffect,
   useCallback,
   useMemo,
@@ -31,7 +32,9 @@ import { missingCategoryColumns } from './category-schema';
 import { isSameTitle, isShowWithId, titleKey, type TitleRef } from './title-ref';
 import { applyRatings, saveRating, watchlistRatingsQuery, withRating, type RatingTarget } from './ratings-query';
 import {
-  countOfflineEdits,
+  queuedWatches,
+  offlineEditSnapshot,
+  subscribeToOfflineEdits,
   forgetQueued,
   isNetworkFailure,
   queueRating,
@@ -113,6 +116,8 @@ export interface Season {
 }
 
 export interface WatchlistItem {
+  announced?: boolean;
+  cinema_facts?: import('../../../supabase/functions/_shared/cinema-facts').CinemaFacts;
   watched?: boolean;
   watched_at?: string | null;
   library_state?: LibraryState;
@@ -347,10 +352,6 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   const [syncProgress, setSyncProgress] = useState<number | null>(0);
   const [syncStep, setSyncStep] = useState<string | null>(null);
   const { until: syncAvailableAt, start: startSyncCooldown } = useCooldown('watchlist-sync');
-  const [watchedEpisodes, setWatchedEpisodes] = useState<Set<string>>(() => {
-    const cached = queryClient.getQueryData(watchlistLibraryQuery.queryKey);
-    return cached ? watchedEpisodeKeys(cached.watchlist) : new Set();
-  });
   const [nextAutoSyncTime, setNextAutoSyncTime] = useState<string>(
     getNextAutoSync().toISOString(),
   );
@@ -367,8 +368,11 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   const loadedShowsRef = useRef<Set<string>>(new Set());
   /** Same, for plot summaries. */
   const loadedDescriptionsRef = useRef<Set<string>>(new Set());
-  const { isAdmin, isAuthLoading, session } = useAuth();
-  const userId = session?.user?.id ?? null;
+  const { isAdmin, isAuthLoading, session, ownerId: userId } = useAuth();
+  const queueSnapshot = useSyncExternalStore(subscribeToOfflineEdits, () => offlineEditSnapshot(userId));
+  const edits = useMemo(() => readOfflineEdits(userId, Date.now(), queueSnapshot), [userId, queueSnapshot]);
+  const displayedWatchlist = useMemo(() => withOfflineEdits(watchlist, edits), [watchlist, edits]);
+  const watchedEpisodes = useMemo(() => watchedEpisodeKeys(displayedWatchlist), [displayedWatchlist]);
   const accessToken = session?.access_token ?? null;
   // Public visitors can browse the watchlist (fetchData below), but the
   // auto-sync writes to sync_log/tv_shows/etc. and is admin-only -- RLS now
@@ -397,14 +401,13 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     loadedShowsRef.current.clear();
     loadedDescriptionsRef.current.clear();
     const items = mergeTitleDetails(
-      withOfflineEdits(library.watchlist, readOfflineEdits(userId)),
+      library.watchlist,
       queryClient.getQueryData(titleDetailsQuery.queryKey),
     );
     syncedRef.current = { watchlist: items, favourites: library.favourites };
     setWatchlist(items);
     setFavourites(library.favourites);
-    setWatchedEpisodes(watchedEpisodeKeys(items));
-  }, [queryClient, userId]);
+  }, [queryClient]);
 
   /**
    * `force` re-reads the database whatever the cache holds, which is what
@@ -503,25 +506,26 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!isAdmin || !accessToken) return;
     const send = async () => {
-      if (sendingEditsRef.current || !navigator.onLine || countOfflineEdits(readOfflineEdits(userId)) === 0) return;
+      if (sendingEditsRef.current || !navigator.onLine) return;
       sendingEditsRef.current = true;
       try {
-        const { sent, refused } = await sendOfflineEdits(userId);
-        if (sent + refused === 0) return;
+        const { sent, refused, superseded = 0, expired = 0 } = await sendOfflineEdits(userId);
+        if (sent + refused + superseded + expired === 0) return;
         keptOfflineRef.current = false;
         await Promise.all([
+          fetchData(),
           invalidateWatchDerived(queryClient),
           queryClient.invalidateQueries({ queryKey: watchlistRatingsQuery.queryKey }, { throwOnError: false }),
         ]);
         if (refused > 0) {
-          // The marks on screen include the refused ones: read the truth back.
-          void fetchData();
           toast({
             title: 'Some offline changes were not saved',
             description: `${refused} change${refused === 1 ? ' was' : 's were'} refused by the database.`,
             variant: 'destructive',
           });
-        } else {
+        } else if (superseded > 0) {
+          toast({ title: 'Latest changes kept', description: `${superseded} offline edit${superseded === 1 ? ' was' : 's were'} already applied or superseded.` });
+        } else if (sent > 0) {
           toast({ title: 'Offline changes synced', description: `${sent} change${sent === 1 ? '' : 's'} saved.` });
         }
       } finally {
@@ -559,11 +563,11 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     const isMovie = item.category === 'Movies';
     const { data, error } = isMovie
       ? await supabase.from('movies')
-        .select('overview, trailer_key, directors, top_cast, backdrop')
+        .select('overview, trailer_key, directors, top_cast, backdrop, cinema_facts')
         .eq('id', id)
         .maybeSingle()
       : await supabase.from('tv_shows')
-        .select('overview, trailer_key, creators, top_cast, backdrop')
+        .select('overview, trailer_key, creators, top_cast, backdrop, cinema_facts')
         .eq('id', id)
         .maybeSingle();
 
@@ -722,14 +726,6 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   }, [isAdmin, queryClient]);
 
   useEffect(() => {
-    const stored = localStorage.getItem('watched_episodes');
-    if (stored) {
-      try {
-        setWatchedEpisodes(new Set(JSON.parse(stored)));
-      } catch (e) {
-        console.error('Failed to parse stored watched_episodes, ignoring:', e);
-      }
-    }
     void loadLibrary(false);
   }, [loadLibrary]);
 
@@ -825,6 +821,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
             overview: item.description || null,
             tmdb_id: item.tmdb_id || null,
             release_date: item.release_date || null,
+            announced: item.announced ?? false,
+            cinema_facts: item.cinema_facts ?? null,
             runtime: item.runtime || null,
             release_year: item.year || null,
             trailer_key: item.trailer_key || null,
@@ -888,6 +886,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
               link: item.tmdb_id ? `https://www.themoviedb.org/movie/${item.tmdb_id}` : undefined,
               tmdb_id: item.tmdb_id || undefined,
               release_date: item.release_date || undefined,
+              announced: item.announced,
+              cinema_facts: item.cinema_facts,
               created_at: item.release_date ? new Date(item.release_date).toISOString() : new Date().toISOString(),
               streaming_platform: payload.platform,
               streaming_platforms: payload.platforms,
@@ -934,6 +934,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
               overview: item.description || null,
               tmdb_id: item.tmdb_id || null,
               release_date: item.release_date || null,
+            announced: item.announced ?? false,
+            cinema_facts: item.cinema_facts ?? null,
               status: item.series_status || 'Returning Series',
               tmdb_status: item.series_status ?? null,
               trailer_key: item.trailer_key || null,
@@ -1224,6 +1226,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
               link: item.tmdb_id ? `https://www.themoviedb.org/tv/${item.tmdb_id}` : undefined,
               tmdb_id: item.tmdb_id || undefined,
               release_date: item.release_date || undefined,
+              announced: item.announced,
+              cinema_facts: item.cinema_facts,
               created_at: item.release_date ? new Date(item.release_date).toISOString() : new Date().toISOString(),
               streaming_platform: payload.platform,
               streaming_platforms: payload.platforms,
@@ -1294,19 +1298,20 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
 
   /** Watched episodes and ratings are kept on the device when a write
    *  cannot reach the database; every other edit needs a connection. */
-  const saveEpisodesWatched = async (ids: (number | undefined)[], watched: boolean, when?: WatchedWhen) => {
-    if (ids.length === 0 || ids.some((id) => id == null)) throw new Error('Missing episode IDs');
+  const saveEpisodesWatched = async (ids: number[], watched: boolean, when?: WatchedWhen) => {
+    const editedAt = Date.now();
     if (navigator.onLine) {
       try {
         await persistWatchedProgress(queryClient, ids, watched, when);
-        forgetQueued({ kind: 'episode', ids: ids as number[] });
-        return;
+        forgetQueued(userId, { kind: 'episode', ids }, null, editedAt);
+        return true;
       } catch (error) {
         if (!isNetworkFailure(error)) throw error;
       }
     }
-    queueWatched('episode', ids as number[], watched, when, userId);
+    queueWatched('episode', ids, watched, when, userId, editedAt);
     keepForLater();
+    return false;
   };
 
   const writeMovieWatched = async (id: number, watched: boolean, when?: WatchedWhen) => {
@@ -1333,19 +1338,20 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     try {
       if (!isAdmin || item.category !== 'Movies') throw new Error('Movie update unavailable');
       const id = Number(item.id);
+      const editedAt = Date.now();
       let updated: { watched: boolean; watched_at: string | null } | null = null;
       if (navigator.onLine) {
         try {
           updated = await writeMovieWatched(id, watched, when);
-          forgetQueued({ kind: 'movie', ids: [id] });
+          forgetQueued(userId, { kind: 'movie', ids: [id] }, null, editedAt);
         } catch (error) {
           if (!isNetworkFailure(error)) throw error;
         }
       }
       if (!updated) {
-        const [queued] = queueWatched('movie', [id], watched, when, userId);
-        updated = { watched, watched_at: queued.at };
+        queueWatched('movie', [id], watched, when, userId, editedAt);
         keepForLater();
+        return;
       }
       const { watched: nextWatched, watched_at } = updated;
       setWatchlist((prev) => prev.map((row) => row.category === item.category && row.id === item.id ? { ...row, watched: nextWatched, watched_at, ...touchedNow() } : row));
@@ -1423,12 +1429,20 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         : seasonNumber !== undefined
           ? { season_id: targetId }
           : item.category === 'Movies' ? { movie_id: targetId } : { tv_show_id: targetId };
-      const error = navigator.onLine ? (await saveRating(target, personal_rating)).error : null;
-      if (!navigator.onLine || isNetworkFailure(error)) {
-        queueRating(target, personal_rating, userId);
+      if (!userId) throw new Error('Missing rating owner');
+      const editedAt = Date.now();
+      const write = navigator.onLine ? await saveRating(userId, target, personal_rating, editedAt) : null;
+      if (!write || isNetworkFailure(write.error)) {
+        queueRating(target, personal_rating, userId, editedAt);
         keepForLater();
-      } else if (error) throw error;
-      else forgetQueued(null, target);
+        return;
+      }
+      if (write.error) throw write.error;
+      forgetQueued(userId, null, target, editedAt);
+      if (write.data === 0) {
+        await queryClient.invalidateQueries({ queryKey: watchlistRatingsQuery.queryKey });
+        return;
+      }
       // A read still in flight would land after this and undo the new score.
       await queryClient.cancelQueries({ queryKey: watchlistRatingsQuery.queryKey });
       queryClient.setQueryData(watchlistRatingsQuery.queryKey, (rows) => withRating(rows ?? [], target, personal_rating));
@@ -1594,26 +1608,10 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  /** Carries a watched toggle into the show's own episode rows. The Set alone
-   *  is not enough: it is rebuilt from those rows whenever a cached library is
-   *  applied, so only an edit to the rows reaches the cache write-back above. */
-  const markEpisodesWatched = (
-    showId: string,
-    seasonNumber: number,
-    episodeNumbers: ReadonlySet<number>,
-    watched: boolean,
-    watchedAtOverride?: string,
-  ) => {
-    setWatchlist((prev) => prev.map((show) => !isShowWithId(show, showId) ? show : {
-      ...show,
-      ...touchedNow(),
-      ...(watchedAtOverride !== undefined ? { watched_at: watchedAtOverride } : {}),
-      seasons: show.seasons?.map((season) => season.season_number !== seasonNumber ? season : {
-        ...season,
-        episodes: season.episodes.map((ep) =>
-          episodeNumbers.has(ep.episode_number) ? { ...ep, watched } : ep),
-      }),
-    }));
+  const markEpisodesWatched = (ids: number[], watched: boolean, when?: WatchedWhen) => {
+    const entries = queuedWatches('episode', ids, watched, when);
+    const edits = { watched: Object.fromEntries(entries.map((entry) => [entry.id, entry])), ratings: {} };
+    setWatchlist((previous) => withOfflineEdits(previous, edits));
   };
 
   /** The series' latest watch, re-read after a watched write: the database
@@ -1653,22 +1651,11 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       const episode = season?.episodes.find(
         (e) => e.episode_number === episodeNumber,
       );
-      await saveEpisodesWatched([episode?.id], nextWatched);
-      markEpisodesWatched(
-        showId,
-        seasonNumber,
-        new Set([episodeNumber]),
-        nextWatched,
-        nextWatched ? new Date().toISOString() : undefined,
-      );
-      if (!nextWatched) void refreshShowWatchedAt(showId);
-      setWatchedEpisodes((prev) => {
-        const next = new Set(prev);
-        if (nextWatched) next.add(episodeKey);
-        else next.delete(episodeKey);
-        localStorage.setItem('watched_episodes', JSON.stringify([...next]));
-        return next;
-      });
+      if (!episode?.id) throw new Error('Missing episode id');
+      if (await saveEpisodesWatched([episode.id], nextWatched)) {
+        markEpisodesWatched([episode.id], nextWatched);
+        void refreshShowWatchedAt(showId);
+      }
     } catch (error) {
       console.error(error);
       toast({ title: 'Error', description: 'Failed to update watched progress', variant: 'destructive' });
@@ -1704,26 +1691,15 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     const nextWatched = !allWatched;
 
     try {
-      await saveEpisodesWatched(episodes.map((ep) => ep.id), nextWatched, when);
-      const isNow = nextWatched && (!when || when.mode === 'now');
-      markEpisodesWatched(
-        showId,
-        seasonNumber,
-        new Set(episodes.map((ep) => ep.episode_number)),
-        nextWatched,
-        isNow ? new Date().toISOString() : undefined,
-      );
-      if (!isNow) void refreshShowWatchedAt(showId);
-      setWatchedEpisodes((prev) => {
-        const next = new Set(prev);
-        for (const ep of episodes) {
-          const key = `${showId}-s${seasonNumber}-e${ep.episode_number}`;
-          if (nextWatched) next.add(key);
-          else next.delete(key);
-        }
-        localStorage.setItem('watched_episodes', JSON.stringify([...next]));
-        return next;
+      const changed = episodes.filter((ep) => isEpisodeWatched(showId, seasonNumber, ep.episode_number) !== nextWatched);
+      const ids = changed.map((ep) => {
+        if (!ep.id) throw new Error('Missing episode id');
+        return ep.id;
       });
+      if (ids.length && await saveEpisodesWatched(ids, nextWatched, when)) {
+        markEpisodesWatched(ids, nextWatched, when);
+        void refreshShowWatchedAt(showId);
+      }
     } catch (error) {
       console.error('Error toggling season watched:', error);
       toast({ title: 'Error', description: 'Failed to update watched progress', variant: 'destructive' });
@@ -1839,7 +1815,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
           if (target.category === 'Movies') {
             const { data: movie } = await supabase
               .from('movies')
-              .select('id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime, watched, watched_at, library_state, collection_id, collection_name, overview, trailer_key, directors, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id')
+              .select('id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime, watched, watched_at, library_state, collection_id, collection_name, announced, cinema_facts, overview, trailer_key, directors, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id')
               .eq('id', targetId)
               .maybeSingle();
             if (!movie) return;
@@ -1864,6 +1840,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
                       runtime: movie.runtime || undefined,
                       image_url: movie.poster || undefined,
                       release_date: movie.release_date || undefined,
+                      announced: movie.announced,
+                      cinema_facts: mapTitleDetailRow(movie).cinema_facts,
                       description: movie.overview || '',
                       descriptionLoaded: true,
                       trailer_key: movie.trailer_key || undefined,
@@ -1886,7 +1864,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
             );
           } else {
             const baseShowColumns = `id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state,
-              overview, trailer_key, creators, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id`;
+              announced, cinema_facts, overview, trailer_key, creators, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id`;
             const [showResult, { data: lastWatched }] = await Promise.all([
               (async () => {
                 const withEpScores = await supabase
@@ -1972,6 +1950,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
                       year: releaseYear(show.release_date),
                       image_url: show.poster || undefined,
                       release_date: show.release_date || undefined,
+                      announced: show.announced,
+                      cinema_facts: mapTitleDetailRow(show).cinema_facts,
                       description: show.overview || '',
                       descriptionLoaded: true,
                       trailer_key: show.trailer_key || undefined,
@@ -2228,8 +2208,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   // Scores kept offline are laid over each read until they are sent. The
   // queue changes only with a write, and every write sets the ratings data.
   const ratedWatchlist = useMemo(
-    () => (ratings.data ? applyRatings(watchlist, withQueuedRatings(ratings.data, readOfflineEdits(userId))) : watchlist),
-    [ratings.data, watchlist, userId],
+    () => applyRatings(displayedWatchlist, withQueuedRatings(ratings.data ?? [], edits)),
+    [ratings.data, displayedWatchlist, edits],
   );
   const ratingsStatus: WatchlistContextType['ratingsStatus'] = isAuthLoading
     ? 'loading'
