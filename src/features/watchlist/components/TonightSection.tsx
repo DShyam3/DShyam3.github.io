@@ -69,7 +69,7 @@ export function TonightSection({ type, onSelect }: TonightSectionProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Available time" className="inline-flex flex-wrap items-center gap-1 rounded-full border border-border/60 bg-muted/40 p-1">
+          <div role="group" aria-label="Available time" className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-border/60 bg-muted/40 p-1">
             {TONIGHT_DURATION_OPTIONS.map((opt) => {
               const active = duration === opt.key;
               return (
