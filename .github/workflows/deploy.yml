@@ -49,6 +49,15 @@ jobs:
         with:
           deno-version: 2.7.5
 
+      # Avoid re-fetching deno.land / esm.sh on every push (shared runner IPs hit 429s).
+      - name: Cache Deno dependencies
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/deno
+          key: ${{ runner.os }}-deno-2.7.5-${{ hashFiles('supabase/functions/**/*.ts') }}
+          restore-keys: |
+            ${{ runner.os }}-deno-2.7.5-
+
       - name: Install dependencies
         # `ci`, not `install`: it installs exactly what package-lock.json says
         # and fails if the lock and manifest disagree, so a deploy cannot
