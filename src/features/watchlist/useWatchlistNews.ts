@@ -1,7 +1,7 @@
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { FOLLOWED_STATES, isFollowedState } from './library-state';
-import { selectAllPages } from '@/integrations/supabase/select-all-pages';
+import { PAGE_ROWS, selectAllPages } from '@/integrations/supabase/select-all-pages';
 import type { Json } from '@/integrations/supabase/types';
 import {
   computeFirstSeenAt,
@@ -600,6 +600,9 @@ export const premiereSeasonEpisodesQuery = (seasonsKey: string) =>
         for (const season of data || []) {
           const key = `${season.tv_show_id}:${season.season_number}`;
           if (!wanted.has(key)) continue;
+          // PostgREST caps each embedded list at max-rows; a cut list would
+          // read as a finished season, so fail instead of guessing.
+          if ((season.tv_show_episodes?.length ?? 0) >= PAGE_ROWS) throw new Error(`Season ${key} episode list truncated`);
           for (const ep of season.tv_show_episodes ?? []) {
             const list = map.get(key) ?? [];
             list.push({ release_date: ep.release_date, watched: !!ep.watched });

@@ -3713,3 +3713,18 @@ Decision:
 5. **Four rewrites stay, by decision.** `ai_models` keeps stamping every row, because the News page's "Synced X ago" reads `max(updated_at)` and no other run record exists. `watchlist_collection_parts` keeps rewriting `synced_at` nightly (95% HOT updates, 731 rows), because the client's 48-hour freshness and newest-sync rules depend on it. `link_checks.checked_at` must be written on every run, since it is the rotation key (least recently checked first; 7 rows). `uk_bank_holidays` is quarterly (280 rows, 0 updates so far), not worth code.
 
 Closure: Shipped 2026-12-06 in that order: watchlist-cron-sync and news-sync deployed, `d0da0cc6` pushed and its Pages deploy succeeded, then the migration pushed to hosted. A hand-run news-sync read all four boards (1,025 rows) and wrote none. The unused `watchlist_up_next` view is not decided here; it stays in `REHAUL_PLAN.md`.
+
+### Watchlist DB time is in client reads, not sync writes — 2026-12-06
+
+Why: Watchlist pages were slow to read. Measured on hosted 2026-12-06 with `pg_stat_statements` (reset 2026-10-25): sync writes were 106k calls and 96 s of DB time; client reads (anon and authenticated) on `movies`, `tv_shows`, `tv_show_seasons` and `tv_show_episodes` were 32k calls and 2,003 s. The reads cost twenty times more, so they were the target.
+
+Decision:
+
+1. **Sync writes are not batched into an RPC.** Episode writes were already batched per season, with a skip-unchanged compare. The 123,570 lifetime episode updates came mostly from older sync code, so an RPC would save little. The owner chose to fix the reads instead.
+2. **The premiere-season episodes read starts from seasons.** Filtering episodes on an embedded season column walked all 14,027 episodes; on hosted it went from 198 ms to 1.2 ms. The read throws if PostgREST's per-embed cap (1,000 rows) could have cut a season's list.
+3. **`tv_shows (title, id)` index.** The library read sorted about 2 MB of nested JSON after building it and spilled to disk at hosted `work_mem` (2 MB). Locally it went from 100 ms to 80 ms.
+4. **The recent-announcements read was already fixed** by batch A's `tv_show_episodes_created_at_idx`: 81–111 ms mean before, about 27 ms per page after.
+5. **Rejected: a covering episode index `(season_id) INCLUDE (...)`.** It gave no gain; update churn keeps heap fetches high (3,463 per library read).
+6. **Left as is.** Announcements download a newly added show's whole back catalogue for 30 days: 4,425 rows now, 3,356 of them from the bulk adds of 2026-11-18 to 11-21. `isAnnouncement` filters them in the browser, because a server-side filter would copy its one-hour rule into SQL. Site warmup prefetches the library (1.78 MB of JSON, 254 KB without episodes) on every page for every visitor. That is a product call.
+
+Closure: The premiere-season rewrite is in `20e1f970` on `origin/main`, live on Pages (deploy succeeded 21:58 UTC). The index migration `20261206220000_tv_shows_title_index` is not on hosted yet, so its gain is local only; `STATE.md` carries the push.

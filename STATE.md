@@ -1,45 +1,52 @@
-Updated 2026-12-06. Branch `main`. Watchlist overhaul (Today scroll & Your Calendar, Discover 2-tab speed & personalisation, Favourites curated grid & language fix, Diary calendar & GitHub heatmap, Stats & Year in Review polish, stable Library sub-nav) committed and pushed to `origin/main`. Unrelated local DB/query edits (`useWatchlistNews.ts`, `20_watchlist.sql`, `20261206220000_tv_shows_title_index.sql`) left uncommitted.
+Updated 2026-12-07. Branch `main`, head is the guard commit on top of `20e1f970`, pushed to `origin/main`. Nothing uncommitted from this task.
+Both pending migrations (`20261206220000`, `20261206230000`) are applied to hosted Supabase. Verified by SQL on hosted, not by a live title add.
 
 ## Shipped on `origin/main`
 
-- **Watchlist Today scroll fix & unified Your Calendar** (`WatchlistNews.tsx`, `YourWeek.tsx`): removed the extra `div.space-y-4` wrapper so ultrawide (`>= 2200px`) pane scrolling works without clipping; redesigned inline `YourWeek` into a heatmap-style 7-day selector strip (defaulting to Today) with an interactive selected-day detail card below, keeping the full grid in the `Full screen` dialog.
-- **Stable Library sub-nav & faster tab switching** (`WatchlistPage.tsx`, `WatchlistFinished.tsx`, `WatchlistFavourites.tsx`, `WatchlistFranchises.tsx`, `LanguageGroupedSections.tsx`): aligned `LibrarySubNav` right beside `WatchlistNav` (`justify-start gap-3` + `ml-auto` on page actions) so it no longer jumps across tabs; added progressive 48-card slicing in `LanguageGroupedSections` so switching to 600+ item shelves like `Finished` is instant.
-- **Diary side-by-side calendar & GitHub heatmap** (`DiaryCalendar.tsx`, `DiaryHeatmap.tsx`, `WatchlistDiary.tsx`): Month Calendar and classic GitHub-style 52-week Year Heatmap sit side-by-side on desktop (`xl+`) with matching dot-matrix picker popups (12-month visual picker on the calendar, year picker on the heatmap), circular `<` `>` arrows, a compact `List view` / `Calendar view` toggle button, and on-demand selected-day details.
-- **Discover speed, 2-tab UX & stronger personalisation** (`WatchlistNews.tsx`, `DiscoverySection.tsx`, `useDiscovery.ts`, `taste-profile.ts`, `wikidata-cache-query.ts`, `collection-parts-query.ts`, `query-cache-persistence.ts`, `useSiteWarmup.ts`): streamlined Discover to 2 focused tabs (`Upcoming` and `For you`, combining franchises/collections + recommendations and skipping `likelySeenPool`); relaxed `tv-spinoffs` cache matching to subset / >=85% overlap; persisted `discovery` in IndexedDB and warmed `collection-parts`; upgraded **For you** ranking with TV season ratings in `libraryTasteTitles`, multi-seed consensus boosting + combined `"Like A & B"` labels, unfamiliar-language nudge, and TMDB quality confidence scoring.
-- **Favourites language & curated grid** (`library-query.ts`, `WatchlistContext.tsx`, `WatchlistFavourites.tsx`): inherited missing TMDB facts (`original_language`, `origin_country`, `genre_ids`, `tmdb_id`, `poster`) from matching library titles; fixed `syncFavouriteFacts` to check `original_language == null`; replaced fragmented `minGroupSize: 1` language accordions with a curated poster grid, language filter dropdown, and click-to-open `WatchlistDetailDialog`.
-- **Diary side-by-side calendar & year heatmap** (`DiaryCalendar.tsx`, `DiaryHeatmap.tsx`, `WatchlistDiary.tsx`): Month Calendar and 12-month Year Heatmap now sit side-by-side on desktop (`xl+`), with a compact `List view` / `Calendar view` toggle button and on-demand selected-day detail card (no wall of rows underneath).
-- **Year in Review & Stats polish** (`YearReviewView.tsx`, `WatchlistFacts.tsx`): upgraded Year in Review to a watch-time hero bento, highlight cards, interactive monthly rhythm chart, and poster-led Top Shows / Top Rated cards; defaulted Stats' People & Collaborators to `Cast` tab and added peak-decade callout and `#1` card framing.
-
-## Shipped on `origin/main`
-
-- Unused `watchlist_up_next` view dropped (`20261206210000_drop_watchlist_up_next`, pushed to hosted 2026-12-06).
+- **Watchlist DB read speed** (`20e1f970`, live on Pages, deploy succeeded 21:58 UTC): premiere-season episodes read starts from seasons (198 ms to 1.2 ms on hosted). `tv_shows (title, id)` index is on hosted (index-only scan, 9.6 ms). Decision in `REHAUL_HISTORY.md`.
+- **Watchlist detail cinema facts, offline replay, title routing** (`20e1f970`, peer): offline edits replay through `set_watched`; title addresses use the history stack. Writes `cinema_facts` and `announced`. Its migration `20261206230000` is now on hosted.
+- **Truncation guard** (`src/features/watchlist/useWatchlistNews.ts`): committed in this commit, pushed to `origin/main`.
+- **Watchlist Today scroll fix & unified Your Calendar** (`WatchlistNews.tsx`, `YourWeek.tsx`): ultrawide pane scrolling works; 7-day selector strip with a selected-day detail card.
+- **Stable Library sub-nav & faster tab switching** (`WatchlistPage.tsx`, `LanguageGroupedSections.tsx`): sub-nav no longer jumps across tabs; 48-card slicing keeps 600+ item shelves instant.
+- **Diary side-by-side calendar & GitHub heatmap** (`DiaryCalendar.tsx`, `DiaryHeatmap.tsx`, `WatchlistDiary.tsx`): month calendar and 52-week year heatmap on `xl+`, with list/calendar toggle.
+- **Discover speed, 2-tab UX & personalisation** (`WatchlistNews.tsx`, `useDiscovery.ts`, `taste-profile.ts`, `useSiteWarmup.ts`): `Upcoming` and `For you` tabs; TV season ratings in taste; `discovery` and `collection-parts` persisted and warmed.
+- **Favourites language & curated grid** (`library-query.ts`, `WatchlistFavourites.tsx`): inherited TMDB facts; poster grid with language filter and detail dialog.
+- **Year in Review & Stats polish** (`YearReviewView.tsx`, `WatchlistFacts.tsx`): watch-time hero bento, monthly rhythm chart, Stats defaults to Cast with peak-decade callout.
+- Unused `watchlist_up_next` view dropped (`20261206210000`, hosted 2026-12-06).
 - Supabase audit batch A (`d0da0cc6`); API usage daily rollup (`0cb4bfc8`); monthly credit score reminder; News multi-benchmark leaderboards; Library card-contained scrolling; Watchlist as one place (`45e51e55`).
 
 ## Last checks
 
 | Check | Date | Result |
 |---|---|---|
-| `npm run lint` | 2026-12-06 | 0 errors, 0 warnings |
-| `npm run typecheck` | 2026-12-06 | green |
-| Vitest (`watchlist` + `spacing-grid`) | 2026-12-06 | 57 files, 759 passed |
+| `npm run lint` | 2026-12-06 | 0 errors, 0 warnings (after the guard) |
+| `npm run typecheck` | 2026-12-06 | 0 errors |
 | `npm run build` | 2026-12-06 | green |
 | `impeccable detect src/` | 2026-12-06 | 0 anti-patterns |
-| `graphify update .` + `floorplan` refresh | 2026-12-06 | green |
+| Vitest `useWatchlistNews.test.ts` / `watchlist-utils.test.ts` | 2026-12-06 | 5 passed / passed (117 across both earlier) |
+| Reviewer (Opus) | 2026-12-06 | truncation risk fixed; hosted-push risk open; season_number filter nit skipped |
+| Browser, local stack | 2026-12-06 | seasons-first request 200; old episodes request gone (local only) |
+| `graphify update .` + floorplan refresh + build | 2026-12-06 | re-run after the guard; recent work recorded |
+| Hosted migration push + SQL verify | 2026-12-07 | both applied; columns, functions, triggers, grants, index present |
 
 ## Still open / unverified
 
-- **Today scroll fix & Watchlist overhaul:** shipped on `origin/main` (code) and hosted Supabase (`public.favourites` backfill: 0 missing); not yet visually verified on the live deployed Pages site or real phone hardware.
-- **Favourites backfill (hosted):** all 102 rows in `public.favourites` now have `original_language`, `origin_country`, and `genre_ids` populated (0 missing). `watchlist-cron-sync` still does not backfill standalone favourites not in `movies`/`tv_shows`.
-- **Batch A & API usage:** live Discover Coming soon, live finance ledger, and live `/dev` page not opened after Pages deploy; first nightly cron runs not yet observed.
+- **Live title add on Pages after the push:** columns now exist on hosted, but no title has been added on the live site to confirm the write path end to end. Not verified.
+- **Peer migration `20261206230000`:** reviewed only for prerequisites before push (hosted had `last_activity_at`, `watchlist_ratings.updated_at`, `set_watched`). Not a full review. Unverified.
+- **Local migration record:** `20261206220000` was applied to the local stack with psql, so `supabase_migrations.schema_migrations` does not record it locally. Harmless because of `IF NOT EXISTS`.
+- **Watchlist read speed on hosted:** hosted query plan verified for both reads; real page load not re-measured.
+- **Today scroll fix & Watchlist overhaul:** shipped on `origin/main`; not visually verified on live Pages or real phone hardware.
+- **Favourites backfill (hosted):** all 102 `public.favourites` rows have `original_language`, `origin_country`, `genre_ids`. `watchlist-cron-sync` still does not backfill standalone favourites not in `movies`/`tv_shows`.
+- **Batch A & API usage:** live Discover Coming soon, live finance ledger and live `/dev` not opened after Pages deploy. Not yet observed: first nightly runs since batch A and the rollup (03:30 UTC and 06:00 UTC on 2026-12-07).
 - **Credit score reminder:** verified on local stack only; owner call open on bureau dismissal/removal.
 - **Unverified on real hardware / browser:** Library card-contained scrolling; iOS Safari SW/back-swipe/focus; offline edit replay; iPhone Universal Link handoff; Travel EXIF upload.
 
 ## Next (in order)
 
-1. Visually spot-check the new Watchlist pages (Today ultrawide scroll, Discover 3 tabs, Favourites grid, Diary calendar, Year in Review, Stats) and commit/push when happy.
-2. Batch Watchlist sync writes into one RPC per batch (`tv_show_episodes` write churn) and dedupe repeated query keys.
-3. Roadmap track after that: Health & Fitness (Part 4), Goals & Habits, Recipe JSON-LD import (8.I), or Finance tax-year decision.
+1. Visually spot-check the new Watchlist pages (Today ultrawide scroll, Discover 2 tabs, Favourites grid, Diary calendar, Year in Review, Stats).
+2. Dedupe overlapping reads: `titleDetailsQuery` and the library both read every `movies` and `tv_shows` row; the premiere read fetches episodes the library already holds.
+3. Roadmap track: Health & Fitness (Part 4), Goals & Habits, Recipe JSON-LD import (8.I), Finance tax-year decision.
 
 ## Blockers
 
-None known.
+- None.
