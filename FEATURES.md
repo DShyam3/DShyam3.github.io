@@ -1072,7 +1072,11 @@ Four routes, in decreasing order of automation:
 
 1. **Open banking** — multiple banks connected simultaneously through
    TrueLayer, each with its own card, logo, consent countdown and individual
-   disconnect. Connecting a further bank opens its consent in a new browser
+   disconnect. Each connected bank has a Reconnect button that renews its
+   consent at that bank directly and keeps its imported transactions; the
+   button is highlighted when consent has expired or ends within 14 days. A
+   cancelled or refused bank sign-in says "Bank not linked" when you return.
+   Connecting a further bank opens its consent in a new browser
    tab on computers, phones and tablets alike, and leaves the current page
    where it is; when the link finishes, open pages refresh their bank
    connections. If the browser blocks the new tab, the link runs in the same

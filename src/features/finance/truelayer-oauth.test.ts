@@ -4,6 +4,7 @@ import {
   consumeTrueLayerOAuthState,
   rememberTrueLayerConnectIntent,
   rememberTrueLayerOAuthState,
+  trueLayerReconnectId,
 } from './truelayer-oauth';
 
 function createStorage() {
@@ -106,5 +107,14 @@ describe('TrueLayer connect intent', () => {
     rememberTrueLayerConnectIntent(storage, T0 + MINUTE);
 
     expect(consumeTrueLayerConnectIntent(storage, T0)).toBe(false);
+  });
+});
+
+describe('trueLayerReconnectId', () => {
+  it('reads a connection to renew, and treats 1 or nothing as a new bank', () => {
+    expect(trueLayerReconnectId('c0ffee00-0000-4000-a000-000000000001')).toBe('c0ffee00-0000-4000-a000-000000000001');
+    expect(trueLayerReconnectId('1')).toBeUndefined();
+    expect(trueLayerReconnectId('')).toBeUndefined();
+    expect(trueLayerReconnectId(null)).toBeUndefined();
   });
 });

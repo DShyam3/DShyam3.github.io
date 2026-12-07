@@ -3750,3 +3750,21 @@ Why: Revolut's history import was reported as failed every day ("Bank access nee
 Decision: A 403 on a historical window is the bank's boundary, the same as 400 or 422. It is not an access failure. This holds because any recent-window failure skips the whole connection first, so reaching the backfill means the token works. A failed window is not requested again within the same run. Gating on the response body (`sca_exceeded` against `access_denied`) was considered and not needed for this reason.
 
 Closure: Pushed on `main`; `truelayer-sync` v54 deployed to hosted 2026-12-07 21:23 UTC, unverified until a 05:00 UTC run uses it. Checks of 2026-12-07 are in `STATE.md`. Revolut history before 2024-11-16 was never fetched and is not fetched by this change.
+
+### Reconnect renews a bank's consent through its own connection, not a TrueLayer renewal endpoint — 2026-12-07
+
+Why: Four bank consents expired on 2026-12-07 (Santander, Lloyds, American Express, HSBC). The only route to renew was Connect Another Bank, which asks for a bank again and leaves the old connection to be matched by hand.
+
+Decision: Reconnect uses a fresh auth link with `provider_id` pre-selected, not TrueLayer's `/v1/reauthuri` or `/connections/extend`. The existing connect and callback path is proven, and account ids are stable across reconnects on hosted: Lloyds, reconnected 2026-09-08, still has its two 2026-07-18 accounts; Revolut, reconnected 2026-11-06, kept its 2026-09-08 account; 0 duplicate `provider_transaction_id`s. The callback upserts on `(profile_id, provider_id)`, keeps transactions and restarts the history import.
+
+Unverified: that TrueLayer accepts the stored `/data/v1/me` provider ids as the auth link's `provider_id`. The first real Reconnect shows it. The fallback is Connect Another Bank.
+
+Closure: Pushed on `main`; `truelayer-sync` v55 deployed 2026-12-07 21:55 UTC. Reconnect has not been clicked end to end: no local functions server and no TrueLayer keys locally.
+
+### A Hugging Face refusal is rechecked once a day, not on every news run — 2026-12-07
+
+Why: 4 of 152 Hugging Face-linked models never resolve. Each 2-hourly `news-sync` run asked Hugging Face about them and got 401 for all four: 56 refused calls on 2026-12-06.
+
+Decision: A repo that refuses is asked at most once a day (`HF_RECHECK_DAYS = 1`). A refusal is often a repo that is not public yet, so it is retried daily rather than dropped. The check time is kept on each model (`ai_models.hf_checked_at`).
+
+Closure: Pushed on `main`; migration `20261207220000` on hosted (column confirmed), then `news-sync` v8 deployed 2026-12-07 21:55 UTC. Expected about 4 calls a day; not yet measured.
