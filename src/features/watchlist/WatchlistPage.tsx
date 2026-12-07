@@ -46,7 +46,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { formatRelativeTime } from '@/lib/format-date';
-import { formatCooldownEnd } from '@/hooks/useCooldown';
+import { CooldownCountdown } from '@/components/shared/CooldownCountdown';
 import { SyncHistoryIcon } from '@/components/shared/SyncHistoryIcon';
 import { WatchlistCard } from '@/features/watchlist/components/WatchlistCard';
 import { CardGrid } from '@/components/shared/CardGrid';
@@ -667,7 +667,7 @@ const Watchlist = () => {
                     {syncing
                       ? syncStep ?? (syncProgress === null ? 'Syncing…' : `${syncProgress}%`)
                       : syncAvailableAt !== null
-                        ? `Next sync ${formatCooldownEnd(syncAvailableAt)}`
+                        ? <CooldownCountdown until={syncAvailableAt} />
                         : 'Sync now'}
                   </span>
                 </span>

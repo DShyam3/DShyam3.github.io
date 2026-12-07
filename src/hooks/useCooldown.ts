@@ -53,10 +53,17 @@ export function useCooldown(key: string) {
   return { until, start };
 }
 
-/** "14:32" -- when a cooldown ends, for a button label. */
-export function formatCooldownEnd(until: number): string {
-  return new Date(until).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+/** "12m 05s", "45s", "1h 05m" -- time remaining on a cooldown, for a button label. */
+export function formatCooldownRemaining(remainingMs: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (hours > 0) {
+    return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+  }
+  if (minutes > 0) {
+    return `${minutes}m ${String(seconds).padStart(2, '0')}s`;
+  }
+  return `${seconds}s`;
 }

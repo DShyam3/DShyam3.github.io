@@ -24,7 +24,7 @@ import { Tracker } from '@/components/ui/tracker';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { formatRelativeTime } from '@/lib/format-date';
-import { formatCooldownEnd } from '@/hooks/useCooldown';
+import { CooldownCountdown } from '@/components/shared/CooldownCountdown';
 import type { TrueLayerStatus } from '../finance-types';
 import { buildBankSyncHistory, nextScheduledSync, type BankSyncHistoryEntry } from '../bank-sync-history';
 import { useBankSyncLog } from '../useBankSyncLog';
@@ -128,7 +128,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
               {isSyncing
                 ? 'Syncing…'
                 : syncAvailableAt !== null
-                  ? `Next sync ${formatCooldownEnd(syncAvailableAt)}`
+                  ? <CooldownCountdown until={syncAvailableAt} />
                   : 'Sync now'}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setOpen(false)} className="h-9 w-9 p-0" aria-label="Close bank sync status">

@@ -18,7 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { cn } from '@/lib/utils';
-import { formatCooldownEnd } from '@/hooks/useCooldown';
+import { CooldownCountdown } from '@/components/shared/CooldownCountdown';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Activity, ArrowUpRight, Check, CheckCircle2, PiggyBank, RefreshCw } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, Line, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
@@ -699,7 +699,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
                 {isSyncingTrueLayer
                   ? "Syncing..."
                   : syncAvailableAt !== null
-                    ? `Next sync ${formatCooldownEnd(syncAvailableAt)}`
+                    ? <CooldownCountdown until={syncAvailableAt} />
                     : ((trueLayerStatus?.connections?.length ?? 0) > 1 ? `Sync Banks (${trueLayerStatus!.connections!.length})` : "Sync Bank")}
               </Button>
             )}

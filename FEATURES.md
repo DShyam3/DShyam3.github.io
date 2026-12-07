@@ -424,8 +424,9 @@ labels each part and flags a part that logged nothing as missed. The sync never 
 full-library syncs are limited to one per 10 minutes; syncing a single title is
 limited to 20 per minute. Bank transaction syncs are limited to one per 15
 minutes. Sync buttons on the Watchlist,
-Dashboard and Bank Accounts pages show "Next sync HH:MM" during the cooldown
-window and are disabled until the next sync is allowed.
+Dashboard and Bank Accounts pages (and the Bank Sync Status panel) show a live
+countdown ("Sync in 12m 05s") during the cooldown window and are disabled until
+the next sync is allowed.
 
 **Diary and Year in review** (`/watchlist/diary`, public):
 
