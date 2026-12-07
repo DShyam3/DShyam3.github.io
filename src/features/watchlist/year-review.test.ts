@@ -164,7 +164,7 @@ describe('buildYearReview', () => {
       ep('g', 1, 1, '2026-01-07T10:00:00Z', 3),
     ];
     const top = review(records).topShows;
-    expect(top.map((s) => s.titleId)).toEqual(['d', 'c', 'a', 'b', 'g']);
+    expect(top.map((s) => s.titleId)).toEqual(['d', 'c', 'a', 'b', 'g', 'f', 'e']);
     expect(top[1]).toMatchObject({ episodes: 2, minutes: 50 });
   });
 

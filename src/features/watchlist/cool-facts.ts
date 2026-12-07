@@ -153,7 +153,7 @@ function rankBuckets(map: Map<string, number>, limit: number): LabelCount[] {
     .slice(0, limit);
 }
 
-function rankRated(items: RatedHighlight[], limit = 5): RatedHighlight[] {
+function rankRated(items: RatedHighlight[], limit = 20): RatedHighlight[] {
   return [...items]
     .sort(
       (a, b) =>

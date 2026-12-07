@@ -151,7 +151,7 @@ export function buildYearReview(input: {
 
   const topShows = [...shows.values()]
     .sort((a, b) => b.minutes - a.minutes || b.episodes - a.episodes || byName(a.title, b.title))
-    .slice(0, 5);
+    .slice(0, 20);
 
   const genres = [...genreMinutes.entries()]
     .map(([genre, minutes]) => ({

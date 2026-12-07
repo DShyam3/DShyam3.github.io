@@ -7,6 +7,8 @@ import { BarList, CategoryBar } from '@/components/ui/bar-list';
 import { InfoTip } from '@/components/ui/info-tip';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { AnimatedNumber } from '@/components/ui/animated-number';
+import { PlatformLogo, hasPlatformLogo } from '@/features/watchlist/components/PlatformLogo';
+import { PosterCarousel } from '@/features/watchlist/components/PosterCarousel';
 import { cn } from '@/lib/utils';
 import { formatDayHeading, formatMinutes, formatTotal } from './format';
 
@@ -64,64 +66,80 @@ function MonthChart({ months }: { months: YearReview['months'] }) {
         </div>
       </CardHeader>
       <CardContent className="space-y-2">
-        <div
-          className="flex h-40 items-end gap-1 sm:gap-3"
-          role="img"
-          aria-label="Minutes watched per month, values in the table below"
-        >
-          {months.map((m) => {
-            const isPeak = peak && m.month === peak.month && m.minutes > 0;
-            const isSelected = activeMonth === m.month;
-            const pct = m.minutes > 0 ? Math.max(6, Math.round((m.minutes / max) * 100)) : 2;
-            const hours = Math.round(m.minutes / 60);
-            return (
-              <button
-                key={m.month}
-                type="button"
-                onClick={() => setActiveMonth(isSelected ? null : m.month)}
-                aria-pressed={isSelected}
-                aria-label={`${FULL_MONTH_NAMES[m.month - 1]}: ${formatMinutes(m.minutes)}, ${m.films} films, ${m.episodes} episodes`}
-                className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'hidden font-mono text-xs tabular-nums sm:inline',
-                    isPeak || isSelected ? 'font-semibold text-primary' : 'text-muted-foreground',
-                  )}
+        <div className="relative h-44">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 top-6 flex flex-col justify-between"
+          >
+            <div className="border-t border-dashed border-border/40" />
+            <div className="border-t border-dashed border-border/40" />
+            <div className="border-t border-dashed border-border/40" />
+            <div />
+          </div>
+          <div
+            className="relative flex h-full items-end gap-1 sm:gap-3"
+            role="group"
+            aria-label="Minutes watched per month, values in the table below"
+          >
+            {months.map((m) => {
+              const isPeak = peak && m.month === peak.month && m.minutes > 0;
+              const isSelected = activeMonth === m.month;
+              const barPx = m.minutes > 0 ? Math.max(6, Math.round((m.minutes / max) * 128)) : 2;
+              const hours = Math.round(m.minutes / 60);
+              return (
+                <button
+                  key={m.month}
+                  type="button"
+                  onClick={() => setActiveMonth(isSelected ? null : m.month)}
+                  aria-pressed={isSelected}
+                  aria-label={`${FULL_MONTH_NAMES[m.month - 1]}: ${formatMinutes(m.minutes)}, ${m.films} films, ${m.episodes} episodes`}
+                  className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  {m.minutes > 0 ? (hours > 0 ? `${hours}h` : `${m.minutes}m`) : ''}
-                </span>
-                <div className="flex min-h-0 w-full flex-1 items-end justify-center">
-                  <div
+                  <span
+                    aria-hidden="true"
                     className={cn(
-                      'w-full max-w-10 rounded-t-md transition-colors duration-200 motion-reduce:transition-none',
+                      'hidden font-mono text-xs leading-none tabular-nums transition-colors duration-200 motion-reduce:transition-none sm:inline',
+                      isPeak || isSelected
+                        ? 'font-bold text-primary'
+                        : 'text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground',
+                    )}
+                  >
+                    {m.minutes > 0 ? (hours > 0 ? `${hours}h` : `${m.minutes}m`) : ''}
+                  </span>
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      'w-full max-w-10 rounded-t-sm transition-colors duration-200 motion-reduce:transition-none',
                       m.minutes === 0
                         ? 'bg-muted/60'
                         : isPeak || isSelected
                           ? 'bg-primary'
-                          : 'bg-primary/45 group-hover:bg-primary/75',
+                          : 'bg-primary/40 [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-primary/70',
                     )}
-                    style={{ height: `${pct}%` }}
+                    style={{ height: `${barPx}px` }}
                   />
-                </div>
-              </button>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="flex gap-1 border-t border-border/70 pt-2 sm:gap-3" aria-hidden="true">
+          {months.map((m) => {
+            const isPeak = peak && m.month === peak.month && m.minutes > 0;
+            const isSelected = activeMonth === m.month;
+            return (
+              <span
+                key={m.month}
+                className={cn(
+                  'min-w-0 flex-1 text-center font-mono text-xs',
+                  isPeak || isSelected ? 'font-semibold text-foreground' : 'text-muted-foreground',
+                )}
+              >
+                {MONTH_NAMES[m.month - 1].slice(0, 1)}
+                <span className="hidden sm:inline">{MONTH_NAMES[m.month - 1].slice(1)}</span>
+              </span>
             );
           })}
-        </div>
-        <div className="flex gap-1 border-t border-border/60 pt-2 sm:gap-3" aria-hidden="true">
-          {months.map((m) => (
-            <span
-              key={m.month}
-              className={cn(
-                'min-w-0 flex-1 text-center font-mono text-xs',
-                activeMonth === m.month ? 'font-semibold text-foreground' : 'text-muted-foreground',
-              )}
-            >
-              {MONTH_NAMES[m.month - 1].slice(0, 1)}
-              <span className="hidden sm:inline">{MONTH_NAMES[m.month - 1].slice(1)}</span>
-            </span>
-          ))}
         </div>
         <table className="sr-only">
           <caption>Time watched per month</caption>
@@ -312,20 +330,23 @@ export function YearReviewView({ review }: { review: YearReview }) {
       {/* Monthly activity */}
       <MonthChart months={review.months} />
 
-      {/* Poster-led Top Shows shelf */}
+      {/* Poster-led Top Shows carousel */}
       {review.topShows.length > 0 && (
-        <section aria-labelledby="year-top-shows" className="space-y-4">
-          <div className="border-b border-border/50 pb-2">
-            <h2 id="year-top-shows" className="leading-tight">
-              <DotMatrixText text="TOP SHOWS" size="sm" />
-            </h2>
-          </div>
-          <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <section aria-labelledby="year-top-shows">
+          <PosterCarousel
+            ariaLabel="Top shows"
+            resetKey={review.year}
+            headerStart={
+              <h2 id="year-top-shows" className="leading-tight">
+                <DotMatrixText text="TOP SHOWS" size="sm" />
+              </h2>
+            }
+          >
             {review.topShows.map((s, idx) => (
               <li
                 key={s.titleId}
                 className={cn(
-                  'flex flex-col gap-2 rounded-2xl border bg-card p-3',
+                  'flex w-44 shrink-0 snap-start flex-col gap-2 rounded-2xl border bg-card p-3 sm:w-48 lg:w-52',
                   idx === 0 ? 'border-primary/60' : 'border-border/60',
                 )}
               >
@@ -345,7 +366,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
                 </div>
               </li>
             ))}
-          </ol>
+          </PosterCarousel>
         </section>
       )}
 
@@ -401,6 +422,9 @@ export function YearReviewView({ review }: { review: YearReview }) {
                     value: p.minutes,
                     valueLabel: formatMinutes(p.minutes),
                     color: 'hsl(var(--chart-2))',
+                    icon: hasPlatformLogo(p.platform) ? (
+                      <PlatformLogo platform={p.platform} size={14} maxWidth={56} className="shrink-0" />
+                    ) : undefined,
                   }))}
                 />
               </CardContent>

@@ -654,7 +654,7 @@ export default function WatchlistFranchises() {
   return (
     <AppShell title="Watchlist" subtitle="Franchises" toolbar={toolbar}>
       <DismissedContext.Provider value={notInterested}>
-        <div className="space-y-6 pb-8">
+        <div className="space-y-8 pb-8 pt-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <MetricTile
               label="Franchises tracked"
@@ -741,7 +741,7 @@ export default function WatchlistFranchises() {
                   </h2>
                 </div>
               </div>
-              <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-flow-dense">
                 {filteredCustomFranchises.map((group) => {
                   const cardKey = `custom:${group.name}`;
                   return (
@@ -802,7 +802,7 @@ export default function WatchlistFranchises() {
                 </p>
               )}
               {!loading && filteredOrders.length > 0 && (
-                <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+                <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-flow-dense">
                   {filteredOrders.map(({ order, view }) => {
                     const cardKey = `order:${order.id}`;
                     return (
@@ -853,7 +853,7 @@ export default function WatchlistFranchises() {
                 </p>
               )}
               {filteredTvFranchises.length > 0 && (
-                <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+                <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-flow-dense">
                   {filteredTvFranchises.map(({ franchise }) => {
                     const cardKey = `tv:${franchise.key}`;
                     return (
@@ -917,7 +917,7 @@ export default function WatchlistFranchises() {
                 </p>
               )}
               {(filteredFilmUniverses.length > 0 || filteredCollections.length > 0) && (
-                <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-2">
+                <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-flow-dense">
                   {filteredFilmUniverses.map(({ universe }) => {
                     const cardKey = `universe:${universe.id}`;
                     return (
