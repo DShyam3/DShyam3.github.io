@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
-import { buildTrueLayerTransactionQuery } from '../_shared/truelayer-transaction-query.ts'
+import { buildTrueLayerTransactionQuery, isHistoryBoundaryStatus } from '../_shared/truelayer-transaction-query.ts'
 import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { claimCooldown, cooldownResponse, releaseCooldown } from '../_shared/cooldown.ts'
@@ -1071,13 +1071,16 @@ serve(async (req) => {
             frontier: source.state.backfilled_from ? new Date(source.state.backfilled_from) : now,
             backfillComplete: source.state.backfill_complete === true,
             emptyStreak: 0,
+            // A failed window leaves the frontier where it was, so retrying
+            // within this run would only repeat the same request.
+            stalled: false,
           }))
           let transactionFetchFailed = false
           let transactionFailureStatus: number | undefined
 
           for (let window = 0; window < MAX_WINDOWS_PER_RUN; window++) {
             const sourcesToBackfill = workingSources.filter(source =>
-              !source.backfillComplete && source.frontier > ABSOLUTE_FLOOR,
+              !source.backfillComplete && !source.stalled && source.frontier > ABSOLUTE_FLOOR,
             )
             if (sourcesToBackfill.length === 0) break
             const results = await Promise.all(sourcesToBackfill.map(async source => {
@@ -1087,14 +1090,13 @@ serve(async (req) => {
             }))
             for (const { source, result, windowFrom } of results) {
               if (result.failed) {
-                // When status is 400 or 422, the requested date range precedes the bank's
-                // supported historical window (e.g. HSBC's 90-day unattended limit or
-                // 1-2 year retention limit). This is the natural boundary of the provider's
-                // transaction history for this source, not a fatal server/network outage.
-                if (result.status === 400 || result.status === 422) {
+                // Sound only because any recent-window failure above skips the
+                // whole connection: reaching here means this token still works.
+                if (isHistoryBoundaryStatus(result.status)) {
                   source.backfillComplete = true
                   continue
                 }
+                source.stalled = true
                 transactionFetchFailed = true
                 transactionFailureStatus ||= result.status
                 continue

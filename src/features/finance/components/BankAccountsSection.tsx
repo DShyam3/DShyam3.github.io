@@ -253,7 +253,7 @@ export default function BankAccountsSection() {
                               )}
                               {/* backfilled_from is how far back the walk has checked, empty windows included, not the oldest transaction held. */}
                               {conn.backfill_complete ? (
-                                <span title="No older transactions were found at this bank. New transactions keep syncing.">
+                                <span title="History import has finished: the bank has no older transactions or will not send them. New transactions keep syncing.">
                                   History imported
                                 </span>
                               ) : conn.last_synced_at ? (

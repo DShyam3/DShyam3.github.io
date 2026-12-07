@@ -1079,7 +1079,9 @@ Four routes, in decreasing order of automation:
    connection's detail line also says how far its history
    import has got: "Importing history · checked to <month>" while older
    transactions are still being fetched, further back with each sync, then
-   "History imported" once the bank has no older history to give. Balances,
+   "History imported" once the bank has no older history to give or will not
+   send older transactions; such a bank counts as finished, not failed, and
+   its new transactions keep syncing. Balances,
    transaction history and daily snapshots refresh on a server-side schedule
    at 05:00 UTC without the browser being open; one
    provider failing does not make the others stale. A sync history popover on the
