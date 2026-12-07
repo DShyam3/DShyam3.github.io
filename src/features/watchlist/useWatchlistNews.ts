@@ -1,12 +1,11 @@
-import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { FOLLOWED_STATES, isFollowedState } from './library-state';
-import { PAGE_ROWS, selectAllPages } from '@/integrations/supabase/select-all-pages';
+import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import type { Json } from '@/integrations/supabase/types';
 import {
   computeFirstSeenAt,
   type AnnouncementCandidate,
-  type SeasonEpisodeCandidate,
 } from './watchlist-utils';
 
 // Every hook here reports `failed` alongside its rows. A failed query and an
@@ -564,91 +563,6 @@ export function useRecentAnnouncements(windowDays = ANNOUNCEMENT_WINDOW_DAYS) {
     loading: isPending,
     failed: isError,
   };
-}
-
-/** One (show, season) pair to check for `isSeasonFinished`. */
-export interface PremiereSeasonKey {
-  tv_show_id: number;
-  season_number: number;
-}
-
-const NO_SEASON_EPISODES = new Map<string, SeasonEpisodeCandidate[]>();
-
-export const premiereSeasonEpisodesQuery = (seasonsKey: string) =>
-  queryOptions({
-    queryKey: ['watchlist', 'news', 'premiere-season-episodes', seasonsKey],
-    queryFn: async () => {
-      const wanted = new Set(seasonsKey.split(','));
-      const showIds = Array.from(
-        new Set(seasonsKey.split(',').map((pair) => Number(pair.split(':')[0]))),
-      );
-
-      try {
-        // Seasons first: filtering episodes on an embedded season column
-        // walks every episode in the table (~200 ms); this reads only the
-        // wanted shows' seasons through their index (~1 ms).
-        const { data, error } = await selectAllPages((from, to) => supabase
-          .from('tv_show_seasons')
-          .select('id, tv_show_id, season_number, tv_show_episodes(release_date, watched)', { count: 'exact' })
-          .in('tv_show_id', showIds)
-          .order('id', { ascending: true })
-          .range(from, to), (row) => String(row.id));
-
-        if (error) throw error;
-
-        const map = new Map<string, SeasonEpisodeCandidate[]>();
-        for (const season of data || []) {
-          const key = `${season.tv_show_id}:${season.season_number}`;
-          if (!wanted.has(key)) continue;
-          // PostgREST caps each embedded list at max-rows; a cut list would
-          // read as a finished season, so fail instead of guessing.
-          if ((season.tv_show_episodes?.length ?? 0) >= PAGE_ROWS) throw new Error(`Season ${key} episode list truncated`);
-          for (const ep of season.tv_show_episodes ?? []) {
-            const list = map.get(key) ?? [];
-            list.push({ release_date: ep.release_date, watched: !!ep.watched });
-            map.set(key, list);
-          }
-        }
-        return map;
-      } catch (error) {
-        console.error('Error fetching premiere season episodes:', error);
-        throw error;
-      }
-    },
-    retry: false,
-  });
-
-/**
- * `watched`/`release_date` for every episode of a set of premiere seasons --
- * what `isSeasonFinished` needs to decide whether an Out Now premiere's
- * season is already finished. Fetched separately from the recently-released
- * window because a season can be finished by episodes outside it: a
- * full-season drop watched days after its last episode, or a weekly season
- * where only episode 1 falls in the Out Now window.
- *
- * Keyed by `${tv_show_id}:${season_number}`. Empty when there is nothing to
- * check; empty with `failed` set when the query fails.
- */
-export function usePremiereSeasonEpisodes(seasons: PremiereSeasonKey[]) {
-  // `seasons` is rebuilt on every render of the caller; the query key is built
-  // from its contents instead of its identity so it does not refetch every
-  // render.
-  const seasonsKey = seasons
-    .map((s) => `${s.tv_show_id}:${s.season_number}`)
-    .sort()
-    .join(',');
-
-  const { data, isLoading, isError } = useQuery({
-    ...premiereSeasonEpisodesQuery(seasonsKey),
-    enabled: seasons.length > 0,
-    // When the set of seasons changes, keep showing the last map until the
-    // new one lands rather than blanking the premieres in between.
-    placeholderData: keepPreviousData,
-  });
-
-  // `isLoading`, not `isPending`: a disabled query stays pending forever, and
-  // nothing to check is not a load in progress.
-  return { episodesBySeason: data ?? NO_SEASON_EPISODES, loading: isLoading, failed: isError };
 }
 
 export interface FeaturedExtras {

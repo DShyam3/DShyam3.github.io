@@ -18,7 +18,6 @@ import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { useWatchlist } from '@/features/watchlist/useWatchlist';
 import {
   usePinnedTitle,
-  usePremiereSeasonEpisodes,
   useRecentEpisodes,
   useUpcomingEpisodes,
   useRecentMovies,
@@ -535,24 +534,21 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
   const { movies: outNowMovies, loading: outNowMovieLoading, failed: outNowMovieFailed } = useRecentMovies(30);
 
   const outNowPremiereCandidates = premieresOf(recentEpisodes);
-  const { episodesBySeason: premiereSeasonEpisodes, loading: premiereSeasonLoading, failed: premiereSeasonFailed } =
-    usePremiereSeasonEpisodes(
-      outNowPremiereCandidates.map((ep) => ({
-        tv_show_id: ep.tv_show_id,
-        season_number: ep.season_number,
-      })),
-    );
   // Every list filters on the library, so it is loading until that is.
-  const outNowLoading = watchlistLoading || recentLoading || outNowMovieLoading || premiereSeasonLoading;
-  const outNowFailed = recentFailed || outNowMovieFailed || premiereSeasonFailed;
+  const outNowLoading = watchlistLoading || recentLoading || outNowMovieLoading;
+  const outNowFailed = recentFailed || outNowMovieFailed;
 
   // A premiere drops out of Out Now when its season is already finished (the
   // user is caught up -- see isSeasonFinished) or when the same show already
-  // has a Watch Next card (priority Watch Next > Out Now).
+  // has a Watch Next card (priority Watch Next > Out Now). The whole season
+  // counts, not just the Out Now window: the library holds every episode's
+  // air date and watched flag, offline edits included.
   const outNowPremieres = outNowPremiereCandidates.filter((ep) => {
     if (!isFollowing('tv_show', ep.tv_show_id)) return false;
-    const seasonEpisodes = premiereSeasonEpisodes.get(`${ep.tv_show_id}:${ep.season_number}`);
-    if (seasonEpisodes && isSeasonFinished(seasonEpisodes, today)) return false;
+    const season = watchlist
+      .find((item) => item.category === 'TV Shows' && item.id === String(ep.tv_show_id))
+      ?.seasons?.find((s) => s.season_number === ep.season_number);
+    if (season && isSeasonFinished(season.episodes, today)) return false;
     return true;
   });
   const outNowItems: OutNowRow[] = filterRecentByWindow(

@@ -172,8 +172,8 @@ export const isPremiereEpisode = (
 
 /** The columns `isSeasonFinished` needs, a subset of a `tv_show_episodes` row. */
 export interface SeasonEpisodeCandidate {
-    release_date: string;
-    watched: boolean;
+    release_date?: string | null;
+    watched?: boolean;
 }
 
 /**
