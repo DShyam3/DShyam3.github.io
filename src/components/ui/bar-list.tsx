@@ -46,47 +46,59 @@ export function BarList({
     );
   }
 
+  const topValue = Math.max(...data.map((d) => Math.max(0, d.value)), 0);
   const ceiling =
-    maxValue !== undefined && maxValue > 0
-      ? maxValue
-      : Math.max(...data.map((d) => Math.max(0, d.value)), 1);
+    maxValue !== undefined && maxValue > 0 ? maxValue : Math.max(topValue, 1);
 
   return (
-    <div className={cn('space-y-2', className)} role="list">
+    <div className={cn('space-y-3', className)} role="list">
       {data.map((item, idx) => {
         const key = item.key ?? `${item.name}-${idx}`;
-        const pct = Math.max(0, Math.min(100, (Math.max(0, item.value) / ceiling) * 100));
+        const safeValue = Math.max(0, item.value);
+        const pct = Math.max(0, Math.min(100, (safeValue / ceiling) * 100));
         const fill = item.color ?? 'hsl(var(--primary))';
+        const isLeader = topValue > 0 && safeValue === topValue;
         const isActive = activeKey !== undefined && activeKey === key;
         const formatted = item.valueLabel ?? valueFormatter(item.value);
 
         const rowBody = (
-          <div className="flex w-full items-center justify-between gap-3">
-            <div className="relative min-w-0 flex-1 overflow-hidden rounded-sm bg-muted/35 px-2 py-1">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 left-0 rounded-sm transition-[width] duration-300"
-                style={{
-                  width: `${pct}%`,
-                  backgroundColor: `color-mix(in srgb, ${fill} 20%, transparent)`,
-                  borderRight: pct > 0 ? `2px solid ${fill}` : undefined,
-                }}
-              />
-              <div className="relative flex min-h-5 items-center gap-2 min-w-0">
-                {item.icon ? <span className="shrink-0">{item.icon}</span> : null}
-                <span className="truncate font-mono text-xs font-medium text-foreground">
+          <div className="space-y-1">
+            <div className="flex items-baseline justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                {item.icon ? (
+                  <span className="flex shrink-0 items-center">{item.icon}</span>
+                ) : null}
+                <span
+                  className={cn(
+                    'truncate font-mono text-xs text-foreground',
+                    isLeader ? 'font-semibold' : 'font-medium',
+                  )}
+                >
                   {item.name}
                 </span>
+              </div>
+              <div className="flex shrink-0 items-baseline gap-2 font-mono text-xs tabular-nums">
                 {item.meta ? (
-                  <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
-                    {item.meta}
-                  </span>
+                  <span className="text-muted-foreground">{item.meta}</span>
                 ) : null}
+                <span className="font-semibold text-foreground">{formatted}</span>
               </div>
             </div>
-            <span className="shrink-0 font-mono text-xs font-semibold text-foreground tabular-nums">
-              {formatted}
-            </span>
+            <div
+              aria-hidden="true"
+              className="h-2 w-full overflow-hidden rounded-full bg-muted/45"
+            >
+              <div
+                className="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
+                style={{
+                  width: `${pct}%`,
+                  minWidth: pct > 0 ? '4px' : undefined,
+                  backgroundColor: isLeader
+                    ? fill
+                    : `color-mix(in srgb, ${fill} 55%, transparent)`,
+                }}
+              />
+            </div>
           </div>
         );
 
@@ -99,8 +111,8 @@ export function BarList({
               aria-pressed={isActive}
               onClick={() => onSelect(item)}
               className={cn(
-                'block w-full rounded-sm text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                isActive && 'ring-1 ring-primary/60',
+                '-mx-2 block w-[calc(100%+1rem)] rounded-md px-2 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/35',
+                isActive && 'bg-muted/45 ring-1 ring-primary/60',
               )}
             >
               {rowBody}

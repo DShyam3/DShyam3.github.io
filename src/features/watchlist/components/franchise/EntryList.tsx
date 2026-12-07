@@ -37,8 +37,8 @@ export function stateLabel(entry: OrderEntryView): string {
 }
 
 const CHIP: Record<EntryState, string> = {
-  watched: 'bg-primary text-primary-foreground',
-  'in-progress': 'bg-secondary text-secondary-foreground',
+  watched: 'border border-positive/30 bg-positive/10 text-positive',
+  'in-progress': 'border border-primary/30 bg-primary/10 text-primary',
   unwatched: 'border border-border text-foreground',
   'not-in-library': 'border border-dashed border-border text-muted-foreground',
 };
@@ -164,7 +164,13 @@ export function EntryList({
         </div>
       ) : null}
 
-      <ol className="divide-y divide-border/50">
+      <ol
+        className={cn(
+          edits
+            ? 'divide-y divide-border/50'
+            : 'grid grid-cols-1 gap-x-6 lg:grid-cols-2',
+        )}
+      >
         {indexedEntries.map(({ entry, index: i }) => {
           const year = entry.releaseDate?.slice(0, 4);
           const adding = isAdding?.(entry.key) ?? false;
@@ -182,7 +188,8 @@ export function EntryList({
               key={entry.key}
               className={cn(
                 'flex items-start gap-3 py-3 transition-colors',
-                isNextUp && 'rounded-sm bg-primary/5 px-2 -mx-2',
+                !edits && 'border-b border-border/40',
+                isNextUp && 'rounded-sm bg-primary/10 px-2 -mx-2',
               )}
             >
               <span className="w-6 shrink-0 pt-2 text-right font-mono text-xs tabular-nums text-muted-foreground">

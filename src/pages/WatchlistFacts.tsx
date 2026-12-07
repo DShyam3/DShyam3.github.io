@@ -31,6 +31,7 @@ import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { PersonFilmographyDialog } from '@/features/watchlist/components/PersonFilmographyDialog';
 import { PlatformLogo, hasPlatformLogo } from '@/features/watchlist/components/PlatformLogo';
+import { PosterCarousel } from '@/features/watchlist/components/PosterCarousel';
 import { ImdbLogo, MetacriticLogo, RottenTomatoesLogo, TmdbLogo } from '@/features/watchlist/components/ScoreLogos';
 import { SectionFailure } from '@/features/watchlist/components/SectionFailure';
 import {
@@ -119,29 +120,33 @@ function HighestRatedSection({
   const items = highestRated[activeSource];
 
   return (
-    <section aria-labelledby="facts-highest-rated-heading" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3">
-        <h2 id="facts-highest-rated-heading" className="text-[1.4rem] leading-tight">
-          <DotMatrixText text="HIGHEST RATED WATCHED" size="sm" />
-        </h2>
-        <SegmentedControl
-          label="Rating source"
-          options={availableTabs}
-          value={activeSource}
-          onChange={setPickedSource}
-        />
-      </div>
-
-      <ol className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <section aria-labelledby="facts-highest-rated-heading">
+      <PosterCarousel
+        ariaLabel="Highest rated watched"
+        resetKey={activeSource}
+        headerStart={
+          <h2 id="facts-highest-rated-heading" className="text-[1.4rem] leading-tight">
+            <DotMatrixText text="HIGHEST RATED WATCHED" size="sm" />
+          </h2>
+        }
+        headerControls={
+          <SegmentedControl
+            label="Rating source"
+            options={availableTabs}
+            value={activeSource}
+            onChange={setPickedSource}
+          />
+        }
+      >
         {items.map((entry, idx) => (
           <li
             key={`${entry.category}:${entry.id}`}
             className={cn(
-              'flex items-center gap-3 rounded-2xl border bg-card p-3 sm:flex-col sm:items-stretch',
+              'flex w-44 shrink-0 snap-start flex-col gap-3 rounded-2xl border bg-card p-3 sm:w-48 lg:w-52',
               idx === 0 ? 'border-primary/60' : 'border-border/60',
             )}
           >
-            <div className="relative aspect-[2/3] w-14 shrink-0 overflow-hidden rounded-lg bg-muted sm:w-full">
+            <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-muted">
               {entry.imageUrl ? (
                 <img
                   src={entry.imageUrl}
@@ -171,7 +176,7 @@ function HighestRatedSection({
             </div>
           </li>
         ))}
-      </ol>
+      </PosterCarousel>
     </section>
   );
 }
@@ -208,18 +213,20 @@ function personBreakdown(person: WatchedPersonStat): string {
 }
 
 const AVATAR_SIZE = {
-  sm: { box: 'h-8 w-8', icon: 'h-4 w-4' },
-  xl: { box: 'h-14 w-14', icon: 'h-6 w-6' },
+  sm: { box: 'h-10 w-8', icon: 'h-4 w-4' },
+  xl: { box: 'h-24 w-16', icon: 'h-6 w-6' },
 } as const;
 
 function PersonAvatar({
   name,
   fetchPhoto,
   size = 'sm',
+  accent = false,
 }: {
   name: string;
   fetchPhoto: boolean;
   size?: keyof typeof AVATAR_SIZE;
+  accent?: boolean;
 }) {
   const { data: profileUrl } = useQuery({
     queryKey: ['tmdb-person-avatar', name],
@@ -237,18 +244,28 @@ function PersonAvatar({
         src={profileUrl}
         alt=""
         loading="lazy"
-        className={cn(dims.box, 'shrink-0 rounded-full border border-border/60 bg-muted object-cover')}
+        className={cn(
+          dims.box,
+          'shrink-0 rounded-sm border bg-muted object-cover object-top',
+          accent ? 'border-primary/45 shadow-sm' : 'border-border/60',
+        )}
       />
     );
   }
   return (
-    <span className={cn(dims.box, 'flex shrink-0 items-center justify-center rounded-full bg-secondary')}>
+    <span
+      className={cn(
+        dims.box,
+        'flex shrink-0 items-center justify-center rounded-sm border bg-secondary',
+        accent ? 'border-primary/35' : 'border-border/50',
+      )}
+    >
       <User className={cn(dims.icon, 'text-muted-foreground')} aria-hidden="true" />
     </span>
   );
 }
 
-/** Rank one gets the room: big face, poster fan, the titles that earned it. */
+/** Rank one gets the room: editorial portrait, big count, and poster strip. */
 function LeaderSpotlight({
   person,
   onSelect,
@@ -256,7 +273,7 @@ function LeaderSpotlight({
   person: WatchedPersonStat;
   onSelect: (name: string) => void;
 }) {
-  const posters = person.sampleItems.filter((s) => s.imageUrl).slice(0, 4);
+  const posters = person.sampleItems.filter((s) => s.imageUrl).slice(0, 5);
   const titles = person.titleCount === 1 ? 'title' : 'titles';
 
   return (
@@ -265,57 +282,50 @@ function LeaderSpotlight({
       onClick={() => onSelect(person.name)}
       aria-label={`Inspect ${person.name}, rank 1 (${person.titleCount} watched ${titles})`}
       className={cn(
-        't-press group flex w-full flex-col gap-4 rounded-sm border border-primary/30 bg-primary/5 p-4 text-left transition-colors',
-        '[@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/60 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-primary/10',
+        't-press group -mx-2 flex w-[calc(100%+1rem)] items-start gap-4 rounded-sm px-2 py-2 text-left transition-colors',
+        '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
       )}
     >
-      <span className="flex w-full items-start gap-3">
-        <span className="relative shrink-0">
-          <PersonAvatar name={person.name} fetchPhoto size="xl" />
-          <span
-            aria-hidden="true"
-            className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary font-mono text-xs font-bold tabular-nums text-primary-foreground ring-2 ring-card"
-          >
-            1
-          </span>
-        </span>
-        <span className="min-w-0 flex-1 space-y-1 pt-1">
-          <span className="block text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere] [@media(hover:hover)_and_(pointer:fine)]:group-hover:underline">
-            {person.name}
-          </span>
-          <span className="block font-mono text-xs tabular-nums text-muted-foreground">
-            {personBreakdown(person)}
-          </span>
-        </span>
-        <span className="shrink-0 text-right">
-          <span className="block font-matrix text-4xl font-black leading-none tabular-nums text-primary">
-            {person.titleCount}
-          </span>
-          <span className="mt-1 block font-mono text-xs text-muted-foreground">{titles}</span>
-        </span>
-      </span>
+      <PersonAvatar name={person.name} fetchPhoto size="xl" accent />
 
-      {person.sampleItems.length > 0 ? (
-        <span className="flex w-full items-center gap-3">
-          {posters.length > 0 ? (
-            <span className="flex shrink-0 -space-x-3" aria-hidden="true">
-              {posters.map((sample, idx) => (
-                <img
-                  key={`${sample.title}-${idx}`}
-                  src={sample.imageUrl}
-                  alt=""
-                  loading="lazy"
-                  className="h-12 w-8 rounded-sm bg-muted object-cover shadow-sm ring-2 ring-card"
-                />
-              ))}
+      <span className="flex min-w-0 flex-1 flex-col gap-2">
+        <span className="flex items-start justify-between gap-2">
+          <span className="min-w-0 flex-1 space-y-1">
+            <span className="block font-mono text-xs font-semibold tabular-nums text-primary">
+              #1
             </span>
-          ) : null}
-          <span className="line-clamp-2 min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
-            {person.sampleItems.map((s) => s.title).join(', ')}
+            <span className="block text-base font-semibold leading-snug text-foreground [overflow-wrap:anywhere] [@media(hover:hover)_and_(pointer:fine)]:group-hover:underline">
+              {person.name}
+            </span>
+            <span className="block font-mono text-xs tabular-nums text-muted-foreground">
+              {personBreakdown(person)}
+            </span>
+          </span>
+
+          <span className="shrink-0 text-right">
+            <span className="block font-matrix text-4xl font-black leading-none tabular-nums text-primary">
+              {person.titleCount}
+            </span>
+            <span className="mt-1 block font-mono text-xs text-muted-foreground">{titles}</span>
           </span>
         </span>
-      ) : null}
+
+        {posters.length > 0 ? (
+          <span className="flex items-center gap-1" aria-hidden="true">
+            {posters.map((sample, idx) => (
+              <img
+                key={`${sample.title}-${idx}`}
+                src={sample.imageUrl}
+                alt=""
+                title={sample.title}
+                loading="lazy"
+                className="h-10 w-7 shrink-0 rounded-sm border border-border/50 bg-muted object-cover"
+              />
+            ))}
+          </span>
+        ) : null}
+      </span>
     </button>
   );
 }
@@ -323,15 +333,12 @@ function LeaderSpotlight({
 function PersonRow({
   person,
   rank,
-  maxCount,
   onSelect,
 }: {
   person: WatchedPersonStat;
   rank: number;
-  maxCount: number;
   onSelect: (name: string) => void;
 }) {
-  const pct = Math.max(6, Math.round((person.titleCount / maxCount) * 100));
   const titles = person.titleCount === 1 ? 'title' : 'titles';
 
   return (
@@ -362,16 +369,8 @@ function PersonRow({
           {personBreakdown(person)}
         </span>
       </span>
-      <span className="flex w-12 shrink-0 flex-col items-end gap-1">
-        <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
-          {person.titleCount}
-        </span>
-        <span className="h-1 w-full overflow-hidden rounded-full bg-secondary" aria-hidden="true">
-          <span
-            className="block h-full rounded-full bg-primary/70 transition-[width] duration-200"
-            style={{ width: `${pct}%` }}
-          />
-        </span>
+      <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-foreground">
+        {person.titleCount}
       </span>
     </button>
   );
@@ -395,7 +394,6 @@ function PersonLeaderboardCard({
   const [expanded, setExpanded] = useState(false);
   const showAll = expandedByDefault || expanded || people.length <= INITIAL_PEOPLE_LIMIT;
   const visiblePeople = showAll ? people : people.slice(0, INITIAL_PEOPLE_LIMIT);
-  const maxCount = people[0]?.titleCount ?? 1;
 
   return (
     <Card className="surface-card flex flex-col overflow-hidden">
@@ -420,11 +418,11 @@ function PersonLeaderboardCard({
         {people.length === 0 ? (
           <p className="py-4 text-xs text-muted-foreground">No matching watched credits found.</p>
         ) : (
-          <ol>
+          <ol className="divide-y divide-border/50">
             {visiblePeople.map((person, index) => (
               <li
                 key={person.name}
-                className={cn(index === 0 ? 'pb-2' : index > 1 && 'border-t border-border/50')}
+                className={cn(index === 0 && 'pb-2')}
               >
                 {index === 0 ? (
                   <LeaderSpotlight person={person} onSelect={onSelectPerson} />
@@ -432,7 +430,6 @@ function PersonLeaderboardCard({
                   <PersonRow
                     person={person}
                     rank={index + 1}
-                    maxCount={maxCount}
                     onSelect={onSelectPerson}
                   />
                 )}
@@ -528,14 +525,23 @@ function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
     [rows],
   );
   const maxCount = Math.max(...rows.map((r) => r.count), 1);
+  const totalCount = useMemo(() => rows.reduce((sum, r) => sum + r.count, 0), [rows]);
   const peakDecade = rows.reduce((best, r) => (r.count > best.count ? r : best), rows[0]);
+  const [activeDecade, setActiveDecade] = useState<string | null>(null);
+  const focused = activeDecade ? chronological.find((r) => r.label === activeDecade) ?? null : null;
+  const maxBarPx = 144;
 
   return (
     <Card className="surface-card md:col-span-2">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base">Release decades</CardTitle>
-          {peakDecade && peakDecade.count > 0 ? (
+          {focused ? (
+            <span className="inline-flex min-h-6 items-center rounded-full border border-primary/40 bg-primary/10 px-3 font-mono text-xs tabular-nums text-foreground">
+              {focused.label}: {focused.count} title{focused.count === 1 ? '' : 's'}
+              {totalCount > 0 ? ` · ${Math.round((focused.count / totalCount) * 100)}%` : ''}
+            </span>
+          ) : peakDecade && peakDecade.count > 0 ? (
             <span className="inline-flex min-h-6 items-center rounded-full border border-border/60 bg-secondary/60 px-3 font-mono text-xs tabular-nums text-foreground">
               Peak: {peakDecade.label} · {peakDecade.count}
             </span>
@@ -547,43 +553,82 @@ function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
           <p className="text-xs text-muted-foreground">No watched data yet.</p>
         ) : (
           <>
-            <div className="flex h-44 items-end gap-1 sm:gap-4" aria-hidden="true">
-              {chronological.map((row) => {
-                const heightPct = Math.max(4, Math.round((row.count / maxCount) * 100));
-                const isPeak = row.count === maxCount;
-                return (
-                  <div key={row.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
-                    <span
-                      className={cn(
-                        'font-mono text-xs tabular-nums',
-                        isPeak ? 'font-bold text-primary' : 'font-semibold text-foreground',
-                      )}
+            <div className="relative h-48">
+              {/* Quiet horizontal reference rules behind the columns */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 bottom-0 top-6 flex flex-col justify-between"
+              >
+                <div className="border-t border-dashed border-border/40" />
+                <div className="border-t border-dashed border-border/40" />
+                <div className="border-t border-dashed border-border/40" />
+                <div />
+              </div>
+              <div
+                className="relative flex h-full items-end gap-2 sm:gap-4"
+                role="group"
+                aria-label="Watched titles by release decade"
+              >
+                {chronological.map((row) => {
+                  const isPeak = row.count === maxCount && row.count > 0;
+                  const isSelected = activeDecade === row.label;
+                  const barPx =
+                    row.count > 0 ? Math.max(6, Math.round((row.count / maxCount) * maxBarPx)) : 2;
+                  const share = totalCount > 0 ? Math.round((row.count / totalCount) * 100) : 0;
+                  return (
+                    <button
+                      key={row.label}
+                      type="button"
+                      onClick={() => setActiveDecade(isSelected ? null : row.label)}
+                      aria-pressed={isSelected}
+                      aria-label={`${row.label}: ${row.count} titles (${share}%)`}
+                      className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      {row.count}
-                    </span>
-                    <div className="flex min-h-0 w-full flex-1 items-end justify-center">
-                      <div
+                      <span
+                        aria-hidden="true"
                         className={cn(
-                          'w-full max-w-16 rounded-t-md transition-[height] duration-200 motion-reduce:transition-none',
-                          isPeak ? 'bg-primary' : 'bg-primary/45',
+                          'font-mono text-xs leading-none tabular-nums transition-colors duration-200 motion-reduce:transition-none',
+                          isPeak || isSelected
+                            ? 'font-bold text-primary'
+                            : 'text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground',
                         )}
-                        style={{ height: `${heightPct}%` }}
+                      >
+                        {row.count}
+                      </span>
+                      <div
+                        aria-hidden="true"
+                        className={cn(
+                          'w-full max-w-12 rounded-t-sm transition-colors duration-200 motion-reduce:transition-none',
+                          isPeak || isSelected
+                            ? 'bg-primary'
+                            : 'bg-primary/40 [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-primary/70',
+                        )}
+                        style={{ height: `${barPx}px` }}
                       />
-                    </div>
-                  </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="flex gap-2 border-t border-border/70 pt-2 sm:gap-4" aria-hidden="true">
+              {chronological.map((row) => {
+                const isPeak = row.count === maxCount && row.count > 0;
+                const isSelected = activeDecade === row.label;
+                return (
+                  <span
+                    key={row.label}
+                    className={cn(
+                      'min-w-0 flex-1 text-center font-mono text-xs',
+                      isPeak || isSelected
+                        ? 'font-semibold text-foreground'
+                        : 'text-muted-foreground',
+                    )}
+                  >
+                    <span className="sm:hidden">’{row.label.slice(2)}</span>
+                    <span className="hidden sm:inline">{row.label}</span>
+                  </span>
                 );
               })}
-            </div>
-            <div className="flex gap-1 border-t border-border/60 pt-2 sm:gap-4" aria-hidden="true">
-              {chronological.map((row) => (
-                <span
-                  key={row.label}
-                  className="min-w-0 flex-1 text-center font-mono text-xs text-muted-foreground"
-                >
-                  <span className="sm:hidden">’{row.label.slice(2)}</span>
-                  <span className="hidden sm:inline">{row.label}</span>
-                </span>
-              ))}
             </div>
             <table className="sr-only">
               <caption>Watched titles by release decade</caption>
@@ -613,7 +658,7 @@ function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
 export default function WatchlistFacts() {
   const { watchlist, loading: libraryLoading } = useWatchlist();
   const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
-  const [peopleTab, setPeopleTab] = useState<PeopleTab>('cast');
+  const [peopleTab, setPeopleTab] = useState<PeopleTab>('all');
   const [personQuery, setPersonQuery] = useState('');
 
   const creditsQuery = useQuery({
@@ -687,7 +732,7 @@ export default function WatchlistFacts() {
       subtitle="Stats"
       toolbar={toolbar}
     >
-      <div className="space-y-8 pb-8">
+      <div className="space-y-8 pb-8 pt-4">
         <SegmentedControl label="Diary view" options={DIARY_SUB_TABS} value="stats" onChange={handleDiaryTab} />
         {creditsQuery.isError ? (
           <SectionFailure>

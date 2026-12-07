@@ -157,7 +157,7 @@ export default function WatchlistDiary() {
 
   return (
     <AppShell title="Watchlist" subtitle="Diary" toolbar={toolbar}>
-      <div className="space-y-4">
+      <div className="space-y-4 pb-8 pt-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl label="Diary view" options={TABS} value={tab} onChange={setTab} />
           {data && tab === 'diary' && (

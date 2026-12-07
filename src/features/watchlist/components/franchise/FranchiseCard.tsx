@@ -13,16 +13,15 @@ export interface StripItem {
   inProgress?: boolean;
 }
 
-const MAX_VISIBLE_STRIP = 10;
+const MAX_VISIBLE_STRIP = 8;
 
 /**
- * One card for a saved order or a series from the library: category badge,
- * name, tabular progress fraction + meter, next-up callout, a poster strip
- * with a tick on what is watched, and a smooth disclosure body beneath.
+ * One card for a saved order or a series from the library: ambient poster wash,
+ * title-first header with tabular progress, progress bar, poster strip, quiet
+ * next-up line, and a full-width disclosure body beneath.
  */
 export function FranchiseCard({
   name,
-  kindLabel,
   summary,
   watchedCount,
   totalCount,
@@ -35,6 +34,7 @@ export function FranchiseCard({
   children,
 }: {
   name: string;
+  /** Retained for caller compatibility; section headings already identify the kind. */
   kindLabel?: string;
   summary: string;
   watchedCount?: number;
@@ -60,133 +60,143 @@ export function FranchiseCard({
     ? Math.max(0, Math.min(100, Math.round((watchedCount / totalCount) * 100)))
     : 0;
   const isComplete = hasCounts && watchedCount >= totalCount;
-  const isInProgress = hasCounts && watchedCount > 0 && watchedCount < totalCount;
-  const visibleStrip = strip.slice(0, MAX_VISIBLE_STRIP);
+  const visibleLimit = open ? 14 : MAX_VISIBLE_STRIP;
+  const visibleStrip = strip.slice(0, visibleLimit);
   const overflowCount = Math.max(0, strip.length - visibleStrip.length);
+  const backdropPoster = strip.find((item) => item.poster)?.poster ?? null;
 
   return (
     <Card
       className={cn(
-        'surface-card min-w-0 overflow-hidden transition-colors',
-        open && 'border-primary/45',
+        'surface-card relative min-w-0 overflow-hidden transition-colors',
+        open && 'border-primary/45 lg:col-span-2',
       )}
     >
-      <div className="flex items-start">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        aria-controls={bodyId}
-        className="t-press group flex min-w-0 flex-1 items-start justify-between gap-3 p-4 sm:p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      >
-        <span className="min-w-0 flex-1 space-y-3">
-          <span className="flex flex-wrap items-center justify-between gap-2">
-            <span className="flex flex-wrap items-center gap-2">
-              {kindLabel ? (
-                <span className="inline-flex items-center rounded-sm border border-border/70 bg-muted/50 px-2 font-mono text-xs leading-5 text-muted-foreground">
-                  {kindLabel}
-                </span>
-              ) : null}
-              {isComplete ? (
-                <span className="inline-flex items-center gap-1 rounded-sm border border-positive/35 bg-positive/10 px-2 font-mono text-xs leading-5 font-medium text-positive">
-                  <Check className="h-3 w-3" aria-hidden="true" />
-                  Complete
-                </span>
-              ) : isInProgress ? (
-                <span className="inline-flex items-center rounded-sm border border-primary/30 bg-primary/10 px-2 font-mono text-xs leading-5 font-medium tabular-nums text-primary">
-                  {pct}% watched
-                </span>
-              ) : null}
-            </span>
+      <div className="relative flex items-start">
+        {backdropPoster ? (
+          <img
+            src={backdropPoster}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-y-0 right-0 h-full w-2/5 scale-110 object-cover opacity-15 blur-md [mask-image:linear-gradient(to_left,black,transparent)] dark:opacity-25"
+          />
+        ) : null}
 
-            <span className="font-mono text-xs tabular-nums text-muted-foreground">
-              {summary}
-            </span>
-          </span>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls={bodyId}
+          className="t-press group relative flex min-w-0 flex-1 items-start justify-between gap-4 p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-5"
+        >
+          <span className="min-w-0 flex-1 space-y-3">
+            {/* Title-first header with crisp tabular completion readout */}
+            <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <span className="break-words text-base font-semibold leading-snug tracking-tight text-foreground sm:text-lg">
+                {name}
+              </span>
 
-          <span className="block break-words text-base sm:text-lg font-semibold leading-snug tracking-tight text-foreground">
-            {name}
-          </span>
-
-          {hasCounts ? (
-            <span
-              aria-hidden="true"
-              className="block h-1.5 w-full overflow-hidden rounded-full bg-muted/70"
-            >
-              <span
-                className={cn(
-                  'block h-full rounded-full transition-[width] duration-200',
-                  isComplete ? 'bg-positive' : 'bg-primary',
+              <span className="flex shrink-0 items-center gap-2 font-mono text-xs tabular-nums">
+                {hasCounts ? (
+                  <>
+                    <span className="text-muted-foreground">
+                      {watchedCount}/{totalCount}
+                    </span>
+                    {isComplete ? (
+                      <span className="inline-flex min-h-5 items-center gap-1 rounded-full border border-positive/35 bg-positive/10 px-2 font-medium text-positive">
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                        Complete
+                      </span>
+                    ) : (
+                      <span className="font-semibold text-foreground">{pct}%</span>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">{summary}</span>
                 )}
-                style={{ width: `${pct}%` }}
-              />
-            </span>
-          ) : null}
-
-          {nextUp ? (
-            <span className="inline-flex max-w-full items-center gap-2 rounded-sm border border-border/70 bg-background/70 px-3 py-1 text-xs text-foreground">
-              <Play className="h-3 w-3 shrink-0 fill-primary text-primary" aria-hidden="true" />
-              <span className="shrink-0 font-mono text-muted-foreground">Up next:</span>
-              <span className="truncate font-medium">
-                {nextUp}
-                {nextUpYear ? ` (${nextUpYear})` : ''}
               </span>
             </span>
-          ) : null}
 
-          {visibleStrip.length > 0 ? (
-            <span className="flex flex-wrap items-center gap-2" aria-hidden="true">
-              {visibleStrip.map((item) => (
+            {hasCounts ? (
+              <span
+                aria-hidden="true"
+                className="block h-1.5 w-full overflow-hidden rounded-full bg-muted/60"
+              >
                 <span
-                  key={item.key}
-                  title={item.title}
                   className={cn(
-                    'relative shrink-0 overflow-hidden rounded-sm border transition-opacity',
-                    item.watched
-                      ? 'border-primary/40 opacity-100'
-                      : item.inProgress
-                        ? 'border-primary opacity-100'
-                        : 'border-border/60 opacity-75 group-hover:opacity-95',
+                    'block h-full rounded-full transition-[width] duration-200 motion-reduce:transition-none',
+                    isComplete ? 'bg-positive' : 'bg-primary',
                   )}
-                >
-                  <Poster src={item.poster} mediaType={item.mediaType} className="w-9 sm:w-10" />
-                  {item.watched ? (
-                    <span className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                      <Check className="h-2.5 w-2.5" />
-                    </span>
-                  ) : null}
-                </span>
-              ))}
-              {overflowCount > 0 ? (
-                <span className="flex aspect-[2/3] w-9 sm:w-10 shrink-0 items-center justify-center rounded-sm border border-dashed border-border bg-muted/40 font-mono text-xs font-medium tabular-nums text-muted-foreground">
-                  +{overflowCount}
-                </span>
-              ) : null}
-            </span>
-          ) : null}
-        </span>
+                  style={{ width: `${pct}%` }}
+                />
+              </span>
+            ) : null}
 
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background/60 text-muted-foreground transition-colors group-hover:border-border group-hover:text-foreground">
-          <ChevronDown
-            data-open={open}
-            className="t-chevron-flip h-4 w-4 shrink-0"
-            aria-hidden="true"
-          />
-        </span>
-      </button>
-      {onOpenRatings && (
-        <div className="shrink-0 pr-3 pt-4 sm:pr-4 sm:pt-5">
-          <button
-            type="button"
-            onClick={onOpenRatings}
-            aria-label={`View ${name} ratings`}
-            title="Ratings heatmap"
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-background/60 text-muted-foreground transition-colors hover:border-border hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <BarChart3 className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-      )}
+            {visibleStrip.length > 0 ? (
+              <span className="flex items-center gap-2 overflow-hidden" aria-hidden="true">
+                {visibleStrip.map((item) => (
+                  <span
+                    key={item.key}
+                    title={item.title}
+                    className={cn(
+                      'relative shrink-0 overflow-hidden rounded-sm border transition-opacity',
+                      item.watched
+                        ? 'border-primary/40 opacity-100'
+                        : item.inProgress
+                          ? 'border-primary opacity-100'
+                          : 'border-border/60 opacity-85 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100',
+                    )}
+                  >
+                    <Poster src={item.poster} mediaType={item.mediaType} className="w-10 sm:w-11" />
+                    {item.watched ? (
+                      <span className="absolute bottom-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                        <Check className="h-2.5 w-2.5" />
+                      </span>
+                    ) : null}
+                  </span>
+                ))}
+                {overflowCount > 0 ? (
+                  <span className="flex aspect-[2/3] w-10 shrink-0 items-center justify-center rounded-sm border border-dashed border-border bg-muted/40 font-mono text-xs font-medium tabular-nums text-muted-foreground sm:w-11">
+                    +{overflowCount}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
+
+            {nextUp ? (
+              <span className="flex min-w-0 items-center gap-2 text-xs">
+                <Play className="h-3 w-3 shrink-0 fill-primary text-primary" aria-hidden="true" />
+                <span className="shrink-0 font-mono text-muted-foreground">Up next</span>
+                <span className="truncate font-medium text-foreground">
+                  {nextUp}
+                  {nextUpYear ? ` (${nextUpYear})` : ''}
+                </span>
+              </span>
+            ) : null}
+          </span>
+
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background/70 text-muted-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-border [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground">
+            <ChevronDown
+              data-open={open}
+              className="t-chevron-flip h-4 w-4 shrink-0"
+              aria-hidden="true"
+            />
+          </span>
+        </button>
+
+        {onOpenRatings && (
+          <div className="relative shrink-0 pr-4 pt-4 sm:pr-5 sm:pt-5">
+            <button
+              type="button"
+              onClick={onOpenRatings}
+              aria-label={`View ${name} ratings`}
+              title="Ratings heatmap"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-background/70 text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-border [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+            >
+              <BarChart3 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
       </div>
 
       <div
@@ -201,7 +211,7 @@ export function FranchiseCard({
       >
         <div className="t-disclosure-inner">
           {hasOpened ? (
-            <div className="space-y-3 px-4 pb-4 pt-3 sm:px-5 sm:pb-5">
+            <div className="space-y-4 px-4 pb-5 pt-4 sm:px-5">
               {children}
             </div>
           ) : null}
