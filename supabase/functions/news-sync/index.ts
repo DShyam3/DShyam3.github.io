@@ -10,7 +10,10 @@ import { readCapped } from '../_shared/read-capped.ts'
 import { changedRows } from '../_shared/changed-rows.ts'
 import { selectAllPages } from '../_shared/select-all-pages.ts'
 import { parseFeed } from './feeds.ts'
-import { arenaRows, eciRows, HF_REPO, huggingFaceDetails, modelRows, type ArenaRow } from './catalogue.ts'
+import {
+  arenaRows, carriedHuggingFaceCheck, eciRows, HF_REPO, huggingFaceDetails, isHuggingFaceRefusal, modelRows,
+  needsHuggingFaceLookup, type ArenaRow,
+} from './catalogue.ts'
 
 /**
  * Refreshes the News section: headlines from every enabled `news_sources`
@@ -34,7 +37,7 @@ const EPOCH_ECI = 'https://epoch.ai/data/eci_scores.csv'
 const ITEMS_PER_FEED = 20
 const FEED_MAX_BYTES = 4 * 1024 * 1024
 const KEEP_ITEMS_DAYS = 180
-/** shortcut: repos that never answer (private, renamed) are retried each run up to this cap; record misses if the cap starts to bind. */
+/** Caps one run's Hugging Face lookups; a backlog drains over the runs that follow. */
 const HF_LOOKUPS_PER_RUN = 150
 /** No new Hugging Face batch starts after this, so a stalled host cannot cost the catalogue upsert that follows. */
 const HF_PHASE_MS = 45_000
@@ -60,7 +63,7 @@ async function fetchMeasured(usage: Usage, url: string, provider: string, endpoi
   usage.record({ provider, endpoint, statusCode: res.status, durationMs: Date.now() - startedAt })
   if (!res.ok) {
     await res.body?.cancel()
-    throw new Error(`${provider} ${endpoint} returned ${res.status}`)
+    throw Object.assign(new Error(`${provider} ${endpoint} returned ${res.status}`), { status: res.status })
   }
   return res
 }
@@ -141,18 +144,23 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
   // A short catalogue is a failed answer, not a real one: never prune on it.
   if (rows.length < 100) throw new Error(`OpenRouter returned only ${rows.length} models`)
 
-  const { data: existing, error } = await db.from('ai_models').select('id, parameters_b, license')
+  const { data: existing, error } = await db
+    .from('ai_models')
+    .select('id, hugging_face_id, parameters_b, license, hf_checked_at')
   if (error) throw error
   const known = new Map((existing ?? []).map((row) => [row.id as string, row]))
 
   // Size and licence come from Hugging Face once per repo and are carried after.
+  const now = Date.now()
   const wanted = new Set<string>()
   for (const row of rows) {
-    const prior = known.get(row.id)
-    if (row.hugging_face_id && !(prior?.parameters_b || prior?.license)) wanted.add(row.hugging_face_id)
+    const repo = row.hugging_face_id
+    if (repo && needsHuggingFaceLookup(repo, known.get(row.id), now)) wanted.add(repo)
   }
   const details = new Map<string, ReturnType<typeof huggingFaceDetails>>()
-  const deadline = Date.now() + HF_PHASE_MS
+  // Repos that gave a definitive answer this run, details or a refusal.
+  const checked = new Set<string>()
+  const deadline = now + HF_PHASE_MS
   await inBatches([...wanted].slice(0, HF_LOOKUPS_PER_RUN), 6, async (repo) => {
     // Past the deadline the rest wait for the next run; what came back is still saved.
     if (!HF_REPO.test(repo) || Date.now() > deadline) return
@@ -164,8 +172,10 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
         'api/models',
       )
       details.set(repo, huggingFaceDetails(json))
+      checked.add(repo)
     } catch (err) {
-      console.error(`news-sync: Hugging Face ${repo} failed:`, err)
+      if (isHuggingFaceRefusal((err as { status?: number }).status)) checked.add(repo)
+      else console.error(`news-sync: Hugging Face ${repo} failed:`, err)
     }
   })
 
@@ -177,6 +187,12 @@ async function syncModels(db: SupabaseClient, usage: Usage) {
       ...row,
       parameters_b: looked?.parameters_b ?? (prior?.parameters_b as number | null) ?? null,
       license: looked?.license ?? (prior?.license as string | null) ?? null,
+      hf_checked_at: carriedHuggingFaceCheck(
+        row.hugging_face_id,
+        prior,
+        !!row.hugging_face_id && checked.has(row.hugging_face_id),
+        updatedAt,
+      ),
       updated_at: updatedAt,
     }
   })

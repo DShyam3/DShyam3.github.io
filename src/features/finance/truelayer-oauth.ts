@@ -7,6 +7,14 @@ const TRUE_LAYER_OAUTH_STATE_KEY_PREFIX = 'truelayer-oauth-state:';
  */
 export const TRUE_LAYER_CONNECT_PARAM = 'connect_bank';
 
+/**
+ * The connection a connect tab should renew: any `connect_bank` value but `1`.
+ * The server checks it is one of ours, so a crafted id only reaches a 404.
+ */
+export function trueLayerReconnectId(value: string | null): string | undefined {
+  return value && value !== '1' ? value : undefined;
+}
+
 const TRUE_LAYER_CONNECT_INTENT_KEY = 'truelayer-connect-intent';
 /** Long enough for a phone to load the new tab and resolve the admin check. */
 const TRUE_LAYER_CONNECT_INTENT_TTL_MS = 60 * 1000;

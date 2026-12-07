@@ -1,5 +1,8 @@
 import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
-import { arenaRows, eciRows, huggingFaceDetails, modelRows } from './catalogue.ts'
+import {
+  arenaRows, carriedHuggingFaceCheck, eciRows, HF_RECHECK_DAYS, huggingFaceDetails, isHuggingFaceRefusal, modelRows,
+  needsHuggingFaceLookup,
+} from './catalogue.ts'
 
 Deno.test('modelRows splits names, converts prices, and keeps one row per model', () => {
   const rows = modelRows({
@@ -144,4 +147,44 @@ Deno.test('huggingFaceDetails reads size and licence, falling back to tags and l
   )
   assertJsonEquals(huggingFaceDetails({ tags: ['text-generation', 'license:mit'] }), { parameters_b: null, license: 'mit' })
   assertJsonEquals(huggingFaceDetails({ error: 'Invalid username or password.' }), { parameters_b: null, license: null })
+})
+
+Deno.test('needsHuggingFaceLookup asks once, then leaves a checked repo alone until the recheck is due', () => {
+  const now = Date.parse('2026-12-07T22:00:00Z')
+  const day = 86_400_000
+  const repo = 'org/model'
+  const stamp = (msAgo: number) => new Date(now - msAgo).toISOString()
+  assertJsonEquals(
+    [
+      needsHuggingFaceLookup(repo, undefined, now), // new model
+      needsHuggingFaceLookup(repo, { hugging_face_id: repo }, now), // never checked
+      needsHuggingFaceLookup(repo, { hugging_face_id: repo, hf_checked_at: stamp(HF_RECHECK_DAYS * day / 2) }, now), // refused recently
+      needsHuggingFaceLookup(repo, { hugging_face_id: repo, hf_checked_at: stamp(HF_RECHECK_DAYS * day) }, now), // recheck due
+      needsHuggingFaceLookup(repo, { hugging_face_id: 'org/old', hf_checked_at: stamp(day) }, now), // repo changed
+      needsHuggingFaceLookup(repo, { hugging_face_id: repo, hf_checked_at: 'not a date' }, now), // bad stamp
+      needsHuggingFaceLookup(repo, { hugging_face_id: repo, license: 'mit' }, now), // already has details
+      needsHuggingFaceLookup(null, undefined, now), // no repo
+    ],
+    [true, true, false, true, true, true, false, false],
+  )
+})
+
+Deno.test('isHuggingFaceRefusal counts gated, private and gone repos, not outages', () => {
+  assertJsonEquals([401, 403, 404, 410].map(isHuggingFaceRefusal), [true, true, true, true])
+  assertJsonEquals([429, 500, 503].map(isHuggingFaceRefusal), [false, false, false])
+})
+
+Deno.test('carriedHuggingFaceCheck stamps a checked repo, keeps a stamp for the same repo, drops it for a new one', () => {
+  const prior = { hugging_face_id: 'org/model', hf_checked_at: '2026-12-06T00:00:00.000Z' }
+  const now = '2026-12-07T22:00:00.000Z'
+  assertJsonEquals(
+    [
+      carriedHuggingFaceCheck('org/model', prior, true, now),
+      carriedHuggingFaceCheck('org/model', prior, false, now),
+      carriedHuggingFaceCheck('org/renamed', prior, false, now),
+      carriedHuggingFaceCheck(null, prior, false, now),
+      carriedHuggingFaceCheck('org/model', undefined, false, now),
+    ],
+    [now, prior.hf_checked_at, null, null, null],
+  )
 })

@@ -108,6 +108,7 @@ export type Database = {
         Row: {
           author: string
           context_length: number | null
+          hf_checked_at: string | null
           hugging_face_id: string | null
           id: string
           input_usd_per_mtok: number | null
@@ -123,6 +124,7 @@ export type Database = {
         Insert: {
           author: string
           context_length?: number | null
+          hf_checked_at?: string | null
           hugging_face_id?: string | null
           id: string
           input_usd_per_mtok?: number | null
@@ -137,6 +139,7 @@ export type Database = {
         Update: {
           author?: string
           context_length?: number | null
+          hf_checked_at?: string | null
           hugging_face_id?: string | null
           id?: string
           input_usd_per_mtok?: number | null

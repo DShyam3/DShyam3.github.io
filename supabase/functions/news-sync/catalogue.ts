@@ -250,3 +250,47 @@ export function huggingFaceDetails(payload: unknown): HuggingFaceDetails {
     license,
   }
 }
+
+/**
+ * How long a definitive Hugging Face answer stands before the repo is asked
+ * again. Short, because a refusal is often a repo not yet public.
+ */
+export const HF_RECHECK_DAYS = 1
+
+/** Hugging Face will not serve this repo anonymously: gated, private or gone. */
+export function isHuggingFaceRefusal(status: number | undefined): boolean {
+  return status === 401 || status === 403 || status === 404 || status === 410
+}
+
+/**
+ * Whether a model still needs size and licence from Hugging Face. One that has
+ * either is never asked again. Otherwise a repo that answered without them, or
+ * refused, is left alone for HF_RECHECK_DAYS, unless the model now points at a
+ * different repo.
+ */
+export function needsHuggingFaceLookup(
+  repo: string | null | undefined,
+  prior: {
+    hugging_face_id?: string | null
+    parameters_b?: number | null
+    license?: string | null
+    hf_checked_at?: string | null
+  } | undefined,
+  now: number,
+): boolean {
+  if (!repo || prior?.parameters_b || prior?.license) return false
+  if (!prior?.hf_checked_at || prior.hugging_face_id !== repo) return true
+  // An unparseable stamp compares false here, so it is asked again rather than never.
+  return !(now - Date.parse(prior.hf_checked_at) < HF_RECHECK_DAYS * 86_400_000)
+}
+
+/** The check stamp a model keeps: a stamp belongs to the repo it was taken for. */
+export function carriedHuggingFaceCheck(
+  repo: string | null,
+  prior: { hugging_face_id?: string | null; hf_checked_at?: string | null } | undefined,
+  checkedNow: boolean,
+  stamp: string,
+): string | null {
+  if (repo && checkedNow) return stamp
+  return prior?.hugging_face_id === repo ? prior?.hf_checked_at ?? null : null
+}

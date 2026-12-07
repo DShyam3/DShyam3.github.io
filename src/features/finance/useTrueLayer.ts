@@ -142,7 +142,8 @@ export function useTrueLayer(onSynced: () => void | Promise<void>) {
 
   /**
    * `newTab` runs the bank's consent in a tab of its own and leaves this one
-   * where it was. The tab opens at `/finance?connect_bank=1`, inside the
+   * where it was. The tab opens at `/finance?connect_bank=1` (or the id of the
+   * connection `connectionId` renews), inside the
    * click, and fetches the auth URL itself (FinancePage), which it does only
    * when this tab has just noted the intent. Opened after an
    * await, the click's user activation has lapsed and Safari blocks it as a
@@ -150,10 +151,12 @@ export function useTrueLayer(onSynced: () => void | Promise<void>) {
    * takes the screen, leaving it blank. A blocked popup falls back to the
    * same tab rather than failing.
    */
-  const connectTrueLayer = async ({ newTab = false }: { newTab?: boolean } = {}) => {
+  const connectTrueLayer = async ({ newTab = false, connectionId }: { newTab?: boolean; connectionId?: string } = {}) => {
     if (newTab) {
       rememberTrueLayerConnectIntent(window.localStorage);
-      const tab = window.open(`${window.location.origin}/finance?${TRUE_LAYER_CONNECT_PARAM}=1`, '_blank');
+      // The new tab learns which bank to renew from the address; `1` is a new bank.
+      const target = encodeURIComponent(connectionId ?? '1');
+      const tab = window.open(`${window.location.origin}/finance?${TRUE_LAYER_CONNECT_PARAM}=${target}`, '_blank');
       if (tab) {
         // The bank's pages, which the new tab goes on to, have no business
         // reaching back into this one.
@@ -167,6 +170,7 @@ export function useTrueLayer(onSynced: () => void | Promise<void>) {
       const redirectUri = `${window.location.origin}/finance`;
       const data = await callTrueLayerEdgeFunction('get_auth_url', {
         redirect_uri: redirectUri,
+        ...(connectionId ? { connection_id: connectionId } : {}),
       });
 
       if (typeof data?.url !== 'string' || typeof data?.state !== 'string') {

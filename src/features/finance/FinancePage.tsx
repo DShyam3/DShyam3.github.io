@@ -49,7 +49,7 @@ import {
   type TabKey,
 } from './finance-lazy-surfaces';
 import { useTrueLayer } from './useTrueLayer';
-import { announceTrueLayerLink, consumeTrueLayerConnectIntent, consumeTrueLayerOAuthState, TRUE_LAYER_CONNECT_PARAM } from './truelayer-oauth';
+import { announceTrueLayerLink, consumeTrueLayerConnectIntent, consumeTrueLayerOAuthState, TRUE_LAYER_CONNECT_PARAM, trueLayerReconnectId } from './truelayer-oauth';
 import { useSpendingLedger } from './useSpendingLedger';
 import { useRecurringEvidence } from './useRecurringEvidence';
 import { detectRecurringPayments, candidateMatchesBill, isRecurringPaidForPeriod, assignPaidPeriod, tickRecurring, untickRecurring, payRecurringEarly, coverageAfterEdit, type RecurringCandidate } from '@/lib/finance/recurring-detection';
@@ -335,12 +335,23 @@ function FinanceView() {
     if (code) {
       handleTrueLayerCallback(code, urlParams.get('state'));
     } else if (urlParams.has(TRUE_LAYER_CONNECT_PARAM)) {
-      // A tab opened by "Connect Another Bank" (useTrueLayer). The parameter
+      // A tab opened by "Connect Another Bank" or "Reconnect" (useTrueLayer). The parameter
       // goes through the router, so no later navigation brings it back, and
       // the link starts only when a tap in this browser asked for it.
       navigate(window.location.pathname, { replace: true });
-      if (consumeTrueLayerConnectIntent(window.localStorage)) void connectTrueLayer();
+      if (consumeTrueLayerConnectIntent(window.localStorage)) {
+        void connectTrueLayer({ connectionId: trueLayerReconnectId(urlParams.get(TRUE_LAYER_CONNECT_PARAM)) });
+      }
       else void checkTrueLayerConnection();
+    } else if (urlParams.has('error') && urlParams.has('state')) {
+      // Back from the bank without a code: cancelled there, or the link refused.
+      consumeTrueLayerOAuthState(window.localStorage, urlParams.get('state'));
+      navigate(window.location.pathname, { replace: true });
+      toast({
+        title: 'Bank not linked',
+        description: 'The bank sign-in was cancelled or refused. Try again, or use Connect Another Bank and pick the bank.',
+        variant: 'destructive',
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin]);

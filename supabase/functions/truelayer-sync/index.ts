@@ -189,6 +189,36 @@ serve(async (req) => {
         })
       }
 
+      // Reconnecting names a stored connection, never a bank: the provider
+      // comes from our own row, so the browser cannot steer the link.
+      let reconnectProviderId: string | null = null
+      if (body.connection_id !== undefined) {
+        const { data: existing, error: lookupError } = typeof body.connection_id === 'string'
+          ? await supabaseAdmin
+            .from('finance_truelayer_connection')
+            .select('provider_id')
+            .eq('id', body.connection_id)
+            .eq('profile_id', selfProfileId)
+            .maybeSingle()
+          : { data: null, error: null }
+        if (lookupError) {
+          console.error('Failed to look up the TrueLayer connection to renew:', lookupError)
+          return new Response(JSON.stringify({ error: 'Could not start bank connection' }), {
+            status: 500,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          })
+        }
+        if (!existing) {
+          return new Response(JSON.stringify({ error: 'Bank connection not found' }), {
+            status: 404,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          })
+        }
+        // Only an open-banking id is inside `uk-ob-all`; any other (the old
+        // `default` placeholder, a sandbox mock) opens the bank picker instead.
+        if (/^ob-[a-z0-9-]+$/.test(existing.provider_id) || isSandbox) reconnectProviderId = existing.provider_id
+      }
+
       // Store only a hash. The raw, 256-bit value is returned once to the
       // browser, which keeps it in localStorage until the provider returns.
       const state = createOAuthState()
@@ -222,8 +252,12 @@ serve(async (req) => {
       }
 
       const scopes = 'info accounts balance transactions cards offline_access'
-      const providersParam = isSandbox ? '&providers=uk-cs-mock%20uk-ob-all' : ''
-      const authUrl = `${authBaseUrl}/?response_type=code&client_id=${truelayerClientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scopes)}${providersParam}&state=${encodeURIComponent(state)}`
+      // provider_id skips the bank picker, but TrueLayer also needs the bank inside `providers`.
+      const providersParam = isSandbox
+        ? '&providers=uk-cs-mock%20uk-ob-all'
+        : reconnectProviderId ? '&providers=uk-ob-all' : ''
+      const providerIdParam = reconnectProviderId ? `&provider_id=${encodeURIComponent(reconnectProviderId)}` : ''
+      const authUrl = `${authBaseUrl}/?response_type=code&client_id=${truelayerClientId}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=${encodeURIComponent(scopes)}${providersParam}${providerIdParam}&state=${encodeURIComponent(state)}`
 
       return new Response(JSON.stringify({ url: authUrl, state }), {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },

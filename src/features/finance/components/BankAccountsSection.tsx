@@ -268,6 +268,21 @@ export default function BankAccountsSection() {
                         </div>
 
                         <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                          {/* Renews this bank's consent; the server replaces the connection and keeps its transactions. */}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => connectTrueLayer({ newTab: true, connectionId: conn.id })}
+                            disabled={isConnectingTrueLayer}
+                            className={cn(
+                              "h-7 px-2 text-xs font-mono hover:bg-muted/40",
+                              daysLeft === 0 || isExpiringSoon ? "text-chart-4 font-semibold" : "text-muted-foreground hover:text-foreground",
+                            )}
+                          >
+                            <RefreshCw className="w-3 h-3 mr-1" />
+                            Reconnect
+                            <span className="sr-only"> {providerName} (opens in a new tab)</span>
+                          </Button>
                           <Button
                             variant="ghost"
                             size="sm"
