@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { BankAccount } from '@/features/finance/finance-types';
 import { formatGBP, getAccountDefaultColor, getAccountDefaultEmoji } from '@/features/finance/utils/calculations';
 import { cn } from '@/lib/utils';
-import { formatCooldownEnd } from '@/hooks/useCooldown';
+import { CooldownCountdown } from '@/components/shared/CooldownCountdown';
 import { BankSyncStatus } from './BankSyncStatus';
 import { Activity, ArrowUpRight, Clock, CreditCard, Edit2, Landmark, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 
@@ -319,7 +319,7 @@ export default function BankAccountsSection() {
                     {isSyncingTrueLayer
                       ? "Syncing..."
                       : syncAvailableAt !== null
-                        ? `Next sync ${formatCooldownEnd(syncAvailableAt)}`
+                        ? <CooldownCountdown until={syncAvailableAt} />
                         : "Sync All Banks"}
                   </Button>
                   </div>
