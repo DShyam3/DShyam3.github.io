@@ -3728,3 +3728,17 @@ Decision:
 6. **Left as is.** Announcements download a newly added show's whole back catalogue for 30 days: 4,425 rows now, 3,356 of them from the bulk adds of 2026-11-18 to 11-21. `isAnnouncement` filters them in the browser, because a server-side filter would copy its one-hour rule into SQL. Site warmup prefetches the library (1.78 MB of JSON, 254 KB without episodes) on every page for every visitor. That is a product call.
 
 Closure: The premiere-season rewrite is in `20e1f970` on `origin/main`, live on Pages (deploy succeeded 21:58 UTC). The index migration `20261206220000_tv_shows_title_index` is not on hosted yet, so its gain is local only; `STATE.md` carries the push.
+
+### Watchlist overlapping reads: premiere check moves to the library; title details stay separate — 2026-12-07
+
+Why: Today's Out Now read a TV premiere's season episodes in its own query, though the library had already loaded every episode's release date and watched state. Title details read a disjoint set of columns (overview, credits, trailers, backdrops, cinema facts, episode titles and scores), but both reads touched the same `movies` and `tv_shows` rows.
+
+Decision:
+
+1. **The premiere check reads the library.** Today's Out Now decides from the loaded `watchlist` whether a premiere's season is finished. Only episode-1 premieres within 30 days are checked, so a season would need about 970 unaired episodes to reach PostgREST's 1,000-row cap. The truncation guard from `5154e388` is therefore removed. This supersedes the seasons-first premiere read and its guard in the 2026-12-06 entry above; that entry is not edited.
+2. **Marking an episode watched hides a finished premiere at once,** online or offline, instead of on the next visit. Today makes one request fewer per visit.
+3. **Title details are not merged into the library.** Merging would add about 2.4 MB of JSON to every visitor's library read, for columns only the detail view uses. Details load only for the owner, in idle time, so detail views open offline. Forced library reloads happen after a sync, not per edit, so details are not refetched on each toggle.
+
+Accepted risk (reviewer, Opus): a cached library (up to 10 minutes, or restored from IndexedDB) older than a sync that added aired episodes can hide a premiere until the library refetches. The deleted query was cached the same way (news family persisted, same `staleTime`).
+
+Closure: Uncommitted on `main` at head `5154e388`; not shipped. Checks of 2026-12-07 are in `STATE.md`. The browser check ran on the local stack only.
