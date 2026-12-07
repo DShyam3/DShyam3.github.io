@@ -3741,4 +3741,12 @@ Decision:
 
 Accepted risk (reviewer, Opus): a cached library (up to 10 minutes, or restored from IndexedDB) older than a sync that added aired episodes can hide a premiere until the library refetches. The deleted query was cached the same way (news family persisted, same `staleTime`).
 
-Closure: Uncommitted on `main` at head `5154e388`; not shipped. Checks of 2026-12-07 are in `STATE.md`. The browser check ran on the local stack only.
+Closure: Pushed in `d1472336`; Pages deploy succeeded 2026-12-07. Checks of 2026-12-07 are in `STATE.md`. The browser check ran on the local stack only.
+
+### A bank that refuses older dates has finished its history, not failed — 2026-12-07
+
+Why: Revolut's history import was reported as failed every day ("Bank access needs renewing; reconnect this bank") although its consent ran to 2027-02-04. Its first sync walked back eight windows of 90 days, to 2024-11-16, the per-run cap. Every later run asked for the next older window and Revolut answered 403, because older history is served only right after SCA, at connect time. The loop treated only 400 and 422 as the end of history, so it repeated the same window eight times a run and never saved progress. Recent transactions were still written each day, so no data was lost.
+
+Decision: A 403 on a historical window is the bank's boundary, the same as 400 or 422. It is not an access failure. This holds because any recent-window failure skips the whole connection first, so reaching the backfill means the token works. A failed window is not requested again within the same run. Gating on the response body (`sca_exceeded` against `access_denied`) was considered and not needed for this reason.
+
+Closure: Pushed on `main`; `truelayer-sync` v54 deployed to hosted 2026-12-07 21:23 UTC, unverified until a 05:00 UTC run uses it. Checks of 2026-12-07 are in `STATE.md`. Revolut history before 2024-11-16 was never fetched and is not fetched by this change.

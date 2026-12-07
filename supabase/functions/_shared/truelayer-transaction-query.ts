@@ -17,3 +17,15 @@ export function buildTrueLayerTransactionQuery(from: Date, to: Date): string {
   if (fromDate > toDate) throw new Error('TrueLayer transaction range starts after it ends')
   return new URLSearchParams({ from: fromDate, to: toDate }).toString()
 }
+
+/**
+ * Whether a failed historical-window request marks the end of the history the
+ * bank will serve unattended, rather than a fault to report.
+ *
+ * Only meaningful once the recent window has succeeded with the same token.
+ * Banks refuse a window older than they serve without a fresh SCA, or past
+ * their retention, each in their own way: HSBC 400, Revolut 403, others 422.
+ */
+export function isHistoryBoundaryStatus(status: number | undefined): boolean {
+  return status === 400 || status === 403 || status === 422
+}

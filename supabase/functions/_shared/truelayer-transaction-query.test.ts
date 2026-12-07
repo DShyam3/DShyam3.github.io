@@ -1,5 +1,5 @@
-import { buildTrueLayerTransactionQuery, formatTrueLayerDate } from './truelayer-transaction-query.ts'
-import { assertEquals } from './test-assert.ts'
+import { buildTrueLayerTransactionQuery, formatTrueLayerDate, isHistoryBoundaryStatus } from './truelayer-transaction-query.ts'
+import { assertEquals, assertJsonEquals } from './test-assert.ts'
 
 Deno.test('formats Data API v1 transaction dates without a time component', () => {
   assertEquals(
@@ -29,4 +29,12 @@ Deno.test('rejects a backwards transaction range before it reaches the provider'
     message = error instanceof Error ? error.message : ''
   }
   assertEquals(message, 'TrueLayer transaction range starts after it ends')
+})
+
+Deno.test('treats 400, 403 and 422 on a historical window as the end of history', () => {
+  assertJsonEquals([400, 403, 422].map(isHistoryBoundaryStatus), [true, true, true])
+})
+
+Deno.test('keeps outages and rate limits as faults, not the end of history', () => {
+  assertJsonEquals([401, 429, 500, 503].map(isHistoryBoundaryStatus), [false, false, false, false])
 })
