@@ -232,6 +232,12 @@ const Index = () => {
           </div>
 
           <div className="home-mode-actions">
+            <ThinkingSphere
+              size={36}
+              dotCount={72}
+              ariaLabel="Spin dot sphere or click to open quick search"
+              onClick={() => setCommandOpen(true)}
+            />
             <ActionButton
               variant="outline"
               icon={Download}
@@ -303,14 +309,6 @@ const Index = () => {
 
               {/* Right Interactive 3D Semantic Constellation */}
               <section aria-label="Semantic constellation" className="relative">
-                <div className="mb-2 flex items-center justify-end gap-2">
-                  <ThinkingSphere
-                    size={44}
-                    dotCount={88}
-                    ariaLabel="Spin dot sphere or click to open quick search"
-                    onClick={() => setCommandOpen(true)}
-                  />
-                </div>
                 <SemanticConstellation
                   clusters={clusters}
                   selectedClusterId={selectedClusterId}

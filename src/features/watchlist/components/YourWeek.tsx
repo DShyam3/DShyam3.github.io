@@ -182,18 +182,13 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
 
   const renderInteractiveWeek = () => (
     <div className="space-y-3">
-      <div className="grid grid-cols-7 gap-1 sm:gap-2" role="group" aria-label="Days of the week">
+      <div className="grid grid-cols-7 gap-2" role="group" aria-label="Days of the week">
         {weekDates.map((date) => {
           const key = calendarDateKey(date);
           const count = events.filter((e) => e.date === key).length;
           const isToday = key === todayKey;
           const isSelected = key === activeDayKey;
-          const levelClass =
-            count === 0
-              ? 'bg-muted/40'
-              : count === 1
-                ? 'bg-primary/20'
-                : 'bg-primary/35';
+          const dotCount = Math.min(count, 3);
           const label = `${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}${isToday ? ' (Today)' : ''}: ${count === 0 ? 'no plans' : `${count} ${count === 1 ? 'item' : 'items'}`}`;
 
           return (
@@ -204,21 +199,25 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
               aria-pressed={isSelected}
               onClick={() => setPickedDayKey(key)}
               className={cn(
-                'flex min-h-14 flex-col items-center justify-between rounded-xl border p-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                levelClass,
+                'flex flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 isSelected
-                  ? 'border-primary ring-1 ring-primary'
-                  : isToday
-                    ? 'border-primary/60'
-                    : 'border-border/50 hover:border-primary/50',
+                  ? 'border-primary bg-primary/10 shadow-sm'
+                  : count > 0
+                    ? 'border-border/80 bg-card/80 [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/50 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-card'
+                    : 'border-border/50 bg-card/40 [@media(hover:hover)_and_(pointer:fine)]:hover:border-border [@media(hover:hover)_and_(pointer:fine)]:hover:bg-card/70',
               )}
             >
-              <span className="font-mono text-xs text-muted-foreground">
+              <span
+                className={cn(
+                  'font-mono text-xs',
+                  isSelected || isToday ? 'font-medium text-foreground' : 'text-muted-foreground',
+                )}
+              >
                 {date.toLocaleDateString('en-GB', { weekday: 'short' }).slice(0, 2)}
               </span>
               <span
                 className={cn(
-                  'inline-flex h-6 w-6 items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums',
+                  'inline-flex h-7 w-7 items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums',
                   isToday
                     ? 'bg-primary text-primary-foreground'
                     : isSelected
@@ -228,19 +227,27 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
               >
                 {date.getDate()}
               </span>
-              <span
-                className={cn(
-                  'h-1.5 w-1.5 rounded-full',
-                  count > 0 ? 'bg-primary' : 'bg-transparent',
+              <span className="flex h-2 items-center justify-center gap-1" aria-hidden="true">
+                {dotCount > 0 ? (
+                  Array.from({ length: dotCount }, (_, i) => (
+                    <span
+                      key={i}
+                      className={cn(
+                        'h-1.5 w-1.5 rounded-full',
+                        isSelected || isToday ? 'bg-primary' : 'bg-primary/70',
+                      )}
+                    />
+                  ))
+                ) : (
+                  <span className="h-1.5 w-1.5 rounded-full bg-transparent" />
                 )}
-                aria-hidden="true"
-              />
+              </span>
             </button>
           );
         })}
       </div>
 
-      <div className="rounded-xl border border-border/60 bg-background/50 p-3 space-y-2">
+      <div className="space-y-2 rounded-xl border border-border/60 bg-card/70 p-4">
         <div className="flex items-baseline justify-between gap-2 border-b border-border/40 pb-2">
           <p className="font-serif text-sm font-semibold text-foreground">
             {activeDate.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
@@ -248,7 +255,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
               <span className="ml-2 font-mono text-xs font-medium text-primary">Today</span>
             )}
           </p>
-          <span className="text-xs tabular-nums text-muted-foreground">
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">
             {activeDayEvents.length === 0
               ? 'No plans'
               : `${activeDayEvents.length} ${activeDayEvents.length === 1 ? 'item' : 'items'}`}
@@ -256,7 +263,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
         </div>
         {activeDayEvents.length === 0 ? (
           <p className="py-2 text-xs text-muted-foreground">
-            Nothing planned or releasing on this day. Tap another highlighted day above to preview it.
+            Nothing planned or releasing on this day. Tap another day with a dot above to preview it.
           </p>
         ) : (
           <div className="min-w-0 divide-y divide-border/50">
@@ -269,14 +276,42 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
 
   const calendarToolbar = (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex gap-1" role="group" aria-label="Calendar view">
-        <Button variant={view === 'week' ? 'default' : 'outline'} size="sm" aria-pressed={view === 'week'} onClick={() => setView('week')}>Week</Button>
-        <Button variant={view === 'month' ? 'default' : 'outline'} size="sm" aria-pressed={view === 'month'} onClick={() => setView('month')}>Month</Button>
+      <div
+        className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card/60 p-1"
+        role="group"
+        aria-label="Calendar view"
+      >
+        <button
+          type="button"
+          aria-pressed={view === 'week'}
+          onClick={() => setView('week')}
+          className={cn(
+            't-press inline-flex h-8 items-center rounded-full px-3 font-mono text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            view === 'week'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
+          )}
+        >
+          Week
+        </button>
+        <button
+          type="button"
+          aria-pressed={view === 'month'}
+          onClick={() => setView('month')}
+          className={cn(
+            't-press inline-flex h-8 items-center rounded-full px-3 font-mono text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            view === 'month'
+              ? 'bg-primary text-primary-foreground shadow-sm'
+              : 'text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground',
+          )}
+        >
+          Month
+        </button>
       </div>
-      <p className="text-sm font-medium" aria-live="polite">{view === 'week' ? `Week of ${weekDates[0].toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : anchor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</p>
-      <div className="flex gap-1">
+      <p className="font-mono text-sm font-medium text-foreground" aria-live="polite">{view === 'week' ? `Week of ${weekDates[0].toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : anchor.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</p>
+      <div className="flex items-center gap-1">
         <Button variant="outline" size="icon" className="h-9 w-9 rounded-full" aria-label={`Previous ${view}`} onClick={() => navigate(-1)}><ChevronLeft className="h-4 w-4" /></Button>
-        <Button variant="outline" size="sm" onClick={() => { setPickedDayKey(null); setAnchor(new Date()); }}>{view === 'week' ? 'This week' : 'This month'}</Button>
+        <Button variant="outline" size="sm" className="rounded-full" onClick={() => { setPickedDayKey(null); setAnchor(new Date()); }}>{view === 'week' ? 'This week' : 'This month'}</Button>
         <Button variant="outline" size="icon" className="h-9 w-9 rounded-full" aria-label={`Next ${view}`} onClick={() => navigate(1)}><ChevronRight className="h-4 w-4" /></Button>
       </div>
     </div>
@@ -327,12 +362,23 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
         <DotMatrixText text="YOUR CALENDAR" size="xs" />
         <Button variant="outline" size="sm" onClick={() => setExpanded(true)}><CalendarDays className="h-4 w-4" />Full screen</Button>
       </div>
-      <details className="shrink-0 text-xs text-muted-foreground">
-        <summary className="cursor-pointer">Plans and suggested releases</summary>
-        <p className="mt-2">Weekly entries plan one episode a week. Unknown dates are not guessed.</p>
-        <p className="mt-2">Declined suggestions are kept in this browser.</p>
-      </details>
-      {declined.length > 0 && <Button variant="link" size="sm" className="h-auto shrink-0 self-start whitespace-normal px-0 text-xs" onClick={() => saveDeclined([])}>Restore declined suggestions ({declined.length})</Button>}
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-2">
+        <details className="text-xs text-muted-foreground">
+          <summary className="cursor-pointer">Plans and suggested releases</summary>
+          <p className="mt-2">Weekly entries plan one episode a week. Unknown dates are not guessed.</p>
+          <p className="mt-2">Declined suggestions are kept in this browser.</p>
+        </details>
+        {declined.length > 0 && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-auto shrink-0 px-2 py-1 font-mono text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => saveDeclined([])}
+          >
+            Restore declined ({declined.length})
+          </Button>
+        )}
+      </div>
       {declineError && <p role="alert" className="shrink-0 text-xs text-destructive">{declineError}</p>}
       <div className="shrink-0">{calendarToolbar}</div>
       <div
