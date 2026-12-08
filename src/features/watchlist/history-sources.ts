@@ -103,6 +103,8 @@ export function matchPerson(results: readonly PersonSearchResult[], person: Hist
 
 /** A `person/{id}/combined_credits` entry, with the fields Discover shows. */
 export interface PersonCreditEntry {
+  name?: string;
+  first_air_date?: string;
   id?: number;
   media_type?: string;
   title?: string;
@@ -208,6 +210,10 @@ export function personHistoryItems(
 
 const MAX_ANNOUNCED_PER_PERSON = 3;
 
+export const personCreditDate = (entry: PersonCreditEntry) =>
+  (entry.media_type === 'tv' ? entry.first_air_date : entry.release_date)?.slice(0, 10) ?? '';
+const creditTitle = (entry: PersonCreditEntry) => (entry.title ?? entry.name ?? '').trim();
+
 const isAnnouncedLead = (entry: PersonCreditEntry) =>
   !playsThemself(entry.character) &&
   !/uncredited/i.test(entry.character ?? '') &&
@@ -223,8 +229,9 @@ export function personAnnouncedItems(
   people: readonly HistoryPerson[],
   creditsByPerson: readonly ({ cast?: readonly PersonCreditEntry[]; crew?: readonly PersonCreditEntry[] } | undefined)[],
   todayIso: string,
+  media: 'all' | 'movie' | 'tv' = 'all',
 ): DiscoveryItem[] {
-  const byId = new Map<number, { item: DiscoveryItem; date: string; isDirector: boolean }>();
+  const byId = new Map<string, { item: DiscoveryItem; date: string; isDirector: boolean }>();
 
   for (let i = 0; i < people.length; i += 1) {
     const person = people[i];
@@ -238,27 +245,29 @@ export function personAnnouncedItems(
     let addedForPerson = 0;
     const candidates = entries
       .filter((entry) => {
-        if (entry.media_type !== 'movie' || entry.adult || typeof entry.id !== 'number' || !Number.isInteger(entry.id) || entry.id <= 0) {
+        if ((entry.media_type !== 'movie' && entry.media_type !== 'tv') || (media !== 'all' && entry.media_type !== media) || entry.adult || typeof entry.id !== 'number' || !Number.isInteger(entry.id) || entry.id <= 0) {
           return false;
         }
-        if (!entry.title?.trim()) return false;
-        const date = (entry.release_date ?? '').slice(0, 10);
+        if (!creditTitle(entry)) return false;
+        const date = personCreditDate(entry);
         // Keep future-dated releases and undated ("announced, not dated") titles.
         return !date || date > todayIso;
       })
       .sort((a, b) => {
-        const da = (a.release_date ?? '').slice(0, 10);
-        const db = (b.release_date ?? '').slice(0, 10);
+        const da = personCreditDate(a);
+        const db = personCreditDate(b);
         if (da && db && da !== db) return da.localeCompare(db);
         if (da && !db) return -1;
         if (!da && db) return 1;
-        return (a.title ?? '').localeCompare(b.title ?? '', 'en');
+        return creditTitle(a).localeCompare(creditTitle(b), 'en');
       });
 
     for (const entry of candidates) {
       if (addedForPerson >= MAX_ANNOUNCED_PER_PERSON) break;
-      const date = (entry.release_date ?? '').slice(0, 10);
-      const existing = byId.get(entry.id!);
+      const date = personCreditDate(entry);
+      const kind = entry.media_type === 'tv' ? 'tv' : 'movie';
+      const key = `${kind}:${entry.id}`;
+      const existing = byId.get(key);
       const isDirector = person.role === 'director';
       if (existing && (existing.isDirector || !isDirector)) continue;
 
@@ -267,13 +276,13 @@ export function personAnnouncedItems(
         ? `Directed by ${person.name}${date ? '' : ' · Announced (date TBC)'}`
         : `Starring ${person.name}${date ? '' : ' · Announced (date TBC)'}`;
 
-      byId.set(entry.id!, {
+      byId.set(key, {
         date,
         isDirector,
         item: {
           id: entry.id!,
-          title: entry.title,
-          release_date: date || undefined,
+          ...(kind === 'movie' ? { title: creditTitle(entry), release_date: date || undefined }
+            : { name: creditTitle(entry), first_air_date: date || undefined }),
           poster_path: entry.poster_path ?? null,
           backdrop_path: entry.backdrop_path ?? null,
           overview: entry.overview ?? '',
@@ -281,7 +290,7 @@ export function personAnnouncedItems(
           genre_ids: entry.genre_ids,
           vote_average: entry.vote_average,
           vote_count: entry.vote_count,
-          media: 'movie',
+          media: kind,
           kind: 'upcoming',
           reason,
           shortReason,
@@ -296,7 +305,7 @@ export function personAnnouncedItems(
       if (a.date && b.date && a.date !== b.date) return a.date.localeCompare(b.date);
       if (a.date && !b.date) return -1;
       if (!a.date && b.date) return 1;
-      return (a.item.title ?? '').localeCompare(b.item.title ?? '', 'en');
+      return (a.item.title ?? a.item.name ?? '').localeCompare(b.item.title ?? b.item.name ?? '', 'en');
     })
     .map((entry) => entry.item);
 }

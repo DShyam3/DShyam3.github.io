@@ -116,10 +116,10 @@ const filterParam = (value: string | null) => (value && value.length <= 80 ? val
  * link opens on All unless it names a type; a plain visit takes the last
  * type picked.
  */
-export function libraryViewFromParams(params: URLSearchParams, storedType: LibraryType): LibraryView {
+export function libraryViewFromParams(params: URLSearchParams, storedType: LibraryType, fixedShelf?: 'Finished'): LibraryView {
   const named = SHELVES.find((shelf) => shelf !== 'Finished' && shelfSlug(shelf) === params.get('shelf'));
   const legacy = shelfFromParam(params.get('category'));
-  const shelf = named ?? (legacy && legacy.shelf !== 'Finished' ? legacy.shelf : 'Watching');
+  const shelf = fixedShelf ?? named ?? (legacy && legacy.shelf !== 'Finished' ? legacy.shelf : 'Watching');
   const typeParam = params.get('type');
   const type: LibraryType = typeParam === 'all' || typeParam === 'movie' || typeParam === 'tv'
     ? typeParam

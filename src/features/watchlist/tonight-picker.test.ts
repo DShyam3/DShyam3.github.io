@@ -51,6 +51,15 @@ function show(overrides: Partial<WatchlistItem> & { id: string; title: string })
 describe('pickForTonight', () => {
   const today = new Date('2026-12-05T12:00:00Z');
 
+  it('requires a playable episode and excludes undated announced films', () => {
+    const weekly = show({ id: '2', title: 'Weekly' });
+    weekly.seasons![0].episodes[1].release_date = '2026-12-09';
+    const watchlist = [weekly, movie({ id: '3', title: 'In production', release_date: undefined, announced: true })];
+    const options = { watchlist, favourites: [], subscribedPlatforms: null, today };
+    expect(pickForTonight(options).picks).toEqual([]);
+    expect(pickForTonight({ ...options, today: new Date(2026, 11, 9) }).picks[0].nextEpisodeLabel).toBe('S1E2');
+  });
+
   it('leads with an in-progress series and fills remaining slots from To watch', () => {
     const items: WatchlistItem[] = [
       movie({ id: '1', title: 'Loved Sci-Fi', watched: true, personal_rating: 9, genre_ids: [878] }),

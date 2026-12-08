@@ -2,7 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -154,7 +154,10 @@ export function WorkspaceInspectorProvider({ children }: { children: ReactNode }
 
   // A selection belongs to the page it was made on. Only a dialog's claimed
   // detail is told; Travel's ownerless details clear as they always have.
-  useEffect(() => {
+  const lastPath = useRef(pathname);
+  useLayoutEffect(() => {
+    if (lastPath.current === pathname) return;
+    lastPath.current = pathname;
     if (ownerRef.current !== null) replaceDocked();
     setTarget(null);
     writeDocked(null, null);

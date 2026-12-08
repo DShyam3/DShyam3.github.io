@@ -158,6 +158,17 @@ describe('rating-weighted historyPeople and lovedPeopleMovieKeys', () => {
 });
 
 describe('personAnnouncedItems', () => {
+  it('keeps an undated series alongside a film with the same TMDB id and honours the Series filter', () => {
+    const people: HistoryPerson[] = [{ name: 'Actor', role: 'actor', watched: 2, loved: true }];
+    const credits = [{ cast: [
+      { media_type: 'tv', id: 4, name: 'New series', first_air_date: '' },
+      { media_type: 'movie', id: 4, title: 'New film', release_date: '2030-04-10' },
+      { media_type: 'tv', id: 5, name: 'Old series', first_air_date: '2010-01-02' },
+    ] }];
+    expect(personAnnouncedItems(people, credits, '2026-12-07').map(i => i.media)).toEqual(['movie', 'tv']);
+    expect(personAnnouncedItems(people, credits, '2026-12-07', 'tv')).toMatchObject([{ media: 'tv', name: 'New series' }]);
+  });
+
   it('surfaces future-dated and undated announced films from loved people only, soonest first then undated', () => {
     const people: HistoryPerson[] = [
       { name: 'Christopher Nolan', role: 'director', watched: 5, loved: true },
