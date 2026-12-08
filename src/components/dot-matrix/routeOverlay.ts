@@ -10,6 +10,7 @@ export interface MapRouteEndpoint {
   key: string;
   code: string;
   label: string;
+  country?: string | null;
   lat: number;
   lon: number;
 }
