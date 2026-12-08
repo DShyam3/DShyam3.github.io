@@ -171,6 +171,19 @@ Each saved link is checked once a day, at 04:40 UTC. A link is failing after thr
 
 In the admin add and edit form for a link, the URL field comes first. Pasting a web address into it, or leaving it after typing one, reads that page's head tags and fills an empty Name and Description. A home page gives its declared site name; other pages give their title with the site name removed. The description comes from the page's Open Graph or meta description tag. A line under the URL field says what is happening: "Reading the page…", then "Filled in from the page.", "The page gives no name or description." or "Couldn't read that page. Fill in the name and description yourself." Text the owner typed is never overwritten. If the address changes, values the fill put in follow it. `mailto:` and other non-web links are not read, and an edit whose address is unchanged is not read again. The icon still fills from the address.
 
+In the Recipes add and edit form, Source Link is the first field. Pasting a
+recipe page's link fills in whichever of Title, Description, Image URL, Ingredients
+and Instructions are still empty, read from the recipe data the page publishes
+(schema.org Recipe JSON-LD). Ingredients come one per line as the page lists them;
+steps are numbered; a recipe's section names, such as "For the pastry", are
+unnumbered headings. A page with no recipe data fills only its title and
+description. A line under the link field says what is happening: "Reading the
+recipe…", then "Filled in from the page. Check it before saving.", "The page gives
+no recipe details." or "Couldn't read that page. Fill in the recipe yourself."
+Text the owner typed is never overwritten. "Whose recipe" is Mine or From a
+source and sets the Personal or Reference label; an imported recipe is From a
+source, and a recipe left unset is the owner's own.
+
 A link field in an admin form takes only an `http`, `https` or `mailto` address, and the form refuses any other value. A saved address of another kind shows without a link. Images uploaded to a collection must be JPEG, PNG, GIF, WebP or HEIC files, judged by their contents rather than their name.
 
 A stored image that stops loading shows the collection's placeholder tile, the
