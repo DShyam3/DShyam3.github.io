@@ -25,6 +25,7 @@ import { TravelJournalPanel } from './TravelJournalPanel';
 import { TravelJournalWorkspace } from './TravelJournalWorkspace';
 import { TravelImportDialog } from './TravelImportDialog';
 import { TravelBackupDialog } from './TravelBackupDialog';
+import { CountryFlagsDialog } from './CountryFlagsDialog';
 import { TravelItineraryDetail } from './TravelItineraryDetail';
 import { TravelWrappedView } from './TravelWrappedView';
 import { countryFlightRows, countryFlightSummary, countryName, useAirportCountries } from './journal-flights';
@@ -54,7 +55,13 @@ interface RestCountry {
 
 // Module-level cache so returning to /travel does not re-fetch /countries.json
 // and trigger a second full render after the first paint.
-let cachedAllCountries: { code: string; name: string }[] | null = null;
+interface CachedCountryItem {
+    code: string;
+    name: string;
+    capitalName?: string;
+    capitalLatLng?: [number, number];
+}
+let cachedAllCountries: CachedCountryItem[] | null = null;
 
 
 /** The query responsive.css and Index.css use for the side-by-side travel layout. */
@@ -77,6 +84,7 @@ const TravelContent = () => {
     const journal = useTravelJournal();
     const [section, setSection] = useState<'places' | 'wrapped' | 'trips'>('places');
     const [showRoutes, setShowRoutes] = useState(false);
+    const [showCapitals, setShowCapitals] = useState(true);
     const [worldHubsLayer, setWorldHubsLayer] = useState<'off' | 'airports' | 'ports' | 'both'>('off');
     const [routePeriodValue, setRoutePeriodValue] = useState('all');
     const [routeMode, setRouteMode] = useState<TravelTransportKind | 'all'>('all');
@@ -86,9 +94,22 @@ const TravelContent = () => {
     const needWorldPorts = worldHubsLayer === 'ports' || worldHubsLayer === 'both';
     const airportCoords = useAirportCoords(showRoutes || section === 'wrapped' || needWorldAirports);
     const worldPorts = useWorldPorts(needWorldPorts);
+    const [allCountries, setAllCountries] = useState<CachedCountryItem[]>(() => cachedAllCountries ?? []);
     const activeWorldHubs = useMemo<MapWorldHub[] | undefined>(() => {
-        if (worldHubsLayer === 'off') return undefined;
+        if (worldHubsLayer === 'off' && !showCapitals) return undefined;
         const list: MapWorldHub[] = [];
+        if (showCapitals) {
+            for (const c of allCountries) {
+                if (!c.capitalLatLng || !c.capitalName) continue;
+                list.push({
+                    id: `cap:${c.code}`,
+                    kind: 'capital',
+                    name: c.capitalName,
+                    lat: c.capitalLatLng[0],
+                    lon: c.capitalLatLng[1],
+                });
+            }
+        }
         if (needWorldAirports && airportCoords) {
             for (const ap of airportCoords.values()) {
                 list.push({
@@ -113,7 +134,7 @@ const TravelContent = () => {
             }
         }
         return list.length ? list : undefined;
-    }, [worldHubsLayer, needWorldAirports, needWorldPorts, airportCoords, worldPorts]);
+    }, [worldHubsLayer, showCapitals, allCountries, needWorldAirports, needWorldPorts, airportCoords, worldPorts]);
     const routePeriods = useMemo(() => availablePeriods(journal.data.itinerary), [journal.data.itinerary]);
     const routeModes = useMemo(() => availableModes(journal.data.itinerary), [journal.data.itinerary]);
     const completedTransportCount = useMemo(
@@ -249,6 +270,7 @@ const TravelContent = () => {
     const selectItem = useCallback((item: TravelItinerary) => { setSelectedCity(null); setSelectedItemId(item.id); }, []);
     const [importOpen, setImportOpen] = useState(false);
     const [backupOpen, setBackupOpen] = useState(false);
+    const [flagsOpen, setFlagsOpen] = useState(false);
     const [countryError, setCountryError] = useState('');
     const { visitedCountries, addCountry, removeCountry } = useVisitedCountries();
     const { askDelete, deleteDialog } = useDeleteConfirm();
@@ -267,6 +289,10 @@ const TravelContent = () => {
     const visitedCodes = useMemo(
         () => visitedCountries.map(c => c.country_code),
         [visitedCountries],
+    );
+    const visitedCodeSet = useMemo(
+        () => new Set(visitedCodes),
+        [visitedCodes],
     );
     const { byCode: continentByCode, totals: continentTotals, sovereignCodes, loading: continentLoading } = useContinentMap();
 
@@ -302,9 +328,8 @@ const TravelContent = () => {
         flagUrl: string;
     } | null>(null);
 
-    // Admin Country Search
+    // Admin Country Search & world capitals catalogue
     const [countrySearch, setCountrySearch] = useState('');
-    const [allCountries, setAllCountries] = useState<{ code: string, name: string }[]>(() => cachedAllCountries ?? []);
     const [showCountryResults, setShowCountryResults] = useState(false);
 
     useEffect(() => {
@@ -313,9 +338,11 @@ const TravelContent = () => {
         const fetchAll = async () => {
             try {
                 const data = await loadCountriesJson();
-                const sorted = data.map((c) => ({
+                const sorted: CachedCountryItem[] = data.map((c) => ({
                     code: c.cca2,
-                    name: c.name.common
+                    name: c.name.common,
+                    capitalName: c.capital?.[0],
+                    capitalLatLng: c.capitalLatLng,
                 })).sort((a, b) => a.name.localeCompare(b.name));
                 cachedAllCountries = sorted;
                 if (active) setAllCountries(sorted);
@@ -787,8 +814,21 @@ const TravelContent = () => {
                                         wrap={false}
                                         className="text-muted-foreground whitespace-nowrap"
                                     />
+                                    <button
+                                        type="button"
+                                        onClick={() => setFlagsOpen(true)}
+                                        className="ui-hit-area relative inline-flex items-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        aria-label={`Browse all ${places.total} countries, flags, and capitals (${places.visited} visited)`}
+                                    >
+                                        <DotMatrixText
+                                            text={`${places.visited}/${places.total}`}
+                                            size={isMobile ? "xs" : "sm"}
+                                            wrap={false}
+                                            className="whitespace-nowrap"
+                                        />
+                                    </button>
                                     <DotMatrixText
-                                        text={`${places.visited}/${places.total}  ${placesPercent}%`}
+                                        text={`${placesPercent}%`}
                                         size={isMobile ? "xs" : "sm"}
                                         wrap={false}
                                         className="text-muted-foreground whitespace-nowrap"
@@ -996,6 +1036,20 @@ const TravelContent = () => {
                                 </div>
 
                                 <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={showCapitals ? 'secondary' : 'outline'}
+                                        aria-pressed={showCapitals}
+                                        onClick={() => setShowCapitals(prev => !prev)}
+                                        className="h-7 gap-1 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
+                                    >
+                                        <span
+                                            aria-hidden="true"
+                                            className="inline-block h-2 w-2 rounded-full bg-violet-500"
+                                        />
+                                        Capitals
+                                    </Button>
                                     <Select value={worldHubsLayer} onValueChange={v => setWorldHubsLayer(v as 'off' | 'airports' | 'ports' | 'both')}>
                                         <SelectTrigger aria-label="World transport hubs layer" className="h-7 w-auto min-w-[7rem] px-2 text-xs [@media(pointer:coarse)]:min-h-11">
                                             <Globe className="mr-1 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
@@ -1210,6 +1264,7 @@ const TravelContent = () => {
             </div>
             <TravelImportDialog open={importOpen} onOpenChange={setImportOpen} existing={journal.data.itinerary} trips={journal.data.trips} onImport={journal.importItinerary} onEnrich={journal.enrichItinerary} />
             <TravelBackupDialog open={backupOpen} onOpenChange={setBackupOpen} journal={journal} />
+            <CountryFlagsDialog open={flagsOpen} onOpenChange={setFlagsOpen} visitedCodes={visitedCodeSet} onSelectVisitedCountry={handleCountryClick} />
             {deleteDialog}
         </AppShell>
     );

@@ -6,6 +6,8 @@ export interface CountryEntry {
     region: string;
     independent: boolean;
     status: string;
+    capital?: string[];
+    capitalLatLng?: [number, number];
 }
 
 let rawCountriesCache: CountryEntry[] | null = null;

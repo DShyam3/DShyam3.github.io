@@ -884,7 +884,7 @@ export function hitTestRoutes(frame: ProjectedRouteFrame | null, cssX: number, c
 
 export interface MapWorldHub {
   id: string;
-  kind: 'airport' | 'port';
+  kind: 'airport' | 'port' | 'capital';
   name: string;
   code?: string;
   lat: number;
@@ -934,6 +934,7 @@ export function drawWorldHubsOverlay(
 
   const airportHexes = new Map<string, { hex: SelectedHex; label: string }>();
   const portHexes = new Map<string, { hex: SelectedHex; label: string }>();
+  const capitalHexes = new Map<string, { hex: SelectedHex; label: string }>();
 
   for (let i = 0; i < hubs.length; i++) {
     const item = hubs[i];
@@ -947,7 +948,12 @@ export function drawWorldHubsOverlay(
 
     const resolved = resolveHubHex(item);
     if (!resolved) continue;
-    const target = item.hub.kind === 'airport' ? airportHexes : portHexes;
+    const target =
+      item.hub.kind === 'airport'
+        ? airportHexes
+        : item.hub.kind === 'port'
+          ? portHexes
+          : capitalHexes;
     if (!target.has(resolved.h3)) {
       target.set(resolved.h3, { hex: resolved.hex, label: item.hub.code || item.hub.name });
     }
@@ -1013,6 +1019,13 @@ export function drawWorldHubsOverlay(
     isDark ? 'rgba(94, 234, 212, 0.9)' : 'rgba(13, 148, 136, 0.85)',
     1,
   );
+  drawHexBatch(
+    capitalHexes,
+    isDark ? 'rgba(167, 139, 250, 0.72)' : 'rgba(124, 58, 237, 0.65)',
+    isDark ? 'rgba(167, 139, 250, 0.30)' : 'rgba(124, 58, 237, 0.26)',
+    isDark ? 'rgba(196, 181, 253, 0.95)' : 'rgba(109, 40, 217, 0.9)',
+    1,
+  );
 
   // When zoomed in closely, show crisp collision-avoided hub labels anchored above each hex.
   if (zoomedIn) {
@@ -1021,6 +1034,7 @@ export function drawWorldHubsOverlay(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const labelCandidates = [
+      ...[...capitalHexes.values()].map(c => ({ ...c, color: isDark ? '#c4b5fd' : '#6d28d9' })),
       ...[...portHexes.values()].map(p => ({ ...p, color: isDark ? '#5eead4' : '#0f766e' })),
       ...[...airportHexes.values()].map(p => ({ ...p, color: isDark ? '#fda4af' : '#be123c' })),
     ];
