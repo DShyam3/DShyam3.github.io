@@ -594,7 +594,6 @@ Unblocked; this is pure function territory.
 | Books | Reading statistics — pages per month, genre split | feeds 8.D |
 | Articles | Read / unread, estimated reading time from word count | |
 | Articles | Text archived on save | same rot problem as Links |
-| Recipes | Import from URL via `schema.org/Recipe` JSON-LD | open standard, most recipe sites emit it; the largest single win here |
 | Recipes | Serving scaler | **requires quantities stored as `{amount, unit, item}`, not prose. Decide before the table fills** |
 | Recipes | Cook mode — step view, screen held awake via the Wake Lock API | small, disproportionately good |
 | Recipes | Made-it log — date and note per cook | turns a list into a record |
@@ -607,6 +606,9 @@ Unblocked; this is pure function territory.
 **The recipe quantity decision is the only one here that expires.** Every other
 item can be added to a populated table; a serving scaler cannot be retrofitted
 onto free-text ingredients without re-entering them.
+Imports store each ingredient line as the page gives it, so they lose nothing whichever
+shape is chosen (schema.org gives ingredients as text too). What still expires is
+hand-entered ingredients that are not one per line.
 
 Later:
 
@@ -738,7 +740,6 @@ accounts rather than per account.
 1. **8.D primitives**, when a second surface needs the countdown or change feed.
    Do not refactor the watchlist's implementation on spec; refactor when you
    have two callers.
-2. **Recipe JSON-LD import**, after the quantity shape is settled.
 
 The pin-setting UI depends on building the primitives in 8.D.
 Stalled-show detection depends on `watched_at` backfill (8.B) and seeing real

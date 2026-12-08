@@ -3785,6 +3785,16 @@ Decision: A seed's share of a page follows its weight: a favourite or a 9 and up
 
 Closure: On the tree, uncommitted, 2026-12-07; not pushed. The instant path is held by a unit test only (`justLoggedSeeds`), not by a browser check.
 
+### Unrecoverable catch-up watch dates are "date unknown", not release dates — 2026-12-08
+
+Why: On 17-18 Nov 2026 the owner marked old titles watched as catch-up, before the "when did you watch it?" picker shipped (`08084859`, 18 Nov 19:56). Each row took the click time, so Year in Review showed November at 1,190 h and a busiest day of 1,039 h. No other source holds the real dates, so they cannot be recovered.
+
+Decision: Those dates become NULL ("date unknown") rather than release dates. A release date is wrong for anything caught up on later, and NULL is already the state of most older watches. Year in Review and Diary count dated watches only, and the footer names the undated count. Single-episode toggles still stamp now() by design, and Trakt and Letterboxd imports keep their file dates. Picking "Just now" for a whole old show still stamps every episode today; that is the owner's explicit choice, not a bug.
+
+Scope: 1,361 episodes and 100 films watched on 17-18 Nov, released before 2026-10-01, with `watched_edited_at` null. Three recent-release episodes stay dated.
+
+Closure: Migration `20261208100000_clear_bulk_mark_watch_dates` applied to hosted 2026-12-08 via `supabase db push --linked` (dry-run first); committed and pushed in `15f4e39f`. It restores `last_activity_at` on 37 shows and 100 films, because the touch triggers would otherwise reorder Library; 0 mismatches against the local backup `backups/watch-dates-2026-12-08.json`.
+
 ### The For you grid waits for recommendations, not for Likely seen — 2026-12-08
 
 Why: The grid waited for both sources, so it stayed empty for as long as Likely seen took to read the watched films and look up their directors and actors (up to 1.5s), even when the recommendations were ready.
@@ -3808,3 +3818,11 @@ Why: With the 60-second limit the spin-off lookup takes about 43 seconds, but th
 Decision: When fewer than 50 seconds of the nightly pass remain (`WIKIDATA_SPINOFF_MIN_MS`), only the `tv-spinoffs` lookup is skipped; critic and watch links still run. The log line reads `Wikidata cache (Ns left): ...`.
 
 Closure: On the tree, uncommitted; deployed as `watchlist-cron-sync` v57 (2026-12-08 15:56 UTC) from the uncommitted tree, so hosted is ahead of git. Unverified until the next nightly log reads `Wikidata cache (Ns left): tv-spinoffs ... stored`.
+
+### Recipe import does not wait for the quantity shape — 2026-12-08
+
+Why: The recipe import was parked as "after the quantity shape is settled", because the serving scaler needs ingredients as `{amount, unit, item}` and a naive import might have stored prose that would later need re-entering.
+
+Decision: schema.org `recipeIngredient` is free text, so parsing amounts at import or later is the same parser over the same strings. Import therefore stores each line verbatim and does not wait; the quantity decision stays open and is unchanged. The import reuses `links-metadata` (owner-only, every hop through the `fetchPublic` SSRF guard) rather than adding a function.
+
+Closure: Shipped in `28b6243e`, 2026-12-08; `links-metadata` v5 and `item-image` v6 deployed (both boot and refuse a non-owner). Read against seven real recipe pages; not yet used in the live form, which is owner-only.
