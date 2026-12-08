@@ -9,7 +9,7 @@ type Loaded = { items: DiscoveryItem[]; failed: boolean };
 type Page<C> = Loaded & { context: C };
 type Param<C> = { index: number; context: C | null };
 
-function sourceItems(source: DiscoverySource, data: TMDBSearchResponse): DiscoveryItem[] {
+export function sourceItems(source: DiscoverySource, data: TMDBSearchResponse): DiscoveryItem[] {
   return (data.results ?? [])
     .filter((row) => !(row as { adult?: boolean }).adult)
     .map((row) => ({

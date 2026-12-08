@@ -30,7 +30,7 @@ export interface NotSeenEntry {
 }
 
 /**
- * Titles answered "Not seen" under HAVE YOU ALREADY WATCHED?, as
+ * Titles answered "Not seen" on Likely seen tiles, as
  * `media:tmdbId` keys: this browser's copy plus, once it is reachable, the
  * owner's table shared across devices. Kept apart from Not interested and
  * skips (`useDismissedSuggestions`): not having seen a title says nothing
@@ -117,18 +117,8 @@ export function useNotSeen() {
       return next;
     });
   };
-  /** Likely seen's "None of these": every title on screen, in one write. */
-  const markManyNotSeen = (items: ReadonlyArray<{ media: DiscoveryMedia; id: number }>) => {
-    if (items.length === 0) return;
-    setLocal((prev) => {
-      const next = new Set(prev);
-      for (const item of items) next.add(discoveryKey(item.media, item.id));
-      writeNotSeen(next);
-      return next;
-    });
-  };
   /**
-   * Undo for "None of these": takes the titles back out, here and, for the
+   * Revert in Recent answers: takes the titles back out, here and, for the
    * owner, from the table, once any write that may carry them has landed.
    */
   const unmarkNotSeen = async (items: ReadonlyArray<{ media: DiscoveryMedia; id: number }>) => {
@@ -161,5 +151,5 @@ export function useNotSeen() {
   };
   const resettable = local.size + (ownerSynced ? remoteKeys?.size ?? 0 : 0);
 
-  return { notSeen, notSeenEntries, settled, markNotSeen, markManyNotSeen, unmarkNotSeen, resetNotSeen, resettable, ownerSynced };
+  return { notSeen, notSeenEntries, settled, markNotSeen, unmarkNotSeen, resetNotSeen, resettable, ownerSynced };
 }

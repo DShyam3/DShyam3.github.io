@@ -83,6 +83,34 @@ Deno.test('the caller signal ends the lookup', async () => {
   }
 })
 
+Deno.test('the franchise queries wait as long as the caller allows', async () => {
+  const original = globalThis.fetch
+  // The spin-off and seed-franchise queries answer at once; the sibling
+  // queries, the ones that timed out every night, take 50ms.
+  globalThis.fetch = (_input, init) => {
+    const { signal, body } = (init ?? {}) as { signal?: AbortSignal; body?: string }
+    const query = new URLSearchParams(body ?? '').get('query') ?? ''
+    const bindings = query.includes('?seedShowTmdb ?seedLabel')
+      ? [{ seedShowTmdb: { value: '1' }, seedLabel: { value: 'Seed' }, franchise: { value: 'http://www.wikidata.org/entity/Q5' } }]
+      : []
+    const answer = () => new Response(JSON.stringify({ results: { bindings } }))
+    if (!query.includes('VALUES ?franchise')) return Promise.resolve(answer())
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => resolve(answer()), 50)
+      signal?.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason) })
+    })
+  }
+  const warn = console.warn
+  console.warn = () => {}
+  try {
+    assertEquals((await fetchTvSpinoffs([1], { franchiseTimeoutMs: 10 })).siblings, 'failed')
+    assertEquals((await fetchTvSpinoffs([1], { franchiseTimeoutMs: 1_000 })).siblings, 'answered')
+  } finally {
+    globalThis.fetch = original
+    console.warn = warn
+  }
+})
+
 Deno.test('folds critic page ids and the latest Tomatometer per title', () => {
   const v = (value: string) => ({ value })
   const links = criticLinksFromBindings(

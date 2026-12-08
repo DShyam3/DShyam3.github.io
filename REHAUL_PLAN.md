@@ -357,16 +357,16 @@ order, because each step reads the one before.
 
 Decided, with reasons:
 - **Skip is not a dislike.** "Skip these" (formerly "None of these") says no to
-  a page of suggestions, not to having seen them, so it hides a title from the
-  suggestion lists for 90 days and never from HAVE YOU ALREADY WATCHED?. Only
-  the per-title Not interested hides a title across Discover, and no later
+  a page of suggestions, not to the titles, so it hides each from FOR YOU
+  (Likely seen included) and Coming soon for 90 days, never from franchise
+  cards. Only the per-title Not interested hides a title across Discover, and no later
   skip undoes it: the client's merge and a trigger on the table both keep the
   stronger answer, so a stale device cannot weaken one. The 1,679 answers
   made before the split were guessed from timestamps: one shared by several
   rows came from one statement, a bulk button or a browser handover, so it is
   a skip, except the earliest group (44 rows, the first handover when the
   table went live), which holds per-title clicks. A wrong skip is the costlier
-  guess: the title comes back on franchise cards and in Likely seen.
+  guess: the title stays on franchise cards and returns to FOR YOU after 90 days.
 - **Liked / didn't like is the personal rating** (0.5–10, `watchlist_ratings`),
   not a second signal. The library already asks "Watched — rate it?" and seeds
   already read ratings (8 and up lead, under 6 never seed). A thumbs control

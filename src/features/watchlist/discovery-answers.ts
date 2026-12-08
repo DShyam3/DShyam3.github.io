@@ -2,10 +2,9 @@ import type { DiscoveryMedia } from './discovery';
 
 /**
  * Why a title was turned down. `not_interested` is the per-title button and
- * hides the title everywhere. `skip` is the bulk button under YOU MIGHT LIKE:
- * it says no to a page of suggestions, not to having seen them, so it hides
- * a title from the suggestion lists for `SKIP_DAYS` and never from HAVE YOU
- * ALREADY WATCHED?.
+ * hides the title everywhere. `skip` is FOR YOU's bulk Skip these: it says
+ * no to a page of suggestions, not to the titles, so it hides a title from
+ * the suggestion lists for `SKIP_DAYS` and never from franchise cards.
  */
 export type DismissReason = 'not_interested' | 'skip';
 /** Where the answer was given; `unknown` for answers older than the column. */
@@ -129,7 +128,7 @@ export function notInterestedKeys(answers: DismissalAnswers): Set<string> {
 }
 
 /**
- * Titles kept out of the suggestion lists (Coming soon, YOU MIGHT LIKE): Not
+ * Titles kept out of the suggestion lists (Coming soon, FOR YOU): Not
  * interested, and skips younger than `SKIP_DAYS`.
  */
 export function hiddenFromSuggestionKeys(answers: DismissalAnswers, now: number): Set<string> {
