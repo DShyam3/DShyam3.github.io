@@ -421,31 +421,19 @@ export class HexLevels {
             return out;
         };
 
-        const visible1 = filterLevel([...this.rootKeys], 1);
-        if (patchRes === 1) return visible1.map(([k]) => k);
-
-        const visible2 = filterLevel(
-            visible1.flatMap(([k]) => cellToChildren(k, 2)),
-            2,
-        );
-        if (patchRes === 2) return visible2.map(([k]) => k);
-
-        const visible3 = filterLevel(
-            visible2.flatMap(([k]) => cellToChildren(k, 3)),
-            3,
-        );
-        if (patchRes === 3) return visible3.map(([k]) => k);
-
-        const visible4 = filterLevel(
-            visible3.flatMap(([k]) => cellToChildren(k, 4)),
-            4,
-        );
-        return visible4.map(([k]) => k);
+        let current = filterLevel([...this.rootKeys], 1);
+        for (let r = 2; r <= patchRes; r++) {
+            current = filterLevel(
+                current.flatMap(([k]) => cellToChildren(k, r)),
+                r,
+            );
+        }
+        return current.map(([k]) => k);
     }
 
     private evict(now: number) {
         const active = new Set([...this.visible, ...this.states.keys()]);
-        for (const res of [4, 5, 6, 7, 8] as DetailRes[]) {
+        for (const res of [4, 5, 6, 7, 8, 9, 10] as DetailRes[]) {
             const mine = [...this.store.entries()].filter(([, p]) => p.res === res);
             let excess = mine.length - CAP[res];
             if (excess <= 0) continue;
@@ -548,7 +536,7 @@ export class HexLevels {
 
         const activeDetailRes = (want > 3 ? want : (this.prevDisplayed && this.prevDisplayed > 3 ? this.prevDisplayed : this.displayed)) as DetailRes;
         const targetPatchRes = patchResFor(activeDetailRes);
-        const viewKey = `${targetPatchRes}|${!!this.patchKeys[4]}${!!this.patchKeys[5]}${!!this.patchKeys[6]}${!!this.patchKeys[7]}${!!this.patchKeys[8]}|${view.width}|${view.height}|${view.radius.toFixed(1)}|${view.cosRot.toFixed(4)}|${view.sinRot.toFixed(4)}|${view.sinLat.toFixed(4)}|${view.flatX.toFixed(0)}|${view.flatY.toFixed(0)}|${view.flatW.toFixed(0)}|${view.progress}`;
+        const viewKey = `${targetPatchRes}|${!!this.patchKeys[4]}${!!this.patchKeys[5]}${!!this.patchKeys[6]}${!!this.patchKeys[7]}${!!this.patchKeys[8]}${!!this.patchKeys[9]}${!!this.patchKeys[10]}|${view.width}|${view.height}|${view.radius.toFixed(1)}|${view.cosRot.toFixed(4)}|${view.sinRot.toFixed(4)}|${view.sinLat.toFixed(4)}|${view.flatX.toFixed(0)}|${view.flatY.toFixed(0)}|${view.flatW.toFixed(0)}|${view.progress}`;
         if (viewKey !== this.visibleView) {
             const onScreen = this.patchesOnScreen(view, pxPerRad, targetPatchRes);
             if (onScreen) {
