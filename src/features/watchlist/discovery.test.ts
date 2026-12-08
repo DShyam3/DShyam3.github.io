@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIKELY_SEEN_POOL_PAGES, LIKELY_SEEN_TOP_PAGES, admitWildcards, curateDiscovery, discoverySeeds, filmGroupsNeeded, franchiseUpcomingItems, interleaveBySeed, interleaveFreshBySeed, interleaveUpcoming, keepFirstSeenOrder, keepHeldInPlace, LIKELY_SEEN_LANGUAGE_MIN_VOTES, likelySeenConsensus, likelySeenLanguage, likelySeenPoolPageItems, likelySeenPoolSources, likelySeenStillPaging, likelySeenTmdbPage, upcomingGenreParams, upcomingRelevanceScore, type DiscoveryItem } from './discovery';
+import { LIKELY_SEEN_POOL_PAGES, LIKELY_SEEN_TOP_PAGES, admitWildcards, curateDiscovery, discoverySeeds, filmGroupsNeeded, forYouTiles, justLoggedSeeds, loggedStates, SEED_LIMITS, franchiseUpcomingItems, interleaveBySeed, interleaveFreshBySeed, interleaveUpcoming, keepFirstSeenOrder, keepHeldInPlace, LIKELY_SEEN_LANGUAGE_MIN_VOTES, likelySeenConsensus, likelySeenLanguage, likelySeenPoolPageItems, likelySeenPoolSources, likelySeenStillPaging, likelySeenTmdbPage, upcomingGenreParams, upcomingRelevanceScore, type DiscoveryItem } from './discovery';
 import { buildTasteProfiles, tasteTitles } from './taste-profile';
 import type { DismissalAnswer, DismissalAnswers } from './discovery-answers';
 import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
@@ -37,7 +37,7 @@ const makeDiscoveryItem = (overrides: Partial<DiscoveryItem>): DiscoveryItem => 
 const weekZero = new Date(0);
 
 describe('discoverySeeds', () => {
-  it('takes turns between scores, favourites, recent watches and upcoming saves, then other saved titles', () => {
+  it('takes turns between scores, favourites and recent watches, then upcoming saves, then other saved titles', () => {
     const watchlist: WatchlistItem[] = [
       makeWatchlistItem({ id: '1', title: 'Good Show', category: 'TV Shows', tmdb_id: 20, personal_rating: 8 }),
       makeWatchlistItem({ id: '2', title: 'Great Movie', category: 'Movies', tmdb_id: 30, personal_rating: 9.5 }),
@@ -60,12 +60,32 @@ describe('discoverySeeds', () => {
       'Because you rated Great Movie 9.5/10',
       'Because you favourited New Fav',
       'Because you watched Okay Movie',
-      'Because you’re waiting for Sooner Film',
       'Because you rated Good Show 8/10',
       'Because you favourited Old Fav',
+      'Because you’re waiting for Sooner Film',
       'Because you’re waiting for Later Film',
       'Based on Unrated Movie in your library',
     ]);
+    // Loved titles give six, seen ones four, titles only saved two.
+    const limits = Object.fromEntries(seeds.map((seed) => [seed.title, [seed.limit, seed.seen]]));
+    expect(limits).toEqual({
+      'Great Movie': [SEED_LIMITS.loved, true],
+      'New Fav': [SEED_LIMITS.loved, true],
+      'Old Fav': [SEED_LIMITS.loved, true],
+      'Okay Movie': [SEED_LIMITS.seen, true],
+      'Good Show': [SEED_LIMITS.seen, true],
+      'Sooner Film': [SEED_LIMITS.saved, false],
+      'Later Film': [SEED_LIMITS.saved, false],
+      'Unrated Movie': [SEED_LIMITS.saved, false],
+    });
+  });
+
+  it('puts seen titles ahead of ones only saved among the rest of the library', () => {
+    const watchlist: WatchlistItem[] = [
+      makeWatchlistItem({ id: '1', title: 'A Saved', category: 'Movies', tmdb_id: 1 }),
+      makeWatchlistItem({ id: '2', title: 'B Seen', category: 'Movies', tmdb_id: 2, watched: true }),
+    ];
+    expect(discoverySeeds(watchlist, [], weekZero).map((seed) => seed.title)).toEqual(['B Seen', 'A Saved']);
   });
 
   it('waits only for new titles; a series kept up with is watched, one with no date is saved', () => {
@@ -128,7 +148,7 @@ describe('discoverySeeds', () => {
     ];
 
     expect(discoverySeeds(watchlist, favourites, weekZero)).toEqual([
-      { id: 14, media: 'tv', title: 'Active Show', reason: 'Based on Active Show in your library' },
+      { id: 14, media: 'tv', title: 'Active Show', reason: 'Based on Active Show in your library', limit: SEED_LIMITS.seen, seen: true },
     ]);
   });
 
@@ -307,14 +327,69 @@ describe('likelySeenConsensus', () => {
       makeDiscoveryItem({ id: 12, media: 'movie', title: 'Future Hit', release_date: '2027-01-01', kind: 'recommendation', seedKey: 'movie:2' }),
     ];
 
-    const out = likelySeenConsensus(items, today, 2);
+    const out = likelySeenConsensus(items, new Set(['tv:1', 'tv:2', 'movie:1', 'movie:2']), today, 2);
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({
       id: 10,
       media: 'tv',
-      shortReason: 'In 2 of your lists',
-      reason: 'Recommended across 2 titles in your library',
+      shortReason: 'Like 2 you’ve watched',
+      reason: 'Recommended by 2 titles you’ve watched',
     });
+  });
+
+  it('counts only seeds you have seen, and only widely watched titles', () => {
+    const today = new Date(2026, 10, 18);
+    const film = (id: number, seedKey: string, vote_count: number) =>
+      makeDiscoveryItem({ id, title: `Film ${id}`, release_date: '2010-01-01', kind: 'recommendation', seedKey, vote_count });
+    const items = [film(1, 'movie:a', 5000), film(1, 'movie:saved', 5000), film(2, 'movie:a', 80), film(2, 'movie:b', 80), film(3, 'movie:a', 5000), film(3, 'movie:b', 5000)];
+    expect(likelySeenConsensus(items, new Set(['movie:a', 'movie:b']), today).map((item) => item.id)).toEqual([3]);
+  });
+
+  it('asks fewer votes of a series than of a film', () => {
+    const today = new Date(2026, 10, 18);
+    const rec = (id: number, media: 'movie' | 'tv', seedKey: string) =>
+      makeDiscoveryItem({ id, media, title: `Title ${id}`, release_date: '2010-01-01', first_air_date: '2010-01-01', kind: 'recommendation', seedKey, vote_count: 300 });
+    const items = [rec(1, 'movie', 'movie:a'), rec(1, 'movie', 'movie:b'), rec(2, 'tv', 'tv:a'), rec(2, 'tv', 'tv:b')];
+    expect(likelySeenConsensus(items, new Set(['movie:a', 'movie:b', 'tv:a', 'tv:b']), today).map((item) => `${item.media}:${item.id}`)).toEqual(['tv:2']);
+  });
+});
+
+describe('per-seed shares', () => {
+  it('gives each seed its own share of a page', () => {
+    const rec = (id: number, seedKey: string) => makeDiscoveryItem({ id, kind: 'recommendation', seedKey });
+    const items = [...[1, 2, 3, 4, 5, 6, 7].map((id) => rec(id, 'movie:loved')), ...[11, 12, 13].map((id) => rec(id, 'movie:saved'))];
+    const limitOf = (seedKey: string) => (seedKey === 'movie:loved' ? SEED_LIMITS.loved : SEED_LIMITS.saved);
+    expect(interleaveFreshBySeed(items, new Set(), undefined, limitOf).map((item) => item.id)).toEqual([1, 11, 2, 12, 3, 4, 5, 6]);
+    // Production always ranks by a score first; the shares must hold there too.
+    expect(interleaveFreshBySeed(items, new Set(), () => 0, limitOf).map((item) => item.id)).toEqual([1, 11, 2, 12, 3, 4, 5, 6]);
+  });
+});
+
+describe('justLoggedSeeds', () => {
+  const today = new Date(2026, 10, 18, 12);
+  const film = (overrides: Partial<WatchlistItem>) => makeWatchlistItem({ category: 'Movies', ...overrides });
+
+  it('picks titles seen for the first time or newly rated 8 and up, nothing else', () => {
+    const before = loggedStates([
+      film({ id: '1', title: 'Was Saved', tmdb_id: 1 }),
+      film({ id: '2', title: 'Rated Now', tmdb_id: 2, watched: true }),
+      film({ id: '3', title: 'Already Loved', tmdb_id: 3, watched: true, personal_rating: 9 }),
+      film({ id: '4', title: 'Still Saved', tmdb_id: 4 }),
+    ], today);
+    const now = [
+      film({ id: '1', title: 'Was Saved', tmdb_id: 1, watched: true }),
+      film({ id: '2', title: 'Rated Now', tmdb_id: 2, watched: true, personal_rating: 9 }),
+      film({ id: '3', title: 'Already Loved', tmdb_id: 3, watched: true, personal_rating: 10 }),
+      film({ id: '4', title: 'Still Saved', tmdb_id: 4 }),
+      film({ id: '5', title: 'Added As Seen', tmdb_id: 5, watched: true }),
+      film({ id: '6', title: 'Added Saved', tmdb_id: 6 }),
+      film({ id: '7', title: 'Seen But Disliked', tmdb_id: 7, watched: true, personal_rating: 4 }),
+    ];
+    expect(justLoggedSeeds(before, now, [], today).map((seed) => [seed.title, seed.reason, seed.limit])).toEqual([
+      ['Was Saved', 'Because you just watched Was Saved', SEED_LIMITS.seen],
+      ['Rated Now', 'Because you rated Rated Now 9/10', SEED_LIMITS.loved],
+      ['Added As Seen', 'Because you just watched Added As Seen', SEED_LIMITS.seen],
+    ]);
   });
 });
 
@@ -333,6 +408,31 @@ describe('keepFirstSeenOrder', () => {
     keepFirstSeenOrder([{ id: 'a' }, { id: 'b' }, { id: 'c' }], key, seen);
     expect(keepFirstSeenOrder([{ id: 'c' }, { id: 'a' }], key, seen).map(key)).toEqual(['a', 'c']);
     expect(keepFirstSeenOrder([{ id: 'd' }, { id: 'b' }, { id: 'c' }], key, seen).map(key)).toEqual(['b', 'c', 'd']);
+  });
+});
+
+describe('forYouTiles', () => {
+  const rec = (id: number) => makeDiscoveryItem({ id, kind: 'recommendation' });
+  const ids = (list: DiscoveryItem[]) => list.map((item) => item.id);
+
+  it('shows nothing until the recommendations have settled, then lets both lists take turns', () => {
+    const seen = new Map<string, number>();
+    expect(forYouTiles([rec(1), rec(2)], [], seen, false)).toEqual([]);
+    expect(ids(forYouTiles([rec(1), rec(2), rec(3)], [rec(11), rec(12)], seen, true))).toEqual([1, 11, 2, 12, 3]);
+  });
+
+  it('does not wait for Likely seen: its tiles join after the recommendations already shown', () => {
+    const seen = new Map<string, number>();
+    expect(ids(forYouTiles([rec(1), rec(2)], [], seen, true))).toEqual([1, 2]);
+    expect(ids(forYouTiles([rec(1), rec(2), rec(3)], [rec(11), rec(12)], seen, true))).toEqual([1, 2, 11, 12, 3]);
+  });
+
+  it('keeps every tile in its place once shown: one leaving closes the gap, new ones go last', () => {
+    const seen = new Map<string, number>();
+    forYouTiles([rec(1), rec(2)], [rec(11), rec(12)], seen, true);
+    // Recommendation 1 answered, a new Likely seen arrives; nothing reshuffles,
+    // and a loading flicker after the first showing never empties the grid.
+    expect(ids(forYouTiles([rec(2)], [rec(11), rec(12), rec(13)], seen, false))).toEqual([11, 2, 12, 13]);
   });
 });
 
@@ -455,7 +555,7 @@ describe('wildcards on a page of suggestions', () => {
 
   it('never counts a wildcard as a seed agreeing on a title', () => {
     const items = [rec(10, 'movie:a'), { ...wild(10), seedKey: 'wildcard:movie' }];
-    expect(likelySeenConsensus(items, new Date(2026, 10, 18), 2)).toEqual([]);
+    expect(likelySeenConsensus(items, new Set(['movie:a', 'wildcard:movie']), new Date(2026, 10, 18), 2)).toEqual([]);
   });
 });
 
@@ -643,23 +743,17 @@ describe('likelySeenLanguage with answers', () => {
 });
 
 describe('likelySeenStillPaging', () => {
-  const base = { ready: true, shown: 0, target: 12, libraryLoading: false, failed: false, fetchingNext: false, hasNext: true, autoPagesLeft: 3, answerPagesLeft: 0, onScreen: true };
+  const base = { ready: true, shown: 0, target: 12, libraryLoading: false, failed: false, fetchingNext: false, hasNext: true, autoPagesLeft: 3 };
 
-  it('is paging while a page is on its way or one is still to be asked for', () => {
+  it('is paging while a page is on its way or an automatic one is still to be asked for', () => {
     expect(likelySeenStillPaging(base)).toBe(true);
     expect(likelySeenStillPaging({ ...base, autoPagesLeft: 0, fetchingNext: true })).toBe(true);
-    expect(likelySeenStillPaging({ ...base, autoPagesLeft: 0, answerPagesLeft: 2 })).toBe(true);
   });
 
-  it('is done once the pages it would ask for are spent or there are none', () => {
+  it('is done once its automatic pages are spent or there are none, even with nothing shown', () => {
+    expect(likelySeenStillPaging({ ...base, autoPagesLeft: 0 })).toBe(false);
     expect(likelySeenStillPaging({ ...base, shown: 3, autoPagesLeft: 0 })).toBe(false);
     expect(likelySeenStillPaging({ ...base, hasNext: false })).toBe(false);
-  });
-
-  it('pages on past its allowances while the grid is empty and on screen, until the pool runs out', () => {
-    expect(likelySeenStillPaging({ ...base, autoPagesLeft: 0 })).toBe(true);
-    expect(likelySeenStillPaging({ ...base, autoPagesLeft: 0, hasNext: false })).toBe(false);
-    expect(likelySeenStillPaging({ ...base, autoPagesLeft: 0, onScreen: false })).toBe(false);
   });
 
   it('is not paging before the grid opens, when it is full, or after a failure', () => {

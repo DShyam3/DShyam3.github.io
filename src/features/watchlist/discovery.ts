@@ -1,11 +1,20 @@
 import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
 import { libraryShelf, libraryStatus, nextAirDate, type LibraryType } from './library-state';
-import { avoidedGenres, type TasteProfile } from './taste-profile';
+import { avoidedGenres, SEEN_STATUSES, type TasteProfile } from './taste-profile';
 import type { TMDBSearchItem } from './tmdb-types';
 import { languageDisplayName } from './language-groups';
 
 export type DiscoveryMedia = 'movie' | 'tv';
-export interface DiscoverySeed { id: number; media: DiscoveryMedia; title: string; reason: string }
+export interface DiscoverySeed {
+  id: number;
+  media: DiscoveryMedia;
+  title: string;
+  reason: string;
+  /** Titles one page may show from it; see `SEED_LIMITS`. */
+  limit: number;
+  /** Seen or part-seen, so what it points to may be seen too (`likelySeenConsensus`). */
+  seen: boolean;
+}
 export interface DiscoveryItem extends TMDBSearchItem {
   media: DiscoveryMedia;
   reason: string;
@@ -38,19 +47,37 @@ const ROTATING_POOL = 24;
 
 export const mediaOf = (item: WatchlistItem): DiscoveryMedia => (item.category === 'Movies' ? 'movie' : 'tv');
 
+/**
+ * Titles one page may show from a seed, by how much it says about taste: a
+ * favourite or a 9 and up most, anything seen the usual four, a title only
+ * saved two (a backlog of hundreds says little until it is watched).
+ */
+export const SEED_LIMITS = { loved: 6, seen: 4, saved: 2 } as const;
+const seedLimit = (loved: boolean, seen: boolean) => (loved ? SEED_LIMITS.loved : seen ? SEED_LIMITS.seen : SEED_LIMITS.saved);
+/** Rated, or seen or part-seen by its status: a rating is only given to what was watched. */
+const seenInLibrary = (item: WatchlistItem, today: Date) => item.personal_rating != null || SEEN_STATUSES.has(libraryStatus(item, today));
+/** Hidden, stopped and low-scored titles are never seeds. */
+const usableSeed = (item: WatchlistItem) =>
+  Boolean(item.tmdb_id) && item.library_state !== 'hidden' && item.library_state !== 'stopped'
+  && (item.personal_rating == null || item.personal_rating >= 6);
+const favouriteKeysOf = (favourites: FavouriteItem[]) =>
+  new Set(favourites.flatMap((item) => (item.tmdb_id ? [discoveryKey(item.media_type, item.tmdb_id)] : [])));
+
 /** Whole weeks since the epoch, so the rotation turns over every week. */
 export const weekIndex = (today: Date) => Math.floor(today.getTime() / (7 * 24 * 60 * 60 * 1000));
 
 /**
- * Every title worth asking TMDB "more like this" about. Five signals --
- * high personal scores, favourites newest first, recent watches, shows in
- * progress, and saved titles not out yet (soonest first) -- take turns, so
- * no one signal (101 favourites, say) fills every page. Anything else saved
- * follows. Hidden, stopped and low-scored titles are never seeds.
+ * Every title worth asking TMDB "more like this" about. Four signals --
+ * high personal scores, favourites newest first, recent watches and shows in
+ * progress -- take turns, so no one signal (101 favourites, say) fills every
+ * page. Saved titles not out yet follow (soonest first), then the rest of
+ * the library, seen before only saved. Hidden, stopped and low-scored titles
+ * are never seeds. Each seed carries its `SEED_LIMITS` share.
  *
  * The strong part of the list rotates weekly, so the first page differs from
- * week to week; paging on walks the whole list. An unreleased title often
- * has few TMDB recommendations yet, which the turn-taking absorbs.
+ * week to week; paging on walks the whole list. Saved titles not out yet
+ * come after the four signals: an unreleased title has few TMDB
+ * recommendations yet.
  */
 export function discoverySeeds(
   watchlist: WatchlistItem[],
@@ -58,15 +85,18 @@ export function discoverySeeds(
   today = new Date(),
   type: LibraryType = 'all',
 ): DiscoverySeed[] {
-  const usable = watchlist.filter((item) => {
-    if (!item.tmdb_id) return false;
-    if (item.library_state === 'hidden' || item.library_state === 'stopped') return false;
-    return item.personal_rating == null || item.personal_rating >= 6;
-  });
+  const usable = watchlist.filter(usableSeed);
   const blocked = new Set(
     watchlist.filter((item) => item.tmdb_id && !usable.includes(item)).map((item) => discoveryKey(mediaOf(item), item.tmdb_id!)),
   );
-  const seed = (item: WatchlistItem, reason: string): DiscoverySeed => ({ id: item.tmdb_id!, media: mediaOf(item), title: item.title, reason });
+  const favouriteKeys = favouriteKeysOf(favourites);
+  // Once per title: status walks a series' episodes, and the sort below asks often.
+  const seenOf = new Map(usable.map((item) => [item, seenInLibrary(item, today)]));
+  const seed = (item: WatchlistItem, reason: string): DiscoverySeed => {
+    const seen = seenOf.get(item) ?? false;
+    const loved = favouriteKeys.has(discoveryKey(mediaOf(item), item.tmdb_id!)) || (item.personal_rating ?? 0) >= 9;
+    return { id: item.tmdb_id!, media: mediaOf(item), title: item.title, reason, limit: seedLimit(loved, seen), seen };
+  };
 
   const hasFranchise = (item: WatchlistItem) => item.collection_id != null || Boolean(item.franchise);
 
@@ -77,7 +107,7 @@ export function discoverySeeds(
   const favoured = favourites
     .filter((item) => item.tmdb_id && !blocked.has(discoveryKey(item.media_type, item.tmdb_id)))
     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '') || a.title.localeCompare(b.title))
-    .map((item): DiscoverySeed => ({ id: item.tmdb_id!, media: item.media_type, title: item.title, reason: `Because you favourited ${item.title}` }));
+    .map((item): DiscoverySeed => ({ id: item.tmdb_id!, media: item.media_type, title: item.title, reason: `Because you favourited ${item.title}`, limit: SEED_LIMITS.loved, seen: true }));
   const recent = usable
     .filter((item) => item.watched_at)
     .sort((a, b) => Number(hasFranchise(b)) - Number(hasFranchise(a)) || (b.watched_at ?? '').localeCompare(a.watched_at ?? ''))
@@ -96,11 +126,11 @@ export function discoverySeeds(
     .sort((a, b) => a.date.localeCompare(b.date) || a.item.title.localeCompare(b.item.title))
     .map(({ item }) => seed(item, `Because you’re waiting for ${item.title}`));
   const saved = [...usable]
-    .sort((a, b) => Number(hasFranchise(b)) - Number(hasFranchise(a)) || a.title.localeCompare(b.title))
+    .sort((a, b) => Number(seenOf.get(b)) - Number(seenOf.get(a)) || Number(hasFranchise(b)) - Number(hasFranchise(a)) || a.title.localeCompare(b.title))
     .map((item) => seed(item, `Based on ${item.title} in your library`));
 
   const seen = new Set<string>();
-  const ordered = [...takeTurns([rated, favoured, recent, watching, awaited]), ...saved].filter((item) => {
+  const ordered = [...takeTurns([rated, favoured, recent, watching]), ...awaited, ...saved].filter((item) => {
     if (type !== 'all' && item.media !== type) return false;
     const key = discoveryKey(item.media, item.id);
     if (seen.has(key)) return false;
@@ -259,13 +289,11 @@ export function likelySeenPoolPageItems(
 }
 
 /**
- * Whether Likely seen is still paging its pool for a grid short of `target`:
- * a page on its way (which can wait a minute for Discover's share of calls),
- * or one still to ask for, automatic or after a None of these. An empty grid
- * on screen pages on past both allowances until the pool runs out: a large
- * library can know every title on a run of pages. The paging effect asks for a page on
- * exactly this, and an empty grid then says it is still looking, not that
- * nothing was found.
+ * Whether Likely seen is still paging its pool for a share of FOR YOU short
+ * of `target`: a page on its way (which can wait a minute for Discover's
+ * share of calls), or an automatic one still to ask for. Never past those:
+ * with a large library a whole run of pool pages can curate down to nothing,
+ * and walking it would hold up the recommendations' calls.
  */
 export function likelySeenStillPaging(state: {
   ready: boolean;
@@ -276,12 +304,9 @@ export function likelySeenStillPaging(state: {
   fetchingNext: boolean;
   hasNext: boolean;
   autoPagesLeft: number;
-  answerPagesLeft: number;
-  /** Likely seen is shown, so an empty grid may page on. */
-  onScreen: boolean;
 }): boolean {
   if (!state.ready || state.shown >= state.target || state.libraryLoading || state.failed) return false;
-  return state.fetchingNext || (state.hasNext && ((state.onScreen && state.shown === 0) || state.autoPagesLeft > 0 || state.answerPagesLeft > 0));
+  return state.fetchingNext || (state.hasNext && state.autoPagesLeft > 0);
 }
 
 export const MAX_SUGGESTIONS_PER_SEED = 4;
@@ -295,14 +320,14 @@ export const WILDCARDS_PER_PAGE = 2;
  */
 export function interleaveBySeed(
   items: DiscoveryItem[],
-  maxPerSeed = MAX_SUGGESTIONS_PER_SEED,
+  maxPerSeed: number | ((seedKey: string) => number) = MAX_SUGGESTIONS_PER_SEED,
 ): DiscoveryItem[] {
   const groups = new Map<string, DiscoveryItem[]>();
   for (const item of items) {
     const key = item.seedKey ?? '';
     const existing = groups.get(key);
     if (existing) {
-      const cap = item.wildcard ? WILDCARDS_PER_PAGE : maxPerSeed;
+      const cap = item.wildcard ? WILDCARDS_PER_PAGE : typeof maxPerSeed === 'number' ? maxPerSeed : maxPerSeed(key);
       if (key.startsWith('filler:') || cap <= 0 || existing.length < cap) {
         existing.push(item);
       }
@@ -333,16 +358,18 @@ export function interleaveFreshBySeed(
   items: DiscoveryItem[],
   known: ReadonlySet<string>,
   score?: (item: DiscoveryItem) => number,
+  /** Each seed's share (its `limit`); four when not given. */
+  limitOf?: (seedKey: string) => number,
 ): DiscoveryItem[] {
   const fresh = items.filter((item) => !known.has(discoveryKey(item.media, item.id)));
-  if (!score) return interleaveBySeed(fresh);
+  if (!score) return interleaveBySeed(fresh, limitOf);
   const seedOrder = new Map<string, number>();
   for (const item of fresh) if (!seedOrder.has(item.seedKey ?? '')) seedOrder.set(item.seedKey ?? '', seedOrder.size);
   const ranked = fresh
     .map((item, index) => ({ item, index, seed: seedOrder.get(item.seedKey ?? '')!, fit: item.wildcard ? 0 : score(item) }))
     .sort((a, b) => a.seed - b.seed || b.fit - a.fit || a.index - b.index)
     .map(({ item }) => item);
-  return interleaveBySeed(ranked);
+  return interleaveBySeed(ranked, limitOf);
 }
 
 /**
@@ -356,6 +383,62 @@ export function keepFirstSeenOrder<T>(items: readonly T[], keyOf: (item: T) => s
     if (!seen.has(key)) seen.set(key, seen.size);
   }
   return [...items].sort((a, b) => (seen.get(keyOf(a)) ?? 0) - (seen.get(keyOf(b)) ?? 0));
+}
+
+/**
+ * FOR YOU's one grid: recommendations and Likely seen take turns. Nothing is
+ * shown until the recommendations have `settled`, so films and series start
+ * out taking turns; Likely seen, slower to gather, joins as it arrives. Once
+ * shown, every tile keeps its first place, so a late tile goes last.
+ */
+export function forYouTiles(
+  recommendations: readonly DiscoveryItem[],
+  likelySeen: readonly DiscoveryItem[],
+  seen: Map<string, number>,
+  settled: boolean,
+): DiscoveryItem[] {
+  if (seen.size === 0 && !settled) return [];
+  return keepFirstSeenOrder(takeTurns([recommendations, likelySeen]), (item) => discoveryKey(item.media, item.id), seen);
+}
+
+/** A library title as it stood, to spot what was logged since. */
+export interface LoggedState { seen: boolean; rating: number | null }
+
+export function loggedStates(watchlist: WatchlistItem[], today = new Date()): Map<string, LoggedState> {
+  return new Map(watchlist.flatMap((item) => (item.tmdb_id
+    ? [[discoveryKey(mediaOf(item), item.tmdb_id), { seen: seenInLibrary(item, today), rating: item.personal_rating ?? null }] as const]
+    : [])));
+}
+
+/**
+ * Titles logged since `before`: seen for the first time (added as seen
+ * included), or rated 8 and up. FOR YOU asks TMDB about each at once, so
+ * logging something answers with more like it rather than waiting for the
+ * next load. Never a hidden, stopped or low-scored title.
+ */
+export function justLoggedSeeds(
+  before: ReadonlyMap<string, LoggedState>,
+  watchlist: WatchlistItem[],
+  favourites: FavouriteItem[],
+  today = new Date(),
+): DiscoverySeed[] {
+  const favouriteKeys = favouriteKeysOf(favourites);
+  return watchlist.filter(usableSeed).flatMap((item): DiscoverySeed[] => {
+    const key = discoveryKey(mediaOf(item), item.tmdb_id!);
+    const was = before.get(key);
+    const rating = item.personal_rating ?? 0;
+    const rated = rating >= 8 && (was?.rating ?? 0) < 8;
+    // `was?.seen` first: a series' seen check walks every episode.
+    if (!rated && (was?.seen || !seenInLibrary(item, today))) return [];
+    return [{
+      id: item.tmdb_id!,
+      media: mediaOf(item),
+      title: item.title,
+      reason: rated ? `Because you rated ${item.title} ${rating}/10` : `Because you just watched ${item.title}`,
+      limit: seedLimit(favouriteKeys.has(key) || rating >= 9, true),
+      seen: true,
+    }];
+  });
 }
 
 /** A tile kept on screen after its title has left the list. */
@@ -425,8 +508,8 @@ export function admitWildcards<T extends { wildcard?: boolean }>(
 }
 
 /**
- * How many film collections with something unanswered HAVE YOU ALREADY
- * WATCHED? needs before it can stop checking older ones. Films and series
+ * How many film collections with something unanswered FOR YOU needs
+ * before it can stop checking older ones. Films and series
  * take turns on screen, a film first, so in All at least half the cards are
  * films whenever there are enough, however many spin-off groups there are.
  */
@@ -589,13 +672,20 @@ export function interleaveUpcoming(
 }
 
 /**
- * Finds released titles recommended independently by `minSeeds` or more
- * distinct titles in the library (multi-seed consensus) so obvious
- * "Likely seen" classics can be surfaced in HAVE YOU ALREADY WATCHED?
- * rather than cluttering YOU MIGHT LIKE.
+ * How widely watched a title several of yours point to must be before it is
+ * likely seen. Series draw fewer TMDB votes, as in `wildcards.ts`.
+ */
+const LIKELY_SEEN_CONSENSUS_MIN_VOTES: Readonly<Record<DiscoveryMedia, number>> = { movie: 500, tv: 200 };
+
+/**
+ * Released, widely watched titles that `minSeeds` or more titles you have
+ * seen recommend independently, for Likely seen. Only seen seeds count: two
+ * saved titles pointing at a film say nothing about whether you saw it.
+ * Most agreement first, then most watched.
  */
 export function likelySeenConsensus(
   items: DiscoveryItem[],
+  seenSeeds: ReadonlySet<string>,
   today = new Date(),
   minSeeds = 2,
 ): DiscoveryItem[] {
@@ -603,7 +693,8 @@ export function likelySeenConsensus(
   const groups = new Map<string, { item: DiscoveryItem; seeds: Set<string> }>();
 
   for (const item of items) {
-    if (item.kind !== 'recommendation' || !item.seedKey || item.seedKey.startsWith('filler:') || item.wildcard) continue;
+    if (item.kind !== 'recommendation' || !item.seedKey || !seenSeeds.has(item.seedKey) || item.wildcard) continue;
+    if ((item.vote_count ?? 0) < LIKELY_SEEN_CONSENSUS_MIN_VOTES[item.media]) continue;
     const date = discoveryDate(item).slice(0, 10);
     if (!date || date > todayIso) continue;
     const key = discoveryKey(item.media, item.id);
@@ -625,7 +716,7 @@ export function likelySeenConsensus(
     )
     .map(({ item, seeds }) => ({
       ...item,
-      reason: `Recommended across ${seeds.size} titles in your library`,
-      shortReason: `In ${seeds.size} of your lists`,
+      reason: `Recommended by ${seeds.size} titles you’ve watched`,
+      shortReason: `Like ${seeds.size} you’ve watched`,
     }));
 }

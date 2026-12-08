@@ -94,6 +94,11 @@ export interface WikidataLookupOptions {
      * passes the time its run has left.
      */
     signal?: AbortSignal
+    /**
+     * Each franchise query's own limit. The proxy keeps the 8s default, as a
+     * browser waits on it; the cron, which no one waits on, passes more.
+     */
+    franchiseTimeoutMs?: number
 }
 
 /** `signal` joined with a per-request timeout, as the proxy has always used alone. */
@@ -198,7 +203,7 @@ interface FranchiseAnchor {
  * answers in. (A franchise a spin-off link already named keeps that link's
  * seed, which does.)
  */
-async function fetchSeedFranchises(seedIds: number[], signal: AbortSignal | undefined): Promise<Map<string, FranchiseAnchor>> {
+async function fetchSeedFranchises(seedIds: number[], signal: AbortSignal | undefined, timeoutMs: number): Promise<Map<string, FranchiseAnchor>> {
     const values = seedIds.map((id) => `"${id}"`).join(' ')
     const rows = await askWikidata<{
         seedShowTmdb?: { value?: string }
@@ -211,7 +216,7 @@ async function fetchSeedFranchises(seedIds: number[], signal: AbortSignal | unde
     wdt:P8345 ?franchise .
   ?seed rdfs:label ?seedLabel . FILTER(LANG(?seedLabel) = "en")
   OPTIONAL { ?franchise rdfs:label ?franchiseLabel . FILTER(LANG(?franchiseLabel) = "en") }
-}`, within(signal, FRANCHISE_QUERY_TIMEOUT_MS))
+}`, within(signal, timeoutMs))
     const anchors = new Map<string, FranchiseAnchor>()
     for (const row of rows) {
         const franchiseId = row.franchise?.value?.split('/').pop()?.trim() ?? ''
@@ -230,7 +235,7 @@ async function fetchSeedFranchises(seedIds: number[], signal: AbortSignal | unde
 }
 
 export async function fetchTvSpinoffs(seedIds: number[], options: WikidataLookupOptions = {}): Promise<TvSpinoffLookup> {
-    const { tmdbApiKey, signal, usage } = options
+    const { tmdbApiKey, signal, usage, franchiseTimeoutMs = FRANCHISE_QUERY_TIMEOUT_MS } = options
     if (seedIds.length === 0) return { links: [], complete: true, siblings: 'not asked' }
     let complete = true
     let siblings: TvSpinoffLookup['siblings'] = 'not asked'
@@ -260,7 +265,7 @@ export async function fetchTvSpinoffs(seedIds: number[], options: WikidataLookup
     // queries go at once. A failed franchise query costs only the siblings.
     const [rows, seedFranchises] = await Promise.all([
         askWikidata<WikidataBinding>(sparql, within(signal, SPINOFF_QUERY_TIMEOUT_MS)),
-        fetchSeedFranchises(seedIds, signal).catch((err: unknown) => {
+        fetchSeedFranchises(seedIds, signal, franchiseTimeoutMs).catch((err: unknown) => {
             console.warn('Wikidata seed franchise lookup failed (non-fatal):', err)
             return null
         }),
@@ -352,7 +357,7 @@ export async function fetchTvSpinoffs(seedIds: number[], options: WikidataLookup
             relDate?: { value?: string }
         }
         const answers = await Promise.allSettled((['P8345', 'P179'] as const).map((property) =>
-            askWikidata<SiblingRow>(siblingSparql(property), within(signal, FRANCHISE_QUERY_TIMEOUT_MS))))
+            askWikidata<SiblingRow>(siblingSparql(property), within(signal, franchiseTimeoutMs))))
         const siblingRows: SiblingRow[] = []
         for (const answer of answers) {
             if (answer.status === 'fulfilled') siblingRows.push(...answer.value)

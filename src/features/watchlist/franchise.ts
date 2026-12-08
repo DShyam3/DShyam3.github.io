@@ -621,7 +621,7 @@ export function compareLastTouched(a: LastTouched, b: LastTouched): number {
 }
 
 /**
- * The order "Have you already watched?" shows franchises in, in full. Those
+ * The order FOR YOU shows franchise cards in, in full. Those
  * touched since `last_activity_at` was added come first, latest first, films
  * and series together. Every such time is later than any untouched title's
  * add, so this tier always leads. The rest follow by newest row id, films and

@@ -3751,6 +3751,14 @@ Decision: A 403 on a historical window is the bank's boundary, the same as 400 o
 
 Closure: Pushed on `main`; `truelayer-sync` v54 deployed to hosted 2026-12-07 21:23 UTC, unverified until a 05:00 UTC run uses it. Checks of 2026-12-07 are in `STATE.md`. Revolut history before 2024-11-16 was never fetched and is not fetched by this change.
 
+### Likely seen lives inside For you, and an empty mix-in does not page the pool — 2026-12-07
+
+Why: Likely seen sat in its own part of Discover, apart from the For you recommendations, and when it found nothing it walked all 50 pool pages on TMDB, which slowed recommendation loading.
+
+Decision: Likely seen is a source inside For you, not a separate part. Its tiles take turns with recommendations in one grid, and each tile keeps its own answers. When Likely seen is mixed into For you and finds nothing, it takes only its automatic pool pages, so it cannot starve recommendation paging of TMDB calls.
+
+Closure: On the tree, uncommitted, 2026-12-07; not pushed. The browser check was signed out only, and no likely-seen tile appeared, so the mixed-in behaviour is held by the unit test and not by a rendered check. Peer edits to the same hook (TV person credits) are not part of this. Closed later the same day, uncommitted: the separate Likely seen section, the All layout and None of these (with its paging and Undo) are deleted, so Likely seen never walks past its automatic pool pages anywhere, and the mixed-in case is no longer a special path.
+
 ### Reconnect renews a bank's consent through its own connection, not a TrueLayer renewal endpoint — 2026-12-07
 
 Why: Four bank consents expired on 2026-12-07 (Santander, Lloyds, American Express, HSBC). The only route to renew was Connect Another Bank, which asks for a bank again and leaves the old connection to be matched by hand.
@@ -3768,3 +3776,35 @@ Why: 4 of 152 Hugging Face-linked models never resolve. Each 2-hourly `news-sync
 Decision: A repo that refuses is asked at most once a day (`HF_RECHECK_DAYS = 1`). A refusal is often a repo that is not public yet, so it is retried daily rather than dropped. The check time is kept on each model (`ai_models.hf_checked_at`).
 
 Closure: Pushed on `main`; migration `20261207220000` on hosted (column confirmed), then `news-sync` v8 deployed 2026-12-07 21:55 UTC. Expected about 4 calls a day; not yet measured.
+
+### Discover's seeds are weighted by what they say about taste, and logging answers by appending — 2026-12-07
+
+Why: Every seed took the same share of a page, so a backlog of hundreds of saved titles crowded out what the owner had actually watched or loved. A saved title says little about taste until it is watched. Likely seen also counted agreement from saved titles, which says nothing about whether a film was seen.
+
+Decision: A seed's share of a page follows its weight: a favourite or a 9 and up gives up to 6 suggestions, a seen or part-seen title 4, a saved-only title 2. Likely seen's agreement counts only seen seeds, at two or more titles and 500 TMDB votes. A title marked seen or rated 8 and up during a visit is asked about at once, and its suggestions join the end of the grid, so tiles already shown never move.
+
+Closure: On the tree, uncommitted, 2026-12-07; not pushed. The instant path is held by a unit test only (`justLoggedSeeds`), not by a browser check.
+
+### The For you grid waits for recommendations, not for Likely seen — 2026-12-08
+
+Why: The grid waited for both sources, so it stayed empty for as long as Likely seen took to read the watched films and look up their directors and actors (up to 1.5s), even when the recommendations were ready.
+
+Decision: The grid shows once both media's first recommendation pages are in. Likely seen tiles join as they arrive. Every tile keeps its place, so a late Likely seen tile goes after the recommendations already on screen. Strict alternation from the first tile is given up for speed; the 2026-12-07 rule that the two take turns holds from there on.
+
+Closure: On the tree, uncommitted, 2026-12-08; not pushed. Held by a unit test in `discovery.test.ts`; not checked in a browser, because the dev preview is blocked by a peer's in-progress edit.
+
+### The nightly TV spin-off lookup gets 60 seconds; the browser keeps 8 — 2026-12-08
+
+Why: With 471 seed shows, the sibling franchise queries hit the 8s limit every night, so `watchlist_wikidata_cache` never got a `tv-spinoffs` row. Every browser then asked Wikidata live once a day (average 11.7s, p90 about 27s over three days, some 502 and 408).
+
+Decision: The browser path keeps 8s, because a person waits on it. The nightly cron gets 60s (`WIKIDATA_FRANCHISE_TIMEOUT_MS`), because nobody waits on it. Measured locally on 2026-12-08 with the real 471-seed list: the whole lookup took 43s, the siblings answered, and 118 links were found.
+
+Closure: On the tree, uncommitted, 2026-12-08; `watchlist-cron-sync` not deployed. Unverified until the next nightly log reads `Wikidata cache: tv-spinoffs ... stored`.
+
+### The nightly spin-off lookup has its own 50-second floor; the rest of the pass keeps running — 2026-12-08
+
+Why: With the 60-second limit the spin-off lookup takes about 43 seconds, but the pass started with as little as 30 seconds left (`WIKIDATA_PASS_MIN_MS`), so on short nights the run's signal cut it and nothing was stored. Raising the whole pass's floor would also have skipped the critic and watch links, which run beside it and finish in less.
+
+Decision: When fewer than 50 seconds of the nightly pass remain (`WIKIDATA_SPINOFF_MIN_MS`), only the `tv-spinoffs` lookup is skipped; critic and watch links still run. The log line reads `Wikidata cache (Ns left): ...`.
+
+Closure: On the tree, uncommitted; deployed as `watchlist-cron-sync` v57 (2026-12-08 15:56 UTC) from the uncommitted tree, so hosted is ahead of git. Unverified until the next nightly log reads `Wikidata cache (Ns left): tv-spinoffs ... stored`.

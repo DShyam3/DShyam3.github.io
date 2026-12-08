@@ -1,5 +1,5 @@
 /**
- * Wildcards: a few places in YOU MIGHT LIKE (one for every five other
+ * Wildcards: a few places in FOR YOU (one for every five other
  * suggestions on screen, see `admitWildcards`) for well-loved titles outside
  * the genres the owner usually watches. Every other suggestion comes from
  * what they already like, so without these the profile never hears about a

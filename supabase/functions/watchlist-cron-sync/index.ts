@@ -164,12 +164,27 @@ const MAX_EPISODE_SCORES_BACKFILL_PER_RUN = 200
 const MAX_EPISODE_SCORES_BACKFILL_WIKIDATA_SHARD = 120
 
 /**
- * The least run time the Wikidata pass starts with. The spin-off lookup took
- * ~17s when the browser asked for it; the universes run beside it. With less
- * left the pass is skipped: a row for tonight's seed list stands, any other
- * spin-off row is deleted.
+ * The least run time the Wikidata pass starts with (universes, critic and
+ * watch links). With less left the pass is skipped: a row for tonight's seed
+ * list stands, any other spin-off row is deleted.
  */
 const WIKIDATA_PASS_MIN_MS = 30_000
+
+/**
+ * The spin-off lookup's own floor, above the pass's: it took 43s at night with
+ * the 60s franchise limit below (2026-12-08), so started with less the run's
+ * signal cuts it and nothing is stored. Below it only the spin-offs are
+ * skipped, as the whole pass is below `WIKIDATA_PASS_MIN_MS`.
+ */
+const WIKIDATA_SPINOFF_MIN_MS = 50_000
+
+/**
+ * Each spin-off franchise query's limit at night. The proxy's 8s cut the
+ * sibling queries off every night for 471 seeds, so no row was stored and
+ * every browser asked Wikidata live; on 2026-12-08 they answered within 60s
+ * (43s for the whole lookup). The run's own signal still bounds it.
+ */
+const WIKIDATA_FRANCHISE_TIMEOUT_MS = 60_000
 
 /**
  * IMDb, Rotten Tomatoes and Metacritic scores come from OMDb after the TMDB
@@ -1459,6 +1474,7 @@ serve(async (req) => {
         return
       }
       const signal = AbortSignal.timeout(remainingMs)
+      const spinoffsSkipped = seeds.length > 0 && remainingMs < WIKIDATA_SPINOFF_MIN_MS
       const storeLookup = async (row: WikidataCacheRow): Promise<boolean> => {
         const { error } = await supabaseAdmin.from('watchlist_wikidata_cache').upsert(row, { onConflict: 'lookup' })
         if (error) console.warn(`[Sync ${runLabel}] Wikidata cache upsert failed for ${row.lookup}:`, error.message)
@@ -1484,9 +1500,9 @@ serve(async (req) => {
         ...shows.flatMap((show) => show.imdb_id ? [{ imdbId: show.imdb_id, media: 'tv' as const }] : []),
       ]
       const [spinoffs, universes, critics, watchLinks] = await Promise.all([
-        seeds.length === 0
+        seeds.length === 0 || spinoffsSkipped
           ? Promise.resolve(null)
-          : timed('tv-spinoffs', () => fetchTvSpinoffs(spinoffSeedIds(seeds), { tmdbApiKey: TMDB_API_KEY, signal, usage })),
+          : timed('tv-spinoffs', () => fetchTvSpinoffs(spinoffSeedIds(seeds), { tmdbApiKey: TMDB_API_KEY, signal, usage, franchiseTimeoutMs: WIKIDATA_FRANCHISE_TIMEOUT_MS })),
         TMDB_API_KEY
           ? timed('film-universes', () => fetchFilmUniverses(usage, { tmdbApiKey: TMDB_API_KEY, signal }))
           : Promise.resolve(null),
@@ -1525,12 +1541,12 @@ serve(async (req) => {
       const universesStored = universes !== null &&
         await storeLookup(filmUniverseCacheRow(universes, new Date().toISOString()))
       const spinoffOutcome = !spinoffs
-        ? (seeds.length === 0 ? 'no seeds' : 'failed')
+        ? (seeds.length === 0 ? 'no seeds' : spinoffsSkipped ? 'skipped (too little time)' : 'failed')
         : `${spinoffs.links.length} links, siblings ${spinoffs.siblings}${spinoffs.complete ? '' : ', TMDB incomplete'}, ${spinoffsStored ? 'stored' : 'not stored'}`
       const universeOutcome = !TMDB_API_KEY
         ? 'no TMDB key'
         : !universes ? 'failed' : `${universes.length} films, ${universesStored ? 'stored' : 'not stored'}`
-      console.log(`[Sync ${runLabel}] Wikidata cache: tv-spinoffs (${seeds.length} seeds) ${spinoffOutcome}; film-universes ${universeOutcome}; critic links (${criticTitles.length} titles) ${criticOutcome}; watch links ${watchLinkOutcome}.`)
+      console.log(`[Sync ${runLabel}] Wikidata cache (${Math.round(remainingMs / 1000)}s left): tv-spinoffs (${seeds.length} seeds) ${spinoffOutcome}; film-universes ${universeOutcome}; critic links (${criticTitles.length} titles) ${criticOutcome}; watch links ${watchLinkOutcome}.`)
     }
     const wikidataPass = shard && shard.index === shard.count - 1
       ? runWikidataPass().catch((error) => console.warn(`[Sync ${runLabel}] Wikidata pass failed:`, error))
