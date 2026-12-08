@@ -33,13 +33,15 @@ import {
  * `hex-vector-10m.bin` along coastlines and borders.
  */
 
-export type DetailRes = 4 | 5 | 6 | 7 | 8;
+export type DetailRes = 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 /** Default patch resolution for levels 4 and 5; finer levels scale patchRes so each patch holds ~300-600 cells. */
 export const PATCH_RES = 1;
 
 export function patchResFor(res: DetailRes): number {
-    if (res >= 8) return 4;
+    if (res >= 10) return 7;
+    if (res === 9) return 6;
+    if (res === 8) return 4;
     if (res === 7) return 3;
     return res === 6 ? 2 : 1;
 }
@@ -523,13 +525,19 @@ export function buildPatch(level: HexDetailLevel, key: string, projection: MapPr
         const patchRes = patchResFor(res);
         const entries = level.patches.get(cellToParent(key, patchResFor(6))) ?? [];
         const interiorParent6 = new Set<string>();
+        let wholePatchCovered = false;
         for (const [cell, code] of entries) {
             const r = getResolution(cell);
             if (r > 5) continue;
             // A compact cell can contain the requested patch, or be contained by it.
             if (r < patchRes ? cellToParent(key, r) !== cell : cellToParent(cell, patchRes) !== key) continue;
             const clipped = r < patchRes ? key : cell;
-            for (const c6 of cellToChildren(clipped, 6)) interiorParent6.add(c6);
+            if (patchRes <= 6) {
+                if (getResolution(clipped) === 6) interiorParent6.add(clipped);
+                else for (const c6 of cellToChildren(clipped, 6)) interiorParent6.add(c6);
+            } else {
+                wholePatchCovered = true;
+            }
             const strictlyInterior = gridDisk(cell, 1).every((nb) => nb === cell || level.compact.get(nb) === code);
             for (const child of cellToChildren(clipped, res)) {
                 h3.push(child);
@@ -537,9 +545,10 @@ export function buildPatch(level: HexDetailLevel, key: string, projection: MapPr
                 checkBorders.push(!strictlyInterior);
             }
         }
-        const all6 = cellToChildren(key, 6);
-        const fringe6 = all6.filter((c6) => !interiorParent6.has(c6));
-        if (fringe6.length > 0) {
+        const fringeSources = patchRes > 6
+            ? (wholePatchCovered ? [] : [key])
+            : (patchRes === 6 ? [key] : cellToChildren(key, 6)).filter((c6) => !interiorParent6.has(c6));
+        if (fringeSources.length > 0) {
             const patchBoundary = cellToBoundary(key);
             let minLat = Infinity;
             let maxLat = -Infinity;
@@ -551,12 +560,12 @@ export function buildPatch(level: HexDetailLevel, key: string, projection: MapPr
                 if (lon < minLon) minLon = lon;
                 if (lon > maxLon) maxLon = lon;
             }
-            const padLat = res === 7 ? 0.35 : 0.18;
-            const padLon = res === 7 ? 0.65 : 0.35;
+            const padLat = res === 7 ? 0.35 : res === 8 ? 0.18 : 0.08;
+            const padLon = res === 7 ? 0.65 : res === 8 ? 0.35 : 0.15;
             localPolys = level.vectors.polysInBbox(minLon - padLon, minLat - padLat, maxLon + padLon, maxLat + padLat);
             if (localPolys.length > 0) {
-                for (const c6 of fringe6) {
-                    for (const child of cellToChildren(c6, res)) {
+                for (const src of fringeSources) {
+                    for (const child of cellToChildren(src, res)) {
                         const [lat, lon] = cellToLatLng(child);
                         const code = level.vectors.countryAtLatLonInPolys(lat, lon, localPolys);
                         if (code) {

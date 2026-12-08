@@ -332,6 +332,7 @@ export interface AggregatedRoute {
   count: number;
   distanceKm: number;
   totalDistanceKm: number;
+  trackPoints?: [number, number][] | null;
   items: TravelItinerary[];
 }
 
@@ -370,9 +371,11 @@ export function aggregateRoutes(legs: ResolvedLeg[]): {
       : [leg.destination, leg.origin];
     const key = `${leg.kind}:${first.key}--${second.key}`;
     const existing = routeMap.get(key);
+    const legTrack = leg.item.track_points && leg.item.track_points.length >= 2 ? leg.item.track_points : null;
     if (existing) {
       existing.count++;
       existing.totalDistanceKm = Math.round((existing.totalDistanceKm + leg.distanceKm) * 10) / 10;
+      if (legTrack) existing.trackPoints = legTrack;
       existing.items.push(leg.item);
     } else {
       routeMap.set(key, {
@@ -383,6 +386,7 @@ export function aggregateRoutes(legs: ResolvedLeg[]): {
         count: 1,
         distanceKm: leg.distanceKm,
         totalDistanceKm: leg.distanceKm,
+        trackPoints: legTrack,
         items: [leg.item],
       });
     }

@@ -21,6 +21,7 @@ export interface MapRouteArc {
   b: MapRouteEndpoint;
   count: number;
   distanceKm: number;
+  trackPoints?: [number, number][] | null;
 }
 
 export interface MapRouteStop {
@@ -44,6 +45,7 @@ export interface MapReplayLeg {
   b: MapRouteEndpoint;
   distanceKm: number;
   vehicleType?: string | null;
+  trackPoints?: [number, number][] | null;
 }
 
 export interface MapReplayState {
@@ -54,12 +56,17 @@ export interface MapReplayState {
   follow?: boolean;
 }
 
-/** Exact (lat, lon) along the great circle between `a` and `b` at fraction `t` in [0, 1]. */
-export function sampleGreatCircleAt(a: { lat: number; lon: number }, b: { lat: number; lon: number }, t: number): { lat: number; lon: number } {
+/** Exact (lat, lon) along a recorded track (or great-circle fallback) at fraction `t` in [0, 1]. */
+export function sampleLegPathAt(
+  leg: Pick<MapReplayLeg, 'a' | 'b' | 'trackPoints'>,
+  t: number,
+): { lat: number; lon: number } {
   const clamped = Math.max(0, Math.min(1, t));
-  if (clamped <= 0) return a;
-  if (clamped >= 1) return b;
-  const pts = greatCirclePoints(a, b, 48);
+  const pts = leg.trackPoints && leg.trackPoints.length >= 2
+    ? leg.trackPoints.map(([lat, lon]) => ({ lat, lon }))
+    : greatCirclePoints(leg.a, leg.b, 48);
+  if (clamped <= 0) return pts[0];
+  if (clamped >= 1) return pts[pts.length - 1];
   const exact = clamped * (pts.length - 1);
   const i = Math.floor(exact);
   const frac = exact - i;
@@ -215,8 +222,9 @@ export function prepareRouteGeometry(routes: MapRouteArc[], stops: MapRouteStop[
   stops: PreparedStop[];
 } {
   const preparedRoutes: PreparedRoute[] = routes.map(arc => {
-    const steps = Math.max(16, Math.min(48, Math.round(arc.distanceKm / 260) + 14));
-    const raw = greatCirclePoints(arc.a, arc.b, steps);
+    const raw = arc.trackPoints && arc.trackPoints.length >= 2
+      ? arc.trackPoints.map(([lat, lon]) => ({ lat, lon }))
+      : greatCirclePoints(arc.a, arc.b, Math.max(16, Math.min(48, Math.round(arc.distanceKm / 260) + 14)));
     const total = Math.max(1, raw.length - 1);
     const peakLift = arc.kind === 'flight' ? Math.min(0.14, 0.02 + arc.distanceKm / 55000) : 0.004;
 
@@ -253,6 +261,8 @@ export function prepareRouteGeometry(routes: MapRouteArc[], stops: MapRouteStop[
       6: latLngToCell(stop.lat, stop.lon, 6),
       7: latLngToCell(stop.lat, stop.lon, 7),
       8: latLngToCell(stop.lat, stop.lon, 8),
+      9: latLngToCell(stop.lat, stop.lon, 9),
+      10: latLngToCell(stop.lat, stop.lon, 10),
     },
   }));
 
@@ -560,10 +570,11 @@ export function drawRoutesOverlay(
     ctx.stroke();
   }
 
-  // 2b. When replaying chronologically, draw the active leg's partial trail + rotating plane at its nose.
+  // 2b. When replaying chronologically, draw the active leg's partial trail + rotating vehicle at its nose.
   if (activeReplayLeg && replay) {
-    const steps = Math.max(24, Math.min(56, Math.round(activeReplayLeg.distanceKm / 200) + 18));
-    const raw = greatCirclePoints(activeReplayLeg.a, activeReplayLeg.b, steps);
+    const raw = activeReplayLeg.trackPoints && activeReplayLeg.trackPoints.length >= 2
+      ? activeReplayLeg.trackPoints.map(([lat, lon]) => ({ lat, lon }))
+      : greatCirclePoints(activeReplayLeg.a, activeReplayLeg.b, Math.max(24, Math.min(56, Math.round(activeReplayLeg.distanceKm / 200) + 18)));
     const clampedT = Math.max(0.02, Math.min(1, replay.legProgress));
     const exactIdx = clampedT * (raw.length - 1);
     const wholeIdx = Math.floor(exactIdx);
@@ -639,8 +650,8 @@ export function drawRoutesOverlay(
       // icon never flips or jitters when an interpolated point is close to a vertex.
       const tBehind = Math.max(0, clampedT - 0.018);
       const tAhead = Math.min(1, clampedT + 0.018);
-      const geoBehind = sampleGreatCircleAt(activeReplayLeg.a, activeReplayLeg.b, tBehind);
-      const geoAhead = sampleGreatCircleAt(activeReplayLeg.a, activeReplayLeg.b, tAhead);
+      const geoBehind = sampleLegPathAt(activeReplayLeg, tBehind);
+      const geoAhead = sampleLegPathAt(activeReplayLeg, tAhead);
       const altMid = 1 + Math.sin(Math.PI * clampedT) * peakLift;
       const pBehind = projectPoint({ ...toUnit(geoBehind.lat, geoBehind.lon), alt: altMid }, view, projection);
       const pAhead = projectPoint({ ...toUnit(geoAhead.lat, geoAhead.lon), alt: altMid }, view, projection);

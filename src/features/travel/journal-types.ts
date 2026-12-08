@@ -71,6 +71,8 @@ export interface TravelItinerary extends JournalRow {
   origin_lon?: number | null;
   dest_lat?: number | null;
   dest_lon?: number | null;
+  /** Optional simplified [lat, lon] waypoints from KML / GPX / FR24 CSV track exports. */
+  track_points?: [number, number][] | null;
   notes: string;
   source_key: string | null;
   source_name: string | null;

@@ -42,6 +42,7 @@ import {
 } from './travel-routes';
 import type { MapReplayLeg, MapReplayState, RouteHit } from '@/components/dot-matrix/routeOverlay';
 import { cityIdentity, cityKeyPoint, type CityIdentity, type TravelItinerary, type TravelTransportKind } from './journal-types';
+import { formatDate } from '@/lib/format-date';
 import '@/pages/Index.css';
 
 /** The slice of restcountries.com's shape that `public/countries.json` is read for. */
@@ -91,7 +92,15 @@ const TravelContent = () => {
             return {
                 routes: [] as AggregatedRoute[],
                 stops: [] as AggregatedStop[],
-                chronological: [] as (MapReplayLeg & { date: string | null })[],
+                chronological: [] as (MapReplayLeg & {
+                    date: string | null;
+                    startTime: string | null;
+                    endTime: string | null;
+                    carrier: string | null;
+                    serviceNumber: string | null;
+                    durationMinutes: number | null;
+                    durationEstimated: boolean;
+                })[],
             };
         }
         const period: TravelPeriod = routePeriodValue.startsWith('year:')
@@ -114,7 +123,14 @@ const TravelContent = () => {
                 b: leg.destination,
                 distanceKm: leg.distanceKm,
                 vehicleType: leg.item.vehicle_type,
+                trackPoints: leg.item.track_points ?? null,
                 date: leg.item.start_date,
+                startTime: leg.item.start_time,
+                endTime: leg.item.end_time,
+                carrier: leg.item.carrier ?? null,
+                serviceNumber: leg.item.service_number ?? null,
+                durationMinutes: leg.durationMinutes,
+                durationEstimated: leg.durationEstimated,
             }));
         return { ...aggregateRoutes(legs), chronological };
     }, [showRoutes, airportCoords, journal.data.itinerary, routePeriodValue, routeMode]);
@@ -1041,25 +1057,77 @@ const TravelContent = () => {
                                     </div>
                                 )}
 
-                                {/* Map */}
-                                <DotMatrixGlobe
-                                    visitedCountryCodes={visitedCodes}
-                                    visitedCities={visitedCitiesForMap}
-                                    focusedCountryCode={selectedCountry?.code}
-                                    focusTrigger={focusTrigger}
-                                    focusedCity={focusedCity}
-                                    focusedCountryPoint={focusedCountryPoint}
-                                    onCountryHover={handleCountryHover}
-                                    onCountryClick={onGlobeCountryClick}
-                                    routes={showRoutes ? activeRouteData.routes : undefined}
-                                    routeStops={showRoutes ? activeRouteData.stops.map(s => ({ ...s.stop, count: s.count, modes: s.modes })) : undefined}
-                                    routeReplay={activeReplayState}
-                                    onReplayFollowCancel={() => setReplayFollow(false)}
-                                    selectedRouteKey={selectedRoute?.type === 'route' ? selectedRoute.key : null}
-                                    selectedStopKey={selectedRoute?.type === 'stop' ? selectedRoute.key : null}
-                                    onRouteHover={setHoveredRoute}
-                                    onRouteClick={handleRouteClick}
-                                />
+                                {/* Map + live Replay Flight HUD */}
+                                <div className="relative flex-1 min-h-0 flex flex-col">
+                                    <DotMatrixGlobe
+                                        className="flex-1 min-h-0"
+                                        visitedCountryCodes={visitedCodes}
+                                        visitedCities={visitedCitiesForMap}
+                                        focusedCountryCode={selectedCountry?.code}
+                                        focusTrigger={focusTrigger}
+                                        focusedCity={focusedCity}
+                                        focusedCountryPoint={focusedCountryPoint}
+                                        onCountryHover={handleCountryHover}
+                                        onCountryClick={onGlobeCountryClick}
+                                        routes={showRoutes ? activeRouteData.routes : undefined}
+                                        routeStops={showRoutes ? activeRouteData.stops.map(s => ({ ...s.stop, count: s.count, modes: s.modes })) : undefined}
+                                        routeReplay={activeReplayState}
+                                        onReplayFollowCancel={() => setReplayFollow(false)}
+                                        selectedRouteKey={selectedRoute?.type === 'route' ? selectedRoute.key : null}
+                                        selectedStopKey={selectedRoute?.type === 'stop' ? selectedRoute.key : null}
+                                        onRouteHover={setHoveredRoute}
+                                        onRouteClick={handleRouteClick}
+                                    />
+                                    {replaying && replayCursor && (() => {
+                                        const leg = activeRouteData.chronological[replayCursor.legIndex];
+                                        if (!leg) return null;
+                                        const dateLabel = leg.date ? (formatDate(leg.date) || leg.date) : null;
+                                        const timeLabel = leg.startTime && leg.endTime
+                                            ? `${leg.startTime} → ${leg.endTime}`
+                                            : leg.startTime ?? null;
+                                        const durLabel = leg.durationMinutes
+                                            ? `${Math.floor(leg.durationMinutes / 60)}h ${leg.durationMinutes % 60}m${leg.durationEstimated ? ' est.' : ''}`
+                                            : null;
+                                        const metaLine = [leg.carrier, leg.serviceNumber, leg.vehicleType].filter(Boolean).join(' · ');
+                                        return (
+                                            <div
+                                                aria-live="polite"
+                                                className="pointer-events-none absolute left-3 bottom-14 sm:left-4 sm:bottom-16 z-20 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl border border-border/60 bg-background/85 backdrop-blur-md p-3 shadow-lg space-y-1.5"
+                                            >
+                                                <div className="flex items-baseline justify-between gap-2">
+                                                    <span className="font-mono text-sm font-bold tracking-wide text-foreground">
+                                                        {leg.a.code} → {leg.b.code}
+                                                    </span>
+                                                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                                                        {replayCursor.legIndex + 1} / {activeRouteData.chronological.length}
+                                                    </span>
+                                                </div>
+                                                <p className="text-xs text-foreground/90 truncate">
+                                                    {leg.a.label} → {leg.b.label}
+                                                </p>
+                                                <p className="text-[11px] text-muted-foreground truncate tabular-nums">
+                                                    {[dateLabel, timeLabel, durLabel].filter(Boolean).join(' · ')}
+                                                </p>
+                                                {metaLine && (
+                                                    <p className="text-[11px] font-medium text-muted-foreground truncate">
+                                                        {metaLine}
+                                                    </p>
+                                                )}
+                                                <div className="flex items-center gap-2 pt-0.5">
+                                                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
+                                                        <div
+                                                            className="h-full rounded-full bg-rose-500"
+                                                            style={{ width: `${Math.round(replayCursor.legProgress * 100)}%` }}
+                                                        />
+                                                    </div>
+                                                    <span className="font-mono text-[10px] tabular-nums text-muted-foreground shrink-0">
+                                                        {Math.round(leg.distanceKm).toLocaleString('en-GB')} km
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        );
+                                    })()}
+                                </div>
 
                             </div>
 

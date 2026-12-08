@@ -25,8 +25,16 @@ export type TileLook =
 const GRID_TILES = 6;
 const TILE_PX = 256;
 const ATLAS_PX = GRID_TILES * TILE_PX;
-const MAX_CACHE = 384;
-const MAX_CONCURRENT = 8;
+const MAX_CACHE = 512;
+const MAX_CONCURRENT = 12;
+
+function maxZoomForLook(look: TileLook): number {
+    if (look === 'satellite') return 19; // Esri World Imagery 30 cm HD in metro/airport areas
+    if (look === 'street' || look === 'classic') return 18;
+    if (look === 'night') return 17;
+    if (look === 'military' || look === 'recon') return 16;
+    return 15; // AWS Terrarium DEM / Tabletop
+}
 
 const MERCATOR_MAX_LAT = (85.05112878 * Math.PI) / 180;
 
@@ -152,7 +160,7 @@ export class SlippyTileAtlas {
         }
         const rawZ = Math.floor(Math.log2(Math.max(4, ((GRID_TILES - 0.8) * 2 * Math.PI) / Math.max(1e-4, spanRad))));
         const minZ = isMosaicOnly ? 5 : 2;
-        const maxZ = 15;
+        const maxZ = maxZoomForLook(look);
         const z = Math.max(minZ, Math.min(maxZ, rawZ));
         const n = 1 << z;
 
@@ -206,21 +214,40 @@ export class SlippyTileAtlas {
                     continue;
                 }
 
-                // Draw best available ancestor tile slice while the exact tile loads.
-                for (let pz = z - 1; pz >= Math.max(2, z - 4); pz--) {
-                    const shift = z - pz;
-                    const pwx = wx >> shift;
-                    const pty = ty >> shift;
-                    const pKey = `${look}|${pz}|${pwx}|${pty}`;
-                    const parent = this.cache.get(pKey);
-                    if (parent) {
-                        const sub = 1 << shift;
-                        const subPx = TILE_PX / sub;
-                        const sx = (wx & (sub - 1)) * subPx;
-                        const sy = (ty & (sub - 1)) * subPx;
-                        ctx.drawImage(parent, sx, sy, subPx, subPx, dx * TILE_PX, dy * TILE_PX, TILE_PX, TILE_PX);
-                        anyPainted = true;
-                        break;
+                // Prefer cached z+1 child quadrants when zooming out so sharp tiles never flash blurry.
+                let paintedFallback = false;
+                const cz = z + 1;
+                if (cz <= maxZoomForLook(look)) {
+                    const half = TILE_PX / 2;
+                    for (let cy = 0; cy < 2; cy++) {
+                        for (let cx = 0; cx < 2; cx++) {
+                            const child = this.cache.get(`${look}|${cz}|${wx * 2 + cx}|${ty * 2 + cy}`);
+                            if (child) {
+                                ctx.drawImage(child, dx * TILE_PX + cx * half, dy * TILE_PX + cy * half, half, half);
+                                paintedFallback = true;
+                                anyPainted = true;
+                            }
+                        }
+                    }
+                }
+
+                // Otherwise draw best available ancestor tile slice while the exact tile loads.
+                if (!paintedFallback) {
+                    for (let pz = z - 1; pz >= Math.max(2, z - 5); pz--) {
+                        const shift = z - pz;
+                        const pwx = wx >> shift;
+                        const pty = ty >> shift;
+                        const pKey = `${look}|${pz}|${pwx}|${pty}`;
+                        const parent = this.cache.get(pKey);
+                        if (parent) {
+                            const sub = 1 << shift;
+                            const subPx = TILE_PX / sub;
+                            const sx = (wx & (sub - 1)) * subPx;
+                            const sy = (ty & (sub - 1)) * subPx;
+                            ctx.drawImage(parent, sx, sy, subPx, subPx, dx * TILE_PX, dy * TILE_PX, TILE_PX, TILE_PX);
+                            anyPainted = true;
+                            break;
+                        }
                     }
                 }
 

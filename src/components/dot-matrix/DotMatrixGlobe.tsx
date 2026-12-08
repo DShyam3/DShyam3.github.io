@@ -52,13 +52,15 @@ import {
 import { hexPlaceLabel, loadRegionLevel } from './hexRegions';
 import type { PlaceRequest, PlaceResult } from './hexRegionWorker';
 import {
-    HEX_KM,
+    formatHexSize,
     HexLevels,
     LOCKED_LEVEL4_MIN_PX,
     LOCKED_LEVEL5_MIN_PX,
     LOCKED_LEVEL6_MIN_PX,
     LOCKED_LEVEL7_MIN_PX,
     LOCKED_LEVEL8_MIN_PX,
+    LOCKED_LEVEL9_MIN_PX,
+    LOCKED_LEVEL10_MIN_PX,
     type HexSizeLock,
     type ShownRes,
 } from './hexLevels';
@@ -112,7 +114,7 @@ import {
     hitTestRoutes,
     MODE_LEGEND_COLORS,
     prepareRouteGeometry,
-    sampleGreatCircleAt,
+    sampleLegPathAt,
     type MapReplayState,
     type MapRouteArc,
     type MapRouteStop,
@@ -468,21 +470,25 @@ export function DotMatrixGlobe({
      * in to where they do, in the mode showing, whose scale at a given zoom
      * differs (the globe is larger than the flat map at the same zoom).
      */
-    const zoomToFineLevel = useCallback((targetRes: 4 | 5 | 6 | 7 | 8) => {
+    const zoomToFineLevel = useCallback((targetRes: DetailRes) => {
         const view = viewRef.current;
         if (!view) return;
         const base = mode === '3d' ? Math.min(view.width, view.height) * 0.45 : fitFlatMap(view.width, view.height, projection.aspect).mapW / (2 * Math.PI);
         if (base <= 0) return;
         const drag = dragRef.current;
-        const minPx = targetRes === 8
-            ? LOCKED_LEVEL8_MIN_PX
-            : targetRes === 7
-                ? LOCKED_LEVEL7_MIN_PX
-                : targetRes === 6
-                    ? LOCKED_LEVEL6_MIN_PX
-                    : targetRes === 5
-                        ? LOCKED_LEVEL5_MIN_PX
-                        : LOCKED_LEVEL4_MIN_PX;
+        const minPx = targetRes === 10
+            ? LOCKED_LEVEL10_MIN_PX
+            : targetRes === 9
+                ? LOCKED_LEVEL9_MIN_PX
+                : targetRes === 8
+                    ? LOCKED_LEVEL8_MIN_PX
+                    : targetRes === 7
+                        ? LOCKED_LEVEL7_MIN_PX
+                        : targetRes === 6
+                            ? LOCKED_LEVEL6_MIN_PX
+                            : targetRes === 5
+                                ? LOCKED_LEVEL5_MIN_PX
+                                : LOCKED_LEVEL4_MIN_PX;
         const needed = (minPx * 1.5) / (hexSpacingRad(targetRes) * base);
         if (drag.targetZoom >= needed) return;
         drag.targetZoom = Math.min(MAX_ZOOM, needed);
@@ -501,14 +507,14 @@ export function DotMatrixGlobe({
         } catch {
             // Storage refused (a private window): the choice lasts the visit.
         }
-        if (next === 4 || next === 5 || next === 6 || next === 7 || next === 8) zoomToFineLevel(next);
+        if (next !== 'auto' && next !== 3) zoomToFineLevel(next);
         requestDraw();
     }, [requestDraw, zoomToFineLevel]);
 
     // Holding a fine size and switching between globe and flat map: the flat
     // map is smaller at the same zoom, so it zooms in again to keep them showing.
     useEffect(() => {
-        if (hexSize === 4 || hexSize === 5 || hexSize === 6 || hexSize === 7 || hexSize === 8) zoomToFineLevel(hexSize);
+        if (hexSize !== 'auto' && hexSize !== 3) zoomToFineLevel(hexSize);
     }, [hexSize, zoomToFineLevel]);
 
     const visitedCityHexes = useMemo(
@@ -1157,7 +1163,7 @@ export function DotMatrixGlobe({
             // from the base cell, over the next patch.
             let cell = baseTier.cells[selectedIndex];
             let res = 3;
-            for (const r of gl ? ([8, 7, 6, 5, 4] as DetailRes[]) : []) {
+            for (const r of gl ? ([10, 9, 8, 7, 6, 5, 4] as DetailRes[]) : []) {
                 const key = detailInfo(r)?.selected;
                 if (!key) continue;
                 const kept = selectedCellRef.current;
@@ -1216,7 +1222,7 @@ export function DotMatrixGlobe({
             const baseIdx = baseTier.cellIndexByH3.get(userBaseHex);
             uCell = baseIdx !== undefined ? baseTier.cells[baseIdx] : hexCellOf(userBaseHex, projection);
             let uRes: ShownRes = 3;
-            for (const r of gl ? ([8, 7, 6, 5, 4] as DetailRes[]) : []) {
+            for (const r of gl ? ([10, 9, 8, 7, 6, 5, 4] as DetailRes[]) : []) {
                 const key = detailInfo(r)?.userHex ?? latLngToCell(userLocation.lat, userLocation.lon, r);
                 const kept = userCellRef.current;
                 const detailCell = kept && kept.key === key && kept.projection === projection.id ? kept.cell : hexCellOf(key, projection);
@@ -1364,7 +1370,7 @@ export function DotMatrixGlobe({
         if (!leg) return;
         const drag = dragRef.current;
         if (drag.isDragging) return;
-        const pos = sampleGreatCircleAt(leg.a, leg.b, routeReplay.legProgress);
+        const pos = sampleLegPathAt(leg, routeReplay.legProgress);
         const lon = (pos.lon * Math.PI) / 180;
         const lat = (pos.lat * Math.PI) / 180;
         drag.holding = true;
@@ -1898,10 +1904,10 @@ export function DotMatrixGlobe({
     // What the size control says: the size showing, and whether it is held.
     // Held at a fine tier with a coarser tier standing in when zoomed out, it says so rather than claiming the coarser tier is held.
     const sizeReadout = hexSize === 'auto'
-        ? `${HEX_KM[shownRes]} km`
+        ? formatHexSize(shownRes)
         : shownRes !== hexSize
-            ? `${HEX_KM[hexSize]} km · zoom in`
-            : `${HEX_KM[hexSize]} km · held`;
+            ? `${formatHexSize(hexSize)} · zoom in`
+            : `${formatHexSize(hexSize)} · held`;
 
     const activeRouteModes = useMemo(() => {
         if (!routes?.length) return [];
