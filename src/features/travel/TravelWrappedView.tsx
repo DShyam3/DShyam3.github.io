@@ -145,7 +145,7 @@ export function TravelWrappedView({
               className="[@media(pointer:coarse)]:min-h-11"
               title={allCompletedPublic ? 'Completed flights are visible to visitors (planned flights stay private)' : 'Publish completed flights so visitors can see the route map and Wrapped'}
             >
-              {allCompletedPublic ? <Eye className="mr-1.5 h-3.5 w-3.5 text-emerald-500" aria-hidden="true" /> : <EyeOff className="mr-1.5 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />}
+              {allCompletedPublic ? <Eye className="mr-2 h-3.5 w-3.5 text-emerald-500" aria-hidden="true" /> : <EyeOff className="mr-2 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />}
               {allCompletedPublic ? 'Completed flights public' : 'Publish completed flights'}
             </Button>
           )}
@@ -157,7 +157,7 @@ export function TravelWrappedView({
               onClick={() => setDeckOpen(true)}
               className="[@media(pointer:coarse)]:min-h-11"
             >
-              <Play className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              <Play className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
               Play Wrapped
             </Button>
           )}
@@ -247,7 +247,7 @@ export function TravelWrappedView({
                   </span>
                 )}
               </div>
-              <div className="grid items-end gap-1.5 h-28" style={{ gridTemplateColumns: `repeat(${summary.rhythm.length}, minmax(0, 1fr))` }}>
+              <div className="grid items-end gap-2 h-28" style={{ gridTemplateColumns: `repeat(${summary.rhythm.length}, minmax(0, 1fr))` }}>
                 {summary.rhythm.map(bucket => {
                   const pct = bucket.count > 0 ? Math.max(10, Math.round((bucket.count / maxRhythmCount) * 100)) : 4;
                   const isPeak = summary.peakBucket?.key === bucket.key;
@@ -272,7 +272,7 @@ export function TravelWrappedView({
           <div className="grid gap-3 md:grid-cols-3">
             {summary.longestLeg && (
               <div className="rounded-2xl border border-border/70 bg-card/60 p-4 space-y-1">
-                <span className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <span className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                   <Sparkles className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
                   Longest leg
                 </span>
@@ -285,7 +285,7 @@ export function TravelWrappedView({
 
             {summary.shortestLeg && summary.shortestLeg.item.id !== summary.longestLeg?.item.id && (
               <div className="rounded-2xl border border-border/70 bg-card/60 p-4 space-y-1">
-                <span className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <span className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                   <Route className="h-3.5 w-3.5 text-emerald-500" aria-hidden="true" />
                   Shortest hop
                 </span>
@@ -310,7 +310,7 @@ export function TravelWrappedView({
               </div>
             ) : summary.extremes.northernmost && summary.extremes.southernmost ? (
               <div className="rounded-2xl border border-border/70 bg-card/60 p-4 space-y-1">
-                <span className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <span className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                   <Compass className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
                   Latitude span
                 </span>
@@ -332,7 +332,7 @@ export function TravelWrappedView({
                         <p className="font-medium truncate">{route.a.code} — {route.b.code}</p>
                         <p className="text-xs text-muted-foreground truncate">{Math.round(route.distanceKm).toLocaleString('en-GB')} km</p>
                       </div>
-                      <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold tabular-nums">
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs font-semibold tabular-nums">
                         {route.count}×
                       </span>
                     </li>
@@ -358,7 +358,7 @@ export function TravelWrappedView({
                         )}
                         <span className="font-medium truncate">{entry.stop.label}</span>
                       </div>
-                      <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold tabular-nums">
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs font-semibold tabular-nums">
                         {entry.count}
                       </span>
                     </li>
@@ -374,7 +374,7 @@ export function TravelWrappedView({
                   {summary.topCarriers.slice(0, 6).map(entry => (
                     <li key={entry.label} className="flex items-center justify-between gap-3 text-sm min-w-0">
                       <span className="font-medium truncate">{entry.label}</span>
-                      <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold tabular-nums">{entry.count}</span>
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs font-semibold tabular-nums">{entry.count}</span>
                     </li>
                   ))}
                 </ul>
@@ -388,7 +388,7 @@ export function TravelWrappedView({
                   {summary.topVehicles.slice(0, 6).map(entry => (
                     <li key={entry.label} className="flex items-center justify-between gap-3 text-sm min-w-0">
                       <span className="font-medium truncate">{entry.label}</span>
-                      <span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold tabular-nums">{entry.count}</span>
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-xs font-semibold tabular-nums">{entry.count}</span>
                     </li>
                   ))}
                 </ul>

@@ -262,7 +262,7 @@ export function TravelWrappedDeck({ open, onOpenChange, summary }: TravelWrapped
         <div className={`relative flex min-h-[26rem] flex-col justify-between bg-gradient-to-b ${current.accent} p-5`}>
           {/* Top progress bar + close */}
           <div className="space-y-3">
-            <div className="flex gap-1.5" role="tablist" aria-label="Wrapped slides">
+            <div className="flex gap-2" role="tablist" aria-label="Wrapped slides">
               {slides.map((slide, idx) => (
                 <button
                   key={slide.id}
