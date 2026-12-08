@@ -14,7 +14,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { FlagStrip } from '@/components/shared/FlagStrip';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
-import { MapPin, Search, X, Loader2, ChevronDown, Plane, Play, Square, Crosshair } from 'lucide-react';
+import { MapPin, Search, X, Loader2, ChevronDown, Plane, Play, Square, Crosshair, Globe } from 'lucide-react';
 import { CountryCityPanel, type City } from '@/features/travel/CountryCityPanel';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -40,7 +40,8 @@ import {
     type AggregatedStop,
     type TravelPeriod,
 } from './travel-routes';
-import type { MapReplayLeg, MapReplayState, RouteHit } from '@/components/dot-matrix/routeOverlay';
+import type { MapReplayLeg, MapReplayState, MapWorldHub, RouteHit } from '@/components/dot-matrix/routeOverlay';
+import { useWorldPorts } from './world-hubs';
 import { cityIdentity, cityKeyPoint, type CityIdentity, type TravelItinerary, type TravelTransportKind } from './journal-types';
 import { formatDate } from '@/lib/format-date';
 import '@/pages/Index.css';
@@ -76,11 +77,43 @@ const TravelContent = () => {
     const journal = useTravelJournal();
     const [section, setSection] = useState<'places' | 'wrapped' | 'trips'>('places');
     const [showRoutes, setShowRoutes] = useState(false);
+    const [worldHubsLayer, setWorldHubsLayer] = useState<'off' | 'airports' | 'ports' | 'both'>('off');
     const [routePeriodValue, setRoutePeriodValue] = useState('all');
     const [routeMode, setRouteMode] = useState<TravelTransportKind | 'all'>('all');
     const [hoveredRoute, setHoveredRoute] = useState<RouteHit | null>(null);
     const [selectedRoute, setSelectedRoute] = useState<RouteHit | null>(null);
-    const airportCoords = useAirportCoords(showRoutes || section === 'wrapped');
+    const needWorldAirports = worldHubsLayer === 'airports' || worldHubsLayer === 'both';
+    const needWorldPorts = worldHubsLayer === 'ports' || worldHubsLayer === 'both';
+    const airportCoords = useAirportCoords(showRoutes || section === 'wrapped' || needWorldAirports);
+    const worldPorts = useWorldPorts(needWorldPorts);
+    const activeWorldHubs = useMemo<MapWorldHub[] | undefined>(() => {
+        if (worldHubsLayer === 'off') return undefined;
+        const list: MapWorldHub[] = [];
+        if (needWorldAirports && airportCoords) {
+            for (const ap of airportCoords.values()) {
+                list.push({
+                    id: `ap:${ap.code}`,
+                    kind: 'airport',
+                    name: ap.city ? `${ap.code} · ${ap.city}` : ap.code,
+                    code: ap.code,
+                    lat: ap.lat,
+                    lon: ap.lon,
+                });
+            }
+        }
+        if (needWorldPorts && worldPorts) {
+            for (const p of worldPorts) {
+                list.push({
+                    id: p.id,
+                    kind: 'port',
+                    name: p.name,
+                    lat: p.lat,
+                    lon: p.lon,
+                });
+            }
+        }
+        return list.length ? list : undefined;
+    }, [worldHubsLayer, needWorldAirports, needWorldPorts, airportCoords, worldPorts]);
     const routePeriods = useMemo(() => availablePeriods(journal.data.itinerary), [journal.data.itinerary]);
     const routeModes = useMemo(() => availableModes(journal.data.itinerary), [journal.data.itinerary]);
     const completedTransportCount = useMemo(
@@ -959,105 +992,119 @@ const TravelContent = () => {
                                     )}
                                 </div>
 
-                                {completedTransportCount > 0 && (
-                                    <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant={showRoutes ? 'secondary' : 'outline'}
-                                            aria-pressed={showRoutes}
-                                            onClick={() => {
-                                                setShowRoutes(prev => !prev);
-                                                setSelectedRoute(null);
-                                                setHoveredRoute(null);
-                                            }}
-                                            className="h-7 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
-                                        >
-                                            <Plane className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                                            Routes{showRoutes ? ` · ${activeRouteData.routes.length}` : ''}
-                                        </Button>
-                                        {showRoutes && (
-                                            <Select value={routePeriodValue} onValueChange={setRoutePeriodValue}>
-                                                <SelectTrigger aria-label="Route period" className="h-7 w-auto min-w-[6.5rem] px-2 text-xs [@media(pointer:coarse)]:min-h-11">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="all">All time</SelectItem>
-                                                    {routePeriods.decades.map(d => (
-                                                        <SelectItem key={`decade:${d}`} value={`decade:${d}`}>{d}s</SelectItem>
-                                                    ))}
-                                                    {routePeriods.years.map(y => (
-                                                        <SelectItem key={`year:${y}`} value={`year:${y}`}>{y}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        )}
-                                        {showRoutes && routeModes.length > 1 && (
-                                            <Select value={routeMode} onValueChange={v => setRouteMode(v as TravelTransportKind | 'all')}>
-                                                <SelectTrigger aria-label="Route transport mode" className="h-7 w-auto min-w-[6rem] px-2 text-xs [@media(pointer:coarse)]:min-h-11">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="all">All modes</SelectItem>
-                                                    {routeModes.map(m => (
-                                                        <SelectItem key={m} value={m}>{TRANSPORT_LABELS[m]}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        )}
-                                        {showRoutes && activeRouteData.chronological.length > 0 && (
-                                            <>
-                                                <Button
-                                                    type="button"
-                                                    size="sm"
-                                                    variant={replaying ? 'default' : 'outline'}
-                                                    onClick={() => {
-                                                        if (replaying) {
-                                                            setReplaying(false);
-                                                            setReplayCursor(null);
-                                                        } else {
-                                                            setSelectedRoute(null);
-                                                            setHoveredRoute(null);
-                                                            setReplayFollow(true);
-                                                            setReplaying(true);
-                                                        }
-                                                    }}
-                                                    className="h-7 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
-                                                    aria-label={replaying ? 'Stop journey replay' : 'Replay journeys in chronological order'}
-                                                >
-                                                    {replaying ? <Square className="mr-1 h-3 w-3" aria-hidden="true" /> : <Play className="mr-1 h-3 w-3" aria-hidden="true" />}
-                                                    {replaying ? 'Stop' : 'Replay'}
-                                                </Button>
-                                                {replaying && (
-                                                    <>
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant={replayFollow ? 'secondary' : 'outline'}
-                                                            aria-pressed={replayFollow}
-                                                            onClick={() => setReplayFollow(v => !v)}
-                                                            className="h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
-                                                            title={replayFollow ? 'Following plane — click to switch to free camera' : 'Free camera — click to zoom in and follow plane'}
-                                                        >
-                                                            <Crosshair className="mr-1 h-3 w-3" aria-hidden="true" />
-                                                            Follow
-                                                        </Button>
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="outline"
-                                                            onClick={() => setReplaySpeed(s => (s === 1 ? 2 : 1))}
-                                                            className="h-7 px-2 text-xs tabular-nums [@media(pointer:coarse)]:min-h-11"
-                                                            aria-label={`Playback speed ${replaySpeed}x. Switch speed`}
-                                                        >
-                                                            {replaySpeed}×
-                                                        </Button>
-                                                    </>
-                                                )}
-                                            </>
-                                        )}
-                                    </div>
-                                )}
+                                <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
+                                    <Select value={worldHubsLayer} onValueChange={v => setWorldHubsLayer(v as 'off' | 'airports' | 'ports' | 'both')}>
+                                        <SelectTrigger aria-label="World transport hubs layer" className="h-7 w-auto min-w-[7rem] px-2 text-xs [@media(pointer:coarse)]:min-h-11">
+                                            <Globe className="mr-1 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="off">Hubs: Off</SelectItem>
+                                            <SelectItem value="airports">World airports</SelectItem>
+                                            <SelectItem value="ports">World ports</SelectItem>
+                                            <SelectItem value="both">Airports &amp; ports</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    {completedTransportCount > 0 && (
+                                        <>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant={showRoutes ? 'secondary' : 'outline'}
+                                                aria-pressed={showRoutes}
+                                                onClick={() => {
+                                                    setShowRoutes(prev => !prev);
+                                                    setSelectedRoute(null);
+                                                    setHoveredRoute(null);
+                                                }}
+                                                className="h-7 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
+                                            >
+                                                <Plane className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                                                Routes{showRoutes ? ` · ${activeRouteData.routes.length}` : ''}
+                                            </Button>
+                                            {showRoutes && (
+                                                <Select value={routePeriodValue} onValueChange={setRoutePeriodValue}>
+                                                    <SelectTrigger aria-label="Route period" className="h-7 w-auto min-w-[6.5rem] px-2 text-xs [@media(pointer:coarse)]:min-h-11">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="all">All time</SelectItem>
+                                                        {routePeriods.decades.map(d => (
+                                                            <SelectItem key={`decade:${d}`} value={`decade:${d}`}>{d}s</SelectItem>
+                                                        ))}
+                                                        {routePeriods.years.map(y => (
+                                                            <SelectItem key={`year:${y}`} value={`year:${y}`}>{y}</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            )}
+                                            {showRoutes && routeModes.length > 1 && (
+                                                <Select value={routeMode} onValueChange={v => setRouteMode(v as TravelTransportKind | 'all')}>
+                                                    <SelectTrigger aria-label="Route transport mode" className="h-7 w-auto min-w-[6rem] px-2 text-xs [@media(pointer:coarse)]:min-h-11">
+                                                        <SelectValue />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="all">All modes</SelectItem>
+                                                        {routeModes.map(m => (
+                                                            <SelectItem key={m} value={m}>{TRANSPORT_LABELS[m]}</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            )}
+                                            {showRoutes && activeRouteData.chronological.length > 0 && (
+                                                <>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant={replaying ? 'default' : 'outline'}
+                                                        onClick={() => {
+                                                            if (replaying) {
+                                                                setReplaying(false);
+                                                                setReplayCursor(null);
+                                                            } else {
+                                                                setSelectedRoute(null);
+                                                                setHoveredRoute(null);
+                                                                setReplayFollow(true);
+                                                                setReplaying(true);
+                                                            }
+                                                        }}
+                                                        className="h-7 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
+                                                        aria-label={replaying ? 'Stop journey replay' : 'Replay journeys in chronological order'}
+                                                    >
+                                                        {replaying ? <Square className="mr-1 h-3 w-3" aria-hidden="true" /> : <Play className="mr-1 h-3 w-3" aria-hidden="true" />}
+                                                        {replaying ? 'Stop' : 'Replay'}
+                                                    </Button>
+                                                    {replaying && (
+                                                        <>
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant={replayFollow ? 'secondary' : 'outline'}
+                                                                aria-pressed={replayFollow}
+                                                                onClick={() => setReplayFollow(v => !v)}
+                                                                className="h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
+                                                                title={replayFollow ? 'Following plane — click to switch to free camera' : 'Free camera — click to zoom in and follow plane'}
+                                                            >
+                                                                <Crosshair className="mr-1 h-3 w-3" aria-hidden="true" />
+                                                                Follow
+                                                            </Button>
+                                                            <Button
+                                                                type="button"
+                                                                size="sm"
+                                                                variant="outline"
+                                                                onClick={() => setReplaySpeed(s => (s === 1 ? 2 : 1))}
+                                                                className="h-7 px-2 text-xs tabular-nums [@media(pointer:coarse)]:min-h-11"
+                                                                aria-label={`Playback speed ${replaySpeed}x. Switch speed`}
+                                                            >
+                                                                {replaySpeed}×
+                                                            </Button>
+                                                        </>
+                                                    )}
+                                                </>
+                                            )}
+                                        </>
+                                    )}
+                                </div>
 
                                 {/* Map + live Replay Flight HUD */}
                                 <div className="relative flex-1 min-h-0 flex flex-col">
@@ -1073,6 +1120,7 @@ const TravelContent = () => {
                                         onCountryClick={onGlobeCountryClick}
                                         routes={showRoutes ? activeRouteData.routes : undefined}
                                         routeStops={showRoutes ? activeRouteData.stops.map(s => ({ ...s.stop, count: s.count, modes: s.modes })) : undefined}
+                                        worldHubs={activeWorldHubs}
                                         routeReplay={activeReplayState}
                                         onReplayFollowCancel={() => setReplayFollow(false)}
                                         selectedRouteKey={selectedRoute?.type === 'route' ? selectedRoute.key : null}
