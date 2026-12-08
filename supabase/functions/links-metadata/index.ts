@@ -5,15 +5,18 @@ import { createUsageBatcher, measuredFetch } from '../_shared/api-usage.ts'
 import { corsOriginHeader } from '../_shared/site-origins.ts'
 import { resolveWithDns } from '../_shared/public-address.ts'
 import { readLinkMetadata } from './metadata.ts'
+import { readRecipe } from './recipe.ts'
 
 // Reads the name and description a page declares, for the Links add form to
-// fill in once the owner pastes a URL. A browser cannot read another site's
+// fill in once the owner pastes a URL -- or, with `kind: 'recipe'`, the recipe
+// it declares, for the Recipes add form. A browser cannot read another site's
 // page itself (CORS), so the request is made here. Owner only.
 //
 // SSRF: the URL comes from the request body, so it is data-chosen. It -- and
 // every redirect it leads to -- must pass checkOutboundUrl (http or https, no
 // credentials, public addresses only) before it is requested; at most
-// MAX_HEAD_BYTES of the page are read, and only two cleaned strings come back.
+// MAX_HEAD_BYTES of the page are read (MAX_PAGE_BYTES for a recipe), and only
+// cleaned strings come back.
 
 /** Time for the whole read, every redirect included. */
 const TIMEOUT_MS = 8_000
@@ -61,14 +64,15 @@ serve(async (req) => {
     }
     const url = typeof (body as { url?: unknown })?.url === 'string' ? (body as { url: string }).url.trim() : ''
     if (!url || url.length > MAX_URL_LENGTH) return json({ error: 'Invalid request' }, 400)
+    const recipe = (body as { kind?: unknown }).kind === 'recipe'
 
-    const metadata = await readLinkMetadata(url, {
+    const deps = {
       // Endpoint is constant: the address is a saved link, kept out of telemetry.
-      fetch: measuredFetch(fetch, usage, 'link_metadata', () => 'fetch'),
+      fetch: measuredFetch(fetch, usage, 'link_metadata', () => (recipe ? 'recipe' : 'fetch')),
       resolve: resolveWithDns,
       signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-    return json(metadata)
+    }
+    return json(recipe ? await readRecipe(url, deps) : await readLinkMetadata(url, deps))
   } catch (error) {
     console.error('links-metadata failed:', error)
     return json({ error: 'Something went wrong' }, 500)

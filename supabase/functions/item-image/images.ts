@@ -1,5 +1,6 @@
 import { fetchPublic, type PublicFetchDeps, type PublicFetchError } from '../_shared/public-fetch.ts'
 import { readCapped } from '../_shared/read-capped.ts'
+import { jsonLdDocuments, ldImages } from '../_shared/json-ld.ts'
 
 export { readCapped }
 
@@ -179,18 +180,6 @@ function absolute(values: string[], base: URL): string[] {
   return out
 }
 
-/** Image URLs a JSON-LD `image` value holds: a string, an ImageObject, or a list of either. */
-function ldImages(value: unknown): string[] {
-  if (typeof value === 'string') return [value]
-  if (Array.isArray(value)) return value.flatMap(ldImages)
-  if (value && typeof value === 'object') {
-    const object = value as Record<string, unknown>
-    const url = object.url ?? object.contentUrl
-    return typeof url === 'string' ? [url] : []
-  }
-  return []
-}
-
 /** Images of every Product in a JSON-LD document, however deeply @graph or offers nest it. */
 function productLd(node: unknown, depth = 0): string[] {
   if (depth > 6 || !node || typeof node !== 'object') return []
@@ -204,8 +193,6 @@ function productLd(node: unknown, depth = 0): string[] {
   return [...own, ...nested]
 }
 
-const LD_SCRIPT = /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi
-
 /**
  * A product page's own picture of the product, best first: its JSON-LD
  * Product image, Amazon's high-resolution landing image, then the page's
@@ -213,13 +200,7 @@ const LD_SCRIPT = /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*
  */
 export function productImages(html: string, base: URL): string[] {
   const found: string[] = []
-  for (const match of html.matchAll(LD_SCRIPT)) {
-    try {
-      found.push(...productLd(JSON.parse(match[1])))
-    } catch {
-      // A malformed block says nothing.
-    }
-  }
+  for (const document of jsonLdDocuments(html)) found.push(...productLd(document))
   const hiRes = html.match(/"hiRes"\s*:\s*"(https?:[^"]+)"/)?.[1]
   if (hiRes) found.push(hiRes)
   const oldHires = html.match(/data-old-hires\s*=\s*"([^"]+)"/)?.[1]

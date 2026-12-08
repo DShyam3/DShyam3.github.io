@@ -1,0 +1,128 @@
+import type { Resolver } from '../_shared/public-address.ts'
+import { assertEquals, assertJsonEquals } from '../_shared/test-assert.ts'
+import { MAX_LINES, parseRecipe, readRecipe } from './recipe.ts'
+
+const publicResolver: Resolver = (hostname) =>
+  hostname === 'internal.example' ? Promise.resolve(['10.0.0.8']) : Promise.resolve(['93.184.215.14'])
+
+const ld = (data: unknown) => `<script type="application/ld+json">${JSON.stringify(data)}</script>`
+const parse = (head: string, body = '', url = 'https://cook.example/recipes/soup') =>
+  parseRecipe(`<html><head>${head}</head><body>${body}</body></html>`, new URL(url))
+
+Deno.test('a WordPress @graph recipe fills every field, steps numbered', () => {
+  // Yoast + WP Recipe Maker shape, trimmed.
+  const recipe = parse(ld({
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebPage', name: 'Tomato Soup - Cook Example' },
+      {
+        '@type': 'Recipe',
+        name: 'Tomato Soup',
+        description: 'A quick &amp; easy soup.',
+        image: ['https://cook.example/soup-1x1.jpg', 'https://cook.example/soup-16x9.jpg'],
+        recipeIngredient: ['2 tbsp olive oil', '1 onion, chopped', '&frac12; tsp salt'],
+        recipeInstructions: [
+          { '@type': 'HowToStep', text: 'Soften the onion in the oil.' },
+          { '@type': 'HowToStep', text: 'Add the tomatoes &amp; simmer for 20 minutes.' },
+        ],
+      },
+    ],
+  }))
+  assertJsonEquals(recipe, {
+    title: 'Tomato Soup',
+    description: 'A quick & easy soup.',
+    image: 'https://cook.example/soup-1x1.jpg',
+    ingredients: ['2 tbsp olive oil', '1 onion, chopped', '½ tsp salt'],
+    instructions: ['1. Soften the onion in the oil.', '2. Add the tomatoes & simmer for 20 minutes.'],
+  })
+})
+
+Deno.test('JSON-LD in the body is read, and a prefixed type still counts', () => {
+  const recipe = parse('<title>Soup</title>', ld({ '@type': ['schema:Recipe'], name: 'Body Soup', recipeIngredient: ['1 leek'] }))
+  assertEquals(recipe.title, 'Body Soup')
+  assertJsonEquals(recipe.ingredients, ['1 leek'])
+})
+
+Deno.test('sections become unnumbered headings; numbering runs on across them', () => {
+  const recipe = parse(ld({
+    '@type': 'Recipe',
+    name: 'Pie',
+    recipeInstructions: [
+      { '@type': 'HowToSection', name: 'For the pastry', itemListElement: [{ '@type': 'HowToStep', text: 'Rub in the butter.' }] },
+      { '@type': 'HowToSection', name: 'For the filling', itemListElement: [{ '@type': 'HowToStep', text: 'Slice the apples.' }] },
+    ],
+  }))
+  assertJsonEquals(recipe.instructions, ['For the pastry', '1. Rub in the butter.', 'For the filling', '2. Slice the apples.'])
+})
+
+Deno.test('one instructions string is split into steps at line breaks; HTML and old numbers go', () => {
+  const recipe = parse(ld({
+    '@type': 'Recipe',
+    name: 'Rice',
+    recipeInstructions: '<p>1. Rinse the rice.</p><p>Step 2: Boil <strong>gently</strong>.<br>2 eggs go in last.</p>',
+  }))
+  assertJsonEquals(recipe.instructions, ['1. Rinse the rice.', '2. Boil gently.', '3. 2 eggs go in last.'])
+})
+
+Deno.test('a list item broken over lines stays one step', () => {
+  const recipe = parse(ld({ '@type': 'Recipe', name: 'X', recipeInstructions: ['Mix the flour\nand the water.'] }))
+  assertJsonEquals(recipe.instructions, ['1. Mix the flour and the water.'])
+})
+
+Deno.test('the image is an https URL resolved against the page, from an ImageObject too', () => {
+  assertEquals(parse(ld({ '@type': 'Recipe', name: 'X', image: { '@type': 'ImageObject', url: '/img/x.jpg' } })).image, 'https://cook.example/img/x.jpg')
+  // The form stores only https images.
+  assertEquals(parse(ld({ '@type': 'Recipe', name: 'X', image: 'http://cook.example/x.jpg' })).image, null)
+  assertEquals(parse(ld({ '@type': 'Recipe', name: 'X', image: 'javascript:alert(1)' })).image, null)
+})
+
+Deno.test('with no Recipe, the page title and description fill in and the lists stay empty', () => {
+  const recipe = parse(
+    '<title>Granola - Cook Example</title><meta name="description" content="Crunchy.">' + ld({ '@type': 'Article', name: 'Not a recipe' }),
+  )
+  assertJsonEquals(recipe, { title: 'Granola', description: 'Crunchy.', image: null, ingredients: [], instructions: [] })
+})
+
+Deno.test('a malformed JSON-LD block is skipped, not fatal', () => {
+  const recipe = parse('<script type="application/ld+json">{ broken,</script>' + ld({ '@type': 'Recipe', name: 'Still here' }))
+  assertEquals(recipe.title, 'Still here')
+})
+
+Deno.test('lists are capped', () => {
+  const many = Array.from({ length: MAX_LINES + 20 }, (_, i) => `${i} g thing`)
+  const recipe = parse(ld({ '@type': 'Recipe', name: 'X', recipeIngredient: many, recipeInstructions: many }))
+  assertEquals(recipe.ingredients.length, MAX_LINES)
+  assertEquals(recipe.instructions.length, MAX_LINES)
+})
+
+Deno.test('readRecipe reads past the head, and refuses a private address before fetching', async () => {
+  const seen: string[] = []
+  const fetchImpl = ((input: URL | RequestInfo) => {
+    seen.push(String(input))
+    // Head and body arrive as separate chunks, so a head-only read would stop before the recipe.
+    const chunks = ['<html><head><title>Soup</title></head>', `<body>${ld({ '@type': 'Recipe', name: 'Deep Soup' })}</body></html>`]
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        const next = chunks.shift()
+        if (next === undefined) controller.close()
+        else controller.enqueue(new TextEncoder().encode(next))
+      },
+    })
+    return Promise.resolve(new Response(body, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }))
+  }) as typeof fetch
+  const deps = { fetch: fetchImpl, resolve: publicResolver, signal: new AbortController().signal }
+
+  const read = await readRecipe('https://cook.example/soup', deps)
+  assertEquals(read.ok && read.recipe.title, 'Deep Soup')
+
+  const refused = await readRecipe('https://internal.example/soup', deps)
+  assertEquals(refused.ok, false)
+  assertJsonEquals(seen, ['https://cook.example/soup'])
+})
+
+Deno.test('text full of unclosed tags is cleaned in linear time', () => {
+  const started = performance.now()
+  const hostile = '<'.repeat(40_000)
+  parse(ld({ '@type': 'Recipe', name: hostile, recipeIngredient: Array.from({ length: 200 }, () => '<'.repeat(4_000)) }))
+  assertEquals(performance.now() - started < 1_000, true)
+})

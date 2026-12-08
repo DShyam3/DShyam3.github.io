@@ -2,10 +2,11 @@ import { fetchPublic, type PublicFetchDeps, type PublicFetchError } from '../_sh
 
 /**
  * What a pasted link's page says about itself -- a name and a description --
- * read from its <head>, so the Links add form can fill them in. Only those two
- * strings leave this module; the page itself is never stored or passed on.
- * Kept apart from the handler so it runs under test with a fake fetch and
- * resolver.
+ * read from its <head>, so the Links add form can fill them in. `readPage` is
+ * the shared fetch: it hands the page's text to this module and to recipe.ts,
+ * and from the handler only cleaned strings go back; the page itself is never
+ * stored or passed on. Kept apart from the handler so it runs under test with
+ * a fake fetch and resolver.
  */
 
 /** Says what it is: reading one page because the owner pasted its address. */
@@ -29,6 +30,21 @@ const APP_STORE_HOSTS = new Set(['apps.apple.com'])
 
 /** Fetches `url` (every hop through the address rules) and reads its name and description. */
 export async function readLinkMetadata(url: string, deps: PublicFetchDeps): Promise<LinkMetadata> {
+  const page = await readPage(url, deps, MAX_HEAD_BYTES, true)
+  if (!page.ok) return page
+  return { ok: true, ...parseMetadata(page.html, page.pasted, page.final) }
+}
+
+export type PageRead =
+  | { ok: true; html: string; pasted: URL; final: URL }
+  | { ok: false; reason: MetadataError }
+
+/**
+ * Fetches `url` as an HTML page, every hop through the address rules, and
+ * reads at most `maxBytes` of it -- stopping once its head has closed when
+ * `headOnly`. `pasted` is the URL asked for and `final` where redirects ended.
+ */
+export async function readPage(url: string, deps: PublicFetchDeps, maxBytes: number, headOnly: boolean): Promise<PageRead> {
   const result = await fetchPublic(url, deps, (target) =>
     deps.fetch(target, {
       method: 'GET',
@@ -44,7 +60,7 @@ export async function readLinkMetadata(url: string, deps: PublicFetchDeps): Prom
   if (!result.ok) return { ok: false, reason: result.error }
   const { response } = result
 
-  const refuse = async (reason: MetadataError): Promise<LinkMetadata> => {
+  const refuse = async (reason: MetadataError): Promise<PageRead> => {
     await response.body?.cancel().catch(() => {})
     return { ok: false, reason }
   }
@@ -55,19 +71,19 @@ export async function readLinkMetadata(url: string, deps: PublicFetchDeps): Prom
 
   let html: string
   try {
-    html = await readHead(response)
+    html = await readHead(response, maxBytes, headOnly)
   } catch {
     return { ok: false, reason: deps.signal.aborted ? 'timeout' : 'connection' }
   }
-  return { ok: true, ...parseMetadata(html, new URL(url), result.url) }
+  return { ok: true, html, pasted: new URL(url), final: result.url }
 }
 
 /**
  * The page's text up to the end of its <head>, or the first `maxBytes`,
  * decoded in the charset the response or the page declares. Stops downloading
- * as soon as the head has closed.
+ * as soon as the head has closed, unless `headOnly` is false.
  */
-export async function readHead(response: Response, maxBytes = MAX_HEAD_BYTES): Promise<string> {
+export async function readHead(response: Response, maxBytes = MAX_HEAD_BYTES, headOnly = true): Promise<string> {
   const reader = response.body?.getReader()
   if (!reader) return ''
   const chunks: Uint8Array[] = []
@@ -83,6 +99,7 @@ export async function readHead(response: Response, maxBytes = MAX_HEAD_BYTES): P
       const chunk = value.subarray(0, maxBytes - total)
       chunks.push(chunk)
       total += chunk.length
+      if (!headOnly) continue
       const text = carry + scan.decode(chunk)
       if (/<\/head\s*>|<body[\s>]/i.test(text)) break
       carry = text.slice(-8)
@@ -296,6 +313,8 @@ const NAMED_ENTITIES: Record<string, string> = {
   ndash: '–', mdash: '—', hellip: '…', middot: '·', bull: '•',
   lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”',
   copy: '©', reg: '®', trade: '™',
+  // Recipe text.
+  frac12: '½', frac14: '¼', frac34: '¾', frac13: '⅓', frac23: '⅔', deg: '°', times: '×',
 }
 
 /**
