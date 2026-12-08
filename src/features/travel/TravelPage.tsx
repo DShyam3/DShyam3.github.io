@@ -1119,7 +1119,7 @@ const TravelContent = () => {
                                                     </span>
                                                 </div>
                                                 <p className="text-xs text-foreground/90 truncate">
-                                                    {leg.a.label.replace(/\s*\([A-Z]{3}\)$/, '')}{leg.a.country ? `, ${countryName(leg.a.country)}` : ''} → {leg.b.label.replace(/\s*\([A-Z]{3}\)$/, '')}{leg.b.country ? `, ${countryName(leg.b.country)}` : ''}
+                                                    {leg.a.label.replace(/\s*\([A-Z]{3}\)$/, '').split(',')[0].trim()} → {leg.b.label.replace(/\s*\([A-Z]{3}\)$/, '').split(',')[0].trim()}
                                                 </p>
                                                 <p className="text-[11px] text-muted-foreground truncate tabular-nums">
                                                     {[dateLabel, timeLabel, durLabel].filter(Boolean).join(' · ')}
