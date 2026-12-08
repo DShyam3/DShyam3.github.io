@@ -1,6 +1,8 @@
 import { ChefHat } from 'lucide-react';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
 import { uploadPhoto } from '@/lib/storage';
+import { parseLinkUrl } from './link-icons';
+import { fetchRecipe } from './recipe-import';
 import type { CollectionConfig, CollectionRow } from './types';
 
 export interface RecipeRow extends CollectionRow {
@@ -61,12 +63,24 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
   // bucket, which avoids depending on a third-party URL staying alive.
   uploadFile: uploadPhoto,
 
+  // First, so pasting a recipe's page fills in the fields below it.
   fields: [
+    { name: 'link', label: 'Source Link', type: 'url', placeholder: 'https://' },
     { name: 'title', label: 'Title', type: 'text', required: true },
     { name: 'category', label: 'Category', type: 'select', defaultValue: 'main' },
+    {
+      name: 'is_personal',
+      label: 'Whose recipe',
+      type: 'select',
+      // Left unset, the row keeps the table's default: the owner's own.
+      placeholder: 'Mine',
+      options: [
+        { key: 'true', label: 'Mine' },
+        { key: 'false', label: 'From a source' },
+      ],
+    },
     { name: 'description', label: 'Description', type: 'textarea', rows: 2 },
     { name: 'image_url', label: 'Image URL', type: 'image' },
-    { name: 'link', label: 'Source Link', type: 'url' },
     {
       name: 'ingredients',
       label: 'Ingredients',
@@ -76,6 +90,23 @@ export const recipesCollection: CollectionConfig<RecipeRow> = {
     },
     { name: 'instructions', label: 'Instructions', type: 'textarea', rows: 4 },
   ],
+
+  // A recipe page's own recipe (its schema.org JSON-LD) fills whichever fields
+  // are still empty. Read by the links-metadata function, since a browser
+  // cannot read another site's page.
+  fillFrom: {
+    field: 'link',
+    fill: (value) => {
+      const parsed = parseLinkUrl(value);
+      const readable = parsed && (parsed.protocol === 'https:' || parsed.protocol === 'http:');
+      return readable ? fetchRecipe(parsed.href) : Promise.resolve(null);
+    },
+    hint: "Pasting a recipe's link fills in the empty fields from its page.",
+    pending: 'Reading the recipe…',
+    filled: 'Filled in from the page. Check it before saving.',
+    nothing: 'The page gives no recipe details.',
+    failed: "Couldn't read that page. Fill in the recipe yourself.",
+  },
 
   renderDetail: (recipe) => (
     <>

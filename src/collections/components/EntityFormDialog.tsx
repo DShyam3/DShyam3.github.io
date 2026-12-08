@@ -487,7 +487,7 @@ export function EntityFormDialog<T extends CollectionRow, R>({
         ) : field.type === 'select' ? (
           <Select value={value} onValueChange={(v) => setValue(field.name, v)}>
             <SelectTrigger id={id} {...fieldA11y}>
-              <SelectValue />
+              <SelectValue placeholder={field.placeholder} />
             </SelectTrigger>
             <SelectContent>
               {optionsFor(field).map((opt) => (
