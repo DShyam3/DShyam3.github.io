@@ -80,6 +80,7 @@ import {
   lovedPeopleMovieKeys,
   matchPerson,
   personAnnouncedItems,
+  personCreditDate,
   personHistoryItems,
   type PersonCreditEntry,
   type PersonSearchResult,
@@ -724,7 +725,7 @@ export function useDiscovery(type: LibraryType, visible: {
   // visitor's read skips hidden and stopped titles, as their seeds do.
   const historyFilms = useQuery({
     queryKey: ['watchlist', 'discovery-history-films', isAdmin],
-    enabled: !loading && type !== 'tv',
+    enabled: !loading && (type !== 'tv' || visible.upcoming),
     staleTime: 60 * 60 * 1000,
     retry: false,
     queryFn: async (): Promise<{ id: number; tmdb_id: number | null; directors: string[] | null; top_cast: string[] | null }[]> => {
@@ -758,8 +759,8 @@ export function useDiscovery(type: LibraryType, visible: {
     }));
   }, [historyFilms.data, watchlist, favourites]);
   const people = useMemo(
-    () => (type === 'tv' ? [] : historyPeople(watchedFilmCredits, week)),
-    [type, watchedFilmCredits, week],
+    () => historyPeople(watchedFilmCredits, week),
+    [watchedFilmCredits, week],
   );
   // Two calls a person, on the walk's share: the walk reads its cache and
   // rarely calls TMDB, and these are background work like it. Fresh for a
@@ -767,8 +768,8 @@ export function useDiscovery(type: LibraryType, visible: {
   // the browser's saved copy lasts a day (query-cache-persistence.ts).
   const personCredits = useQueries({
     queries: people.map((person) => ({
-      queryKey: ['watchlist', 'discovery-person', 'v2', person.role, person.name],
-      enabled: visible.likelySeen || visible.upcoming,
+      queryKey: ['watchlist', 'discovery-person', 'v3', person.role, person.name],
+      enabled: (type !== 'tv' && visible.likelySeen) || visible.upcoming,
       staleTime: 7 * 24 * 60 * 60 * 1000,
       retry: false,
       queryFn: async (): Promise<{ cast: PersonCreditEntry[]; crew: PersonCreditEntry[] }> => {
@@ -784,9 +785,9 @@ export function useDiscovery(type: LibraryType, visible: {
         // undated announced films (for Upcoming's personalised radar).
         const keep = (entries?: PersonCreditEntry[]) =>
           (entries ?? []).filter((entry) => {
-            if (entry.media_type !== 'movie' || entry.adult) return false;
-            const date = (entry.release_date ?? '').slice(0, 10);
-            return (entry.vote_count ?? 0) >= MIN_CREDIT_VOTES || !date || date > start;
+            if ((entry.media_type !== 'movie' && entry.media_type !== 'tv') || entry.adult) return false;
+            const date = personCreditDate(entry);
+            return (entry.media_type === 'movie' && (entry.vote_count ?? 0) >= MIN_CREDIT_VOTES) || !date || date > start;
           });
         return { cast: keep(credits.cast), crew: keep(credits.crew) };
       },
@@ -796,12 +797,12 @@ export function useDiscovery(type: LibraryType, visible: {
   // of its results does.
   const personCreditsVersion = personCredits.map((q) => q.dataUpdatedAt).join(',');
   const personItems = useMemo(
-    () => takeTurns(people.map((person, i) => {
+    () => type === 'tv' ? [] : takeTurns(people.map((person, i) => {
       const credits = personCredits[i]?.data;
       return credits ? personHistoryItems(person, credits, start) : [];
     })),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `personCreditsVersion` stands in for `personCredits`.
-    [people, start, personCreditsVersion],
+    [type, people, start, personCreditsVersion],
   );
   const lovedPeopleKeys = useMemo(
     () => lovedPeopleMovieKeys(people, personCredits.map((q) => q.data)),
@@ -809,7 +810,7 @@ export function useDiscovery(type: LibraryType, visible: {
     [people, personCreditsVersion],
   );
   const announcedPersonItems = useMemo(
-    () => (type === 'tv' ? [] : personAnnouncedItems(people, personCredits.map((q) => q.data), start)),
+    () => personAnnouncedItems(people, personCredits.map((q) => q.data), start, type),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `personCreditsVersion` stands in for `personCredits`.
     [type, people, start, personCreditsVersion],
   );
@@ -1009,12 +1010,14 @@ export function useDiscovery(type: LibraryType, visible: {
   }, [type, libraryCollections, cachedCollections.data, expandedCollectionsData, tvFranchiseSummaries, start]);
 
   const recommendations = useMemo(() => {
-    if (!feedsReady) return [];
+    // Both media's first pages, or the first tiles' order is set by whichever
+    // landed first: a faster film page would put every film before the series.
+    if (!feedsReady || !recommendationsSettled) return [];
     const keyOf = (item: DiscoveryItem) => discoveryKey(item.media, item.id);
     const seen = recommendationsOrderByType.current[type];
     const curated = curateDiscovery([...recommendationItems, ...justLoggedItems], watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys);
     return keepFirstSeenOrder(admitWildcards(curated, keyOf, seen), keyOf, seen);
-  }, [feedsReady, recommendationItems, justLoggedItems, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
+  }, [feedsReady, recommendationsSettled, recommendationItems, justLoggedItems, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
   const upcomingCurated = useMemo(() => {
     if (!answersSettled) return [];
     const curated = curateDiscovery(
@@ -1108,7 +1111,9 @@ export function useDiscovery(type: LibraryType, visible: {
   // to only a couple of titles; keep paging until a full grid is ready.
   useEffect(() => {
     if (!visible.recommendations || recommendations.length >= TARGET_RECOMMENDATIONS) return;
-    if (!feedsReady || isPending || loadingMore || isError || !hasMore) return;
+    // Not before both first pages: until then the list is empty, and each
+    // page would count as one that added nothing.
+    if (!feedsReady || !recommendationsSettled || loadingMore || isError || !hasMore) return;
     if (autoRecPagesRef.current >= AUTO_PAGE_CAP) return;
     // Counted in titles ever shown, not tiles now on screen: the walk and
     // Likely seen take tiles away without any page having landed.
@@ -1119,7 +1124,7 @@ export function useDiscovery(type: LibraryType, visible: {
     if (empty.rounds >= AUTO_EMPTY_ROUNDS) return;
     autoRecPagesRef.current += 1;
     for (const q of activeQueries) loadNext(q);
-  }, [visible.recommendations, recommendations.length, feedsReady, isPending, loadingMore, isError, hasMore, activeQueries, type]);
+  }, [visible.recommendations, recommendations.length, feedsReady, recommendationsSettled, loadingMore, isError, hasMore, activeQueries, type]);
 
   const franchisesLoading =
     loading ||
