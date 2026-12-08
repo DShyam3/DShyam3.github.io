@@ -107,6 +107,18 @@ import {
 
 export { warmGlobeData } from './globeHelpers';
 
+import {
+    drawRoutesOverlay,
+    hitTestRoutes,
+    MODE_LEGEND_COLORS,
+    prepareRouteGeometry,
+    sampleGreatCircleAt,
+    type MapReplayState,
+    type MapRouteArc,
+    type MapRouteStop,
+    type ProjectedRouteFrame,
+    type RouteHit,
+} from './routeOverlay';
 import './DotMatrixGlobe.css';
 
 export interface CountryRegion {
@@ -126,6 +138,15 @@ interface DotMatrixGlobeProps {
     focusedCity?: { lat: number; lon: number; countryCode: string; dotKey?: string } | null;
     /** Where to turn, in degrees, for a selected country too small to have dots of its own. */
     focusedCountryPoint?: { lat: number; lon: number } | null;
+    /** Optional great-circle route arcs and stop pins drawn over the globe/map. */
+    routes?: MapRouteArc[];
+    routeStops?: MapRouteStop[];
+    routeReplay?: MapReplayState | null;
+    onReplayFollowCancel?: () => void;
+    selectedRouteKey?: string | null;
+    selectedStopKey?: string | null;
+    onRouteHover?: (hit: RouteHit | null) => void;
+    onRouteClick?: (hit: RouteHit) => void;
 }
 
 export function DotMatrixGlobe({
@@ -139,6 +160,14 @@ export function DotMatrixGlobe({
     focusTrigger,
     focusedCity,
     focusedCountryPoint,
+    routes,
+    routeStops,
+    routeReplay,
+    onReplayFollowCancel,
+    selectedRouteKey,
+    selectedStopKey,
+    onRouteHover,
+    onRouteClick,
 }: DotMatrixGlobeProps) {
     const focusLat = focusedCity?.lat;
     const focusLon = focusedCity?.lon;
@@ -150,6 +179,16 @@ export function DotMatrixGlobe({
     // Under the hexes: the sea.
     const oceanCanvasRef = useRef<HTMLCanvasElement>(null);
     const glRef = useRef<HexGlRenderer | null>(null);
+    const preparedRoutes = useMemo(
+        () => (routes?.length || routeStops?.length ? prepareRouteGeometry(routes ?? [], routeStops ?? []) : null),
+        [routes, routeStops],
+    );
+    const routeFrameRef = useRef<ProjectedRouteFrame | null>(null);
+    const hoveredRouteRef = useRef<RouteHit | null>(null);
+    const stopHexCacheRef = useRef<{ projection: MapProjectionId | null; cells: Map<string, HexCell> }>({
+        projection: null,
+        cells: new Map(),
+    });
     const [loadedTier, setLoadedTier] = useState<HexTierData | null>(null);
     const [projectionId, setProjectionId] = useState<MapProjectionId>(readStoredProjection);
     const projection = getMapProjection(projectionId);
@@ -1241,6 +1280,40 @@ export function DotMatrixGlobe({
             }
         }
 
+        if (preparedRoutes) {
+            if (stopHexCacheRef.current.projection !== projection.id) {
+                stopHexCacheRef.current = { projection: projection.id, cells: new Map() };
+            }
+            const stopCells = stopHexCacheRef.current.cells;
+            routeFrameRef.current = drawRoutesOverlay(ctx, view, projection, preparedRoutes, {
+                isDark,
+                hovered: hoveredRouteRef.current,
+                selectedRouteKey,
+                selectedStopKey,
+                replay: routeReplay,
+                resolveStopHex: (item) => {
+                    const activeRes: ShownRes = gl ? levels.shownAt(item.latRad, item.lonRad) : 3;
+                    const h3 = item.h3ByRes[activeRes];
+                    let cell: HexCell | undefined;
+                    if (activeRes === 3) {
+                        const baseIdx = baseTier.cellIndexByH3.get(h3);
+                        cell = baseIdx !== undefined ? baseTier.cells[baseIdx] : stopCells.get(h3);
+                    } else {
+                        cell = stopCells.get(h3);
+                    }
+                    if (!cell) {
+                        cell = hexCellOf(h3, projection);
+                        stopCells.set(h3, cell);
+                    }
+                    const scale = hexSpacingRad(activeRes) / hexSpacingRad(3);
+                    const hex = placeSelectedHex(cell, view, (mapW / 135) * curZoom * scale);
+                    return hex ? { h3, hex } : null;
+                },
+            });
+        } else {
+            routeFrameRef.current = null;
+        }
+
         // Ask for another frame only while something is still moving.
         const moving =
             levelsFading ||
@@ -1274,7 +1347,7 @@ export function DotMatrixGlobe({
             );
             spinTimerRef.current = window.setTimeout(requestDraw, Math.max(0, wait) + 16);
         }
-    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, stars, focusedDotKey, selectedKey, markerCell, userLocation, userBaseHex, requestDraw, surface]);
+    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, stars, focusedDotKey, selectedKey, markerCell, userLocation, userBaseHex, requestDraw, surface, preparedRoutes, routeReplay, selectedRouteKey, selectedStopKey]);
 
     drawRef.current = draw;
 
@@ -1283,6 +1356,30 @@ export function DotMatrixGlobe({
         stylesDirtyRef.current = true;
         requestDraw();
     }, [draw, requestDraw]);
+
+    // Smoothly zoom in and track the plane while chronological replay follow-mode is active.
+    useEffect(() => {
+        if (!routeReplay?.follow) return;
+        const leg = routeReplay.legs[routeReplay.legIndex];
+        if (!leg) return;
+        const drag = dragRef.current;
+        if (drag.isDragging) return;
+        const pos = sampleGreatCircleAt(leg.a, leg.b, routeReplay.legProgress);
+        const lon = (pos.lon * Math.PI) / 180;
+        const lat = (pos.lat * Math.PI) / 180;
+        drag.holding = true;
+        drag.lastInteractionTime = performance.now();
+        drag.zoomCursorX = 0;
+        drag.zoomCursorY = 0;
+        drag.targetRotation = lon;
+        drag.targetOffsetLat = -lat;
+        drag.targetZoom = leg.distanceKm < 1500 ? 3.2 : leg.distanceKm < 4500 ? 2.4 : 1.85;
+        const flat = projectionRef.current;
+        const flatCentre = lat >= flat.minLat && lat <= flat.maxLat ? flat.project(lon, lat) : null;
+        drag.targetPanXNorm = flatCentre?.nx ?? null;
+        drag.targetPanYNorm = flatCentre?.ny ?? null;
+        requestDraw();
+    }, [routeReplay, requestDraw]);
 
     // The palette is read from the page's theme class each frame, so a sleeping
     // loop has to be woken to repaint in the new one.
@@ -1497,14 +1594,25 @@ export function DotMatrixGlobe({
         emitHover(code, dotKey);
     }, [emitHover, requestDraw]);
 
+    const routeAtClientPoint = useCallback((clientX: number, clientY: number): RouteHit | null => {
+        if (!preparedRoutes || !canvasRef.current) return null;
+        const rect = canvasRef.current.getBoundingClientRect();
+        return hitTestRoutes(routeFrameRef.current, clientX - rect.left, clientY - rect.top);
+    }, [preparedRoutes]);
+
     /** Select whatever is under a mouse click. */
     const selectAtPoint = useCallback((clientX: number, clientY: number) => {
+        const routeHit = routeAtClientPoint(clientX, clientY);
+        if (routeHit && onRouteClick) {
+            onRouteClick(routeHit);
+            return;
+        }
         const { code, dotKey } = countryAtPoint(clientX, clientY);
         if (!code) return;
 
         setHover(code, dotKey);
         onCountryClick?.(code, countryNames[code] ?? code);
-    }, [countryAtPoint, countryNames, onCountryClick, setHover]);
+    }, [routeAtClientPoint, onRouteClick, countryAtPoint, countryNames, onCountryClick, setHover]);
 
     /**
      * Touch has no hover pass, so a first tap previews the country or hex
@@ -1512,6 +1620,11 @@ export function DotMatrixGlobe({
      * Tapping the same target again opens it; tapping ocean clears the preview.
      */
     const touchAtPoint = useCallback((clientX: number, clientY: number) => {
+        const routeHit = routeAtClientPoint(clientX, clientY);
+        if (routeHit && onRouteClick) {
+            onRouteClick(routeHit);
+            return;
+        }
         const { code, dotKey } = countryAtPoint(clientX, clientY);
         if (!code) {
             setHover(null, null);
@@ -1523,7 +1636,7 @@ export function DotMatrixGlobe({
             return;
         }
         setHover(code, dotKey);
-    }, [countryAtPoint, countryNames, onCountryClick, setHover]);
+    }, [routeAtClientPoint, onRouteClick, countryAtPoint, countryNames, onCountryClick, setHover]);
 
     // Mouse events
     useEffect(() => {
@@ -1709,7 +1822,10 @@ export function DotMatrixGlobe({
         if (drag.isDragging) {
             drag.lastInteractionTime = performance.now();
             const moved = movedPastThreshold(drag, e.clientX, e.clientY);
-            if (moved) releaseTargets(drag);
+            if (moved) {
+                releaseTargets(drag);
+                if (routeReplay?.follow) onReplayFollowCancel?.();
+            }
             const dx = e.clientX - drag.lastX;
             const dy = e.clientY - drag.lastY;
             drag.lastX = e.clientX;
@@ -1735,16 +1851,32 @@ export function DotMatrixGlobe({
             if (moved) return;
         }
 
+        const routeHit = routeAtClientPoint(e.clientX, e.clientY);
+        const prevRoute = hoveredRouteRef.current;
+        if (routeHit?.type !== prevRoute?.type || routeHit?.key !== prevRoute?.key) {
+            hoveredRouteRef.current = routeHit;
+            onRouteHover?.(routeHit);
+            requestDraw();
+        }
+        if (routeHit && canvasRef.current) {
+            canvasRef.current.style.cursor = 'pointer';
+            return;
+        }
+
         const { code, dotKey } = countryAtPoint(e.clientX, e.clientY);
         if (code === hoveredCountryRef.current && dotKey === drag.hoveredDotKey) return;
         setHover(code, dotKey);
-    }, [activeTier, mode, countryAtPoint, setHover, requestDraw]);
+    }, [activeTier, mode, routeReplay?.follow, onReplayFollowCancel, routeAtClientPoint, onRouteHover, countryAtPoint, setHover, requestDraw]);
 
     const handleMouseLeave = useCallback(() => {
         dragRef.current.isDragging = false;
+        if (hoveredRouteRef.current) {
+            hoveredRouteRef.current = null;
+            onRouteHover?.(null);
+        }
         setHover(null, null);
         requestDraw();
-    }, [setHover, requestDraw]);
+    }, [onRouteHover, setHover, requestDraw]);
 
     const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
         // Calculate the total distance moved between pointer start and release
@@ -1771,11 +1903,24 @@ export function DotMatrixGlobe({
             ? `${HEX_KM[hexSize]} km · zoom in`
             : `${HEX_KM[hexSize]} km · held`;
 
+    const activeRouteModes = useMemo(() => {
+        if (!routes?.length) return [];
+        return [...new Set(routes.map(r => r.kind))];
+    }, [routes]);
     const legendAccent = surfaceAccentColor(surface?.look, resolvedTheme === 'dark', legendPalette.visited).css;
     const legendPill = (
         <div className="dot-matrix-legend dot-matrix-floating-pill" role="group" aria-label="Visited places">
             <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: surface ? legendAccent : legendPalette.city }} />Cities{visitedCities?.length ? ` (${visitedCities.length})` : ''}</span>
             <span><i aria-hidden="true" className="dot-matrix-legend-boundary" style={{ borderColor: surface ? legendAccent : legendPalette.visited }} />Countries</span>
+            {activeRouteModes.map(modeKind => {
+                const entry = MODE_LEGEND_COLORS[modeKind];
+                return (
+                    <span key={modeKind}>
+                        <i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: resolvedTheme === 'dark' ? entry.dark : entry.light }} />
+                        {entry.label}
+                    </span>
+                );
+            })}
             {userLocation && (
                 <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: '#38bdf8' }} />You</span>
             )}

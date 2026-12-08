@@ -14,10 +14,11 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { FlagStrip } from '@/components/shared/FlagStrip';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
-import { MapPin, Search, X, Loader2, ChevronDown } from 'lucide-react';
+import { MapPin, Search, X, Loader2, ChevronDown, Plane, Play, Square, Crosshair } from 'lucide-react';
 import { CountryCityPanel, type City } from '@/features/travel/CountryCityPanel';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import { useTravelJournal } from './useTravelJournal';
 import { TravelJournalPanel } from './TravelJournalPanel';
@@ -25,8 +26,22 @@ import { TravelJournalWorkspace } from './TravelJournalWorkspace';
 import { TravelImportDialog } from './TravelImportDialog';
 import { TravelBackupDialog } from './TravelBackupDialog';
 import { TravelItineraryDetail } from './TravelItineraryDetail';
+import { TravelWrappedView } from './TravelWrappedView';
 import { countryFlightRows, countryFlightSummary, useAirportCountries } from './journal-flights';
-import { cityIdentity, cityKeyPoint, type CityIdentity, type TravelItinerary } from './journal-types';
+import {
+    aggregateRoutes,
+    availableModes,
+    availablePeriods,
+    filterTransportItems,
+    resolveLeg,
+    TRANSPORT_LABELS,
+    useAirportCoords,
+    type AggregatedRoute,
+    type AggregatedStop,
+    type TravelPeriod,
+} from './travel-routes';
+import type { MapReplayLeg, MapReplayState, RouteHit } from '@/components/dot-matrix/routeOverlay';
+import { cityIdentity, cityKeyPoint, type CityIdentity, type TravelItinerary, type TravelTransportKind } from './journal-types';
 import '@/pages/Index.css';
 
 /** The slice of restcountries.com's shape that `public/countries.json` is read for. */
@@ -58,7 +73,118 @@ const TravelContent = () => {
     const { isAdmin } = useAuth();
     const { target, selectTarget, resetTarget, setDockedDetail } = useWorkspaceInspector();
     const journal = useTravelJournal();
-    const [section, setSection] = useState<'places' | 'trips'>('places');
+    const [section, setSection] = useState<'places' | 'wrapped' | 'trips'>('places');
+    const [showRoutes, setShowRoutes] = useState(false);
+    const [routePeriodValue, setRoutePeriodValue] = useState('all');
+    const [routeMode, setRouteMode] = useState<TravelTransportKind | 'all'>('all');
+    const [hoveredRoute, setHoveredRoute] = useState<RouteHit | null>(null);
+    const [selectedRoute, setSelectedRoute] = useState<RouteHit | null>(null);
+    const airportCoords = useAirportCoords(showRoutes || section === 'wrapped');
+    const routePeriods = useMemo(() => availablePeriods(journal.data.itinerary), [journal.data.itinerary]);
+    const routeModes = useMemo(() => availableModes(journal.data.itinerary), [journal.data.itinerary]);
+    const completedTransportCount = useMemo(
+        () => filterTransportItems(journal.data.itinerary, { period: { kind: 'all' }, mode: 'all', includePlanned: false }).length,
+        [journal.data.itinerary],
+    );
+    const activeRouteData = useMemo(() => {
+        if (!showRoutes || !airportCoords) {
+            return {
+                routes: [] as AggregatedRoute[],
+                stops: [] as AggregatedStop[],
+                chronological: [] as (MapReplayLeg & { date: string | null })[],
+            };
+        }
+        const period: TravelPeriod = routePeriodValue.startsWith('year:')
+            ? { kind: 'year', year: Number(routePeriodValue.slice(5)) }
+            : routePeriodValue.startsWith('decade:')
+                ? { kind: 'decade', decade: Number(routePeriodValue.slice(7)) }
+                : { kind: 'all' };
+        const filtered = filterTransportItems(journal.data.itinerary, { period, mode: routeMode, includePlanned: false });
+        const legs = filtered.map(item => resolveLeg(item, airportCoords)).filter((leg): leg is NonNullable<typeof leg> => leg !== null);
+        const chronological = [...legs]
+            .sort((x, y) => {
+                const dx = `${x.item.start_date ?? '9999-99-99'}T${x.item.start_time ?? '00:00'}`;
+                const dy = `${y.item.start_date ?? '9999-99-99'}T${y.item.start_time ?? '00:00'}`;
+                return dx.localeCompare(dy);
+            })
+            .map(leg => ({
+                key: leg.item.id,
+                kind: leg.kind,
+                a: leg.origin,
+                b: leg.destination,
+                distanceKm: leg.distanceKm,
+                vehicleType: leg.item.vehicle_type,
+                date: leg.item.start_date,
+            }));
+        return { ...aggregateRoutes(legs), chronological };
+    }, [showRoutes, airportCoords, journal.data.itinerary, routePeriodValue, routeMode]);
+    const [replaying, setReplaying] = useState(false);
+    const [replayFollow, setReplayFollow] = useState(true);
+    const [replaySpeed, setReplaySpeed] = useState<1 | 2>(1);
+    const [replayCursor, setReplayCursor] = useState<{ legIndex: number; legProgress: number } | null>(null);
+
+    // Stop replay cleanly if routes are turned off or period/mode changes.
+    useEffect(() => {
+        setReplaying(false);
+        setReplayCursor(null);
+    }, [showRoutes, routePeriodValue, routeMode]);
+
+    // Chronological journey replay animation (cinematic distance-scaled pacing, zero CPU when stopped).
+    useEffect(() => {
+        if (!replaying) return;
+        const legs = activeRouteData.chronological;
+        if (!legs.length) { setReplaying(false); return; }
+        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const pauseMs = 350 / replaySpeed;
+        const legDurations = legs.map(leg => {
+            const base = Math.max(2200, Math.min(4400, 2200 + leg.distanceKm * 0.22));
+            return base / replaySpeed;
+        });
+        // Build cumulative timeline slots: [flightDuration, pauseDuration] per leg.
+        const slots: { start: number; flightEnd: number; slotEnd: number }[] = [];
+        let acc = 0;
+        for (const dur of legDurations) {
+            slots.push({ start: acc, flightEnd: acc + dur, slotEnd: acc + dur + pauseMs });
+            acc += dur + pauseMs;
+        }
+        const totalMs = acc;
+
+        let rafId = 0;
+        let startTime: number | null = null;
+        const step = (now: number) => {
+            if (startTime === null) startTime = now;
+            const elapsed = now - startTime;
+            if (elapsed >= totalMs) {
+                setReplaying(false);
+                setReplayCursor(null);
+                return;
+            }
+            let legIndex = slots.length - 1;
+            for (let i = 0; i < slots.length; i++) {
+                if (elapsed < slots[i].slotEnd) { legIndex = i; break; }
+            }
+            const slot = slots[legIndex];
+            const raw = Math.max(0, Math.min(1, (elapsed - slot.start) / Math.max(1, slot.flightEnd - slot.start)));
+            // Gentle takeoff -> cruise -> landing easing.
+            const eased = reducedMotion ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * raw);
+            setReplayCursor({ legIndex, legProgress: eased });
+            rafId = requestAnimationFrame(step);
+        };
+        rafId = requestAnimationFrame(step);
+        return () => cancelAnimationFrame(rafId);
+    }, [replaying, replaySpeed, activeRouteData.chronological]);
+
+    const activeReplayState = useMemo<MapReplayState | null>(() => {
+        if (!replaying || !replayCursor || !activeRouteData.chronological.length) return null;
+        return {
+            legs: activeRouteData.chronological,
+            legIndex: replayCursor.legIndex,
+            legProgress: replayCursor.legProgress,
+            follow: replayFollow,
+        };
+    }, [replaying, replayCursor, replayFollow, activeRouteData.chronological]);
+    const routeByKey = useMemo(() => new Map(activeRouteData.routes.map(r => [r.key, r])), [activeRouteData.routes]);
+    const stopByKey = useMemo(() => new Map(activeRouteData.stops.map(s => [s.stop.key, s])), [activeRouteData.stops]);
     const [selectedCity, setSelectedCity] = useState<CityIdentity | null>(null);
     // The inspector shows one journal record at a time: a city or an itinerary item.
     const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
@@ -291,9 +417,64 @@ const TravelContent = () => {
     );
 
     const tooltipText = useMemo(() => {
+        if (replaying && replayCursor) {
+            const leg = activeRouteData.chronological[replayCursor.legIndex];
+            if (leg) {
+                return `${leg.date ? `${leg.date} · ` : ''}${leg.a.code} → ${leg.b.code}${leg.vehicleType ? ` · ${leg.vehicleType.toUpperCase()}` : ''} · ${Math.round(leg.distanceKm).toLocaleString('en-GB')} KM (${replayCursor.legIndex + 1}/${activeRouteData.chronological.length})`;
+            }
+        }
+        if (showRoutes && hoveredRoute) {
+            if (hoveredRoute.type === 'route') {
+                const route = routeByKey.get(hoveredRoute.key);
+                if (route) return `${route.a.code} — ${route.b.code} · ${Math.round(route.distanceKm).toLocaleString('en-GB')} KM · ${route.count}×`;
+            } else {
+                const entry = stopByKey.get(hoveredRoute.key);
+                if (entry) return `${entry.stop.label.toUpperCase()} · ${entry.count} ${entry.count === 1 ? 'LEG' : 'LEGS'}`;
+            }
+        }
         if (!hovered) return selectedCountry ? `${selectedCountry.name.toUpperCase()} · SELECTED` : canHover ? 'HOVER TO EXPLORE' : 'TAP TO EXPLORE';
         return hovered.name.toUpperCase();
-    }, [hovered, canHover, selectedCountry]);
+    }, [replaying, replayCursor, activeRouteData.chronological, showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, canHover, selectedCountry]);
+
+    const handleRouteClick = useCallback((hit: RouteHit) => {
+        setSelectedRoute(hit);
+        setSelectedCity(null);
+        setSelectedItemId(null);
+        if (hit.type === 'route') {
+            const route = routeByKey.get(hit.key);
+            if (!route) return;
+            const carriers = [...new Set(route.items.map(i => i.carrier).filter(Boolean))];
+            const dates = route.items.map(i => i.start_date).filter((d): d is string => Boolean(d)).sort();
+            selectTarget({
+                id: `travel-route-${route.key}`,
+                eyebrow: 'Selected Route',
+                title: `${route.a.code} — ${route.b.code}`,
+                summary: `${route.a.label} ↔ ${route.b.label}`,
+                rows: [
+                    { label: 'Journeys', value: `${route.count}`, tone: 'sky' },
+                    { label: 'Distance (one way)', value: `${Math.round(route.distanceKm).toLocaleString('en-GB')} km` },
+                    { label: 'Total distance', value: `${Math.round(route.totalDistanceKm).toLocaleString('en-GB')} km`, tone: 'amber' },
+                    ...(carriers.length ? [{ label: 'Carriers', value: carriers.join(', ') }] : []),
+                    ...(dates.length ? [{ label: 'Dates', value: dates.length === 1 ? dates[0] : `${dates[0]} — ${dates[dates.length - 1]}` }] : []),
+                ],
+            });
+        } else {
+            const entry = stopByKey.get(hit.key);
+            if (!entry) return;
+            const dates = entry.items.map(i => i.start_date).filter((d): d is string => Boolean(d)).sort();
+            selectTarget({
+                id: `travel-stop-${entry.stop.key}`,
+                eyebrow: 'Airport / Stop',
+                title: entry.stop.label,
+                summary: `${entry.count} departures & arrivals recorded.`,
+                rows: [
+                    { label: 'Code', value: entry.stop.code, tone: 'accent' },
+                    { label: 'Departures & arrivals', value: `${entry.count}`, tone: 'sky' },
+                    ...(dates.length ? [{ label: 'Span', value: dates.length === 1 ? dates[0] : `${dates[0]} — ${dates[dates.length - 1]}` }] : []),
+                ],
+            });
+        }
+    }, [routeByKey, stopByKey, selectTarget]);
 
     // Group SOVEREIGN visited countries by continent
     const byContinent = useMemo(() => {
@@ -508,9 +689,12 @@ const TravelContent = () => {
                 <div className="flex-1 min-h-0 flex flex-col px-4 md:px-0 py-4">
 
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-                        <div className="flex gap-1" aria-label="Travel view">
+                        <div className="flex flex-wrap gap-1" aria-label="Travel view">
                             <Button variant={section === 'places' ? 'secondary' : 'ghost'} aria-pressed={section === 'places'} onClick={() => setSection('places')}>
                                 <DotMatrixText text="Places" size="ui" wrap={false} />
+                            </Button>
+                            <Button variant={section === 'wrapped' ? 'secondary' : 'ghost'} aria-pressed={section === 'wrapped'} onClick={() => setSection('wrapped')}>
+                                <DotMatrixText text="Wrapped" size="ui" wrap={false} />
                             </Button>
                             <Button variant={section === 'trips' ? 'secondary' : 'ghost'} aria-pressed={section === 'trips'} onClick={() => setSection('trips')}>
                                 <DotMatrixText text="Trips & memories" size="ui" wrap={false} />
@@ -525,7 +709,16 @@ const TravelContent = () => {
                             </Button>
                         </div>}
                     </div>
-                    {section === 'trips' ? <TravelJournalWorkspace journal={journal} isAdmin={isAdmin} cities={journalCities} onSelectCity={selectCity} selectedItemId={selectedItem ? selectedItem.id : null} onSelectItem={selectItem} /> : <>
+                    {section === 'wrapped' ? (
+                        <TravelWrappedView
+                            itinerary={journal.data.itinerary}
+                            airports={airportCoords}
+                            isAdmin={isAdmin}
+                            busy={journal.busy}
+                            onOpenImport={() => setImportOpen(true)}
+                            onSetCompletedFlightsPublic={journal.setCompletedFlightsPublic}
+                        />
+                    ) : section === 'trips' ? <TravelJournalWorkspace journal={journal} isAdmin={isAdmin} cities={journalCities} onSelectCity={selectCity} selectedItemId={selectedItem ? selectedItem.id : null} onSelectItem={selectItem} /> : <>
                     {/* WHERE I'VE BEEN */}
                     <div className="w-full flex-1 min-h-0 flex flex-col">
                         <div className="travel-layout">
@@ -712,15 +905,17 @@ const TravelContent = () => {
 
                                 {/* Dot-matrix tooltip — fixed single-line height so hover never shifts the map */}
                                 <div className="travel-dot-tooltip">
-                                    <DotMatrixText
-                                        text={tooltipText}
-                                        size="sm"
-                                        wrap={false}
-                                        className={hovered
-                                            ? (visitedCodes.includes(hovered.code) ? 'text-chart-4' : 'text-muted-foreground')
-                                            : 'text-muted-foreground'
-                                        }
-                                    />
+                                    <span className="travel-tooltip-label" title={tooltipText}>
+                                        <DotMatrixText
+                                            text={tooltipText}
+                                            size="sm"
+                                            wrap={false}
+                                            className={hovered
+                                                ? (visitedCodes.includes(hovered.code) ? 'text-chart-4' : 'text-muted-foreground')
+                                                : 'text-muted-foreground'
+                                            }
+                                        />
+                                    </span>
                                     {hovered && (
                                         <img
                                             src={hovered.flagUrl}
@@ -746,6 +941,106 @@ const TravelContent = () => {
                                     )}
                                 </div>
 
+                                {completedTransportCount > 0 && (
+                                    <div className="flex flex-wrap items-center justify-end gap-1.5 pb-1.5">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant={showRoutes ? 'secondary' : 'outline'}
+                                            aria-pressed={showRoutes}
+                                            onClick={() => {
+                                                setShowRoutes(prev => !prev);
+                                                setSelectedRoute(null);
+                                                setHoveredRoute(null);
+                                            }}
+                                            className="h-7 px-2.5 text-xs [@media(pointer:coarse)]:min-h-11"
+                                        >
+                                            <Plane className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                                            Routes{showRoutes ? ` · ${activeRouteData.routes.length}` : ''}
+                                        </Button>
+                                        {showRoutes && (
+                                            <Select value={routePeriodValue} onValueChange={setRoutePeriodValue}>
+                                                <SelectTrigger aria-label="Route period" className="h-7 w-auto min-w-[6.5rem] px-2 text-xs [@media(pointer:coarse)]:min-h-11">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">All time</SelectItem>
+                                                    {routePeriods.decades.map(d => (
+                                                        <SelectItem key={`decade:${d}`} value={`decade:${d}`}>{d}s</SelectItem>
+                                                    ))}
+                                                    {routePeriods.years.map(y => (
+                                                        <SelectItem key={`year:${y}`} value={`year:${y}`}>{y}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        )}
+                                        {showRoutes && routeModes.length > 1 && (
+                                            <Select value={routeMode} onValueChange={v => setRouteMode(v as TravelTransportKind | 'all')}>
+                                                <SelectTrigger aria-label="Route transport mode" className="h-7 w-auto min-w-[6rem] px-2 text-xs [@media(pointer:coarse)]:min-h-11">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">All modes</SelectItem>
+                                                    {routeModes.map(m => (
+                                                        <SelectItem key={m} value={m}>{TRANSPORT_LABELS[m]}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        )}
+                                        {showRoutes && activeRouteData.chronological.length > 0 && (
+                                            <>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant={replaying ? 'default' : 'outline'}
+                                                    onClick={() => {
+                                                        if (replaying) {
+                                                            setReplaying(false);
+                                                            setReplayCursor(null);
+                                                        } else {
+                                                            setSelectedRoute(null);
+                                                            setHoveredRoute(null);
+                                                            setReplayFollow(true);
+                                                            setReplaying(true);
+                                                        }
+                                                    }}
+                                                    className="h-7 px-2.5 text-xs [@media(pointer:coarse)]:min-h-11"
+                                                    aria-label={replaying ? 'Stop journey replay' : 'Replay journeys in chronological order'}
+                                                >
+                                                    {replaying ? <Square className="mr-1.5 h-3 w-3" aria-hidden="true" /> : <Play className="mr-1.5 h-3 w-3" aria-hidden="true" />}
+                                                    {replaying ? 'Stop' : 'Replay'}
+                                                </Button>
+                                                {replaying && (
+                                                    <>
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant={replayFollow ? 'secondary' : 'outline'}
+                                                            aria-pressed={replayFollow}
+                                                            onClick={() => setReplayFollow(v => !v)}
+                                                            className="h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
+                                                            title={replayFollow ? 'Following plane — click to switch to free camera' : 'Free camera — click to zoom in and follow plane'}
+                                                        >
+                                                            <Crosshair className="mr-1 h-3 w-3" aria-hidden="true" />
+                                                            Follow
+                                                        </Button>
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            onClick={() => setReplaySpeed(s => (s === 1 ? 2 : 1))}
+                                                            className="h-7 px-2 text-xs tabular-nums [@media(pointer:coarse)]:min-h-11"
+                                                            aria-label={`Playback speed ${replaySpeed}x. Switch speed`}
+                                                        >
+                                                            {replaySpeed}×
+                                                        </Button>
+                                                    </>
+                                                )}
+                                            </>
+                                        )}
+                                    </div>
+                                )}
+
                                 {/* Map */}
                                 <DotMatrixGlobe
                                     visitedCountryCodes={visitedCodes}
@@ -756,6 +1051,14 @@ const TravelContent = () => {
                                     focusedCountryPoint={focusedCountryPoint}
                                     onCountryHover={handleCountryHover}
                                     onCountryClick={onGlobeCountryClick}
+                                    routes={showRoutes ? activeRouteData.routes : undefined}
+                                    routeStops={showRoutes ? activeRouteData.stops.map(s => ({ ...s.stop, count: s.count, modes: s.modes })) : undefined}
+                                    routeReplay={activeReplayState}
+                                    onReplayFollowCancel={() => setReplayFollow(false)}
+                                    selectedRouteKey={selectedRoute?.type === 'route' ? selectedRoute.key : null}
+                                    selectedStopKey={selectedRoute?.type === 'stop' ? selectedRoute.key : null}
+                                    onRouteHover={setHoveredRoute}
+                                    onRouteClick={handleRouteClick}
                                 />
 
                             </div>
@@ -765,7 +1068,7 @@ const TravelContent = () => {
                     </>}
                 </div>
             </div>
-            <TravelImportDialog open={importOpen} onOpenChange={setImportOpen} existing={journal.data.itinerary} trips={journal.data.trips} onImport={journal.importItinerary} />
+            <TravelImportDialog open={importOpen} onOpenChange={setImportOpen} existing={journal.data.itinerary} trips={journal.data.trips} onImport={journal.importItinerary} onEnrich={journal.enrichItinerary} />
             <TravelBackupDialog open={backupOpen} onOpenChange={setBackupOpen} journal={journal} />
             {deleteDialog}
         </AppShell>

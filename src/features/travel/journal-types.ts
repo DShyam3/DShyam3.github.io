@@ -44,9 +44,12 @@ export interface TravelMemory extends JournalRow, CityIdentity {
   sort_order: number;
 }
 
+export type TravelTransportKind = 'flight' | 'train' | 'ferry' | 'bus' | 'drive';
+export type TravelItineraryKind = TravelTransportKind | 'stay' | 'activity';
+
 export interface TravelItinerary extends JournalRow {
   trip_id: string | null;
-  kind: 'flight' | 'train' | 'stay' | 'activity';
+  kind: TravelItineraryKind;
   title: string;
   start_date: string | null;
   end_date: string | null;
@@ -56,6 +59,18 @@ export interface TravelItinerary extends JournalRow {
   arrival_time_zone: string | null;
   origin: string | null;
   destination: string | null;
+  carrier?: string | null;
+  service_number?: string | null;
+  vehicle_type?: string | null;
+  cabin?: string | null;
+  seat?: string | null;
+  duration_minutes?: number | null;
+  delay_minutes?: number | null;
+  distance_km?: number | null;
+  origin_lat?: number | null;
+  origin_lon?: number | null;
+  dest_lat?: number | null;
+  dest_lon?: number | null;
   notes: string;
   source_key: string | null;
   source_name: string | null;

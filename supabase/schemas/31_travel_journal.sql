@@ -98,7 +98,7 @@ CREATE TABLE public.travel_itinerary (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     owner_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE RESTRICT,
     trip_id uuid,
-    kind text NOT NULL CHECK (kind IN ('flight', 'train', 'stay', 'activity')),
+    kind text NOT NULL CHECK (kind IN ('flight', 'train', 'ferry', 'bus', 'drive', 'stay', 'activity')),
     title text NOT NULL CHECK (char_length(btrim(title)) BETWEEN 1 AND 200),
     start_date date CHECK (start_date BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'),
     end_date date CHECK (end_date BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'),
@@ -108,6 +108,18 @@ CREATE TABLE public.travel_itinerary (
     arrival_time_zone text CHECK (char_length(arrival_time_zone) BETWEEN 1 AND 100),
     origin text CHECK (char_length(origin) <= 200),
     destination text CHECK (char_length(destination) <= 200),
+    carrier text CHECK (char_length(carrier) <= 120),
+    service_number text CHECK (char_length(service_number) <= 40),
+    vehicle_type text CHECK (char_length(vehicle_type) <= 120),
+    cabin text CHECK (char_length(cabin) <= 60),
+    seat text CHECK (char_length(seat) <= 20),
+    duration_minutes integer CHECK (duration_minutes BETWEEN 0 AND 100000),
+    delay_minutes integer CHECK (delay_minutes BETWEEN -1440 AND 10080),
+    distance_km numeric(8,1) CHECK (distance_km >= 0 AND distance_km <= 50000),
+    origin_lat double precision CHECK (origin_lat BETWEEN -90 AND 90),
+    origin_lon double precision CHECK (origin_lon BETWEEN -180 AND 180),
+    dest_lat double precision CHECK (dest_lat BETWEEN -90 AND 90),
+    dest_lon double precision CHECK (dest_lon BETWEEN -180 AND 180),
     notes text NOT NULL DEFAULT '' CHECK (char_length(notes) <= 20000),
     source_key text CHECK (char_length(source_key) BETWEEN 1 AND 500),
     source_name text CHECK (char_length(source_name) <= 200),
@@ -118,7 +130,7 @@ CREATE TABLE public.travel_itinerary (
     UNIQUE (id, owner_id),
     UNIQUE (owner_id, source_key),
     FOREIGN KEY (trip_id, owner_id) REFERENCES public.travel_trips(id, owner_id) ON DELETE RESTRICT,
-    CHECK (kind <> 'flight' OR NOT is_public),
+    CHECK (kind <> 'flight' OR status = 'completed' OR NOT is_public),
     CHECK (kind = 'flight' OR start_date IS NULL OR end_date IS NULL OR end_date >= start_date)
 );
 CREATE INDEX travel_itinerary_trip_idx ON public.travel_itinerary(trip_id, owner_id);
@@ -170,7 +182,7 @@ CREATE TRIGGER travel_memories_updated BEFORE UPDATE ON public.travel_memories F
 
 ALTER TABLE public.travel_itinerary ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.travel_itinerary FROM PUBLIC, anon, authenticated;
-GRANT SELECT (id, owner_id, trip_id, kind, title, start_date, end_date, start_time, end_time, time_zone, arrival_time_zone, origin, destination, notes, status, is_public, created_at, updated_at) ON TABLE public.travel_itinerary TO anon;
+GRANT SELECT (id, owner_id, trip_id, kind, title, start_date, end_date, start_time, end_time, time_zone, arrival_time_zone, origin, destination, carrier, service_number, vehicle_type, cabin, duration_minutes, delay_minutes, distance_km, origin_lat, origin_lon, dest_lat, dest_lon, notes, status, is_public, created_at, updated_at) ON TABLE public.travel_itinerary TO anon;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.travel_itinerary TO authenticated;
 GRANT ALL ON TABLE public.travel_itinerary TO service_role;
 CREATE POLICY "Published itinerary" ON public.travel_itinerary FOR SELECT TO anon USING (is_public AND (trip_id IS NULL OR EXISTS (SELECT 1 FROM public.travel_trips t WHERE t.id = travel_itinerary.trip_id AND t.owner_id = travel_itinerary.owner_id AND t.is_public)));
@@ -242,8 +254,8 @@ BEGIN
     INSERT INTO public.travel_memories (id, trip_id, visit_id, country_code, city_key, city_name, kind, title, body, category, link_url, photo_path, is_cover, sort_order, is_public, owner_id, created_at, updated_at)
     SELECT r.id, r.trip_id, r.visit_id, r.country_code, r.city_key, r.city_name, r.kind, r.title, r.body, r.category, r.link_url, r.photo_path, r.is_cover, r.sort_order, r.is_public, actor, coalesce(r.created_at, now()), coalesce(r.updated_at, now())
     FROM jsonb_populate_recordset(NULL::public.travel_memories, payload->'memories') r;
-    INSERT INTO public.travel_itinerary (id, trip_id, kind, title, start_date, end_date, start_time, end_time, time_zone, arrival_time_zone, origin, destination, notes, source_key, source_name, status, is_public, owner_id, created_at, updated_at)
-    SELECT r.id, r.trip_id, r.kind, r.title, r.start_date, r.end_date, r.start_time, r.end_time, r.time_zone, r.arrival_time_zone, r.origin, r.destination, r.notes, r.source_key, r.source_name, r.status, r.is_public, actor, coalesce(r.created_at, now()), coalesce(r.updated_at, now())
+    INSERT INTO public.travel_itinerary (id, trip_id, kind, title, start_date, end_date, start_time, end_time, time_zone, arrival_time_zone, origin, destination, carrier, service_number, vehicle_type, cabin, seat, duration_minutes, delay_minutes, distance_km, origin_lat, origin_lon, dest_lat, dest_lon, notes, source_key, source_name, status, is_public, owner_id, created_at, updated_at)
+    SELECT r.id, r.trip_id, r.kind, r.title, r.start_date, r.end_date, r.start_time, r.end_time, r.time_zone, r.arrival_time_zone, r.origin, r.destination, r.carrier, r.service_number, r.vehicle_type, r.cabin, r.seat, r.duration_minutes, r.delay_minutes, r.distance_km, r.origin_lat, r.origin_lon, r.dest_lat, r.dest_lon, r.notes, r.source_key, r.source_name, r.status, r.is_public, actor, coalesce(r.created_at, now()), coalesce(r.updated_at, now())
     FROM jsonb_populate_recordset(NULL::public.travel_itinerary, payload->'itinerary') r;
     RETURN jsonb_build_object('trips', jsonb_array_length(payload->'trips'), 'visits', jsonb_array_length(payload->'visits'), 'memories', jsonb_array_length(payload->'memories'), 'itinerary', jsonb_array_length(payload->'itinerary'));
 END;

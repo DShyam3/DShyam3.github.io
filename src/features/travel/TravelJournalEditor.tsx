@@ -38,6 +38,7 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
   const [photoPath, setPhotoPath] = useState(edit.table === 'memories' ? edit.row?.photo_path ?? null : null);
   const uploadedFile = useRef<File | null>(null);
   const [kind, setKind] = useState(edit.table === 'memories' ? edit.row?.kind ?? edit.kind ?? 'note' : edit.table === 'itinerary' ? edit.row?.kind ?? 'activity' : '');
+  const [status, setStatus] = useState<string>(row && 'status' in row ? row.status : edit.table === 'visits' ? 'confirmed' : 'planned');
   const [tripId, setTripId] = useState(edit.table === 'trips' ? '' : edit.row?.trip_id ?? edit.tripId ?? '');
   const [visitId, setVisitId] = useState(edit.table === 'memories' ? edit.row?.visit_id ?? '' : '');
   const [dates, setDates] = useState<DateRangeValue>(() => ({
@@ -64,7 +65,8 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
     const optional = (name: string) => text(name) || null;
     const start = optional('start_date');
     const end = optional('end_date');
-    const published = fields.get('is_public') === 'on' && !isFlight;
+    const statusValue = text('status');
+    const published = fields.get('is_public') === 'on' && (!isFlight || statusValue === 'completed');
     if (!isFlight && start && end && end < start) { setError('The end date must be on or after the start date.'); return; }
     for (const name of ['time_zone', 'arrival_time_zone']) {
       const zone = optional(name);
@@ -124,7 +126,7 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
         <form onSubmit={submit}>
           <fieldset disabled={busy} className="space-y-4">
             {edit.table !== 'visits' && <div className="space-y-2"><Label htmlFor={`${id}-title`}>{isPhoto ? 'Caption / image description' : 'Title'}</Label><Input id={`${id}-title`} name="title" required maxLength={200} defaultValue={row && 'title' in row ? row.title : ''} /></div>}
-            {(isMemory || edit.table === 'itinerary') && <div className="space-y-2"><Label htmlFor={`${id}-kind`}>Type</Label><Select value={kind} onValueChange={setKind}><SelectTrigger id={`${id}-kind`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent>{(isMemory ? ['note', 'favourite', 'photo'] : ['activity', 'flight', 'train', 'stay']).map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>}
+            {(isMemory || edit.table === 'itinerary') && <div className="space-y-2"><Label htmlFor={`${id}-kind`}>Type</Label><Select value={kind} onValueChange={setKind}><SelectTrigger id={`${id}-kind`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent>{(isMemory ? ['note', 'favourite', 'photo'] : ['activity', 'flight', 'train', 'ferry', 'bus', 'drive', 'stay']).map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>}
             {(edit.table === 'visits' || isMemory) && <div className="space-y-2"><Label htmlFor={`${id}-city`}>City</Label><Select value={cityKey || undefined} onValueChange={value => { setCityKey(value); setVisitId(''); }}><SelectTrigger id={`${id}-city`} className={selectClass}><SelectValue placeholder="Choose a city from Places first" /></SelectTrigger><SelectContent>{cityOptions.map(city => <SelectItem key={city.city_key} value={city.city_key}>{city.city_name} · {city.country_code}</SelectItem>)}</SelectContent></Select></div>}
             {edit.table !== 'trips' && <div className="space-y-2"><Label htmlFor={`${id}-trip`}>Trip</Label><Select value={tripId || NONE} onValueChange={value => { setTripId(value === NONE ? '' : value); setVisitId(''); }}><SelectTrigger id={`${id}-trip`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>No trip attached</SelectItem>{journal.data.trips.map(trip => <SelectItem key={trip.id} value={trip.id}>{trip.title}</SelectItem>)}</SelectContent></Select></div>}
             {isMemory && <div className="space-y-2"><Label htmlFor={`${id}-visit`}>Visit</Label><Select value={visitId || NONE} onValueChange={value => { const next = value === NONE ? '' : value; const visit = journal.data.visits.find(item => item.id === next); setVisitId(next); if (visit) setTripId(visit.trip_id ?? ''); }}><SelectTrigger id={`${id}-visit`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent><SelectItem value={NONE}>Across all visits</SelectItem>{journal.data.visits.filter(visit => visit.id === visitId || (visit.city_key === cityKey && (!tripId || visit.trip_id === tripId))).map(visit => <SelectItem key={visit.id} value={visit.id}>{visit.start_date ?? 'Dates not recorded'} · {visit.status}</SelectItem>)}</SelectContent></Select></div>}
@@ -168,7 +170,7 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
                 </ResponsivePopover>
               </div>
               <p className="text-xs text-muted-foreground">Leave dates blank when they are not known. A flight or a planned stay does not count as a confirmed visit.</p>
-              <div className="space-y-2"><Label htmlFor={`${id}-status`}>Status</Label><Select name="status" defaultValue={row && 'status' in row ? row.status : edit.table === 'visits' ? 'confirmed' : 'planned'}><SelectTrigger id={`${id}-status`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent>{(edit.table === 'visits' ? ['confirmed', 'planned', 'transit'] : ['planned', 'completed', 'cancelled']).map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
+              <div className="space-y-2"><Label htmlFor={`${id}-status`}>Status</Label><Select name="status" value={status} onValueChange={setStatus}><SelectTrigger id={`${id}-status`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent>{(edit.table === 'visits' ? ['confirmed', 'planned', 'transit'] : ['planned', 'completed', 'cancelled']).map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
             </>}
             {edit.table === 'itinerary' && <>
               <div className="grid grid-cols-2 gap-3"><div className="space-y-2"><Label htmlFor={`${id}-origin`}>From / location</Label><Input id={`${id}-origin`} name="origin" maxLength={200} defaultValue={edit.row?.origin ?? ''} /></div><div className="space-y-2"><Label htmlFor={`${id}-destination`}>To</Label><Input id={`${id}-destination`} name="destination" maxLength={200} defaultValue={edit.row?.destination ?? ''} /></div></div>
@@ -185,7 +187,7 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
               </>}
             </>}
             <div className="space-y-2"><Label htmlFor={`${id}-notes`}>{isMemory ? 'Memory / why it matters' : 'Notes'}</Label><Textarea id={`${id}-notes`} name={isMemory ? 'body' : 'notes'} rows={4} maxLength={10000} defaultValue={row ? 'body' in row ? row.body : row.notes : ''} /></div>
-            {isFlight ? <p className="text-xs text-muted-foreground">Flight records stay private. Publish a trip or city memory to share your travels.</p> : <><label className="flex items-center gap-2 text-sm"><input name="is_public" type="checkbox" defaultChecked={row?.is_public ?? false} /> Publish this record</label>{parentPrivate && <p className="text-xs text-muted-foreground">The linked trip or visit is private. This record becomes visible publicly only when its parents are published too.</p>}</>}
+            {isFlight && status !== 'completed' ? <p className="text-xs text-muted-foreground">Planned and cancelled flights stay private. Mark a flight completed to publish it.</p> : <><label className="flex items-center gap-2 text-sm"><input name="is_public" type="checkbox" defaultChecked={row?.is_public ?? false} /> Publish this record</label>{parentPrivate && <p className="text-xs text-muted-foreground">The linked trip or visit is private. This record becomes visible publicly only when its parents are published too.</p>}</>}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={onClose}>Cancel</Button><Button type="submit">{busy ? 'Saving…' : 'Save'}</Button></div>
           </fieldset>
