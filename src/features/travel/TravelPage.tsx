@@ -433,11 +433,13 @@ const TravelContent = () => {
     );
 
     const tooltipText = useMemo(() => {
-        if (replaying && replayCursor) {
-            const leg = activeRouteData.chronological[replayCursor.legIndex];
-            if (leg) {
-                return `${leg.date ? `${leg.date} · ` : ''}${leg.a.code} → ${leg.b.code}${leg.vehicleType ? ` · ${leg.vehicleType.toUpperCase()}` : ''} · ${Math.round(leg.distanceKm).toLocaleString('en-GB')} KM (${replayCursor.legIndex + 1}/${activeRouteData.chronological.length})`;
-            }
+        if (replaying) {
+            const periodTag = routePeriodValue.startsWith('year:')
+                ? routePeriodValue.slice(5)
+                : routePeriodValue.startsWith('decade:')
+                    ? `${routePeriodValue.slice(7)}S`
+                    : 'ALL TIME';
+            return `REPLAYING · ${periodTag}`;
         }
         if (showRoutes && hoveredRoute) {
             if (hoveredRoute.type === 'route') {
@@ -450,7 +452,7 @@ const TravelContent = () => {
         }
         if (!hovered) return selectedCountry ? `${selectedCountry.name.toUpperCase()} · SELECTED` : canHover ? 'HOVER TO EXPLORE' : 'TAP TO EXPLORE';
         return hovered.name.toUpperCase();
-    }, [replaying, replayCursor, activeRouteData.chronological, showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, canHover, selectedCountry]);
+    }, [replaying, routePeriodValue, showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, canHover, selectedCountry]);
 
     const handleRouteClick = useCallback((hit: RouteHit) => {
         setSelectedRoute(hit);
@@ -1088,7 +1090,10 @@ const TravelContent = () => {
                                         const durLabel = leg.durationMinutes
                                             ? `${Math.floor(leg.durationMinutes / 60)}h ${leg.durationMinutes % 60}m${leg.durationEstimated ? ' est.' : ''}`
                                             : null;
-                                        const metaLine = [leg.carrier, leg.serviceNumber, leg.vehicleType].filter(Boolean).join(' · ');
+                                        const flightTag = leg.serviceNumber && leg.carrier && leg.serviceNumber.toLowerCase().startsWith(leg.carrier.toLowerCase())
+                                            ? leg.serviceNumber
+                                            : [leg.carrier, leg.serviceNumber].filter(Boolean).join(' ');
+                                        const metaLine = [flightTag, leg.vehicleType].filter(Boolean).join(' · ');
                                         return (
                                             <div
                                                 aria-live="polite"
