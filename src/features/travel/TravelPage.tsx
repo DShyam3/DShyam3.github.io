@@ -958,7 +958,7 @@ const TravelContent = () => {
                                 </div>
 
                                 {completedTransportCount > 0 && (
-                                    <div className="flex flex-wrap items-center justify-end gap-1.5 pb-1.5">
+                                    <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
                                         <Button
                                             type="button"
                                             size="sm"
@@ -969,9 +969,9 @@ const TravelContent = () => {
                                                 setSelectedRoute(null);
                                                 setHoveredRoute(null);
                                             }}
-                                            className="h-7 px-2.5 text-xs [@media(pointer:coarse)]:min-h-11"
+                                            className="h-7 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
                                         >
-                                            <Plane className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                                            <Plane className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
                                             Routes{showRoutes ? ` · ${activeRouteData.routes.length}` : ''}
                                         </Button>
                                         {showRoutes && (
@@ -1020,10 +1020,10 @@ const TravelContent = () => {
                                                             setReplaying(true);
                                                         }
                                                     }}
-                                                    className="h-7 px-2.5 text-xs [@media(pointer:coarse)]:min-h-11"
+                                                    className="h-7 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
                                                     aria-label={replaying ? 'Stop journey replay' : 'Replay journeys in chronological order'}
                                                 >
-                                                    {replaying ? <Square className="mr-1.5 h-3 w-3" aria-hidden="true" /> : <Play className="mr-1.5 h-3 w-3" aria-hidden="true" />}
+                                                    {replaying ? <Square className="mr-1 h-3 w-3" aria-hidden="true" /> : <Play className="mr-1 h-3 w-3" aria-hidden="true" />}
                                                     {replaying ? 'Stop' : 'Replay'}
                                                 </Button>
                                                 {replaying && (
@@ -1092,7 +1092,7 @@ const TravelContent = () => {
                                         return (
                                             <div
                                                 aria-live="polite"
-                                                className="pointer-events-none absolute left-3 bottom-14 sm:left-4 sm:bottom-16 z-20 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl border border-border/60 bg-background/85 backdrop-blur-md p-3 shadow-lg space-y-1.5"
+                                                className="pointer-events-none absolute left-3 bottom-14 sm:left-4 sm:bottom-16 z-20 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl border border-border/60 bg-background/85 backdrop-blur-md p-3 shadow-lg space-y-2"
                                             >
                                                 <div className="flex items-baseline justify-between gap-2">
                                                     <span className="font-mono text-sm font-bold tracking-wide text-foreground">
@@ -1113,7 +1113,7 @@ const TravelContent = () => {
                                                         {metaLine}
                                                     </p>
                                                 )}
-                                                <div className="flex items-center gap-2 pt-0.5">
+                                                <div className="flex items-center gap-2 pt-1">
                                                     <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
                                                         <div
                                                             className="h-full rounded-full bg-rose-500"
