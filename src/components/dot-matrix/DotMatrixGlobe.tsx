@@ -111,13 +111,16 @@ export { warmGlobeData } from './globeHelpers';
 
 import {
     drawRoutesOverlay,
+    drawWorldHubsOverlay,
     hitTestRoutes,
     MODE_LEGEND_COLORS,
     prepareRouteGeometry,
+    prepareWorldHubs,
     sampleLegPathAt,
     type MapReplayState,
     type MapRouteArc,
     type MapRouteStop,
+    type MapWorldHub,
     type ProjectedRouteFrame,
     type RouteHit,
 } from './routeOverlay';
@@ -143,6 +146,8 @@ interface DotMatrixGlobeProps {
     /** Optional great-circle route arcs and stop pins drawn over the globe/map. */
     routes?: MapRouteArc[];
     routeStops?: MapRouteStop[];
+    /** Optional lazy-loaded global transport hubs (airports / ports) drawn underneath visited routes. */
+    worldHubs?: MapWorldHub[];
     routeReplay?: MapReplayState | null;
     onReplayFollowCancel?: () => void;
     selectedRouteKey?: string | null;
@@ -164,6 +169,7 @@ export function DotMatrixGlobe({
     focusedCountryPoint,
     routes,
     routeStops,
+    worldHubs,
     routeReplay,
     onReplayFollowCancel,
     selectedRouteKey,
@@ -184,6 +190,10 @@ export function DotMatrixGlobe({
     const preparedRoutes = useMemo(
         () => (routes?.length || routeStops?.length ? prepareRouteGeometry(routes ?? [], routeStops ?? []) : null),
         [routes, routeStops],
+    );
+    const preparedWorldHubs = useMemo(
+        () => (worldHubs?.length ? prepareWorldHubs(worldHubs) : null),
+        [worldHubs],
     );
     const routeFrameRef = useRef<ProjectedRouteFrame | null>(null);
     const hoveredRouteRef = useRef<RouteHit | null>(null);
@@ -1286,6 +1296,10 @@ export function DotMatrixGlobe({
             }
         }
 
+        if (preparedWorldHubs) {
+            drawWorldHubsOverlay(ctx, view, projection, preparedWorldHubs, { isDark, zoom: curZoom });
+        }
+
         if (preparedRoutes) {
             if (stopHexCacheRef.current.projection !== projection.id) {
                 stopHexCacheRef.current = { projection: projection.id, cells: new Map() };
@@ -1353,7 +1367,7 @@ export function DotMatrixGlobe({
             );
             spinTimerRef.current = window.setTimeout(requestDraw, Math.max(0, wait) + 16);
         }
-    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, stars, focusedDotKey, selectedKey, markerCell, userLocation, userBaseHex, requestDraw, surface, preparedRoutes, routeReplay, selectedRouteKey, selectedStopKey]);
+    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, stars, focusedDotKey, selectedKey, markerCell, userLocation, userBaseHex, requestDraw, surface, preparedWorldHubs, preparedRoutes, routeReplay, selectedRouteKey, selectedStopKey]);
 
     drawRef.current = draw;
 

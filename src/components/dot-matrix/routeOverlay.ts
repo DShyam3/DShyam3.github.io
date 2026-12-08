@@ -217,6 +217,112 @@ function toUnit(latDeg: number, lonDeg: number) {
   };
 }
 
+/** Elevated 3D arc lift above the unit sphere (flights arch gracefully above the globe; ground/sea hug it). */
+function routePeakLift(kind: TravelTransportKind, distanceKm: number): number {
+  return kind === 'flight' ? Math.min(0.11, 0.02 + distanceKm / 60000) : 0.004;
+}
+
+interface ProjectedPt {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Exact parameter t in [0, 1] where segment a->b crosses the globe's silhouette disc of radius R. */
+function discBoundaryT(a: ProjectedPt, b: ProjectedPt, cx: number, cy: number, r: number): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const fx = a.x - cx;
+  const fy = a.y - cy;
+  const qa = dx * dx + dy * dy;
+  if (qa > 1e-9) {
+    const qb = 2 * (fx * dx + fy * dy);
+    const qc = fx * fx + fy * fy - r * r;
+    const disc = qb * qb - 4 * qa * qc;
+    if (disc >= 0) {
+      const sqrtD = Math.sqrt(disc);
+      const t1 = (-qb - sqrtD) / (2 * qa);
+      const t2 = (-qb + sqrtD) / (2 * qa);
+      if (t1 >= 0 && t1 <= 1) return t1;
+      if (t2 >= 0 && t2 <= 1) return t2;
+    }
+  }
+  const da = Math.hypot(fx, fy) - r;
+  const db = Math.hypot(b.x - cx, b.y - cy) - r;
+  const denom = da - db;
+  return Math.abs(denom) > 1e-9 ? Math.max(0, Math.min(1, da / denom)) : 0.5;
+}
+
+/**
+ * Clips a projected 3D polyline against the actual orthographic globe sphere:
+ * a point is visible if it's on the front hemisphere (z >= 0) OR if its
+ * altitude carries it outside the globe's silhouette disc (dist >= R).
+ * Elevated arcs therefore arch over the limb and tuck cleanly behind the
+ * Earth's rim instead of stopping disconnected in mid-air.
+ */
+function clipPolylineToGlobe(
+  points: { proj: ProjectedPt | null; snap?: { x: number; y: number } }[],
+  view: GlobeView,
+): { polys: [number, number][][]; lastVisible: { x: number; y: number } | null } {
+  const isGlobe = view.progress >= 0.5;
+  const cx = view.width / 2;
+  const cy = view.height / 2;
+  const r = view.radius;
+  const rSq = r * r;
+
+  const isVisible = (p: ProjectedPt): boolean => {
+    if (!isGlobe) return true;
+    if (p.z >= 0) return true;
+    const dx = p.x - cx;
+    const dy = p.y - cy;
+    return dx * dx + dy * dy >= rSq;
+  };
+
+  const polys: [number, number][][] = [];
+  let current: [number, number][] = [];
+  let lastVisible: { x: number; y: number } | null = null;
+  let prev: ProjectedPt | null = null;
+  let prevVisible = false;
+
+  const coordOf = (entry: { proj: ProjectedPt; snap?: { x: number; y: number } }): [number, number] =>
+    entry.snap ? [entry.snap.x, entry.snap.y] : [entry.proj.x, entry.proj.y];
+
+  for (const entry of points) {
+    const { proj } = entry;
+    if (!proj) {
+      if (current.length >= 2) polys.push(current);
+      current = [];
+      prev = null;
+      prevVisible = false;
+      continue;
+    }
+
+    const visible = isVisible(proj);
+    if (visible) {
+      if (isGlobe && prev && !prevVisible) {
+        const t = discBoundaryT(prev, proj, cx, cy, r);
+        current.push([prev.x + (proj.x - prev.x) * t, prev.y + (proj.y - prev.y) * t]);
+      }
+      const pt = coordOf({ proj, snap: entry.snap });
+      current.push(pt);
+      lastVisible = { x: pt[0], y: pt[1] };
+    } else if (prev && prevVisible) {
+      if (isGlobe) {
+        const t = discBoundaryT(prev, proj, cx, cy, r);
+        current.push([prev.x + (proj.x - prev.x) * t, prev.y + (proj.y - prev.y) * t]);
+      }
+      if (current.length >= 2) polys.push(current);
+      current = [];
+    }
+
+    prev = proj;
+    prevVisible = visible;
+  }
+
+  if (current.length >= 2) polys.push(current);
+  return { polys, lastVisible };
+}
+
 /** Precomputes unit-sphere & antimeridian-split great-circle samples for fast per-frame drawing. */
 export function prepareRouteGeometry(routes: MapRouteArc[], stops: MapRouteStop[]): {
   routes: PreparedRoute[];
@@ -227,7 +333,7 @@ export function prepareRouteGeometry(routes: MapRouteArc[], stops: MapRouteStop[
       ? arc.trackPoints.map(([lat, lon]) => ({ lat, lon }))
       : greatCirclePoints(arc.a, arc.b, Math.max(16, Math.min(48, Math.round(arc.distanceKm / 260) + 14)));
     const total = Math.max(1, raw.length - 1);
-    const peakLift = arc.kind === 'flight' ? Math.min(0.14, 0.02 + arc.distanceKm / 55000) : 0.004;
+    const peakLift = routePeakLift(arc.kind, arc.distanceKm);
 
     const split = splitAntimeridian(raw);
     let globalIdx = 0;
@@ -521,31 +627,18 @@ export function drawRoutesOverlay(
 
     for (let c = 0; c < totalChunks; c++) {
       const chunk = chunks[c];
-      let currentPoly: [number, number][] = [];
-      for (let i = 0; i < chunk.length; i++) {
-        const pt = chunk[i];
-        const proj = projectPoint(pt, view, projection);
-        const visible = proj !== null && (view.progress < 0.5 || proj.z > -0.04);
-        if (visible && proj) {
-          let sx = proj.x;
-          let sy = proj.y;
-          // Snap exact arc start/end to the airport's H3 hex center so lines never poke awkwardly into a hex corner.
-          if (c === 0 && i === 0) {
-            const center = stopCenterByKey.get(arc.a.key);
-            if (center) { sx = center.x; sy = center.y; }
-          } else if (c === totalChunks - 1 && i === chunk.length - 1) {
-            const center = stopCenterByKey.get(arc.b.key);
-            if (center) { sx = center.x; sy = center.y; }
-          }
-          currentPoly.push([sx, sy]);
-        } else if (currentPoly.length >= 2) {
-          screenSegments.push(currentPoly);
-          currentPoly = [];
-        } else {
-          currentPoly = [];
-        }
-      }
-      if (currentPoly.length >= 2) screenSegments.push(currentPoly);
+      const projected = chunk.map((pt, i) => {
+        // Snap exact arc start/end to the airport's H3 hex center so lines never poke awkwardly into a hex corner.
+        const snap =
+          c === 0 && i === 0
+            ? stopCenterByKey.get(arc.a.key)
+            : c === totalChunks - 1 && i === chunk.length - 1
+              ? stopCenterByKey.get(arc.b.key)
+              : undefined;
+        return { proj: projectPoint(pt, view, projection), snap };
+      });
+      const { polys } = clipPolylineToGlobe(projected, view);
+      for (const poly of polys) screenSegments.push(poly);
     }
 
     if (!screenSegments.length) continue;
@@ -590,7 +683,7 @@ export function drawRoutesOverlay(
       partial.push({ lat: p0.lat + (p1.lat - p0.lat) * frac, lon: p0.lon + dLon * frac });
     }
 
-    const peakLift = activeReplayLeg.kind === 'flight' ? Math.min(0.14, 0.02 + activeReplayLeg.distanceKm / 55000) : 0.004;
+    const peakLift = routePeakLift(activeReplayLeg.kind, activeReplayLeg.distanceKm);
     const split = splitAntimeridian(partial);
     const totalPts = Math.max(1, raw.length - 1);
     const activeStyle = styleForMode(activeReplayLeg.kind, isDark);
@@ -601,31 +694,16 @@ export function drawRoutesOverlay(
     ctx.setLineDash(activeStyle.dash);
     const polys: [number, number][][] = [];
     for (let c = 0; c < split.length; c++) {
-      let currentPoly: [number, number][] = [];
-      for (let i = 0; i < split[c].length; i++) {
-        const pt = split[c][i];
+      const projected = split[c].map((pt, i) => {
         const fracAlongFull = Math.min(1, ptCounter / totalPts);
-        const alt = 1 + Math.sin(Math.PI * fracAlongFull) * peakLift;
-        const proj = projectPoint({ ...toUnit(pt.lat, pt.lon), alt }, view, projection);
-        const visible = proj !== null && (view.progress < 0.5 || proj.z > -0.04);
-        if (visible && proj) {
-          let sx = proj.x;
-          let sy = proj.y;
-          if (c === 0 && i === 0) {
-            const startCenter = stopCenterByKey.get(activeReplayLeg.a.key);
-            if (startCenter) { sx = startCenter.x; sy = startCenter.y; }
-          }
-          currentPoly.push([sx, sy]);
-          nosePos = { x: sx, y: sy };
-        } else if (currentPoly.length >= 2) {
-          polys.push(currentPoly);
-          currentPoly = [];
-        } else {
-          currentPoly = [];
-        }
         ptCounter++;
-      }
-      if (currentPoly.length >= 2) polys.push(currentPoly);
+        const alt = 1 + Math.sin(Math.PI * fracAlongFull) * peakLift;
+        const snap = c === 0 && i === 0 ? stopCenterByKey.get(activeReplayLeg.a.key) : undefined;
+        return { proj: projectPoint({ ...toUnit(pt.lat, pt.lon), alt }, view, projection), snap };
+      });
+      const clipped = clipPolylineToGlobe(projected, view);
+      for (const poly of clipped.polys) polys.push(poly);
+      if (clipped.lastVisible) nosePos = clipped.lastVisible;
       ptCounter = Math.max(0, ptCounter - 1);
     }
 
@@ -794,4 +872,128 @@ export function hitTestRoutes(frame: ProjectedRouteFrame | null, cssX: number, c
     }
   }
   return bestStop ? { type: 'stop', key: bestStop.key } : null;
+}
+
+export interface MapWorldHub {
+  id: string;
+  kind: 'airport' | 'port';
+  name: string;
+  code?: string;
+  lat: number;
+  lon: number;
+}
+
+export interface PreparedWorldHub {
+  hub: MapWorldHub;
+  latRad: number;
+  lonRad: number;
+  ux: number;
+  uy: number;
+  uz: number;
+}
+
+export function prepareWorldHubs(hubs: MapWorldHub[]): PreparedWorldHub[] {
+  return hubs.map(hub => {
+    const unit = toUnit(hub.lat, hub.lon);
+    return { hub, ...unit };
+  });
+}
+
+/**
+ * Draws the optional lazy-loaded global transport hubs backdrop (airports & sea/ferry ports)
+ * in batched canvas passes so 10,000+ points render at 60fps with zero impact when toggled off.
+ */
+export function drawWorldHubsOverlay(
+  ctx: CanvasRenderingContext2D,
+  view: GlobeView,
+  projection: MapProjection,
+  hubs: PreparedWorldHub[],
+  options: { isDark: boolean; zoom: number },
+): void {
+  if (!hubs.length) return;
+  const { isDark, zoom } = options;
+  const morphAlpha = view.progress <= 0.01 || view.progress >= 0.99 ? 1 : 0.45;
+  const zoomedIn = zoom >= 8;
+  const radius = zoomedIn ? 3.2 : zoom >= 3 ? 2.2 : 1.5;
+  const margin = 8;
+  const maxX = view.width + margin;
+  const maxY = view.height + margin;
+
+  const airportPts: { x: number; y: number; label: string }[] = [];
+  const portPts: { x: number; y: number; label: string }[] = [];
+
+  for (let i = 0; i < hubs.length; i++) {
+    const item = hubs[i];
+    const proj = projectPoint(
+      { latRad: item.latRad, lonRad: item.lonRad, ux: item.ux, uy: item.uy, uz: item.uz, alt: 1.002 },
+      view,
+      projection,
+    );
+    if (!proj || (view.progress >= 0.5 && proj.z < 0.06)) continue;
+    if (proj.x < -margin || proj.x > maxX || proj.y < -margin || proj.y > maxY) continue;
+    const label = item.hub.code || item.hub.name;
+    if (item.hub.kind === 'airport') airportPts.push({ x: proj.x, y: proj.y, label });
+    else portPts.push({ x: proj.x, y: proj.y, label });
+  }
+
+  ctx.save();
+  const drawBatch = (pts: { x: number; y: number }[], fill: string, alpha: number) => {
+    if (!pts.length) return;
+    ctx.globalAlpha = morphAlpha * alpha;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      ctx.moveTo(p.x + radius, p.y);
+      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    if (zoomedIn) {
+      ctx.strokeStyle = isDark ? 'rgba(15, 23, 42, 0.85)' : 'rgba(255, 255, 255, 0.9)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  };
+
+  drawBatch(airportPts, isDark ? '#fb7185' : '#e11d48', zoomedIn ? 0.78 : 0.48);
+  drawBatch(portPts, isDark ? '#2dd4bf' : '#0d9488', zoomedIn ? 0.85 : 0.62);
+
+  // When zoomed in closely, show crisp collision-avoided hub labels for nearby ports & airports.
+  if (zoomedIn) {
+    const placed: { x1: number; y1: number; x2: number; y2: number }[] = [];
+    ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const labelCandidates = [
+      ...portPts.map(p => ({ ...p, color: isDark ? '#5eead4' : '#0f766e' })),
+      ...airportPts.map(p => ({ ...p, color: isDark ? '#fda4af' : '#be123c' })),
+    ];
+
+    let drawn = 0;
+    for (const p of labelCandidates) {
+      if (drawn >= 45) break;
+      if (p.x < 30 || p.x > view.width - 30 || p.y < 24 || p.y > view.height - 24) continue;
+      const text = p.label.length > 18 ? `${p.label.slice(0, 17)}…` : p.label;
+      const tw = ctx.measureText(text).width;
+      const boxW = tw + 8;
+      const boxH = 15;
+      const bx = p.x - boxW / 2;
+      const by = p.y - radius - boxH - 3;
+      const box = { x1: bx - 3, y1: by - 3, x2: bx + boxW + 3, y2: by + boxH + 3 };
+      if (placed.some(b => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2))) continue;
+      placed.push(box);
+      drawn++;
+
+      ctx.globalAlpha = morphAlpha * 0.86;
+      ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.82)' : 'rgba(255, 255, 255, 0.88)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, boxW, boxH, 4);
+      ctx.fill();
+
+      ctx.fillStyle = p.color;
+      ctx.fillText(text, p.x, by + boxH / 2 + 0.5);
+    }
+  }
+
+  ctx.restore();
 }

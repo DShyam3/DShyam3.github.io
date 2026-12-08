@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatRangeSummary, isoToEpochDay, type DateRangeValue } from '@/lib/motion/date-range-math';
 import { uploadTravelPhoto } from './journal-media';
+import { StopSearchInput } from './StopSearchInput';
 import type { JournalController } from './useTravelJournal';
 import { MAX_SORT_ORDER, MIN_SORT_ORDER, type CityIdentity, TravelItinerary, TravelMemory, TravelTrip, TravelVisit } from './journal-types';
 
@@ -44,6 +45,16 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
   const [dates, setDates] = useState<DateRangeValue>(() => ({
     start: row && 'start_date' in row ? row.start_date ?? null : null,
     end: row && 'end_date' in row ? row.end_date ?? null : null,
+  }));
+  const [originStop, setOriginStop] = useState(() => ({
+    value: edit.table === 'itinerary' ? edit.row?.origin ?? '' : '',
+    lat: edit.table === 'itinerary' ? edit.row?.origin_lat ?? null : null,
+    lon: edit.table === 'itinerary' ? edit.row?.origin_lon ?? null : null,
+  }));
+  const [destStop, setDestStop] = useState(() => ({
+    value: edit.table === 'itinerary' ? edit.row?.destination ?? '' : '',
+    lat: edit.table === 'itinerary' ? edit.row?.dest_lat ?? null : null,
+    lon: edit.table === 'itinerary' ? edit.row?.dest_lon ?? null : null,
   }));
   const initialCity = edit.table === 'visits' || edit.table === 'memories' ? edit.row ?? edit.city : undefined;
   const [cityKey, setCityKey] = useState(initialCity?.city_key ?? cities[0]?.city_key ?? '');
@@ -105,7 +116,10 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
         await journal.save('itinerary', {
           trip_id: tripId || null, kind: kind as TravelItinerary['kind'], title: text('title'), start_date: start, end_date: end,
           start_time: optional('start_time'), end_time: optional('end_time'), time_zone: optional('time_zone'), arrival_time_zone: optional('arrival_time_zone'),
-          origin: optional('origin'), destination: optional('destination'), notes: text('notes'),
+          origin: originStop.value.trim() || null, destination: destStop.value.trim() || null,
+          origin_lat: originStop.lat, origin_lon: originStop.lon,
+          dest_lat: destStop.lat, dest_lon: destStop.lon,
+          notes: text('notes'),
           source_key: edit.row?.source_key ?? null, source_name: edit.row?.source_name ?? null,
           status: text('status') as TravelItinerary['status'], is_public: published,
         }, edit.row);
@@ -173,7 +187,28 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
               <div className="space-y-2"><Label htmlFor={`${id}-status`}>Status</Label><Select name="status" value={status} onValueChange={setStatus}><SelectTrigger id={`${id}-status`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent>{(edit.table === 'visits' ? ['confirmed', 'planned', 'transit'] : ['planned', 'completed', 'cancelled']).map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
             </>}
             {edit.table === 'itinerary' && <>
-              <div className="grid grid-cols-2 gap-3"><div className="space-y-2"><Label htmlFor={`${id}-origin`}>From / location</Label><Input id={`${id}-origin`} name="origin" maxLength={200} defaultValue={edit.row?.origin ?? ''} /></div><div className="space-y-2"><Label htmlFor={`${id}-destination`}>To</Label><Input id={`${id}-destination`} name="destination" maxLength={200} defaultValue={edit.row?.destination ?? ''} /></div></div>
+              <div className="grid grid-cols-2 gap-3">
+                <StopSearchInput
+                  id={`${id}-origin`}
+                  name="origin"
+                  label="From / location"
+                  kind={kind as TravelItinerary['kind']}
+                  value={originStop.value}
+                  lat={originStop.lat}
+                  lon={originStop.lon}
+                  onChange={setOriginStop}
+                />
+                <StopSearchInput
+                  id={`${id}-destination`}
+                  name="destination"
+                  label="To"
+                  kind={kind as TravelItinerary['kind']}
+                  value={destStop.value}
+                  lat={destStop.lat}
+                  lon={destStop.lon}
+                  onChange={setDestStop}
+                />
+              </div>
               <div className="grid grid-cols-2 gap-3"><div className="space-y-2"><Label htmlFor={`${id}-time`}>Local start time</Label><Input id={`${id}-time`} name="start_time" type="time" defaultValue={edit.row?.start_time ?? ''} /></div><div className="space-y-2"><Label htmlFor={`${id}-end-time`}>Local end time</Label><Input id={`${id}-end-time`} name="end_time" type="time" defaultValue={edit.row?.end_time ?? ''} /></div></div>
               <div className="grid grid-cols-2 gap-3"><div className="space-y-2"><Label htmlFor={`${id}-zone`}>Start time zone</Label><Input id={`${id}-zone`} name="time_zone" placeholder="Europe/London" maxLength={100} defaultValue={edit.row?.time_zone ?? ''} /></div><div className="space-y-2"><Label htmlFor={`${id}-end-zone`}>End time zone</Label><Input id={`${id}-end-zone`} name="arrival_time_zone" placeholder="Europe/Lisbon" maxLength={100} defaultValue={edit.row?.arrival_time_zone ?? ''} /></div></div>
             </>}
