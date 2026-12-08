@@ -197,6 +197,12 @@ export function DotMatrixGlobe({
     );
     const routeFrameRef = useRef<ProjectedRouteFrame | null>(null);
     const hoveredRouteRef = useRef<RouteHit | null>(null);
+    const routeReplayRef = useRef(routeReplay);
+    routeReplayRef.current = routeReplay;
+    const selectedRouteKeyRef = useRef(selectedRouteKey);
+    selectedRouteKeyRef.current = selectedRouteKey;
+    const selectedStopKeyRef = useRef(selectedStopKey);
+    selectedStopKeyRef.current = selectedStopKey;
     const stopHexCacheRef = useRef<{ projection: MapProjectionId | null; cells: Map<string, HexCell> }>({
         projection: null,
         cells: new Map(),
@@ -372,7 +378,7 @@ export function DotMatrixGlobe({
                 glRef.current = null;
                 setGlReady(false);
                 requestDraw();
-            });
+            }, projection);
         } catch {
             // A shader the driver rejects is as good as no WebGL: fall back.
             renderer = null;
@@ -1296,21 +1302,49 @@ export function DotMatrixGlobe({
             }
         }
 
-        if (preparedWorldHubs) {
-            drawWorldHubsOverlay(ctx, view, projection, preparedWorldHubs, { isDark, zoom: curZoom });
-        }
-
-        if (preparedRoutes) {
+        if (preparedWorldHubs || preparedRoutes) {
             if (stopHexCacheRef.current.projection !== projection.id) {
                 stopHexCacheRef.current = { projection: projection.id, cells: new Map() };
             }
-            const stopCells = stopHexCacheRef.current.cells;
+        }
+        const stopCells = stopHexCacheRef.current.cells;
+
+        if (preparedWorldHubs) {
+            drawWorldHubsOverlay(ctx, view, projection, preparedWorldHubs, {
+                isDark,
+                zoom: curZoom,
+                resolveHubHex: (item) => {
+                    const activeRes: ShownRes = gl ? levels.shownAt(item.latRad, item.lonRad) : 3;
+                    let h3 = item.h3ByRes[activeRes];
+                    if (!h3) {
+                        h3 = latLngToCell(item.hub.lat, item.hub.lon, activeRes);
+                        item.h3ByRes[activeRes] = h3;
+                    }
+                    let cell: HexCell | undefined;
+                    if (activeRes === 3) {
+                        const baseIdx = baseTier.cellIndexByH3.get(h3);
+                        cell = baseIdx !== undefined ? baseTier.cells[baseIdx] : stopCells.get(h3);
+                    } else {
+                        cell = stopCells.get(h3);
+                    }
+                    if (!cell) {
+                        cell = hexCellOf(h3, projection);
+                        stopCells.set(h3, cell);
+                    }
+                    const scale = hexSpacingRad(activeRes) / hexSpacingRad(3);
+                    const hex = placeSelectedHex(cell, view, (mapW / 135) * curZoom * scale);
+                    return hex ? { h3, hex } : null;
+                },
+            });
+        }
+
+        if (preparedRoutes) {
             routeFrameRef.current = drawRoutesOverlay(ctx, view, projection, preparedRoutes, {
                 isDark,
                 hovered: hoveredRouteRef.current,
-                selectedRouteKey,
-                selectedStopKey,
-                replay: routeReplay,
+                selectedRouteKey: selectedRouteKeyRef.current,
+                selectedStopKey: selectedStopKeyRef.current,
+                replay: routeReplayRef.current,
                 resolveStopHex: (item) => {
                     const activeRes: ShownRes = gl ? levels.shownAt(item.latRad, item.lonRad) : 3;
                     const h3 = item.h3ByRes[activeRes];
@@ -1367,7 +1401,7 @@ export function DotMatrixGlobe({
             );
             spinTimerRef.current = window.setTimeout(requestDraw, Math.max(0, wait) + 16);
         }
-    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, stars, focusedDotKey, selectedKey, markerCell, userLocation, userBaseHex, requestDraw, surface, preparedWorldHubs, preparedRoutes, routeReplay, selectedRouteKey, selectedStopKey]);
+    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, stars, focusedDotKey, selectedKey, markerCell, userLocation, userBaseHex, requestDraw, surface, preparedWorldHubs, preparedRoutes]);
 
     drawRef.current = draw;
 
@@ -1376,6 +1410,11 @@ export function DotMatrixGlobe({
         stylesDirtyRef.current = true;
         requestDraw();
     }, [draw, requestDraw]);
+
+    // Overlay-only route replay / selection updates skip WebGL hex restyling.
+    useEffect(() => {
+        requestDraw();
+    }, [routeReplay, selectedRouteKey, selectedStopKey, requestDraw]);
 
     // Smoothly zoom in and track the plane while chronological replay follow-mode is active.
     useEffect(() => {
@@ -2022,8 +2061,10 @@ export function DotMatrixGlobe({
                                 ? 'https://www.openstreetmap.org/copyright'
                                 : surface.look === 'military' || surface.look === 'recon'
                                     ? 'https://opentopomap.org/about'
-                                    : surface.look === 'night'
-                                        ? 'https://earthobservatory.nasa.gov/features/NightLights'
+                                    : surface.look === 'bathymetry'
+                                        ? 'https://registry.opendata.aws/terrain-tiles/'
+                                        : surface.look === 'night'
+                                            ? 'https://earthobservatory.nasa.gov/features/NightLights'
                                         : surface.look === 'topographic' && shownRes >= 6
                                             ? 'https://registry.opendata.aws/terrain-tiles/'
                                             : shownRes >= 6
@@ -2038,8 +2079,10 @@ export function DotMatrixGlobe({
                                 ? 'OpenStreetMap'
                                 : surface.look === 'military'
                                     ? 'OpenTopoMap / OSM'
-                                    : surface.look === 'night'
-                                        ? 'NASA Black Marble / OSM'
+                                    : surface.look === 'bathymetry'
+                                        ? 'AWS Terrarium DEM'
+                                        : surface.look === 'night'
+                                            ? 'NASA Black Marble / OSM'
                                         : surface.look === 'recon'
                                             ? 'OpenTopoMap / FLIR Recon'
                                             : surface.look === 'tabletop'

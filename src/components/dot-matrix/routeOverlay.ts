@@ -57,15 +57,25 @@ export interface MapReplayState {
   follow?: boolean;
 }
 
+const legPathCache = new WeakMap<object, { lat: number; lon: number }[]>();
+
+function cachedLegPoints(leg: Pick<MapReplayLeg, 'a' | 'b' | 'trackPoints'> & { distanceKm?: number }): { lat: number; lon: number }[] {
+  const hit = legPathCache.get(leg);
+  if (hit) return hit;
+  const pts = leg.trackPoints && leg.trackPoints.length >= 2
+    ? leg.trackPoints.map(([lat, lon]) => ({ lat, lon }))
+    : greatCirclePoints(leg.a, leg.b, Math.max(24, Math.min(56, Math.round((leg.distanceKm ?? 5000) / 200) + 18)));
+  legPathCache.set(leg, pts);
+  return pts;
+}
+
 /** Exact (lat, lon) along a recorded track (or great-circle fallback) at fraction `t` in [0, 1]. */
 export function sampleLegPathAt(
-  leg: Pick<MapReplayLeg, 'a' | 'b' | 'trackPoints'>,
+  leg: Pick<MapReplayLeg, 'a' | 'b' | 'trackPoints'> & { distanceKm?: number },
   t: number,
 ): { lat: number; lon: number } {
   const clamped = Math.max(0, Math.min(1, t));
-  const pts = leg.trackPoints && leg.trackPoints.length >= 2
-    ? leg.trackPoints.map(([lat, lon]) => ({ lat, lon }))
-    : greatCirclePoints(leg.a, leg.b, 48);
+  const pts = cachedLegPoints(leg);
   if (clamped <= 0) return pts[0];
   if (clamped >= 1) return pts[pts.length - 1];
   const exact = clamped * (pts.length - 1);
@@ -666,9 +676,7 @@ export function drawRoutesOverlay(
 
   // 2b. When replaying chronologically, draw the active leg's partial trail + rotating vehicle at its nose.
   if (activeReplayLeg && replay) {
-    const raw = activeReplayLeg.trackPoints && activeReplayLeg.trackPoints.length >= 2
-      ? activeReplayLeg.trackPoints.map(([lat, lon]) => ({ lat, lon }))
-      : greatCirclePoints(activeReplayLeg.a, activeReplayLeg.b, Math.max(24, Math.min(56, Math.round(activeReplayLeg.distanceKm / 200) + 18)));
+    const raw = cachedLegPoints(activeReplayLeg);
     const clampedT = Math.max(0.02, Math.min(1, replay.legProgress));
     const exactIdx = clampedT * (raw.length - 1);
     const wholeIdx = Math.floor(exactIdx);
@@ -890,37 +898,42 @@ export interface PreparedWorldHub {
   ux: number;
   uy: number;
   uz: number;
+  /** Lazily populated H3 cell per zoom resolution so off-screen hubs pay zero cost. */
+  h3ByRes: Partial<Record<ShownRes, string>>;
 }
 
 export function prepareWorldHubs(hubs: MapWorldHub[]): PreparedWorldHub[] {
   return hubs.map(hub => {
     const unit = toUnit(hub.lat, hub.lon);
-    return { hub, ...unit };
+    return { hub, ...unit, h3ByRes: {} };
   });
 }
 
 /**
  * Draws the optional lazy-loaded global transport hubs backdrop (airports & sea/ferry ports)
- * in batched canvas passes so 10,000+ points render at 60fps with zero impact when toggled off.
+ * snapped directly onto the active H3 hex grid in batched canvas passes.
  */
 export function drawWorldHubsOverlay(
   ctx: CanvasRenderingContext2D,
   view: GlobeView,
   projection: MapProjection,
   hubs: PreparedWorldHub[],
-  options: { isDark: boolean; zoom: number },
+  options: {
+    isDark: boolean;
+    zoom: number;
+    resolveHubHex: (item: PreparedWorldHub) => { h3: string; hex: SelectedHex } | null;
+  },
 ): void {
   if (!hubs.length) return;
-  const { isDark, zoom } = options;
+  const { isDark, zoom, resolveHubHex } = options;
   const morphAlpha = view.progress <= 0.01 || view.progress >= 0.99 ? 1 : 0.45;
   const zoomedIn = zoom >= 8;
-  const radius = zoomedIn ? 3.2 : zoom >= 3 ? 2.2 : 1.5;
-  const margin = 8;
+  const margin = 48;
   const maxX = view.width + margin;
   const maxY = view.height + margin;
 
-  const airportPts: { x: number; y: number; label: string }[] = [];
-  const portPts: { x: number; y: number; label: string }[] = [];
+  const airportHexes = new Map<string, { hex: SelectedHex; label: string }>();
+  const portHexes = new Map<string, { hex: SelectedHex; label: string }>();
 
   for (let i = 0; i < hubs.length; i++) {
     const item = hubs[i];
@@ -929,69 +942,112 @@ export function drawWorldHubsOverlay(
       view,
       projection,
     );
-    if (!proj || (view.progress >= 0.5 && proj.z < 0.06)) continue;
+    if (!proj || (view.progress >= 0.5 && proj.z < 0.04)) continue;
     if (proj.x < -margin || proj.x > maxX || proj.y < -margin || proj.y > maxY) continue;
-    const label = item.hub.code || item.hub.name;
-    if (item.hub.kind === 'airport') airportPts.push({ x: proj.x, y: proj.y, label });
-    else portPts.push({ x: proj.x, y: proj.y, label });
+
+    const resolved = resolveHubHex(item);
+    if (!resolved) continue;
+    const target = item.hub.kind === 'airport' ? airportHexes : portHexes;
+    if (!target.has(resolved.h3)) {
+      target.set(resolved.h3, { hex: resolved.hex, label: item.hub.code || item.hub.name });
+    }
   }
 
   ctx.save();
-  const drawBatch = (pts: { x: number; y: number }[], fill: string, alpha: number) => {
-    if (!pts.length) return;
+  ctx.lineJoin = 'round';
+  const hexScale = 0.92;
+
+  const drawHexBatch = (
+    entries: Map<string, { hex: SelectedHex; label: string }>,
+    fillCompact: string,
+    fillLarge: string,
+    stroke: string,
+    alpha: number,
+  ) => {
+    if (!entries.size) return;
+    let hasCompact = false;
+    let hasLarge = false;
+    for (const { hex } of entries.values()) {
+      if (hex.radius > 22) hasLarge = true;
+      else hasCompact = true;
+    }
+
+    const traceBatch = (wantLarge: boolean) => {
+      ctx.beginPath();
+      for (const { hex } of entries.values()) {
+        const isLarge = hex.radius > 22;
+        if (isLarge !== wantLarge) continue;
+        for (let i = 0; i < hex.vertsX.length; i++) {
+          const vx = hex.x + (hex.vertsX[i] - hex.x) * hexScale;
+          const vy = hex.y + (hex.vertsY[i] - hex.y) * hexScale;
+          if (i === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+      }
+      ctx.fillStyle = wantLarge ? fillLarge : fillCompact;
+      ctx.fill();
+      if (wantLarge || zoomedIn) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = wantLarge ? 1.4 : 0.9;
+        ctx.stroke();
+      }
+    };
+
     ctx.globalAlpha = morphAlpha * alpha;
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    for (let i = 0; i < pts.length; i++) {
-      const p = pts[i];
-      ctx.moveTo(p.x + radius, p.y);
-      ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-    }
-    ctx.fill();
-    if (zoomedIn) {
-      ctx.strokeStyle = isDark ? 'rgba(15, 23, 42, 0.85)' : 'rgba(255, 255, 255, 0.9)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-    }
+    if (hasCompact) traceBatch(false);
+    if (hasLarge) traceBatch(true);
   };
 
-  drawBatch(airportPts, isDark ? '#fb7185' : '#e11d48', zoomedIn ? 0.78 : 0.48);
-  drawBatch(portPts, isDark ? '#2dd4bf' : '#0d9488', zoomedIn ? 0.85 : 0.62);
+  drawHexBatch(
+    airportHexes,
+    isDark ? 'rgba(251, 113, 133, 0.52)' : 'rgba(225, 29, 72, 0.45)',
+    isDark ? 'rgba(251, 113, 133, 0.24)' : 'rgba(225, 29, 72, 0.22)',
+    isDark ? 'rgba(253, 164, 175, 0.85)' : 'rgba(225, 29, 72, 0.78)',
+    1,
+  );
+  drawHexBatch(
+    portHexes,
+    isDark ? 'rgba(45, 212, 191, 0.62)' : 'rgba(13, 148, 136, 0.55)',
+    isDark ? 'rgba(45, 212, 191, 0.26)' : 'rgba(13, 148, 136, 0.24)',
+    isDark ? 'rgba(94, 234, 212, 0.9)' : 'rgba(13, 148, 136, 0.85)',
+    1,
+  );
 
-  // When zoomed in closely, show crisp collision-avoided hub labels for nearby ports & airports.
+  // When zoomed in closely, show crisp collision-avoided hub labels anchored above each hex.
   if (zoomedIn) {
     const placed: { x1: number; y1: number; x2: number; y2: number }[] = [];
     ctx.font = '600 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     const labelCandidates = [
-      ...portPts.map(p => ({ ...p, color: isDark ? '#5eead4' : '#0f766e' })),
-      ...airportPts.map(p => ({ ...p, color: isDark ? '#fda4af' : '#be123c' })),
+      ...[...portHexes.values()].map(p => ({ ...p, color: isDark ? '#5eead4' : '#0f766e' })),
+      ...[...airportHexes.values()].map(p => ({ ...p, color: isDark ? '#fda4af' : '#be123c' })),
     ];
 
     let drawn = 0;
-    for (const p of labelCandidates) {
+    for (const { hex, label, color } of labelCandidates) {
       if (drawn >= 45) break;
-      if (p.x < 30 || p.x > view.width - 30 || p.y < 24 || p.y > view.height - 24) continue;
-      const text = p.label.length > 18 ? `${p.label.slice(0, 17)}…` : p.label;
+      if (hex.x < 30 || hex.x > view.width - 30 || hex.y < 28 || hex.y > view.height - 24) continue;
+      const text = label.length > 18 ? `${label.slice(0, 17)}…` : label;
       const tw = ctx.measureText(text).width;
       const boxW = tw + 8;
       const boxH = 15;
-      const bx = p.x - boxW / 2;
-      const by = p.y - radius - boxH - 3;
+      const bx = hex.x - boxW / 2;
+      const by = hex.y - Math.max(6, hex.radius) - boxH - 3;
       const box = { x1: bx - 3, y1: by - 3, x2: bx + boxW + 3, y2: by + boxH + 3 };
       if (placed.some(b => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2))) continue;
       placed.push(box);
       drawn++;
 
-      ctx.globalAlpha = morphAlpha * 0.86;
-      ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.82)' : 'rgba(255, 255, 255, 0.88)';
+      ctx.globalAlpha = morphAlpha * hex.opacity * 0.88;
+      ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.84)' : 'rgba(255, 255, 255, 0.9)';
       ctx.beginPath();
       ctx.roundRect(bx, by, boxW, boxH, 4);
       ctx.fill();
 
-      ctx.fillStyle = p.color;
-      ctx.fillText(text, p.x, by + boxH / 2 + 0.5);
+      ctx.fillStyle = color;
+      ctx.fillText(text, hex.x, by + boxH / 2 + 0.5);
     }
   }
 
