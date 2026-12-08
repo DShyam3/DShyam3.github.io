@@ -2129,7 +2129,12 @@ export function DotMatrixGlobe({
                                 {sizeReadout}
                                 <ChevronDown aria-hidden="true" className="w-3.5 h-3.5" />
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" side="top" className="w-72">
+                            <DropdownMenuContent
+                                align="end"
+                                side="top"
+                                collisionPadding={12}
+                                className="w-72 max-h-[min(26rem,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto"
+                            >
                                 <DropdownMenuRadioGroup value={String(hexSize)} onValueChange={chooseHexSize}>
                                     {HEX_SIZE_CHOICES.map((option) => (
                                         <DropdownMenuRadioItem key={option.value} value={String(option.value)} className="flex-col items-start gap-1">
