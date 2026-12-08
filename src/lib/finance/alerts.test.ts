@@ -3,6 +3,7 @@ import {
   deriveAlerts,
   COSTLY_DEBT_APR_PERCENT,
   CREDIT_UTILISATION_THRESHOLD_PERCENT,
+  CREDIT_SCORE_LAPSE_MONTHS,
   MIN_ANNUAL_INTEREST_WORTH_NOTING,
   type AlertInput,
   type AlertDebt,
@@ -406,6 +407,31 @@ describe('credit scores', () => {
       { ...base, creditBureaus: [bureau('Experian', ['2026-08-30', '2026-09-01'])] },
       '2026-09-15',
     );
+    expect(a).toEqual([]);
+  });
+
+  it('keeps reminding for 2 months, then treats the bureau as dropped', () => {
+    expect(CREDIT_SCORE_LAPSE_MONTHS).toBe(2);
+    // Latest listed first: rows come back unordered, so the rule must take the max.
+    const at = (latest: string) =>
+      codes(deriveAlerts({ ...base, creditBureaus: [bureau('Credit Karma', [latest, '2026-01-10'])] }, '2026-09-15'));
+    expect(at('2026-07-01')).toEqual(['credit_scores_due']);
+    expect(at('2026-06-30')).toEqual([]);
+  });
+
+  it('counts the lapse window across a year end', () => {
+    const at = (latest: string) => codes(deriveAlerts({ ...base, creditBureaus: [bureau('Experian', [latest])] }, '2027-01-02'));
+    expect(at('2026-11-30')).toEqual(['credit_scores_due']);
+    expect(at('2026-10-31')).toEqual([]);
+  });
+
+  it('ignores a malformed date', () => {
+    const a = deriveAlerts({ ...base, creditBureaus: [bureau('Experian', [''])] }, '2026-09-15');
+    expect(a).toEqual([]);
+  });
+
+  it('ignores a score dated in a future month', () => {
+    const a = deriveAlerts({ ...base, creditBureaus: [bureau('Experian', ['2026-10-01'])] }, '2026-09-15');
     expect(a).toEqual([]);
   });
 
