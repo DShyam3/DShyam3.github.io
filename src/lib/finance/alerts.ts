@@ -57,7 +57,7 @@ export type FinanceAlert =
       highestCardName: string;
       highestCardPercent: number;
     }
-  /** Bureaus that have been logged before but not yet this calendar month. */
+  /** Bureaus logged recently but not yet this calendar month. */
   | { code: 'credit_scores_due'; severity: 'info'; bureauNames: string[] };
 
 export interface AlertBill {
@@ -136,6 +136,10 @@ export const MIN_ANNUAL_INTEREST_WORTH_NOTING = 25;
 // Where UK credit scoring bands commonly step, per commonly cited bureau
 // guidance -- not a regulation, and not the same figure every bureau uses.
 export const CREDIT_UTILISATION_THRESHOLD_PERCENT = 30;
+
+/** Months a bureau can go unlogged and still be reminded about. Past this it
+ *  reads as a service no longer used, and goes quiet until logged again. */
+export const CREDIT_SCORE_LAPSE_MONTHS = 2;
 
 const SEVERITY_ORDER: Record<AlertSeverity, number> = { critical: 0, warning: 1, info: 2 };
 
@@ -330,10 +334,15 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
   }
 
   // Scores refresh monthly, so a bureau is due once a new month starts without
-  // one. A bureau never logged is not being tracked, so it never nags.
-  const thisMonth = today.slice(0, 7);
+  // one. Never logged, or lapsed past the window, means it is not tracked, and
+  // there is no dismiss to silence it, so it stays quiet.
   const dueBureaus = input.creditBureaus
-    .filter(b => b.scoreDates.length > 0 && b.scoreDates.every(d => d.slice(0, 7) < thisMonth))
+    .filter(b => {
+      if (b.scoreDates.length === 0) return false;
+      const latest = b.scoreDates.reduce((a, d) => (d > a ? d : a));
+      const ahead = monthsUntil(today, latest);
+      return ahead !== null && -ahead >= 1 && -ahead <= CREDIT_SCORE_LAPSE_MONTHS;
+    })
     .map(b => b.name);
   if (dueBureaus.length > 0) {
     alerts.push({ code: 'credit_scores_due', severity: 'info', bureauNames: dueBureaus });

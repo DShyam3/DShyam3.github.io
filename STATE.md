@@ -43,7 +43,7 @@ Updated 2026-12-07. Branch `main` = `origin/main` + uncommitted local edits.
 - **Migrations:** peer `20261206230000` reviewed for prerequisites only; `20261206220000` applied locally via psql (not in local `schema_migrations`, harmless). Batch A's live Discover Coming soon, finance ledger and `/dev` were not opened after deploy.
 - **Not verified on live Pages or hardware:** Watchlist overhaul, Today scroll fix, Library card-contained scrolling, iOS Safari SW/back-swipe/focus, offline edit replay, iPhone Universal Link handoff, Travel EXIF upload.
 - **Favourites backfill (hosted):** all 102 rows populated; `watchlist-cron-sync` still does not backfill standalone favourites not in `movies`/`tv_shows`.
-- **Credit score reminder:** local only; bureau dismissal/removal open.
+- **Credit score reminder:** shipped, with a two-month lapse window (`alerts.ts` `CREDIT_SCORE_LAPSE_MONTHS`): a bureau whose latest score is 3+ months old goes quiet until a newer one is logged. Not seen live with real data. Unchecked: hosted `is_default` credit score template rows.
 - **TrueLayer cron:** the 2026-12-08 05:00 UTC run is the first by cron since the 403 fix and the reconnects (HSBC and Amex continue their backfill).
 - **Reviewer risks accepted, not fixed:** non-boundary failure on one source's old window freezes sibling sources' progress and `last_synced_at`; new source hitting boundary on first window is marked complete silently.
 
