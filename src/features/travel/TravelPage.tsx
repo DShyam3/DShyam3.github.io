@@ -27,7 +27,7 @@ import { TravelImportDialog } from './TravelImportDialog';
 import { TravelBackupDialog } from './TravelBackupDialog';
 import { TravelItineraryDetail } from './TravelItineraryDetail';
 import { TravelWrappedView } from './TravelWrappedView';
-import { countryFlightRows, countryFlightSummary, useAirportCountries } from './journal-flights';
+import { countryFlightRows, countryFlightSummary, countryName, useAirportCountries } from './journal-flights';
 import {
     aggregateRoutes,
     availableModes,
@@ -1094,16 +1094,32 @@ const TravelContent = () => {
                                                 aria-live="polite"
                                                 className="pointer-events-none absolute left-3 bottom-14 sm:left-4 sm:bottom-16 z-20 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl border border-border/60 bg-background/85 backdrop-blur-md p-3 shadow-lg space-y-2"
                                             >
-                                                <div className="flex items-baseline justify-between gap-2">
-                                                    <span className="font-mono text-sm font-bold tracking-wide text-foreground">
-                                                        {leg.a.code} → {leg.b.code}
+                                                <div className="flex items-center justify-between gap-2">
+                                                    <span className="flex items-center gap-2 font-mono text-sm font-bold tracking-wide text-foreground min-w-0">
+                                                        {leg.a.country && (
+                                                            <img
+                                                                src={`https://flagcdn.com/w40/${leg.a.country.toLowerCase()}.png`}
+                                                                alt={countryName(leg.a.country)}
+                                                                className="h-3.5 w-5 rounded-[2px] object-cover shrink-0 shadow-sm"
+                                                            />
+                                                        )}
+                                                        <span>{leg.a.code}</span>
+                                                        <span className="text-muted-foreground">→</span>
+                                                        {leg.b.country && (
+                                                            <img
+                                                                src={`https://flagcdn.com/w40/${leg.b.country.toLowerCase()}.png`}
+                                                                alt={countryName(leg.b.country)}
+                                                                className="h-3.5 w-5 rounded-[2px] object-cover shrink-0 shadow-sm"
+                                                            />
+                                                        )}
+                                                        <span>{leg.b.code}</span>
                                                     </span>
-                                                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+                                                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground shrink-0">
                                                         {replayCursor.legIndex + 1} / {activeRouteData.chronological.length}
                                                     </span>
                                                 </div>
                                                 <p className="text-xs text-foreground/90 truncate">
-                                                    {leg.a.label} → {leg.b.label}
+                                                    {leg.a.label.replace(/\s*\([A-Z]{3}\)$/, '')}{leg.a.country ? `, ${countryName(leg.a.country)}` : ''} → {leg.b.label.replace(/\s*\([A-Z]{3}\)$/, '')}{leg.b.country ? `, ${countryName(leg.b.country)}` : ''}
                                                 </p>
                                                 <p className="text-[11px] text-muted-foreground truncate tabular-nums">
                                                     {[dateLabel, timeLabel, durLabel].filter(Boolean).join(' · ')}
