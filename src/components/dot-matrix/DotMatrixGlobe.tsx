@@ -1966,11 +1966,18 @@ export function DotMatrixGlobe({
         if (!routes?.length) return [];
         return [...new Set(routes.map(r => r.kind))];
     }, [routes]);
+    const hasCapitalHubs = useMemo(
+        () => Boolean(worldHubs?.some(h => h.kind === 'capital')),
+        [worldHubs],
+    );
     const legendAccent = surfaceAccentColor(surface?.look, resolvedTheme === 'dark', legendPalette.visited).css;
     const legendPill = (
         <div className="dot-matrix-legend dot-matrix-floating-pill" role="group" aria-label="Visited places">
             <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: surface ? legendAccent : legendPalette.city }} />Cities{visitedCities?.length ? ` (${visitedCities.length})` : ''}</span>
             <span><i aria-hidden="true" className="dot-matrix-legend-boundary" style={{ borderColor: surface ? legendAccent : legendPalette.visited }} />Countries</span>
+            {hasCapitalHubs && (
+                <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: resolvedTheme === 'dark' ? '#a78bfa' : '#7c3aed' }} />Capitals</span>
+            )}
             {activeRouteModes.map(modeKind => {
                 const entry = MODE_LEGEND_COLORS[modeKind];
                 return (

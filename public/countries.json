@@ -6,7 +6,14 @@
     "cca2": "AW",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Oranjestad"
+    ],
+    "capitalLatLng": [
+      12.5304,
+      -70.029
+    ]
   },
   {
     "name": {
@@ -15,7 +22,14 @@
     "cca2": "AF",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Kabul"
+    ],
+    "capitalLatLng": [
+      34.5186,
+      69.1813
+    ]
   },
   {
     "name": {
@@ -24,7 +38,14 @@
     "cca2": "AO",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Luanda"
+    ],
+    "capitalLatLng": [
+      -8.8363,
+      13.2325
+    ]
   },
   {
     "name": {
@@ -33,7 +54,14 @@
     "cca2": "AI",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "The Valley"
+    ],
+    "capitalLatLng": [
+      18.2148,
+      -63.0574
+    ]
   },
   {
     "name": {
@@ -42,7 +70,14 @@
     "cca2": "AX",
     "region": "Europe",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Mariehamn"
+    ],
+    "capitalLatLng": [
+      60.097,
+      19.949
+    ]
   },
   {
     "name": {
@@ -51,7 +86,14 @@
     "cca2": "AL",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Tirana"
+    ],
+    "capitalLatLng": [
+      41.3275,
+      19.8189
+    ]
   },
   {
     "name": {
@@ -60,7 +102,14 @@
     "cca2": "AD",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Andorra la Vella"
+    ],
+    "capitalLatLng": [
+      42.5,
+      1.5165
+    ]
   },
   {
     "name": {
@@ -69,7 +118,14 @@
     "cca2": "AE",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Abu Dhabi"
+    ],
+    "capitalLatLng": [
+      24.4667,
+      54.3666
+    ]
   },
   {
     "name": {
@@ -78,7 +134,14 @@
     "cca2": "AR",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Buenos Aires"
+    ],
+    "capitalLatLng": [
+      -34.6006,
+      -58.3995
+    ]
   },
   {
     "name": {
@@ -87,7 +150,14 @@
     "cca2": "AM",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Yerevan"
+    ],
+    "capitalLatLng": [
+      40.1831,
+      44.5116
+    ]
   },
   {
     "name": {
@@ -96,7 +166,14 @@
     "cca2": "AS",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Pago Pago"
+    ],
+    "capitalLatLng": [
+      -14.2766,
+      -170.7066
+    ]
   },
   {
     "name": {
@@ -105,7 +182,8 @@
     "cca2": "AQ",
     "region": "Antarctic",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": []
   },
   {
     "name": {
@@ -114,7 +192,14 @@
     "cca2": "TF",
     "region": "Antarctic",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Port-aux-Français"
+    ],
+    "capitalLatLng": [
+      -49.3492,
+      70.2194
+    ]
   },
   {
     "name": {
@@ -123,7 +208,14 @@
     "cca2": "AG",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Saint John's"
+    ],
+    "capitalLatLng": [
+      17.118,
+      -61.85
+    ]
   },
   {
     "name": {
@@ -132,7 +224,14 @@
     "cca2": "AU",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Canberra"
+    ],
+    "capitalLatLng": [
+      -35.283,
+      149.129
+    ]
   },
   {
     "name": {
@@ -141,7 +240,14 @@
     "cca2": "AT",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Vienna"
+    ],
+    "capitalLatLng": [
+      48.202,
+      16.3647
+    ]
   },
   {
     "name": {
@@ -150,7 +256,14 @@
     "cca2": "AZ",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Baku"
+    ],
+    "capitalLatLng": [
+      40.3972,
+      49.8603
+    ]
   },
   {
     "name": {
@@ -159,7 +272,14 @@
     "cca2": "BI",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Gitega"
+    ],
+    "capitalLatLng": [
+      -3.3761,
+      29.36
+    ]
   },
   {
     "name": {
@@ -168,7 +288,14 @@
     "cca2": "BE",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Brussels"
+    ],
+    "capitalLatLng": [
+      50.8353,
+      4.3314
+    ]
   },
   {
     "name": {
@@ -177,7 +304,14 @@
     "cca2": "BJ",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Porto-Novo"
+    ],
+    "capitalLatLng": [
+      6.402,
+      2.518
+    ]
   },
   {
     "name": {
@@ -186,7 +320,14 @@
     "cca2": "BF",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Ouagadougou"
+    ],
+    "capitalLatLng": [
+      12.3723,
+      -1.5267
+    ]
   },
   {
     "name": {
@@ -195,7 +336,14 @@
     "cca2": "BD",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Dhaka"
+    ],
+    "capitalLatLng": [
+      23.725,
+      90.4066
+    ]
   },
   {
     "name": {
@@ -204,7 +352,14 @@
     "cca2": "BG",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Sofia"
+    ],
+    "capitalLatLng": [
+      42.6853,
+      23.3147
+    ]
   },
   {
     "name": {
@@ -213,7 +368,14 @@
     "cca2": "BH",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Manama"
+    ],
+    "capitalLatLng": [
+      26.2361,
+      50.5831
+    ]
   },
   {
     "name": {
@@ -222,7 +384,14 @@
     "cca2": "BS",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Nassau"
+    ],
+    "capitalLatLng": [
+      25.0834,
+      -77.35
+    ]
   },
   {
     "name": {
@@ -231,7 +400,14 @@
     "cca2": "BA",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Sarajevo"
+    ],
+    "capitalLatLng": [
+      43.85,
+      18.383
+    ]
   },
   {
     "name": {
@@ -240,7 +416,14 @@
     "cca2": "BL",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Gustavia"
+    ],
+    "capitalLatLng": [
+      17.8962,
+      -62.8498
+    ]
   },
   {
     "name": {
@@ -249,7 +432,14 @@
     "cca2": "SH",
     "region": "Africa",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Jamestown"
+    ],
+    "capitalLatLng": [
+      -15.9244,
+      -5.7181
+    ]
   },
   {
     "name": {
@@ -258,7 +448,14 @@
     "cca2": "BY",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Minsk"
+    ],
+    "capitalLatLng": [
+      53.9019,
+      27.5647
+    ]
   },
   {
     "name": {
@@ -267,7 +464,14 @@
     "cca2": "BZ",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Belmopan"
+    ],
+    "capitalLatLng": [
+      17.252,
+      -88.7671
+    ]
   },
   {
     "name": {
@@ -276,7 +480,14 @@
     "cca2": "BM",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Hamilton"
+    ],
+    "capitalLatLng": [
+      32.2942,
+      -64.7839
+    ]
   },
   {
     "name": {
@@ -285,7 +496,14 @@
     "cca2": "BO",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Sucre"
+    ],
+    "capitalLatLng": [
+      -19.041,
+      -65.2595
+    ]
   },
   {
     "name": {
@@ -294,7 +512,16 @@
     "cca2": "BQ",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Kralendijk",
+      "Oranjestad",
+      "The Bottom"
+    ],
+    "capitalLatLng": [
+      12.1443,
+      -68.2655
+    ]
   },
   {
     "name": {
@@ -303,7 +530,14 @@
     "cca2": "BR",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Brasília"
+    ],
+    "capitalLatLng": [
+      -15.7814,
+      -47.918
+    ]
   },
   {
     "name": {
@@ -312,7 +546,14 @@
     "cca2": "BB",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Bridgetown"
+    ],
+    "capitalLatLng": [
+      13.102,
+      -59.6165
+    ]
   },
   {
     "name": {
@@ -321,7 +562,14 @@
     "cca2": "BN",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Bandar Seri Begawan"
+    ],
+    "capitalLatLng": [
+      4.8833,
+      114.9333
+    ]
   },
   {
     "name": {
@@ -330,7 +578,14 @@
     "cca2": "BT",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Thimphu"
+    ],
+    "capitalLatLng": [
+      27.473,
+      89.639
+    ]
   },
   {
     "name": {
@@ -339,7 +594,8 @@
     "cca2": "BV",
     "region": "Antarctic",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": []
   },
   {
     "name": {
@@ -348,7 +604,14 @@
     "cca2": "BW",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Gaborone"
+    ],
+    "capitalLatLng": [
+      -24.6463,
+      25.9119
+    ]
   },
   {
     "name": {
@@ -357,7 +620,14 @@
     "cca2": "CF",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Bangui"
+    ],
+    "capitalLatLng": [
+      4.3666,
+      18.5583
+    ]
   },
   {
     "name": {
@@ -366,7 +636,14 @@
     "cca2": "CA",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Ottawa"
+    ],
+    "capitalLatLng": [
+      45.4186,
+      -75.702
+    ]
   },
   {
     "name": {
@@ -375,7 +652,14 @@
     "cca2": "CC",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "West Island"
+    ],
+    "capitalLatLng": [
+      -12.1869,
+      96.8283
+    ]
   },
   {
     "name": {
@@ -384,7 +668,14 @@
     "cca2": "CH",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Bern"
+    ],
+    "capitalLatLng": [
+      46.9167,
+      7.467
+    ]
   },
   {
     "name": {
@@ -393,7 +684,14 @@
     "cca2": "CL",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Santiago"
+    ],
+    "capitalLatLng": [
+      -33.4481,
+      -70.669
+    ]
   },
   {
     "name": {
@@ -402,7 +700,14 @@
     "cca2": "CN",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Beijing"
+    ],
+    "capitalLatLng": [
+      39.9308,
+      116.3863
+    ]
   },
   {
     "name": {
@@ -411,7 +716,14 @@
     "cca2": "CI",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Yamoussoukro"
+    ],
+    "capitalLatLng": [
+      6.8184,
+      -5.2755
+    ]
   },
   {
     "name": {
@@ -420,7 +732,14 @@
     "cca2": "CM",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Yaoundé"
+    ],
+    "capitalLatLng": [
+      3.8686,
+      11.5147
+    ]
   },
   {
     "name": {
@@ -429,7 +748,14 @@
     "cca2": "CD",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Kinshasa"
+    ],
+    "capitalLatLng": [
+      -4.3278,
+      15.313
+    ]
   },
   {
     "name": {
@@ -438,7 +764,14 @@
     "cca2": "CG",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Brazzaville"
+    ],
+    "capitalLatLng": [
+      -4.2572,
+      15.2827
+    ]
   },
   {
     "name": {
@@ -447,7 +780,14 @@
     "cca2": "CK",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Avarua"
+    ],
+    "capitalLatLng": [
+      -21.207,
+      -159.771
+    ]
   },
   {
     "name": {
@@ -456,7 +796,14 @@
     "cca2": "CO",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Bogotá"
+    ],
+    "capitalLatLng": [
+      4.5984,
+      -74.0853
+    ]
   },
   {
     "name": {
@@ -465,7 +812,14 @@
     "cca2": "KM",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Moroni"
+    ],
+    "capitalLatLng": [
+      -11.7042,
+      43.2402
+    ]
   },
   {
     "name": {
@@ -474,7 +828,14 @@
     "cca2": "CV",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Praia"
+    ],
+    "capitalLatLng": [
+      14.9167,
+      -23.5167
+    ]
   },
   {
     "name": {
@@ -483,7 +844,14 @@
     "cca2": "CR",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "San José"
+    ],
+    "capitalLatLng": [
+      9.937,
+      -84.086
+    ]
   },
   {
     "name": {
@@ -492,7 +860,14 @@
     "cca2": "CU",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Havana"
+    ],
+    "capitalLatLng": [
+      23.1339,
+      -82.3661
+    ]
   },
   {
     "name": {
@@ -501,7 +876,14 @@
     "cca2": "CW",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Willemstad"
+    ],
+    "capitalLatLng": [
+      12.2004,
+      -69.02
+    ]
   },
   {
     "name": {
@@ -510,7 +892,14 @@
     "cca2": "CX",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Flying Fish Cove"
+    ],
+    "capitalLatLng": [
+      -10.4207,
+      105.6791
+    ]
   },
   {
     "name": {
@@ -519,7 +908,14 @@
     "cca2": "KY",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "George Town"
+    ],
+    "capitalLatLng": [
+      19.2804,
+      -81.33
+    ]
   },
   {
     "name": {
@@ -528,7 +924,14 @@
     "cca2": "CY",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Nicosia"
+    ],
+    "capitalLatLng": [
+      35.1667,
+      33.3666
+    ]
   },
   {
     "name": {
@@ -537,7 +940,14 @@
     "cca2": "CZ",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Prague"
+    ],
+    "capitalLatLng": [
+      50.0853,
+      14.464
+    ]
   },
   {
     "name": {
@@ -546,7 +956,14 @@
     "cca2": "DE",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Berlin"
+    ],
+    "capitalLatLng": [
+      52.5238,
+      13.3996
+    ]
   },
   {
     "name": {
@@ -555,7 +972,14 @@
     "cca2": "DJ",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Djibouti"
+    ],
+    "capitalLatLng": [
+      11.595,
+      43.148
+    ]
   },
   {
     "name": {
@@ -564,7 +988,14 @@
     "cca2": "DM",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Roseau"
+    ],
+    "capitalLatLng": [
+      15.301,
+      -61.387
+    ]
   },
   {
     "name": {
@@ -573,7 +1004,14 @@
     "cca2": "DK",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Copenhagen"
+    ],
+    "capitalLatLng": [
+      55.6805,
+      12.5615
+    ]
   },
   {
     "name": {
@@ -582,7 +1020,14 @@
     "cca2": "DO",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Santo Domingo"
+    ],
+    "capitalLatLng": [
+      18.472,
+      -69.902
+    ]
   },
   {
     "name": {
@@ -591,7 +1036,14 @@
     "cca2": "DZ",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Algiers"
+    ],
+    "capitalLatLng": [
+      36.765,
+      3.0486
+    ]
   },
   {
     "name": {
@@ -600,7 +1052,14 @@
     "cca2": "EC",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Quito"
+    ],
+    "capitalLatLng": [
+      -0.213,
+      -78.502
+    ]
   },
   {
     "name": {
@@ -609,7 +1068,14 @@
     "cca2": "EG",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Cairo"
+    ],
+    "capitalLatLng": [
+      30.0519,
+      31.248
+    ]
   },
   {
     "name": {
@@ -618,7 +1084,14 @@
     "cca2": "ER",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Asmara"
+    ],
+    "capitalLatLng": [
+      15.3333,
+      38.9333
+    ]
   },
   {
     "name": {
@@ -627,7 +1100,14 @@
     "cca2": "EH",
     "region": "Africa",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "El Aaiún"
+    ],
+    "capitalLatLng": [
+      26.1192,
+      -9.6525
+    ]
   },
   {
     "name": {
@@ -636,7 +1116,14 @@
     "cca2": "ES",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Madrid"
+    ],
+    "capitalLatLng": [
+      40.402,
+      -3.6853
+    ]
   },
   {
     "name": {
@@ -645,7 +1132,14 @@
     "cca2": "EE",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Tallinn"
+    ],
+    "capitalLatLng": [
+      59.4339,
+      24.728
+    ]
   },
   {
     "name": {
@@ -654,7 +1148,14 @@
     "cca2": "ET",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Addis Ababa"
+    ],
+    "capitalLatLng": [
+      9.0353,
+      38.6981
+    ]
   },
   {
     "name": {
@@ -663,7 +1164,14 @@
     "cca2": "FI",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Helsinki"
+    ],
+    "capitalLatLng": [
+      60.1775,
+      24.9322
+    ]
   },
   {
     "name": {
@@ -672,7 +1180,14 @@
     "cca2": "FJ",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Suva"
+    ],
+    "capitalLatLng": [
+      -18.133,
+      178.4417
+    ]
   },
   {
     "name": {
@@ -681,7 +1196,14 @@
     "cca2": "FK",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Stanley"
+    ],
+    "capitalLatLng": [
+      -51.7,
+      -57.85
+    ]
   },
   {
     "name": {
@@ -690,7 +1212,14 @@
     "cca2": "FR",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Paris"
+    ],
+    "capitalLatLng": [
+      48.8686,
+      2.3314
+    ]
   },
   {
     "name": {
@@ -699,7 +1228,14 @@
     "cca2": "FO",
     "region": "Europe",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Tórshavn"
+    ],
+    "capitalLatLng": [
+      62.0107,
+      -6.7741
+    ]
   },
   {
     "name": {
@@ -708,7 +1244,14 @@
     "cca2": "FM",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Palikir"
+    ],
+    "capitalLatLng": [
+      6.9166,
+      158.15
+    ]
   },
   {
     "name": {
@@ -717,7 +1260,14 @@
     "cca2": "GA",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Libreville"
+    ],
+    "capitalLatLng": [
+      0.3854,
+      9.458
+    ]
   },
   {
     "name": {
@@ -726,7 +1276,14 @@
     "cca2": "GB",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "London"
+    ],
+    "capitalLatLng": [
+      51.5019,
+      -0.1187
+    ]
   },
   {
     "name": {
@@ -735,7 +1292,14 @@
     "cca2": "GE",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Tbilisi"
+    ],
+    "capitalLatLng": [
+      41.727,
+      44.7888
+    ]
   },
   {
     "name": {
@@ -744,7 +1308,14 @@
     "cca2": "GG",
     "region": "Europe",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "St. Peter Port"
+    ],
+    "capitalLatLng": [
+      49.4555,
+      -2.5369
+    ]
   },
   {
     "name": {
@@ -753,7 +1324,14 @@
     "cca2": "GH",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Accra"
+    ],
+    "capitalLatLng": [
+      5.552,
+      -0.2187
+    ]
   },
   {
     "name": {
@@ -762,7 +1340,14 @@
     "cca2": "GI",
     "region": "Europe",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Gibraltar"
+    ],
+    "capitalLatLng": [
+      36.1324,
+      -5.3781
+    ]
   },
   {
     "name": {
@@ -771,7 +1356,14 @@
     "cca2": "GN",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Conakry"
+    ],
+    "capitalLatLng": [
+      9.5335,
+      -13.6822
+    ]
   },
   {
     "name": {
@@ -780,7 +1372,14 @@
     "cca2": "GP",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Basse-Terre"
+    ],
+    "capitalLatLng": [
+      15.9958,
+      -61.7292
+    ]
   },
   {
     "name": {
@@ -789,7 +1388,14 @@
     "cca2": "GM",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Banjul"
+    ],
+    "capitalLatLng": [
+      13.4539,
+      -16.5917
+    ]
   },
   {
     "name": {
@@ -798,7 +1404,14 @@
     "cca2": "GW",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Bissau"
+    ],
+    "capitalLatLng": [
+      11.865,
+      -15.5984
+    ]
   },
   {
     "name": {
@@ -807,7 +1420,14 @@
     "cca2": "GQ",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Ciudad de la Paz"
+    ],
+    "capitalLatLng": [
+      3.75,
+      8.7833
+    ]
   },
   {
     "name": {
@@ -816,7 +1436,14 @@
     "cca2": "GR",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Athens"
+    ],
+    "capitalLatLng": [
+      37.9853,
+      23.7314
+    ]
   },
   {
     "name": {
@@ -825,7 +1452,14 @@
     "cca2": "GD",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "St. George's"
+    ],
+    "capitalLatLng": [
+      12.0526,
+      -61.7416
+    ]
   },
   {
     "name": {
@@ -834,7 +1468,14 @@
     "cca2": "GL",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Nuuk"
+    ],
+    "capitalLatLng": [
+      64.1983,
+      -51.7327
+    ]
   },
   {
     "name": {
@@ -843,7 +1484,14 @@
     "cca2": "GT",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Guatemala City"
+    ],
+    "capitalLatLng": [
+      14.6231,
+      -90.5289
+    ]
   },
   {
     "name": {
@@ -852,7 +1500,14 @@
     "cca2": "GF",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Cayenne"
+    ],
+    "capitalLatLng": [
+      4.9224,
+      -52.3135
+    ]
   },
   {
     "name": {
@@ -861,7 +1516,14 @@
     "cca2": "GU",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Hagåtña"
+    ],
+    "capitalLatLng": [
+      13.47,
+      144.75
+    ]
   },
   {
     "name": {
@@ -870,7 +1532,14 @@
     "cca2": "GY",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Georgetown"
+    ],
+    "capitalLatLng": [
+      6.802,
+      -58.167
+    ]
   },
   {
     "name": {
@@ -879,7 +1548,14 @@
     "cca2": "HK",
     "region": "Asia",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "City of Victoria"
+    ],
+    "capitalLatLng": [
+      22.3069,
+      114.1831
+    ]
   },
   {
     "name": {
@@ -888,7 +1564,8 @@
     "cca2": "HM",
     "region": "Antarctic",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": []
   },
   {
     "name": {
@@ -897,7 +1574,14 @@
     "cca2": "HN",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Tegucigalpa"
+    ],
+    "capitalLatLng": [
+      14.104,
+      -87.2195
+    ]
   },
   {
     "name": {
@@ -906,7 +1590,14 @@
     "cca2": "HR",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Zagreb"
+    ],
+    "capitalLatLng": [
+      45.8,
+      16
+    ]
   },
   {
     "name": {
@@ -915,7 +1606,14 @@
     "cca2": "HT",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Port-au-Prince"
+    ],
+    "capitalLatLng": [
+      18.543,
+      -72.338
+    ]
   },
   {
     "name": {
@@ -924,7 +1622,14 @@
     "cca2": "HU",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Budapest"
+    ],
+    "capitalLatLng": [
+      47.502,
+      19.0814
+    ]
   },
   {
     "name": {
@@ -933,7 +1638,14 @@
     "cca2": "ID",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Jakarta"
+    ],
+    "capitalLatLng": [
+      -6.1725,
+      106.8275
+    ]
   },
   {
     "name": {
@@ -942,7 +1654,14 @@
     "cca2": "IM",
     "region": "Europe",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Douglas"
+    ],
+    "capitalLatLng": [
+      54.1504,
+      -4.48
+    ]
   },
   {
     "name": {
@@ -951,7 +1670,14 @@
     "cca2": "IN",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "New Delhi"
+    ],
+    "capitalLatLng": [
+      28.6,
+      77.2
+    ]
   },
   {
     "name": {
@@ -960,7 +1686,14 @@
     "cca2": "IO",
     "region": "Africa",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Diego Garcia"
+    ],
+    "capitalLatLng": [
+      -7.3195,
+      72.4229
+    ]
   },
   {
     "name": {
@@ -969,7 +1702,14 @@
     "cca2": "IE",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Dublin"
+    ],
+    "capitalLatLng": [
+      53.335,
+      -6.2509
+    ]
   },
   {
     "name": {
@@ -978,7 +1718,14 @@
     "cca2": "IR",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Tehran"
+    ],
+    "capitalLatLng": [
+      35.6739,
+      51.4224
+    ]
   },
   {
     "name": {
@@ -987,7 +1734,14 @@
     "cca2": "IQ",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Baghdad"
+    ],
+    "capitalLatLng": [
+      33.3406,
+      44.3919
+    ]
   },
   {
     "name": {
@@ -996,7 +1750,14 @@
     "cca2": "IS",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Reykjavik"
+    ],
+    "capitalLatLng": [
+      64.15,
+      -21.95
+    ]
   },
   {
     "name": {
@@ -1005,7 +1766,14 @@
     "cca2": "IL",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Jerusalem"
+    ],
+    "capitalLatLng": [
+      31.7784,
+      35.2066
+    ]
   },
   {
     "name": {
@@ -1014,7 +1782,14 @@
     "cca2": "IT",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Rome"
+    ],
+    "capitalLatLng": [
+      41.8979,
+      12.4813
+    ]
   },
   {
     "name": {
@@ -1023,7 +1798,14 @@
     "cca2": "JM",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Kingston"
+    ],
+    "capitalLatLng": [
+      17.9771,
+      -76.7674
+    ]
   },
   {
     "name": {
@@ -1032,7 +1814,14 @@
     "cca2": "JE",
     "region": "Europe",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Saint Helier"
+    ],
+    "capitalLatLng": [
+      49.1868,
+      -2.1066
+    ]
   },
   {
     "name": {
@@ -1041,7 +1830,14 @@
     "cca2": "JO",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Amman"
+    ],
+    "capitalLatLng": [
+      31.952,
+      35.9314
+    ]
   },
   {
     "name": {
@@ -1050,7 +1846,14 @@
     "cca2": "JP",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Tokyo"
+    ],
+    "capitalLatLng": [
+      35.687,
+      139.7495
+    ]
   },
   {
     "name": {
@@ -1059,7 +1862,14 @@
     "cca2": "KZ",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Astana"
+    ],
+    "capitalLatLng": [
+      51.1811,
+      71.4278
+    ]
   },
   {
     "name": {
@@ -1068,7 +1878,14 @@
     "cca2": "KE",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Nairobi"
+    ],
+    "capitalLatLng": [
+      -1.2814,
+      36.8147
+    ]
   },
   {
     "name": {
@@ -1077,7 +1894,14 @@
     "cca2": "KG",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Bishkek"
+    ],
+    "capitalLatLng": [
+      42.875,
+      74.5833
+    ]
   },
   {
     "name": {
@@ -1086,7 +1910,14 @@
     "cca2": "KH",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Phnom Penh"
+    ],
+    "capitalLatLng": [
+      11.552,
+      104.9147
+    ]
   },
   {
     "name": {
@@ -1095,7 +1926,14 @@
     "cca2": "KI",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "South Tarawa"
+    ],
+    "capitalLatLng": [
+      1.3382,
+      173.0176
+    ]
   },
   {
     "name": {
@@ -1104,7 +1942,14 @@
     "cca2": "KN",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Basseterre"
+    ],
+    "capitalLatLng": [
+      17.302,
+      -62.717
+    ]
   },
   {
     "name": {
@@ -1113,7 +1958,14 @@
     "cca2": "KR",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Seoul"
+    ],
+    "capitalLatLng": [
+      37.5683,
+      126.9978
+    ]
   },
   {
     "name": {
@@ -1122,7 +1974,14 @@
     "cca2": "XK",
     "region": "Europe",
     "independent": null,
-    "status": "user-assigned"
+    "status": "user-assigned",
+    "capital": [
+      "Pristina"
+    ],
+    "capitalLatLng": [
+      42.6629,
+      21.1655
+    ]
   },
   {
     "name": {
@@ -1131,7 +1990,14 @@
     "cca2": "KW",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Kuwait City"
+    ],
+    "capitalLatLng": [
+      29.3717,
+      47.9764
+    ]
   },
   {
     "name": {
@@ -1140,7 +2006,14 @@
     "cca2": "LA",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Vientiane"
+    ],
+    "capitalLatLng": [
+      17.9667,
+      102.6
+    ]
   },
   {
     "name": {
@@ -1149,7 +2022,14 @@
     "cca2": "LB",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Beirut"
+    ],
+    "capitalLatLng": [
+      33.8739,
+      35.5078
+    ]
   },
   {
     "name": {
@@ -1158,7 +2038,14 @@
     "cca2": "LR",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Monrovia"
+    ],
+    "capitalLatLng": [
+      6.3146,
+      -10.7997
+    ]
   },
   {
     "name": {
@@ -1167,7 +2054,14 @@
     "cca2": "LY",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Tripoli"
+    ],
+    "capitalLatLng": [
+      32.8925,
+      13.18
+    ]
   },
   {
     "name": {
@@ -1176,7 +2070,14 @@
     "cca2": "LC",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Castries"
+    ],
+    "capitalLatLng": [
+      14.002,
+      -61
+    ]
   },
   {
     "name": {
@@ -1185,7 +2086,14 @@
     "cca2": "LI",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Vaduz"
+    ],
+    "capitalLatLng": [
+      47.1337,
+      9.5167
+    ]
   },
   {
     "name": {
@@ -1194,7 +2102,14 @@
     "cca2": "LK",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Colombo"
+    ],
+    "capitalLatLng": [
+      6.932,
+      79.8578
+    ]
   },
   {
     "name": {
@@ -1203,7 +2118,14 @@
     "cca2": "LS",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Maseru"
+    ],
+    "capitalLatLng": [
+      -29.3167,
+      27.4833
+    ]
   },
   {
     "name": {
@@ -1212,7 +2134,14 @@
     "cca2": "LT",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Vilnius"
+    ],
+    "capitalLatLng": [
+      54.6834,
+      25.3166
+    ]
   },
   {
     "name": {
@@ -1221,7 +2150,14 @@
     "cca2": "LU",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Luxembourg"
+    ],
+    "capitalLatLng": [
+      49.6117,
+      6.13
+    ]
   },
   {
     "name": {
@@ -1230,7 +2166,14 @@
     "cca2": "LV",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Riga"
+    ],
+    "capitalLatLng": [
+      56.95,
+      24.1
+    ]
   },
   {
     "name": {
@@ -1239,7 +2182,8 @@
     "cca2": "MO",
     "region": "Asia",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": []
   },
   {
     "name": {
@@ -1248,7 +2192,14 @@
     "cca2": "MF",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Marigot"
+    ],
+    "capitalLatLng": [
+      18.0675,
+      -63.0825
+    ]
   },
   {
     "name": {
@@ -1257,7 +2208,14 @@
     "cca2": "MA",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Rabat"
+    ],
+    "capitalLatLng": [
+      34.0253,
+      -6.8364
+    ]
   },
   {
     "name": {
@@ -1266,7 +2224,14 @@
     "cca2": "MC",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Monaco"
+    ],
+    "capitalLatLng": [
+      43.7396,
+      7.4069
+    ]
   },
   {
     "name": {
@@ -1275,7 +2240,14 @@
     "cca2": "MD",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Chișinău"
+    ],
+    "capitalLatLng": [
+      47.005,
+      28.8577
+    ]
   },
   {
     "name": {
@@ -1284,7 +2256,14 @@
     "cca2": "MG",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Antananarivo"
+    ],
+    "capitalLatLng": [
+      -18.9147,
+      47.5147
+    ]
   },
   {
     "name": {
@@ -1293,7 +2272,14 @@
     "cca2": "MV",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Malé"
+    ],
+    "capitalLatLng": [
+      4.1667,
+      73.4999
+    ]
   },
   {
     "name": {
@@ -1302,7 +2288,14 @@
     "cca2": "MX",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Mexico City"
+    ],
+    "capitalLatLng": [
+      19.4444,
+      -99.1329
+    ]
   },
   {
     "name": {
@@ -1311,7 +2304,14 @@
     "cca2": "MH",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Majuro"
+    ],
+    "capitalLatLng": [
+      7.103,
+      171.38
+    ]
   },
   {
     "name": {
@@ -1320,7 +2320,14 @@
     "cca2": "MK",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Skopje"
+    ],
+    "capitalLatLng": [
+      42,
+      21.4335
+    ]
   },
   {
     "name": {
@@ -1329,7 +2336,14 @@
     "cca2": "ML",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Bamako"
+    ],
+    "capitalLatLng": [
+      12.652,
+      -8.002
+    ]
   },
   {
     "name": {
@@ -1338,7 +2352,14 @@
     "cca2": "MT",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Valletta"
+    ],
+    "capitalLatLng": [
+      35.8997,
+      14.5147
+    ]
   },
   {
     "name": {
@@ -1347,7 +2368,14 @@
     "cca2": "MM",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Naypyidaw"
+    ],
+    "capitalLatLng": [
+      19.7685,
+      96.1167
+    ]
   },
   {
     "name": {
@@ -1356,7 +2384,14 @@
     "cca2": "ME",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Podgorica"
+    ],
+    "capitalLatLng": [
+      42.466,
+      19.2663
+    ]
   },
   {
     "name": {
@@ -1365,7 +2400,14 @@
     "cca2": "MN",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Ulan Bator"
+    ],
+    "capitalLatLng": [
+      47.9186,
+      106.9147
+    ]
   },
   {
     "name": {
@@ -1374,7 +2416,14 @@
     "cca2": "MP",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Saipan"
+    ],
+    "capitalLatLng": [
+      15.185,
+      145.7467
+    ]
   },
   {
     "name": {
@@ -1383,7 +2432,14 @@
     "cca2": "MZ",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Maputo"
+    ],
+    "capitalLatLng": [
+      -25.9533,
+      32.5872
+    ]
   },
   {
     "name": {
@@ -1392,7 +2448,14 @@
     "cca2": "MR",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Nouakchott"
+    ],
+    "capitalLatLng": [
+      18.0864,
+      -15.9753
+    ]
   },
   {
     "name": {
@@ -1401,7 +2464,14 @@
     "cca2": "MS",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Plymouth"
+    ],
+    "capitalLatLng": [
+      16.7064,
+      -62.2157
+    ]
   },
   {
     "name": {
@@ -1410,7 +2480,14 @@
     "cca2": "MQ",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Fort-de-France"
+    ],
+    "capitalLatLng": [
+      14.6161,
+      -61.0588
+    ]
   },
   {
     "name": {
@@ -1419,7 +2496,14 @@
     "cca2": "MU",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Port Louis"
+    ],
+    "capitalLatLng": [
+      -20.1666,
+      57.5
+    ]
   },
   {
     "name": {
@@ -1428,7 +2512,14 @@
     "cca2": "MW",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Lilongwe"
+    ],
+    "capitalLatLng": [
+      -13.9833,
+      33.7833
+    ]
   },
   {
     "name": {
@@ -1437,7 +2528,14 @@
     "cca2": "MY",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Kuala Lumpur"
+    ],
+    "capitalLatLng": [
+      3.1686,
+      101.698
+    ]
   },
   {
     "name": {
@@ -1446,7 +2544,14 @@
     "cca2": "YT",
     "region": "Africa",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Mamoudzou"
+    ],
+    "capitalLatLng": [
+      -12.7806,
+      45.2278
+    ]
   },
   {
     "name": {
@@ -1455,7 +2560,14 @@
     "cca2": "NA",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Windhoek"
+    ],
+    "capitalLatLng": [
+      -22.57,
+      17.0835
+    ]
   },
   {
     "name": {
@@ -1464,7 +2576,14 @@
     "cca2": "NC",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Nouméa"
+    ],
+    "capitalLatLng": [
+      -22.2625,
+      166.4443
+    ]
   },
   {
     "name": {
@@ -1473,7 +2592,14 @@
     "cca2": "NE",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Niamey"
+    ],
+    "capitalLatLng": [
+      13.5187,
+      2.1147
+    ]
   },
   {
     "name": {
@@ -1482,7 +2608,14 @@
     "cca2": "NF",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Kingston"
+    ],
+    "capitalLatLng": [
+      -29.0546,
+      167.9663
+    ]
   },
   {
     "name": {
@@ -1491,7 +2624,14 @@
     "cca2": "NG",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Abuja"
+    ],
+    "capitalLatLng": [
+      9.0853,
+      7.5314
+    ]
   },
   {
     "name": {
@@ -1500,7 +2640,14 @@
     "cca2": "NI",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Managua"
+    ],
+    "capitalLatLng": [
+      12.155,
+      -86.2704
+    ]
   },
   {
     "name": {
@@ -1509,7 +2656,14 @@
     "cca2": "NU",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Alofi"
+    ],
+    "capitalLatLng": [
+      -19.0544,
+      -169.921
+    ]
   },
   {
     "name": {
@@ -1518,7 +2672,14 @@
     "cca2": "NL",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Amsterdam"
+    ],
+    "capitalLatLng": [
+      52.3519,
+      4.9147
+    ]
   },
   {
     "name": {
@@ -1527,7 +2688,14 @@
     "cca2": "NO",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Oslo"
+    ],
+    "capitalLatLng": [
+      59.9186,
+      10.748
+    ]
   },
   {
     "name": {
@@ -1536,7 +2704,14 @@
     "cca2": "NP",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Kathmandu"
+    ],
+    "capitalLatLng": [
+      27.7186,
+      85.3147
+    ]
   },
   {
     "name": {
@@ -1545,7 +2720,14 @@
     "cca2": "NR",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Yaren"
+    ],
+    "capitalLatLng": [
+      -0.5477,
+      166.9209
+    ]
   },
   {
     "name": {
@@ -1554,7 +2736,14 @@
     "cca2": "NZ",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Wellington"
+    ],
+    "capitalLatLng": [
+      -41.3,
+      174.7833
+    ]
   },
   {
     "name": {
@@ -1563,7 +2752,14 @@
     "cca2": "OM",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Muscat"
+    ],
+    "capitalLatLng": [
+      23.6133,
+      58.5933
+    ]
   },
   {
     "name": {
@@ -1572,7 +2768,14 @@
     "cca2": "PK",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Islamabad"
+    ],
+    "capitalLatLng": [
+      33.7019,
+      73.1647
+    ]
   },
   {
     "name": {
@@ -1581,7 +2784,14 @@
     "cca2": "PA",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Panama City"
+    ],
+    "capitalLatLng": [
+      8.97,
+      -79.535
+    ]
   },
   {
     "name": {
@@ -1590,7 +2800,14 @@
     "cca2": "PN",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Adamstown"
+    ],
+    "capitalLatLng": [
+      -25.0667,
+      -130.1
+    ]
   },
   {
     "name": {
@@ -1599,7 +2816,14 @@
     "cca2": "PE",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Lima"
+    ],
+    "capitalLatLng": [
+      -12.0461,
+      -77.052
+    ]
   },
   {
     "name": {
@@ -1608,7 +2832,14 @@
     "cca2": "PH",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Manila"
+    ],
+    "capitalLatLng": [
+      14.6061,
+      120.9803
+    ]
   },
   {
     "name": {
@@ -1617,7 +2848,14 @@
     "cca2": "PW",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Ngerulmud"
+    ],
+    "capitalLatLng": [
+      7.4874,
+      134.6265
+    ]
   },
   {
     "name": {
@@ -1626,7 +2864,14 @@
     "cca2": "PG",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Port Moresby"
+    ],
+    "capitalLatLng": [
+      -9.4647,
+      147.1925
+    ]
   },
   {
     "name": {
@@ -1635,7 +2880,14 @@
     "cca2": "PL",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Warsaw"
+    ],
+    "capitalLatLng": [
+      52.2519,
+      20.9981
+    ]
   },
   {
     "name": {
@@ -1644,7 +2896,14 @@
     "cca2": "PR",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "San Juan"
+    ],
+    "capitalLatLng": [
+      18.4655,
+      -66.1057
+    ]
   },
   {
     "name": {
@@ -1653,7 +2912,14 @@
     "cca2": "KP",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Pyongyang"
+    ],
+    "capitalLatLng": [
+      39.0214,
+      125.7527
+    ]
   },
   {
     "name": {
@@ -1662,7 +2928,14 @@
     "cca2": "PT",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Lisbon"
+    ],
+    "capitalLatLng": [
+      38.7247,
+      -9.1468
+    ]
   },
   {
     "name": {
@@ -1671,7 +2944,14 @@
     "cca2": "PY",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Asunción"
+    ],
+    "capitalLatLng": [
+      -25.2945,
+      -57.6435
+    ]
   },
   {
     "name": {
@@ -1680,7 +2960,14 @@
     "cca2": "PS",
     "region": "Asia",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Ramallah"
+    ],
+    "capitalLatLng": [
+      31.9029,
+      35.2062
+    ]
   },
   {
     "name": {
@@ -1689,7 +2976,14 @@
     "cca2": "PF",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Papeetē"
+    ],
+    "capitalLatLng": [
+      -17.5334,
+      -149.5667
+    ]
   },
   {
     "name": {
@@ -1698,7 +2992,14 @@
     "cca2": "QA",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Doha"
+    ],
+    "capitalLatLng": [
+      25.2866,
+      51.533
+    ]
   },
   {
     "name": {
@@ -1707,7 +3008,14 @@
     "cca2": "RE",
     "region": "Africa",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Saint-Denis"
+    ],
+    "capitalLatLng": [
+      -20.8823,
+      55.4504
+    ]
   },
   {
     "name": {
@@ -1716,7 +3024,14 @@
     "cca2": "RO",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Bucharest"
+    ],
+    "capitalLatLng": [
+      44.4353,
+      26.098
+    ]
   },
   {
     "name": {
@@ -1725,7 +3040,14 @@
     "cca2": "RU",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Moscow"
+    ],
+    "capitalLatLng": [
+      55.7541,
+      37.6136
+    ]
   },
   {
     "name": {
@@ -1734,7 +3056,14 @@
     "cca2": "RW",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Kigali"
+    ],
+    "capitalLatLng": [
+      -1.9516,
+      30.0586
+    ]
   },
   {
     "name": {
@@ -1743,7 +3072,14 @@
     "cca2": "SA",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Riyadh"
+    ],
+    "capitalLatLng": [
+      24.6428,
+      46.7708
+    ]
   },
   {
     "name": {
@@ -1752,7 +3088,14 @@
     "cca2": "SD",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Khartoum"
+    ],
+    "capitalLatLng": [
+      15.59,
+      32.5322
+    ]
   },
   {
     "name": {
@@ -1761,7 +3104,14 @@
     "cca2": "SN",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Dakar"
+    ],
+    "capitalLatLng": [
+      14.7178,
+      -17.4751
+    ]
   },
   {
     "name": {
@@ -1770,7 +3120,14 @@
     "cca2": "SG",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Singapore"
+    ],
+    "capitalLatLng": [
+      1.295,
+      103.8539
+    ]
   },
   {
     "name": {
@@ -1779,7 +3136,14 @@
     "cca2": "GS",
     "region": "Antarctic",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "King Edward Point"
+    ],
+    "capitalLatLng": [
+      -54.2833,
+      -36.4939
+    ]
   },
   {
     "name": {
@@ -1788,7 +3152,14 @@
     "cca2": "SJ",
     "region": "Europe",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Longyearbyen"
+    ],
+    "capitalLatLng": [
+      78.2167,
+      15.55
+    ]
   },
   {
     "name": {
@@ -1797,7 +3168,14 @@
     "cca2": "SB",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Honiara"
+    ],
+    "capitalLatLng": [
+      -9.438,
+      159.9498
+    ]
   },
   {
     "name": {
@@ -1806,7 +3184,14 @@
     "cca2": "SL",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Freetown"
+    ],
+    "capitalLatLng": [
+      8.472,
+      -13.2362
+    ]
   },
   {
     "name": {
@@ -1815,7 +3200,14 @@
     "cca2": "SV",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "San Salvador"
+    ],
+    "capitalLatLng": [
+      13.7119,
+      -89.205
+    ]
   },
   {
     "name": {
@@ -1824,7 +3216,14 @@
     "cca2": "SM",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "City of San Marino"
+    ],
+    "capitalLatLng": [
+      43.9361,
+      12.4418
+    ]
   },
   {
     "name": {
@@ -1833,7 +3232,14 @@
     "cca2": "SO",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Mogadishu"
+    ],
+    "capitalLatLng": [
+      2.0686,
+      45.3647
+    ]
   },
   {
     "name": {
@@ -1842,7 +3248,14 @@
     "cca2": "PM",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Saint-Pierre"
+    ],
+    "capitalLatLng": [
+      46.7778,
+      -56.1778
+    ]
   },
   {
     "name": {
@@ -1851,7 +3264,14 @@
     "cca2": "RS",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Belgrade"
+    ],
+    "capitalLatLng": [
+      44.8206,
+      20.466
+    ]
   },
   {
     "name": {
@@ -1860,7 +3280,14 @@
     "cca2": "SS",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Juba"
+    ],
+    "capitalLatLng": [
+      4.83,
+      31.58
+    ]
   },
   {
     "name": {
@@ -1869,7 +3296,14 @@
     "cca2": "ST",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "São Tomé"
+    ],
+    "capitalLatLng": [
+      0.3334,
+      6.7333
+    ]
   },
   {
     "name": {
@@ -1878,7 +3312,14 @@
     "cca2": "SR",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Paramaribo"
+    ],
+    "capitalLatLng": [
+      5.835,
+      -55.167
+    ]
   },
   {
     "name": {
@@ -1887,7 +3328,14 @@
     "cca2": "SK",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Bratislava"
+    ],
+    "capitalLatLng": [
+      48.15,
+      17.117
+    ]
   },
   {
     "name": {
@@ -1896,7 +3344,14 @@
     "cca2": "SI",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Ljubljana"
+    ],
+    "capitalLatLng": [
+      46.0553,
+      14.515
+    ]
   },
   {
     "name": {
@@ -1905,7 +3360,14 @@
     "cca2": "SE",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Stockholm"
+    ],
+    "capitalLatLng": [
+      59.3527,
+      18.0954
+    ]
   },
   {
     "name": {
@@ -1914,7 +3376,14 @@
     "cca2": "SZ",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Lobamba"
+    ],
+    "capitalLatLng": [
+      -26.3167,
+      31.1333
+    ]
   },
   {
     "name": {
@@ -1923,7 +3392,14 @@
     "cca2": "SX",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Philipsburg"
+    ],
+    "capitalLatLng": [
+      18.026,
+      -63.0458
+    ]
   },
   {
     "name": {
@@ -1932,7 +3408,14 @@
     "cca2": "SC",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Victoria"
+    ],
+    "capitalLatLng": [
+      -4.6166,
+      55.45
+    ]
   },
   {
     "name": {
@@ -1941,7 +3424,14 @@
     "cca2": "SY",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Damascus"
+    ],
+    "capitalLatLng": [
+      33.502,
+      36.2981
+    ]
   },
   {
     "name": {
@@ -1950,7 +3440,14 @@
     "cca2": "TC",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Cockburn Town"
+    ],
+    "capitalLatLng": [
+      21.4664,
+      -71.136
+    ]
   },
   {
     "name": {
@@ -1959,7 +3456,14 @@
     "cca2": "TD",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "N'Djamena"
+    ],
+    "capitalLatLng": [
+      12.115,
+      15.0472
+    ]
   },
   {
     "name": {
@@ -1968,7 +3472,14 @@
     "cca2": "TG",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Lomé"
+    ],
+    "capitalLatLng": [
+      6.1339,
+      1.2208
+    ]
   },
   {
     "name": {
@@ -1977,7 +3488,14 @@
     "cca2": "TH",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Bangkok"
+    ],
+    "capitalLatLng": [
+      13.7519,
+      100.5147
+    ]
   },
   {
     "name": {
@@ -1986,7 +3504,14 @@
     "cca2": "TJ",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Dushanbe"
+    ],
+    "capitalLatLng": [
+      38.56,
+      68.7739
+    ]
   },
   {
     "name": {
@@ -1995,7 +3520,14 @@
     "cca2": "TK",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Fakaofo"
+    ],
+    "capitalLatLng": [
+      -9.3803,
+      -171.2188
+    ]
   },
   {
     "name": {
@@ -2004,7 +3536,14 @@
     "cca2": "TM",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Ashgabat"
+    ],
+    "capitalLatLng": [
+      37.95,
+      58.3833
+    ]
   },
   {
     "name": {
@@ -2013,7 +3552,14 @@
     "cca2": "TL",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Dili"
+    ],
+    "capitalLatLng": [
+      -8.5594,
+      125.5795
+    ]
   },
   {
     "name": {
@@ -2022,7 +3568,14 @@
     "cca2": "TO",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Nuku'alofa"
+    ],
+    "capitalLatLng": [
+      -21.1385,
+      -175.2206
+    ]
   },
   {
     "name": {
@@ -2031,7 +3584,14 @@
     "cca2": "TT",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Port of Spain"
+    ],
+    "capitalLatLng": [
+      10.652,
+      -61.517
+    ]
   },
   {
     "name": {
@@ -2040,7 +3600,14 @@
     "cca2": "TN",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Tunis"
+    ],
+    "capitalLatLng": [
+      36.8028,
+      10.1797
+    ]
   },
   {
     "name": {
@@ -2049,7 +3616,14 @@
     "cca2": "TR",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Ankara"
+    ],
+    "capitalLatLng": [
+      39.9292,
+      32.8624
+    ]
   },
   {
     "name": {
@@ -2058,7 +3632,14 @@
     "cca2": "TV",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Funafuti"
+    ],
+    "capitalLatLng": [
+      -8.5167,
+      179.2166
+    ]
   },
   {
     "name": {
@@ -2067,7 +3648,14 @@
     "cca2": "TW",
     "region": "Asia",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Taipei"
+    ],
+    "capitalLatLng": [
+      25.0358,
+      121.5683
+    ]
   },
   {
     "name": {
@@ -2076,7 +3664,14 @@
     "cca2": "TZ",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Dodoma"
+    ],
+    "capitalLatLng": [
+      -6.7981,
+      39.2664
+    ]
   },
   {
     "name": {
@@ -2085,7 +3680,14 @@
     "cca2": "UG",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Kampala"
+    ],
+    "capitalLatLng": [
+      0.3186,
+      32.5814
+    ]
   },
   {
     "name": {
@@ -2094,7 +3696,14 @@
     "cca2": "UA",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Kyiv"
+    ],
+    "capitalLatLng": [
+      50.4353,
+      30.5147
+    ]
   },
   {
     "name": {
@@ -2103,7 +3712,8 @@
     "cca2": "UM",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": []
   },
   {
     "name": {
@@ -2112,7 +3722,14 @@
     "cca2": "UY",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Montevideo"
+    ],
+    "capitalLatLng": [
+      -34.8561,
+      -56.173
+    ]
   },
   {
     "name": {
@@ -2121,7 +3738,14 @@
     "cca2": "US",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Washington D.C."
+    ],
+    "capitalLatLng": [
+      38.9015,
+      -77.0114
+    ]
   },
   {
     "name": {
@@ -2130,7 +3754,14 @@
     "cca2": "UZ",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Tashkent"
+    ],
+    "capitalLatLng": [
+      41.3136,
+      69.293
+    ]
   },
   {
     "name": {
@@ -2139,7 +3770,14 @@
     "cca2": "VA",
     "region": "Europe",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Vatican City"
+    ],
+    "capitalLatLng": [
+      41.9033,
+      12.4534
+    ]
   },
   {
     "name": {
@@ -2148,7 +3786,14 @@
     "cca2": "VC",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Kingstown"
+    ],
+    "capitalLatLng": [
+      13.1483,
+      -61.2121
+    ]
   },
   {
     "name": {
@@ -2157,7 +3802,14 @@
     "cca2": "VE",
     "region": "Americas",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Caracas"
+    ],
+    "capitalLatLng": [
+      10.5029,
+      -66.919
+    ]
   },
   {
     "name": {
@@ -2166,7 +3818,14 @@
     "cca2": "VG",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Road Town"
+    ],
+    "capitalLatLng": [
+      18.4286,
+      -64.6185
+    ]
   },
   {
     "name": {
@@ -2175,7 +3834,14 @@
     "cca2": "VI",
     "region": "Americas",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Charlotte Amalie"
+    ],
+    "capitalLatLng": [
+      18.3419,
+      -64.9307
+    ]
   },
   {
     "name": {
@@ -2184,7 +3850,14 @@
     "cca2": "VN",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Hanoi"
+    ],
+    "capitalLatLng": [
+      21.0353,
+      105.8481
+    ]
   },
   {
     "name": {
@@ -2193,7 +3866,14 @@
     "cca2": "VU",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Port Vila"
+    ],
+    "capitalLatLng": [
+      -17.7334,
+      168.3166
+    ]
   },
   {
     "name": {
@@ -2202,7 +3882,14 @@
     "cca2": "WF",
     "region": "Oceania",
     "independent": false,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Mata-Utu"
+    ],
+    "capitalLatLng": [
+      -13.2816,
+      -176.1745
+    ]
   },
   {
     "name": {
@@ -2211,7 +3898,14 @@
     "cca2": "WS",
     "region": "Oceania",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Apia"
+    ],
+    "capitalLatLng": [
+      -13.8415,
+      -171.7386
+    ]
   },
   {
     "name": {
@@ -2220,7 +3914,14 @@
     "cca2": "YE",
     "region": "Asia",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Sana'a"
+    ],
+    "capitalLatLng": [
+      15.3567,
+      44.2046
+    ]
   },
   {
     "name": {
@@ -2229,7 +3930,16 @@
     "cca2": "ZA",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Pretoria",
+      "Bloemfontein",
+      "Cape Town"
+    ],
+    "capitalLatLng": [
+      -25.7479,
+      28.2293
+    ]
   },
   {
     "name": {
@@ -2238,7 +3948,14 @@
     "cca2": "ZM",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Lusaka"
+    ],
+    "capitalLatLng": [
+      -15.4147,
+      28.2814
+    ]
   },
   {
     "name": {
@@ -2247,6 +3964,13 @@
     "cca2": "ZW",
     "region": "Africa",
     "independent": true,
-    "status": "officially-assigned"
+    "status": "officially-assigned",
+    "capital": [
+      "Harare"
+    ],
+    "capitalLatLng": [
+      -17.8158,
+      31.0428
+    ]
   }
 ]

@@ -255,6 +255,7 @@ html[data-display="larger"] :is(button, [role="combobox"], .nav-link) { min-heig
    around it instead. At (0,3,0) this outranks every grow rule, here and in
    surfaces.css, whatever order they load in. A table row holding one grows
    to the target too, or the targets of adjacent rows overlap. */
+:where(.ui-hit-area) { position: relative; }
 :root .ui-hit-area.ui-hit-area { min-height: 0; min-width: 0; }
 .ui-hit-area::after { content: ''; position: absolute; inset: 0; }
 @media (any-pointer: coarse), (hover: none) {
