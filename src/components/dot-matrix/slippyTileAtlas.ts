@@ -14,6 +14,7 @@ import { mapPointAt, type GlobeView } from './globeProjection';
 
 export type TileLook =
     | 'classic'
+    | 'bathymetry'
     | 'satellite'
     | 'topographic'
     | 'street'
@@ -33,6 +34,7 @@ function maxZoomForLook(look: TileLook): number {
     if (look === 'street' || look === 'classic') return 18;
     if (look === 'night') return 17;
     if (look === 'military' || look === 'recon') return 16;
+    if (look === 'bathymetry') return 15; // AWS Terrarium DEM (full seabed bathymetry + land elevation)
     return 15; // AWS Terrarium DEM / Tabletop
 }
 
@@ -64,7 +66,7 @@ function tileUrl(look: TileLook, z: number, x: number, y: number): string {
     if (look === 'satellite' || look === 'tabletop') {
         return `https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${wx}`;
     }
-    if (look === 'topographic') {
+    if (look === 'topographic' || look === 'bathymetry') {
         return `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${wx}/${y}.png`;
     }
     if (look === 'military' || look === 'recon') {

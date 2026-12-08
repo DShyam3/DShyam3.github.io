@@ -1,3 +1,4 @@
+import type { MapProjection } from '@/lib/mapProjections';
 import { projectToGlobe, type GlobeView } from './globeProjection';
 import { countryStyleIndex, type HexPatchData } from './hexMapData';
 import { CELL_STYLE } from './globeHelpers';
@@ -335,6 +336,55 @@ uniform float u_surfaceZoom;
 uniform float u_dpr;
 out vec4 o_color;
 
+float decodeTerrarium(vec3 rgb) {
+    return (rgb.r * 65280.0 + rgb.g * 255.0 + rgb.b) - 32768.0;
+}
+
+vec3 drainedEarthRamp(float m) {
+    // Drained-ocean planetary crust palette from Mariana Trench (-10,000 m) to Himalayan peaks (+6,000 m).
+    const vec3 trench   = vec3(0.118, 0.106, 0.114); // -9000 m: volcanic basalt
+    const vec3 abyssal  = vec3(0.227, 0.212, 0.204); // -5200 m: abyssal silt
+    const vec3 ridge    = vec3(0.412, 0.369, 0.325); // -2800 m: mid-ocean ridge & seamounts
+    const vec3 slope    = vec3(0.569, 0.486, 0.388); // -900 m:  continental slope
+    const vec3 shelf    = vec3(0.737, 0.667, 0.545); // -100 m:  exposed limestone shelf
+    const vec3 lowland  = vec3(0.643, 0.616, 0.490); // +50 m:   dry coastal basin
+    const vec3 upland   = vec3(0.776, 0.671, 0.494); // +1100 m: sandstone plateau
+    const vec3 mountain = vec3(0.612, 0.451, 0.337); // +2800 m: alpine rock
+    const vec3 summit   = vec3(0.910, 0.878, 0.816); // +5000 m: high peaks
+    if (m < -5200.0) return mix(trench, abyssal, smoothstep(-9000.0, -5200.0, m));
+    if (m < -2800.0) return mix(abyssal, ridge, (m + 5200.0) / 2400.0);
+    if (m < -900.0)  return mix(ridge, slope, (m + 2800.0) / 1900.0);
+    if (m < -80.0)   return mix(slope, shelf, (m + 900.0) / 820.0);
+    if (m < 20.0)    return mix(shelf, lowland, (m + 80.0) / 100.0);
+    if (m < 1100.0)  return mix(lowland, upland, (m - 20.0) / 1080.0);
+    if (m < 2800.0)  return mix(upland, mountain, (m - 1100.0) / 1700.0);
+    return mix(mountain, summit, clamp((m - 2800.0) / 2200.0, 0.0, 1.0));
+}
+
+vec3 sampleDrainedRelief(sampler2D atlas, vec2 uv, vec4 bounds) {
+    const float ATLAS_PX = 1536.0;
+    const float HALF_TEXEL = 0.5 / ATLAS_PX;
+    const float STEP = 1.0 / ATLAS_PX;
+    float maxUv = bounds.w / 6.0;
+    vec2 lo = vec2(HALF_TEXEL);
+    vec2 hi = vec2(max(HALF_TEXEL, maxUv - HALF_TEXEL));
+    vec2 cUv = clamp(uv, lo, hi);
+    vec4 center = texture(atlas, cUv);
+    float hC = decodeTerrarium(center.rgb);
+    float hL = decodeTerrarium(texture(atlas, clamp(cUv - vec2(STEP, 0.0), lo, hi)).rgb);
+    float hR = decodeTerrarium(texture(atlas, clamp(cUv + vec2(STEP, 0.0), lo, hi)).rgb);
+    float hU = decodeTerrarium(texture(atlas, clamp(cUv - vec2(0.0, STEP), lo, hi)).rgb);
+    float hD = decodeTerrarium(texture(atlas, clamp(cUv + vec2(0.0, STEP), lo, hi)).rgb);
+    float metersPerPx = 156543.0 / exp2(bounds.x);
+    float exag = mix(28.0, 2.5, clamp((bounds.x - 2.0) / 10.0, 0.0, 1.0));
+    float slopeScale = exag / (2.0 * metersPerPx);
+    vec3 nrm = normalize(vec3(-(hR - hL) * slopeScale, -(hD - hU) * slopeScale, 1.0));
+    vec3 lightDir = normalize(vec3(-0.62, -0.55, 0.56));
+    float diff = max(0.0, dot(nrm, lightDir));
+    float shade = clamp(0.38 + 0.96 * diff, 0.28, 1.32);
+    return clamp(drainedEarthRamp(hC) * shade, 0.0, 1.0);
+}
+
 vec3 gradeFragmentTile(vec3 raw, int mode, float zoomLevel, vec2 fragCoord) {
     float l = dot(raw, vec3(0.299, 0.587, 0.114));
     if (mode == 4) {
@@ -401,7 +451,9 @@ void main() {
     float maxUv = u_tileBounds.w / 6.0;
     if (v_hasTile > 0.5 && v_tileUv.x >= 0.0 && v_tileUv.x <= maxUv && v_tileUv.y >= 0.0 && v_tileUv.y <= maxUv) {
         vec4 tile = texture(u_tileAtlas, v_tileUv);
-        vec3 graded = gradeFragmentTile(tile.rgb, u_styleMode, u_tileBounds.x, gl_FragCoord.xy / max(u_dpr, 1.0));
+        vec3 graded = u_styleMode == 10
+            ? sampleDrainedRelief(u_tileAtlas, v_tileUv, u_tileBounds)
+            : gradeFragmentTile(tile.rgb, u_styleMode, u_tileBounds.x, gl_FragCoord.xy / max(u_dpr, 1.0));
         if (v_hasTile > 1.5) graded = mix(graded, vec3(1.0), 0.25);
         // In Satellite mosaic (mode == 2), smoothly transition from discrete per-hex mosaic colours
         // into crisp per-fragment satellite imagery as hexes grow past ~6px on screen.
@@ -505,14 +557,154 @@ void main() {
 }
 `;
 
+const OCEAN_VERTEX = `${SHARED_GLSL}
+in vec3 a_u3;
+in vec2 a_f2;
+in vec2 a_ll;
+out vec2 v_ll;
+out float v_z;
+
+void main() {
+    vec3 g = globe(a_u3);
+    vec2 p = mix(flatMap(a_f2), g.xy, u_progress);
+    v_ll = a_ll;
+    v_z = g.z;
+    gl_Position = toClip(p);
+}
+`;
+
+const OCEAN_FRAGMENT = `#version 300 es
+precision highp float;
+in vec2 v_ll;
+in float v_z;
+uniform sampler2D u_tileAtlas;
+uniform vec4 u_tileBounds;
+uniform float u_progress;
+out vec4 o_color;
+
+float decodeTerrarium(vec3 rgb) {
+    return (rgb.r * 65280.0 + rgb.g * 255.0 + rgb.b) - 32768.0;
+}
+
+vec3 drainedEarthRamp(float m) {
+    const vec3 trench   = vec3(0.118, 0.106, 0.114);
+    const vec3 abyssal  = vec3(0.227, 0.212, 0.204);
+    const vec3 ridge    = vec3(0.412, 0.369, 0.325);
+    const vec3 slope    = vec3(0.569, 0.486, 0.388);
+    const vec3 shelf    = vec3(0.737, 0.667, 0.545);
+    const vec3 lowland  = vec3(0.643, 0.616, 0.490);
+    const vec3 upland   = vec3(0.776, 0.671, 0.494);
+    const vec3 mountain = vec3(0.612, 0.451, 0.337);
+    const vec3 summit   = vec3(0.910, 0.878, 0.816);
+    if (m < -5200.0) return mix(trench, abyssal, smoothstep(-9000.0, -5200.0, m));
+    if (m < -2800.0) return mix(abyssal, ridge, (m + 5200.0) / 2400.0);
+    if (m < -900.0)  return mix(ridge, slope, (m + 2800.0) / 1900.0);
+    if (m < -80.0)   return mix(slope, shelf, (m + 900.0) / 820.0);
+    if (m < 20.0)    return mix(shelf, lowland, (m + 80.0) / 100.0);
+    if (m < 1100.0)  return mix(lowland, upland, (m - 20.0) / 1080.0);
+    if (m < 2800.0)  return mix(upland, mountain, (m - 1100.0) / 1700.0);
+    return mix(mountain, summit, clamp((m - 2800.0) / 2200.0, 0.0, 1.0));
+}
+
+void main() {
+    if (u_progress > 0.5 && v_z < 0.0) discard;
+    const float PI = 3.14159265359;
+    const float MAX_LAT = 1.4844222297;
+    const float ATLAS_TILES = 6.0;
+    const float ATLAS_PX = 1536.0;
+    const float HALF_TEXEL = 0.5 / ATLAS_PX;
+    const float STEP = 1.0 / ATLAS_PX;
+    float lat = clamp(v_ll.y, -MAX_LAT, MAX_LAT);
+    float n = exp2(u_tileBounds.x);
+    float tx = (v_ll.x / (2.0 * PI) + 0.5) * n;
+    float s = sin(lat);
+    float ty = (0.5 - log((1.0 + s) / (1.0 - s)) / (4.0 * PI)) * n;
+    float dx = u_tileBounds.w >= n - 0.01 ? clamp(tx, 0.0, u_tileBounds.w) : mod(tx - u_tileBounds.y + n * 4.0, n);
+    if (u_tileBounds.w < n - 0.01 && dx > n * 0.5) dx -= n;
+    float dy = ty - u_tileBounds.z;
+    if (dx < 0.0 || dx > u_tileBounds.w || dy < 0.0 || dy > u_tileBounds.w) discard;
+    float maxUv = u_tileBounds.w / ATLAS_TILES;
+    vec2 lo = vec2(HALF_TEXEL);
+    vec2 hi = vec2(max(HALF_TEXEL, maxUv - HALF_TEXEL));
+    vec2 uv = clamp(vec2(dx / ATLAS_TILES, dy / ATLAS_TILES), lo, hi);
+    vec4 tile = texture(u_tileAtlas, uv);
+    if (tile.a <= 0.01) discard;
+    float hC = decodeTerrarium(tile.rgb);
+    float hL = decodeTerrarium(texture(u_tileAtlas, clamp(uv - vec2(STEP, 0.0), lo, hi)).rgb);
+    float hR = decodeTerrarium(texture(u_tileAtlas, clamp(uv + vec2(STEP, 0.0), lo, hi)).rgb);
+    float hU = decodeTerrarium(texture(u_tileAtlas, clamp(uv - vec2(0.0, STEP), lo, hi)).rgb);
+    float hD = decodeTerrarium(texture(u_tileAtlas, clamp(uv + vec2(0.0, STEP), lo, hi)).rgb);
+    float metersPerPx = 156543.0 / n;
+    float exag = mix(28.0, 2.5, clamp((u_tileBounds.x - 2.0) / 10.0, 0.0, 1.0));
+    float slopeScale = exag / (2.0 * metersPerPx);
+    vec3 nrm = normalize(vec3(-(hR - hL) * slopeScale, -(hD - hU) * slopeScale, 1.0));
+    vec3 lightDir = normalize(vec3(-0.62, -0.55, 0.56));
+    float shade = clamp(0.38 + 0.96 * max(0.0, dot(nrm, lightDir)), 0.28, 1.32);
+    vec3 relief = clamp(drainedEarthRamp(hC) * shade, 0.0, 1.0);
+    vec2 edgeDist = min(uv, maxUv - uv);
+    float feather = u_tileBounds.w >= n - 0.01 ? 1.0 : smoothstep(0.0, 0.04 * maxUv, min(edgeDist.x, edgeDist.y));
+    float opacity = (1.0 - u_progress) + max(0.1, 0.45 + 0.55 * v_z) * u_progress;
+    vec3 seabed = relief * mix(0.65, 1.0, opacity);
+    float a = tile.a * feather;
+    o_color = vec4(seabed * a, a);
+}
+`;
+
 /** Attribute name and float count, in the order they sit in a vertex. */
 type Layout = readonly (readonly [string, number])[];
 
 const HEX_LAYOUT: Layout = [['a_c3', 3], ['a_c2', 2], ['a_v3', 3], ['a_v2', 2], ['a_meta', 3]];
 const BORDER_LAYOUT: Layout = [['a_p1', 3], ['a_p2', 3], ['a_f1', 2], ['a_f2', 2], ['a_meta', 3], ['a_countries', 2]];
+const OCEAN_LAYOUT: Layout = [['a_u3', 3], ['a_f2', 2], ['a_ll', 2]];
 const stride = (layout: Layout) => layout.reduce((n, [, size]) => n + size, 0);
 const HEX_STRIDE = stride(HEX_LAYOUT);
 const BORDER_STRIDE = stride(BORDER_LAYOUT);
+const OCEAN_STRIDE = stride(OCEAN_LAYOUT);
+
+/** Builds a regular lon/lat mesh covering the world in both 3D sphere and 2D projected coordinates. */
+export function buildOceanMeshData(
+    projection: Pick<MapProjection, 'project' | 'minLat' | 'maxLat'>,
+    cols = 72,
+    rows = 36,
+): { vertices: Float32Array; indices: Uint32Array } {
+    const vertCount = (cols + 1) * (rows + 1);
+    const vertices = new Float32Array(vertCount * OCEAN_STRIDE);
+    let o = 0;
+    for (let r = 0; r <= rows; r++) {
+        const lat = projection.maxLat - (r / rows) * (projection.maxLat - projection.minLat);
+        const cosLat = Math.cos(lat);
+        const sinLat = Math.sin(lat);
+        for (let c = 0; c <= cols; c++) {
+            const lon = -Math.PI + (c / cols) * (2 * Math.PI);
+            const { nx, ny } = projection.project(lon, lat);
+            vertices[o++] = cosLat * Math.sin(lon);
+            vertices[o++] = -sinLat;
+            vertices[o++] = cosLat * Math.cos(lon);
+            vertices[o++] = nx;
+            vertices[o++] = ny;
+            vertices[o++] = lon;
+            vertices[o++] = lat;
+        }
+    }
+    const indices = new Uint32Array(cols * rows * 6);
+    let idx = 0;
+    const rowStride = cols + 1;
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            const i00 = r * rowStride + c;
+            const i10 = i00 + 1;
+            const i01 = i00 + rowStride;
+            const i11 = i01 + 1;
+            indices[idx++] = i00;
+            indices[idx++] = i01;
+            indices[idx++] = i10;
+            indices[idx++] = i10;
+            indices[idx++] = i01;
+            indices[idx++] = i11;
+        }
+    }
+    return { vertices, indices };
+}
 
 const SHARED_UNIFORMS = ['u_view', 'u_radius', 'u_turn', 'u_flat', 'u_progress', 'u_alpha'] as const;
 
@@ -676,6 +868,7 @@ export function createHexGlRenderer(
     canvas: HTMLCanvasElement,
     styleCount: number,
     onLost: () => void,
+    projection?: Pick<MapProjection, 'project' | 'minLat' | 'maxLat'>,
 ): HexGlRenderer | null {
     const gl = canvas.getContext('webgl2', {
         alpha: true,
@@ -693,6 +886,13 @@ export function createHexGlRenderer(
     const borderProgram = link(gl, BORDER_VERTEX, BORDER_FRAGMENT, BORDER_LAYOUT, [
         'u_halfWidths', 'u_neutral', 'u_accent', 'u_visitedCountries',
     ]);
+    const oceanProgram = link(gl, OCEAN_VERTEX, OCEAN_FRAGMENT, OCEAN_LAYOUT, [
+        'u_tileAtlas', 'u_tileBounds',
+    ]);
+    const oceanMesh = projection ? (() => {
+        const { vertices, indices } = buildOceanMeshData(projection);
+        return mesh(gl, vertices, indices, OCEAN_LAYOUT);
+    })() : null;
     const countryLookup = gl.createTexture();
     if (!countryLookup) throw new Error('Could not allocate country lookup');
     const countryPixels = new Uint8Array(countryStyleIndex('ZZ') + 1);
@@ -1010,6 +1210,23 @@ export function createHexGlRenderer(
                 gl.bindVertexArray(patch.hex.vao);
                 gl.drawElements(gl.TRIANGLES, patch.hex.count, gl.UNSIGNED_INT, 0);
             }
+            // Seabed pass for Ocean floor mode (styleMode === 10): drawn behind land hexes
+            // and borders with destination-over so bathymetry fills only ocean pixels.
+            if (oceanMesh && surface?.styleMode === 10 && tileAtlas && tileAtlas.bounds[3] > 0) {
+                gl.useProgram(oceanProgram.program);
+                setShared(oceanProgram, view);
+                gl.uniform1i(oceanProgram.uniforms.get('u_tileAtlas') ?? null, 5);
+                gl.uniform4f(
+                    oceanProgram.uniforms.get('u_tileBounds') ?? null,
+                    tileAtlas.bounds[0],
+                    tileAtlas.bounds[1],
+                    tileAtlas.bounds[2],
+                    tileAtlas.bounds[3],
+                );
+                gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
+                gl.bindVertexArray(oceanMesh.vao);
+                gl.drawElements(gl.TRIANGLES, oceanMesh.count, gl.UNSIGNED_INT, 0);
+            }
             gl.bindVertexArray(null);
             return !!fineImages && !fineReady;
         },
@@ -1022,8 +1239,13 @@ export function createHexGlRenderer(
                 for (const cached of fineSurfaces.values()) gl.deleteTexture(cached.texture);
                 if (tileAtlasTex) gl.deleteTexture(tileAtlasTex);
                 gl.deleteTexture(countryLookup);
+                if (oceanMesh) {
+                    gl.deleteVertexArray(oceanMesh.vao);
+                    oceanMesh.buffers.forEach((b) => gl.deleteBuffer(b));
+                }
                 gl.deleteProgram(hexProgram.program);
                 gl.deleteProgram(borderProgram.program);
+                gl.deleteProgram(oceanProgram.program);
             }
             patches.clear();
             surfaces.clear();
