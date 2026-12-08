@@ -37,9 +37,11 @@ export async function persistWatchedProgress(
       .in('id', ids)
       .select('id');
     if (error) throw error;
-    if (!data || ids.some((id) => !data.some((row) => row.id === id))) {
+    const updatedIds = new Set(data?.map((row) => row.id));
+    if (!data || ids.some((id) => !updatedIds.has(id))) {
       throw new Error('Episode update incomplete');
     }
   }
-  await queryClient.invalidateQueries({ queryKey: ['watchlist', 'diary'] }, { throwOnError: false });
+  // Fire-and-forget so episode toggles never wait on a background Diary refetch.
+  void queryClient.invalidateQueries({ queryKey: ['watchlist', 'diary'] }, { throwOnError: false });
 }

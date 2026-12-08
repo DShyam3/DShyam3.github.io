@@ -135,6 +135,11 @@ CREATE TABLE public.travel_itinerary (
     CHECK (kind = 'flight' OR start_date IS NULL OR end_date IS NULL OR end_date >= start_date)
 );
 CREATE INDEX travel_itinerary_trip_idx ON public.travel_itinerary(trip_id, owner_id);
+CREATE INDEX travel_itinerary_owner_kind_status_idx ON public.travel_itinerary(owner_id, kind, status);
+CREATE INDEX travel_trips_public_idx ON public.travel_trips(id, owner_id) WHERE is_public;
+CREATE INDEX travel_visits_public_idx ON public.travel_visits(id, owner_id, trip_id) WHERE is_public;
+CREATE INDEX travel_memories_public_idx ON public.travel_memories(id, owner_id, trip_id, visit_id) WHERE is_public;
+CREATE INDEX travel_itinerary_public_idx ON public.travel_itinerary(id, owner_id, trip_id) WHERE is_public;
 
 CREATE FUNCTION public.travel_touch_updated_at() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = '' AS $$

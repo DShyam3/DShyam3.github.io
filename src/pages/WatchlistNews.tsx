@@ -515,7 +515,12 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
     };
   }, [addToSchedule, isAdmin, isInSchedule, removeFromScheduleByWatchlistId]);
 
-  const activeKeys = new Set(watchlist.filter((item) => isFollowedState(item.library_state)).map((item) => `${item.category === 'Movies' ? 'movie' : 'tv_show'}:${item.id}`));
+  const watchlistByKey = new Map(
+    watchlist.map((item) => [`${item.category === 'Movies' ? 'movie' : 'tv_show'}:${item.id}`, item]),
+  );
+  const activeKeys = new Set(
+    watchlist.filter((item) => isFollowedState(item.library_state)).map((item) => `${item.category === 'Movies' ? 'movie' : 'tv_show'}:${item.id}`),
+  );
   const isFollowing = (entityType: EntityRef['entityType'], id: number) => activeKeys.has(`${entityType}:${id}`);
 
   const { pinned, loading: pinnedLoading, failed: pinnedFailed } = usePinnedTitle();
@@ -545,8 +550,8 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
   // air date and watched flag, offline edits included.
   const outNowPremieres = outNowPremiereCandidates.filter((ep) => {
     if (!isFollowing('tv_show', ep.tv_show_id)) return false;
-    const season = watchlist
-      .find((item) => item.category === 'TV Shows' && item.id === String(ep.tv_show_id))
+    const season = watchlistByKey
+      .get(`tv_show:${ep.tv_show_id}`)
       ?.seasons?.find((s) => s.season_number === ep.season_number);
     if (season && isSeasonFinished(season.episodes, today)) return false;
     return true;
@@ -563,7 +568,7 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
         seasonNumber: ep.season_number,
         entityId: ep.tv_show_id,
       })),
-      ...outNowMovies.filter((movie) => isFollowing('movie', movie.id) && !watchlist.find((item) => item.category === 'Movies' && item.id === String(movie.id))?.watched).map((movie): OutNowRow => ({
+      ...outNowMovies.filter((movie) => isFollowing('movie', movie.id) && !watchlistByKey.get(`movie:${movie.id}`)?.watched).map((movie): OutNowRow => ({
         key: `movie-${movie.id}`,
         kind: 'movie',
         title: movie.title,

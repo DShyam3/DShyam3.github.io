@@ -661,10 +661,18 @@ export default function WatchlistFacts() {
   const [peopleTab, setPeopleTab] = useState<PeopleTab>('all');
   const [personQuery, setPersonQuery] = useState('');
 
+  // Skip the separate credits fetch when titleDetailsQuery has already
+  // hydrated directors/creators/top_cast onto the library items.
+  const hasHydratedCredits = useMemo(
+    () => watchlist.some((item) => item.top_cast !== undefined || item.directors !== undefined || item.creators !== undefined),
+    [watchlist],
+  );
+
   const creditsQuery = useQuery({
     queryKey: ['watchlist-credits-index'],
     queryFn: fetchWatchlistCreditsIndex,
     staleTime: 10 * 60_000,
+    enabled: !hasHydratedCredits,
   });
 
   const facts = useMemo(

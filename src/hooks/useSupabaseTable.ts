@@ -88,7 +88,10 @@ export function useSupabaseTable<T>(
       return data as T;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [tableName] });
+      const targetKey = options?.filter
+        ? supabaseTableQuery<T>(tableName, options).queryKey
+        : [tableName];
+      queryClient.invalidateQueries({ queryKey: targetKey });
       toast({ title: `${tableName} updated!` });
     },
     onError: (error) => {
@@ -107,7 +110,10 @@ export function useSupabaseTable<T>(
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [tableName] });
+      const targetKey = options?.filter
+        ? supabaseTableQuery<T>(tableName, options).queryKey
+        : [tableName];
+      queryClient.invalidateQueries({ queryKey: targetKey });
       toast({ title: 'Item updated!' });
     },
     onError: (error) => {
@@ -126,7 +132,10 @@ export function useSupabaseTable<T>(
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [tableName] });
+      const targetKey = options?.filter
+        ? supabaseTableQuery<T>(tableName, options).queryKey
+        : [tableName];
+      queryClient.invalidateQueries({ queryKey: targetKey });
       toast({ title: 'Item removed' });
     },
     onError: (error) => {

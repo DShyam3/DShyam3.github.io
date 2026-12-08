@@ -4,7 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database, Json } from '@/integrations/supabase/types';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
-import { EMPTY_JOURNAL, type JournalDraft, type JournalRows, type JournalTable, type TravelItinerary, type TravelJournal } from './journal-types';
+import { EMPTY_JOURNAL, type JournalDraft, type JournalRows, type JournalTable, type TravelItinerary, type TravelJournal, type TravelMemory } from './journal-types';
 
 type PublicTables = Database['public']['Tables'];
 const tables = { trips: 'travel_trips', visits: 'travel_visits', memories: 'travel_memories', itinerary: 'travel_itinerary' } as const;
@@ -55,13 +55,22 @@ export function useTravelJournal() {
     ...travelJournalQuery(userId, isAdmin),
     enabled: !isAuthLoading,
   });
+  const queryKey = travelJournalQuery(userId, isAdmin).queryKey;
   const refresh = useCallback(() => client.invalidateQueries({ queryKey: ['travel-journal'] }), [client]);
-  const mutation = useMutation({
-    mutationFn: async (action: () => Promise<void>) => {
-      if (!userId || !isAdmin) throw new Error('Sign in as the owner to edit travel.');
-      await action();
+  const patchCache = useCallback(
+    (updater: (prev: TravelJournal) => TravelJournal) => {
+      client.setQueryData<TravelJournal>(queryKey, (prev) => (prev ? updater(prev) : prev));
     },
-    onSuccess: refresh,
+    [client, queryKey],
+  );
+  const mutation = useMutation({
+    mutationFn: async (action: () => Promise<boolean | void>) => {
+      if (!userId || !isAdmin) throw new Error('Sign in as the owner to edit travel.');
+      return action();
+    },
+    onSuccess: (needsRefresh) => {
+      if (needsRefresh !== false) void refresh();
+    },
   });
   const { mutateAsync } = mutation;
 
@@ -72,30 +81,48 @@ export function useTravelJournal() {
         if (tableName === 'travel_trips') {
           const values: PublicTables['travel_trips']['Insert'] = { ...(draft as JournalDraft<JournalRows['trips']>), owner_id: userId };
           return existing
-            ? supabase.from('travel_trips').update(values).eq('id', existing.id).eq('owner_id', userId).eq('updated_at', existing.updated_at).select('id').single()
-            : supabase.from('travel_trips').insert(values).select('id').single();
+            ? supabase.from('travel_trips').update(values).eq('id', existing.id).eq('owner_id', userId).eq('updated_at', existing.updated_at).select('*').single()
+            : supabase.from('travel_trips').insert(values).select('*').single();
         }
         if (tableName === 'travel_visits') {
           const values: PublicTables['travel_visits']['Insert'] = { ...(draft as JournalDraft<JournalRows['visits']>), owner_id: userId };
           return existing
-            ? supabase.from('travel_visits').update(values).eq('id', existing.id).eq('owner_id', userId).eq('updated_at', existing.updated_at).select('id').single()
-            : supabase.from('travel_visits').insert(values).select('id').single();
+            ? supabase.from('travel_visits').update(values).eq('id', existing.id).eq('owner_id', userId).eq('updated_at', existing.updated_at).select('*').single()
+            : supabase.from('travel_visits').insert(values).select('*').single();
         }
         if (tableName === 'travel_memories') {
           const values: PublicTables['travel_memories']['Insert'] = { ...(draft as JournalDraft<JournalRows['memories']>), owner_id: userId };
           return existing
-            ? supabase.from('travel_memories').update(values).eq('id', existing.id).eq('owner_id', userId).eq('updated_at', existing.updated_at).select('id').single()
-            : supabase.from('travel_memories').insert(values).select('id').single();
+            ? supabase.from('travel_memories').update(values).eq('id', existing.id).eq('owner_id', userId).eq('updated_at', existing.updated_at).select('*').single()
+            : supabase.from('travel_memories').insert(values).select('*').single();
         }
         const values: PublicTables['travel_itinerary']['Insert'] = { ...(draft as JournalDraft<JournalRows['itinerary']>), owner_id: userId };
         return existing
-          ? supabase.from('travel_itinerary').update(values).eq('id', existing.id).eq('owner_id', userId).eq('updated_at', existing.updated_at).select('id').single()
-          : supabase.from('travel_itinerary').insert(values).select('id').single();
+          ? supabase.from('travel_itinerary').update(values).eq('id', existing.id).eq('owner_id', userId).eq('updated_at', existing.updated_at).select('*').single()
+          : supabase.from('travel_itinerary').insert(values).select('*').single();
       };
       const result = await runSave(tables[table]);
       if (result.error || !result.data) throw new Error('Could not save. Refresh if this record changed in another tab.');
+      const saved = result.data as unknown as JournalRows[K];
+      patchCache((prev) => {
+        const list = prev[table] as JournalRows[K][];
+        let nextList = existing
+          ? list.map((item) => (item.id === saved.id ? saved : item))
+          : [...list, saved];
+        // Mirror travel_choose_city_cover() trigger so at most one cover exists per city.
+        if (table === 'memories') {
+          const mem = saved as unknown as TravelMemory;
+          if (mem.is_cover) {
+            nextList = (nextList as unknown as TravelMemory[]).map((m) =>
+              m.id !== mem.id && m.city_key === mem.city_key && m.is_cover ? { ...m, is_cover: false } : m,
+            ) as unknown as JournalRows[K][];
+          }
+        }
+        return { ...prev, [table]: nextList };
+      });
+      return false;
     });
-  }, [mutateAsync, userId]);
+  }, [mutateAsync, patchCache, userId]);
 
   const remove = useCallback(async <K extends JournalTable>(table: K, row: JournalRows[K]) => {
     await mutateAsync(async () => {
@@ -108,8 +135,13 @@ export function useTravelJournal() {
       };
       const { data, error } = await runDelete(tables[table]);
       if (error || !data) throw new Error('Could not remove. Unlink dependent records first, or refresh if the record changed.');
+      patchCache((prev) => ({
+        ...prev,
+        [table]: (prev[table] as JournalRows[K][]).filter((item) => item.id !== row.id),
+      }));
+      return false;
     });
-  }, [mutateAsync, userId]);
+  }, [mutateAsync, patchCache, userId]);
 
   const importItinerary = useCallback(async (rows: JournalDraft<TravelItinerary>[]) => {
     if (!rows.length || rows.length > 2000) throw new Error('Choose between 1 and 2,000 rows.');
@@ -127,15 +159,27 @@ export function useTravelJournal() {
     if (!updates.length || updates.length > 2000) return;
     await mutateAsync(async () => {
       if (!userId) throw new Error('Sign in as the owner to edit travel.');
-      for (const { id, updated_at, patch } of updates) {
-        const { error } = await supabase
-          .from('travel_itinerary')
-          .update(patch)
-          .eq('id', id)
-          .eq('owner_id', userId)
-          .eq('updated_at', updated_at);
-        if (error) throw new Error('Could not update metadata on all saved flights. Refresh and try again.');
-      }
+      // Run metadata updates with bounded concurrency instead of 1-by-1 sequentially.
+      let cursor = 0;
+      let firstError: Error | null = null;
+      const workers = Math.min(8, updates.length);
+      await Promise.all(
+        Array.from({ length: workers }, async () => {
+          while (cursor < updates.length && !firstError) {
+            const { id, updated_at, patch } = updates[cursor++];
+            const { error } = await supabase
+              .from('travel_itinerary')
+              .update(patch)
+              .eq('id', id)
+              .eq('owner_id', userId)
+              .eq('updated_at', updated_at);
+            if (error && !firstError) {
+              firstError = new Error('Could not update metadata on all saved flights. Refresh and try again.');
+            }
+          }
+        }),
+      );
+      if (firstError) throw firstError;
     });
   }, [mutateAsync, userId]);
 
@@ -146,15 +190,23 @@ export function useTravelJournal() {
         track_points: trackPoints as unknown as Json | null,
         ...(distanceKm !== undefined ? { distance_km: distanceKm } : {}),
       };
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('travel_itinerary')
         .update(patch)
         .eq('id', row.id)
         .eq('owner_id', userId)
-        .eq('updated_at', row.updated_at);
-      if (error) throw new Error('Could not save track. Refresh if this record changed in another tab.');
+        .eq('updated_at', row.updated_at)
+        .select('*')
+        .single();
+      if (error || !data) throw new Error('Could not save track. Refresh if this record changed in another tab.');
+      const saved = data as unknown as TravelItinerary;
+      patchCache((prev) => ({
+        ...prev,
+        itinerary: prev.itinerary.map((item) => (item.id === saved.id ? saved : item)),
+      }));
+      return false;
     });
-  }, [mutateAsync, userId]);
+  }, [mutateAsync, patchCache, userId]);
 
   const setCompletedFlightsPublic = useCallback(async (isPublic: boolean) => {
     await mutateAsync(async () => {
@@ -166,8 +218,15 @@ export function useTravelJournal() {
         .eq('kind', 'flight')
         .eq('status', 'completed');
       if (error) throw new Error('Could not update flight visibility.');
+      patchCache((prev) => ({
+        ...prev,
+        itinerary: prev.itinerary.map((item) =>
+          item.kind === 'flight' && item.status === 'completed' ? { ...item, is_public: isPublic } : item,
+        ),
+      }));
+      return false;
     });
-  }, [mutateAsync, userId]);
+  }, [mutateAsync, patchCache, userId]);
 
   const restore = useCallback(async (backup: TravelJournal & { version: 1 }) => {
     await mutateAsync(async () => {

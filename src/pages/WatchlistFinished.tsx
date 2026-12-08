@@ -1,4 +1,5 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { CountLabel } from '@/components/shared/CountLabel';
@@ -45,6 +46,8 @@ import {
   filterAndSortWatchlist,
   findFavouriteFor,
   readStoredType,
+  libraryViewFromParams,
+  withLibraryView,
   writeStoredType,
   type LibrarySort,
 } from '@/features/watchlist/watchlist-shelves';
@@ -75,31 +78,36 @@ export default function WatchlistFinished() {
     isInSchedule,
   } = useSchedule();
 
-  const removeWatchlistItemAndSchedule = useCallback(
-    async (ref: TitleRef) => {
-      await removeWatchlistItem(ref);
-      await removeFromScheduleByWatchlistId(ref);
-    },
-    [removeWatchlistItem, removeFromScheduleByWatchlistId],
-  );
 
-  const [libraryType, setLibraryTypeState] = useState<LibraryType>(() => readStoredType());
+  const [params, setParams] = useSearchParams();
+  const [initial] = useState(() => libraryViewFromParams(params, readStoredType(), 'Finished'));
+  const [libraryType, setLibraryTypeState] = useState<LibraryType>(initial.type);
   const setLibraryType = (type: LibraryType) => {
     setLibraryTypeState(type);
     writeStoredType(type);
   };
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(initial.query);
   const searching = searchQuery.trim() !== '';
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
-  const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
-  const [selectedAutoCategory, setSelectedAutoCategory] = useState<LibraryCategory | null>(null);
-  const [selectedStatus, setSelectedStatus] = useState<string | null>(null);
+  const [selectedPlatform, setSelectedPlatform] = useState<string | null>(initial.platform);
+  const [selectedGenre, setSelectedGenre] = useState<string | null>(initial.genre);
+  const [selectedAutoCategory, setSelectedAutoCategory] = useState<LibraryCategory | null>(initial.autoCategory);
+  const [selectedStatus, setSelectedStatus] = useState<string | null>(initial.status);
 
   const sortOptions = searching
     ? []
     : SHELF_SORTS.Finished.filter((option) => option !== 'rating' || isAdmin);
-  const [chosenSort, setSortOrder] = useState<LibrarySort>(() => SHELF_SORTS.Finished[0] ?? 'alphabetical');
+  const [chosenSort, setSortOrder] = useState<LibrarySort>(initial.sort);
+  const nextParams = withLibraryView(params, { shelf: 'Finished', type: libraryType, query: searchQuery, searchAllShelves: true,
+    platform: selectedPlatform, genre: selectedGenre, autoCategory: selectedAutoCategory, status: selectedStatus, sort: chosenSort });
+  nextParams.delete('shelf');
+  const viewSearch = nextParams.toString();
+  useEffect(() => {
+    if (params.toString() === viewSearch) return;
+    const delay = (params.get('q') ?? '') !== searchQuery && searchQuery ? 250 : 0;
+    const timer = window.setTimeout(() => setParams(viewSearch, { replace: true, state: window.history.state?.usr }), delay);
+    return () => window.clearTimeout(timer);
+  }, [params, viewSearch, searchQuery, setParams]);
   const sortOrder = sortOptions.includes(chosenSort) ? chosenSort : sortOptions[0] ?? 'alphabetical';
   const sortable = sortOptions.length > 1;
 
@@ -220,7 +228,7 @@ export default function WatchlistFinished() {
     <WatchlistCard
       key={titleKey(item)}
       item={item}
-      onRemove={isAdmin ? removeWatchlistItemAndSchedule : undefined}
+      onRemove={isAdmin ? removeWatchlistItem : undefined}
       toggleEpisodeWatched={isAdmin ? toggleEpisodeWatched : undefined}
       toggleSeasonWatched={isAdmin ? toggleSeasonWatched : undefined}
       isEpisodeWatched={isEpisodeWatched}

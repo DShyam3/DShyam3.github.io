@@ -400,6 +400,13 @@ ALTER TABLE ONLY "public"."weekly_schedule"
 
 -- Partial: only films in a TMDB collection are ever looked up by it.
 CREATE INDEX IF NOT EXISTS "movies_collection_id_idx" ON "public"."movies" USING "btree" ("collection_id") WHERE ("collection_id" IS NOT NULL);
+CREATE INDEX IF NOT EXISTS "movies_title_id_idx" ON "public"."movies" USING "btree" ("title", "id");
+CREATE INDEX IF NOT EXISTS "movies_tmdb_id_idx" ON "public"."movies" USING "btree" ("tmdb_id") WHERE ("tmdb_id" IS NOT NULL);
+CREATE INDEX IF NOT EXISTS "movies_imdb_id_idx" ON "public"."movies" USING "btree" ("imdb_id") WHERE ("imdb_id" IS NOT NULL);
+CREATE INDEX IF NOT EXISTS "movies_release_date_idx" ON "public"."movies" USING "btree" ("release_date");
+CREATE INDEX IF NOT EXISTS "movies_watched_at_idx" ON "public"."movies" USING "btree" ("watched_at" DESC) WHERE ("watched_at" IS NOT NULL);
+CREATE INDEX IF NOT EXISTS "movies_directors_gin_idx" ON "public"."movies" USING "gin" ("directors");
+CREATE INDEX IF NOT EXISTS "movies_top_cast_gin_idx" ON "public"."movies" USING "gin" ("top_cast");
 
 ALTER TABLE ONLY "public"."movies"
     ADD CONSTRAINT "movies_library_state_check"
@@ -411,6 +418,12 @@ ALTER TABLE ONLY "public"."tv_shows"
 
 CREATE INDEX "idx_tv_shows_tmdb_id" ON "public"."tv_shows" USING "btree" ("tmdb_id");
 CREATE INDEX IF NOT EXISTS "tv_shows_title_id_idx" ON "public"."tv_shows" USING "btree" ("title", "id");
+CREATE INDEX IF NOT EXISTS "tv_shows_imdb_id_idx" ON "public"."tv_shows" USING "btree" ("imdb_id") WHERE ("imdb_id" IS NOT NULL);
+CREATE INDEX IF NOT EXISTS "tv_shows_creators_gin_idx" ON "public"."tv_shows" USING "gin" ("creators");
+CREATE INDEX IF NOT EXISTS "tv_shows_top_cast_gin_idx" ON "public"."tv_shows" USING "gin" ("top_cast");
+
+CREATE INDEX IF NOT EXISTS "tv_show_seasons_created_at_id_idx" ON "public"."tv_show_seasons" USING "btree" ("created_at" DESC, "id" DESC);
+CREATE INDEX IF NOT EXISTS "sync_log_synced_at_idx" ON "public"."sync_log" USING "btree" ("synced_at" DESC);
 
 CREATE INDEX "idx_weekly_schedule_movie_id" ON "public"."weekly_schedule" USING "btree" ("movie_id");
 
@@ -421,6 +434,9 @@ CREATE INDEX "idx_weekly_schedule_scheduled_date" ON "public"."weekly_schedule" 
 -- The News feed reads recently added episodes newest-first
 -- (useWatchlistNews: created_at > cutoff ORDER BY created_at DESC).
 CREATE INDEX IF NOT EXISTS "tv_show_episodes_created_at_idx" ON "public"."tv_show_episodes" USING "btree" ("created_at");
+CREATE INDEX IF NOT EXISTS "tv_show_episodes_release_date_idx" ON "public"."tv_show_episodes" USING "btree" ("release_date");
+CREATE INDEX IF NOT EXISTS "tv_show_episodes_watched_at_idx" ON "public"."tv_show_episodes" USING "btree" ("watched_at" DESC) WHERE ("watched_at" IS NOT NULL);
+CREATE INDEX IF NOT EXISTS "tv_show_episodes_watched_undated_idx" ON "public"."tv_show_episodes" USING "btree" ("id") WHERE ("watched" AND "watched_at" IS NULL);
 
 -- Every consumer of watchlist_events (the News page feed) reads newest-first
 -- and nothing reads it any other way.
@@ -528,7 +544,25 @@ ALTER TABLE "public"."watchlist_events" ENABLE ROW LEVEL SECURITY;
 
 CREATE OR REPLACE TRIGGER "tr_update_episodes_watched" AFTER UPDATE OF "watched" ON "public"."tv_show_seasons" FOR EACH ROW EXECUTE FUNCTION "public"."update_episodes_watched_status"();
 
-CREATE OR REPLACE TRIGGER "tr_update_season_watched" AFTER INSERT OR DELETE OR UPDATE OF "watched" ON "public"."tv_show_episodes" FOR EACH ROW EXECUTE FUNCTION "public"."update_season_watched_status"();
+DROP TRIGGER IF EXISTS "tr_update_season_watched" ON "public"."tv_show_episodes";
+DROP TRIGGER IF EXISTS "tr_update_season_watched_insert" ON "public"."tv_show_episodes";
+DROP TRIGGER IF EXISTS "tr_update_season_watched_update" ON "public"."tv_show_episodes";
+DROP TRIGGER IF EXISTS "tr_update_season_watched_delete" ON "public"."tv_show_episodes";
+
+CREATE TRIGGER "tr_update_season_watched_insert"
+  AFTER INSERT ON "public"."tv_show_episodes"
+  REFERENCING NEW TABLE AS new_rows
+  FOR EACH STATEMENT EXECUTE FUNCTION "public"."update_season_watched_status"();
+
+CREATE TRIGGER "tr_update_season_watched_update"
+  AFTER UPDATE ON "public"."tv_show_episodes"
+  REFERENCING OLD TABLE AS old_rows NEW TABLE AS new_rows
+  FOR EACH STATEMENT EXECUTE FUNCTION "public"."update_season_watched_status"();
+
+CREATE TRIGGER "tr_update_season_watched_delete"
+  AFTER DELETE ON "public"."tv_show_episodes"
+  REFERENCING OLD TABLE AS old_rows
+  FOR EACH STATEMENT EXECUTE FUNCTION "public"."update_season_watched_status"();
 
 -- Stamps `watched_at` from the `watched` boolean so none of the four write
 -- paths (WatchlistContext.tsx's single-episode toggle, its bulk season
@@ -571,9 +605,11 @@ CREATE TRIGGER "tr_touch_show_last_activity_from_episode" AFTER UPDATE OF "watch
 -- is already two runtime implementations (WatchlistContext.tsx and
 -- watchlist-cron-sync), and why a detection rule belongs here instead of
 -- becoming a third and fourth copy in TypeScript.
-CREATE OR REPLACE TRIGGER "tr_log_tv_show_watchlist_event" AFTER UPDATE ON "public"."tv_shows" FOR EACH ROW EXECUTE FUNCTION "public"."log_watchlist_event"();
+DROP TRIGGER IF EXISTS "tr_log_tv_show_watchlist_event" ON "public"."tv_shows";
+CREATE TRIGGER "tr_log_tv_show_watchlist_event" AFTER UPDATE OF "platform", "status" ON "public"."tv_shows" FOR EACH ROW EXECUTE FUNCTION "public"."log_watchlist_event"();
 
-CREATE OR REPLACE TRIGGER "tr_log_movie_watchlist_event" AFTER UPDATE ON "public"."movies" FOR EACH ROW EXECUTE FUNCTION "public"."log_watchlist_event"();
+DROP TRIGGER IF EXISTS "tr_log_movie_watchlist_event" ON "public"."movies";
+CREATE TRIGGER "tr_log_movie_watchlist_event" AFTER UPDATE OF "platform" ON "public"."movies" FOR EACH ROW EXECUTE FUNCTION "public"."log_watchlist_event"();
 
 -- Grants
 

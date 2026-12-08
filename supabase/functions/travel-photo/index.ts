@@ -11,7 +11,7 @@ serve(async req => {
     'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Vary': 'Origin', 'Content-Type': 'application/json' };
   const respond = (status: number, body: object) => new Response(JSON.stringify(body), { status, headers });
   if (req.headers.has('Origin') && !ALLOWED_ORIGINS.has(req.headers.get('Origin')!)) return respond(403, { error: 'Forbidden' });
-  if (req.method === 'OPTIONS') return new Response(null, { headers });
+  if (req.method === 'OPTIONS') return new Response(null, { headers: { ...headers, 'Access-Control-Max-Age': '86400' } });
   if (req.method !== 'POST') return respond(405, { error: 'Method not allowed' });
   try {
     const endpoint = Deno.env.get('SUPABASE_URL')!;
@@ -40,7 +40,12 @@ serve(async req => {
     try { jpeg = cleanJpeg(bytes); } catch { return respond(400, { error: 'Invalid image' }); }
     const path = `${user.id}/${crypto.randomUUID()}.jpg`;
     const service = createClient(endpoint, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-    const { error } = await service.storage.from('travel-photos').upload(path, jpeg, { contentType: 'image/jpeg', upsert: false });
+    // UUID filenames are immutable, so allow long-lived browser caching on signed reads.
+    const { error } = await service.storage.from('travel-photos').upload(path, jpeg, {
+      contentType: 'image/jpeg',
+      cacheControl: '31536000',
+      upsert: false,
+    });
     if (error) throw error;
     return respond(201, { path });
   } catch (error) {

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { toast as sonnerToast } from 'sonner';
@@ -30,7 +30,14 @@ import { SITE } from '@/config/site';
 import { useExperience, useEducation, Experience, Education } from '@/hooks/useResume';
 import { buildResumeTimeline } from '@/lib/resume-timeline';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ExperienceDialog, EducationDialog } from '@/components/admin/ResumeDialogs';
+const ExperienceDialog = lazy(() =>
+  import('@/components/admin/ResumeDialogs').then((m) => ({ default: m.ExperienceDialog })),
+);
+const EducationDialog = lazy(() =>
+  import('@/components/admin/ResumeDialogs').then((m) => ({ default: m.EducationDialog })),
+);
+
+const ABOUT_CONTENT_KEYS = ['about_me_1', 'about_me_2'];
 import { useVisitedCountries } from '@/features/travel/useVisitedCountries';
 import { useVisitedCities } from '@/features/travel/useVisitedCities';
 import { useCollection } from '@/collections/useCollection';
@@ -86,8 +93,8 @@ const Index = () => {
   const { all: inventoryItems, loading: inventoryLoading } = useCollection(inventoryCollection);
 
   const { askDelete, deleteDialog } = useDeleteConfirm();
-  const { content: siteContent } = useSiteContent(['about_me_1', 'about_me_2']);
-  const timeline = buildResumeTimeline(experience, education);
+  const { content: siteContent } = useSiteContent(ABOUT_CONTENT_KEYS);
+  const timeline = useMemo(() => buildResumeTimeline(experience, education), [experience, education]);
 
   const countriesText = countriesLoading
     ? 'Loading…'
@@ -468,6 +475,8 @@ const Index = () => {
                           <img
                             src={entry.item.logo_url}
                             alt={org}
+                            loading="lazy"
+                            decoding="async"
                             className="w-full h-full object-contain no-outline"
                             onError={(e) => {
                               e.currentTarget.style.display = 'none';
@@ -593,6 +602,8 @@ const Index = () => {
                   alt="Dhyan Shyam"
                   width={1952}
                   height={2252}
+                  loading="lazy"
+                  decoding="async"
                   onError={(e) => {
                     e.currentTarget.src = `${ASSETS_URL}/memoji.png`;
                   }}
@@ -628,31 +639,35 @@ const Index = () => {
 
       {deleteDialog}
 
-      <ExperienceDialog
-        open={expDialogOpen}
-        onOpenChange={setExpDialogOpen}
-        initialData={editingExp}
-        onSave={async (data) => {
-          if (editingExp) {
-            await updateExperience(editingExp.id, data);
-          } else {
-            await addExperience(data);
-          }
-        }}
-      />
+      {isAdmin && (expDialogOpen || eduDialogOpen) && (
+        <Suspense fallback={null}>
+          <ExperienceDialog
+            open={expDialogOpen}
+            onOpenChange={setExpDialogOpen}
+            initialData={editingExp}
+            onSave={async (data) => {
+              if (editingExp) {
+                await updateExperience(editingExp.id, data);
+              } else {
+                await addExperience(data);
+              }
+            }}
+          />
 
-      <EducationDialog
-        open={eduDialogOpen}
-        onOpenChange={setEduDialogOpen}
-        initialData={editingEdu}
-        onSave={async (data) => {
-          if (editingEdu) {
-            await updateEducation(editingEdu.id, data);
-          } else {
-            await addEducation(data);
-          }
-        }}
-      />
+          <EducationDialog
+            open={eduDialogOpen}
+            onOpenChange={setEduDialogOpen}
+            initialData={editingEdu}
+            onSave={async (data) => {
+              if (editingEdu) {
+                await updateEducation(editingEdu.id, data);
+              } else {
+                await addEducation(data);
+              }
+            }}
+          />
+        </Suspense>
+      )}
     </AppShell>
   );
 };

@@ -281,6 +281,21 @@ export function SemanticConstellation({
     [],
   );
 
+  const hoveredIdRef = useRef<string | null>(hoveredId);
+  hoveredIdRef.current = hoveredId;
+  const selectedClusterIdRef = useRef(selectedClusterId);
+  selectedClusterIdRef.current = selectedClusterId;
+  // Cache resolved CSS custom properties instead of calling getComputedStyle every frame.
+  const themeVarsRef = useRef<Map<string, string>>(new Map());
+  const refreshThemeVars = useCallback(() => {
+    const styles = getComputedStyle(document.documentElement);
+    const next = new Map<string, string>();
+    const vars = new Set<string>(['--foreground', '--muted-foreground', '--primary', '--card']);
+    for (const c of clusters) vars.add(c.colorVar);
+    for (const v of vars) next.set(v, styles.getPropertyValue(v).trim());
+    themeVarsRef.current = next;
+  }, [clusters]);
+
   const renderFrame = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -290,12 +305,15 @@ export function SemanticConstellation({
     const rect = canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
-    const styles = getComputedStyle(document.documentElement);
+    if (themeVarsRef.current.size === 0) refreshThemeVars();
+    const themeVars = themeVarsRef.current;
     const readHsl = (varName: string, alpha?: number) => {
-      const raw = styles.getPropertyValue(varName).trim();
+      const raw = themeVars.get(varName) ?? '';
       if (!raw) return alpha !== undefined ? `rgba(128, 128, 128, ${alpha})` : 'rgb(128, 128, 128)';
       return alpha !== undefined ? `hsl(${raw} / ${alpha})` : `hsl(${raw})`;
     };
+    const activeHoveredId = hoveredIdRef.current;
+    const activeSelectedId = selectedClusterIdRef.current;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const targetW = Math.round(rect.width * dpr);
@@ -355,10 +373,10 @@ export function SemanticConstellation({
       const b = projectedClusters[bIdx];
       if (!a || !b) return;
       const isHighlighted =
-        a.cluster.id === selectedClusterId ||
-        b.cluster.id === selectedClusterId ||
-        a.cluster.id === hoveredId ||
-        b.cluster.id === hoveredId;
+        a.cluster.id === activeSelectedId ||
+        b.cluster.id === activeSelectedId ||
+        a.cluster.id === activeHoveredId ||
+        b.cluster.id === activeHoveredId;
 
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
@@ -375,7 +393,7 @@ export function SemanticConstellation({
       const p = projectPoint(pt.coords, width, height, yaw, pitch);
       const cluster = clusters[pt.clusterIndex];
       if (!cluster) return;
-      const activeCluster = cluster.id === selectedClusterId;
+      const activeCluster = cluster.id === activeSelectedId;
       ctx.beginPath();
       ctx.arc(p.x, p.y, pt.size * p.scale, 0, Math.PI * 2);
       ctx.fillStyle = readHsl(cluster.colorVar);
@@ -390,8 +408,8 @@ export function SemanticConstellation({
     const sorted = [...projectedClusters].sort((a, b) => a.z - b.z);
 
     sorted.forEach(({ cluster, x, y, scale }) => {
-      const isSelected = cluster.id === selectedClusterId;
-      const isHovered = cluster.id === hoveredId;
+      const isSelected = cluster.id === activeSelectedId;
+      const isHovered = cluster.id === activeHoveredId;
       const nodeRadius = cluster.radius * scale * (isSelected ? 1.22 : isHovered ? 1.12 : 1);
       const clusterColor = readHsl(cluster.colorVar);
 
@@ -450,17 +468,24 @@ export function SemanticConstellation({
     });
 
     ctx.restore();
-  }, [clusters, hoveredId, projectPoint, selectedClusterId]);
+  }, [clusters, projectPoint, refreshThemeVars]);
+
+  // Repaint immediately when hover or selection changes without tearing down observers/rAF.
+  useEffect(() => {
+    renderFrame();
+  }, [hoveredId, selectedClusterId, renderFrame]);
 
   useEffect(() => {
+    refreshThemeVars();
     let rafId = 0;
     let lastTime = -1;
-    // Scrolled out of view, the orbit stops: nobody can see it turn.
+    // Scrolled out of view or tab hidden, the orbit stops: nobody can see it turn.
     let onScreen = true;
     const shouldAnimate = !reducedMotion && !isPaused;
 
     const tick = (time: number) => {
       rafId = 0;
+      if (document.hidden) return;
       // Starting or resuming, the gap is not a step; a stall is capped so the
       // orbit cannot lurch.
       const dt = lastTime < 0 ? FRAME_MS : Math.min(Math.max(0, time - lastTime), 100);
@@ -469,20 +494,41 @@ export function SemanticConstellation({
         rotationRef.current.yaw += ORBIT_PER_MS * dt;
       }
       renderFrame();
-      if (shouldAnimate && onScreen) rafId = window.requestAnimationFrame(tick);
+      if (shouldAnimate && onScreen && !document.hidden) rafId = window.requestAnimationFrame(tick);
     };
 
     const start = () => {
-      if (!shouldAnimate || !onScreen || rafId) return;
+      if (!shouldAnimate || !onScreen || document.hidden || rafId) return;
       lastTime = -1;
       rafId = window.requestAnimationFrame(tick);
     };
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else {
+        start();
+      }
+    };
+
+    const themeObserver =
+      typeof MutationObserver !== 'undefined'
+        ? new MutationObserver(() => {
+            refreshThemeVars();
+            renderFrame();
+          })
+        : null;
+    themeObserver?.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
 
     renderFrame();
     start();
 
     const handleResize = () => renderFrame();
     window.addEventListener('resize', handleResize);
+    document.addEventListener('visibilitychange', handleVisibility);
     const canvas = canvasRef.current;
     const observer =
       typeof ResizeObserver !== 'undefined' && canvas
@@ -506,10 +552,12 @@ export function SemanticConstellation({
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      themeObserver?.disconnect();
       observer?.disconnect();
       visibility?.disconnect();
     };
-  }, [isPaused, reducedMotion, renderFrame]);
+  }, [isPaused, reducedMotion, refreshThemeVars, renderFrame]);
 
   const findNearestCluster = (clientX: number, clientY: number): SemanticClusterNode | null => {
     const canvas = canvasRef.current;

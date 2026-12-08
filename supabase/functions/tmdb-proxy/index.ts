@@ -145,13 +145,28 @@ function cacheControlFor(endpoint: string): string {
     return 'public, max-age=900, s-maxage=3600'
 }
 
+// Offload non-critical telemetry writes so responses return immediately.
+function runInBackground(task: Promise<unknown>): void {
+    const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime
+    if (typeof runtime?.waitUntil === 'function') {
+        runtime.waitUntil(task.catch((err) => console.error('tmdb-proxy background task failed:', err)))
+    } else {
+        void task.catch((err) => console.error('tmdb-proxy background task failed:', err))
+    }
+}
+
 serve(async (req) => {
     const startedAt = Date.now()
     const corsHeaders = buildCorsHeaders(req)
 
     // Handle CORS
     if (req.method === 'OPTIONS') {
-        return new Response('ok', { headers: corsHeaders })
+        return new Response('ok', {
+            headers: {
+                ...corsHeaders,
+                'Access-Control-Max-Age': '86400',
+            },
+        })
     }
 
     const reqEndpoint = new URL(req.url).searchParams.get('endpoint') || 'unknown'
@@ -160,13 +175,13 @@ serve(async (req) => {
     const rateLimitCap = isDetailLookup ? DETAIL_LIMIT : MAX_REQUESTS_PER_WINDOW
 
     if (await isRateLimited(rateLimitKey, rateLimitCap)) {
-        await recordApiUsage({
+        runInBackground(recordApiUsage({
             provider: reqEndpoint.startsWith('wikidata/') ? 'wikidata' : 'tmdb',
             endpoint: usageEndpoint(reqEndpoint),
             statusCode: 429,
             outcome: 'rate_limited',
             durationMs: Date.now() - startedAt,
-        })
+        }))
         return new Response(JSON.stringify({ error: 'Too many requests' }), {
             status: 429,
             headers: {
@@ -190,13 +205,13 @@ serve(async (req) => {
 
         if (endpoint === 'wikidata/tv-spinoffs') {
             if (await isRateLimited(`${callerKey(req)}:tv-spinoffs`, SPINOFF_LIMIT, SPINOFF_WINDOW_SECONDS)) {
-                await recordApiUsage({
+                runInBackground(recordApiUsage({
                     provider: 'wikidata',
                     endpoint: 'tv-spinoffs',
                     statusCode: 429,
                     outcome: 'rate_limited',
                     durationMs: Date.now() - startedAt,
-                })
+                }))
                 return new Response(JSON.stringify({ error: 'Too many requests' }), {
                     status: 429,
                     headers: {
@@ -210,13 +225,13 @@ serve(async (req) => {
             const usage = createUsageBatcher()
             try {
                 const { links: results } = await fetchTvSpinoffs(ids, { tmdbApiKey: TMDB_API_KEY, usage })
-                await recordApiUsage({
+                runInBackground(recordApiUsage({
                     provider: 'wikidata',
                     endpoint: 'tv-spinoffs',
                     statusCode: 200,
                     outcome: 'ok',
                     durationMs: Date.now() - startedAt,
-                })
+                }))
                 return new Response(JSON.stringify({ results }), {
                     status: 200,
                     headers: {
@@ -226,19 +241,19 @@ serve(async (req) => {
                     },
                 })
             } finally {
-                await usage.flush()
+                runInBackground(usage.flush())
             }
         }
 
         if (endpoint === 'wikidata/film-universes') {
             if (await isRateLimited(`${callerKey(req)}:film-universes`, UNIVERSE_LIMIT, UNIVERSE_WINDOW_SECONDS)) {
-                await recordApiUsage({
+                runInBackground(recordApiUsage({
                     provider: 'wikidata',
                     endpoint: 'film-universes',
                     statusCode: 429,
                     outcome: 'rate_limited',
                     durationMs: Date.now() - startedAt,
-                })
+                }))
                 return new Response(JSON.stringify({ error: 'Too many requests' }), {
                     status: 429,
                     headers: {
@@ -251,13 +266,13 @@ serve(async (req) => {
             const usage = createUsageBatcher()
             try {
                 const results = await fetchFilmUniverses(usage, { tmdbApiKey: TMDB_API_KEY })
-                await recordApiUsage({
+                runInBackground(recordApiUsage({
                     provider: 'wikidata',
                     endpoint: 'film-universes',
                     statusCode: 200,
                     outcome: 'ok',
                     durationMs: Date.now() - startedAt,
-                })
+                }))
                 return new Response(JSON.stringify({ results }), {
                     status: 200,
                     headers: {
@@ -267,7 +282,7 @@ serve(async (req) => {
                     },
                 })
             } finally {
-                await usage.flush()
+                runInBackground(usage.flush())
             }
         }
 
@@ -291,12 +306,12 @@ serve(async (req) => {
             signal: AbortSignal.timeout(15_000),
         })
         const data = await response.json()
-        await recordApiUsage({
+        runInBackground(recordApiUsage({
             provider: 'tmdb',
             endpoint,
             statusCode: response.status,
             durationMs: Date.now() - startedAt,
-        })
+        }))
 
         // TMDB's own status, not a blanket 200. Its 404 and 429 bodies carry
         // no `id`, and a caller told "OK" reads that as "nothing changed"
@@ -310,13 +325,13 @@ serve(async (req) => {
             },
         })
     } catch (error) {
-        await recordApiUsage({
+        runInBackground(recordApiUsage({
             provider: reqEndpoint.startsWith('wikidata/') ? 'wikidata' : 'tmdb',
             endpoint: usageEndpoint(reqEndpoint),
             statusCode: 502,
             outcome: 'error',
             durationMs: Date.now() - startedAt,
-        })
+        }))
         // Detail goes to the function log, not to the caller: `error.message`
         // here can carry the upstream URL, which has the TMDB key in it.
         console.error('tmdb-proxy failed:', error)

@@ -197,7 +197,6 @@ const OMDB_MAX_PER_RUN = 300
 const OMDB_WIKIDATA_SHARD_MAX = 200
 const OMDB_STALE_AFTER_MS = 7 * 24 * 60 * 60 * 1000
 const OMDB_SETTLED_SEASON_STALE_AFTER_MS = 30 * 24 * 60 * 60 * 1000
-const OMDB_REQUEST_GAP_MS = 100
 const OMDB_SEASON_CONCURRENCY = 3
 const OMDB_MAX_CONSECUTIVE_ERRORS = 5
 
@@ -1690,67 +1689,78 @@ serve(async (req) => {
         })
         .slice(0, omdbRunCap)
       let consecutiveErrors = 0
-      for (const item of queue) {
-        if (Date.now() - startTime >= MAX_EXECUTION_TIME_MS) break
-        if (omdbStats.asked > 0) await new Promise((resolve) => setTimeout(resolve, OMDB_REQUEST_GAP_MS))
-        omdbStats.asked++
-        let outcome: OmdbOutcome
-        const omdbT0 = Date.now()
-        try {
-          const res = await fetch(
-            `https://www.omdbapi.com/?${new URLSearchParams({ i: item.imdb_id!, apikey: omdbKey })}`,
-            { signal: AbortSignal.timeout(15000) },
-          )
-          // OMDb reports a bad key or a spent daily limit as a 401 with a JSON
-          // body, so the body is read whatever the status.
-          outcome = parseOmdbResponse(await res.json().catch(() => null))
-          usage.record({
-            provider: 'omdb',
-            endpoint: 'title-by-imdb',
-            statusCode: res.status,
-            outcome: outcome.kind === 'limit' ? 'rate_limited' : outcome.kind === 'error' ? 'error' : 'ok',
-            durationMs: Date.now() - omdbT0,
-          })
-        } catch {
-          usage.record({
-            provider: 'omdb',
-            endpoint: 'title-by-imdb',
-            statusCode: null,
-            outcome: 'error',
-            durationMs: Date.now() - omdbT0,
-          })
-          outcome = { kind: 'error', message: 'OMDb request failed' }
-        }
-        if (outcome.kind === 'limit') {
-          omdbStats.stoppedByLimit = true
-          break
-        }
-        if (outcome.kind === 'error') {
-          console.warn(`[Sync ${runLabel}] OMDb error for "${item.title}": ${outcome.message}`)
-          if (++consecutiveErrors >= OMDB_MAX_CONSECUTIVE_ERRORS) {
-            console.warn(`[Sync ${runLabel}] ${OMDB_MAX_CONSECUTIVE_ERRORS} OMDb errors in a row; stopping the pass.`)
-            break
+      let titleCursor = 0
+      await Promise.all(
+        Array.from({ length: Math.min(OMDB_SEASON_CONCURRENCY, queue.length) }, async () => {
+          while (titleCursor < queue.length) {
+            if (
+              omdbStats.stoppedByLimit ||
+              consecutiveErrors >= OMDB_MAX_CONSECUTIVE_ERRORS ||
+              Date.now() - startTime >= MAX_EXECUTION_TIME_MS
+            ) {
+              break
+            }
+            const item = queue[titleCursor++]
+            omdbStats.asked++
+            let outcome: OmdbOutcome
+            const omdbT0 = Date.now()
+            try {
+              const res = await fetch(
+                `https://www.omdbapi.com/?${new URLSearchParams({ i: item.imdb_id!, apikey: omdbKey })}`,
+                { signal: AbortSignal.timeout(15000) },
+              )
+              // OMDb reports a bad key or a spent daily limit as a 401 with a JSON
+              // body, so the body is read whatever the status.
+              outcome = parseOmdbResponse(await res.json().catch(() => null))
+              usage.record({
+                provider: 'omdb',
+                endpoint: 'title-by-imdb',
+                statusCode: res.status,
+                outcome: outcome.kind === 'limit' ? 'rate_limited' : outcome.kind === 'error' ? 'error' : 'ok',
+                durationMs: Date.now() - omdbT0,
+              })
+            } catch {
+              usage.record({
+                provider: 'omdb',
+                endpoint: 'title-by-imdb',
+                statusCode: null,
+                outcome: 'error',
+                durationMs: Date.now() - omdbT0,
+              })
+              outcome = { kind: 'error', message: 'OMDb request failed' }
+            }
+            if (outcome.kind === 'limit') {
+              omdbStats.stoppedByLimit = true
+              break
+            }
+            if (outcome.kind === 'error') {
+              console.warn(`[Sync ${runLabel}] OMDb error for "${item.title}": ${outcome.message}`)
+              if (++consecutiveErrors >= OMDB_MAX_CONSECUTIVE_ERRORS) {
+                console.warn(`[Sync ${runLabel}] ${OMDB_MAX_CONSECUTIVE_ERRORS} OMDb errors in a row; stopping the pass.`)
+                break
+              }
+              continue
+            }
+            consecutiveErrors = 0
+            const checkedAt = new Date().toISOString()
+            // OMDb has mostly stopped sending RT: undefined drops the key, so a
+            // missing one never clears the Tomatometer the Wikidata pass wrote.
+            const patch = outcome.kind === 'scores'
+              ? { ...outcome.scores, rt_score: outcome.scores.rt_score ?? undefined, scores_checked_at: checkedAt }
+              : { scores_checked_at: checkedAt }
+            const { error: omdbWriteError } = await supabaseAdmin
+              .from(item.category === 'Movies' ? 'movies' : 'tv_shows')
+              .update(patch)
+              .eq('id', parseInt(item.id))
+            if (omdbWriteError) {
+              console.warn(`[Sync ${runLabel}] OMDb score write failed for "${item.title}":`, omdbWriteError.message)
+              continue
+            }
+            if (outcome.kind === 'scores') omdbStats.updated++
+            else omdbStats.notFound++
           }
-          continue
-        }
-        consecutiveErrors = 0
-        const checkedAt = new Date().toISOString()
-        // OMDb has mostly stopped sending RT: undefined drops the key, so a
-        // missing one never clears the Tomatometer the Wikidata pass wrote.
-        const patch = outcome.kind === 'scores'
-          ? { ...outcome.scores, rt_score: outcome.scores.rt_score ?? undefined, scores_checked_at: checkedAt }
-          : { scores_checked_at: checkedAt }
-        const { error: omdbWriteError } = await supabaseAdmin
-          .from(item.category === 'Movies' ? 'movies' : 'tv_shows')
-          .update(patch)
-          .eq('id', parseInt(item.id))
-        if (omdbWriteError) {
-          console.warn(`[Sync ${runLabel}] OMDb score write failed for "${item.title}":`, omdbWriteError.message)
-          continue
-        }
-        if (outcome.kind === 'scores') omdbStats.updated++
-        else omdbStats.notFound++
-      }
+        }),
+      )
       console.log(
         `[Sync ${runLabel}] OMDb: asked ${omdbStats.asked}, updated ${omdbStats.updated}, not found ${omdbStats.notFound}, stopped by limit ${omdbStats.stoppedByLimit ? 'yes' : 'no'}.`,
       )

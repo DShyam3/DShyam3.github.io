@@ -58,6 +58,8 @@ const PUBLIC_WATCHLIST_KEYS = new Set([
   'news',
   'diary',
   'viewing-orders',
+  'collection-parts',
+  'library-collections',
   'tmdb-details',
   'tmdb-collection',
   'tmdb-spinoffs',

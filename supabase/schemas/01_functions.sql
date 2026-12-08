@@ -104,31 +104,62 @@ $$;
 
 ALTER FUNCTION "public"."update_episodes_watched_status"() OWNER TO "postgres";
 
+-- Statement-level trigger using transition tables so bulk episode inserts,
+-- deletes, or season toggles recompute each affected season once instead of
+-- running bool_and(watched) once per episode row.
 CREATE OR REPLACE FUNCTION "public"."update_season_watched_status"() RETURNS "trigger"
     LANGUAGE "plpgsql"
     SET "search_path" TO 'public', 'pg_temp'
     AS $$
-DECLARE
-  target_season_id INT;
-  all_watched BOOLEAN;
 BEGIN
-  IF (TG_OP = 'DELETE') THEN
-    target_season_id := OLD.season_id;
-  ELSE
-    target_season_id := NEW.season_id;
+  IF TG_OP = 'INSERT' THEN
+    UPDATE tv_show_seasons s
+    SET watched = agg.all_watched
+    FROM (
+      SELECT affected.season_id, COALESCE(bool_and(e.watched), false) AS all_watched
+      FROM (SELECT DISTINCT season_id FROM new_rows WHERE season_id IS NOT NULL) affected
+      LEFT JOIN tv_show_episodes e ON e.season_id = affected.season_id
+      GROUP BY affected.season_id
+    ) agg
+    WHERE s.id = agg.season_id
+      AND s.watched IS DISTINCT FROM agg.all_watched;
+  ELSIF TG_OP = 'DELETE' THEN
+    UPDATE tv_show_seasons s
+    SET watched = agg.all_watched
+    FROM (
+      SELECT affected.season_id, COALESCE(bool_and(e.watched), false) AS all_watched
+      FROM (SELECT DISTINCT season_id FROM old_rows WHERE season_id IS NOT NULL) affected
+      LEFT JOIN tv_show_episodes e ON e.season_id = affected.season_id
+      GROUP BY affected.season_id
+    ) agg
+    WHERE s.id = agg.season_id
+      AND s.watched IS DISTINCT FROM agg.all_watched;
+  ELSIF TG_OP = 'UPDATE' THEN
+    UPDATE tv_show_seasons s
+    SET watched = agg.all_watched
+    FROM (
+      SELECT affected.season_id, COALESCE(bool_and(e.watched), false) AS all_watched
+      FROM (
+        SELECT DISTINCT season_id FROM (
+          SELECT n.season_id
+          FROM new_rows n
+          JOIN old_rows o ON o.id = n.id
+          WHERE n.watched IS DISTINCT FROM o.watched
+             OR n.season_id IS DISTINCT FROM o.season_id
+          UNION
+          SELECT o.season_id
+          FROM new_rows n
+          JOIN old_rows o ON o.id = n.id
+          WHERE n.season_id IS DISTINCT FROM o.season_id
+        ) changed
+        WHERE season_id IS NOT NULL
+      ) affected
+      LEFT JOIN tv_show_episodes e ON e.season_id = affected.season_id
+      GROUP BY affected.season_id
+    ) agg
+    WHERE s.id = agg.season_id
+      AND s.watched IS DISTINCT FROM agg.all_watched;
   END IF;
-
-  -- Calculate if everything is watched
-  SELECT COALESCE(bool_and(watched), false)
-  INTO all_watched
-  FROM tv_show_episodes
-  WHERE season_id = target_season_id;
-
-  -- Update ONLY if the status is different from current
-  UPDATE tv_show_seasons
-  SET watched = all_watched
-  WHERE id = target_season_id
-    AND watched IS DISTINCT FROM all_watched;
 
   RETURN NULL;
 END;
