@@ -145,17 +145,8 @@ const Watchlist = () => {
     isInSchedule,
   } = useSchedule();
 
-  // removeWatchlistItem alone leaves a dangling weekly_schedule row behind
-  // (watchlist and schedule are separate hooks/tables) -- always clear the
-  // schedule entry too so deleting a show doesn't leave a stale "scheduled"
-  // count on some day of the week.
-  const removeWatchlistItemAndSchedule = useCallback(
-    async (ref: TitleRef) => {
-      await removeWatchlistItem(ref);
-      await removeFromScheduleByWatchlistId(ref);
-    },
-    [removeWatchlistItem, removeFromScheduleByWatchlistId],
-  );
+  // removeWatchlistItem relies on Postgres ON DELETE CASCADE and prunes
+  // scheduleQuery directly, so callers no longer need a second schedule DELETE.
 
   const [open, setOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
@@ -558,7 +549,7 @@ const Watchlist = () => {
       key={titleKey(item)}
       item={item}
       timeLeft={timeLeftLabel(item)}
-      onRemove={isAdmin ? removeWatchlistItemAndSchedule : undefined}
+      onRemove={isAdmin ? removeWatchlistItem : undefined}
       toggleEpisodeWatched={isAdmin ? toggleEpisodeWatched : undefined}
       toggleSeasonWatched={isAdmin ? toggleSeasonWatched : undefined}
       isEpisodeWatched={isEpisodeWatched}
@@ -903,7 +894,12 @@ const Watchlist = () => {
     </div>
   );
 
-  if (redirect) return <Navigate to={redirect} replace />;
+  if (redirect) {
+    const next = new URLSearchParams(viewParams);
+    next.delete('category');
+    next.delete('view');
+    return <Navigate to={{ pathname: redirect, search: next.toString() }} replace />;
+  }
 
   return (
     <AppShell title="Watchlist" subtitle="What I'm watching" layout="contained" toolbar={toolbar}>

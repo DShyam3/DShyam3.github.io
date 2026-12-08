@@ -1,4 +1,5 @@
 import { cellToParent, getResolution } from 'h3-js';
+import { loadCountriesJson } from '@/features/travel/useContinentMap';
 import { patchResFor, type DetailRes } from './hexDetail';
 import {
     DEFAULT_MAP_PROJECTION,
@@ -552,8 +553,7 @@ export async function loadCountryNames(): Promise<Record<string, string>> {
     if (!countryNamesPromise) {
         countryNamesPromise = (async () => {
             try {
-                const res = await fetch('/countries.json');
-                const data = await res.json();
+                const data = await loadCountriesJson();
                 const names: Record<string, string> = {};
                 for (const c of data) {
                     names[c.cca2] = c.name.common;

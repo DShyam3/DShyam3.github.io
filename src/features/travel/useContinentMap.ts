@@ -1,5 +1,33 @@
 import { useState, useEffect } from 'react';
 
+export interface CountryEntry {
+    cca2: string;
+    name: { common: string };
+    region: string;
+    independent: boolean;
+    status: string;
+}
+
+let rawCountriesCache: CountryEntry[] | null = null;
+let rawCountriesPromise: Promise<CountryEntry[]> | null = null;
+
+/** Shared single-flight fetch & parse of `/countries.json` across Travel & Globe. */
+export function loadCountriesJson(): Promise<CountryEntry[]> {
+    if (rawCountriesCache) return Promise.resolve(rawCountriesCache);
+    rawCountriesPromise ??= fetch('/countries.json')
+        .then(async (res) => {
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            const data: CountryEntry[] = await res.json();
+            rawCountriesCache = data;
+            return data;
+        })
+        .catch((err) => {
+            rawCountriesPromise = null;
+            throw err;
+        });
+    return rawCountriesPromise;
+}
+
 interface ContinentMap {
     // ISO-2 code → continent name (REST Countries API `region`)
     byCode: Record<string, string>;
@@ -28,10 +56,7 @@ export function useContinentMap(): ContinentMap {
 
         const load = async () => {
             try {
-                const res = await fetch('/countries.json');
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const data: { cca2: string; region: string; independent: boolean; status: string }[] =
-                    await res.json();
+                const data = await loadCountriesJson();
 
                 const byCode: Record<string, string> = {};
                 const totals: Record<string, number> = {};

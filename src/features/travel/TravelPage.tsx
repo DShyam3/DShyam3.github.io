@@ -9,7 +9,7 @@ import { useVisitedCities } from '@/features/travel/useVisitedCities';
 import { useCityMap } from '@/features/travel/useCityMap';
 import { useState, useCallback, useMemo, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { CONTINENT_ORDER } from '@/features/travel/continents';
-import { useContinentMap } from '@/features/travel/useContinentMap';
+import { useContinentMap, loadCountriesJson } from '@/features/travel/useContinentMap';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { FlagStrip } from '@/components/shared/FlagStrip';
@@ -167,6 +167,11 @@ const TravelContent = () => {
             }));
         return { ...aggregateRoutes(legs), chronological };
     }, [showRoutes, airportCoords, journal.data.itinerary, routePeriodValue, routeMode]);
+    const routeStops = useMemo(
+        () => (showRoutes ? activeRouteData.stops.map(s => ({ ...s.stop, count: s.count, modes: s.modes })) : undefined),
+        [showRoutes, activeRouteData.stops],
+    );
+    const cancelReplayFollow = useCallback(() => setReplayFollow(false), []);
     const [replaying, setReplaying] = useState(false);
     const [replayFollow, setReplayFollow] = useState(true);
     const [replaySpeed, setReplaySpeed] = useState<1 | 2>(1);
@@ -307,9 +312,7 @@ const TravelContent = () => {
         let active = true;
         const fetchAll = async () => {
             try {
-                const res = await fetch('/countries.json');
-                if (!res.ok) return;
-                const data: RestCountry[] = await res.json();
+                const data = await loadCountriesJson();
                 const sorted = data.map((c) => ({
                     code: c.cca2,
                     name: c.name.common
@@ -1119,10 +1122,10 @@ const TravelContent = () => {
                                         onCountryHover={handleCountryHover}
                                         onCountryClick={onGlobeCountryClick}
                                         routes={showRoutes ? activeRouteData.routes : undefined}
-                                        routeStops={showRoutes ? activeRouteData.stops.map(s => ({ ...s.stop, count: s.count, modes: s.modes })) : undefined}
+                                        routeStops={routeStops}
                                         worldHubs={activeWorldHubs}
                                         routeReplay={activeReplayState}
-                                        onReplayFollowCancel={() => setReplayFollow(false)}
+                                        onReplayFollowCancel={cancelReplayFollow}
                                         selectedRouteKey={selectedRoute?.type === 'route' ? selectedRoute.key : null}
                                         selectedStopKey={selectedRoute?.type === 'stop' ? selectedRoute.key : null}
                                         onRouteHover={setHoveredRoute}

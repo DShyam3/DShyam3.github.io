@@ -29,7 +29,8 @@ import {
 } from '../../../supabase/functions/_shared/episode-groups';
 import type { TMDBDetails, TMDBSeasonDetails, TMDBSeasonSummary } from './tmdb-types';
 import { missingCategoryColumns } from './category-schema';
-import { isSameTitle, isShowWithId, titleKey, type TitleRef } from './title-ref';
+import { isSameTitle, isScheduleFor, isShowWithId, titleKey, type TitleRef } from './title-ref';
+import { scheduleQuery } from './useSchedule';
 import { applyRatings, saveRating, watchlistRatingsQuery, withRating, type RatingTarget } from './ratings-query';
 import {
   queuedWatches,
@@ -1335,10 +1336,42 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const setMovieWatched = async (item: WatchlistItem, watched: boolean, when?: WatchedWhen) => {
+    const prevSnapshot = {
+      watched: item.watched,
+      watched_at: item.watched_at,
+      last_activity_at: item.last_activity_at,
+    };
+    const restoreMovie = () => {
+      setWatchlist((prev) =>
+        prev.map((row) =>
+          row.category === item.category && row.id === item.id
+            ? { ...row, ...prevSnapshot }
+            : row,
+        ),
+      );
+    };
     try {
       if (!isAdmin || item.category !== 'Movies') throw new Error('Movie update unavailable');
       const id = Number(item.id);
       const editedAt = Date.now();
+      const optimisticWatchedAt = !watched
+        ? null
+        : when?.mode === 'unknown'
+          ? null
+          : when?.mode === 'release'
+            ? item.release_date ?? null
+            : when?.mode === 'at'
+              ? localNoonIso(when.date)
+              : new Date().toISOString();
+      if (navigator.onLine) {
+        setWatchlist((prev) =>
+          prev.map((row) =>
+            row.category === item.category && row.id === item.id
+              ? { ...row, watched, watched_at: optimisticWatchedAt, ...touchedNow() }
+              : row,
+          ),
+        );
+      }
       let updated: { watched: boolean; watched_at: string | null } | null = null;
       if (navigator.onLine) {
         try {
@@ -1349,35 +1382,80 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         }
       }
       if (!updated) {
+        restoreMovie();
         queueWatched('movie', [id], watched, when, userId, editedAt);
         keepForLater();
         return;
       }
       const { watched: nextWatched, watched_at } = updated;
-      setWatchlist((prev) => prev.map((row) => row.category === item.category && row.id === item.id ? { ...row, watched: nextWatched, watched_at, ...touchedNow() } : row));
-      await invalidateWatchDerived(queryClient);
-    } catch (error) { reportPersonalUpdateError(error); }
+      if (nextWatched !== watched || watched_at !== optimisticWatchedAt) {
+        setWatchlist((prev) =>
+          prev.map((row) =>
+            row.category === item.category && row.id === item.id
+              ? { ...row, watched: nextWatched, watched_at }
+              : row,
+          ),
+        );
+      }
+      void invalidateWatchDerived(queryClient);
+    } catch (error) {
+      restoreMovie();
+      reportPersonalUpdateError(error);
+    }
   };
 
   const setLibraryState = async (item: WatchlistItem, library_state: LibraryState) => {
+    const prevState = item.library_state;
+    const prevActivity = item.last_activity_at;
     try {
       if (!isAdmin || !isLibraryState(library_state, item.category)) throw new Error('Library update unavailable');
+      setWatchlist((prev) =>
+        prev.map((row) =>
+          row.category === item.category && row.id === item.id
+            ? { ...row, library_state, ...touchedNow() }
+            : row,
+        ),
+      );
       const table = item.category === 'Movies' ? 'movies' : 'tv_shows';
       const { data, error } = await supabase.from(table).update({ library_state }).eq('id', Number(item.id)).select('id').single();
       if (error || !data) throw error ?? new Error('Library update failed');
-      setWatchlist((prev) => prev.map((row) => row.category === item.category && row.id === item.id ? { ...row, library_state, ...touchedNow() } : row));
-    } catch (error) { reportPersonalUpdateError(error); }
+    } catch (error) {
+      setWatchlist((prev) =>
+        prev.map((row) =>
+          row.category === item.category && row.id === item.id
+            ? { ...row, library_state: prevState, last_activity_at: prevActivity }
+            : row,
+        ),
+      );
+      reportPersonalUpdateError(error);
+    }
   };
 
   const setFranchise = async (item: WatchlistItem, rawFranchise: string | null) => {
+    const prevFranchise = item.franchise;
     try {
       if (!isAdmin) throw new Error('Library update unavailable');
       const franchise = rawFranchise?.trim() || null;
+      setWatchlist((prev) =>
+        prev.map((row) =>
+          row.category === item.category && row.id === item.id
+            ? { ...row, franchise }
+            : row,
+        ),
+      );
       const table = item.category === 'Movies' ? 'movies' : 'tv_shows';
       const { data, error } = await supabase.from(table).update({ franchise }).eq('id', Number(item.id)).select('id').single();
       if (error || !data) throw error ?? new Error('Franchise update failed');
-      setWatchlist((prev) => prev.map((row) => row.category === item.category && row.id === item.id ? { ...row, franchise } : row));
-    } catch (error) { reportPersonalUpdateError(error); }
+    } catch (error) {
+      setWatchlist((prev) =>
+        prev.map((row) =>
+          row.category === item.category && row.id === item.id
+            ? { ...row, franchise: prevFranchise }
+            : row,
+        ),
+      );
+      reportPersonalUpdateError(error);
+    }
   };
 
   const editAdditionalFranchise = async (item: WatchlistItem, name: string, add: boolean) => {
@@ -1414,6 +1492,13 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   // are laid on at render (applyRatings) from their own query, so they are
   // never in the public library cache.
   const setPersonalRating = async (item: WatchlistItem, personal_rating: number | null, seasonNumber?: number, episodeNumber?: number) => {
+    const prevRatings = queryClient.getQueryData(watchlistRatingsQuery.queryKey);
+    let appliedOptimistic = false;
+    const restoreRatings = () => {
+      if (appliedOptimistic) {
+        queryClient.setQueryData(watchlistRatingsQuery.queryKey, prevRatings);
+      }
+    };
     try {
       if (!isAdmin || !isValidPersonalRating(personal_rating)) throw new Error('Invalid rating');
       if (episodeNumber !== undefined && seasonNumber === undefined) throw new Error('Season required');
@@ -1431,8 +1516,15 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
           : item.category === 'Movies' ? { movie_id: targetId } : { tv_show_id: targetId };
       if (!userId) throw new Error('Missing rating owner');
       const editedAt = Date.now();
+      if (navigator.onLine) {
+        // Cancel any in-flight read so it cannot overwrite the optimistic score.
+        void queryClient.cancelQueries({ queryKey: watchlistRatingsQuery.queryKey });
+        queryClient.setQueryData(watchlistRatingsQuery.queryKey, (rows) => withRating(rows ?? [], target, personal_rating));
+        appliedOptimistic = true;
+      }
       const write = navigator.onLine ? await saveRating(userId, target, personal_rating, editedAt) : null;
       if (!write || isNetworkFailure(write.error)) {
+        restoreRatings();
         queueRating(target, personal_rating, userId, editedAt);
         keepForLater();
         return;
@@ -1440,57 +1532,33 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       if (write.error) throw write.error;
       forgetQueued(userId, null, target, editedAt);
       if (write.data === 0) {
-        await queryClient.invalidateQueries({ queryKey: watchlistRatingsQuery.queryKey });
-        return;
+        void queryClient.invalidateQueries({ queryKey: watchlistRatingsQuery.queryKey });
       }
-      // A read still in flight would land after this and undo the new score.
-      await queryClient.cancelQueries({ queryKey: watchlistRatingsQuery.queryKey });
-      queryClient.setQueryData(watchlistRatingsQuery.queryKey, (rows) => withRating(rows ?? [], target, personal_rating));
-    } catch (error) { reportPersonalUpdateError(error); }
+    } catch (error) {
+      restoreRatings();
+      reportPersonalUpdateError(error);
+    }
   };
 
   const removeWatchlistItem = async (ref: TitleRef) => {
     const itemToRemove = watchlist.find((item) => isSameTitle(item, ref));
     if (!itemToRemove) return;
+    const prevSchedule = queryClient.getQueryData(scheduleQuery.queryKey);
+    // Optimistically remove from both library and schedule caches; Postgres
+    // ON DELETE CASCADE clears tv_show_seasons, tv_show_episodes,
+    // weekly_schedule, and watchlist_ratings in one atomic DELETE.
+    setWatchlist((prev) => prev.filter((item) => !isSameTitle(item, ref)));
+    queryClient.setQueryData(scheduleQuery.queryKey, (prev) =>
+      prev ? prev.filter((entry) => !isScheduleFor(entry, ref)) : prev,
+    );
     try {
-      if (itemToRemove.category === 'TV Shows') {
-        // For TV shows, manually cascade delete seasons and episodes
-        // First, get all seasons for this show
-        const { data: seasons } = await supabase.from('tv_show_seasons')
-          .select('id')
-          .eq('tv_show_id', parseInt(ref.id));
-
-        if (seasons && seasons.length > 0) {
-          const seasonIds = seasons.map((s) => s.id);
-
-          // Delete all episodes for these seasons
-          await supabase.from('tv_show_episodes')
-            .delete()
-            .in('season_id', seasonIds);
-
-          // Delete all seasons
-          await supabase.from('tv_show_seasons')
-            .delete()
-            .eq('tv_show_id', parseInt(ref.id));
-        }
-
-        // Finally, delete the TV show itself
-        const { error } = await supabase.from('tv_shows')
-          .delete()
-          .eq('id', parseInt(ref.id));
-        if (error) throw error;
-      } else {
-        // For movies, simple delete
-        const { error } = await supabase
-          .from('movies')
-          .delete()
-          .eq('id', parseInt(ref.id));
-        if (error) throw error;
-      }
-
-      setWatchlist((prev) => prev.filter((item) => !isSameTitle(item, ref)));
+      const table = itemToRemove.category === 'TV Shows' ? 'tv_shows' : 'movies';
+      const { error } = await supabase.from(table).delete().eq('id', parseInt(ref.id));
+      if (error) throw error;
       toast({ title: 'Success', description: 'Item removed' });
     } catch (error) {
+      setWatchlist((prev) => (prev.some((item) => isSameTitle(item, ref)) ? prev : [...prev, itemToRemove]));
+      queryClient.setQueryData(scheduleQuery.queryKey, prevSchedule);
       console.error('Error removing item:', error);
       toast({
         title: 'Error',
@@ -1630,7 +1698,11 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       .maybeSingle();
     if (error || showWatchedAtReads.current.get(showId) !== read) return;
     const watchedAt = data?.last_watched_at ?? null;
-    setWatchlist((prev) => prev.map((show) => isShowWithId(show, showId) ? { ...show, watched_at: watchedAt } : show));
+    setWatchlist((prev) => {
+      const current = prev.find((show) => isShowWithId(show, showId));
+      if (!current || current.watched_at === watchedAt) return prev;
+      return prev.map((show) => isShowWithId(show, showId) ? { ...show, watched_at: watchedAt } : show);
+    });
   };
 
   const toggleEpisodeWatched = async (
@@ -1642,9 +1714,13 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     const episodeKey = `${showId}-s${seasonNumber}-e${episodeNumber}`;
     const isCurrentlyWatched = watchedEpisodes.has(episodeKey);
     const nextWatched = !isCurrentlyWatched;
+    const show = watchlist.find((s) => isShowWithId(s, showId));
+    const restoreShow = () => {
+      if (!show) return;
+      setWatchlist((prev) => prev.map((row) => isShowWithId(row, showId) ? show : row));
+    };
 
     try {
-      const show = watchlist.find((s) => isShowWithId(s, showId));
       const season = show?.seasons?.find(
         (s) => s.season_number === seasonNumber,
       );
@@ -1652,11 +1728,17 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         (e) => e.episode_number === episodeNumber,
       );
       if (!episode?.id) throw new Error('Missing episode id');
-      if (await saveEpisodesWatched([episode.id], nextWatched)) {
+      if (navigator.onLine) {
         markEpisodesWatched([episode.id], nextWatched);
+      }
+      if (await saveEpisodesWatched([episode.id], nextWatched)) {
         void refreshShowWatchedAt(showId);
+      } else {
+        // Offline queue owns the pending visual overlay via withOfflineEdits.
+        restoreShow();
       }
     } catch (error) {
+      restoreShow();
       console.error(error);
       toast({ title: 'Error', description: 'Failed to update watched progress', variant: 'destructive' });
     }
@@ -1689,6 +1771,10 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       watchedEpisodes.has(`${showId}-s${seasonNumber}-e${ep.episode_number}`),
     );
     const nextWatched = !allWatched;
+    const restoreShow = () => {
+      if (!show) return;
+      setWatchlist((prev) => prev.map((row) => isShowWithId(row, showId) ? show : row));
+    };
 
     try {
       const changed = episodes.filter((ep) => isEpisodeWatched(showId, seasonNumber, ep.episode_number) !== nextWatched);
@@ -1696,11 +1782,17 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         if (!ep.id) throw new Error('Missing episode id');
         return ep.id;
       });
-      if (ids.length && await saveEpisodesWatched(ids, nextWatched, when)) {
+      if (!ids.length) return;
+      if (navigator.onLine) {
         markEpisodesWatched(ids, nextWatched, when);
+      }
+      if (await saveEpisodesWatched(ids, nextWatched, when)) {
         void refreshShowWatchedAt(showId);
+      } else {
+        restoreShow();
       }
     } catch (error) {
+      restoreShow();
       console.error('Error toggling season watched:', error);
       toast({ title: 'Error', description: 'Failed to update watched progress', variant: 'destructive' });
     }

@@ -1,6 +1,6 @@
 import type { WatchlistItem } from './useWatchlist';
 import type { ScheduleItem } from './useSchedule';
-import { isScheduleFor } from './title-ref';
+import { titleKey } from './title-ref';
 
 export interface CalendarEvent {
   id: string;
@@ -40,8 +40,10 @@ export function buildCalendarEvents(
   const events: CalendarEvent[] = [];
   const todayKey = calendarDateKey(today);
   const weekStart = calendarWeekStart(today);
+  const watchlistByKey = new Map(watchlist.map((title) => [titleKey(title), title]));
+  const scheduledKeys = new Set(schedule.map((entry) => titleKey({ id: entry.watchlistItemId, category: entry.category })));
   for (const entry of schedule) {
-    const item = watchlist.find((title) => isScheduleFor(entry, title));
+    const item = watchlistByKey.get(titleKey({ id: entry.watchlistItemId, category: entry.category }));
     if (!item || (item.library_state && item.library_state !== 'active')) continue;
     const push = (date: string, label: string, releaseDate?: string) => events.push({
       id: `${entry.id}:${date}`, date, item, schedule: entry, label, releaseDate,
@@ -92,7 +94,7 @@ export function buildCalendarEvents(
 
   for (const item of watchlist) {
     if (item.library_state && item.library_state !== 'active') continue;
-    if (schedule.some((entry) => isScheduleFor(entry, item))) continue;
+    if (scheduledKeys.has(titleKey(item))) continue;
     const suggest = (date: string | undefined, label: string, suffix: string) => {
       if (!validDate(date) || date < todayKey) return;
       events.push({ id: `suggestion:${item.category}:${item.id}:${suffix}`, date, item, label, releaseDate: date, kind: 'suggestion', unreleased: date > todayKey });
