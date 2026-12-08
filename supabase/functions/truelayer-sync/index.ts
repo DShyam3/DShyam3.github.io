@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
-import { buildTrueLayerTransactionQuery, isHistoryBoundaryStatus } from '../_shared/truelayer-transaction-query.ts'
+import { buildTrueLayerTransactionQuery, cursorToStore, isHistoryBoundary, isHistoryBoundaryStatus } from '../_shared/truelayer-transaction-query.ts'
 import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { claimCooldown, cooldownResponse, releaseCooldown } from '../_shared/cooldown.ts'
@@ -659,7 +659,7 @@ serve(async (req) => {
       // otherwise an Edge Function timeout can make later runs skip data.
       const pendingSourceProgress: {
         id: string
-        backfilled_from: string
+        backfilled_from: string | null
         backfill_complete: boolean
       }[] = []
       const pendingConnectionProgress: {
@@ -738,6 +738,12 @@ serve(async (req) => {
       const ABSOLUTE_FLOOR = new Date('1970-01-01T00:00:00.000Z')
 
       const connectionErrorMessage = (resource: string, status: number) => {
+        // Only a first history window reaches here with these: the token just
+        // passed the recent window, so it is the history, not the access, that
+        // was refused. A reconnect syncs inside the bank's full-history grace.
+        if (resource === 'historical transactions' && isHistoryBoundaryStatus(status)) {
+          return `Bank refused an account's recent history (HTTP ${status}); try reconnecting this bank`
+        }
         if (status === 401 || status === 403) return 'Bank access needs renewing; reconnect this bank'
         if (status === 429) return 'Bank request limit reached; retry later'
         if (status >= 500) return 'Bank is temporarily unavailable; retry later'
@@ -1126,7 +1132,7 @@ serve(async (req) => {
               if (result.failed) {
                 // Sound only because any recent-window failure above skips the
                 // whole connection: reaching here means this token still works.
-                if (isHistoryBoundaryStatus(result.status)) {
+                if (isHistoryBoundary(result.status, source.frontier, now, BACKFILL_WINDOW_DAYS)) {
                   source.backfillComplete = true
                   continue
                 }
@@ -1150,14 +1156,16 @@ serve(async (req) => {
                 ? connectionErrorMessage('historical transactions', transactionFailureStatus)
                 : 'Could not fetch historical transactions',
             })
-            continue
+            // No `continue`: the recent window and the other sources' history
+            // are fetched, so their cursors still advance. The failed source
+            // keeps its frontier and is asked again next run.
           }
 
           for (const source of workingSources) {
             if (source.frontier <= ABSOLUTE_FLOOR) source.backfillComplete = true
             pendingSourceProgress.push({
               id: source.state.id,
-              backfilled_from: source.frontier.toISOString().split('T')[0],
+              backfilled_from: cursorToStore(source.frontier, now, source.state.backfilled_from),
               backfill_complete: source.backfillComplete,
             })
           }

@@ -29,3 +29,30 @@ export function buildTrueLayerTransactionQuery(from: Date, to: Date): string {
 export function isHistoryBoundaryStatus(status: number | undefined): boolean {
   return status === 400 || status === 403 || status === 422
 }
+
+const DAY_MS = 86_400_000
+
+/**
+ * Whether a refused historical window ends a source's import. A window that
+ * still reaches into the newest `windowDays` is a source's first backfill step,
+ * and UK banks serve the last 90 days on any live consent, so a refusal there
+ * is reported as a fault rather than finishing the source with no history.
+ */
+export function isHistoryBoundary(
+  status: number | undefined,
+  windowTo: Date,
+  now: Date,
+  windowDays: number,
+): boolean {
+  return isHistoryBoundaryStatus(status) && now.getTime() - windowTo.getTime() >= windowDays * DAY_MS
+}
+
+/**
+ * The source cursor to store after a run. A source whose frontier never left
+ * `now` fetched no history window, so it keeps what was stored (null for a new
+ * source): writing today's date would pin its first window, and each later
+ * retry would reach a day further past the newest window.
+ */
+export function cursorToStore(frontier: Date, now: Date, stored: string | null): string | null {
+  return frontier.getTime() === now.getTime() ? stored : formatTrueLayerDate(frontier)
+}
