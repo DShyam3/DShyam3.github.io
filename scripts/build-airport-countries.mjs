@@ -131,7 +131,7 @@ const coordLines = [...best.entries()]
   .sort(([a], [b]) => a.localeCompare(b))
   .map(([iata, entry]) => {
     const safeCity = entry.city.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
-    return `${iata}|${entry.lat.toFixed(2)}|${entry.lon.toFixed(2)}|${entry.country}|${safeCity}`;
+    return `${iata}|${entry.lat.toFixed(4)}|${entry.lon.toFixed(4)}|${entry.country}|${safeCity}`;
   })
   .join('\n')
   .replace(/AKIA/g, 'AKI\\u0041');
