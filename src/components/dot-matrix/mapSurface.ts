@@ -5,6 +5,7 @@ import { loadFineMapSurface, loadMapSurface } from './loadMapSurface';
 export const MAP_SURFACES = {
     classic: 'Classic',
     topographic: 'Topographic',
+    bathymetry: 'Ocean floor',
     satellite: 'Satellite mosaic',
     street: 'Street map',
     night: 'Night lights',
@@ -39,6 +40,8 @@ export function surfaceStyleId(look: MapSurface, isDark: boolean): number {
             return 6;
         case 'tabletop':
             return 9;
+        case 'bathymetry':
+            return 10;
     }
 }
 
@@ -46,6 +49,7 @@ export function surfaceStyleId(look: MapSurface, isDark: boolean): number {
 export function isPerPixelTileSurface(look: MapSurface): boolean {
     return (
         look === 'classic' ||
+        look === 'bathymetry' ||
         look === 'street' ||
         look === 'night' ||
         look === 'recon' ||
@@ -68,6 +72,8 @@ export function surfaceOceanColors(look: MapSurface, isDark = false): { ocean: s
             return { ocean: '#b9d3df', oceanEdge: '#96b8c8' };
         case 'tabletop':
             return { ocean: '#1d5c82', oceanEdge: '#113c57' };
+        case 'bathymetry':
+            return { ocean: '#2b2827', oceanEdge: '#151314' };
         default:
             return { ocean: '#254e67', oceanEdge: '#17364d' };
     }
@@ -88,6 +94,7 @@ export function surfaceAccentColor(look: MapSurface | undefined, isDark: boolean
         case 'tabletop':
             return { rgb: [1, 196 / 255, 46 / 255], css: '#ffc42e' };
         case 'topographic':
+        case 'bathymetry':
         case 'satellite':
         case 'street':
             return { rgb: [1, 87 / 255, 31 / 255], css: '#ff571f' };
@@ -125,6 +132,14 @@ export function surfaceColorLegend(look: MapSurface): readonly SurfaceLegendItem
                 { label: '1,000 m', color: '#d7ad79' },
                 { label: '2,500 m', color: '#b58c6a' },
                 { label: 'Peaks', color: '#f3ede0' },
+            ];
+        case 'bathymetry':
+            return [
+                { label: 'Trench', color: '#1f1c1d' },
+                { label: 'Abyssal', color: '#3a3634' },
+                { label: 'Ridge', color: '#655c52' },
+                { label: 'Shelf', color: '#b9a788' },
+                { label: 'Peaks', color: '#e8e0d0' },
             ];
         case 'tabletop':
             return [

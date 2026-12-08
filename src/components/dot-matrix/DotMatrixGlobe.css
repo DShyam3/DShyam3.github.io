@@ -187,6 +187,7 @@
 
 .dot-matrix-surface-chip--classic { background: linear-gradient(145deg, #d8be8a 50%, #1f5c8f 50%); }
 .dot-matrix-surface-chip--topographic { background: linear-gradient(145deg, #9eae83 35%, #e7ca8e 35% 64%, #b58c6a 64%); }
+.dot-matrix-surface-chip--bathymetry { background: linear-gradient(145deg, #252122 34%, #6a5f53 34% 66%, #c8b694 66%); }
 .dot-matrix-surface-chip--satellite { background: linear-gradient(145deg, #38431c 35%, #786746 35% 64%, #b0b2b0 64%); }
 .dot-matrix-surface-chip--street { background: linear-gradient(145deg, #a7d49b 34%, #f4efe6 34% 66%, #e8b878 66%); }
 .dot-matrix-surface-chip--night { background: linear-gradient(145deg, #060d1c 38%, #16294a 38% 68%, #ffb238 68%); }
