@@ -3009,6 +3009,7 @@ export type Database = {
           status: string
           time_zone: string | null
           title: string
+          track_points: Json | null
           trip_id: string | null
           updated_at: string
           vehicle_type: string | null
@@ -3044,6 +3045,7 @@ export type Database = {
           status?: string
           time_zone?: string | null
           title: string
+          track_points?: Json | null
           trip_id?: string | null
           updated_at?: string
           vehicle_type?: string | null
@@ -3078,6 +3080,7 @@ export type Database = {
           status?: string
           time_zone?: string | null
           title?: string
+          track_points?: Json | null
           trip_id?: string | null
           updated_at?: string
           vehicle_type?: string | null

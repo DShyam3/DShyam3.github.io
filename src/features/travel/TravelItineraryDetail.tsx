@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Pencil, Route, Trash2, Upload } from 'lucide-react';
 import { BoardingPass } from '@/components/ui/boarding-pass';
 import { Button } from '@/components/ui/button';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
@@ -7,6 +7,8 @@ import { formatDate } from '@/lib/format-date';
 import { TravelJournalEditor } from './TravelJournalEditor';
 import { airportCountry, countryName, type AirportCountries } from './journal-flights';
 import type { TravelItinerary } from './journal-types';
+import { isTransportKind } from './travel-routes';
+import { parseTrackFile } from './travel-tracks';
 import type { JournalController } from './useTravelJournal';
 
 interface Props {
@@ -28,7 +30,24 @@ function moment(date: string | null, time: string | null, zone: string | null): 
 export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDeleted }: Props) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState('');
+  const trackInputRef = useRef<HTMLInputElement>(null);
   const { askDelete, deleteDialog } = useDeleteConfirm();
+  const hasTrack = Boolean(item.track_points && item.track_points.length >= 2);
+  const canAttachTrack = isAdmin && isTransportKind(item.kind);
+
+  async function handleTrackUpload(file: File | undefined) {
+    if (!file) return;
+    setError('');
+    try {
+      const text = await file.text();
+      const parsed = parseTrackFile(text, file.name);
+      await journal.saveTrack(item, parsed.points, parsed.distanceKm);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not read track file.');
+    } finally {
+      if (trackInputRef.current) trackInputRef.current.value = '';
+    }
+  }
   const trip = journal.data.trips.find(candidate => candidate.id === item.trip_id);
   const place = (value: string | null) => {
     if (!value) return 'Not recorded';
@@ -42,6 +61,7 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
     ...(item.origin || item.destination ? [['From', place(item.origin)], ['To', place(item.destination)]] as [string, string][] : []),
     ['Trip', trip?.title ?? 'Not assigned'],
     ['Status', statusLabel[item.status]],
+    ...(hasTrack ? [['Recorded track', `${item.track_points!.length} pts${item.distance_km ? ` · ${Math.round(item.distance_km).toLocaleString('en-GB')} km` : ''}`] as [string, string]] : []),
     ...(isAdmin ? [['Visibility', item.is_public ? 'Published' : 'Private'] as [string, string]] : []),
     ...(isAdmin && item.source_name ? [['Source', item.source_name] as [string, string]] : []),
   ];
@@ -87,6 +107,21 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {isAdmin && <div className="flex flex-wrap gap-2">
       <Button size="sm" variant="outline" disabled={journal.busy} onClick={() => setEditing(true)}><Pencil className="mr-1 h-3 w-3" />{item.trip_id ? 'Edit' : 'Assign to a trip'}</Button>
+      {canAttachTrack && <>
+        <input
+          ref={trackInputRef}
+          type="file"
+          accept=".kml,.gpx,.csv,application/vnd.google-earth.kml+xml,application/gpx+xml,text/csv"
+          className="sr-only"
+          aria-label="Upload KML, GPX, or CSV track file"
+          onChange={event => { void handleTrackUpload(event.target.files?.[0]); }}
+        />
+        <Button size="sm" variant="outline" disabled={journal.busy} onClick={() => trackInputRef.current?.click()}>
+          {hasTrack ? <Route className="mr-1 h-3 w-3" /> : <Upload className="mr-1 h-3 w-3" />}
+          {hasTrack ? 'Replace track' : 'Upload track (KML/GPX)'}
+        </Button>
+        {hasTrack && <Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => { void journal.saveTrack(item, null); }}>Clear track</Button>}
+      </>}
       <Button size="sm" variant="ghost" disabled={journal.busy} onClick={remove}><Trash2 className="mr-1 h-3 w-3" />Delete</Button>
     </div>}
     {editing && isAdmin && <TravelJournalEditor key={`itinerary-${item.id}`} edit={{ table: 'itinerary', row: item }} journal={journal} onClose={() => setEditing(false)} />}

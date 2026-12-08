@@ -48,7 +48,8 @@ export const FOCUS_ZOOM = { country: { '3d': 2.5, '2d': 4 }, city: { '3d': 3.5, 
  * As far in as the wheel or a pinch goes. Deep enough for level 8's cells,
  * ~900m apart, to be 35-55px across on both the 3D globe and the 2D flat map.
  */
-export const MAX_ZOOM = 960;
+// 16000x reaches Web Mercator z=19 (~30 cm Esri Vivid imagery over cities & airports).
+export const MAX_ZOOM = 16000;
 
 /**
  * How far the globe turns per pixel dragged, at 1x. Divided by the zoom, so
@@ -592,12 +593,14 @@ export const HEX_SIZE_CHOICES: readonly { value: HexSizeChoice; label: string; n
     { value: 6, label: `${HEX_KM[6]} km`, note: 'Neighbourhoods and small islands get their own. Zooms in to where these show.' },
     { value: 7, label: `${HEX_KM[7]} km`, note: 'Harbours, peninsulas and boroughs get their own. Zooms in to where these show.' },
     { value: 8, label: `${HEX_KM[8]} km`, note: 'Streets, parks and small coves (~900 m). Zooms in to where these show.' },
+    { value: 9, label: '350 m', note: 'Airport runways, campuses and neighbourhoods (~350 m). Zooms in to where these show.' },
+    { value: 10, label: '130 m', note: 'City blocks and airport terminals (~130 m). Zooms in to where these show.' },
 ];
 
 export function readStoredHexSize(): HexSizeChoice {
     try {
         const stored = window.localStorage.getItem(HEX_SIZE_STORAGE_KEY);
-        if (stored === '3' || stored === '4' || stored === '5' || stored === '6' || stored === '7' || stored === '8') return Number(stored) as ShownRes;
+        if (stored === '3' || stored === '4' || stored === '5' || stored === '6' || stored === '7' || stored === '8' || stored === '9' || stored === '10') return Number(stored) as ShownRes;
     } catch {
         // Storage refused: the default.
     }

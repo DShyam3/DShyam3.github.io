@@ -9,7 +9,7 @@ import { EMPTY_JOURNAL, type JournalDraft, type JournalRows, type JournalTable, 
 type PublicTables = Database['public']['Tables'];
 const tables = { trips: 'travel_trips', visits: 'travel_visits', memories: 'travel_memories', itinerary: 'travel_itinerary' } as const;
 const commonColumns = 'id,owner_id,created_at,updated_at,is_public';
-const itineraryMetaColumns = 'carrier,service_number,vehicle_type,cabin,duration_minutes,delay_minutes,distance_km,origin_lat,origin_lon,dest_lat,dest_lon';
+const itineraryMetaColumns = 'carrier,service_number,vehicle_type,cabin,duration_minutes,delay_minutes,distance_km,origin_lat,origin_lon,dest_lat,dest_lon,track_points';
 const columns = {
   trips: `${commonColumns},title,start_date,end_date,status,notes`,
   visits: `${commonColumns},trip_id,country_code,city_key,city_name,start_date,end_date,status,notes`,
@@ -139,6 +139,23 @@ export function useTravelJournal() {
     });
   }, [mutateAsync, userId]);
 
+  const saveTrack = useCallback(async (row: TravelItinerary, trackPoints: [number, number][] | null, distanceKm?: number | null) => {
+    await mutateAsync(async () => {
+      if (!userId) throw new Error('Sign in as the owner to edit travel.');
+      const patch: PublicTables['travel_itinerary']['Update'] = {
+        track_points: trackPoints as unknown as Json | null,
+        ...(distanceKm !== undefined ? { distance_km: distanceKm } : {}),
+      };
+      const { error } = await supabase
+        .from('travel_itinerary')
+        .update(patch)
+        .eq('id', row.id)
+        .eq('owner_id', userId)
+        .eq('updated_at', row.updated_at);
+      if (error) throw new Error('Could not save track. Refresh if this record changed in another tab.');
+    });
+  }, [mutateAsync, userId]);
+
   const setCompletedFlightsPublic = useCallback(async (isPublic: boolean) => {
     await mutateAsync(async () => {
       if (!userId) throw new Error('Sign in as the owner to edit travel.');
@@ -160,8 +177,8 @@ export function useTravelJournal() {
   }, [mutateAsync]);
 
   return useMemo(() => ({ data: isAuthLoading ? EMPTY_JOURNAL : query.data ?? EMPTY_JOURNAL, loading: isAuthLoading || query.isLoading,
-    error: query.error, busy: mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, setCompletedFlightsPublic, restore }),
-  [isAuthLoading, query.data, query.isLoading, query.error, mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, setCompletedFlightsPublic, restore]);
+    error: query.error, busy: mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, saveTrack, setCompletedFlightsPublic, restore }),
+  [isAuthLoading, query.data, query.isLoading, query.error, mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, saveTrack, setCompletedFlightsPublic, restore]);
 }
 
 export type JournalController = ReturnType<typeof useTravelJournal>;

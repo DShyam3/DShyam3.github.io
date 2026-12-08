@@ -22,13 +22,19 @@ import type { LevelPrepare, LevelReady, PatchBuilt, PatchFailed, PatchForget, Pa
  * is drawn as one piece, as it always was: two draw calls, not hundreds.
  */
 
-export type ShownRes = 3 | 4 | 5 | 6 | 7 | 8;
+export type ShownRes = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 /** A hex size held whatever the zoom, or null to follow the zoom. */
 export type HexSizeLock = ShownRes | null;
 
 /** About how far apart each level's cell centres are, for the size control. */
-export const HEX_KM: Record<ShownRes, number> = { 3: 120, 4: 45, 5: 17, 6: 6, 7: 2, 8: 1 };
+export const HEX_KM: Record<ShownRes, number> = { 3: 120, 4: 45, 5: 17, 6: 6, 7: 2, 8: 1, 9: 0.35, 10: 0.13 };
+
+/** Human-readable hex size label (`120 km` .. `1 km`, `350 m`, `130 m`). */
+export function formatHexSize(res: ShownRes): string {
+    const km = HEX_KM[res];
+    return km >= 1 ? `${km} km` : `${Math.round(km * 1000)} m`;
+}
 
 /**
  * Held at a fine size, the finer levels still wait until their cells are this
@@ -46,6 +52,10 @@ export const LOCKED_LEVEL7_MIN_PX = 4.5;
 const LOCKED_LEVEL7_HIDE_PX = 3.6;
 export const LOCKED_LEVEL8_MIN_PX = 4.5;
 const LOCKED_LEVEL8_HIDE_PX = 3.6;
+export const LOCKED_LEVEL9_MIN_PX = 4.5;
+const LOCKED_LEVEL9_HIDE_PX = 3.6;
+export const LOCKED_LEVEL10_MIN_PX = 4.5;
+const LOCKED_LEVEL10_HIDE_PX = 3.6;
 
 /** A finer level comes in once its cells are this many pixels across... */
 const SHOW_PX = 8;
@@ -56,7 +66,7 @@ const PREFETCH_PX = 4;
 /** Duration of the synchronized fluid resolution transition, in milliseconds. */
 const TRANSITION_MS = 220;
 /** At most this many built patches of a level are kept, GPU and all; the longest off screen go first. */
-const CAP: Record<DetailRes, number> = { 4: 480, 5: 120, 6: 140, 7: 160, 8: 180 };
+const CAP: Record<DetailRes, number> = { 4: 480, 5: 120, 6: 140, 7: 160, 8: 180, 9: 180, 10: 180 };
 
 interface PatchAnchor {
     key: string;
@@ -292,7 +302,11 @@ export class HexLevels {
             const showSix = px(6) >= (this.current >= 6 ? LOCKED_LEVEL6_HIDE_PX : LOCKED_LEVEL6_MIN_PX);
             const showSeven = px(7) >= (this.current >= 7 ? LOCKED_LEVEL7_HIDE_PX : LOCKED_LEVEL7_MIN_PX);
             const showEight = px(8) >= (this.current >= 8 ? LOCKED_LEVEL8_HIDE_PX : LOCKED_LEVEL8_MIN_PX);
-            if (this.lock === 8) res = showEight ? 8 : showSeven ? 7 : showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
+            const showNine = px(9) >= (this.current >= 9 ? LOCKED_LEVEL9_HIDE_PX : LOCKED_LEVEL9_MIN_PX);
+            const showTen = px(10) >= (this.current >= 10 ? LOCKED_LEVEL10_HIDE_PX : LOCKED_LEVEL10_MIN_PX);
+            if (this.lock === 10) res = showTen ? 10 : showNine ? 9 : showEight ? 8 : showSeven ? 7 : showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
+            else if (this.lock === 9) res = showNine ? 9 : showEight ? 8 : showSeven ? 7 : showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
+            else if (this.lock === 8) res = showEight ? 8 : showSeven ? 7 : showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
             else if (this.lock === 7) res = showSeven ? 7 : showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
             else if (this.lock === 6) res = showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
             else if (this.lock === 5) res = showFive ? 5 : showFour ? 4 : 3;
@@ -304,14 +318,18 @@ export class HexLevels {
             if (px(6) >= (this.current >= 6 ? HIDE_PX : SHOW_PX)) res = 6;
             if (px(7) >= (this.current >= 7 ? HIDE_PX : SHOW_PX)) res = 7;
             if (px(8) >= (this.current >= 8 ? HIDE_PX : SHOW_PX)) res = 8;
+            if (px(9) >= (this.current >= 9 ? HIDE_PX : SHOW_PX)) res = 9;
+            if (px(10) >= (this.current >= 10 ? HIDE_PX : SHOW_PX)) res = 10;
         }
         // Never fetched past a held size: holding 45 km never loads level 5+.
-        const ceiling = this.lock ?? 8;
+        const ceiling = this.lock ?? 10;
         if (ceiling >= 4 && (res >= 4 || px(4) >= PREFETCH_PX)) this.ensureLevel(4);
         if (ceiling >= 5 && (res >= 5 || px(5) >= PREFETCH_PX)) this.ensureLevel(5);
         if (ceiling >= 6 && (res >= 6 || px(6) >= PREFETCH_PX)) this.ensureLevel(6);
         if (ceiling >= 7 && (res >= 7 || px(7) >= PREFETCH_PX)) this.ensureLevel(7);
         if (ceiling >= 8 && (res >= 8 || px(8) >= PREFETCH_PX)) this.ensureLevel(8);
+        if (ceiling >= 9 && (res >= 9 || px(9) >= PREFETCH_PX)) this.ensureLevel(9);
+        if (ceiling >= 10 && (res >= 10 || px(10) >= PREFETCH_PX)) this.ensureLevel(10);
         // Without a worker, or with a level that would not load, stay coarser.
         if (res > 3 && !this.ensureWorker()) res = 3;
         while (res > 3 && this.retryTimers.has(res as DetailRes) && !this.patchKeys[res as DetailRes]) {
