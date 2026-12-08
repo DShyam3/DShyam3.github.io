@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { inferTravelColumns, importedRowMatches, parseTravelCsv, parseTravelIcs, TRAVEL_IMPORT_MAX_BYTES, type TravelColumn, type TravelColumnMapping } from './journal-import';
+import { enrichmentPatch, inferTravelColumns, importedRowMatches, parseTravelCsv, parseTravelIcs, TRAVEL_IMPORT_MAX_BYTES, type TravelColumn, type TravelColumnMapping } from './journal-import';
 import type { JournalDraft, TravelItinerary, TravelTrip } from './journal-types';
 import { compareItineraryStart } from './journal-summary';
 
@@ -15,16 +15,18 @@ interface TravelImportDialogProps {
   existing: TravelItinerary[];
   trips: TravelTrip[];
   onImport: (rows: JournalDraft<TravelItinerary>[]) => Promise<void>;
+  onEnrich?: (updates: { id: string; updated_at: string; patch: Partial<TravelItinerary> }[]) => Promise<void>;
 }
 const NONE = '__none';
 const fields: [TravelColumn, string][] = [
   ['date', 'Departure / start date'], ['title', 'Title'], ['origin', 'From'], ['destination', 'To'],
-  ['airline', 'Airline'], ['flightNumber', 'Flight number'], ['endDate', 'Arrival / end date'],
+  ['airline', 'Airline'], ['flightNumber', 'Flight number'], ['aircraft', 'Aircraft / vehicle'],
+  ['cabin', 'Cabin class'], ['seat', 'Seat (private)'], ['endDate', 'Arrival / end date'],
   ['startTime', 'Departure / start time'], ['endTime', 'Arrival / end time'], ['timeZone', 'Departure time zone'],
   ['arrivalTimeZone', 'Arrival time zone'], ['status', 'Status'], ['sourceId', 'Source ID'],
 ];
 
-export function TravelImportDialog({ open, onOpenChange, existing, trips, onImport }: TravelImportDialogProps) {
+export function TravelImportDialog({ open, onOpenChange, existing, trips, onImport, onEnrich }: TravelImportDialogProps) {
   const id = useId();
   const readGeneration = useRef(0);
   const [text, setText] = useState('');
@@ -50,6 +52,16 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, onImpo
   const chosen = available.filter(({ index }) => !excluded.has(index));
   // An export repeats the whole history, so rows already saved and unchanged are hidden unless asked for.
   const unchanged = new Set(ordered.filter(({ row }) => { const previous = bySource.get(row.source_key); return previous ? importedRowMatches(previous, row) : false; }).map(({ index }) => index));
+  const enrichable = useMemo(() => {
+    const patches: { id: string; updated_at: string; patch: Partial<TravelItinerary> }[] = [];
+    for (const { row } of ordered) {
+      const previous = bySource.get(row.source_key);
+      if (!previous) continue;
+      const patch = enrichmentPatch(previous, row);
+      if (patch) patches.push({ id: previous.id, updated_at: previous.updated_at, patch });
+    }
+    return patches;
+  }, [ordered, bySource]);
   const changedCount = rows.length - available.length - unchanged.size;
   const shown = showSaved ? ordered : ordered.filter(({ index }) => !unchanged.has(index));
   const busy = reading || saving;
@@ -78,6 +90,15 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, onImpo
     } catch { setError('Could not save the import. Your preview is preserved; try again.'); }
     finally { setSaving(false); }
   };
+  const enrich = async () => {
+    if (!enrichable.length || !onEnrich || busy) return;
+    setSaving(true); setError(null);
+    try {
+      await onEnrich(enrichable);
+      if (chosen.length === 0) { reset(); onOpenChange(false); }
+    } catch { setError('Could not update metadata on saved flights. Refresh and try again.'); }
+    finally { setSaving(false); }
+  };
   const autoMapping = inferTravelColumns(parsed.result?.headers ?? []);
 
   return (
@@ -91,7 +112,7 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, onImpo
           <div className="space-y-2">
             <Label htmlFor={`${id}-file`}>CSV or calendar file · up to 5 MB / 2,000 rows</Label>
             <Input id={`${id}-file`} type="file" accept=".csv,.ics,text/csv,text/calendar" onChange={event => { void readFile(event.target.files?.[0]); }} />
-            <p className="text-xs text-muted-foreground">Parsed on this device. Reservation codes, seats, passenger details and source notes are not imported. Flighty times are scheduled airport-local times, with no assumed time zone.</p>
+            <p className="text-xs text-muted-foreground">Parsed on this device. Reservation codes, passenger details and source notes are never imported. Seat numbers stay owner-only; Flighty times remain scheduled airport-local times.</p>
           </div>
           {reading && <p role="status" className="text-sm">Reading file…</p>}
           {(error || parsed.error) && <p role="alert" className="text-sm text-destructive">{error || parsed.error}</p>}
@@ -125,7 +146,11 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, onImpo
               <p className="text-sm" aria-live="polite">{chosen.length} selected · {unchanged.size} already saved{changedCount > 0 ? ` · ${changedCount} changed since import` : ''} · {parsed.result.issues.length} need review</p>
               {unchanged.size > 0 && <Button type="button" variant="link" size="sm" className="min-h-0 px-0 py-0" onClick={() => setShowSaved(current => !current)}>{showSaved ? 'Hide already saved' : `Show ${unchanged.size} already saved`}</Button>}
             </div>
-            {rows.length > 0 && shown.length === 0 && <p className="text-sm text-muted-foreground">Nothing new to save: every journey read from this file is already saved.</p>}
+            {rows.length > 0 && shown.length === 0 && enrichable.length === 0 && <p className="text-sm text-muted-foreground">Nothing new to save: every journey read from this file is already saved.</p>}
+            {enrichable.length > 0 && onEnrich && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2">
+              <p className="text-sm">{enrichable.length} already-saved flight{enrichable.length === 1 ? '' : 's'} can be updated with airline, aircraft, cabin, seat &amp; delay metadata.</p>
+              <Button type="button" size="sm" variant="secondary" disabled={busy} onClick={() => { void enrich(); }}>{saving ? 'Updating…' : `Update metadata (${enrichable.length})`}</Button>
+            </div>}
             {available.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={chosen.length === available.length} onChange={event => setExcluded(event.target.checked ? new Set() : new Set(available.map(({ index }) => index)))} /> Select all new items</label>
               {/* An export marks every flight planned; whether each happened stays the owner's call, made here. */}

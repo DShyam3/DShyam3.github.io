@@ -3,7 +3,7 @@ import { MAX_SORT_ORDER, MIN_SORT_ORDER, type JournalDraft, type TravelItinerary
 export const TRAVEL_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 export const TRAVEL_IMPORT_MAX_ROWS = 2000;
 export const TRAVEL_BACKUP_MAX_RECORDS = 10000;
-export type TravelColumn = 'date' | 'title' | 'origin' | 'destination' | 'flightNumber' | 'airline' | 'endDate' | 'startTime' | 'endTime' | 'timeZone' | 'arrivalTimeZone' | 'status' | 'sourceId';
+export type TravelColumn = 'date' | 'title' | 'origin' | 'destination' | 'flightNumber' | 'airline' | 'aircraft' | 'cabin' | 'seat' | 'endDate' | 'startTime' | 'endTime' | 'timeZone' | 'arrivalTimeZone' | 'status' | 'sourceId';
 export type TravelColumnMapping = Partial<Record<TravelColumn, string>>;
 export interface TravelImportResult {
   headers: string[];
@@ -15,7 +15,8 @@ export interface TravelBackup extends TravelJournal { version: 1 }
 const aliases: Record<TravelColumn, string[]> = {
   date: ['date', 'startdate', 'departuredate'], title: ['title', 'summary', 'activity'],
   origin: ['from', 'origin', 'departureairport'], destination: ['to', 'destination', 'arrivalairport'],
-  flightNumber: ['flightnumber', 'flight', 'number'], airline: ['airline'],
+  flightNumber: ['flightnumber', 'flight', 'number'], airline: ['airline', 'carrier'],
+  aircraft: ['aircrafttypename', 'aircraft', 'vehicletype'], cabin: ['cabinclass', 'cabin'], seat: ['seat'],
   endDate: ['enddate', 'arrivaldate'], startTime: ['starttime', 'departuretime'], endTime: ['endtime', 'arrivaltime'],
   timeZone: ['timezone', 'departuretimezone'], arrivalTimeZone: ['arrivaltimezone'],
   status: ['status'], sourceId: ['flightflightyid', 'sourceid', 'id'],
@@ -34,9 +35,20 @@ const validZone = (value: string) => { try { new Intl.DateTimeFormat('en', { tim
 const sourceLabel = (value: string) => value.slice(0, 200);
 const emptyRow = (): JournalDraft<TravelItinerary> => ({
   trip_id: null, kind: 'activity', title: '', start_date: null, end_date: null, start_time: null, end_time: null,
-  time_zone: null, arrival_time_zone: null, origin: null, destination: null, notes: '', source_key: null,
-  source_name: null, status: 'planned', is_public: false,
+  time_zone: null, arrival_time_zone: null, origin: null, destination: null,
+  carrier: null, service_number: null, vehicle_type: null, cabin: null, seat: null,
+  duration_minutes: null, delay_minutes: null, distance_km: null,
+  origin_lat: null, origin_lon: null, dest_lat: null, dest_lon: null,
+  notes: '', source_key: null, source_name: null, status: 'planned', is_public: false,
 });
+
+/** Parses a local YYYY-MM-DDTHH:MM(:SS)? timestamp into UTC epoch ms for same-airport diffing. */
+function parseLocalIsoMs(value: string): number | null {
+  const match = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(value);
+  if (!match || !validDate(match[1])) return null;
+  const ms = Date.parse(`${match[1]}T${match[2]}:${match[3]}:${match[4] ?? '00'}Z`);
+  return Number.isFinite(ms) ? ms : null;
+}
 function assertSize(text: string) {
   if (new TextEncoder().encode(text).length > TRAVEL_IMPORT_MAX_BYTES) throw new Error('Choose a file smaller than 5 MB.');
 }
@@ -89,6 +101,12 @@ export function parseTravelCsv(text: string, mapping?: TravelColumnMapping, sour
     row.origin = get('origin') || null; row.destination = get('destination') || null;
     const flight = get('flightNumber'), airline = get('airline');
     row.kind = row.origin || row.destination || flight ? 'flight' : 'activity';
+    row.carrier = airline ? airline.slice(0, 120) : null;
+    row.service_number = (airline && flight ? `${airline} ${flight}` : flight) ? (airline && flight ? `${airline} ${flight}` : flight).slice(0, 40) : null;
+    const aircraft = get('aircraft'), cabin = get('cabin'), seat = get('seat');
+    row.vehicle_type = aircraft ? aircraft.slice(0, 120) : null;
+    row.cabin = cabin ? cabin.slice(0, 60) : null;
+    row.seat = seat ? seat.slice(0, 20) : null;
     if (row.kind !== 'flight' && row.end_date && row.end_date < row.start_date) { issue('End date precedes the start date.'); return; }
     if (row.kind === 'flight' && (!row.origin || !row.destination)) { issue('A flight needs both origin and destination.'); return; }
     row.title = get('title') || [airline, flight, row.origin && row.destination ? `${row.origin} → ${row.destination}` : ''].filter(Boolean).join(' ');
@@ -105,6 +123,12 @@ export function parseTravelCsv(text: string, mapping?: TravelColumnMapping, sour
           issue('Unrecognised Flighty scheduled timestamp; dates and time zones were not guessed.'); return;
         }
         if (value) { row[dateField] = value.slice(0, 10); row[timeField] = value.slice(11); }
+      }
+      const schedArr = parseLocalIsoMs(named('Gate Arrival (Scheduled)'));
+      const actualArr = parseLocalIsoMs(named('Gate Arrival (Actual)'));
+      if (schedArr !== null && actualArr !== null) {
+        const diffMin = Math.round((actualArr - schedArr) / 60000);
+        if (diffMin >= -1440 && diffMin <= 10080) row.delay_minutes = diffMin;
       }
       // Scheduled airport-local times remain local. Missing actuals never establish whether a flight occurred.
       row.notes = 'Scheduled local airport times from Flighty. Time zones were not included in the export.';
@@ -284,9 +308,44 @@ export function validateTravelBackup(text: string): TravelBackup {
     return record;
   });
   const itinerary = read<TravelItinerary>('itinerary', row => {
-    const record = { ...base(row), ...dates(row, row.kind === 'flight'), trip_id: idField(row, 'trip_id', true), kind: enumField(row, 'kind', ['flight', 'train', 'stay', 'activity']), title: stringField(row, 'title'), notes: stringField(row, 'notes', 20000), status: enumField(row, 'status', ['planned', 'completed', 'cancelled']), start_time: stringField(row, 'start_time', 5, true), end_time: stringField(row, 'end_time', 5, true), time_zone: stringField(row, 'time_zone', 100, true), arrival_time_zone: stringField(row, 'arrival_time_zone', 100, true), origin: stringField(row, 'origin', 200, true), destination: stringField(row, 'destination', 200, true), source_key: stringField(row, 'source_key', 500, true), source_name: stringField(row, 'source_name', 200, true) };
+    const optNum = (key: string, min: number, max: number): number | null => {
+      const value = row[key];
+      if (value === undefined || value === null) return null;
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) throw new Error(`Invalid ${key} in backup.`);
+      return value;
+    };
+    const optStr = (key: string, max: number): string | null => (row[key] === undefined ? null : stringField(row, key, max, true));
+    const record: TravelItinerary = {
+      ...base(row),
+      ...dates(row, row.kind === 'flight'),
+      trip_id: idField(row, 'trip_id', true),
+      kind: enumField(row, 'kind', ['flight', 'train', 'ferry', 'bus', 'drive', 'stay', 'activity']),
+      title: stringField(row, 'title'),
+      notes: stringField(row, 'notes', 20000),
+      status: enumField(row, 'status', ['planned', 'completed', 'cancelled']),
+      start_time: stringField(row, 'start_time', 5, true),
+      end_time: stringField(row, 'end_time', 5, true),
+      time_zone: stringField(row, 'time_zone', 100, true),
+      arrival_time_zone: stringField(row, 'arrival_time_zone', 100, true),
+      origin: stringField(row, 'origin', 200, true),
+      destination: stringField(row, 'destination', 200, true),
+      carrier: optStr('carrier', 120),
+      service_number: optStr('service_number', 40),
+      vehicle_type: optStr('vehicle_type', 120),
+      cabin: optStr('cabin', 60),
+      seat: optStr('seat', 20),
+      duration_minutes: optNum('duration_minutes', 0, 100000),
+      delay_minutes: optNum('delay_minutes', -1440, 10080),
+      distance_km: optNum('distance_km', 0, 50000),
+      origin_lat: optNum('origin_lat', -90, 90),
+      origin_lon: optNum('origin_lon', -180, 180),
+      dest_lat: optNum('dest_lat', -90, 90),
+      dest_lon: optNum('dest_lon', -180, 180),
+      source_key: stringField(row, 'source_key', 500, true),
+      source_name: stringField(row, 'source_name', 200, true),
+    };
     if ([record.start_time, record.end_time].some(value => value && !validTime(value)) || [record.time_zone, record.arrival_time_zone].some(value => value && !validZone(value))) throw new Error('Invalid itinerary time or zone.');
-    if (record.kind === 'flight' && record.is_public) throw new Error('Flight records must remain private.');
+    if (record.kind === 'flight' && record.status !== 'completed' && record.is_public) throw new Error('Planned or cancelled flight records must remain private.');
     return record;
   });
   const all = [...trips, ...visits, ...memories, ...itinerary];
@@ -315,4 +374,24 @@ export function importedRowMatches(existing: TravelItinerary, incoming: JournalD
   // never reads it as a change; a journey newly cancelled at the source is news.
   if (incoming.status === 'cancelled' && existing.status !== 'cancelled') return false;
   return (['kind', 'title', 'start_date', 'end_date', 'start_time', 'end_time', 'time_zone', 'arrival_time_zone', 'origin', 'destination'] as const).every(field => existing[field] === incoming[field]);
+}
+
+const ENRICH_META_FIELDS = ['carrier', 'service_number', 'vehicle_type', 'cabin', 'seat', 'duration_minutes', 'delay_minutes', 'distance_km'] as const;
+
+/** Returns only blank metadata fields on an already-saved row that the re-import can fill in. */
+export function enrichmentPatch(
+  existing: TravelItinerary,
+  incoming: JournalDraft<TravelItinerary>,
+): Partial<Pick<TravelItinerary, (typeof ENRICH_META_FIELDS)[number]>> | null {
+  const patch: Partial<Pick<TravelItinerary, (typeof ENRICH_META_FIELDS)[number]>> = {};
+  let changed = false;
+  for (const field of ENRICH_META_FIELDS) {
+    const cur = existing[field];
+    const next = incoming[field];
+    if ((cur === null || cur === undefined || cur === '') && next !== null && next !== undefined && next !== '') {
+      (patch as Record<string, unknown>)[field] = next;
+      changed = true;
+    }
+  }
+  return changed ? patch : null;
 }

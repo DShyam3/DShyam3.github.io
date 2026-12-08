@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTravelBackup, importedRowMatches, parseTravelCsv, parseTravelIcs, validateTravelBackup } from './journal-import';
+import { buildTravelBackup, enrichmentPatch, importedRowMatches, parseTravelCsv, parseTravelIcs, validateTravelBackup } from './journal-import';
 import type { TravelJournal, TravelItinerary } from './journal-types';
 
 const owner = '11111111-1111-4111-8111-111111111111';
@@ -25,11 +25,39 @@ function flighty(overrides: Record<string, string> = {}) {
 }
 
 describe('travel CSV import', () => {
-  it('parses the supplied Flighty column shape using scheduled local times and no sensitive fields', () => {
-    const parsed = parseTravelCsv(flighty());
+  it('parses the supplied Flighty column shape using scheduled local times, captures Wrapped metadata, and strips sensitive fields', () => {
+    const parsed = parseTravelCsv(flighty({
+      'Gate Arrival (Actual)': '2026-10-02T01:35:00',
+      'Aircraft Type Name': 'Airbus A350-1000',
+      'Cabin Class': 'Economy',
+    }));
     expect(parsed.issues).toEqual([]);
-    expect(parsed.rows[0]).toMatchObject({ kind: 'flight', title: 'ZZ 123 AAA → BBB', start_date: '2026-10-01', end_date: '2026-10-02', start_time: '22:30', end_time: '01:15', time_zone: null, status: 'planned', is_public: false, source_key: 'flighty:synthetic-flight-1' });
-    expect(JSON.stringify(parsed.rows)).not.toMatch(/SENSITIVE|12A|Do not import me|22:32/);
+    expect(parsed.rows[0]).toMatchObject({
+      kind: 'flight',
+      title: 'ZZ 123 AAA → BBB',
+      start_date: '2026-10-01',
+      end_date: '2026-10-02',
+      start_time: '22:30',
+      end_time: '01:15',
+      time_zone: null,
+      carrier: 'ZZ',
+      service_number: 'ZZ 123',
+      vehicle_type: 'Airbus A350-1000',
+      cabin: 'Economy',
+      seat: '12A',
+      delay_minutes: 20,
+      status: 'planned',
+      is_public: false,
+      source_key: 'flighty:synthetic-flight-1',
+    });
+    expect(JSON.stringify(parsed.rows)).not.toMatch(/SENSITIVE|Do not import me|22:32/);
+  });
+  it('computes a non-destructive metadata enrichment patch for already-saved flights', () => {
+    const parsed = parseTravelCsv(flighty({ 'Aircraft Type Name': 'Boeing 787-9', 'Cabin Class': 'Business', 'Gate Arrival (Actual)': '2026-10-02T01:10:00' }));
+    const existing = { ...base, id: memoryId, ...parsed.rows[0], carrier: null, vehicle_type: null, cabin: null, seat: null, delay_minutes: null, status: 'completed' } as TravelItinerary;
+    const patch = enrichmentPatch(existing, parsed.rows[0]);
+    expect(patch).toEqual({ carrier: 'ZZ', vehicle_type: 'Boeing 787-9', cabin: 'Business', seat: '12A', delay_minutes: -5 });
+    expect(enrichmentPatch({ ...existing, ...patch }, parsed.rows[0])).toBeNull();
   });
   it('keeps cancellation and refuses unresolved diversions', () => {
     expect(parseTravelCsv(flighty({ Canceled: 'true' })).rows[0].status).toBe('cancelled');

@@ -2981,8 +2981,15 @@ export type Database = {
       travel_itinerary: {
         Row: {
           arrival_time_zone: string | null
+          cabin: string | null
+          carrier: string | null
           created_at: string
+          delay_minutes: number | null
+          dest_lat: number | null
+          dest_lon: number | null
           destination: string | null
+          distance_km: number | null
+          duration_minutes: number | null
           end_date: string | null
           end_time: string | null
           id: string
@@ -2990,7 +2997,11 @@ export type Database = {
           kind: string
           notes: string
           origin: string | null
+          origin_lat: number | null
+          origin_lon: number | null
           owner_id: string
+          seat: string | null
+          service_number: string | null
           source_key: string | null
           source_name: string | null
           start_date: string | null
@@ -3000,12 +3011,20 @@ export type Database = {
           title: string
           trip_id: string | null
           updated_at: string
+          vehicle_type: string | null
         }
         ComputedFields: never
         Insert: {
           arrival_time_zone?: string | null
+          cabin?: string | null
+          carrier?: string | null
           created_at?: string
+          delay_minutes?: number | null
+          dest_lat?: number | null
+          dest_lon?: number | null
           destination?: string | null
+          distance_km?: number | null
+          duration_minutes?: number | null
           end_date?: string | null
           end_time?: string | null
           id?: string
@@ -3013,7 +3032,11 @@ export type Database = {
           kind: string
           notes?: string
           origin?: string | null
+          origin_lat?: number | null
+          origin_lon?: number | null
           owner_id?: string
+          seat?: string | null
+          service_number?: string | null
           source_key?: string | null
           source_name?: string | null
           start_date?: string | null
@@ -3023,11 +3046,19 @@ export type Database = {
           title: string
           trip_id?: string | null
           updated_at?: string
+          vehicle_type?: string | null
         }
         Update: {
           arrival_time_zone?: string | null
+          cabin?: string | null
+          carrier?: string | null
           created_at?: string
+          delay_minutes?: number | null
+          dest_lat?: number | null
+          dest_lon?: number | null
           destination?: string | null
+          distance_km?: number | null
+          duration_minutes?: number | null
           end_date?: string | null
           end_time?: string | null
           id?: string
@@ -3035,7 +3066,11 @@ export type Database = {
           kind?: string
           notes?: string
           origin?: string | null
+          origin_lat?: number | null
+          origin_lon?: number | null
           owner_id?: string
+          seat?: string | null
+          service_number?: string | null
           source_key?: string | null
           source_name?: string | null
           start_date?: string | null
@@ -3045,6 +3080,7 @@ export type Database = {
           title?: string
           trip_id?: string | null
           updated_at?: string
+          vehicle_type?: string | null
         }
         Relationships: [
           {

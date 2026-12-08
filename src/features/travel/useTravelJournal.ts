@@ -9,14 +9,15 @@ import { EMPTY_JOURNAL, type JournalDraft, type JournalRows, type JournalTable, 
 type PublicTables = Database['public']['Tables'];
 const tables = { trips: 'travel_trips', visits: 'travel_visits', memories: 'travel_memories', itinerary: 'travel_itinerary' } as const;
 const commonColumns = 'id,owner_id,created_at,updated_at,is_public';
+const itineraryMetaColumns = 'carrier,service_number,vehicle_type,cabin,duration_minutes,delay_minutes,distance_km,origin_lat,origin_lon,dest_lat,dest_lon';
 const columns = {
   trips: `${commonColumns},title,start_date,end_date,status,notes`,
   visits: `${commonColumns},trip_id,country_code,city_key,city_name,start_date,end_date,status,notes`,
   memories: `${commonColumns},trip_id,visit_id,country_code,city_key,city_name,kind,title,body,category,link_url,photo_path,is_cover,sort_order`,
-  itinerary: `${commonColumns},trip_id,kind,title,start_date,end_date,start_time,end_time,time_zone,arrival_time_zone,origin,destination,notes,source_key,source_name,status`,
+  itinerary: `${commonColumns},trip_id,kind,title,start_date,end_date,start_time,end_time,time_zone,arrival_time_zone,origin,destination,${itineraryMetaColumns},seat,notes,source_key,source_name,status`,
 } as const;
-// Anonymous readers have no grant on source_key / source_name, so the public list omits them.
-const publicItineraryColumns = `${commonColumns},trip_id,kind,title,start_date,end_date,start_time,end_time,time_zone,arrival_time_zone,origin,destination,notes,status`;
+// Anonymous readers have no grant on source_key / source_name / seat, so the public list omits them.
+const publicItineraryColumns = `${commonColumns},trip_id,kind,title,start_date,end_date,start_time,end_time,time_zone,arrival_time_zone,origin,destination,${itineraryMetaColumns},notes,status`;
 
 export const travelJournalQuery = (userId: string | undefined, isAdmin: boolean) =>
   queryOptions<TravelJournal>({
@@ -36,7 +37,7 @@ export const travelJournalQuery = (userId: string | undefined, isAdmin: boolean)
           row => row.id,
         );
         if (result.error) throw new Error('Travel journal could not be loaded.');
-        if (table === 'itinerary' && !isAdmin) return result.data.map(row => ({ ...row, source_key: null, source_name: null })) as JournalRows[K][];
+        if (table === 'itinerary' && !isAdmin) return result.data.map(row => ({ ...row, seat: null, source_key: null, source_name: null })) as JournalRows[K][];
         return result.data;
       }
       const [trips, visits, memories, itinerary] = await Promise.all([
@@ -122,6 +123,35 @@ export function useTravelJournal() {
     });
   }, [mutateAsync, userId]);
 
+  const enrichItinerary = useCallback(async (updates: { id: string; updated_at: string; patch: Partial<TravelItinerary> }[]) => {
+    if (!updates.length || updates.length > 2000) return;
+    await mutateAsync(async () => {
+      if (!userId) throw new Error('Sign in as the owner to edit travel.');
+      for (const { id, updated_at, patch } of updates) {
+        const { error } = await supabase
+          .from('travel_itinerary')
+          .update(patch)
+          .eq('id', id)
+          .eq('owner_id', userId)
+          .eq('updated_at', updated_at);
+        if (error) throw new Error('Could not update metadata on all saved flights. Refresh and try again.');
+      }
+    });
+  }, [mutateAsync, userId]);
+
+  const setCompletedFlightsPublic = useCallback(async (isPublic: boolean) => {
+    await mutateAsync(async () => {
+      if (!userId) throw new Error('Sign in as the owner to edit travel.');
+      const { error } = await supabase
+        .from('travel_itinerary')
+        .update({ is_public: isPublic })
+        .eq('owner_id', userId)
+        .eq('kind', 'flight')
+        .eq('status', 'completed');
+      if (error) throw new Error('Could not update flight visibility.');
+    });
+  }, [mutateAsync, userId]);
+
   const restore = useCallback(async (backup: TravelJournal & { version: 1 }) => {
     await mutateAsync(async () => {
       const { error } = await supabase.rpc('travel_restore', { payload: backup as unknown as Json });
@@ -130,8 +160,8 @@ export function useTravelJournal() {
   }, [mutateAsync]);
 
   return useMemo(() => ({ data: isAuthLoading ? EMPTY_JOURNAL : query.data ?? EMPTY_JOURNAL, loading: isAuthLoading || query.isLoading,
-    error: query.error, busy: mutation.isPending, refresh, save, remove, importItinerary, restore }),
-  [isAuthLoading, query.data, query.isLoading, query.error, mutation.isPending, refresh, save, remove, importItinerary, restore]);
+    error: query.error, busy: mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, setCompletedFlightsPublic, restore }),
+  [isAuthLoading, query.data, query.isLoading, query.error, mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, setCompletedFlightsPublic, restore]);
 }
 
 export type JournalController = ReturnType<typeof useTravelJournal>;
