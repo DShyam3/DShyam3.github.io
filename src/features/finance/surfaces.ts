@@ -15,10 +15,10 @@
  */
 
 export const SURFACES = [
-  { key: 'home', label: 'Home', tabs: ['dashboard'] },
-  { key: 'spending', label: 'Spending', tabs: ['transactions', 'budget', 'recurrings', 'transfers'] },
-  { key: 'plan', label: 'Plan', tabs: ['cash-flow', 'forecast', 'goals', 'scenarios'] },
-  { key: 'wealth', label: 'Wealth', tabs: ['accounts', 'debts', 'student-loan', 'investments', 'retirement'] },
+  { key: 'home', label: 'Overview', tabs: ['dashboard'] },
+  { key: 'spending', label: 'Spending', tabs: ['transactions', 'recurrings', 'budget', 'cash-flow', 'transfers'] },
+  { key: 'wealth', label: 'Wealth', tabs: ['accounts', 'investments', 'debts', 'student-loan'] },
+  { key: 'plan', label: 'Plan', tabs: ['forecast', 'goals', 'scenarios', 'retirement'] },
   { key: 'income', label: 'Income', tabs: ['tax-income', 'tax-calculator', 'money-hub'] },
 ] as const;
 
@@ -27,10 +27,10 @@ export type TabKey = (typeof SURFACES)[number]['tabs'][number];
 
 /** Section labels, shown in a surface's second-level nav. */
 export const TAB_LABELS: Record<TabKey, string> = {
-  dashboard: 'Dashboard',
+  dashboard: 'Overview',
   transactions: 'Transactions',
   budget: 'Budget',
-  recurrings: 'Recurrings',
+  recurrings: 'Subscriptions & Bills',
   transfers: 'Transfers',
   'cash-flow': 'Cash Flow',
   forecast: 'Forecast',
@@ -41,7 +41,7 @@ export const TAB_LABELS: Record<TabKey, string> = {
   'student-loan': 'Student Loan',
   investments: 'Investments',
   retirement: 'Retirement',
-  'tax-income': 'Tax & Income',
+  'tax-income': 'Tax & Pay',
   'tax-calculator': 'Tax Calculator',
   'money-hub': 'Money Hub',
 };
@@ -69,7 +69,16 @@ export const pathForSurface = (surface: SurfaceKey): string =>
  * Reads a section out of the URL. An unknown surface or section falls back
  * rather than rendering nothing, so a stale bookmark still lands somewhere.
  */
+const LEGACY_SECTION_REDIRECTS: Partial<Record<string, TabKey>> = {
+  'plan/cash-flow': 'cash-flow',
+  'wealth/retirement': 'retirement',
+};
+
 export const tabFromPath = (surfaceSeg?: string, sectionSeg?: string): TabKey => {
+  if (surfaceSeg && sectionSeg) {
+    const redirected = LEGACY_SECTION_REDIRECTS[`${surfaceSeg}/${sectionSeg}`];
+    if (redirected) return redirected;
+  }
   const surface = SURFACES.find(s => s.key === surfaceSeg);
   if (!surface) return DEFAULT_TAB;
   const section = surface.tabs.find(t => t === sectionSeg);
@@ -90,7 +99,7 @@ export const surfaceForTab = (tab: TabKey): SurfaceKey => surfaceFor(tab).key;
  * and Money Hub on a comparison of scenarios, where a figure about your own
  * finances would answer a question nobody on that screen asked.
  */
-export const SECTIONS_WITH_OWN_HERO: readonly TabKey[] = ['retirement', 'transfers', 'debts', 'student-loan', 'tax-calculator', 'money-hub'];
+export const SECTIONS_WITH_OWN_HERO: readonly TabKey[] = ['dashboard', 'retirement', 'transfers', 'debts', 'student-loan', 'tax-calculator', 'money-hub'];
 
 export const showsSurfaceHero = (tab: TabKey): boolean =>
   !SECTIONS_WITH_OWN_HERO.includes(tab);

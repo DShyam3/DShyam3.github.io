@@ -139,6 +139,25 @@
     var(--shadow-card);
 }
 
+/* Monarch + Copilot unified Finance craft: softer corners, quiet hairlines,
+   and clean single-layer surfaces across every Finance sub-page. */
+.finance-workspace .surface-card {
+  border-radius: 1rem;
+  border-color: hsl(var(--border) / 0.55);
+  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.04);
+}
+
+.finance-workspace .surface-card[data-palette] {
+  background-color: hsl(var(--card) / 0.8);
+  border-color: hsl(var(--border) / 0.6);
+  box-shadow: 0 2px 8px hsl(var(--foreground) / 0.05);
+}
+
+.finance-workspace .finance-hero {
+  border-radius: 1.25rem;
+  border-color: hsl(var(--border) / 0.5);
+}
+
 .about-intro {
   background-color: hsl(var(--popover));
   background-image: none;
