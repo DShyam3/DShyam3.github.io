@@ -293,46 +293,72 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold font-sans text-foreground">Investments</h2>
+          <p className="text-xs font-sans text-muted-foreground mt-1">
+            Portfolio holdings, cost basis, allocation, and growth projection
+          </p>
+        </div>
+        <div className="flex items-center gap-2 self-start sm:self-center">
+          <Button
+            onClick={() => setIsImportOpen(true)}
+            variant="outline"
+            size="sm"
+            className="h-9 rounded-xl px-3 text-xs font-sans"
+          >
+            <Upload className="h-3.5 w-3.5" /> Import CSV
+          </Button>
+          <Button
+            onClick={handleOpenAdd}
+            size="sm"
+            className="h-9 rounded-xl bg-primary px-4 text-xs font-sans text-primary-foreground hover:bg-primary/90"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add asset
+          </Button>
+        </div>
+      </div>
+
       {/* 1. KEY PERFORMANCE METRICS */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors">
-          <div className="space-y-2">
-            <span className="text-xs text-muted-foreground uppercase tracking-wider font-mono">
-              Total Portfolio
+        <Card className="rounded-2xl border border-border/40 bg-card/70 p-5">
+          <div className="space-y-1">
+            <span className="text-xs font-medium text-muted-foreground font-sans">
+              Total portfolio
             </span>
             <div className="text-2xl sm:text-3xl font-mono font-bold tabular-nums text-foreground tracking-tight">
               {formatGBP(portfolioStats.totalPortfolioValue)}
             </div>
             {portfolioStats.investmentAccountsCash > 0 ? (
-              <span className="text-xs text-muted-foreground block font-mono">
-                {portfolioStats.valuatedHoldings}/{holdings.length} valued · incl. {formatGBP(portfolioStats.investmentAccountsCash)} cash
+              <span className="text-xs text-muted-foreground block font-sans">
+                {portfolioStats.valuatedHoldings}/{holdings.length} valued · incl. <span className="font-mono">{formatGBP(portfolioStats.investmentAccountsCash)}</span> cash
               </span>
             ) : (
-              <span className="text-xs text-muted-foreground block font-mono">
+              <span className="text-xs text-muted-foreground block font-sans">
                 {portfolioStats.valuatedHoldings}/{holdings.length} holdings valued
               </span>
             )}
           </div>
         </Card>
 
-        <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors">
-          <div className="space-y-2">
-            <span className="text-xs text-muted-foreground uppercase tracking-wider font-mono">
-              Net Invested
+        <Card className="rounded-2xl border border-border/40 bg-card/70 p-5">
+          <div className="space-y-1">
+            <span className="text-xs font-medium text-muted-foreground font-sans">
+              Net invested
             </span>
             <div className="text-2xl sm:text-3xl font-mono font-bold tabular-nums text-foreground tracking-tight">
               {formatGBP(portfolioStats.totalCost)}
             </div>
-            <span className="text-xs text-muted-foreground block font-mono">
+            <span className="text-xs text-muted-foreground block font-sans">
               Total principal cost basis
             </span>
           </div>
         </Card>
 
-        <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors">
-          <div className="space-y-2">
-            <span className="text-xs text-muted-foreground uppercase tracking-wider font-mono">
-              Total Gain / Loss
+        <Card className="rounded-2xl border border-border/40 bg-card/70 p-5">
+          <div className="space-y-1">
+            <span className="text-xs font-medium text-muted-foreground font-sans">
+              Total gain / loss
             </span>
             <div className={cn(
               "text-2xl sm:text-3xl font-mono font-bold tabular-nums tracking-tight",
@@ -340,16 +366,16 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
             )}>
               {portfolioStats.profitLoss >= 0 ? '+' : ''}{formatGBP(portfolioStats.profitLoss)}
             </div>
-            <span className="text-xs text-muted-foreground block font-mono">
+            <span className="text-xs text-muted-foreground block font-sans">
               Across {portfolioStats.comparableHoldings}/{holdings.length} comparable holdings
             </span>
           </div>
         </Card>
 
-        <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors">
-          <div className="space-y-2">
-            <span className="text-xs text-muted-foreground uppercase tracking-wider font-mono">
-              Rate of Return
+        <Card className="rounded-2xl border border-border/40 bg-card/70 p-5">
+          <div className="space-y-1">
+            <span className="text-xs font-medium text-muted-foreground font-sans">
+              Rate of return
             </span>
             <div className={cn(
               "text-2xl sm:text-3xl font-mono font-bold tabular-nums tracking-tight",
@@ -357,7 +383,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
             )}>
               {portfolioStats.totalReturnPercent >= 0 ? '+' : ''}{portfolioStats.totalReturnPercent.toFixed(2)}%
             </div>
-            <span className="text-xs text-muted-foreground block font-mono">
+            <span className="text-xs text-muted-foreground block font-sans">
               ROI where cost and price are known
             </span>
           </div>
@@ -367,50 +393,31 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
       {/* 2. HOLDINGS LIST & PORTFOLIO ALLOCATION PIE CHART */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Holdings table */}
-        <Card className="rounded-lg border border-border/40 bg-card/50 p-5 lg:col-span-2 flex flex-col justify-between hover:border-border/80 transition-colors">
+        <Card className="rounded-2xl border border-border/40 bg-card/70 p-6 lg:col-span-2 flex flex-col justify-between">
           <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">
-                  Portfolio Holdings
-                </CardTitle>
-                <CardDescription className="text-xs text-muted-foreground font-mono">
-                  {holdings.length} investment assets and return statistics
-                </CardDescription>
-              </div>
-              <div className="flex items-center gap-2 self-start sm:self-center">
-                <Button
-                  onClick={() => setIsImportOpen(true)}
-                  variant="outline"
-                  size="sm"
-                  className="h-8 rounded-lg px-3 text-xs font-mono"
-                >
-                  <Upload className="h-3.5 w-3.5" /> Import CSV
-                </Button>
-                <Button
-                  onClick={handleOpenAdd}
-                  size="sm"
-                  className="flex h-8 items-center gap-2 self-start rounded-lg bg-primary px-4 text-xs font-mono text-primary-foreground hover:bg-primary/90 sm:self-center"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add Asset
-                </Button>
-              </div>
+            <div className="space-y-1">
+              <CardTitle className="text-sm font-sans font-semibold text-foreground">
+                Portfolio holdings
+              </CardTitle>
+              <CardDescription className="text-xs text-muted-foreground font-sans">
+                {holdings.length} investment assets and return statistics
+              </CardDescription>
             </div>
 
             {holdings.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center space-y-3">
-                <div className="bg-muted/20 p-4 rounded-lg border border-border/40">
-                  <Coins className="h-8 w-8 text-muted-foreground/40 animate-pulse" />
+                <div className="bg-muted/20 p-4 rounded-xl border border-border/40">
+                  <Coins className="h-8 w-8 text-muted-foreground/40" />
                 </div>
                 <div className="space-y-1">
-                  <p className="text-xs font-mono font-semibold text-foreground">No holdings added yet</p>
+                  <p className="text-sm font-sans font-medium text-foreground">No holdings added yet</p>
                 </div>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-border/40 text-muted-foreground uppercase font-mono tracking-wider">
+                    <tr className="border-b border-border/40 text-muted-foreground font-sans">
                       <th className="pb-3 pt-1 font-semibold">Asset</th>
                       <th className="pb-3 pt-1 font-semibold">Category</th>
                       <th className="pb-3 pt-1 font-semibold text-right">Shares</th>
@@ -505,14 +512,14 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
         </Card>
 
         {/* Right Column: Asset Allocation (Option B: Treasury Donut) */}
-        <Card className="rounded-lg border border-border/40 bg-card/50 p-5 flex flex-col justify-between hover:border-border/80 transition-colors">
+        <Card className="rounded-2xl border border-border/40 bg-card/70 p-6 flex flex-col justify-between">
           <div className="space-y-4 flex-1 flex flex-col justify-between">
             <div className="space-y-1">
-              <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">
-                Asset Allocation
+              <CardTitle className="text-sm font-sans font-semibold text-foreground">
+                Asset allocation
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground font-mono">
-                {formatGBP(totalAllocated)} across {sortedAllocationData.length} classes
+              <CardDescription className="text-xs text-muted-foreground font-sans">
+                <span className="font-mono">{formatGBP(totalAllocated)}</span> across {sortedAllocationData.length} classes
               </CardDescription>
             </div>
 
