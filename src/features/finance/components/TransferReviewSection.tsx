@@ -176,10 +176,11 @@ export function TransferReviewSection() {
   const visibleSingleLegs = showAllSingleLegs ? singleLegs : singleLegs.slice(0, PREVIEW);
   const autoCount = autoTransferLinks.length + autoInternalSingleLegs.length;
 
-  const accountOf = (id: string): string | null => {
-    const tx = mockTransactions.find(transaction => transaction.id === id);
-    return tx ? (tx.bankAccountId || tx.accountId || null) : null;
-  };
+  const accountByTxId = useMemo(
+    () => new Map(mockTransactions.map(tx => [tx.id, tx.bankAccountId || tx.accountId || null])),
+    [mockTransactions],
+  );
+  const accountOf = (id: string): string | null => accountByTxId.get(id) ?? null;
 
   if (
     pending.length === 0 && fxPending.length === 0 && autoCount === 0

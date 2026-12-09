@@ -6,7 +6,7 @@
  * Pure TypeScript (REHAUL_PLAN.md 7.I, 7.P).
  */
 
-import { canonicalMerchantName, normaliseMerchant, resolveMerchant } from './merchant';
+import { normaliseMerchant, resolveMerchant } from './merchant';
 import { isUncategorisedTransaction } from './review';
 
 export interface ClassifiableTransaction {
@@ -66,7 +66,6 @@ export function extractTransactionFeatures(tx: ClassifiableTransaction): string[
   const features: string[] = [];
   const rawMerchant = (tx.merchant || tx.name || '').trim();
   const resolved = resolveMerchant(rawMerchant);
-  const canonical = canonicalMerchantName(rawMerchant).toLowerCase();
   const normalised = normaliseMerchant(rawMerchant);
 
   if (resolved.slug) {
@@ -79,12 +78,6 @@ export function extractTransactionFeatures(tx: ClassifiableTransaction): string[
   }
   for (let i = 0; i < words.length - 1; i += 1) {
     features.push(`bi:${words[i]}_${words[i + 1]}`);
-  }
-
-  // Character 3-grams on the first 24 chars of canonical name catch spelling variants
-  const compact = canonical.replace(/[^a-z0-9]/g, '').slice(0, 24);
-  for (let i = 0; i <= compact.length - 3; i += 1) {
-    features.push(`g3:${compact.slice(i, i + 3)}`);
   }
 
   features.push(tx.amount >= 0 ? 'dir:out' : 'dir:in');
