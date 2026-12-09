@@ -63,10 +63,10 @@ function CreditScoreTooltip({
   return (
     <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs font-mono text-popover-foreground shadow-md">
       <p className="text-muted-foreground">{point.date}</p>
-      <p className="mt-0.5 tabular-nums font-bold" style={{ color: point.color }}>
+      <p className="mt-1 tabular-nums font-bold" style={{ color: point.color }}>
         {point.score} <span className="font-normal text-muted-foreground">/ {point.maxScore}</span>
       </p>
-      <div className="mt-0.5 flex items-center gap-2 text-xs">
+      <div className="mt-1 flex items-center gap-2 text-xs">
         <span className="text-muted-foreground">{point.ratingText}</span>
         {point.delta !== null && point.delta !== 0 && (
           <span className={cn('tabular-nums font-semibold', point.delta > 0 ? 'text-positive' : 'text-destructive')}>

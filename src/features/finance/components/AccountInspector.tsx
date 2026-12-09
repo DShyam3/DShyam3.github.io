@@ -33,8 +33,8 @@ function MonthlyTooltip({
   return (
     <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
       <p className="font-medium">{item.label}</p>
-      <p className="mt-0.5 tabular-nums font-semibold">{formatGBP(item.spend)}</p>
-      <p className="mt-0.5 text-muted-foreground tabular-nums">
+      <p className="mt-1 tabular-nums font-semibold">{formatGBP(item.spend)}</p>
+      <p className="mt-1 text-muted-foreground tabular-nums">
         {item.txCount} {item.txCount === 1 ? 'transaction' : 'transactions'}
       </p>
     </div>
@@ -157,7 +157,7 @@ function AccountInspectorBody({
             {summary.tenure ? (
               <>
                 <span className="font-medium">{summary.tenure.label}</span>
-                <span className="block text-xs text-muted-foreground mt-0.5">
+                <span className="block text-xs text-muted-foreground mt-1">
                   {summary.tenure.source === 'opened' ? 'Opened ' : 'First tx '}
                   {formatIsoMonthYear(summary.tenure.since)}
                 </span>
@@ -200,7 +200,7 @@ function AccountInspectorBody({
                 {formatGBP(summary.allTimeSpend)}
               </p>
               {summary.monthly.length > 0 && (
-                <p className="mt-0.5 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Since {summary.monthly[0].label}
                 </p>
               )}
@@ -210,14 +210,14 @@ function AccountInspectorBody({
               <p className="mt-1 text-base font-semibold tabular-nums break-words">
                 {formatGBP(summary.thisYearSpend)}
               </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">Year to date</p>
+              <p className="mt-1 text-xs text-muted-foreground">Year to date</p>
             </div>
             <div className="rounded-xl border border-border/60 bg-muted/20 p-3 min-w-0">
               <p className="text-xs text-muted-foreground">Avg / month</p>
               <p className="mt-1 text-base font-semibold tabular-nums break-words">
                 {formatGBP(summary.avgMonthlySpend)}
               </p>
-              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+              <p className="mt-1 text-xs text-muted-foreground tabular-nums">
                 Across {summary.trackedMonths} {summary.trackedMonths === 1 ? 'month' : 'months'}
               </p>
             </div>
@@ -226,7 +226,7 @@ function AccountInspectorBody({
               <p className="mt-1 text-base font-semibold tabular-nums break-words">
                 {summary.peakMonth ? formatGBP(summary.peakMonth.spend) : '—'}
               </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+              <p className="mt-1 text-xs text-muted-foreground">
                 {summary.peakMonth ? summary.peakMonth.label : 'No spend'}
               </p>
             </div>
@@ -253,7 +253,7 @@ function AccountInspectorBody({
               </p>
             </div>
             {showRangeToggle && (
-              <div className="inline-flex rounded-lg border border-border/60 bg-muted/30 p-0.5" role="group" aria-label="Monthly chart range">
+              <div className="inline-flex rounded-lg border border-border/60 bg-muted/30 p-1" role="group" aria-label="Monthly chart range">
                 {(
                   [
                     { id: 'all', label: 'All' },
@@ -267,7 +267,7 @@ function AccountInspectorBody({
                     aria-pressed={range === opt.id}
                     onClick={() => selectRange(opt.id)}
                     className={cn(
-                      'rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'rounded-md px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       range === opt.id
                         ? 'bg-background text-foreground shadow-xs'
                         : 'text-muted-foreground hover:text-foreground',
@@ -281,7 +281,7 @@ function AccountInspectorBody({
           </div>
 
           {summary.yearly.length > 1 && (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by year">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by year">
               {summary.yearly.map(y => {
                 const active = range === y.year;
                 return (
@@ -291,7 +291,7 @@ function AccountInspectorBody({
                     aria-pressed={active}
                     onClick={() => selectRange(active ? 'all' : y.year)}
                     className={cn(
-                      'rounded-full border px-2.5 py-0.5 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'rounded-full border px-3 py-1 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       active
                         ? 'border-primary/60 bg-primary/15 text-foreground font-medium'
                         : 'border-border/60 bg-muted/20 text-muted-foreground hover:border-border hover:text-foreground',
@@ -348,7 +348,7 @@ function AccountInspectorBody({
           </div>
 
           {visibleMonthly.length <= 12 && (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Inspect a month">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Inspect a month">
               {visibleMonthly.map(item => {
                 const active = activeMonthKey === item.key;
                 const empty = item.txCount === 0;
@@ -360,7 +360,7 @@ function AccountInspectorBody({
                     disabled={empty}
                     onClick={() => toggleMonth(item.key)}
                     className={cn(
-                      'rounded-md border px-2 py-0.5 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'rounded-md border px-2 py-1 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       active
                         ? 'border-primary/60 bg-primary/15 text-foreground font-medium'
                         : empty
@@ -376,7 +376,7 @@ function AccountInspectorBody({
           )}
 
           {activeMonth && (
-            <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5 space-y-2.5">
+            <div className="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold">
@@ -403,7 +403,7 @@ function AccountInspectorBody({
                       <li key={tx.id} className="py-2 flex justify-between gap-3 text-xs">
                         <span className="min-w-0 break-words">
                           {tx.name}
-                          <span className="block text-muted-foreground mt-0.5">
+                          <span className="block text-muted-foreground mt-1">
                             {tx.date}{tx.category ? ` · ${tx.category}` : ''}
                           </span>
                         </span>
@@ -445,7 +445,7 @@ function AccountInspectorBody({
                     aria-pressed={active}
                     onClick={() => selectRange(active ? 'all' : row.year)}
                     className={cn(
-                      'w-full rounded-lg p-1.5 -mx-1.5 text-left space-y-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'w-full rounded-lg p-2 -mx-2 text-left space-y-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       active ? 'bg-primary/10' : 'hover:bg-muted/30',
                     )}
                   >
@@ -453,7 +453,7 @@ function AccountInspectorBody({
                       <span className="font-medium tabular-nums">
                         {row.year}
                         {row.monthsElapsed < 12 && (
-                          <span className="ml-1.5 font-normal text-muted-foreground">
+                          <span className="ml-2 font-normal text-muted-foreground">
                             ({row.monthsElapsed}m)
                           </span>
                         )}
