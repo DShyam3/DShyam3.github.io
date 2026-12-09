@@ -1,0 +1,239 @@
+/**
+ * Copilot-style Transaction Fixes & Merchant Dossiers.
+ *
+ * Pure, deterministic derivation over the ledger (works with 0 AI keys):
+ *  - `buildTransactionFixes`: surfaces 1-click refund matches and ML/history
+ *    category fixes (`Uber Eats: Transportation -> Restaurants`) with stable
+ *    fingerprints so dismissed suggestions stay quiet.
+ *  - `buildMerchantDossier`: aggregates 2020-now lifetime spend, visits,
+ *    average basket, monthly series, and account split for any merchant.
+ */
+
+import { canonicalMerchantName, resolveMerchant } from './merchant';
+import { isUncategorisedTransaction } from './review';
+import {
+  predictTransactionCategory,
+  type ClassifiableTransaction,
+  type TransactionClassifier,
+} from './tx-classifier';
+import { findRefundCandidates, type NettingCandidateTransaction } from './tx-netting';
+
+export type TransactionFix =
+  | {
+      kind: 'refund_match';
+      fingerprint: string;
+      parentTransactionId: string;
+      inflowTransactionId: string;
+      merchantName: string;
+      parentDate: string;
+      parentAmount: number;
+      refundAmount: number;
+      daysApart: number;
+    }
+  | {
+      kind: 'category_fix';
+      fingerprint: string;
+      transactionId: string;
+      merchantName: string;
+      amount: number;
+      date: string;
+      fromCategory: string;
+      toCategory: string;
+      confidence: number;
+    };
+
+export interface FixableTransaction extends ClassifiableTransaction, NettingCandidateTransaction {
+  isReviewed?: boolean;
+}
+
+export interface BuildTransactionFixesOptions {
+  transactions: readonly FixableTransaction[];
+  classifier: TransactionClassifier;
+  excludedTransferIds?: ReadonlySet<string>;
+  alreadyNettedInflowIds?: ReadonlySet<string>;
+  dismissedFingerprints?: ReadonlySet<string>;
+  maxFixes?: number;
+}
+
+/**
+ * Generates high-signal, 1-click transaction fixes:
+ *  1. Refund candidates (same merchant inflow within 60 days <= spend).
+ *  2. Medium-confidence ML categories on uncategorised rows (0.55..0.85).
+ *  3. Bank-vs-history category disagreements where the owner's history for that
+ *     merchant strongly agrees (>= 3 past rows & >= 80% consensus) on a
+ *     different category than the bank assigned.
+ */
+export function buildTransactionFixes({
+  transactions,
+  classifier,
+  excludedTransferIds = new Set(),
+  alreadyNettedInflowIds = new Set(),
+  dismissedFingerprints = new Set(),
+  maxFixes = 25,
+}: BuildTransactionFixesOptions): TransactionFix[] {
+  const fixes: TransactionFix[] = [];
+  const txById = new Map(transactions.map(tx => [tx.id, tx]));
+
+  // 1. Refund matches
+  const refundSkip = new Set<string>(excludedTransferIds);
+  for (const id of alreadyNettedInflowIds) refundSkip.add(id);
+  const refunds = findRefundCandidates(transactions, refundSkip);
+  for (const refund of refunds) {
+    const fingerprint = `refund:${refund.parentTransactionId}:${refund.inflowTransactionId}`;
+    if (dismissedFingerprints.has(fingerprint)) continue;
+    const parent = txById.get(refund.parentTransactionId);
+    fixes.push({
+      kind: 'refund_match',
+      fingerprint,
+      parentTransactionId: refund.parentTransactionId,
+      inflowTransactionId: refund.inflowTransactionId,
+      merchantName: canonicalMerchantName(refund.merchantName),
+      parentDate: parent?.date ?? '',
+      parentAmount: refund.parentAmount,
+      refundAmount: refund.refundAmount,
+      daysApart: refund.daysApart,
+    });
+  }
+
+  // 2. Category fixes (uncategorised medium-confidence OR bank-vs-history disagreement)
+  const sortedNewest = [...transactions].sort((a, b) => b.date.localeCompare(a.date));
+  for (const tx of sortedNewest) {
+    if (excludedTransferIds.has(tx.id)) continue;
+    if (tx.userModified === true) continue;
+
+    const currentCat = tx.category?.trim() ?? '';
+    const uncategorised = isUncategorisedTransaction(tx);
+    const slug = resolveMerchant((tx.merchant || tx.name || '').trim()).slug;
+
+    if (uncategorised) {
+      const pred = predictTransactionCategory(classifier, tx);
+      if (!pred || pred.confidence < 0.55 || pred.confidence >= 0.85) continue;
+      const fingerprint = `cat:${tx.id}:${pred.category}`;
+      if (dismissedFingerprints.has(fingerprint)) continue;
+      fixes.push({
+        kind: 'category_fix',
+        fingerprint,
+        transactionId: tx.id,
+        merchantName: canonicalMerchantName(tx.merchant || tx.name),
+        amount: tx.amount,
+        date: tx.date,
+        fromCategory: currentCat || 'Uncategorised',
+        toCategory: pred.category,
+        confidence: pred.confidence,
+      });
+      continue;
+    }
+
+    // Disagreement with bank category: require strong merchant history consensus (>= 3 rows & >= 80%)
+    if (!slug) continue;
+    const history = classifier.merchantCategoryCounts.get(slug);
+    if (!history) continue;
+    let totalForMerchant = 0;
+    let bestCat = '';
+    let bestCount = 0;
+    for (const [cat, count] of history) {
+      totalForMerchant += count;
+      if (count > bestCount) {
+        bestCount = count;
+        bestCat = cat;
+      }
+    }
+    if (bestCat === currentCat || bestCount < 3) continue;
+    const consensus = bestCount / totalForMerchant;
+    if (consensus < 0.8) continue;
+
+    const fingerprint = `cat:${tx.id}:${bestCat}`;
+    if (dismissedFingerprints.has(fingerprint)) continue;
+    fixes.push({
+      kind: 'category_fix',
+      fingerprint,
+      transactionId: tx.id,
+      merchantName: canonicalMerchantName(tx.merchant || tx.name),
+      amount: tx.amount,
+      date: tx.date,
+      fromCategory: currentCat,
+      toCategory: bestCat,
+      confidence: Math.round(consensus * 1000) / 1000,
+    });
+  }
+
+  return fixes.slice(0, maxFixes);
+}
+
+export interface MerchantDossierTransaction {
+  id: string;
+  name: string;
+  merchant?: string | null;
+  amount: number;
+  date: string;
+  category?: string | null;
+  bankAccountId?: string;
+  accountId?: string;
+}
+
+export interface MerchantDossier {
+  slug: string;
+  canonicalName: string;
+  totalSpend: number;
+  totalRefunds: number;
+  netSpend: number;
+  visitCount: number;
+  averageBasket: number;
+  firstDate: string | null;
+  lastDate: string | null;
+  monthlySeries: Array<{ month: string; spend: number }>;
+  transactions: MerchantDossierTransaction[];
+}
+
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/**
+ * Aggregates lifetime (2020-now) spending, visit count, average basket, and
+ * monthly trend for all transactions sharing a canonical merchant slug.
+ */
+export function buildMerchantDossier(
+  transactions: readonly MerchantDossierTransaction[],
+  merchantRawOrSlug: string,
+): MerchantDossier {
+  const resolved = resolveMerchant(merchantRawOrSlug);
+  const targetSlug = resolved.slug;
+  const matched = transactions
+    .filter(tx => resolveMerchant((tx.merchant || tx.name || '').trim()).slug === targetSlug)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  let totalSpend = 0;
+  let totalRefunds = 0;
+  let spendVisits = 0;
+  const byMonth = new Map<string, number>();
+
+  for (const tx of matched) {
+    if (tx.amount > 0) {
+      totalSpend += tx.amount;
+      spendVisits += 1;
+      const month = tx.date.slice(0, 7);
+      if (/^\d{4}-\d{2}$/.test(month)) {
+        byMonth.set(month, (byMonth.get(month) ?? 0) + tx.amount);
+      }
+    } else if (tx.amount < 0) {
+      totalRefunds += Math.abs(tx.amount);
+    }
+  }
+
+  const monthlySeries = [...byMonth.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([month, spend]) => ({ month, spend: round2(spend) }));
+
+  return {
+    slug: targetSlug,
+    canonicalName: canonicalMerchantName(merchantRawOrSlug),
+    totalSpend: round2(totalSpend),
+    totalRefunds: round2(totalRefunds),
+    netSpend: round2(Math.max(0, totalSpend - totalRefunds)),
+    visitCount: spendVisits,
+    averageBasket: spendVisits > 0 ? round2(totalSpend / spendVisits) : 0,
+    firstDate: matched.length > 0 ? matched[matched.length - 1]!.date : null,
+    lastDate: matched.length > 0 ? matched[0]!.date : null,
+    monthlySeries,
+    transactions: matched,
+  };
+}

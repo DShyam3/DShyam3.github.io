@@ -2061,8 +2061,14 @@ CREATE TABLE IF NOT EXISTS "public"."finance_category_rules" (
     "merchant_pattern" "text" NOT NULL,
     "category" "text" NOT NULL,
     "rename_to" "text",
+    "account_id" "text",
+    "min_amount" numeric,
+    "max_amount" numeric,
+    "direction" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "finance_category_rules_direction_check"
+        CHECK ("direction" IS NULL OR "direction" IN ('spend', 'income'))
 );
 
 ALTER TABLE "public"."finance_category_rules" OWNER TO "postgres";
@@ -2197,3 +2203,78 @@ CREATE POLICY "Admin delete uk_bank_holidays" ON "public"."uk_bank_holidays"
 
 GRANT SELECT ON TABLE "public"."uk_bank_holidays" TO "anon", "authenticated";
 GRANT ALL ON TABLE "public"."uk_bank_holidays" TO "service_role";
+
+CREATE TABLE IF NOT EXISTS "public"."finance_transaction_netting" (
+    "id" "text" NOT NULL,
+    "profile_id" "uuid" NOT NULL,
+    "parent_transaction_id" "text" NOT NULL,
+    "inflow_transaction_id" "text" NOT NULL,
+    "kind" "text" NOT NULL,
+    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "finance_transaction_netting_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "finance_transaction_netting_profile_id_fkey"
+        FOREIGN KEY ("profile_id") REFERENCES "public"."finance_profiles"("id") ON DELETE CASCADE,
+    CONSTRAINT "finance_transaction_netting_profile_parent_fkey"
+        FOREIGN KEY ("profile_id", "parent_transaction_id")
+        REFERENCES "public"."finance_transactions"("profile_id", "id") ON DELETE CASCADE,
+    CONSTRAINT "finance_transaction_netting_profile_inflow_fkey"
+        FOREIGN KEY ("profile_id", "inflow_transaction_id")
+        REFERENCES "public"."finance_transactions"("profile_id", "id") ON DELETE CASCADE,
+    CONSTRAINT "finance_transaction_netting_distinct_legs_check"
+        CHECK ("parent_transaction_id" <> "inflow_transaction_id"),
+    CONSTRAINT "finance_transaction_netting_kind_check"
+        CHECK ("kind" IN ('refund', 'reimbursement'))
+);
+
+ALTER TABLE "public"."finance_transaction_netting" OWNER TO "postgres";
+
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_finance_transaction_netting_profile_inflow"
+    ON "public"."finance_transaction_netting" ("profile_id", "inflow_transaction_id");
+
+CREATE INDEX IF NOT EXISTS "idx_finance_transaction_netting_profile_parent"
+    ON "public"."finance_transaction_netting" ("profile_id", "parent_transaction_id");
+
+ALTER TABLE "public"."finance_transaction_netting" ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Admin Only" ON "public"."finance_transaction_netting"
+    TO "authenticated"
+    USING ((SELECT "public"."is_admin"()))
+    WITH CHECK ((SELECT "public"."is_admin"()));
+
+REVOKE ALL ON TABLE "public"."finance_transaction_netting" FROM "anon";
+REVOKE ALL ON TABLE "public"."finance_transaction_netting" FROM "authenticated";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."finance_transaction_netting" TO "authenticated";
+GRANT ALL ON TABLE "public"."finance_transaction_netting" TO "service_role";
+
+COMMENT ON TABLE "public"."finance_transaction_netting" IS
+    'Links a refund or friend-reimbursement inflow to a parent spending transaction so spending totals reflect net out-of-pocket cost without mutating raw bank amounts.';
+
+CREATE TABLE IF NOT EXISTS "public"."finance_dismissed_suggestions" (
+    "id" "text" NOT NULL,
+    "profile_id" "uuid" NOT NULL,
+    "fingerprint" "text" NOT NULL,
+    "dismissed_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "finance_dismissed_suggestions_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "finance_dismissed_suggestions_profile_id_fkey"
+        FOREIGN KEY ("profile_id") REFERENCES "public"."finance_profiles"("id") ON DELETE CASCADE
+);
+
+ALTER TABLE "public"."finance_dismissed_suggestions" OWNER TO "postgres";
+
+CREATE UNIQUE INDEX IF NOT EXISTS "idx_finance_dismissed_suggestions_profile_fingerprint"
+    ON "public"."finance_dismissed_suggestions" ("profile_id", "fingerprint");
+
+ALTER TABLE "public"."finance_dismissed_suggestions" ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Admin Only" ON "public"."finance_dismissed_suggestions"
+    TO "authenticated"
+    USING ((SELECT "public"."is_admin"()))
+    WITH CHECK ((SELECT "public"."is_admin"()));
+
+REVOKE ALL ON TABLE "public"."finance_dismissed_suggestions" FROM "anon";
+REVOKE ALL ON TABLE "public"."finance_dismissed_suggestions" FROM "authenticated";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."finance_dismissed_suggestions" TO "authenticated";
+GRANT ALL ON TABLE "public"."finance_dismissed_suggestions" TO "service_role";
+
+COMMENT ON TABLE "public"."finance_dismissed_suggestions" IS
+    'Dismissed deterministic finance suggestions (Transaction fixes, Budget rebalance proposals, Insights) keyed by profile and deterministic fingerprint.';

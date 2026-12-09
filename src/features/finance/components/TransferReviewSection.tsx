@@ -20,10 +20,18 @@ import { Badge } from '@/components/ui/badge';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { formatDate } from '@/lib/format-date';
 import {
-  findSingleLegTransferCandidates, findTransferCycles, findTransferPairCandidates,
-  TRANSFER_MATCH_WINDOW_DAYS, transferPairKey,
-  type SingleLegSignal, type TransferCandidateTransaction, type TransferSignal,
+  findCrossCurrencyTransferCandidates,
+  findSingleLegTransferCandidates,
+  findTransferCycles,
+  findTransferPairCandidates,
+  isHighConfidenceTransferPair,
+  TRANSFER_MATCH_WINDOW_DAYS,
+  transferPairKey,
+  type SingleLegSignal,
+  type TransferCandidateTransaction,
+  type TransferSignal,
 } from '@/lib/finance/transfer-detection';
+import { findRefundCandidates } from '@/lib/finance/tx-netting';
 import { RotateCcw, X } from 'lucide-react';
 
 /** Rows of each list shown before "Show all". Every queue here can reach
@@ -36,6 +44,8 @@ const SIGNAL_LABEL: Record<Exclude<TransferSignal, 'exact_amount'>, string> = {
   provider_says_transfer: 'Bank calls it a transfer',
   name_suggests_transfer: 'Name says transfer',
   savings_category: 'Savings category',
+  card_repayment: 'Card repayment',
+  account_name_match: 'Account name match',
 };
 
 export function TransferReviewSection() {
@@ -44,12 +54,17 @@ export function TransferReviewSection() {
     transferLinks, transferExclusionsFailed, saveTransferLink, deleteTransferLink,
     transferDismissals, dismissTransferPair, restoreTransferPair,
     transferSingleLegs, decideTransferSingleLeg, undoTransferSingleLeg,
+    autoTransferLinks, autoInternalSingleLegs,
+    transactionNetting, transactionNettingAvailable,
+    saveTransactionNetting, deleteTransactionNetting,
   } = useFinanceData();
+  const [showAutoLinked, setShowAutoLinked] = useState(false);
   const [showDismissed, setShowDismissed] = useState(false);
   const [showAllSingleLegs, setShowAllSingleLegs] = useState(false);
   const [showAllPending, setShowAllPending] = useState(false);
   const [showAllLinks, setShowAllLinks] = useState(false);
   const [showExternalLegs, setShowExternalLegs] = useState(false);
+  const [showAllRefunds, setShowAllRefunds] = useState(false);
 
   const accountName = (id: string | null | undefined): string =>
     (id && bankAccounts.find(account => account.id === id)?.name) || 'Unknown account';
@@ -77,45 +92,89 @@ export function TransferReviewSection() {
   /* Legs of a confirmed link are left out before pairing, not filtered out of
      the result afterwards: a row already spoken for must not claim the
      closest match for an unconfirmed one. */
-  const candidateTransactions = useMemo(
-    (): TransferCandidateTransaction[] => mockTransactions.map(tx => ({
-      id: tx.id,
-      date: tx.date,
-      name: tx.name,
-      amount: tx.amount,
-      accountId: tx.bankAccountId || tx.accountId || null,
-      category: tx.category,
-      providerCategory: tx.providerCategory,
-    })),
-    [mockTransactions],
-  );
+  const candidateTransactions = useMemo((): TransferCandidateTransaction[] => {
+    const accountsById = new Map(bankAccounts.map(a => [a.id, a]));
+    return mockTransactions.map(tx => {
+      const accountId = tx.bankAccountId || tx.accountId || null;
+      const account = accountId ? accountsById.get(accountId) : undefined;
+      return {
+        id: tx.id,
+        date: tx.date,
+        name: tx.name,
+        amount: tx.amount,
+        accountId,
+        accountType: account?.type,
+        accountName: account?.name,
+        accountIssuer: account?.issuer,
+        category: tx.category,
+        providerCategory: tx.providerCategory,
+      };
+    });
+  }, [mockTransactions, bankAccounts]);
 
+  /* Only ambiguous pairs require human review; high-confidence pairs are
+     auto-linked at read time and shown in the collapsible audit list below. */
   const pending = useMemo(
     () => findTransferPairCandidates(
       candidateTransactions.filter(tx => !linkedIds.has(tx.id)),
       TRANSFER_MATCH_WINDOW_DAYS,
       dismissedKeys,
-    ),
+    ).filter(pair => !isHighConfidenceTransferPair(pair)),
     [candidateTransactions, linkedIds, dismissedKeys],
   );
 
+  const autoExcludedIds = useMemo(() => {
+    const ids = new Set(linkedIds);
+    for (const pair of autoTransferLinks) {
+      ids.add(pair.outflowId);
+      ids.add(pair.inflowId);
+    }
+    for (const leg of autoInternalSingleLegs) ids.add(leg.transactionId);
+    return ids;
+  }, [linkedIds, autoTransferLinks, autoInternalSingleLegs]);
+
+  const fxPending = useMemo(() => {
+    const busy = new Set(autoExcludedIds);
+    for (const pair of pending) {
+      busy.add(pair.outflowId);
+      busy.add(pair.inflowId);
+    }
+    return findCrossCurrencyTransferCandidates(candidateTransactions, busy, dismissedKeys);
+  }, [candidateTransactions, autoExcludedIds, pending, dismissedKeys]);
+
   const cycles = useMemo(() => findTransferCycles(pending), [pending]);
 
-  /* A row already in a pair -- confirmed or still proposed -- is answered
-     there, and a row with a verdict is answered already. */
+  /* A row already in a pair -- confirmed, auto-linked, or still proposed -- is
+     answered there, and a row with a verdict or auto-internal rule is answered. */
   const singleLegs = useMemo(() => {
-    const answered = new Set(linkedIds);
+    const answered = new Set(autoExcludedIds);
     for (const pair of pending) {
       answered.add(pair.outflowId);
       answered.add(pair.inflowId);
     }
+    for (const fx of fxPending) {
+      answered.add(fx.outflowId);
+      answered.add(fx.inflowId);
+    }
     for (const decision of transferSingleLegs) answered.add(decision.transactionId);
     return findSingleLegTransferCandidates(candidateTransactions, answered);
-  }, [candidateTransactions, linkedIds, pending, transferSingleLegs]);
+  }, [candidateTransactions, autoExcludedIds, pending, fxPending, transferSingleLegs]);
+
+  const refundCandidates = useMemo(() => {
+    const skip = new Set(autoExcludedIds);
+    for (const decision of transferSingleLegs) {
+      if (decision.verdict === 'internal') skip.add(decision.transactionId);
+    }
+    for (const net of transactionNetting) {
+      skip.add(net.inflowTransactionId);
+    }
+    return findRefundCandidates(mockTransactions, skip);
+  }, [mockTransactions, autoExcludedIds, transferSingleLegs, transactionNetting]);
 
   const internalLegs = transferSingleLegs.filter(decision => decision.verdict === 'internal');
   const externalLegs = transferSingleLegs.filter(decision => decision.verdict === 'external');
   const visibleSingleLegs = showAllSingleLegs ? singleLegs : singleLegs.slice(0, PREVIEW);
+  const autoCount = autoTransferLinks.length + autoInternalSingleLegs.length;
 
   const accountOf = (id: string): string | null => {
     const tx = mockTransactions.find(transaction => transaction.id === id);
@@ -123,9 +182,11 @@ export function TransferReviewSection() {
   };
 
   if (
-    pending.length === 0 && transferLinks.length === 0
-    && transferDismissals.length === 0 && singleLegs.length === 0
-    && transferSingleLegs.length === 0 && !transferExclusionsFailed
+    pending.length === 0 && fxPending.length === 0 && autoCount === 0
+    && transferLinks.length === 0 && transferDismissals.length === 0
+    && singleLegs.length === 0 && transferSingleLegs.length === 0
+    && refundCandidates.length === 0 && transactionNetting.length === 0
+    && !transferExclusionsFailed
   ) return null;
 
   return (
@@ -207,6 +268,106 @@ export function TransferReviewSection() {
             >
               {showAllPending ? 'Show fewer' : `Show all ${pending.length}`}
             </button>
+          )}
+        </div>
+      )}
+
+      {fxPending.length > 0 && (
+        <div className="space-y-2 pt-1 border-t border-border/20">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground font-mono">
+            Possible FX transfers ({fxPending.length})
+          </h4>
+          {fxPending.slice(0, PREVIEW).map(fx => (
+            <div
+              key={`${fx.outflowId}_${fx.inflowId}`}
+              className="flex flex-wrap items-center gap-3 rounded-lg border border-border/40 bg-card/40 px-3 py-2"
+            >
+              <div className="min-w-0 grow basis-60 space-y-1">
+                <div className="text-xs font-semibold text-foreground font-mono truncate">
+                  {transactionName(fx.outflowId)} ({accountName(fx.fromAccountId)})
+                  {' → '}
+                  {transactionName(fx.inflowId)} ({accountName(fx.toAccountId)})
+                </div>
+                <div className="text-xs text-muted-foreground font-mono">
+                  {formatGBP(fx.outflowAmount)} → {formatGBP(fx.inflowAmount)} · {fx.daysApart === 0 ? 'same day' : `${fx.daysApart}d apart`} · ~{Math.round(fx.diffRatio * 100)}% FX diff
+                </div>
+              </div>
+              <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => void dismissTransferPair(fx.outflowId, fx.inflowId)}
+                  className="h-7 rounded-lg text-xs font-mono text-muted-foreground"
+                >
+                  Not a transfer
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => void saveTransferLink(fx.outflowId, fx.inflowId)}
+                  className="h-7 rounded-lg bg-primary text-primary-foreground text-xs font-mono"
+                >
+                  Confirm
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {autoCount > 0 && (
+        <div className="space-y-2 pt-1 border-t border-border/20">
+          <button
+            type="button"
+            onClick={() => setShowAutoLinked(open => !open)}
+            aria-expanded={showAutoLinked}
+            className="text-xs font-mono text-muted-foreground hover:text-foreground"
+          >
+            {autoCount} auto-linked {autoCount === 1 ? 'transfer' : 'transfers'} (excluded automatically)
+            {showAutoLinked ? ' · hide' : ' · inspect / undo'}
+          </button>
+          {showAutoLinked && (
+            <div className="space-y-2">
+              {autoTransferLinks.map(pair => (
+                <div
+                  key={`auto_${pair.outflowId}_${pair.inflowId}`}
+                  className="flex items-center gap-3 rounded-lg border border-border/20 bg-card/20 min-h-8 px-3 py-1 text-muted-foreground"
+                >
+                  <div className="min-w-0 flex-1 text-xs font-mono truncate">
+                    {transactionName(pair.outflowId)} ({accountName(pair.fromAccountId)}) {'→'} {transactionName(pair.inflowId)} ({accountName(pair.toAccountId)})
+                    <span> · {formatGBP(pair.amount)} · auto</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void dismissTransferPair(pair.outflowId, pair.inflowId)}
+                    className="text-muted-foreground hover:text-destructive shrink-0"
+                    aria-label="Undo auto-linked transfer"
+                    title="Not a transfer (undo)"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              {autoInternalSingleLegs.map(leg => (
+                <div
+                  key={`auto_leg_${leg.transactionId}`}
+                  className="flex items-center gap-3 rounded-lg border border-border/20 bg-card/20 min-h-8 px-3 py-1 text-muted-foreground"
+                >
+                  <div className="min-w-0 flex-1 text-xs font-mono truncate">
+                    {transactionName(leg.transactionId)} ({accountName(leg.accountId)})
+                    <span> · {formatGBP(leg.amount)} · investment/savings transfer (auto)</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void decideTransferSingleLeg(leg.transactionId, 'external')}
+                    className="text-muted-foreground hover:text-destructive shrink-0"
+                    aria-label="Count as real spending or income instead"
+                    title="Count as real spending/income"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
@@ -391,6 +552,72 @@ export function TransferReviewSection() {
               ))}
             </>
           )}
+        </div>
+      )}
+
+      {transactionNettingAvailable && (refundCandidates.length > 0 || transactionNetting.length > 0) && (
+        <div className="space-y-2 pt-3 border-t border-border/20">
+          <div className="flex min-w-0 items-center gap-2">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground font-mono">
+              Refunds & reimbursements
+            </h4>
+            <InfoTip title="Refunds & reimbursements">
+              <p>Matching a refund to its original purchase nets out the spending without changing raw bank rows.</p>
+            </InfoTip>
+          </div>
+          {(showAllRefunds ? refundCandidates : refundCandidates.slice(0, PREVIEW)).map(candidate => (
+            <div
+              key={`refund_${candidate.parentTransactionId}_${candidate.inflowTransactionId}`}
+              className="flex flex-wrap items-center gap-3 rounded-lg border border-border/40 bg-card/40 px-3 py-2"
+            >
+              <div className="min-w-0 grow basis-60 space-y-1">
+                <div className="text-xs font-semibold text-foreground font-mono truncate">
+                  {candidate.merchantName}
+                </div>
+                <div className="text-xs text-muted-foreground font-mono">
+                  +{formatGBP(candidate.refundAmount)} refund of {formatGBP(candidate.parentAmount)} · {candidate.daysApart === 0 ? 'same day' : `${candidate.daysApart}d later`}
+                </div>
+              </div>
+              <div className="ml-auto flex items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => void saveTransactionNetting(candidate.parentTransactionId, candidate.inflowTransactionId, 'refund')}
+                  className="h-7 rounded-lg bg-primary text-primary-foreground text-xs font-mono"
+                >
+                  Match refund
+                </Button>
+              </div>
+            </div>
+          ))}
+          {refundCandidates.length > PREVIEW && (
+            <button
+              type="button"
+              onClick={() => setShowAllRefunds(open => !open)}
+              aria-expanded={showAllRefunds}
+              className="text-xs font-mono text-muted-foreground hover:text-foreground"
+            >
+              {showAllRefunds ? 'Show fewer' : `Show all ${refundCandidates.length}`}
+            </button>
+          )}
+          {transactionNetting.map(net => (
+            <div
+              key={net.id}
+              className="flex items-center gap-3 rounded-lg border border-border/20 bg-card/20 min-h-8 px-3 py-1 text-muted-foreground"
+            >
+              <div className="min-w-0 flex-1 text-xs font-mono truncate">
+                {transactionName(net.inflowTransactionId)} {'→'} {transactionName(net.parentTransactionId)}
+                <span> · netted as {net.kind}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void deleteTransactionNetting(net.id)}
+                className="text-muted-foreground hover:text-destructive shrink-0"
+                aria-label="Remove refund netting"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
         </div>
       )}
     </div>

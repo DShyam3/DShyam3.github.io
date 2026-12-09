@@ -176,7 +176,7 @@ export function StatementImportDialog({
         category: 'Uncategorised',
         amount: row.transaction.amount,
         date: row.transaction.date,
-        isReviewed: false,
+        isReviewed: true,
         accountId: selectedAccountId,
         bankAccountId: selectedAccountId,
         tags: ['statement-import'],

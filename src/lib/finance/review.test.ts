@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reviewKeyAction } from './review';
+import { countTransactionExceptions, isUncategorisedTransaction, reviewKeyAction } from './review';
 
 const ids = ['a', 'b', 'c'];
 
@@ -60,5 +60,19 @@ describe('reviewKeyAction', () => {
   it('handles a single-row list', () => {
     expect(reviewKeyAction('j', ['only'], 'only')).toEqual({ kind: 'focus', id: 'only' });
     expect(reviewKeyAction('r', ['only'], 'only')).toEqual({ kind: 'review', id: 'only', then: null });
+  });
+});
+
+describe('transaction exception helpers', () => {
+  it('treats empty, Uncategorised, General, and To Review as uncategorised exceptions', () => {
+    expect(isUncategorisedTransaction({ category: '' })).toBe(true);
+    expect(isUncategorisedTransaction({ category: 'Uncategorised' })).toBe(true);
+    expect(isUncategorisedTransaction({ category: 'General' })).toBe(true);
+    expect(isUncategorisedTransaction({ category: 'Groceries' })).toBe(false);
+    expect(countTransactionExceptions([
+      { category: 'Groceries' },
+      { category: 'Uncategorised' },
+      { category: '' },
+    ])).toBe(2);
   });
 });

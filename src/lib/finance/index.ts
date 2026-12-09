@@ -37,4 +37,7 @@ export * from './student-loan-check';
 export * from './tax-code';
 export * from './tools';
 export * from './transfers';
+export * from './tx-classifier';
+export * from './tx-fixes';
+export * from './tx-netting';
 export * from './uk-tax-calculator';

@@ -169,3 +169,24 @@ export const resolveMerchant = (raw: string): MerchantVisual => {
     known: entry !== undefined,
   };
 };
+
+/** UK postcode pattern at the end of a card statement description (e.g. "SW1A 1AA"). */
+const UK_POSTCODE_TAIL = /\s+[a-z]{1,2}\d[a-z\d]?\s*\d[a-z]{2}\s*$/i;
+
+const titleCaseWord = (word: string): string =>
+  word.length === 0 ? '' : word[0]!.toUpperCase() + word.slice(1);
+
+/**
+ * Clean, human-readable merchant name for display, ML features, and dossiers.
+ * Uses the curated directory label when known; otherwise strips processor
+ * prefixes, domains, store numbers, and trailing UK postcodes, then Title Cases.
+ */
+export const canonicalMerchantName = (raw: string): string => {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  const resolved = resolveMerchant(trimmed);
+  if (resolved.known) return resolved.label;
+  const cleaned = normaliseMerchant(trimmed.replace(UK_POSTCODE_TAIL, ''));
+  if (!cleaned) return trimmed;
+  return cleaned.split(' ').map(titleCaseWord).join(' ');
+};

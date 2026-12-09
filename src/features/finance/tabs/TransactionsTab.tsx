@@ -67,6 +67,8 @@ import { useMerchantLogos } from '@/features/finance/useMerchantLogos';
 import { MerchantAvatar } from '@/features/finance/components/MerchantAvatar';
 import { StatementImportDialog } from '@/features/finance/components/StatementImportDialog';
 import { TransferReviewSection } from '@/features/finance/components/TransferReviewSection';
+import { TransactionFixesCard } from '@/features/finance/components/TransactionFixesCard';
+import { MerchantDossierDialog } from '@/features/finance/components/MerchantDossierDialog';
 import { CategoryRulesDialog } from '@/features/finance/components/CategoryRulesDialog';
 import { useFinanceData } from '@/features/finance/FinanceDataContext';
 import { resolveMerchant, matchesCategoryRule, calculateRuleImpact, findPayslipReimbursementCandidates } from '@/lib/finance';
@@ -157,6 +159,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [isRulesDialogOpen, setIsRulesDialogOpen] = useState(false);
   const [rulesInitialPattern, setRulesInitialPattern] = useState('');
   const [rulesInitialCategory, setRulesInitialCategory] = useState('');
+  const [dossierMerchant, setDossierMerchant] = useState<string | null>(null);
 
   // Form states for manual transaction addition
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -496,12 +499,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
   const reviewProgress = useMemo(() => {
     const total = transactions.length;
-    const reviewed = transactions.filter(tx => tx.isReviewed).length;
+    const uncategorised = transactions.filter(tx => {
+      const cat = tx.category?.trim().toLowerCase();
+      return !cat || cat === 'uncategorised' || cat === 'uncategorized' || cat === 'general' || cat === 'to review';
+    }).length;
+    const categorised = total - uncategorised;
     return {
       total,
-      reviewed,
-      remaining: total - reviewed,
-      percent: total === 0 ? 0 : (reviewed / total) * 100,
+      reviewed: categorised,
+      remaining: uncategorised,
+      percent: total === 0 ? 100 : (categorised / total) * 100,
     };
   }, [transactions]);
 
@@ -683,6 +690,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           onChange={e => updateSelectedField('name', e.target.value)}
           className="text-lg font-bold bg-transparent border-transparent hover:border-border/40 focus:border-border/60 p-0 h-auto focus-visible:ring-0 text-foreground cursor-text"
         />
+        <button
+          type="button"
+          onClick={() => setDossierMerchant(selectedTx.merchant || selectedTx.name)}
+          className="text-xs font-mono text-primary hover:underline underline-offset-4"
+        >
+          View merchant history →
+        </button>
 
         <div className="flex flex-wrap items-center gap-2 pt-1">
           <span className="text-sm text-muted-foreground font-mono">£</span>
@@ -1186,31 +1200,30 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             </div>
           </div>
 
-          {/* Review progress. The alerts engine nags about unreviewed
-              transactions on Home; this is where you can see the number move.
-              Hidden once the queue is empty -- a full bar every day is noise. */}
+          {/* Exception progress: settled bank rows are trusted by default, so
+              only uncategorised rows surface here. Hidden once everything is categorised. */}
           {reviewProgress.remaining > 0 && (
             <div className="flex items-center gap-3 font-mono">
-              <div role="progressbar" aria-label="Transaction review" aria-valuemin={0} aria-valuemax={100} aria-valuenow={reviewProgress.percent} aria-valuetext={`${reviewProgress.reviewed} of ${reviewProgress.total} reviewed`} className="h-2 flex-1 bg-muted rounded-full overflow-hidden">
+              <div role="progressbar" aria-label="Transaction categorisation" aria-valuemin={0} aria-valuemax={100} aria-valuenow={reviewProgress.percent} aria-valuetext={`${reviewProgress.reviewed} of ${reviewProgress.total} categorised`} className="h-2 flex-1 bg-muted rounded-full overflow-hidden">
                 <div
                   className="h-full bg-positive rounded-full transition-[width] duration-300"
                   style={{ width: `${reviewProgress.percent}%` }}
                 />
               </div>
               <span className="text-xs text-muted-foreground shrink-0 tabular-nums">
-                {reviewProgress.reviewed} of {reviewProgress.total} reviewed
+                {reviewProgress.reviewed} of {reviewProgress.total} categorised
               </span>
               <button
                 type="button"
-                onClick={() => setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')}
+                onClick={() => setStatusFilter(statusFilter === 'uncategorised' ? 'all' : 'uncategorised')}
                 className={cn(
                   "text-xs leading-5 shrink-0 rounded-md border px-2 transition-colors",
-                  statusFilter === 'pending'
+                  statusFilter === 'uncategorised'
                     ? "border-primary/40 bg-primary/10 text-primary"
                     : "border-border/40 text-muted-foreground hover:text-foreground hover:border-border/80"
                 )}
               >
-                {reviewProgress.remaining} left
+                {reviewProgress.remaining} uncategorised
               </button>
             </div>
           )}
@@ -1286,6 +1299,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           )}
         </div>
 
+        <TransactionFixesCard />
         <TransferReviewSection />
 
         {/* LIST RENDER: Grouped by date */}
@@ -1769,6 +1783,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         allCategoryOptions={allCategoryOptions}
         initialPattern={rulesInitialPattern}
         initialCategory={rulesInitialCategory}
+      />
+
+      <MerchantDossierDialog
+        merchantName={dossierMerchant}
+        onOpenChange={open => { if (!open) setDossierMerchant(null); }}
+        transactions={transactions}
+        bankAccounts={bankAccounts}
       />
 
       {deleteDialog}

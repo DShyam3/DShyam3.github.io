@@ -1,43 +1,35 @@
 # State
 
-Updated 2026-12-09. Branch `main` pushed to `origin/main`. Migrations `20261209193000_bank_account_opened_on.sql` & `20261209194000_fix_truelayer_card_tx_signs.sql` applied on hosted Supabase, `truelayer-sync` v57 deployed.
+Updated 2026-12-09. Branch `main` pushed to `origin/main` (Finance OS Blueprint + Phases 1 & 2). Hosted Supabase migrations `20261209223000_finance_transaction_netting.sql` and `20261209230000_finance_composable_rules_and_dismissals.sql` applied, and `truelayer-sync` deployed.
 
 ## Pushed
-- **2026-12-09:** Bank logos in Finance (`6115aa3d`, `593cd214`): `BankLogo.tsx` on account cards (RecordInspector `leading` slot) and the TrueLayer connections list (TrueLayer icon hotlink removed); bank entries in `merchant-directory.ts` + test; `merchant-logo-cache` also counts account issuers and connection provider names.
-- **2026-12-09:** TrueLayer credit card sign fix (`supabase/functions/truelayer-sync/index.ts`, `supabase/migrations/20261209194000_fix_truelayer_card_tx_signs.sql`): removed negation for `kind === 'cards'` (deployed as `truelayer-sync` v57) and flipped historical `tl_card_*` rows on hosted Supabase so card spend is positive and repayments are negative across all cards.
-- **2026-12-09:** Bank account inspector tenure & spending analytics (`src/lib/finance/account-spend.ts`, `account-spend.test.ts`, `AccountInspector.tsx`, `BankAccountsSection.tsx`, `FinanceDataContext.tsx`, `finance-rows.ts`, `types.ts`, `supabase/schemas/40_finance.sql`, `supabase/migrations/20261209193000_bank_account_opened_on.sql`, `FEATURES.md`). Pushed to GitHub Pages; live deploy not yet confirmed.
-- **2026-12-08:** Travel World Flags & Capitals card + violet World Capital hexes (`CountryFlagsDialog.tsx`, `TravelPage.tsx`, `routeOverlay.ts`, `DotMatrixGlobe.tsx`, `public/countries.json`, `responsive.css`). Live deploy not yet confirmed.
-- **2026-12-08:** Bathymetry map surface, Travel journal indexes, Watchlist performance (`7a11c7e5`, `89d768cc`, `3b61b219`); Recipe import (`28b6243e`, `links-metadata` v5, `item-image` v6); Travel Flight Map & Wrapped (`8a8f396b`, `20261208160000`).
-- **2026-12-07:** Travel read policies (`20261207230000`); Bank Reconnect (`truelayer-sync` v55); Hugging Face recheck (`20261207220000`, `news-sync` v8).
+- **2026-12-09:** Finance OS Blueprint + Phases 1 & 2 (`FINANCE_BLUEPRINT.md`, `transfer-detection.ts`, `tx-netting.ts`, `tx-classifier.ts`, `tx-fixes.ts`, `merchant.ts`, `category-rules.ts`, `review.ts`, `bill-schedule.ts`, `TransactionFixesCard.tsx`, `MerchantDossierDialog.tsx`, `CategoryRulesDialog.tsx`, `TransferReviewSection.tsx`, `TransactionsTab.tsx`, `RecurringsTab.tsx`, `DashboardSurface.tsx`, `FinanceDataContext.tsx`, `useFinanceAlerts.ts`, `AlertList.tsx`, `StatementImportDialog.tsx`, `truelayer-sync/index.ts`, migrations `20261209223000` & `20261209230000`). Live GitHub Pages deploy and signed-in browser check not yet confirmed.
+- **2026-12-09:** Bank logos in Finance (`6115aa3d`, `593cd214`, `merchant-logo-cache` v25), TrueLayer card sign fix, Bank account inspector tenure & spending analytics.
+- **2026-12-08:** Travel World Flags & Capitals, Bathymetry map, Recipe import, Watchlist performance, Travel Flight Map & Wrapped.
 - **Hosted, not in git:** `20261208100000_clear_bulk_mark_watch_dates` (backup `backups/watch-dates-2026-12-08.json`, local only).
-
-## Bank logos: deploy gap
-- **Deployed to hosted:** `merchant-logo-cache` once (version after v23), with HSBC, Santander, Revolut, Kraken.
-- **Not deployed:** the Monzo/Chase/Vanguard/SEI additions in `593cd214`. Redeploy was blocked by permission; owner must run `supabase functions deploy merchant-logo-cache --project-ref yvtiybyuifkiwyrnjebe`.
-- **Unverified:** the new logos (hsbc, santander, revolut, kraken) are not yet in the cache. They populate on the next bank sync (the function is admin-only). Not checked in a signed-in browser (`/finance` redirects signed-out visitors).
 
 ## Last checks
 | Check | Date | Result |
 |---|---|---|
 | `npm run lint` | 2026-12-09 | 0 errors, 0 warnings |
 | `npm run typecheck` | 2026-12-09 | 0 errors |
-| `npm run typecheck:functions` | 2026-12-09 | pass (reported from session) |
+| `npm run typecheck:functions` | 2026-12-09 | pass |
 | `npm run build` | 2026-12-09 | green |
-| Vitest, full suite | 2026-12-09 | 174 files, 3448 tests passed (reported from session) |
+| Vitest, full suite (`--maxWorkers=4`) | 2026-12-09 | 178 files passed |
 | `impeccable detect src/` | 2026-12-09 | 0 anti-patterns |
-| `graphify update .` + floorplan refresh/build | 2026-12-09 | updated for the account-spend work; not re-run for bank logos |
+| `graphify update .` + floorplan refresh/build | 2026-12-09 | updated |
 
 ## Still open / unverified
-- **Bank logos:** pushed; Monzo/Chase/Vanguard/SEI not deployed in `merchant-logo-cache`; new logos unverified in a signed-in browser.
-- **Bank account inspector spend & tenure + card sign fix:** pushed; live GitHub Pages deploy and signed-in browser check not yet confirmed.
-- **Travel World Flags card & Capital hexes:** pushed; live GitHub Pages deploy not yet confirmed.
-- **Recipe import / Watchlist performance / Travel Flight Map & Wrapped / Bank Reconnect:** pushed, unverified live signed in.
+- **Finance OS Phases 1 & 2:** Pushed to `origin/main` and DB/sync deployed; live GitHub Pages deploy and signed-in browser check not yet confirmed.
+- **Uncommitted in local tree (untouched by this session):** `PayslipsSection.tsx`, `EmploymentHistory.tsx`, `employment-history.ts`, `employment-history.test.ts`.
+- **Finance OS Phases 3 & 4:** Planned in `FINANCE_BLUEPRINT.md` (Phase 3: Subscription Lifecycle Radar, Copilot `Budget suggestions` / `Rebalance` card, Snoop-style Insights; Phase 4: Historical Net Worth 2020–now, Copilot Pacing & Safe-to-Spend, `Ask Your Money`).
+- **Bank logos / Account inspector / Travel World Flags / Recipe import:** Pushed, live signed-in browser check still pending.
 - **Carried forward, unverified:** iOS Safari SW/back-swipe/focus, offline edit replay, Travel EXIF upload, live credit score reminder, Watchlist standalone favourites backfill.
 
 ## Next (in order)
-1. Owner runs the `merchant-logo-cache` deploy command above, then runs a bank sync and checks the logos on `/finance`.
-2. Test clicking an account (e.g. HSBC) in `/finance` -> Wealth -> Accounts for the spend and tenure view.
-3. Owner: verify `/travel` live on GitHub Pages (World flags card + violet capital hexes) and test Recipe import.
+1. Verify `/finance` live once GitHub Pages deploys: auto-linked transfers audit drawer, `Transaction fixes` card, Merchant Dossier, and bank-settled bills.
+2. Build Finance OS Phase 3 (Subscription Lifecycle Radar 2020–now, Copilot `Budget suggestions` / `Rebalance` card, and Snoop-style proactive Insights).
+3. Build Finance OS Phase 4 (Historical Net Worth 2020–now + Student Loan toggle + UK tax wrappers, Payday-to-Payday Copilot Pacing & Safe-to-Spend, and `Ask Your Money`).
 
 ## Blockers
-- Edge function deploy for Monzo/Chase/Vanguard/SEI logos blocked by permission; needs the owner.
+- None.

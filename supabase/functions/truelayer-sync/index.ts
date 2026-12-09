@@ -1086,7 +1086,7 @@ serve(async (req) => {
                 // Our ledger stores spending (money out) positive and inflows negative.
                 amount: kind === 'cards' ? Number(tx.amount) : -Number(tx.amount),
                 date: tx.timestamp.split('T')[0],
-                is_reviewed: false,
+                is_reviewed: true,
                 account_id: accountRowId(kind, raw.account_id),
                 provider_transaction_id: tx.transaction_id,
               }))

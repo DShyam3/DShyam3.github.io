@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  findAutoInternalSingleLegs,
+  findCrossCurrencyTransferCandidates,
   findSingleLegTransferCandidates,
   findTransferCycles,
   findTransferPairCandidates,
+  isHighConfidenceTransferPair,
   TRANSFER_MATCH_WINDOW_DAYS,
   transferExcludedTransactionIds,
   transferPairKey,
@@ -440,5 +443,74 @@ describe('transferExcludedTransactionIds', () => {
 
   it('keeps the old behaviour when the second parameter is omitted', () => {
     expect(transferExcludedTransactionIds([link()])).toEqual(new Set(['out1', 'in1']));
+  });
+
+  it('also excludes high-confidence auto pairs and auto-internal single legs', () => {
+    const autoPair: TransferPairCandidate = {
+      outflowId: 'auto-out',
+      inflowId: 'auto-in',
+      amount: 100,
+      fromAccountId: 'current',
+      toAccountId: 'amex',
+      daysApart: 0,
+      signals: ['exact_amount', 'same_day', 'card_repayment'],
+    };
+    expect(transferExcludedTransactionIds([], [], [autoPair], ['t212-1']))
+      .toEqual(new Set(['auto-out', 'auto-in', 't212-1']));
+  });
+});
+
+describe('isHighConfidenceTransferPair', () => {
+  it('marks checking -> credit card repayments as high confidence', () => {
+    const [pair] = findTransferPairCandidates([
+      tx({ id: 'out', amount: 450, accountId: 'lloyds', accountType: 'checking', name: 'AMEX DIRECT DEBIT' }),
+      tx({ id: 'in', amount: -450, accountId: 'amex', accountType: 'credit', name: 'PAYMENT RECEIVED' }),
+    ]);
+    expect(pair).toBeDefined();
+    expect(pair!.signals).toContain('card_repayment');
+    expect(isHighConfidenceTransferPair(pair!)).toBe(true);
+  });
+
+  it('marks account-name matches as high confidence', () => {
+    const [pair] = findTransferPairCandidates([
+      tx({ id: 'out', amount: 200, accountId: 'hsbc', accountName: 'HSBC Current', name: 'To Revolut' }),
+      tx({ id: 'in', amount: -200, accountId: 'rev', accountName: 'Revolut', name: 'Top up' }),
+    ]);
+    expect(pair).toBeDefined();
+    expect(pair!.signals).toContain('account_name_match');
+    expect(isHighConfidenceTransferPair(pair!)).toBe(true);
+  });
+
+  it('leaves plain exact-amount pairs without corroborating signals as ambiguous', () => {
+    const [pair] = findTransferPairCandidates([
+      tx({ id: 'out', amount: 25, accountId: 'a', name: 'COFFEE SHOP', date: '2026-01-01' }),
+      tx({ id: 'in', amount: -25, accountId: 'b', name: 'CASHBACK', date: '2026-01-02' }),
+    ]);
+    expect(pair).toBeDefined();
+    expect(isHighConfidenceTransferPair(pair!)).toBe(false);
+  });
+});
+
+describe('findAutoInternalSingleLegs', () => {
+  it('detects unambiguous self-investment platforms and respects excludedIds', () => {
+    const rows = [
+      tx({ id: 't1', amount: 500, name: 'TRADING 212 UK LTD' }),
+      tx({ id: 't2', amount: 250, name: 'VANGUARD ASSET MANAGEMENT' }),
+      tx({ id: 't3', amount: 30, name: 'TESCO STORES' }),
+    ];
+    const detected = findAutoInternalSingleLegs(rows, new Set(['t2']));
+    expect(detected.map(d => d.transactionId)).toEqual(['t1']);
+  });
+});
+
+describe('findCrossCurrencyTransferCandidates', () => {
+  it('proposes near-match transfer pairs within 5% FX tolerance when transfer evidence exists', () => {
+    const candidates = findCrossCurrencyTransferCandidates([
+      tx({ id: 'gbp', amount: 100, accountId: 'hsbc', name: 'Transfer to Revolut', date: '2026-03-01', providerCategory: 'transfer' }),
+      tx({ id: 'eur', amount: -97.5, accountId: 'rev', name: 'FX Top up', date: '2026-03-02' }),
+    ]);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]!.outflowId).toBe('gbp');
+    expect(candidates[0]!.inflowId).toBe('eur');
   });
 });

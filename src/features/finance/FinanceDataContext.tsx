@@ -30,10 +30,37 @@ import { readProfilesWithRetry } from './profile-load';
 import { isRestTimeout } from '@/integrations/supabase/rest-timeout-fetch';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import type { Json, TablesInsert } from '@/integrations/supabase/types';
-import { findPayslipReimbursementCandidates, type Payslip, type PayslipLine, type PayslipReimbursementLink, type PayslipTransactionLink, type PayslipTransactionReconciliation, type ProfileTransfer, type StudentLoanRateRow } from '@/lib/finance';
 import {
+  applyMlCategories,
+  applyTransactionNetting,
+  buildTransactionFixes,
+  findPayslipReimbursementCandidates,
+  trainTransactionClassifier,
+  type Payslip,
+  type PayslipLine,
+  type PayslipReimbursementLink,
+  type PayslipTransactionLink,
+  type PayslipTransactionReconciliation,
+  type ProfileTransfer,
+  type StoredTransactionNetting,
+  type StudentLoanRateRow,
+  type TransactionFix,
+  type TransactionNettingKind,
+} from '@/lib/finance';
+import {
+  findAutoInternalSingleLegs,
+  findTransferPairCandidates,
+  isHighConfidenceTransferPair,
+  TRANSFER_MATCH_WINDOW_DAYS,
   transferExcludedTransactionIds,
-  type SingleLegVerdict, type StoredSingleLegDecision, type StoredTransferDismissal, type StoredTransferLink,
+  transferPairKey,
+  type SingleLegTransferCandidate,
+  type SingleLegVerdict,
+  type StoredSingleLegDecision,
+  type StoredTransferDismissal,
+  type StoredTransferLink,
+  type TransferCandidateTransaction,
+  type TransferPairCandidate,
 } from '@/lib/finance/transfer-detection';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -499,6 +526,9 @@ function useProvideFinanceData() {
   // the figures unreliable in the same way failed links do.
   const [transferSingleLegs, setTransferSingleLegs] = useState<StoredSingleLegDecision[]>([]);
   const [transferSingleLegsFailed, setTransferSingleLegsFailed] = useState(false);
+  const [transactionNetting, setTransactionNetting] = useState<StoredTransactionNetting[]>([]);
+  const [transactionNettingAvailable, setTransactionNettingAvailable] = useState(false);
+  const [dismissedSuggestions, setDismissedSuggestions] = useState<ReadonlySet<string>>(new Set());
   const [profileId, setProfileId] = useState<string | null>(null);
   // What is shown as not loaded, each with the profile it was recorded for so
   // a switch in flight never shows one profile's list under another's name
@@ -995,6 +1025,62 @@ function useProvideFinanceData() {
     void fetchTransferLinks(profileId);
   }, [fetchTransferLinks, profileId]);
 
+  const fetchTransactionNetting = useCallback(async (forProfile: string | null) => {
+    if (!isAdmin || !forProfile) {
+      setTransactionNetting([]);
+      setTransactionNettingAvailable(false);
+      return;
+    }
+    const { data, error } = await selectAllPages((from, to) => supabase
+      .from('finance_transaction_netting')
+      .select('id, parent_transaction_id, inflow_transaction_id, kind, created_at', { count: 'exact' })
+      .eq('profile_id', forProfile)
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(from, to), row => row.id);
+    if (forProfile !== currentProfileRef.current) return;
+    if (error) {
+      setTransactionNetting([]);
+      setTransactionNettingAvailable(false);
+      return;
+    }
+    setTransactionNettingAvailable(true);
+    setTransactionNetting((data ?? []).map(row => ({
+      id: row.id,
+      parentTransactionId: row.parent_transaction_id,
+      inflowTransactionId: row.inflow_transaction_id,
+      kind: row.kind === 'reimbursement' ? 'reimbursement' : 'refund',
+      createdAt: row.created_at,
+    })));
+  }, [isAdmin]);
+
+  useEffect(() => {
+    void fetchTransactionNetting(profileId);
+  }, [fetchTransactionNetting, profileId]);
+
+  const fetchDismissedSuggestions = useCallback(async (forProfile: string | null) => {
+    if (!isAdmin || !forProfile) {
+      setDismissedSuggestions(new Set());
+      return;
+    }
+    const { data, error } = await selectAllPages((from, to) => supabase
+      .from('finance_dismissed_suggestions')
+      .select('id, fingerprint', { count: 'exact' })
+      .eq('profile_id', forProfile)
+      .order('id', { ascending: true })
+      .range(from, to), row => row.id);
+    if (forProfile !== currentProfileRef.current) return;
+    if (error) {
+      setDismissedSuggestions(new Set());
+      return;
+    }
+    setDismissedSuggestions(new Set((data ?? []).map(row => row.fingerprint)));
+  }, [isAdmin]);
+
+  useEffect(() => {
+    void fetchDismissedSuggestions(profileId);
+  }, [fetchDismissedSuggestions, profileId]);
+
   /* Pairs a person has said are not transfers. They change no figure -- only
      which pairs detection proposes -- so a failed read degrades to proposing
      them again, and needs no flag. */
@@ -1247,6 +1333,83 @@ function useProvideFinanceData() {
     toast({ title: 'No longer counted as a transfer' });
     return true;
   };
+
+  const saveTransactionNetting = async (
+    parentTransactionId: string,
+    inflowTransactionId: string,
+    kind: TransactionNettingKind = 'refund',
+  ): Promise<boolean> => {
+    if (!isAdmin || !profileId || !transactionNettingAvailable) return false;
+    const { error } = await supabase
+      .from('finance_transaction_netting')
+      .upsert({
+        id: `tx_netting_${parentTransactionId}_${inflowTransactionId}`,
+        profile_id: profileId,
+        parent_transaction_id: parentTransactionId,
+        inflow_transaction_id: inflowTransactionId,
+        kind,
+      }, { onConflict: 'profile_id,inflow_transaction_id' });
+    if (error) {
+      toast({
+        title: 'Could not net transaction',
+        description: 'Please try again.',
+        variant: 'destructive',
+      });
+      return false;
+    }
+    await fetchTransactionNetting(profileId);
+    toast({ title: kind === 'refund' ? 'Matched as a refund' : 'Linked as a reimbursement' });
+    return true;
+  };
+
+  const deleteTransactionNetting = async (id: string): Promise<boolean> => {
+    if (!isAdmin || !profileId) return false;
+    const { error } = await supabase
+      .from('finance_transaction_netting')
+      .delete()
+      .eq('profile_id', profileId)
+      .eq('id', id);
+    if (error) {
+      toast({
+        title: 'Could not undo netting',
+        description: 'Please try again.',
+        variant: 'destructive',
+      });
+      return false;
+    }
+    await fetchTransactionNetting(profileId);
+    toast({ title: 'Netting removed' });
+    return true;
+  };
+
+  const dismissSuggestions = async (fingerprints: readonly string[]): Promise<boolean> => {
+    if (!isAdmin || !profileId || fingerprints.length === 0) return false;
+    const rows = fingerprints.map(fingerprint => ({
+      id: `dismiss_${profileId}_${fingerprint}`,
+      profile_id: profileId,
+      fingerprint,
+    }));
+    const { error } = await supabase
+      .from('finance_dismissed_suggestions')
+      .upsert(rows, { onConflict: 'profile_id,fingerprint' });
+    if (error) {
+      toast({
+        title: 'Could not dismiss suggestion',
+        description: 'Please try again.',
+        variant: 'destructive',
+      });
+      return false;
+    }
+    setDismissedSuggestions(prev => {
+      const next = new Set(prev);
+      for (const fp of fingerprints) next.add(fp);
+      return next;
+    });
+    return true;
+  };
+
+  const dismissSuggestion = async (fingerprint: string): Promise<boolean> =>
+    dismissSuggestions([fingerprint]);
 
   const dismissTransferPair = async (
     outflowTransactionId: string,
@@ -1532,6 +1695,10 @@ function useProvideFinanceData() {
       merchant_pattern: rule.merchant_pattern.trim(),
       category: rule.category.trim(),
       rename_to: rule.rename_to?.trim() || null,
+      account_id: rule.account_id || null,
+      min_amount: typeof rule.min_amount === 'number' && Number.isFinite(rule.min_amount) ? rule.min_amount : null,
+      max_amount: typeof rule.max_amount === 'number' && Number.isFinite(rule.max_amount) ? rule.max_amount : null,
+      direction: rule.direction === 'spend' || rule.direction === 'income' ? rule.direction : null,
       updated_at: new Date().toISOString(),
     };
 
@@ -1700,7 +1867,7 @@ function useProvideFinanceData() {
               .from('finance_profiles')
               .select(FINANCE_PROFILE_COLUMNS)
               .order('is_self', { ascending: false }),
-          scopedByProfile(supabase.from('finance_category_rules').select('id, profile_id, merchant_pattern, category, rename_to, created_at, updated_at'))
+          scopedByProfile(supabase.from('finance_category_rules').select('id, profile_id, merchant_pattern, category, rename_to, account_id, min_amount, max_amount, direction, created_at, updated_at'))
         ]);
         if (loadSeq !== loadSeqRef.current || profileId !== currentProfileRef.current) return;
 
@@ -2417,6 +2584,8 @@ function useProvideFinanceData() {
     void fetchTransferLinks(profileId);
     void fetchTransferDismissals(profileId);
     void fetchTransferSingleLegs(profileId);
+    void fetchTransactionNetting(profileId);
+    void fetchDismissedSuggestions(profileId);
     void fetchNetWorthHistory(profileId);
     if (!studentLoanRatesLoadedRef.current) void fetchStudentLoanRates();
   };
@@ -3279,10 +3448,113 @@ function useProvideFinanceData() {
     () => visibleRecurrings.filter(isActiveRecurring),
     [visibleRecurrings],
   );
-  const spendingLedger = useMemo(() => {
-    const excludedIds = transferExcludedTransactionIds(transferLinks, transferSingleLegs);
-    return excludedIds.size === 0 ? mockTransactions : mockTransactions.filter(tx => !excludedIds.has(tx.id));
-  }, [mockTransactions, transferLinks, transferSingleLegs]);
+  const { autoTransferLinks, autoInternalSingleLegs, spendingLedger, transactionFixes } = useMemo(() => {
+    const accountsById = new Map(bankAccounts.map(a => [a.id, a]));
+    const linkedIds = new Set<string>();
+    for (const link of transferLinks) {
+      linkedIds.add(link.outflowTransactionId);
+      linkedIds.add(link.inflowTransactionId);
+    }
+    const dismissedKeys = new Set(
+      transferDismissals.map(d => transferPairKey(d.outflowTransactionId, d.inflowTransactionId)),
+    );
+    const candidateTxs: TransferCandidateTransaction[] = mockTransactions.map(tx => {
+      const accountId = tx.bankAccountId || tx.accountId || null;
+      const account = accountId ? accountsById.get(accountId) : undefined;
+      return {
+        id: tx.id,
+        date: tx.date,
+        name: tx.name,
+        amount: tx.amount,
+        accountId,
+        accountType: account?.type,
+        accountName: account?.name,
+        accountIssuer: account?.issuer,
+        category: tx.category,
+        providerCategory: tx.providerCategory,
+      };
+    });
+    const allPendingPairs = findTransferPairCandidates(
+      candidateTxs.filter(tx => !linkedIds.has(tx.id)),
+      TRANSFER_MATCH_WINDOW_DAYS,
+      dismissedKeys,
+    );
+    const highConfidencePairs = allPendingPairs.filter(isHighConfidenceTransferPair);
+    const answeredIds = new Set(linkedIds);
+    for (const pair of highConfidencePairs) {
+      answeredIds.add(pair.outflowId);
+      answeredIds.add(pair.inflowId);
+    }
+    for (const decision of transferSingleLegs) answeredIds.add(decision.transactionId);
+    const autoInternals = findAutoInternalSingleLegs(candidateTxs, answeredIds);
+
+    const excludedIds = transferExcludedTransactionIds(
+      transferLinks,
+      transferSingleLegs,
+      highConfidencePairs,
+      autoInternals.map(l => l.transactionId),
+    );
+    const withoutTransfers = excludedIds.size === 0
+      ? mockTransactions
+      : mockTransactions.filter(tx => !excludedIds.has(tx.id));
+
+    // Train local in-browser ML classifier on categorised non-transfer rows
+    const classifier = trainTransactionClassifier(withoutTransfers);
+    const mlCategorised = applyMlCategories(withoutTransfers, classifier, 0.85);
+    const nettedLedger = applyTransactionNetting(mlCategorised, transactionNetting);
+
+    const alreadyNettedInflows = new Set(transactionNetting.map(n => n.inflowTransactionId));
+    const fixes = buildTransactionFixes({
+      transactions: mockTransactions,
+      classifier,
+      excludedTransferIds: excludedIds,
+      alreadyNettedInflowIds: alreadyNettedInflows,
+      dismissedFingerprints: dismissedSuggestions,
+    }).filter(fix => fix.kind !== 'refund_match' || transactionNettingAvailable);
+
+    return {
+      autoTransferLinks: highConfidencePairs,
+      autoInternalSingleLegs: autoInternals,
+      spendingLedger: nettedLedger,
+      transactionFixes: fixes,
+    };
+  }, [
+    mockTransactions,
+    bankAccounts,
+    transferLinks,
+    transferDismissals,
+    transferSingleLegs,
+    transactionNetting,
+    transactionNettingAvailable,
+    dismissedSuggestions,
+  ]);
+
+  const applyAllTransactionFixes = async (fixes: readonly TransactionFix[]): Promise<boolean> => {
+    if (!isAdmin || !profileId || fixes.length === 0) return false;
+    const categoryUpdates = new Map<string, string>();
+    for (const fix of fixes) {
+      if (fix.kind === 'refund_match') {
+        await saveTransactionNetting(fix.parentTransactionId, fix.inflowTransactionId, 'refund');
+      } else {
+        categoryUpdates.set(fix.transactionId, fix.toCategory);
+      }
+    }
+    if (categoryUpdates.size > 0) {
+      const nextTxs = mockTransactions.map(tx => {
+        const nextCategory = categoryUpdates.get(tx.id);
+        return nextCategory ? { ...tx, category: nextCategory, userModified: true, isReviewed: true } : tx;
+      });
+      setMockTransactions(nextTxs);
+      await saveDataToSupabase('transactions', nextTxs);
+      toast({
+        title: categoryUpdates.size === 1 ? 'Category updated' : `${categoryUpdates.size} categories updated`,
+      });
+    }
+    return true;
+  };
+
+  const applyTransactionFix = async (fix: TransactionFix): Promise<boolean> =>
+    applyAllTransactionFixes([fix]);
 
   const value = {
     transfers,
@@ -3314,6 +3586,17 @@ function useProvideFinanceData() {
     transferSingleLegs,
     decideTransferSingleLeg,
     undoTransferSingleLeg,
+    autoTransferLinks,
+    autoInternalSingleLegs,
+    transactionNetting,
+    transactionNettingAvailable,
+    saveTransactionNetting,
+    deleteTransactionNetting,
+    transactionFixes,
+    applyTransactionFix,
+    applyAllTransactionFixes,
+    dismissSuggestion,
+    dismissSuggestions,
     updateProfile,
     netWorthHistory,
     profiles,

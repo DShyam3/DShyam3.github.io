@@ -15,6 +15,7 @@ Phase 7 did not touch — is opened in Part 3 and has not started.
 | `REHAUL_HISTORY.md` | the 2026-09-04 audit, phases 0-6, and every Phase 7 decision that has closed — including the reasoning behind the rules summarised in Part 1 |
 | `DESIGN_SYSTEM.md` | how the UI is built |
 | `SECURITY.md` | what is set, what cannot be, and why |
+| [FINANCE_BLUEPRINT.md](FINANCE_BLUEPRINT.md) | supporting specification for the holistic Finance OS (Monarch/Copilot/Treasury direction): trust-by-default ledger, auto-transfers, local ML, subscription lifecycle, 2020–now net worth and action cards |
 | [MONEY_HUB_BLUEPRINT.md](MONEY_HUB_BLUEPRINT.md) | supporting specification for the city-based money hub; remaining scope, data sourcing and rollout beyond the jurisdiction-neutral comparison |
 | [TRAVEL_BLUEPRINT.md](TRAVEL_BLUEPRINT.md) | supporting specification for Travel (8.F): counting, privacy, import review and acceptance rules for the city journal |
 

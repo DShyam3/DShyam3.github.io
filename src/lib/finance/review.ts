@@ -65,3 +65,25 @@ export function reviewKeyAction(
       return null;
   }
 }
+
+const UNCATEGORISED_LABELS = new Set(['', 'uncategorised', 'uncategorized', 'general', 'to review']);
+
+/** True when a transaction has no meaningful category yet and belongs in the exception queue. */
+export function isUncategorisedTransaction(tx: { category?: string | null }): boolean {
+  const norm = (tx.category ?? '').trim().toLowerCase();
+  return UNCATEGORISED_LABELS.has(norm);
+}
+
+/**
+ * Counts transactions that actually need human attention (uncategorised rows),
+ * rather than nagging about every settled bank or statement row.
+ */
+export function countTransactionExceptions(
+  transactions: readonly { category?: string | null }[],
+): number {
+  let count = 0;
+  for (const tx of transactions) {
+    if (isUncategorisedTransaction(tx)) count += 1;
+  }
+  return count;
+}
