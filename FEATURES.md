@@ -716,6 +716,7 @@ Category rules, local ML, Transaction fixes and Merchant Dossiers:
 - A Subscription Radar at the top of Recurrings stitches recurring payments across all accounts by canonical merchant (preserving history across switched cards), showing active count, monthly/annual burn, lifetime spend, cancelled subscriptions, 2020–now timeline bars, price-creep deltas, and 14-day renewal badges.
 - A 1-click "Budget suggestions" (Rebalance) card on Home and Budget detects sustained 3-month category drift, shows a 6-month trend comparison chart and net monthly delta, and updates category budgets in one click.
 - A deterministic Insights card on Home surfaces duplicate same-day charges, recent subscription price hikes, upcoming annual renewals, and 12-month FX/bank fee leaks without requiring an AI key.
+- Finance Home also provides a Treasury.sh-style "Ask your money" query bar (instant deterministic answers for subscriptions, merchant spend, year-vs-year comparisons, ISA/Pension allowances, and net worth with zero AI key), a Copilot-style Spend Pacing & Safe-to-Spend card (Payday-cycle or Calendar-month cumulative spend vs. usual pace and budget pace, plus checking cash minus unpaid bills and live credit card float), and a 2020–now reconstructed Historical Net Worth card (Student Loan include/exclude toggle, 12-month savings vs. market attribution, and UK £20k ISA & £60k Pension allowance bars).
 
 ### Plan
 

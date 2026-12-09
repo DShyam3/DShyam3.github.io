@@ -29,6 +29,9 @@ import { AlertList } from '../components/AlertList';
 import { TransactionFixesCard } from '../components/TransactionFixesCard';
 import { BudgetRebalanceCard } from '../components/BudgetRebalanceCard';
 import { InsightsFeedCard } from '../components/InsightsFeedCard';
+import { AskMoneyBar } from '../components/AskMoneyBar';
+import { SpendPacingCard } from '../components/SpendPacingCard';
+import { HistoricalNetWorthCard } from '../components/HistoricalNetWorthCard';
 import { WhatChangedCard } from '../components/WhatChangedCard';
 import { useSpendingLedger } from '../useSpendingLedger';
 import { useFinanceAlerts } from '../useFinanceAlerts';
@@ -920,10 +923,13 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
               Confirmed transfers could not load, so own-account moves count as spending.
             </p>
           )}
+          {hasLoaded ? <AskMoneyBar /> : null}
           {hasLoaded ? <AlertList alerts={alerts} /> : null}
           {hasLoaded ? <TransactionFixesCard /> : null}
           {hasLoaded ? <BudgetRebalanceCard /> : null}
           {hasLoaded ? <InsightsFeedCard /> : null}
+          {hasLoaded ? <SpendPacingCard /> : null}
+          {hasLoaded ? <HistoricalNetWorthCard /> : null}
         </CardContent>
       </Card>
 
