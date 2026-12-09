@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest';
+import type { UserHoliday } from './holiday-core';
+import { leaveInsightYears, summarizeLeaveYear } from './leave-insights';
+
+const hol = (id: string, startDate: string, endDate: string, count: number, extra: Partial<UserHoliday> = {}): UserHoliday => ({
+  id,
+  startDate,
+  endDate,
+  occasion: 'Ski trip',
+  count,
+  ...extra,
+});
+
+const base = { year: 2026, asOf: '2026-01-05', allowance: 25 };
+
+describe('summarizeLeaveYear', () => {
+  it('returns zeros for no bookings and still projects the full allowance', () => {
+    const r = summarizeLeaveYear({ ...base, holidays: [] });
+    expect(r).toMatchObject({ allowanceUsed: 0, remaining: 25, sickDays: 0, leaveDays: 0, daysOff: 0, efficiency: null, best: null, issues: [] });
+    expect(r.breaks).toEqual([]);
+    expect(r.projected).not.toBeNull();
+    expect(r.projected!.leaveDays).toBeGreaterThan(0);
+    expect(r.projected!.totalLeaveDays).toBe(r.projected!.leaveDays);
+  });
+
+  it('wraps a Mon-Fri week in its weekends', () => {
+    const r = summarizeLeaveYear({ ...base, holidays: [hol('a', '2026-06-01', '2026-06-05', 5)] });
+    expect(r.breaks).toHaveLength(1);
+    expect(r.breaks[0]).toMatchObject({
+      startDate: '2026-05-30',
+      endDate: '2026-06-07',
+      leaveDays: 5,
+      daysOff: 9,
+      efficiency: 1.8,
+      occasions: ['Ski trip'],
+      usesBirthday: false,
+      status: 'upcoming',
+    });
+    expect(r.efficiency).toBe(1.8);
+  });
+
+  it('absorbs bank holidays either side of a single day (Easter 2026)', () => {
+    const r = summarizeLeaveYear({ ...base, holidays: [hol('a', '2026-04-07', '2026-04-07', 1)] });
+    expect(r.breaks[0]).toMatchObject({ startDate: '2026-04-03', endDate: '2026-04-07', leaveDays: 1, daysOff: 5 });
+  });
+
+  it('keeps a break crossing New Year in the year it started', () => {
+    const holidays = [hol('a', '2026-12-21', '2027-01-01', 7)];
+    const y26 = summarizeLeaveYear({ ...base, holidays });
+    const y27 = summarizeLeaveYear({ ...base, year: 2027, holidays });
+    expect(y26.breaks[0]).toMatchObject({ startDate: '2026-12-19', endDate: '2027-01-03', leaveDays: 7, daysOff: 16 });
+    expect(y27.breaks).toEqual([]);
+    expect(y26.allowanceUsed).toBe(7);
+    expect(y27.allowanceUsed).toBe(0);
+  });
+
+  it('merges a birthday day on a holiday without charging the allowance twice', () => {
+    const r = summarizeLeaveYear({
+      ...base,
+      holidays: [
+        hol('a', '2026-08-27', '2026-09-02', 3),
+        hol('b', '2026-08-27', '2026-08-27', 1, { type: 'birthday', occasion: 'Birthday' }),
+      ],
+    });
+    expect(r.breaks).toHaveLength(1);
+    expect(r.breaks[0]).toMatchObject({ startDate: '2026-08-27', endDate: '2026-09-02', leaveDays: 4, usesBirthday: true });
+    expect(r.allowanceUsed).toBe(3);
+    expect(r.issues.some(i => i.kind === 'duplicate')).toBe(false);
+  });
+
+  it('flags two identical bookings as a duplicate and counts each day once', () => {
+    const holidays = [hol('a', '2027-03-30', '2027-04-09', 9), hol('b', '2027-03-30', '2027-04-09', 9)];
+    const r = summarizeLeaveYear({ ...base, year: 2027, holidays });
+    expect(r.allowanceUsed).toBe(18);
+    expect(r.remaining).toBe(7);
+    expect(r.issues).toContainEqual({ kind: 'duplicate', ids: ['a', 'b'], occasions: ['Ski trip', 'Ski trip'], days: 9 });
+    expect(r.breaks).toHaveLength(1);
+    expect(r.breaks[0]).toMatchObject({ startDate: '2027-03-26', endDate: '2027-04-11', daysOff: 17, leaveDays: 9 });
+  });
+
+  it('reports an inverted range, charges its count, and keeps it out of breaks', () => {
+    const r = summarizeLeaveYear({ ...base, holidays: [hol('bad', '2026-06-05', '2026-06-01', 5)] });
+    expect(r.issues).toEqual([{ kind: 'invalid-range', ids: ['bad'], occasions: ['Ski trip'], count: 5 }]);
+    expect(r.breaks).toEqual([]);
+    expect(r.allowanceUsed).toBe(5); // the tracker charges it, so the figure must match
+  });
+
+  it('sums sick days and never makes them breaks', () => {
+    const r = summarizeLeaveYear({ ...base, holidays: [hol('s', '2026-03-02', '2026-03-04', 3, { type: 'sick', occasion: 'Flu' })] });
+    expect(r.sickDays).toBe(3);
+    expect(r.breaks).toEqual([]);
+    expect(r.allowanceUsed).toBe(0);
+  });
+
+  it('flags overbooking', () => {
+    const r = summarizeLeaveYear({ ...base, holidays: [hol('a', '2026-06-01', '2026-06-05', 27)] });
+    expect(r.remaining).toBe(-2);
+    expect(r.issues).toContainEqual({ kind: 'overbooked', over: 2 });
+    expect(r.projected).toBeNull();
+  });
+
+  it('makes each half day its own break', () => {
+    const r = summarizeLeaveYear({
+      ...base,
+      holidays: [hol('a', '2026-06-02', '2026-06-02', 0.5, { halfDay: 'am' }), hol('b', '2026-06-03', '2026-06-03', 0.5, { halfDay: 'pm' })],
+    });
+    expect(r.breaks).toHaveLength(2);
+    expect(r.breaks.every(b => b.leaveDays === 0.5 && b.daysOff === 0.5)).toBe(true);
+    expect(r.allowanceUsed).toBe(1);
+    expect(r.issues).toEqual([]);
+  });
+
+  it('marks status relative to asOf', () => {
+    const holidays = [hol('a', '2026-06-01', '2026-06-05', 5)];
+    expect(summarizeLeaveYear({ ...base, asOf: '2026-07-01', holidays }).breaks[0].status).toBe('taken');
+    expect(summarizeLeaveYear({ ...base, asOf: '2026-06-02', holidays }).breaks[0].status).toBe('in-progress');
+  });
+
+  it('gives a best plan at least as good as a plain week, within the same budget', () => {
+    const r = summarizeLeaveYear({ ...base, asOf: '2026-12-09', holidays: [hol('a', '2026-06-01', '2026-06-05', 5), hol('b', '2026-09-07', '2026-09-18', 10)] });
+    expect(r.leaveDays).toBe(15);
+    expect(r.best).not.toBeNull();
+    expect(r.best!.leaveDays).toBeLessThanOrEqual(15);
+    expect(r.best!.daysOff).toBeGreaterThanOrEqual(r.daysOff);
+    const week = summarizeLeaveYear({ ...base, holidays: [hol('a', '2026-06-01', '2026-06-05', 5)] });
+    expect(week.best!.daysOff).toBeGreaterThanOrEqual(9);
+  });
+
+  it('projects only for current or future years with allowance left', () => {
+    const holidays = [hol('a', '2025-06-02', '2025-06-06', 5)];
+    expect(summarizeLeaveYear({ ...base, year: 2025, asOf: '2026-01-05', holidays }).projected).toBeNull();
+    const full = summarizeLeaveYear({ ...base, allowance: 5, holidays: [hol('a', '2026-06-01', '2026-06-05', 5)] });
+    expect(full.projected).toBeNull();
+    const open = summarizeLeaveYear({ ...base, year: 2027, holidays: [] });
+    expect(open.projected).not.toBeNull();
+  });
+
+  it('does not double-count planned days that join a booked trip', () => {
+    const r = summarizeLeaveYear({ ...base, asOf: '2026-09-01', holidays: [hol('a', '2026-09-14', '2026-09-17', 4)] });
+    const p = r.projected!;
+    expect(r.breaks[0]).toMatchObject({ startDate: '2026-09-12', endDate: '2026-09-17' });
+    // Independent merge: booked break plus every other recommended bridge, joined where they touch.
+    const planned = p.breaks.map(b => [b.startDate, b.endDate] as const);
+    const touches = planned.filter(([s, e]) => e >= '2026-09-11' && s <= '2026-09-21');
+    expect(touches.length).toBeGreaterThan(0);
+    const ivs = [['2026-09-12', '2026-09-17'] as const, ...planned].sort((x, y) => x[0].localeCompare(y[0]));
+    const day = (iso: string) => Date.parse(iso) / 86_400_000;
+    let union = 0;
+    let curS = '';
+    let curE = '';
+    for (const [s, e] of ivs) {
+      if (curE && day(s) <= day(curE) + 1) {
+        if (e > curE) curE = e;
+      } else {
+        if (curE) union += day(curE) - day(curS) + 1;
+        curS = s;
+        curE = e;
+      }
+    }
+    union += day(curE) - day(curS) + 1;
+    expect(p.totalDaysOff).toBe(union);
+    expect(p.totalDaysOff).toBeLessThan(r.daysOff + p.breaks.reduce((s, b) => s + b.daysOff, 0));
+    expect(p.daysOff).toBe(p.totalDaysOff - r.daysOff);
+    expect(p.totalLeaveDays).toBe(r.leaveDays + p.leaveDays);
+  });
+
+  it('gives the best plan a budget that reflects a floored allowance', () => {
+    const r = summarizeLeaveYear({
+      ...base,
+      asOf: '2026-12-09',
+      holidays: [hol('a', '2026-06-01', '2026-06-05', 5), hol('h', '2026-07-01', '2026-07-01', 0.5, { halfDay: 'am' })],
+    });
+    expect(r.leaveDays).toBe(5.5);
+    expect(r.best!.budget).toBe(5);
+    expect(r.best!.leaveDays).toBeLessThanOrEqual(r.best!.budget);
+  });
+
+  it('uses fetched bank holidays per year, falling back to computed ones', () => {
+    // 2026-06-01 is a Monday; marking it a fetched bank holiday makes it non-working.
+    const holidays = [hol('a', '2026-06-01', '2026-06-05', 5)];
+    const plain = summarizeLeaveYear({ ...base, holidays });
+    const fetched = summarizeLeaveYear({ ...base, holidays, fetchedBankHolidays: ['2026-06-01', '2025-12-25'] });
+    expect(plain.breaks[0].leaveDays).toBe(5);
+    expect(fetched.breaks[0].leaveDays).toBe(4);
+    const legacy = summarizeLeaveYear({ ...base, holidays, bankHolidays: ['2026-06-01'] });
+    expect(legacy.breaks[0].leaveDays).toBe(4);
+  });
+});
+
+describe('leaveInsightYears', () => {
+  it('lists booking years and the asOf years, newest first', () => {
+    expect(leaveInsightYears([hol('a', '2025-06-02', '2025-06-06', 5)], '2026-12-09')).toEqual([2027, 2026, 2025]);
+  });
+
+  it('ignores sick and invalid bookings, and handles none', () => {
+    const holidays = [hol('s', '2020-03-02', '2020-03-03', 2, { type: 'sick' }), hol('x', '2021-03-05', '2021-03-01', 3)];
+    expect(leaveInsightYears(holidays, '2026-12-09')).toEqual([2027, 2026]);
+    expect(leaveInsightYears([], '2026-12-09')).toEqual([2027, 2026]);
+  });
+});
