@@ -8,6 +8,7 @@
 
 export * from './account-spend';
 export * from './alerts';
+export * from './ask-money';
 export * from './budget-drift';
 export * from './category-rules';
 export * from './cash-flow';
@@ -24,6 +25,8 @@ export * from './llm';
 export * from './merchant';
 export * from './merchant-directory';
 export * from './net-worth';
+export * from './net-worth-history';
+export * from './pacing';
 export * from './payday';
 export * from './payslip';
 export * from './payslip-parse';
