@@ -28,6 +28,12 @@ export interface TransferCandidateTransaction {
   amount: number;
   /** Null when the row is not attributed to an account; such rows never pair. */
   accountId: string | null;
+  /** Account type, when known, used to detect checking/savings → credit card repayments. */
+  accountType?: 'checking' | 'savings' | 'credit' | 'investment';
+  /** Account display name, used to spot own-account references in transaction descriptions. */
+  accountName?: string;
+  /** Account issuer/bank name, used to spot own-account references in transaction descriptions. */
+  accountIssuer?: string;
   /** The category the row currently carries, e.g. 'Savings', 'Wants'. */
   category?: string;
   /** The provider's own classification, lowercased, e.g. 'transfer'. */
@@ -39,7 +45,9 @@ export type TransferSignal =
   | 'same_day'
   | 'provider_says_transfer'
   | 'name_suggests_transfer'
-  | 'savings_category';
+  | 'savings_category'
+  | 'card_repayment'
+  | 'account_name_match';
 
 export interface TransferPairCandidate {
   outflowId: string;
@@ -96,7 +104,37 @@ const dateAtMidnightUtc = (value: string): number | undefined => {
 /** Word-boundary, case-insensitive: transfer, xfer, "to savings", "from savings". */
 const TRANSFER_NAME_PATTERN = /\b(transfer|xfer|to savings|from savings)\b/i;
 
+/** Unambiguous self-investment & savings platforms whose single-leg movements are internal transfers. */
+const AUTO_INTERNAL_PLATFORM_PATTERN = /\b(trading\s*212|kraken|vanguard|moneybox|hargreaves\s+lansdown|aj\s+bell|freetrade|nutmeg|interactive\s+investor|ns&i|ns\s+and\s+i|premium\s+bonds)\b/i;
+
 const suggestsTransfer = (name: string): boolean => TRANSFER_NAME_PATTERN.test(name);
+
+const normaliseToken = (value: string): string =>
+  value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** True when a transaction's description names the counterparty account or its issuer (length >= 4 to avoid noise). */
+const mentionsCounterpartyAccount = (
+  txName: string,
+  otherAccountName?: string,
+  otherAccountIssuer?: string,
+): boolean => {
+  const haystack = normaliseToken(txName);
+  if (!haystack) return false;
+  for (const label of [otherAccountName, otherAccountIssuer]) {
+    if (!label) continue;
+    const needle = normaliseToken(label);
+    if (needle.length >= 4 && haystack.includes(needle)) return true;
+  }
+  return false;
+};
+
+const isCardRepayment = (
+  outflow: TransferCandidateTransaction,
+  inflow: TransferCandidateTransaction,
+): boolean => (
+  (outflow.accountType === 'checking' || outflow.accountType === 'savings')
+  && inflow.accountType === 'credit'
+);
 
 const signalsFor = (
   outflow: TransferCandidateTransaction,
@@ -114,7 +152,151 @@ const signalsFor = (
   if (outflow.category === 'Savings' || inflow.category === 'Savings') {
     signals.push('savings_category');
   }
+  if (isCardRepayment(outflow, inflow)) {
+    signals.push('card_repayment');
+  }
+  if (
+    mentionsCounterpartyAccount(outflow.name, inflow.accountName, inflow.accountIssuer)
+    || mentionsCounterpartyAccount(inflow.name, outflow.accountName, outflow.accountIssuer)
+  ) {
+    signals.push('account_name_match');
+  }
   return signals;
+};
+
+/**
+ * High-confidence pairs are auto-linked at read time (reversible via dismissal)
+ * so obvious internal movements and credit card repayments stop inflating totals
+ * without requiring manual per-pair confirmation.
+ */
+export const isHighConfidenceTransferPair = (pair: TransferPairCandidate): boolean => {
+  const has = (signal: TransferSignal) => pair.signals.includes(signal);
+  return (
+    has('card_repayment')
+    || has('provider_says_transfer')
+    || has('name_suggests_transfer')
+    || has('account_name_match')
+    || (has('same_day') && has('savings_category'))
+  );
+};
+
+export interface CrossCurrencyTransferCandidate {
+  outflowId: string;
+  inflowId: string;
+  outflowAmount: number;
+  inflowAmount: number;
+  fromAccountId: string;
+  toAccountId: string;
+  daysApart: number;
+  diffRatio: number;
+}
+
+/**
+ * Finds near-match transfer pairs across different accounts where FX spread or
+ * conversion fees cause a small amount difference (up to `toleranceRatio`).
+ * Always proposed for human confirmation, never auto-linked.
+ */
+export const findCrossCurrencyTransferCandidates = (
+  transactions: readonly TransferCandidateTransaction[],
+  excludedIds: ReadonlySet<string> = NO_EXCLUDED_PAIRS,
+  excludedPairs: ReadonlySet<string> = NO_EXCLUDED_PAIRS,
+  windowDays: number = 2,
+  toleranceRatio: number = 0.05,
+): CrossCurrencyTransferCandidate[] => {
+  const dated: DatedTransaction[] = [];
+  for (const transaction of transactions) {
+    if (excludedIds.has(transaction.id)) continue;
+    if (transaction.accountId === null) continue;
+    const timestamp = dateAtMidnightUtc(transaction.date);
+    if (timestamp === undefined) continue;
+    dated.push({ ...transaction, accountId: transaction.accountId, timestamp });
+  }
+
+  const outflows = dated.filter(t => pence(t.amount) > 0);
+  const inflows = dated.filter(t => pence(t.amount) < 0);
+
+  const scored: CrossCurrencyTransferCandidate[] = [];
+  for (const outflow of outflows) {
+    const outPence = pence(outflow.amount);
+    for (const inflow of inflows) {
+      if (outflow.accountId === inflow.accountId) continue;
+      if (excludedPairs.has(transferPairKey(outflow.id, inflow.id))) continue;
+      const inPence = -pence(inflow.amount);
+      if (outPence === inPence) continue; // exact matches are handled by findTransferPairCandidates
+      const daysApart = Math.abs(outflow.timestamp - inflow.timestamp) / 86_400_000;
+      if (daysApart > windowDays) continue;
+
+      const hasTransferEvidence = (
+        outflow.providerCategory === 'transfer'
+        || inflow.providerCategory === 'transfer'
+        || suggestsTransfer(outflow.name)
+        || suggestsTransfer(inflow.name)
+      );
+      if (!hasTransferEvidence) continue;
+
+      const diffRatio = Math.abs(outPence - inPence) / Math.max(outPence, inPence);
+      if (diffRatio > toleranceRatio) continue;
+
+      scored.push({
+        outflowId: outflow.id,
+        inflowId: inflow.id,
+        outflowAmount: outPence / 100,
+        inflowAmount: inPence / 100,
+        fromAccountId: outflow.accountId,
+        toAccountId: inflow.accountId,
+        daysApart,
+        diffRatio: Math.round(diffRatio * 1000) / 1000,
+      });
+    }
+  }
+
+  scored.sort((a, b) => (
+    a.diffRatio - b.diffRatio
+    || a.daysApart - b.daysApart
+    || a.outflowId.localeCompare(b.outflowId)
+    || a.inflowId.localeCompare(b.inflowId)
+  ));
+
+  const used = new Set<string>();
+  const result: CrossCurrencyTransferCandidate[] = [];
+  for (const candidate of scored) {
+    if (used.has(candidate.outflowId) || used.has(candidate.inflowId)) continue;
+    used.add(candidate.outflowId);
+    used.add(candidate.inflowId);
+    result.push(candidate);
+  }
+  return result;
+};
+
+/**
+ * Finds unpaired rows to/from unambiguous self-investment & savings platforms
+ * (e.g. Trading 212, Kraken, Vanguard, Moneybox) so they auto-exclude from
+ * spending/income at read time unless the owner overrides them as 'external'.
+ */
+export const findAutoInternalSingleLegs = (
+  transactions: readonly TransferCandidateTransaction[],
+  excludedIds: ReadonlySet<string>,
+): SingleLegTransferCandidate[] => {
+  const candidates: SingleLegTransferCandidate[] = [];
+  for (const transaction of transactions) {
+    if (excludedIds.has(transaction.id)) continue;
+    const amountPence = pence(transaction.amount);
+    if (amountPence === 0) continue;
+    if (!AUTO_INTERNAL_PLATFORM_PATTERN.test(transaction.name)) continue;
+    candidates.push({
+      transactionId: transaction.id,
+      direction: amountPence > 0 ? 'out' : 'in',
+      amount: Math.abs(amountPence) / 100,
+      accountId: transaction.accountId,
+      date: transaction.date,
+      signals: ['name_suggests_transfer'],
+    });
+  }
+  candidates.sort((left, right) => {
+    if (left.date !== right.date) return left.date < right.date ? 1 : -1;
+    return left.transactionId.localeCompare(right.transactionId);
+  });
+  return candidates;
 };
 
 interface DatedTransaction extends TransferCandidateTransaction {
@@ -460,14 +642,23 @@ export interface ConfirmedTransferLink {
 export const transferExcludedTransactionIds = (
   links: readonly ConfirmedTransferLink[],
   singleLegs: readonly { transactionId: string; verdict: SingleLegVerdict }[] = [],
+  autoPairs: readonly Pick<TransferPairCandidate, 'outflowId' | 'inflowId'>[] = [],
+  autoInternalIds: readonly string[] = [],
 ): Set<string> => {
   const excluded = new Set<string>();
   for (const link of links) {
     excluded.add(link.outflowTransactionId);
     excluded.add(link.inflowTransactionId);
   }
+  for (const pair of autoPairs) {
+    excluded.add(pair.outflowId);
+    excluded.add(pair.inflowId);
+  }
   for (const singleLeg of singleLegs) {
     if (singleLeg.verdict === 'internal') excluded.add(singleLeg.transactionId);
+  }
+  for (const id of autoInternalIds) {
+    excluded.add(id);
   }
   return excluded;
 };

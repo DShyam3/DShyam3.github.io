@@ -51,6 +51,9 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
   const [pattern, setPattern] = useState(initialPattern);
   const [category, setCategory] = useState(initialCategory || (allCategoryOptions[0]?.name ?? 'General'));
   const [renameTo, setRenameTo] = useState('');
+  const [direction, setDirection] = useState<'any' | 'spend' | 'income'>('any');
+  const [minAmount, setMinAmount] = useState('');
+  const [maxAmount, setMaxAmount] = useState('');
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -63,8 +66,14 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
       setEditingId(null);
       setPattern('');
       setRenameTo('');
+      setDirection('any');
+      setMinAmount('');
+      setMaxAmount('');
     }
   }, [open, initialPattern, initialCategory]);
+
+  const parsedMin = minAmount.trim() !== '' && Number.isFinite(Number(minAmount)) ? Number(minAmount) : null;
+  const parsedMax = maxAmount.trim() !== '' && Number.isFinite(Number(maxAmount)) ? Number(maxAmount) : null;
 
   const liveImpact = useMemo(() => {
     if (!pattern.trim()) {
@@ -74,20 +83,29 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
       merchant_pattern: pattern.trim(),
       category: category.trim(),
       rename_to: renameTo.trim() || undefined,
+      direction: direction === 'any' ? null : direction,
+      min_amount: parsedMin,
+      max_amount: parsedMax,
     });
-  }, [transactions, pattern, category, renameTo]);
+  }, [transactions, pattern, category, renameTo, direction, parsedMin, parsedMax]);
 
   const handleStartEdit = (rule: CategoryRule) => {
     setEditingId(rule.id);
     setPattern(rule.merchant_pattern);
     setCategory(rule.category);
     setRenameTo(rule.rename_to || '');
+    setDirection(rule.direction === 'spend' || rule.direction === 'income' ? rule.direction : 'any');
+    setMinAmount(rule.min_amount != null ? String(rule.min_amount) : '');
+    setMaxAmount(rule.max_amount != null ? String(rule.max_amount) : '');
   };
 
   const handleCancelEdit = () => {
     setEditingId(null);
     setPattern('');
     setRenameTo('');
+    setDirection('any');
+    setMinAmount('');
+    setMaxAmount('');
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -101,6 +119,9 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
         merchant_pattern: pattern.trim(),
         category: category.trim(),
         rename_to: renameTo.trim() || null,
+        direction: direction === 'any' ? null : direction,
+        min_amount: parsedMin,
+        max_amount: parsedMax,
       });
       if (!res.error) {
         handleCancelEdit();
@@ -201,6 +222,54 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
                 value={renameTo}
                 onChange={e => setRenameTo(e.target.value)}
                 placeholder="e.g. Tesco Superstore"
+                className="h-8 text-xs font-mono bg-background/50 border-border/50"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="rule-direction" className="text-xs text-muted-foreground">
+                Direction (optional)
+              </Label>
+              <Select value={direction} onValueChange={v => setDirection(v as 'any' | 'spend' | 'income')}>
+                <SelectTrigger id="rule-direction" className="h-8 text-xs font-mono bg-background/50 border-border/50">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="font-mono text-xs z-[70]">
+                  <SelectItem value="any" className="text-xs font-mono">Any</SelectItem>
+                  <SelectItem value="spend" className="text-xs font-mono">Spending only</SelectItem>
+                  <SelectItem value="income" className="text-xs font-mono">Income only</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="rule-min-amount" className="text-xs text-muted-foreground">
+                Min £ (optional)
+              </Label>
+              <Input
+                id="rule-min-amount"
+                type="number"
+                step="0.01"
+                min="0"
+                value={minAmount}
+                onChange={e => setMinAmount(e.target.value)}
+                placeholder="0.00"
+                className="h-8 text-xs font-mono bg-background/50 border-border/50"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="rule-max-amount" className="text-xs text-muted-foreground">
+                Max £ (optional)
+              </Label>
+              <Input
+                id="rule-max-amount"
+                type="number"
+                step="0.01"
+                min="0"
+                value={maxAmount}
+                onChange={e => setMaxAmount(e.target.value)}
+                placeholder="Any"
                 className="h-8 text-xs font-mono bg-background/50 border-border/50"
               />
             </div>

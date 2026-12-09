@@ -681,7 +681,7 @@ From seven days before a bill's next due date, a bill that is paid for the curre
 
 Editing a bill keeps the period its payment covers. Changing the due day or month keeps that period, including an early payment, and keeps the bill's tick. Correcting the last-paid date works out the covered period again from the corrected date, and Paid is decided again from it. Changing the frequency never stretches a payment over a longer period, and never brings back a payment that was marked unpaid.
 
-The Recurrings section has a calendar of bills: a month grid from the current month to eleven months ahead. Days with bills are marked, and selecting one filters the list below to that day. Each bill shows one of four statuses, written out as well as marked: Paid, when that period is confirmed paid; Seen in bank, when a matching bank payment settles it, counted from up to a week before its due date (three days for a weekly bill); Not confirmed, for a past date with neither; or Due. The summary reads the scheduled total and the amount still to pay, labelled as a forecast. Bills that cannot be placed on a date are named beneath the calendar.
+The Recurrings section has a calendar of bills: a month grid from the current month to eleven months ahead. Days with bills are marked, and selecting one filters the list below to that day. Each bill shows one of four statuses, written out as well as marked: Paid, when that period is confirmed paid; Seen in bank, when a matching bank payment settles it, counted from up to a week before its due date (three days for a weekly bill); Not confirmed, for a past date with neither; or Due. Bills settled by a matching bank payment count as paid in Recurrings totals and overdue alerts automatically, without requiring a manual tick. The summary reads the scheduled total and the amount still to pay, labelled as a forecast. Bills that cannot be placed on a date are named beneath the calendar.
 
 A quick failure loading finance profiles is retried automatically twice; if it still fails, or the database does not answer within 15 seconds, a persistent error offers “Try again”. A finance section that fails to display, or takes more than 15 seconds to load, offers “Reload page”, and its message says whether it could not load or ran into a problem. If Finance itself fails, its error is a plain full-screen message: “Finance could not load.” after a failed download, or “Finance ran into a problem.” after a display error, with “Try again” and “Back to home”. Opening /finance again retries on its own. “Try again” first waits for any save still being sent, showing the loader, so Finance reopens with that save included. Both full-screen errors, Finance's and the page's, move focus to their heading when they appear.
 
@@ -689,10 +689,7 @@ When a data collection fails to load, saves are refused with a "Not saved" messa
 
 Marking, categorising or editing a transaction or bank account saves only the rows you changed and only the columns you edited, scoped by profile. Deleting a transaction or account removes just that one by id, not a collection. This ensures that rows added by a bank sync — which writes in parallel — are never removed by a save from a tab loaded before the sync ran. Goals, goal contributions, memberships, debts, credit scores and leave save only the rows and columns you changed. When another device loads an older page and edits it, your rows are not deleted or reverted. A bank sync keeps review marks and any category you set on an existing transaction.
 
-Likely transfers between the owner's own accounts — including round trips — are
-proposed in Transactions. Each pair can be confirmed, dismissed as "Not a transfer",
-or restored from the dismissed list. The bank's own "transfer" label appears as evidence
-on bank-synced rows. Possible transfers also lists one-sided transfers — a row the bank or its name calls a transfer with no matching movement in another tracked account. Mark it "My own account" (not counted) or "Real spending"/"Real income"; either can be undone. Possible transfers shows five of each list first, with "Show all". Each shows a red line when confirmed transfer links or one-sided transfers fail to load. On a narrow card the transfer's buttons drop below its text, so the reason tags stay on one line.
+High-confidence transfers between the owner's own accounts — credit card repayments, exact pairs where the bank or description names a transfer or the counterparty account, and single-leg movements to unambiguous investment/savings platforms (such as Trading 212, Kraken, Vanguard and Moneybox) — are auto-linked at read time and excluded from spending and income automatically, with a collapsible audit list and 1-click Undo. Ambiguous pairs, cross-currency FX transfer candidates (within ±5% and two days), and remaining one-sided transfers appear in Transactions for review, and each can be confirmed, dismissed, or restored. Refund candidates (a merchant inflow within 60 days up to the original purchase amount) can be matched in one click to net out spending without mutating raw bank rows. Settled bank-synced and statement-imported rows are trusted by default; the Transactions progress bar and Home alerts track uncategorised exceptions rather than every settled row.
 
 Bank-synced transfers are labelled "Transfers" rather than a spending category, and a category you change on a synced transaction stays changed after the next sync.
 
@@ -710,11 +707,12 @@ into view. The list's
 unless "View All" is on, plus the chosen account. Both views share the same data
 and filter logic; the navigation is read once and cleared.
 
-Category rules and review queue:
-- The Status filter in Transactions includes an "Uncategorised / Needs Review" view to triage unreviewed or ambiguously categorised transactions.
-- Transactions inspector pane provides an inline Category Rule helper ("Always for this merchant") showing live row impact before saving.
-- A "Rules" dialog in the Transactions toolbar manages profile-scoped merchant category rules with pattern matching, target category, optional merchant rename, live match counts, and impact preview.
-- Category rules derive deterministically at read time with strict precedence: manual/reviewed categories take precedence over matching category rules, which take precedence over bank-provided categories. Rule re-application never dirties unchanged ledger records or triggers false database writes.
+Category rules, local ML, Transaction fixes and Merchant Dossiers:
+- The Status filter in Transactions includes an "Uncategorised / Needs Review" view to triage uncategorised exceptions.
+- Transactions inspector pane provides an inline Category Rule helper ("Always for this merchant") showing live row impact before saving, plus a "View merchant history" link opening a lifetime Merchant Dossier (net spend, visit count, average basket, refunds, monthly spend chart, and full transaction history across all accounts).
+- A "Rules" dialog in the Transactions toolbar manages profile-scoped composable merchant category rules with pattern matching, optional direction (spending/income) and min/max £ bounds, target category, optional merchant rename, live match counts, and impact preview.
+- An in-browser personal classifier trains locally on the profile's categorised ledger (zero external APIs) to fill high-confidence uncategorised rows at read time without overriding manual edits or explicit rules.
+- A 1-click "Transaction fixes" card on Home and Transactions surfaces refund matches and bank-vs-history category disagreements with single-row or batch Dismiss / Fix actions persisted per profile.
 
 ### Plan
 
@@ -975,6 +973,7 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
   In tax-year and calendar-year groups, a matched employer logo appears beside
   the employer name; employer groups show it in their heading. Rows label bank
   matches and archived PDFs beside the figures.
+- **Jobs** — the Payslips page has a Jobs card, worked out from the payslips: one entry per employer with its start and end dates (part-month pay gives the day a job started or ended), monthly base and yearly salary, your pension and the employer's where the payslip prints them, the yearly package where the employer's pension is printed, recurring and one-off payroll items such as a gym membership or holiday pay, pay above base, and totals earned and taken home. Role titles, employment type and the client behind a contracting payroll come from the About page's experience entries. Months with no payslips show as a gap, labelled with any degree on the About page that overlaps it, and an About-page role with no payslips is listed as such.
 - **Tax calculator** — a what-if calculator for 2026/27 UK rules. Type any salary
   or self-employed profit in the box, or drag the slider up to £250,000, and it
   shows take-home, effective rate, marginal rate and how many pence of the next

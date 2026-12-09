@@ -48,15 +48,18 @@ function phrase(alert: FinanceAlert): string {
     case 'no_budget':
       return 'No budget set to measure spending against.';
     case 'unreviewed_transactions':
-      return `${plural(alert.count, 'transaction', 'transactions')} waiting to be reviewed.`;
+      return `${plural(alert.count, 'uncategorised transaction', 'uncategorised transactions')} to sort.`;
     case 'credit_scores_due':
       return `Credit scores not logged this month: ${listOf(alert.bureauNames)}.`;
   }
 }
 
 /** Where to go to clear an alert, for the few that have one place to fix them. */
-const actionOf = (alert: FinanceAlert): { to: string; label: string } | null =>
-  alert.code === 'credit_scores_due' ? { to: pathForTab('accounts'), label: 'Log scores' } : null;
+const actionOf = (alert: FinanceAlert): { to: string; label: string } | null => {
+  if (alert.code === 'credit_scores_due') return { to: pathForTab('accounts'), label: 'Log scores' };
+  if (alert.code === 'unreviewed_transactions') return { to: pathForTab('transactions'), label: 'Categorise' };
+  return null;
+};
 
 /** The sentence plus its action link. Not for the collapsed stack's head,
  *  which is itself a button and cannot hold a link. */

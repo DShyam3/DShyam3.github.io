@@ -13,6 +13,10 @@ export interface CategoryRule {
   merchant_pattern: string; // pattern or name to match
   category: string;
   rename_to?: string | null; // optional clean display name override
+  account_id?: string | null; // optional account scope
+  min_amount?: number | null; // optional absolute GBP lower bound (inclusive)
+  max_amount?: number | null; // optional absolute GBP upper bound (inclusive)
+  direction?: 'spend' | 'income' | null; // optional direction filter
   created_at?: string;
   updated_at?: string;
 }
@@ -51,13 +55,33 @@ export function matchesCategoryRule(
     description?: string | null;
     merchant_name?: string | null;
     merchant?: string | null;
+    amount?: number;
+    accountId?: string | null;
+    bankAccountId?: string | null;
   },
-  rule: { merchant_pattern: string } | CategoryRule,
+  rule: Pick<CategoryRule, 'merchant_pattern' | 'account_id' | 'min_amount' | 'max_amount' | 'direction'> | CategoryRule,
 ): boolean {
   if (!tx || !rule) return false;
 
   const pattern = normalizeMerchantPattern(rule.merchant_pattern);
   if (!pattern) return false;
+
+  if (rule.account_id) {
+    const txAccount = tx.bankAccountId || tx.accountId || null;
+    if (txAccount !== rule.account_id) return false;
+  }
+
+  if (typeof tx.amount === 'number' && Number.isFinite(tx.amount)) {
+    if (rule.direction === 'spend' && tx.amount <= 0) return false;
+    if (rule.direction === 'income' && tx.amount >= 0) return false;
+    const absAmount = Math.abs(tx.amount);
+    if (typeof rule.min_amount === 'number' && Number.isFinite(rule.min_amount) && absAmount < rule.min_amount) {
+      return false;
+    }
+    if (typeof rule.max_amount === 'number' && Number.isFinite(rule.max_amount) && absAmount > rule.max_amount) {
+      return false;
+    }
+  }
 
   const candidates = [tx.merchant, tx.merchant_name, tx.name, tx.description];
   for (const field of candidates) {

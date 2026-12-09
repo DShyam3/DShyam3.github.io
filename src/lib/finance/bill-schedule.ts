@@ -195,3 +195,30 @@ export const occurrenceTotals = (occurrences: readonly BillOccurrence[]): { sche
   // `+ 0` turns a -0 into 0.
   return { scheduled: scheduled / 100 + 0, outstanding: outstanding / 100 + 0 };
 };
+
+/**
+ * Bill ids whose current-month occurrence is already settled — either confirmed
+ * manually (`paid`) or matched to a settled bank transaction (`seen`).
+ * Keeps Recurrings totals and overdue alerts in lockstep with BillsCalendar so
+ * bank-paid bills never require manual ticking.
+ */
+export const settledBillIdsForCurrentMonth = (
+  bills: readonly RecurringBill[],
+  today: string,
+  evidence: ReadonlyMap<string, string> = new Map(),
+): Set<string> => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return new Set();
+  const year = Number(today.slice(0, 4));
+  const month = Number(today.slice(5, 7));
+  const from = `${today.slice(0, 7)}-01`;
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const to = `${today.slice(0, 7)}-${String(lastDay).padStart(2, '0')}`;
+  const { occurrences } = scheduleBills(bills, from, to, today, evidence);
+  const settled = new Set<string>();
+  for (const occurrence of occurrences) {
+    if (occurrence.status === 'paid' || occurrence.status === 'seen') {
+      settled.add(occurrence.billId);
+    }
+  }
+  return settled;
+};

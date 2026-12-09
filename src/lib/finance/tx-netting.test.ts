@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import { applyTransactionNetting, findRefundCandidates } from './tx-netting';
+
+describe('findRefundCandidates', () => {
+  it('matches an exact refund from the same merchant within 60 days', () => {
+    const candidates = findRefundCandidates([
+      { id: 'buy', name: 'Target Online Shopping', amount: 169.9, date: '2026-11-23' },
+      { id: 'ref', name: 'Target Online Shopping Refund', amount: -169.9, date: '2026-11-29' },
+    ]);
+    expect(candidates).toEqual([
+      {
+        parentTransactionId: 'buy',
+        inflowTransactionId: 'ref',
+        merchantName: 'Target Online Shopping',
+        parentAmount: 169.9,
+        refundAmount: 169.9,
+        daysApart: 6,
+        exactAmount: true,
+      },
+    ]);
+  });
+
+  it('matches a partial refund but rejects inflows larger than the original spend', () => {
+    const candidates = findRefundCandidates([
+      { id: 'buy', name: 'ASOS', amount: 80, date: '2026-11-01' },
+      { id: 'partial', name: 'ASOS', amount: -35, date: '2026-11-10' },
+      { id: 'too-big', name: 'ASOS', amount: -90, date: '2026-11-12' },
+    ]);
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]!.inflowTransactionId).toBe('partial');
+    expect(candidates[0]!.exactAmount).toBe(false);
+  });
+
+  it('ignores refunds outside the 60-day window or before the purchase', () => {
+    const candidates = findRefundCandidates([
+      { id: 'buy', name: 'John Lewis', amount: 50, date: '2026-08-01' },
+      { id: 'before', name: 'John Lewis', amount: -50, date: '2026-07-31' },
+      { id: 'late', name: 'John Lewis', amount: -50, date: '2026-10-15' },
+    ]);
+    expect(candidates).toEqual([]);
+  });
+
+  it('skips rows listed in excludedIds', () => {
+    const candidates = findRefundCandidates(
+      [
+        { id: 'buy', name: 'Amazon', amount: 42, date: '2026-11-01' },
+        { id: 'ref', name: 'Amazon', amount: -42, date: '2026-11-03' },
+      ],
+      new Set(['ref']),
+    );
+    expect(candidates).toEqual([]);
+  });
+});
+
+describe('applyTransactionNetting', () => {
+  it('drops fully refunded purchases and their refund inflow without mutating inputs', () => {
+    const input = [
+      { id: 'buy', amount: 169.9 },
+      { id: 'ref', amount: -169.9 },
+      { id: 'coffee', amount: 4.5 },
+    ];
+    const result = applyTransactionNetting(input, [
+      { parentTransactionId: 'buy', inflowTransactionId: 'ref' },
+    ]);
+    expect(result).toEqual([{ id: 'coffee', amount: 4.5 }]);
+    expect(input[0]!.amount).toBe(169.9);
+  });
+
+  it('nets multiple friend reimbursements against a single dinner outflow', () => {
+    const result = applyTransactionNetting(
+      [
+        { id: 'dinner', amount: 120 },
+        { id: 'f1', amount: -30 },
+        { id: 'f2', amount: -30 },
+        { id: 'f3', amount: -30 },
+      ],
+      [
+        { parentTransactionId: 'dinner', inflowTransactionId: 'f1' },
+        { parentTransactionId: 'dinner', inflowTransactionId: 'f2' },
+        { parentTransactionId: 'dinner', inflowTransactionId: 'f3' },
+      ],
+    );
+    expect(result).toEqual([{ id: 'dinner', amount: 30 }]);
+  });
+});

@@ -8,6 +8,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { toISODate } from '@/lib/finance/dates';
 import { formatDayMonth } from '@/lib/format-date';
 import { earlyPaymentTarget, type RecurringCandidate } from '@/lib/finance/recurring-detection';
+import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { BillsCalendar } from '@/features/finance/components/BillsCalendar';
 import { isDueThisMonth } from '../finance-defaults';
 
@@ -99,8 +100,18 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
 
   const thisMonthIds = new Set(thisMonthBills.map(r => r.id));
 
+  const evidenceDates = new Map<string, string>();
+  if (paymentEvidence) {
+    for (const [billId, ev] of paymentEvidence) {
+      evidenceDates.set(billId, ev.date);
+    }
+  }
+  const settledBillIds = settledBillIdsForCurrentMonth(activeBills, today, evidenceDates);
+
   const totalAmount = thisMonthBills.reduce((sum, r) => sum + r.amount, 0);
-  const paidAmount = thisMonthBills.filter(r => r.isPaid).reduce((sum, r) => sum + r.amount, 0);
+  const paidAmount = thisMonthBills
+    .filter(r => r.isPaid || settledBillIds.has(r.id))
+    .reduce((sum, r) => sum + r.amount, 0);
   const leftAmount = Math.max(0, totalAmount - paidAmount);
 
   const recurringCategoryData = thisMonthBills.reduce((acc, bill) => {
@@ -277,6 +288,8 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
 
             <div className="surface-card bg-card/50 rounded-lg border border-border/40 p-4 space-y-1 hover:border-border/80 transition-colors">
               {thisMonthBills.map(bill => {
+                const settledByBank = !bill.isPaid && settledBillIds.has(bill.id);
+                const effectivelyPaid = bill.isPaid || settledByBank;
                 const dueDateText = getDueDateText(bill, currentMonth);
                 const earlyTarget = onPayEarly ? earlyPaymentTarget(bill, today) : undefined;
                 const earlyButton = onPayEarly && earlyTarget
@@ -295,7 +308,7 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
                         <div className="flex items-center gap-2 min-w-0">
                           {bill.emoji && <span className="shrink-0 text-sm">{bill.emoji}</span>}
                           <span className="flex items-baseline gap-1 min-w-0">
-                            <span className={cn("font-semibold text-xs truncate", bill.isPaid ? "line-through text-muted-foreground" : "text-foreground")}>
+                            <span className={cn("font-semibold text-xs truncate", effectivelyPaid ? "line-through text-muted-foreground" : "text-foreground")}>
                               {bill.name}
                             </span>
                             {bill.provider && (
@@ -305,6 +318,9 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
                           <span className="text-xs text-muted-foreground lowercase font-normal shrink-0">
                             {bill.frequency}
                           </span>
+                          {settledByBank && (
+                            <span className="text-xs font-mono text-positive shrink-0">· Paid via bank</span>
+                          )}
                         </div>
                         {bill.lastPaidDate && <p className="text-xs text-muted-foreground">Last paid (confirmed): {bill.lastPaidDate}</p>}
                         {paymentEvidence?.has(bill.id) && (
@@ -341,7 +357,7 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
                         {bill.tag || bill.category || 'BILL'}
                       </span>
 
-                      <span className={cn("font-mono font-bold text-xs w-20 text-right", bill.isPaid ? "text-muted-foreground line-through" : "text-foreground")}>
+                      <span className={cn("font-mono font-bold text-xs w-20 text-right", effectivelyPaid ? "text-muted-foreground line-through" : "text-foreground")}>
                         {formatGBP(bill.amount)}
                       </span>
 
@@ -352,11 +368,11 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
                         onClick={() => onTogglePaid(bill.id)}
                         className={cn(
                           "w-5 h-5 rounded-md border flex items-center justify-center transition-colors shrink-0",
-                          bill.isPaid
+                          effectivelyPaid
                             ? "bg-positive border-positive text-positive-foreground"
                             : "border-border/40 hover:border-primary/50 bg-background/50"
                         )}
-                        title={bill.isPaid ? "Mark as unpaid" : "Mark as paid"}
+                        title={bill.isPaid ? "Mark as unpaid" : settledByBank ? "Settled by bank payment (click to also mark manually)" : "Mark as paid"}
                       >
                         {bill.isPaid && <Check className="h-3 w-3" />}
                       </button>

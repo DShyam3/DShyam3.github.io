@@ -624,29 +624,41 @@ export type Database = {
       }
       finance_category_rules: {
         Row: {
+          account_id: string | null
           category: string
           created_at: string
+          direction: string | null
           id: string
+          max_amount: number | null
           merchant_pattern: string
+          min_amount: number | null
           profile_id: string
           rename_to: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          account_id?: string | null
           category: string
           created_at?: string
+          direction?: string | null
           id?: string
+          max_amount?: number | null
           merchant_pattern: string
+          min_amount?: number | null
           profile_id: string
           rename_to?: string | null
           updated_at?: string
         }
         Update: {
+          account_id?: string | null
           category?: string
           created_at?: string
+          direction?: string | null
           id?: string
+          max_amount?: number | null
           merchant_pattern?: string
+          min_amount?: number | null
           profile_id?: string
           rename_to?: string | null
           updated_at?: string
@@ -1324,6 +1336,86 @@ export type Database = {
           {
             foreignKeyName: "finance_payslip_reimbursement_links_transaction_fkey"
             columns: ["profile_id", "transaction_id"]
+            isOneToOne: false
+            referencedRelation: "finance_transactions"
+            referencedColumns: ["profile_id", "id"]
+          },
+        ]
+      }
+      finance_dismissed_suggestions: {
+        Row: {
+          dismissed_at: string
+          fingerprint: string
+          id: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          dismissed_at?: string
+          fingerprint: string
+          id: string
+          profile_id: string
+        }
+        Update: {
+          dismissed_at?: string
+          fingerprint?: string
+          id?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_dismissed_suggestions_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "finance_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_transaction_netting: {
+        Row: {
+          created_at: string
+          id: string
+          inflow_transaction_id: string
+          kind: string
+          parent_transaction_id: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id: string
+          inflow_transaction_id: string
+          kind: string
+          parent_transaction_id: string
+          profile_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          inflow_transaction_id?: string
+          kind?: string
+          parent_transaction_id?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_transaction_netting_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "finance_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_transaction_netting_profile_parent_fkey"
+            columns: ["profile_id", "parent_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "finance_transactions"
+            referencedColumns: ["profile_id", "id"]
+          },
+          {
+            foreignKeyName: "finance_transaction_netting_profile_inflow_fkey"
+            columns: ["profile_id", "inflow_transaction_id"]
             isOneToOne: false
             referencedRelation: "finance_transactions"
             referencedColumns: ["profile_id", "id"]

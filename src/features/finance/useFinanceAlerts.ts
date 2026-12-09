@@ -5,15 +5,27 @@
  * screen is the same set a tool would return.
  */
 
+import { useMemo } from 'react';
 import { useFinanceData } from './FinanceDataContext';
 import { useFinanceTotals } from './useFinanceTotals';
-import { deriveAlerts, rateInForce, type FinanceAlert } from '@/lib/finance';
+import { useRecurringEvidence } from './useRecurringEvidence';
+import { countTransactionExceptions, deriveAlerts, rateInForce, type FinanceAlert } from '@/lib/finance';
+import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { isDueThisMonth } from './finance-defaults';
 
 export function useFinanceAlerts(today: string): FinanceAlert[] {
-  const { recurrings, mockTransactions, goals, bankAccounts, debts, creditBureaus, creditScores } =
+  const { recurrings, spendingLedger, goals, bankAccounts, debts, creditBureaus, creditScores } =
     useFinanceData();
   const { hasBudget, totalBudget, totalSpent, currentMonth } = useFinanceTotals();
+  const recurringEvidence = useRecurringEvidence(true);
+
+  const bankSettledBillIds = useMemo(() => {
+    const evidenceDates = new Map<string, string>();
+    for (const [billId, tx] of recurringEvidence) {
+      evidenceDates.set(billId, tx.date);
+    }
+    return settledBillIdsForCurrentMonth(recurrings, today, evidenceDates);
+  }, [recurrings, today, recurringEvidence]);
 
   const liquidAssets = bankAccounts
     .filter(a => (a.type === 'checking' || a.type === 'savings') && a.balance > 0)
@@ -29,13 +41,13 @@ export function useFinanceAlerts(today: string): FinanceAlert[] {
       totalSpent,
       liquidAssets,
       emergencyFundTarget: emergency?.targetAmount ?? 0,
-      unreviewedCount: mockTransactions.filter(t => !t.isReviewed).length,
+      unreviewedCount: countTransactionExceptions(spendingLedger),
       bills: recurrings.map(r => ({
         id: r.id,
         name: r.name,
         amount: r.amount,
         dueDate: r.dueDate,
-        isPaid: r.isPaid,
+        isPaid: r.isPaid || bankSettledBillIds.has(r.id),
         dueThisMonth: isDueThisMonth(r, currentMonth),
       })),
       goals: active.map(g => ({
