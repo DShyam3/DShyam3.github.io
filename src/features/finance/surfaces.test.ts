@@ -66,7 +66,12 @@ describe('tabFromPath', () => {
   });
 
   it('falls back to the first section when the section is unknown', () => {
-    expect(tabFromPath('plan', 'nonsense')).toBe('cash-flow');
+    expect(tabFromPath('plan', 'nonsense')).toBe('forecast');
+  });
+
+  it('preserves legacy /finance/plan/cash-flow and /finance/wealth/retirement bookmarks', () => {
+    expect(tabFromPath('plan', 'cash-flow')).toBe('cash-flow');
+    expect(tabFromPath('wealth', 'retirement')).toBe('retirement');
   });
 
   it('falls back to the default tab for an unknown surface', () => {
@@ -76,7 +81,7 @@ describe('tabFromPath', () => {
 
   it('does not let a section from another surface leak through', () => {
     // /finance/plan/budget is not a real view; budget belongs to Spending.
-    expect(tabFromPath('plan', 'budget')).toBe('cash-flow');
+    expect(tabFromPath('plan', 'budget')).toBe('forecast');
   });
 });
 

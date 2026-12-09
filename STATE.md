@@ -3,7 +3,8 @@
 Updated 2026-12-09. Branch `main` pushed to `origin/main` (Finance OS Blueprint + Phases 1–5 complete). Hosted Supabase migrations `20261209223000_finance_transaction_netting.sql` and `20261209230000_finance_composable_rules_and_dismissals.sql` applied, and `truelayer-sync` deployed.
 
 ## Pushed
-- **2026-12-09:** Finance OS Phase 5 — Visual Redesign (Monarch + Copilot Bento Cockpit): consolidated `DashboardSurface.tsx` (-670 lines, -13 kB bundle) into full-width `AskMoneyBar`, 7+5 twin hero row (`SpendPacingCard` + `HistoricalNetWorthCard`), adaptive proactive action strip (`TransactionFixesCard`, `BudgetRebalanceCard`, `InsightsFeedCard`), and clean `rounded-2xl` RonDesignLab surfaces with no strikethrough/Revert noise on Recent Activity.
+- **2026-12-09:** Finance IA & Visual Craft Sweep (`surfaces.ts`, `surfaces.test.ts`, `FinancePage.tsx`, `src/theme/surfaces.css`): streamlined navigation (`Overview · Spending · Wealth · Plan · Income` with Monarch/Copilot segmented pill sub-nav, `Cash Flow` grouped into `Spending`, `Retirement` grouped into `Plan`, `Transfers` auto-hidden for single-profile users, legacy URLs preserved, redundant Home `SurfaceHero` removed) and unified `.finance-workspace` card craft (`1rem` corners, quiet hairlines, soft elevation across all subpages).
+- **2026-12-09:** Finance OS Phase 5 — Visual Redesign (`d9faceb7`).
 - **2026-12-09:** Finance OS Phase 4 (`1e2fef13`), Phase 3 + live feedback fixes (`f5637713`), Blueprint + Phases 1 & 2 (`d9fd7ed2`).
 - **2026-12-09:** Bank logos in Finance (`6115aa3d`, `593cd214`, `merchant-logo-cache` v25), TrueLayer card sign fix, Bank account inspector tenure & spending analytics.
 - **2026-12-08:** Travel World Flags & Capitals, Bathymetry map, Recipe import, Watchlist performance, Travel Flight Map & Wrapped.

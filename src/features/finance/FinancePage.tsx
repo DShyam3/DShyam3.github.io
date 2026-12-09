@@ -817,37 +817,35 @@ function FinanceView() {
       </div>
     </div>
 
-    {/* Secondary navigation: sections within a surface. Home has one
-        section, so it renders no second row. */}
+    {/* Secondary navigation: compact Monarch/Copilot pill switcher inside a
+        surface. Home has one section, so it renders no second row; household
+        Transfers hides when only one profile exists. */}
     {activeSections.length > 1 && (
-      <nav aria-label="Finance sections" className="flex flex-wrap items-center gap-x-4 gap-y-2 md:gap-x-5 py-3 px-4 md:px-0 border-b border-border/30">
-        {activeSections.map(tab => {
-          const isCurrent = activeTab === tab;
-          return (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              onPointerEnter={() => sectionChunks[tab]?.()}
-              aria-current={isCurrent ? 'page' : undefined}
-              className={cn(
-                'relative pb-1 text-xs whitespace-nowrap font-sans transition-colors',
-                isCurrent
-                  ? 'text-foreground font-semibold'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {TAB_LABELS[tab]}
-              {isCurrent && (
-                <motion.span
-                  layoutId="finance-section-underline"
-                  transition={prefersReducedMotion ? { duration: 0 } : SPRING_PILL}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 -bottom-px h-0.5 rounded-full bg-primary"
-                />
-              )}
-            </button>
-          );
-        })}
+      <nav aria-label="Finance sections" className="py-3 px-4 md:px-0 border-b border-border/30">
+        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border/40 bg-muted/30 p-1">
+          {activeSections
+            .filter(tab => tab !== 'transfers' || profiles.length > 1 || activeTab === 'transfers')
+            .map(tab => {
+              const isCurrent = activeTab === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setActiveTab(tab)}
+                  onPointerEnter={() => sectionChunks[tab]?.()}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  className={cn(
+                    'relative rounded-lg px-3 py-1 text-xs whitespace-nowrap font-sans transition-colors',
+                    isCurrent
+                      ? 'bg-card text-foreground font-semibold shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {TAB_LABELS[tab]}
+                </button>
+              );
+            })}
+        </div>
       </nav>
     )}
     </div>
@@ -866,7 +864,7 @@ function FinanceView() {
             the charting and dialog code every other section needs. The
             fallback is deliberately bare: the shell, nav and footer are
             already painted, so only the middle is waiting. */}
-        <div className="flex flex-col py-6 sm:py-8 w-full min-w-0">
+        <div className="finance-workspace flex flex-col py-6 sm:py-8 w-full min-w-0">
           {!profileId ? (
             <div role={profileLoadState === 'error' ? 'alert' : 'status'} className="py-16 text-center text-sm font-sans space-y-3">
               <p className="font-semibold">{profileLoadState === 'error' ? 'Finance could not load' : 'Loading finance profiles…'}</p>
