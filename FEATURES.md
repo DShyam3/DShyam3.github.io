@@ -739,7 +739,8 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
   (entered by hand, or filled from the bank for synced cards); the account view
   shows it or "Not known". On bank-synced accounts the bank fills in the name,
   emoji and colour once; changes you make to them, and any annual fee or opened
-  date you enter, are kept through later syncs
+  date you enter, are kept through later syncs. Each account card shows the
+  bank's logo before the account name.
 - **Debts** — mortgages, car finance (PCP), cards and personal loans. Opens on
   total owed, monthly total and a debt-free year. One row per debt with balance,
   clear year and share repaid. Projections step forward from verified anchors
@@ -1124,7 +1125,12 @@ Four routes, in decreasing order of automation:
    expiry within 14 days, next nightly run time, and a manual sync trigger. A red
    dot on the trigger marks when the newest run or newest nightly run is not a
    success. Bank names, emoji and colours are filled from TrueLayer once on
-   initial sync, and any later edits you make are kept through future syncs
+   initial sync, and any later edits you make are kept through future syncs.
+   The connections list shows each bank's logo, taken from the site's own
+   merchant-logo cache and never from the bank's or TrueLayer's servers; a bank
+   not yet cached shows its initials. Logos are recognised for Lloyds, American
+   Express, Barclaycard, Trading 212, HSBC, Santander, Revolut, Kraken, Monzo,
+   Chase and Vanguard, and the cache fills them in after a bank sync
 2. **Statement import** — CSV, OFX and QFX parsed locally, preserving the
    ledger's sign convention. Reaches back further than an open-banking provider
    returns
