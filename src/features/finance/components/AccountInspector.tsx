@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { RecordInspector } from '@/components/shared/RecordInspector';
 import { DialogClose } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -7,8 +7,11 @@ import { formatIsoMonthYear, summarizeAccountSpend, type AccountMonthlySpend } f
 import { cn } from '@/lib/utils';
 import { formatGBP } from '../utils/calculations';
 import type { BankAccount, MockTransaction, RecurringBill } from '../finance-types';
+import { BankLogo } from './BankLogo';
 
-type ChartRange = 'all' | '24m' | '12m';
+type ChartRange = 'all' | '24m' | '12m' | number;
+
+const MONTH_TX_INITIAL = 8;
 
 function formatCompactGBP(value: number): string {
   if (value >= 1000) {
@@ -60,6 +63,8 @@ function AccountInspectorBody({
   onDelete: () => void;
 }) {
   const [range, setRange] = useState<ChartRange>('all');
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null);
+  const [showAllMonthTx, setShowAllMonthTx] = useState(false);
 
   const accountAllTx = useMemo(
     () => transactions.filter(tx => (tx.bankAccountId || tx.accountId) === account.id),
@@ -91,17 +96,55 @@ function AccountInspectorBody({
   );
 
   const visibleMonthly = useMemo(() => {
+    if (typeof range === 'number') {
+      const prefix = `${range}-`;
+      return summary.monthly.filter(m => m.key.startsWith(prefix));
+    }
     if (range === '12m') return summary.monthly.slice(-12);
     if (range === '24m') return summary.monthly.slice(-24);
     return summary.monthly;
   }, [summary.monthly, range]);
+
+  const activeMonthKey = useMemo(
+    () => (selectedMonthKey && visibleMonthly.some(m => m.key === selectedMonthKey) ? selectedMonthKey : null),
+    [selectedMonthKey, visibleMonthly],
+  );
+
+  const activeMonth = useMemo(
+    () => (activeMonthKey ? visibleMonthly.find(m => m.key === activeMonthKey) ?? null : null),
+    [activeMonthKey, visibleMonthly],
+  );
+
+  const activeMonthTx = useMemo(() => {
+    if (!activeMonthKey) return [];
+    const prefix = `${activeMonthKey}-`;
+    return accountSpendTx
+      .filter(tx => tx.amount > 0 && tx.date.startsWith(prefix))
+      .sort((a, b) => b.amount - a.amount || b.date.localeCompare(a.date));
+  }, [accountSpendTx, activeMonthKey]);
+
+  const selectedYearSummary = useMemo(
+    () => (typeof range === 'number' ? summary.yearly.find(y => y.year === range) ?? null : null),
+    [range, summary.yearly],
+  );
 
   const maxYearlySpend = useMemo(
     () => summary.yearly.reduce((max, y) => Math.max(max, y.spend), 0),
     [summary.yearly],
   );
 
+  const selectRange = (next: ChartRange) => {
+    setRange(next);
+    setShowAllMonthTx(false);
+  };
+
+  const toggleMonth = (key: string) => {
+    setSelectedMonthKey(prev => (prev === key ? null : key));
+    setShowAllMonthTx(false);
+  };
+
   const showRangeToggle = summary.monthly.length > 12;
+  const isSingleYearView = typeof range === 'number';
 
   return (
     <>
@@ -200,9 +243,13 @@ function AccountInspectorBody({
         <section aria-label="Monthly spending" className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold">Monthly spending</h3>
-              <p className="text-xs text-muted-foreground">
-                {visibleMonthly[0].label} – {visibleMonthly[visibleMonthly.length - 1].label}
+              <h3 className="text-sm font-semibold">
+                {isSingleYearView ? `${range} monthly spending` : 'Monthly spending'}
+              </h3>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {selectedYearSummary
+                  ? `${formatGBP(selectedYearSummary.spend)} total · ${formatGBP(selectedYearSummary.avgMonthlySpend)}/mo`
+                  : `${visibleMonthly[0].label} – ${visibleMonthly[visibleMonthly.length - 1].label}`}
               </p>
             </div>
             {showRangeToggle && (
@@ -218,7 +265,7 @@ function AccountInspectorBody({
                     key={opt.id}
                     type="button"
                     aria-pressed={range === opt.id}
-                    onClick={() => setRange(opt.id)}
+                    onClick={() => selectRange(opt.id)}
                     className={cn(
                       'rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       range === opt.id
@@ -232,16 +279,43 @@ function AccountInspectorBody({
               </div>
             )}
           </div>
+
+          {summary.yearly.length > 1 && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by year">
+              {summary.yearly.map(y => {
+                const active = range === y.year;
+                return (
+                  <button
+                    key={y.year}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => selectRange(active ? 'all' : y.year)}
+                    className={cn(
+                      'rounded-full border px-2.5 py-0.5 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      active
+                        ? 'border-primary/60 bg-primary/15 text-foreground font-medium'
+                        : 'border-border/60 bg-muted/20 text-muted-foreground hover:border-border hover:text-foreground',
+                    )}
+                  >
+                    {y.year}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div className="h-44 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={visibleMonthly} margin={{ top: 6, right: 6, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" opacity={0.5} />
                 <XAxis
-                  dataKey="shortLabel"
+                  dataKey={isSingleYearView ? 'label' : 'shortLabel'}
+                  tickFormatter={isSingleYearView ? (v: string) => v.slice(0, 3) : undefined}
                   tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
                   tickLine={false}
                   axisLine={false}
-                  minTickGap={24}
+                  interval={isSingleYearView ? 0 : 'preserveStartEnd'}
+                  minTickGap={isSingleYearView ? 0 : 24}
                 />
                 <YAxis
                   tickFormatter={formatCompactGBP}
@@ -253,46 +327,151 @@ function AccountInspectorBody({
                 <Tooltip content={<MonthlyTooltip />} cursor={{ fill: 'hsl(var(--muted))', opacity: 0.45 }} />
                 <Bar
                   dataKey="spend"
-                  fill="hsl(var(--primary))"
                   radius={[3, 3, 0, 0]}
                   isAnimationActive={false}
-                />
+                  className="cursor-pointer"
+                  onClick={(entry) => {
+                    const key = (entry as unknown as { key?: string })?.key;
+                    if (key) toggleMonth(key);
+                  }}
+                >
+                  {visibleMonthly.map(item => (
+                    <Cell
+                      key={item.key}
+                      fill="hsl(var(--primary))"
+                      fillOpacity={activeMonthKey && activeMonthKey !== item.key ? 0.35 : 1}
+                    />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
+
+          {visibleMonthly.length <= 12 && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Inspect a month">
+              {visibleMonthly.map(item => {
+                const active = activeMonthKey === item.key;
+                const empty = item.txCount === 0;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={empty}
+                    onClick={() => toggleMonth(item.key)}
+                    className={cn(
+                      'rounded-md border px-2 py-0.5 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      active
+                        ? 'border-primary/60 bg-primary/15 text-foreground font-medium'
+                        : empty
+                          ? 'border-border/30 text-muted-foreground/40 cursor-not-allowed'
+                          : 'border-border/50 bg-muted/20 text-muted-foreground hover:border-border hover:text-foreground',
+                    )}
+                  >
+                    {item.label.slice(0, 3)}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {activeMonth && (
+            <div className="rounded-xl border border-border/60 bg-muted/20 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold">
+                    {activeMonth.label} · <span className="tabular-nums">{formatGBP(activeMonth.spend)}</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {activeMonth.txCount} {activeMonth.txCount === 1 ? 'spend' : 'spends'} (largest first)
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-xs text-muted-foreground"
+                  onClick={() => setSelectedMonthKey(null)}
+                >
+                  Clear
+                </Button>
+              </div>
+              {activeMonthTx.length > 0 ? (
+                <>
+                  <ul className="divide-y divide-border/50">
+                    {(showAllMonthTx ? activeMonthTx : activeMonthTx.slice(0, MONTH_TX_INITIAL)).map(tx => (
+                      <li key={tx.id} className="py-2 flex justify-between gap-3 text-xs">
+                        <span className="min-w-0 break-words">
+                          {tx.name}
+                          <span className="block text-muted-foreground mt-0.5">
+                            {tx.date}{tx.category ? ` · ${tx.category}` : ''}
+                          </span>
+                        </span>
+                        <span className="tabular-nums shrink-0 font-medium">{formatGBP(tx.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {activeMonthTx.length > MONTH_TX_INITIAL && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs text-primary"
+                      onClick={() => setShowAllMonthTx(v => !v)}
+                    >
+                      {showAllMonthTx ? 'Show fewer' : `Show all ${activeMonthTx.length}`}
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs text-muted-foreground">No spending transactions recorded in this month.</p>
+              )}
+            </div>
+          )}
         </section>
       )}
 
       {summary.yearly.length > 0 && (
         <section aria-label="Yearly spending" className="space-y-3">
           <h3 className="text-sm font-semibold">Yearly spend</h3>
-          <ul className="space-y-2.5">
+          <ul className="space-y-2">
             {summary.yearly.map(row => {
               const pct = maxYearlySpend > 0 ? Math.max(2, Math.round((row.spend / maxYearlySpend) * 100)) : 0;
+              const active = range === row.year;
               return (
-                <li key={row.year} className="space-y-1 text-xs">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-medium tabular-nums">
-                      {row.year}
-                      {row.monthsElapsed < 12 && (
-                        <span className="ml-1.5 font-normal text-muted-foreground">
-                          ({row.monthsElapsed}m)
-                        </span>
-                      )}
-                    </span>
-                    <span className="tabular-nums text-right">
-                      <span className="font-medium">{formatGBP(row.spend)}</span>
-                      <span className="ml-2 text-muted-foreground">
-                        {formatGBP(row.avgMonthlySpend)}/mo
+                <li key={row.year}>
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => selectRange(active ? 'all' : row.year)}
+                    className={cn(
+                      'w-full rounded-lg p-1.5 -mx-1.5 text-left space-y-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      active ? 'bg-primary/10' : 'hover:bg-muted/30',
+                    )}
+                  >
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="font-medium tabular-nums">
+                        {row.year}
+                        {row.monthsElapsed < 12 && (
+                          <span className="ml-1.5 font-normal text-muted-foreground">
+                            ({row.monthsElapsed}m)
+                          </span>
+                        )}
                       </span>
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/60">
-                    <div
-                      className="h-full rounded-full bg-primary/80"
-                      style={{ width: `${row.spend > 0 ? pct : 0}%` }}
-                    />
-                  </div>
+                      <span className="tabular-nums text-right">
+                        <span className="font-medium">{formatGBP(row.spend)}</span>
+                        <span className="ml-2 text-muted-foreground">
+                          {formatGBP(row.avgMonthlySpend)}/mo
+                        </span>
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/60">
+                      <div
+                        className="h-full rounded-full bg-primary/80"
+                        style={{ width: `${row.spend > 0 ? pct : 0}%` }}
+                      />
+                    </div>
+                  </button>
                 </li>
               );
             })}
@@ -378,6 +557,7 @@ export function AccountInspector({
     <RecordInspector
       title={account.name}
       subtitle={`${account.issuer} · ${account.type}`}
+      leading={<BankLogo name={account.issuer || account.name} />}
       value={formatGBP(account.balance)}
       palette={account.type === 'credit' ? 'peach' : account.type === 'savings' ? 'sage' : 'sky'}
     >
