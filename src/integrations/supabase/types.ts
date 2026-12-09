@@ -417,6 +417,7 @@ export type Database = {
         Row: {
           annual_fee: number
           balance: number
+          closed_on: string | null
           color: string | null
           created_at: string
           credit_limit: number | null
@@ -435,6 +436,7 @@ export type Database = {
         Insert: {
           annual_fee?: number
           balance?: number
+          closed_on?: string | null
           color?: string | null
           created_at?: string
           credit_limit?: number | null
@@ -452,6 +454,7 @@ export type Database = {
         Update: {
           annual_fee?: number
           balance?: number
+          closed_on?: string | null
           color?: string | null
           created_at?: string
           credit_limit?: number | null

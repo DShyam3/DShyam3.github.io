@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS "public"."finance_bank_accounts" (
     "annual_fee" numeric DEFAULT 0 NOT NULL,
     "credit_limit" numeric,
     "opened_on" "date",
+    "closed_on" "date",
     "use_case" "text",
     "emoji" "text",
     "color" "text",

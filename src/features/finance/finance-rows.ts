@@ -77,7 +77,7 @@ export const transactionRow = (t: MockTransaction, profileId: string) => ({
 // ─── Bank accounts ──────────────────────────────────────────────────────────
 
 export const bankAccountFromRow = (a: Pick<Tables<'finance_bank_accounts'>,
-  'id' | 'name' | 'type' | 'issuer' | 'balance' | 'annual_fee' | 'credit_limit' | 'opened_on' | 'use_case' | 'emoji' | 'color'>): BankAccount => ({
+  'id' | 'name' | 'type' | 'issuer' | 'balance' | 'annual_fee' | 'credit_limit' | 'opened_on' | 'use_case' | 'emoji' | 'color'> & { closed_on?: string | null }): BankAccount => ({
   id: a.id,
   name: a.name,
   type: asAccountType(a.type),
@@ -86,6 +86,7 @@ export const bankAccountFromRow = (a: Pick<Tables<'finance_bank_accounts'>,
   annualFee: Number(a.annual_fee) || 0,
   creditLimit: a.credit_limit === null || a.credit_limit === undefined ? null : Number(a.credit_limit),
   openedOn: a.opened_on || null,
+  closedOn: a.closed_on || null,
   useCase: a.use_case || undefined,
   emoji: a.emoji || undefined,
   color: a.color || undefined,
@@ -102,6 +103,7 @@ export const bankAccountRow = (a: BankAccount, profileId: string) => ({
   annual_fee: a.annualFee,
   credit_limit: a.creditLimit ?? null,
   opened_on: a.openedOn || null,
+  closed_on: a.closedOn || null,
   use_case: a.useCase || null,
   emoji: a.emoji || null,
   color: a.color || null,

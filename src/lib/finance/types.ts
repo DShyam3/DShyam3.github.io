@@ -116,6 +116,8 @@ export interface BankAccount {
   creditLimit?: number | null;
   /** YYYY-MM-DD date the account/card was opened. Null when unknown. */
   openedOn?: string | null;
+  /** YYYY-MM-DD date the account/card was closed. When set, hidden from active lists while keeping history intact. */
+  closedOn?: string | null;
   useCase?: string;
   emoji?: string;
   color?: string;
