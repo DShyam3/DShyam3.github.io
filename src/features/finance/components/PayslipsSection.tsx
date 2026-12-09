@@ -7,7 +7,7 @@
  * the record here stands without one.
  */
 
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { useFinanceData } from '../FinanceDataContext';
 import { useStudentLoanRules } from '../useStudentLoanRules';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
@@ -33,6 +33,8 @@ import { useGlobalFiguresHidden } from '../useHiddenFigures';
 import { PayslipImportDialog } from './PayslipImportDialog';
 import { PayslipRescanDialog } from './PayslipRescanDialog';
 import { PayslipDetailDialog } from './PayslipDetailDialog';
+import { CareerGapRow, JobDialog, useCareer } from './EmploymentHistory';
+import { benefitValueOf } from '../finance-calcs';
 import { employerLogo } from '../employer-logo';
 import { parsedFieldCount, parsePayslipFilename, type ParsedPayslip } from '@/lib/finance';
 import { useToast } from '@/hooks/use-toast';
@@ -207,6 +209,11 @@ export function PayslipsSection() {
   // things measured over different periods.
   const [groupBy, setGroupBy] = useState<'year' | 'calendar' | 'employer'>('year');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // Grouped by employer, each group opens its job: dates, roles, pay history.
+  const career = useCareer(payslips, experience, education);
+  const [openJobKey, setOpenJobKey] = useState<string | null>(null);
+  const openJob = openJobKey === null ? null : career.jobFor(openJobKey);
+  const benefitsAnnual = (settings.packageBenefits ?? []).reduce((sum, b) => sum + benefitValueOf(b, settings.grossSalary), 0);
   const [detail, setDetail] = useState<Payslip | null>(null);
 
   const reconciliationsByPayslip = useMemo(
@@ -610,49 +617,113 @@ export function PayslipsSection() {
           <div className="space-y-5">
             {groups.map((group, groupIndex) => {
               const isCollapsed = collapsed[group.collapseKey] ?? groupIndex > 0;
+              const job = groupBy === 'employer' ? career.jobFor(group.key) : null;
+              // A gap sits between this job and the next older one.
+              const firstMonth = group.slips[group.slips.length - 1].payDate.slice(0, 7);
+              const olderLast = groups[groupIndex + 1]?.slips[0].payDate.slice(0, 7) ?? '';
+              const gapsAfter = groupBy === 'employer'
+                ? career.gaps.filter(gap => gap.to < firstMonth && gap.from > olderLast)
+                : [];
               return (
-              <section key={group.collapseKey} className="overflow-hidden rounded-2xl border border-border/50 bg-card/70">
-                <button
-                  type="button"
-                  aria-expanded={!isCollapsed}
-                  onClick={() => setCollapsed(c => ({ ...c, [group.collapseKey]: !isCollapsed }))}
-                  className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-3 bg-primary/5 px-4 py-4 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
-                >
-                  {group.logo && (
-                    <div className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md bg-white ring-1 ring-black/10 p-2">
-                      <img src={group.logo} alt="" className="w-full h-full object-contain" />
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1 basis-48">
-                    <div className="text-base font-semibold text-foreground [overflow-wrap:anywhere]">{group.title}</div>
-                    <div className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{group.subtitle}</div>
+              <Fragment key={group.collapseKey}>
+              <section className="overflow-hidden rounded-2xl border border-border/50 bg-card/70">
+                {job ? (
+                  <div className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-3 bg-primary/5 px-4 py-4 sm:px-5">
+                    <button
+                      type="button"
+                      onClick={() => setOpenJobKey(group.key)}
+                      aria-haspopup="dialog"
+                      className="-m-2 flex min-w-0 flex-1 basis-48 items-center gap-4 rounded-lg p-2 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {group.logo && (
+                        <div className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md bg-white ring-1 ring-black/10 p-2">
+                          <img src={group.logo} alt="" className="w-full h-full object-contain" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1 basis-48">
+                        <div className="text-base font-semibold text-foreground [overflow-wrap:anywhere]">{group.title}</div>
+                        <div className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                          {job.roles[0] ? `${job.roles[0].title} · ` : ''}{group.subtitle} · <span className="text-primary">View job</span>
+                        </div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      aria-expanded={!isCollapsed}
+                      aria-label={`${isCollapsed ? 'Show' : 'Hide'} ${group.title} payslips`}
+                      onClick={() => setCollapsed(c => ({ ...c, [group.collapseKey]: !isCollapsed }))}
+                      className="-m-2 flex min-w-0 items-center gap-4 rounded-lg p-2 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:ml-auto"
+                    >
+                      <div className="grid min-w-0 grid-cols-2 gap-x-5 gap-y-2 font-mono sm:ml-auto sm:grid-cols-[5.75rem_5.75rem_5.75rem_5.75rem_5.75rem] sm:gap-x-3 sm:text-right">
+                        <div className="sm:text-right">
+                          <div className="text-xs text-muted-foreground">Earned</div>
+                          <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.gross)}</div>
+                        </div>
+                        <div className="sm:text-right">
+                          <div className="text-xs text-muted-foreground">Into pension</div>
+                          <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.pensionEmployee + group.totals.pensionEmployer)}</div>
+                        </div>
+                        <div className="sm:text-right">
+                          <div className="text-xs text-muted-foreground">Tax + NI</div>
+                          <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.incomeTax + group.totals.nationalInsurance)}</div>
+                        </div>
+                        <div className="sm:text-right">
+                          <div className="text-xs text-muted-foreground">Student loan</div>
+                          <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.studentLoan)}</div>
+                        </div>
+                        <div className="sm:text-right">
+                          <div className="text-xs text-muted-foreground">Take-home</div>
+                          <div className="mt-1 text-sm font-bold tabular-nums text-foreground">{formatGBP(group.totals.net)}</div>
+                        </div>
+                      </div>
+                      {isCollapsed
+                        ? <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        : <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                    </button>
                   </div>
-                  <div className="grid min-w-0 grid-cols-2 gap-x-5 gap-y-2 font-mono sm:ml-auto sm:grid-cols-[5.75rem_5.75rem_5.75rem_5.75rem_5.75rem] sm:gap-x-3 sm:text-right">
-                    <div className="sm:text-right">
-                      <div className="text-xs text-muted-foreground">Earned</div>
-                      <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.gross)}</div>
+                ) : (
+                  <button
+                    type="button"
+                    aria-expanded={!isCollapsed}
+                    onClick={() => setCollapsed(c => ({ ...c, [group.collapseKey]: !isCollapsed }))}
+                    className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-3 bg-primary/5 px-4 py-4 text-left transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+                  >
+                    {group.logo && (
+                      <div className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md bg-white ring-1 ring-black/10 p-2">
+                        <img src={group.logo} alt="" className="w-full h-full object-contain" />
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1 basis-48">
+                      <div className="text-base font-semibold text-foreground [overflow-wrap:anywhere]">{group.title}</div>
+                      <div className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{group.subtitle}</div>
                     </div>
-                    <div className="sm:text-right">
-                      <div className="text-xs text-muted-foreground">Into pension</div>
-                      <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.pensionEmployee + group.totals.pensionEmployer)}</div>
+                    <div className="grid min-w-0 grid-cols-2 gap-x-5 gap-y-2 font-mono sm:ml-auto sm:grid-cols-[5.75rem_5.75rem_5.75rem_5.75rem_5.75rem] sm:gap-x-3 sm:text-right">
+                      <div className="sm:text-right">
+                        <div className="text-xs text-muted-foreground">Earned</div>
+                        <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.gross)}</div>
+                      </div>
+                      <div className="sm:text-right">
+                        <div className="text-xs text-muted-foreground">Into pension</div>
+                        <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.pensionEmployee + group.totals.pensionEmployer)}</div>
+                      </div>
+                      <div className="sm:text-right">
+                        <div className="text-xs text-muted-foreground">Tax + NI</div>
+                        <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.incomeTax + group.totals.nationalInsurance)}</div>
+                      </div>
+                      <div className="sm:text-right">
+                        <div className="text-xs text-muted-foreground">Student loan</div>
+                        <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.studentLoan)}</div>
+                      </div>
+                      <div className="sm:text-right">
+                        <div className="text-xs text-muted-foreground">Take-home</div>
+                        <div className="mt-1 text-sm font-bold tabular-nums text-foreground">{formatGBP(group.totals.net)}</div>
+                      </div>
                     </div>
-                    <div className="sm:text-right">
-                      <div className="text-xs text-muted-foreground">Tax + NI</div>
-                      <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.incomeTax + group.totals.nationalInsurance)}</div>
-                    </div>
-                    <div className="sm:text-right">
-                      <div className="text-xs text-muted-foreground">Student loan</div>
-                      <div className="mt-1 text-sm font-semibold tabular-nums text-foreground">{formatGBP(group.totals.studentLoan)}</div>
-                    </div>
-                    <div className="sm:text-right">
-                      <div className="text-xs text-muted-foreground">Take-home</div>
-                      <div className="mt-1 text-sm font-bold tabular-nums text-foreground">{formatGBP(group.totals.net)}</div>
-                    </div>
-                  </div>
-                  {isCollapsed
-                    ? <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    : <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />}
-                </button>
+                    {isCollapsed
+                      ? <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      : <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                  </button>
+                )}
 
                 {!isCollapsed && (
                   <div className="divide-y divide-border/35 border-t border-border/40">
@@ -705,6 +776,8 @@ export function PayslipsSection() {
                   </div>
                 )}
               </section>
+              {gapsAfter.map(gap => <CareerGapRow key={gap.from} gap={gap} />)}
+              </Fragment>
               );
             })}
           </div>

@@ -64,6 +64,8 @@ import { Calendar, ChevronDown, ChevronLeft, ChevronRight, Gift, Minus, Pencil, 
 import { useFinanceTotals } from '../useFinanceTotals';
 import { PayslipsSection } from '../components/PayslipsSection';
 import { PillSwitch } from '../components/PillSwitch';
+import { LeaveSuggestions } from '../components/LeaveSuggestions';
+import { LeaveInsights } from '../components/LeaveInsights';
 import { TakeHomeSlices } from '../components/TakeHomeSlices';
 import { benefitValueOf, getNormalizedHolidays } from '../finance-calcs';
 
@@ -557,6 +559,7 @@ export default function TaxIncomeSurface({
   // Optimal Leave Maximiser State (per-year preferences persisted in localStorage)
   const [isMaximiserOpen, setIsMaximiserOpen] = useState(() => new Date().getMonth() === 0);
   const [isFineTuneOpen, setIsFineTuneOpen] = useState(false);
+  const [isPlanPrefsOpen, setIsPlanPrefsOpen] = useState(false);
   const [maximiserPrefsByYear, setMaximiserPrefsByYear] = useState<Record<number, HolidayMaximiserPrefs>>(() => ({
     [currentTaxYear]: loadMaximiserPrefs(currentTaxYear),
   }));
@@ -604,7 +607,6 @@ export default function TaxIncomeSurface({
     activeFineTuneCount > 0;
   // Keyed to the plan it was opened on, so a new year, bias or scope starts
   // collapsed again.
-  const [otherBridgesOpenFor, setOtherBridgesOpenFor] = useState<string | null>(null);
   const [maximiserScope, setMaximiserScope] = useState<'remaining' | 'full_year'>(() =>
     currentTaxYear === realCurrentYear && realCurrentMonth > 0 ? 'remaining' : 'full_year',
   );
@@ -698,22 +700,6 @@ export default function TaxIncomeSurface({
       todayIso,
     ],
   );
-
-  // Recommended bridges are always listed; once the list is long the rest sit
-  // behind a disclosure rather than a scroller inside the tracker's own.
-  const bridgePlanKey = `${currentTaxYear}:${maximiserPrefs.bias}:${maximiserPrefs.breakStyle}:${maximiserPrefs.reserveDays}:${maximiserScope}`;
-  const showOtherBridges = otherBridgesOpenFor === bridgePlanKey;
-  // Collapsing needs something to show: with nothing recommended (allowance
-  // used up) the full list stays open.
-  const collapseOtherBridges =
-    optimalPlan.bridges.length > MAX_INLINE_BRIDGES && optimalPlan.bridges.some(b => b.recommended);
-  const shownBridges =
-    collapseOtherBridges && !showOtherBridges
-      ? optimalPlan.bridges.filter(b => b.recommended)
-      : optimalPlan.bridges;
-  const hiddenBridgeCount = collapseOtherBridges
-    ? optimalPlan.bridges.filter(b => !b.recommended).length
-    : 0;
 
   const getHolidaysUsedCount = () => {
     return normalizedHolidaysAll
@@ -1263,29 +1249,29 @@ export default function TaxIncomeSurface({
     <div className="lg:col-span-8 min-w-0 flex flex-col gap-4">
 
       {/* Total Compensation Summary Card */}
-      <div className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-4">
+      <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-6 space-y-4">
         {/* Wraps by its own width: the sidebar narrows this card well below what the viewport says. */}
         <div className="flex flex-wrap items-center gap-4 border-b border-border/30 pb-4">
           <div className="grow basis-60 space-y-1">
-            <span className="text-xs uppercase tracking-wider font-mono font-semibold text-muted-foreground">
-              Total Compensation Package
+            <span className="text-xs font-sans font-medium text-muted-foreground">
+              Total compensation package
             </span>
             <h2 className="text-2xl sm:text-3xl font-mono font-bold tabular-nums text-foreground tracking-tight">
               {formatGBP(results.totalPackage)}
-              <span className="text-xs font-mono font-normal text-muted-foreground ml-2">/ year</span>
+              <span className="text-xs font-sans font-normal text-muted-foreground ml-2">/ year</span>
             </h2>
-            <p className="text-xs text-muted-foreground font-mono">
+            <p className="text-xs text-muted-foreground font-sans">
               {settings.ukRegion === 'england-and-wales' ? 'England & Wales' : settings.ukRegion === 'scotland' ? 'Scotland' : 'Northern Ireland'} tax rules
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => setIsMinimumsDialogOpen(true)} variant="outline" size="sm" className="h-8 rounded-lg border-border/40 text-xs font-mono">
+            <Button onClick={() => setIsMinimumsDialogOpen(true)} variant="outline" size="sm" className="h-9 rounded-xl border-border/40 text-xs font-sans">
               <TrendingUp className="h-3.5 w-3.5 text-positive" aria-hidden="true" /> vs Minimum
             </Button>
-            <Button onClick={() => setIsBenefitsDialogOpen(true)} variant="outline" size="sm" className="h-8 rounded-lg border-border/40 text-xs font-mono">
+            <Button onClick={() => setIsBenefitsDialogOpen(true)} variant="outline" size="sm" className="h-9 rounded-xl border-border/40 text-xs font-sans">
               <Gift className="h-3.5 w-3.5 text-primary" /> Benefits ({settings.packageBenefits?.length || 0})
             </Button>
-            <Button onClick={() => setIsSettingsOpen(true)} size="sm" className="h-8 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-mono">
+            <Button onClick={() => setIsSettingsOpen(true)} size="sm" className="h-9 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-sans">
               <Settings className="h-3.5 w-3.5" /> Settings
             </Button>
           </div>
@@ -1293,35 +1279,35 @@ export default function TaxIncomeSurface({
 
         {/* Breakdown Pill Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
-          <div className="bg-muted/20 rounded-lg p-3 border border-border/30">
-            <span className="block text-xs font-mono text-muted-foreground uppercase">Base Gross Salary</span>
+          <div className="bg-background/45 rounded-xl p-3 border border-border/35">
+            <span className="block text-xs font-sans text-muted-foreground">Base gross salary</span>
             <span className="mt-1 block font-mono text-sm font-bold tabular-nums text-foreground">{formatGBP(settings.grossSalary)}</span>
           </div>
-          <div className="bg-muted/20 rounded-lg p-3 border border-border/30">
-            <span className="block text-xs font-mono text-muted-foreground uppercase">Employer Pension ({settings.employerPensionPercent}%)</span>
+          <div className="bg-background/45 rounded-xl p-3 border border-border/35">
+            <span className="block text-xs font-sans text-muted-foreground">Employer pension ({settings.employerPensionPercent}%)</span>
             <span className="mt-1 block font-mono text-sm font-bold tabular-nums text-positive">+{formatGBP(results.employerPensionRate)}</span>
           </div>
-          <div className="bg-muted/20 rounded-lg p-3 border border-border/30">
-            <span className="block text-xs font-mono text-muted-foreground uppercase">Benefits & Perks</span>
+          <div className="bg-background/45 rounded-xl p-3 border border-border/35">
+            <span className="block text-xs font-sans text-muted-foreground">Benefits &amp; perks</span>
             <span className={cn(
               "mt-1 block font-mono text-sm font-bold tabular-nums",
               results.totalBenefitsValue > 0 ? "text-positive" : "text-muted-foreground"
             )}>+{formatGBP(results.totalBenefitsValue)}</span>
           </div>
-          <div className="bg-muted/20 rounded-lg p-3 border border-border/30">
-            <span className="block text-xs font-mono text-muted-foreground uppercase">Net Take-Home</span>
+          <div className="bg-background/45 rounded-xl p-3 border border-border/35">
+            <span className="block text-xs font-sans text-muted-foreground">Net take-home</span>
             <span className="mt-1 block font-mono text-sm font-bold tabular-nums text-positive">{formatGBP(results.netTakeHome)}</span>
           </div>
         </div>
       </div>
 
       {/* Standard Rates Breakdown */}
-      <div className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 sm:p-6 hover:border-border/80 transition-colors">
+      <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1 text-left min-w-0">
             <div className="flex min-w-0 items-center gap-2">
-              <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
-                <PoundSterling className="w-4 h-4 text-primary shrink-0" /> Breakdown Rates
+              <h3 className="text-sm font-sans font-semibold text-foreground flex items-center gap-2">
+                <PoundSterling className="w-4 h-4 text-primary shrink-0" /> Breakdown rates
               </h3>
               <InfoTip title="Breakdown rates">
                 <p>
@@ -1432,12 +1418,12 @@ export default function TaxIncomeSurface({
     {/* Right Side: Combined leave balances and holiday tracker */}
     <div className="lg:col-span-4 min-w-0 flex flex-col gap-6">
 
-      <div className="holiday-tracker surface-card rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-4">
+      <div className="holiday-tracker surface-card rounded-2xl border border-border/40 bg-card/70 p-6 space-y-4">
         <div className="holiday-tracker-head border-b border-border/30 pb-3">
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-2">
-              <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-primary shrink-0" /> Holiday Tracker
+              <h3 className="text-sm font-sans font-semibold text-foreground flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-primary shrink-0" /> Holiday tracker
               </h3>
               <InfoTip title="Holiday tracker">
                 <p>Open a month, then click a day to book from it or edit what is there.</p>
@@ -1449,11 +1435,11 @@ export default function TaxIncomeSurface({
               type="button"
               size="sm"
               onClick={handleBookFromHeader}
-              className="h-8 px-3 rounded-lg gap-1 bg-primary text-primary-foreground font-semibold font-mono text-xs"
+              className="h-9 px-3 rounded-xl gap-1 bg-primary text-primary-foreground font-semibold font-sans text-xs"
             >
               <Plus className="h-3.5 w-3.5" /> Book leave
             </Button>
-            <div className="flex items-center gap-1 shrink-0 bg-muted/20 border border-border/40 rounded-lg p-1 font-mono">
+            <div className="flex items-center gap-1 shrink-0 bg-muted/30 border border-border/40 rounded-xl p-1 font-mono">
               <Button
                 type="button"
                 variant="ghost"
@@ -1488,29 +1474,29 @@ export default function TaxIncomeSurface({
         )}
 
         <div className="holiday-tracker-tiles grid gap-2 border-b border-border/30 pb-4">
-          <div className="rounded-lg bg-muted/20 border border-border/30 px-3 py-2 text-left font-mono">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Allowance</span>
-            <span className="mt-1 block text-sm font-bold text-foreground tabular-nums">
+          <div className="rounded-xl bg-background/45 border border-border/35 px-3 py-2 text-left">
+            <span className="block text-xs font-sans font-medium text-muted-foreground">Allowance</span>
+            <span className="mt-1 block text-sm font-mono font-bold text-foreground tabular-nums">
               {settings.workHolidays}
               <span className="ml-1 text-xs font-normal text-muted-foreground">d</span>
             </span>
           </div>
-          <div className="rounded-lg bg-muted/20 border border-border/30 px-3 py-2 text-left font-mono">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Left</span>
-            <span className="mt-1 block text-sm font-bold text-positive tabular-nums">
+          <div className="rounded-xl bg-background/45 border border-border/35 px-3 py-2 text-left">
+            <span className="block text-xs font-sans font-medium text-muted-foreground">Left</span>
+            <span className="mt-1 block text-sm font-mono font-bold text-positive tabular-nums">
               {settings.workHolidays - getHolidaysUsedCount()}
               <span className="ml-1 text-xs font-normal text-muted-foreground">d</span>
             </span>
           </div>
-          <div className="rounded-lg bg-muted/20 border border-border/30 px-3 py-2 text-left font-mono">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Bank</span>
-            <span className="mt-1 block text-sm font-bold text-chart-5 tabular-nums">
+          <div className="rounded-xl bg-background/45 border border-border/35 px-3 py-2 text-left">
+            <span className="block text-xs font-sans font-medium text-muted-foreground">Bank</span>
+            <span className="mt-1 block text-sm font-mono font-bold text-chart-5 tabular-nums">
               {bankHolidaysLeft}/{bankHolidaysList.length}
             </span>
           </div>
-          <div className="rounded-lg bg-muted/20 border border-border/30 px-3 py-2 text-left font-mono">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Sick</span>
-            <span className="mt-1 block text-sm font-bold text-chart-4 tabular-nums">
+          <div className="rounded-xl bg-background/45 border border-border/35 px-3 py-2 text-left">
+            <span className="block text-xs font-sans font-medium text-muted-foreground">Sick</span>
+            <span className="mt-1 block text-sm font-mono font-bold text-chart-4 tabular-nums">
               {getSickDaysUsedCount()}
               <span className="ml-1 text-xs font-normal text-muted-foreground">d</span>
             </span>
@@ -1714,374 +1700,299 @@ export default function TaxIncomeSurface({
                 </div>
               )}
 
-              {currentTaxYear === realCurrentYear && realCurrentMonth > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <PillSwitch
-                    label="Planning window scope"
-                    options={[
-                      { key: 'remaining', label: `Remaining ${currentTaxYear}` },
-                      { key: 'full_year', label: `Full ${currentTaxYear}` },
-                    ]}
-                    value={maximiserScope}
-                    onChange={setMaximiserScope}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      handleBrowseYear(realCurrentYear + 1);
-                      setIsMaximiserOpen(true);
-                    }}
-                    className="h-7 px-3 rounded-lg text-xs border-border/40 bg-background/60 hover:bg-muted/40 font-mono"
-                  >
-                    Plan {realCurrentYear + 1} Full Year →
-                  </Button>
-                </div>
-              )}
+              <LeaveSuggestions
+                plan={optimalPlan}
+                daysLeft={settings.workHolidays - getHolidaysUsedCount()}
+                allowance={settings.workHolidays}
+                region={settings.ukRegion}
+                onBook={handleBookBridge}
+                onBookAll={handleBookAllRecommended}
+                onPlanNextYear={
+                  currentTaxYear === realCurrentYear
+                    ? () => {
+                        handleBrowseYear(realCurrentYear + 1);
+                        setIsMaximiserOpen(true);
+                      }
+                    : undefined
+                }
+              />
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">
-                    Strategy bias
-                  </span>
-                  {hasCustomMaximiserPrefs && (
-                    <button
-                      type="button"
-                      onClick={resetMaximiserPrefs}
-                      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors rounded px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                      <span>Reset</span>
-                    </button>
-                  )}
-                </div>
-                <PillSwitch
-                  label="Optimal leave strategy bias"
-                  options={OPTIMAL_LEAVE_BIASES.map(b => ({
-                    key: b,
-                    label: OPTIMAL_LEAVE_BIAS_LABELS[b].shortLabel,
-                  }))}
-                  value={maximiserPrefs.bias}
-                  onChange={bias => updateMaximiserPrefs({ bias })}
-                  className="grid grid-cols-2 sm:w-full"
-                />
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {OPTIMAL_LEAVE_BIAS_LABELS[maximiserPrefs.bias].description}
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <span className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">
-                  Break style
-                </span>
-                <PillSwitch
-                  label="Preferred break style"
-                  options={OPTIMAL_BREAK_STYLES.map(s => ({
-                    key: s,
-                    label: OPTIMAL_BREAK_STYLE_LABELS[s].shortLabel,
-                  }))}
-                  value={maximiserPrefs.breakStyle}
-                  onChange={breakStyle => updateMaximiserPrefs({ breakStyle })}
-                  className="grid grid-cols-3 sm:w-full"
-                />
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  {OPTIMAL_BREAK_STYLE_LABELS[maximiserPrefs.breakStyle].description}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-lg border border-border/40 bg-background/50 px-3 py-2 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-medium text-foreground">Keep in reserve</div>
-                    <div className="text-[11px] text-muted-foreground">Hold back for ad-hoc days</div>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label="Decrease reserve days"
-                      disabled={maximiserPrefs.reserveDays <= 0}
-                      onClick={() => updateMaximiserPrefs({ reserveDays: Math.max(0, maximiserPrefs.reserveDays - 1) })}
-                      className="h-7 w-7 rounded-md border-border/50"
-                    >
-                      <Minus className="h-3 w-3" aria-hidden="true" />
-                    </Button>
-                    <span className="w-8 text-center text-xs font-mono font-semibold tabular-nums text-foreground">
-                      {maximiserPrefs.reserveDays}d
-                    </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label="Increase reserve days"
-                      disabled={maximiserPrefs.reserveDays >= Math.max(0, settings.workHolidays)}
-                      onClick={() => updateMaximiserPrefs({ reserveDays: maximiserPrefs.reserveDays + 1 })}
-                      className="h-7 w-7 rounded-md border-border/50"
-                    >
-                      <Plus className="h-3 w-3" aria-hidden="true" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="rounded-lg border border-border/40 bg-background/50 px-3 py-2 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <Label htmlFor="maximiser-extend-booked" className="text-xs font-medium text-foreground cursor-pointer">
-                      Extend booked trips
-                    </Label>
-                    <div className="text-[11px] text-muted-foreground">
-                      {maximiserPrefs.extendBookedHolidays
-                        ? 'Can add days onto booked leave'
-                        : 'Leaves booked trips untouched'}
-                    </div>
-                  </div>
-                  <Switch
-                    id="maximiser-extend-booked"
-                    checked={maximiserPrefs.extendBookedHolidays}
-                    onCheckedChange={checked => updateMaximiserPrefs({ extendBookedHolidays: checked })}
-                  />
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-border/40 bg-background/40 overflow-hidden">
+              <div className="rounded-lg border border-border/40 bg-background/40">
                 <button
                   type="button"
-                  onClick={() => setIsFineTuneOpen(o => !o)}
-                  aria-expanded={isFineTuneOpen}
-                  aria-controls="maximiser-fine-tune-panel"
-                  className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-medium text-foreground hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                  onClick={() => setIsPlanPrefsOpen(open => !open)}
+                  aria-expanded={isPlanPrefsOpen}
+                  aria-controls="maximiser-preferences-panel"
+                  className="flex w-full min-h-10 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs transition-colors hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11"
                 >
-                  <span className="inline-flex items-center gap-2">
-                    <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                    <span>Months &amp; break length</span>
-                    {activeFineTuneCount > 0 && (
-                      <span className="rounded-full bg-primary/15 text-primary px-2 py-1 text-[10px] font-mono font-semibold leading-none">
-                        {activeFineTuneCount} active
-                      </span>
-                    )}
+                  <span className="inline-flex min-w-0 items-center gap-2">
+                    <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="font-medium text-foreground">Plan preferences</span>
+                    <span className="truncate text-muted-foreground">
+                      {OPTIMAL_LEAVE_BIAS_LABELS[maximiserPrefs.bias].shortLabel} · {OPTIMAL_BREAK_STYLE_LABELS[maximiserPrefs.breakStyle].shortLabel}
+                      {maximiserPrefs.reserveDays > 0 ? ` · ${maximiserPrefs.reserveDays}d reserve` : ''}
+                    </span>
                   </span>
                   <ChevronDown
-                    className={cn(
-                      'h-3.5 w-3.5 text-muted-foreground transition-transform duration-200',
-                      isFineTuneOpen && 'rotate-180',
-                    )}
+                    className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200', isPlanPrefsOpen && 'rotate-180')}
                     aria-hidden="true"
                   />
                 </button>
-
-                {isFineTuneOpen && (
-                  <div id="maximiser-fine-tune-panel" className="border-t border-border/30 p-3 space-y-3">
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-1">
-                        <span className="text-xs font-medium text-foreground">Month preferences</span>
-                        <span className="text-[11px] text-muted-foreground">
-                          Tap once to prefer, twice to avoid
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-6 sm:grid-cols-12 gap-1">
-                        {SHORT_MONTHS.map((label, idx) => {
-                          const monthNum = idx + 1;
-                          const isPreferred = maximiserPrefs.preferredMonths.includes(monthNum);
-                          const isAvoided = maximiserPrefs.avoidMonths.includes(monthNum);
-                          const stateLabel = isPreferred ? 'preferred' : isAvoided ? 'avoided' : 'neutral';
-                          return (
-                            <button
-                              key={label}
-                              type="button"
-                              onClick={() => cycleMonthPref(monthNum)}
-                              aria-label={`${MONTH_NAMES[idx]}: ${stateLabel}. Click to cycle`}
-                              aria-pressed={isPreferred || isAvoided}
-                              className={cn(
-                                'h-7 rounded-md border text-[11px] font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                isPreferred
-                                  ? 'border-positive/60 bg-positive/15 text-positive font-semibold'
-                                  : isAvoided
-                                    ? 'border-destructive/60 bg-destructive/15 text-destructive font-semibold line-through'
-                                    : 'border-border/40 bg-background/60 text-muted-foreground hover:text-foreground hover:bg-muted/40',
-                              )}
-                            >
-                              {label}
-                            </button>
-                          );
-                        })}
-                      </div>
+                {isPlanPrefsOpen && (
+                  <div id="maximiser-preferences-panel" className="space-y-3 border-t border-border/30 p-3">
+                  {currentTaxYear === realCurrentYear && realCurrentMonth > 0 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <PillSwitch
+                        label="Planning window scope"
+                        options={[
+                          { key: 'remaining', label: `Remaining ${currentTaxYear}` },
+                          { key: 'full_year', label: `Full ${currentTaxYear}` },
+                        ]}
+                        value={maximiserScope}
+                        onChange={setMaximiserScope}
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          handleBrowseYear(realCurrentYear + 1);
+                          setIsMaximiserOpen(true);
+                        }}
+                        className="h-7 px-3 rounded-lg text-xs border-border/40 bg-background/60 hover:bg-muted/40 font-mono"
+                      >
+                        Plan {realCurrentYear + 1} Full Year →
+                      </Button>
                     </div>
+                  )}
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1">
-                        <Label htmlFor="maximiser-min-break" className="text-xs text-muted-foreground">
-                          Min break length
-                        </Label>
-                        <Select
-                          value={maximiserPrefs.minBreakDays !== null ? String(maximiserPrefs.minBreakDays) : 'any'}
-                          onValueChange={val => {
-                            const nextMin = val === 'any' ? null : Number(val);
-                            const nextMax =
-                              nextMin !== null && maximiserPrefs.maxBreakDays !== null && maximiserPrefs.maxBreakDays < nextMin
-                                ? nextMin
-                                : maximiserPrefs.maxBreakDays;
-                            updateMaximiserPrefs({ minBreakDays: nextMin, maxBreakDays: nextMax });
-                          }}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">
+                        Strategy bias
+                      </span>
+                      {hasCustomMaximiserPrefs && (
+                        <button
+                          type="button"
+                          onClick={resetMaximiserPrefs}
+                          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors rounded px-2 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <SelectTrigger id="maximiser-min-break" className="h-8 text-xs">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="any">Any length</SelectItem>
-                            <SelectItem value="4">4+ days off</SelectItem>
-                            <SelectItem value="7">7+ days off</SelectItem>
-                            <SelectItem value="9">9+ days off</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="space-y-1">
-                        <Label htmlFor="maximiser-max-break" className="text-xs text-muted-foreground">
-                          Max break length
-                        </Label>
-                        <Select
-                          value={maximiserPrefs.maxBreakDays !== null ? String(maximiserPrefs.maxBreakDays) : 'any'}
-                          onValueChange={val => {
-                            const nextMax = val === 'any' ? null : Number(val);
-                            const nextMin =
-                              nextMax !== null && maximiserPrefs.minBreakDays !== null && maximiserPrefs.minBreakDays > nextMax
-                                ? nextMax
-                                : maximiserPrefs.minBreakDays;
-                            updateMaximiserPrefs({ minBreakDays: nextMin, maxBreakDays: nextMax });
-                          }}
-                        >
-                          <SelectTrigger id="maximiser-max-break" className="h-8 text-xs">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="any">No cap</SelectItem>
-                            <SelectItem value="5">Up to 5 days</SelectItem>
-                            <SelectItem value="9">Up to 9 days</SelectItem>
-                            <SelectItem value="12">Up to 12 days</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="rounded-lg border border-border/40 bg-muted/20 p-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="text-xs">
-                  <span className="text-muted-foreground">Recommended plan: </span>
-                  <span className="font-semibold text-foreground">
-                    {optimalPlan.recommendedLeaveDays}d leave
-                    {optimalPlan.recommendedUsesBirthday ? (
-                      <> + 1d <span aria-hidden="true">🎂</span><span className="sr-only">birthday day off</span></>
-                    ) : ''} → {optimalPlan.recommendedTotalDaysOff}d total off
-                  </span>
-                  <span className="text-muted-foreground">
-                    {' '}({optimalPlan.remainingAllowanceAfterPlan}d left
-                    {optimalPlan.reservedDays > 0
-                      ? ` · ${optimalPlan.reservedDays}d reserved`
-                      : optimalPlan.remainingAllowanceAfterPlan > 0
-                        ? ' · no better bridge, use it anytime'
-                        : ''})
-                  </span>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={optimalPlan.bridges.filter(b => b.recommended).length === 0}
-                  onClick={handleBookAllRecommended}
-                  className="h-7 px-3 rounded-lg text-xs bg-primary text-primary-foreground font-mono shrink-0"
-                >
-                  Book recommended
-                </Button>
-              </div>
-
-              <div id="holiday-maximiser-bridges" className="space-y-2">
-                {optimalPlan.bridges.length > 0 ? (
-                  shownBridges.map(bridge => (
-                    <div
-                      key={bridge.id}
-                      className={cn(
-                        'rounded-lg border p-3 space-y-2 text-left transition-colors',
-                        bridge.recommended
-                          ? 'border-primary/40 bg-primary/5'
-                          : 'border-border/30 bg-muted/15',
+                          <RotateCcw className="h-3 w-3" aria-hidden="true" />
+                          <span>Reset</span>
+                        </button>
                       )}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold text-foreground">{bridge.label}</span>
-                            {bridge.recommended && (
-                              <span className="bg-primary/10 text-primary border border-primary/40 rounded-sm px-2 text-xs leading-5 font-semibold">
-                                Recommended
-                              </span>
-                            )}
-                            {bridge.tierLabel && (
-                              <span className="bg-muted/40 text-muted-foreground border border-border/40 rounded-sm px-2 text-xs leading-5">
-                                {bridge.tierLabel}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span className="bg-positive/10 text-positive border border-positive/40 rounded-sm px-2 leading-5 font-semibold tabular-nums">
-                              {bridge.leaveDaysRequired}d{bridge.usesBirthdayDay ? (
-                                <> + 1<span aria-hidden="true">🎂</span><span className="sr-only">birthday day off</span></>
-                              ) : ''} → {bridge.totalDaysOff}d off · {bridge.efficiency}x
-                            </span>
-                          </div>
-                        </div>
+                    </div>
+                    <PillSwitch
+                      label="Optimal leave strategy bias"
+                      options={OPTIMAL_LEAVE_BIASES.map(b => ({
+                        key: b,
+                        label: OPTIMAL_LEAVE_BIAS_LABELS[b].shortLabel,
+                      }))}
+                      value={maximiserPrefs.bias}
+                      onChange={bias => updateMaximiserPrefs({ bias })}
+                      className="grid grid-cols-2 sm:w-full"
+                    />
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {OPTIMAL_LEAVE_BIAS_LABELS[maximiserPrefs.bias].description}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">
+                      Break style
+                    </span>
+                    <PillSwitch
+                      label="Preferred break style"
+                      options={OPTIMAL_BREAK_STYLES.map(s => ({
+                        key: s,
+                        label: OPTIMAL_BREAK_STYLE_LABELS[s].shortLabel,
+                      }))}
+                      value={maximiserPrefs.breakStyle}
+                      onChange={breakStyle => updateMaximiserPrefs({ breakStyle })}
+                      className="grid grid-cols-3 sm:w-full"
+                    />
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {OPTIMAL_BREAK_STYLE_LABELS[maximiserPrefs.breakStyle].description}
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded-lg border border-border/40 bg-background/50 px-3 py-2 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="text-xs font-medium text-foreground">Keep in reserve</div>
+                        <div className="text-[11px] text-muted-foreground">Hold back for ad-hoc days</div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
                         <Button
                           type="button"
-                          variant={bridge.recommended ? 'default' : 'outline'}
-                          size="sm"
-                          onClick={() => handleBookBridge(bridge)}
-                          className="h-7 px-3 rounded-lg text-xs font-mono shrink-0"
+                          variant="outline"
+                          size="icon"
+                          aria-label="Decrease reserve days"
+                          disabled={maximiserPrefs.reserveDays <= 0}
+                          onClick={() => updateMaximiserPrefs({ reserveDays: Math.max(0, maximiserPrefs.reserveDays - 1) })}
+                          className="h-7 w-7 rounded-md border-border/50"
                         >
-                          Book
+                          <Minus className="h-3 w-3" aria-hidden="true" />
+                        </Button>
+                        <span className="w-8 text-center text-xs font-mono font-semibold tabular-nums text-foreground">
+                          {maximiserPrefs.reserveDays}d
+                        </span>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          aria-label="Increase reserve days"
+                          disabled={maximiserPrefs.reserveDays >= Math.max(0, settings.workHolidays)}
+                          onClick={() => updateMaximiserPrefs({ reserveDays: maximiserPrefs.reserveDays + 1 })}
+                          className="h-7 w-7 rounded-md border-border/50"
+                        >
+                          <Plus className="h-3 w-3" aria-hidden="true" />
                         </Button>
                       </div>
-
-                      <div className="space-y-1 text-xs text-muted-foreground pt-1">
-                        <p>
-                          <span className="text-foreground font-semibold">Off:</span>{' '}
-                          {formatUkDate(bridge.breakStartDate, true)} – {formatUkDate(bridge.breakEndDate, true)}
-                        </p>
-                        <p>
-                          <span className="text-foreground font-semibold">Book:</span>{' '}
-                          {formatDatesToBookUk(bridge.datesToBook)}{' '}
-                          <span className="text-muted-foreground">
-                            (
-                            {bridge.usesBirthdayDay && bridge.birthdayDayDate ? (
-                              <>includes <span aria-hidden="true">🎂</span> birthday on {formatUkDate(bridge.birthdayDayDate)}</>
-                            ) : `${bridge.leaveDaysRequired} working ${bridge.leaveDaysRequired === 1 ? 'day' : 'days'}`}
-                            )
-                          </span>
-                        </p>
-                        <p>
-                          <span className="text-foreground font-semibold">Return:</span>{' '}
-                          {formatUkDate(bridge.returnToWorkDate, true)}
-                        </p>
-                      </div>
                     </div>
-                  ))
-                ) : (
-                  <p className="text-xs text-muted-foreground text-center py-2">
-                    All bridges for {currentTaxYear} are booked.
-                    {optimalPlan.remainingAllowanceAfterPlan > 0 &&
-                      ` ${optimalPlan.remainingAllowanceAfterPlan}d left; use it anytime.`}
-                  </p>
-                )}
-                {hiddenBridgeCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setOtherBridgesOpenFor(showOtherBridges ? null : bridgePlanKey)}
-                    aria-expanded={showOtherBridges}
-                    aria-controls="holiday-maximiser-bridges"
-                    className="text-xs font-mono text-muted-foreground hover:text-foreground"
-                  >
-                    {showOtherBridges ? 'Show recommended only' : `Show ${hiddenBridgeCount} other ${hiddenBridgeCount === 1 ? 'bridge' : 'bridges'}`}
-                  </button>
+
+                    <div className="rounded-lg border border-border/40 bg-background/50 px-3 py-2 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <Label htmlFor="maximiser-extend-booked" className="text-xs font-medium text-foreground cursor-pointer">
+                          Extend booked trips
+                        </Label>
+                        <div className="text-[11px] text-muted-foreground">
+                          {maximiserPrefs.extendBookedHolidays
+                            ? 'Can add days onto booked leave'
+                            : 'Leaves booked trips untouched'}
+                        </div>
+                      </div>
+                      <Switch
+                        id="maximiser-extend-booked"
+                        checked={maximiserPrefs.extendBookedHolidays}
+                        onCheckedChange={checked => updateMaximiserPrefs({ extendBookedHolidays: checked })}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-border/40 bg-background/40 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setIsFineTuneOpen(o => !o)}
+                      aria-expanded={isFineTuneOpen}
+                      aria-controls="maximiser-fine-tune-panel"
+                      className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-medium text-foreground hover:bg-muted/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+                    >
+                      <span className="inline-flex items-center gap-2">
+                        <SlidersHorizontal className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                        <span>Months &amp; break length</span>
+                        {activeFineTuneCount > 0 && (
+                          <span className="rounded-full bg-primary/15 text-primary px-2 py-1 text-[10px] font-mono font-semibold leading-none">
+                            {activeFineTuneCount} active
+                          </span>
+                        )}
+                      </span>
+                      <ChevronDown
+                        className={cn(
+                          'h-3.5 w-3.5 text-muted-foreground transition-transform duration-200',
+                          isFineTuneOpen && 'rotate-180',
+                        )}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {isFineTuneOpen && (
+                      <div id="maximiser-fine-tune-panel" className="border-t border-border/30 p-3 space-y-3">
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <span className="text-xs font-medium text-foreground">Month preferences</span>
+                            <span className="text-[11px] text-muted-foreground">
+                              Tap once to prefer, twice to avoid
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-6 sm:grid-cols-12 gap-1">
+                            {SHORT_MONTHS.map((label, idx) => {
+                              const monthNum = idx + 1;
+                              const isPreferred = maximiserPrefs.preferredMonths.includes(monthNum);
+                              const isAvoided = maximiserPrefs.avoidMonths.includes(monthNum);
+                              const stateLabel = isPreferred ? 'preferred' : isAvoided ? 'avoided' : 'neutral';
+                              return (
+                                <button
+                                  key={label}
+                                  type="button"
+                                  onClick={() => cycleMonthPref(monthNum)}
+                                  aria-label={`${MONTH_NAMES[idx]}: ${stateLabel}. Click to cycle`}
+                                  aria-pressed={isPreferred || isAvoided}
+                                  className={cn(
+                                    'h-7 rounded-md border text-[11px] font-mono transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                    isPreferred
+                                      ? 'border-positive/60 bg-positive/15 text-positive font-semibold'
+                                      : isAvoided
+                                        ? 'border-destructive/60 bg-destructive/15 text-destructive font-semibold line-through'
+                                        : 'border-border/40 bg-background/60 text-muted-foreground hover:text-foreground hover:bg-muted/40',
+                                  )}
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <Label htmlFor="maximiser-min-break" className="text-xs text-muted-foreground">
+                              Min break length
+                            </Label>
+                            <Select
+                              value={maximiserPrefs.minBreakDays !== null ? String(maximiserPrefs.minBreakDays) : 'any'}
+                              onValueChange={val => {
+                                const nextMin = val === 'any' ? null : Number(val);
+                                const nextMax =
+                                  nextMin !== null && maximiserPrefs.maxBreakDays !== null && maximiserPrefs.maxBreakDays < nextMin
+                                    ? nextMin
+                                    : maximiserPrefs.maxBreakDays;
+                                updateMaximiserPrefs({ minBreakDays: nextMin, maxBreakDays: nextMax });
+                              }}
+                            >
+                              <SelectTrigger id="maximiser-min-break" className="h-8 text-xs">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="any">Any length</SelectItem>
+                                <SelectItem value="4">4+ days off</SelectItem>
+                                <SelectItem value="7">7+ days off</SelectItem>
+                                <SelectItem value="9">9+ days off</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+
+                          <div className="space-y-1">
+                            <Label htmlFor="maximiser-max-break" className="text-xs text-muted-foreground">
+                              Max break length
+                            </Label>
+                            <Select
+                              value={maximiserPrefs.maxBreakDays !== null ? String(maximiserPrefs.maxBreakDays) : 'any'}
+                              onValueChange={val => {
+                                const nextMax = val === 'any' ? null : Number(val);
+                                const nextMin =
+                                  nextMax !== null && maximiserPrefs.minBreakDays !== null && maximiserPrefs.minBreakDays > nextMax
+                                    ? nextMax
+                                    : maximiserPrefs.minBreakDays;
+                                updateMaximiserPrefs({ minBreakDays: nextMin, maxBreakDays: nextMax });
+                              }}
+                            >
+                              <SelectTrigger id="maximiser-max-break" className="h-8 text-xs">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="any">No cap</SelectItem>
+                                <SelectItem value="5">Up to 5 days</SelectItem>
+                                <SelectItem value="9">Up to 9 days</SelectItem>
+                                <SelectItem value="12">Up to 12 days</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  </div>
                 )}
               </div>
             </div>
@@ -2498,6 +2409,20 @@ export default function TaxIncomeSurface({
         </TooltipProvider>
 
       </div>
+
+      <LeaveInsights
+        holidays={normalizedHolidaysAll}
+        allowance={settings.workHolidays}
+        region={settings.ukRegion}
+        browsedYear={currentTaxYear}
+        bankHolidays={bankHolidaysList}
+        bankHolidaysMap={bankHolidaysMap}
+        birthdayLeaveEnabled={settings.birthdayLeaveEnabled}
+        birthdayLeaveRule={settings.birthdayLeaveRule}
+        birthdayMonth={settings.birthdayMonth}
+        birthdayDay={settings.birthdayDay}
+        onDelete={handleDeleteHoliday}
+      />
 
     </div>
 

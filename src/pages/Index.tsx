@@ -57,7 +57,10 @@ type HomeMode = 'overview' | 'experience' | 'biography';
 const Index = () => {
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
-  const [activeMode, setActiveMode] = useState<HomeMode>('overview');
+  // `/?view=experience` opens on the CV, so other pages (a job on Payslips) can link to it.
+  const [activeMode, setActiveMode] = useState<HomeMode>(() =>
+    new URLSearchParams(window.location.search).get('view') === 'experience' ? 'experience' : 'overview',
+  );
 
   const { isAdmin } = useAuth();
   const { toast } = useToast();
