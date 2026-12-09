@@ -37,8 +37,9 @@ export function SpendPacingCard() {
 
   return (
     <section
+      data-palette="sky"
       aria-label="Spend pacing and safe to spend"
-      className="surface-card rounded-xl border border-border/50 bg-card/60 p-5 space-y-4"
+      className="surface-card rounded-2xl border border-border/40 bg-card/70 p-6 space-y-5 h-full flex flex-col justify-between"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1 min-w-0">

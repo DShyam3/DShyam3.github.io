@@ -75,7 +75,7 @@ export function AskMoneyBar() {
   return (
     <section
       aria-label="Ask your money"
-      className="surface-card rounded-xl border border-border/50 bg-card/60 p-4 space-y-3"
+      className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-3"
     >
       <form onSubmit={handleSubmit} className="relative flex items-center gap-2">
         <Search className="h-4 w-4 text-muted-foreground absolute left-3 pointer-events-none" />

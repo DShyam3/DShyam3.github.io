@@ -83,7 +83,7 @@ export function BudgetRebalanceCard() {
   return (
     <section
       aria-label="Budget suggestions"
-      className="surface-card rounded-xl border border-border/50 bg-card/60 p-4 space-y-4"
+      className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-4"
     >
       <div className="space-y-1">
         <div className="flex items-center gap-2 text-xs font-semibold font-mono text-primary">
