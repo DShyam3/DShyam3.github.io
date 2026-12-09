@@ -3595,6 +3595,7 @@ function useProvideFinanceData() {
     transactionFixes,
     applyTransactionFix,
     applyAllTransactionFixes,
+    dismissedSuggestions,
     dismissSuggestion,
     dismissSuggestions,
     updateProfile,

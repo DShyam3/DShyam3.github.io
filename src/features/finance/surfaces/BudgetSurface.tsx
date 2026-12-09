@@ -19,6 +19,7 @@ import { makeBudgetMath } from '../finance-defaults';
 import { useFinanceData } from '../FinanceDataContext';
 import { initialPresetSelection, presetGroupFor, resolveItemName } from '../budget-preset-groups';
 import { BudgetPresetField } from '../components/BudgetPresetField';
+import { BudgetRebalanceCard } from '../components/BudgetRebalanceCard';
 import { monthlySpend, spendYears, yearlySpend } from '@/lib/finance';
 import { DEFAULT_CATEGORY_PRESETS, DEFAULT_CATEGORY_TEMPLATES, MONTH_NAMES, asBudgetGroup, getBudgetItemSpent } from '../finance-defaults';
 import {
@@ -372,6 +373,8 @@ return (
         <Plus className="h-3.5 w-3.5" /> Add Category
       </Button>
     </div>
+
+    <BudgetRebalanceCard />
 
     {/* Header Overview: Spent vs Total Budget gauge */}
     <div className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors flex flex-col md:flex-row items-center justify-around gap-6 font-mono">

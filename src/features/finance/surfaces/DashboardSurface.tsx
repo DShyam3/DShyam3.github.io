@@ -27,6 +27,8 @@ import { CategoryBar } from '@/components/ui/bar-list';
 import { Figure } from '../components/Figure';
 import { AlertList } from '../components/AlertList';
 import { TransactionFixesCard } from '../components/TransactionFixesCard';
+import { BudgetRebalanceCard } from '../components/BudgetRebalanceCard';
+import { InsightsFeedCard } from '../components/InsightsFeedCard';
 import { WhatChangedCard } from '../components/WhatChangedCard';
 import { useSpendingLedger } from '../useSpendingLedger';
 import { useFinanceAlerts } from '../useFinanceAlerts';
@@ -920,6 +922,8 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
           )}
           {hasLoaded ? <AlertList alerts={alerts} /> : null}
           {hasLoaded ? <TransactionFixesCard /> : null}
+          {hasLoaded ? <BudgetRebalanceCard /> : null}
+          {hasLoaded ? <InsightsFeedCard /> : null}
         </CardContent>
       </Card>
 

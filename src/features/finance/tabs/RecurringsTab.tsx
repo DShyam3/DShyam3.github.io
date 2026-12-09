@@ -10,6 +10,7 @@ import { formatDayMonth } from '@/lib/format-date';
 import { earlyPaymentTarget, type RecurringCandidate } from '@/lib/finance/recurring-detection';
 import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { BillsCalendar } from '@/features/finance/components/BillsCalendar';
+import { SubscriptionRadarSection } from '@/features/finance/components/SubscriptionRadarSection';
 import { isDueThisMonth } from '../finance-defaults';
 
 interface RecurringsTabProps {
@@ -153,6 +154,8 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
           <Plus className="h-4 w-4 mr-2" /> Add manually
         </Button>
       </div>
+
+      <SubscriptionRadarSection />
 
       <section className="surface-card bg-card/50 border border-border/40 rounded-lg p-4 space-y-3">
         <div className="flex min-w-0 items-center gap-2">

@@ -5,7 +5,7 @@ import { MerchantAvatar } from './MerchantAvatar';
 import { useMerchantLogos } from '../useMerchantLogos';
 import { useFinanceData } from '../FinanceDataContext';
 import { formatGBP } from '../utils/calculations';
-import { formatDayMonth } from '@/lib/format-date';
+import { formatDate } from '@/lib/format-date';
 import { resolveMerchant } from '@/lib/finance/merchant';
 import type { TransactionFix } from '@/lib/finance/tx-fixes';
 
@@ -110,8 +110,8 @@ export function TransactionFixesCard() {
               </div>
               <div className="text-xs text-muted-foreground truncate">
                 {fix.kind === 'refund_match'
-                  ? `Match as refund${fix.parentDate ? ` of ${formatDayMonth(fix.parentDate)}` : ''}`
-                  : `${fix.fromCategory} → ${fix.toCategory}`}
+                  ? `Match as refund${fix.parentDate ? ` of ${formatDate(fix.parentDate)}` : ''}`
+                  : `${fix.fromCategory} → ${fix.toCategory} · ${formatDate(fix.date)}`}
               </div>
             </div>
             <span
