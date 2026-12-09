@@ -86,8 +86,8 @@ export function BudgetRebalanceCard() {
       className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-4"
     >
       <div className="space-y-1">
-        <div className="flex items-center gap-2 text-xs font-semibold font-mono text-primary">
-          <Sparkles className="h-3.5 w-3.5 shrink-0" />
+        <div className="flex items-center gap-2 text-sm font-semibold font-sans text-primary">
+          <Sparkles className="h-4 w-4 shrink-0" />
           <span>Budget suggestions</span>
         </div>
         <p className="text-xs text-muted-foreground font-sans">
@@ -96,8 +96,8 @@ export function BudgetRebalanceCard() {
       </div>
 
       {chartData.length > 0 && (
-        <div className="rounded-lg border border-border/30 bg-background/40 p-3 space-y-2">
-          <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-muted-foreground">
+        <div className="rounded-xl border border-border/35 bg-background/45 p-3 space-y-2">
+          <div className="flex flex-wrap items-center gap-3 text-xs font-sans text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-chart-4" />
               {primary.categoryName}
