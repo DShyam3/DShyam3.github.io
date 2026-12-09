@@ -69,7 +69,7 @@ export function TransactionFixesCard() {
   return (
     <section
       aria-label="Transaction fixes"
-      className="surface-card rounded-xl border border-border/50 bg-card/60 p-4 space-y-3"
+      className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-4"
     >
       <div className="flex items-center justify-between gap-2">
         <div className="space-y-1 min-w-0">

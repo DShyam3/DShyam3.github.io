@@ -34,7 +34,7 @@ export function InsightsFeedCard() {
   return (
     <section
       aria-label="Personal finance insights"
-      className="surface-card rounded-xl border border-border/50 bg-card/60 p-4 space-y-3"
+      className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-3"
     >
       <div className="flex items-center gap-2 text-xs font-semibold font-mono text-foreground">
         <Lightbulb className="h-3.5 w-3.5 text-chart-4 shrink-0" />
