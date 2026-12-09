@@ -1,5 +1,6 @@
 import { toISODate } from '@/lib/finance/dates';
 import React, { useState } from 'react';
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useToast } from '@/hooks/use-toast';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useFinanceData } from '../FinanceDataContext';
@@ -29,6 +30,53 @@ const CREDIT_TIER_CLASSES: Record<CreditTier, string> = {
   4: 'text-positive',
   5: 'text-[hsl(var(--chart-2))]',
 };
+
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+interface CreditChartPoint {
+  date: string;
+  shortLabel: string;
+  score: number;
+  delta: number | null;
+  ratingText: string;
+  color: string;
+  maxScore: number;
+}
+
+function formatScoreDateShort(iso: string): string {
+  const parts = iso.split('-');
+  if (parts.length < 2) return iso;
+  const monthIdx = Number(parts[1]) - 1;
+  if (monthIdx < 0 || monthIdx > 11) return iso;
+  return `${SHORT_MONTHS[monthIdx]} ${parts[0].slice(-2)}`;
+}
+
+function CreditScoreTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload: CreditChartPoint }>;
+}) {
+  if (!active || !payload?.length) return null;
+  const point = payload[0].payload;
+  return (
+    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs font-mono text-popover-foreground shadow-md">
+      <p className="text-muted-foreground">{point.date}</p>
+      <p className="mt-0.5 tabular-nums font-bold" style={{ color: point.color }}>
+        {point.score} <span className="font-normal text-muted-foreground">/ {point.maxScore}</span>
+      </p>
+      <div className="mt-0.5 flex items-center gap-2 text-xs">
+        <span className="text-muted-foreground">{point.ratingText}</span>
+        {point.delta !== null && point.delta !== 0 && (
+          <span className={cn('tabular-nums font-semibold', point.delta > 0 ? 'text-positive' : 'text-destructive')}>
+            {point.delta > 0 ? '+' : ''}{point.delta} pts
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function CreditReportsSection() {
   const { toast } = useToast();
@@ -451,6 +499,71 @@ export default function CreditReportsSection() {
                       </span>
                     )}
                   </div>
+
+                  {entries.length >= 2 && (() => {
+                    const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
+                    const chartData: CreditChartPoint[] = sorted.map((entry, idx) => {
+                      const r = getRatingFromBands(entry.score, bureau.key);
+                      return {
+                        date: entry.date,
+                        shortLabel: formatScoreDateShort(entry.date),
+                        score: entry.score,
+                        delta: idx > 0 ? entry.score - sorted[idx - 1].score : null,
+                        ratingText: r.text,
+                        color: r.color,
+                        maxScore: bureau.maxScore,
+                      };
+                    });
+                    const scores = chartData.map(d => d.score);
+                    const minScore = Math.min(...scores);
+                    const maxVal = Math.max(...scores);
+                    const pad = Math.max(25, Math.round((maxVal - minScore) * 0.25));
+                    const yMin = Math.max(0, Math.floor((minScore - pad) / 10) * 10);
+                    const yMax = Math.min(bureau.maxScore, Math.ceil((maxVal + pad) / 10) * 10);
+                    const strokeColor = rating ? rating.color : bureau.color;
+                    const gradId = `credit-score-grad-${bureau.key}`;
+
+                    return (
+                      <div className="h-28 w-full pt-1" aria-label={`${bureau.label} score progression`}>
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={chartData} margin={{ top: 6, right: 8, left: -20, bottom: 0 }}>
+                            <defs>
+                              <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor={strokeColor} stopOpacity={0.28} />
+                                <stop offset="100%" stopColor={strokeColor} stopOpacity={0.02} />
+                              </linearGradient>
+                            </defs>
+                            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" opacity={0.4} />
+                            <XAxis
+                              dataKey="shortLabel"
+                              tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
+                              tickLine={false}
+                              axisLine={false}
+                              minTickGap={20}
+                            />
+                            <YAxis
+                              domain={[yMin, yMax]}
+                              tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
+                              tickLine={false}
+                              axisLine={false}
+                              width={48}
+                            />
+                            <Tooltip content={<CreditScoreTooltip />} />
+                            <Area
+                              type="monotone"
+                              dataKey="score"
+                              stroke={strokeColor}
+                              strokeWidth={2}
+                              fill={`url(#${gradId})`}
+                              dot={{ r: 3, fill: strokeColor, stroke: 'hsl(var(--card))', strokeWidth: 1.5 }}
+                              activeDot={{ r: 4.5, fill: strokeColor, stroke: 'hsl(var(--card))', strokeWidth: 2 }}
+                              isAnimationActive={false}
+                            />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
+                    );
+                  })()}
 
                   {entries.length > 0 ? (
                     <div className="space-y-1">
