@@ -52,19 +52,19 @@ export function SubscriptionRadarSection() {
   return (
     <section
       aria-label="Subscription radar"
-      className="surface-card rounded-xl border border-border/50 bg-card/60 p-5 space-y-4"
+      className="surface-card rounded-2xl border border-border/40 bg-card/70 p-6 space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <h4 className="text-xs font-semibold uppercase tracking-wider font-mono text-foreground">
-            Subscription radar ({earliestYear}–{currentYear})
+          <h4 className="text-sm font-semibold font-sans text-foreground">
+            Subscription radar <span className="font-mono font-normal text-xs text-muted-foreground">({earliestYear}–{currentYear})</span>
           </h4>
           <InfoTip title="Subscription radar">
             <p>Auto-detected across all accounts by canonical merchant, including switched cards, price changes, and cancelled subscriptions.</p>
           </InfoTip>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-border/40 bg-background/40 p-1 font-mono text-xs">
+        <div className="flex items-center gap-1 rounded-xl border border-border/40 bg-muted/30 p-1 font-sans text-xs">
           {([
             ['active', `Active (${radar.activeCount})`],
             ['cancelled', `Cancelled (${radar.cancelledCount})`],
@@ -75,9 +75,9 @@ export function SubscriptionRadarSection() {
               type="button"
               onClick={() => { setFilter(key); setExpanded(false); }}
               className={cn(
-                'px-2 py-1 rounded-md transition-colors',
+                'px-3 py-1 rounded-lg transition-colors',
                 filter === key
-                  ? 'bg-primary text-primary-foreground font-semibold'
+                  ? 'bg-card text-foreground font-semibold shadow-sm'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -88,20 +88,20 @@ export function SubscriptionRadarSection() {
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <div className="rounded-lg border border-border/40 bg-background/40 p-3">
-          <div className="text-xs text-muted-foreground font-mono">Active</div>
+        <div className="rounded-xl border border-border/35 bg-background/45 p-3">
+          <div className="text-xs text-muted-foreground font-sans">Active</div>
           <div className="text-base font-bold font-mono tabular-nums text-foreground">{radar.activeCount}</div>
         </div>
-        <div className="rounded-lg border border-border/40 bg-background/40 p-3">
-          <div className="text-xs text-muted-foreground font-mono">Monthly burn</div>
+        <div className="rounded-xl border border-border/35 bg-background/45 p-3">
+          <div className="text-xs text-muted-foreground font-sans">Monthly burn</div>
           <div className="text-base font-bold font-mono tabular-nums text-foreground">{formatGBP(radar.monthlyBurn)}</div>
         </div>
-        <div className="rounded-lg border border-border/40 bg-background/40 p-3">
-          <div className="text-xs text-muted-foreground font-mono">Annualised</div>
+        <div className="rounded-xl border border-border/35 bg-background/45 p-3">
+          <div className="text-xs text-muted-foreground font-sans">Annualised</div>
           <div className="text-base font-bold font-mono tabular-nums text-foreground">{formatGBP(radar.annualBurn)}</div>
         </div>
-        <div className="rounded-lg border border-border/40 bg-background/40 p-3">
-          <div className="text-xs text-muted-foreground font-mono">Lifetime total</div>
+        <div className="rounded-xl border border-border/35 bg-background/45 p-3">
+          <div className="text-xs text-muted-foreground font-sans">Lifetime total</div>
           <div className="text-base font-bold font-mono tabular-nums text-muted-foreground">{formatGBP(radar.lifetimeTotal)}</div>
         </div>
       </div>
@@ -116,7 +116,7 @@ export function SubscriptionRadarSection() {
           return (
             <div
               key={sub.slug}
-              className="rounded-lg border border-border/30 bg-background/40 px-3 py-3 space-y-2"
+              className="rounded-xl border border-border/30 bg-background/45 px-4 py-3 space-y-2"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
@@ -128,27 +128,27 @@ export function SubscriptionRadarSection() {
                   />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-semibold text-foreground truncate">{sub.canonicalName}</span>
-                      <span className="text-xs font-mono text-muted-foreground lowercase">{sub.frequency}</span>
+                      <span className="text-sm font-sans font-medium text-foreground truncate">{sub.canonicalName}</span>
+                      <span className="text-xs font-sans text-muted-foreground lowercase">{sub.frequency}</span>
                       {sub.status === 'cancelled' && (
-                        <Badge variant="outline" className="text-xs font-mono border-border/40 text-muted-foreground">
+                        <Badge variant="outline" className="text-xs font-sans border-border/40 text-muted-foreground">
                           Cancelled
                         </Badge>
                       )}
                       {sub.status === 'paused_restarted' && (
-                        <Badge variant="outline" className="text-xs font-mono border-chart-4/40 text-chart-4">
+                        <Badge variant="outline" className="text-xs font-sans border-chart-4/40 text-chart-4">
                           Restarted
                         </Badge>
                       )}
                       {sub.daysUntilRenewal !== null && sub.daysUntilRenewal <= 14 && (
-                        <Badge variant="outline" className="text-xs font-mono border-primary/40 text-primary">
+                        <Badge variant="outline" className="text-xs font-sans border-primary/40 text-primary">
                           Renews in {sub.daysUntilRenewal}d
                         </Badge>
                       )}
                     </div>
-                    <div className="text-xs font-mono text-muted-foreground">
-                      {formatDate(sub.firstPaidDate)} → {sub.status === 'cancelled' ? formatDate(sub.lastPaidDate) : 'Present'}
-                      {' · '}{sub.paymentCount} payments · {formatGBP(sub.lifetimeSpend)} lifetime
+                    <div className="text-xs font-sans text-muted-foreground">
+                      <span className="font-mono">{formatDate(sub.firstPaidDate)} → {sub.status === 'cancelled' ? formatDate(sub.lastPaidDate) : 'Present'}</span>
+                      {' · '}{sub.paymentCount} payments · <span className="font-mono">{formatGBP(sub.lifetimeSpend)}</span> lifetime
                     </div>
                   </div>
                 </div>
@@ -185,7 +185,7 @@ export function SubscriptionRadarSection() {
         <button
           type="button"
           onClick={() => setExpanded(open => !open)}
-          className="text-xs font-mono text-muted-foreground hover:text-foreground"
+          className="text-xs font-sans font-medium text-muted-foreground hover:text-foreground"
         >
           {expanded ? 'Show fewer' : `Show all ${filtered.length} subscriptions`}
         </button>

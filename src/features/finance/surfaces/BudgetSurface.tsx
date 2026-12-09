@@ -363,21 +363,24 @@ const donutData = categoryData.length > 0 ? categoryData : [{ name: 'Budget', va
 return (
   <div className="space-y-6">
 
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
-        <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
-          <Activity className="h-4 w-4 text-primary shrink-0" /> Budget vs Spent Manager
-        </h3>
+        <h2 className="text-lg font-semibold font-sans text-foreground">
+          Budget
+        </h2>
+        <p className="text-xs font-sans text-muted-foreground mt-1">
+          Monthly targets, spending allocation, and category limits
+        </p>
       </div>
-      <Button onClick={() => setIsAddCategoryOpen(true)} size="sm" className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-mono shrink-0 self-start sm:self-auto">
-        <Plus className="h-3.5 w-3.5" /> Add Category
+      <Button onClick={() => setIsAddCategoryOpen(true)} size="sm" className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-sans h-9 px-4 shrink-0 self-start sm:self-auto">
+        <Plus className="h-3.5 w-3.5" /> Add category
       </Button>
     </div>
 
     <BudgetRebalanceCard />
 
     {/* Header Overview: Spent vs Total Budget gauge */}
-    <div className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors flex flex-col md:flex-row items-center justify-around gap-6 font-mono">
+    <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-6 flex flex-col md:flex-row items-center justify-around gap-6">
 
       {/* Left: Total Spent */}
       <div className="text-center md:text-left space-y-1">
@@ -461,18 +464,18 @@ return (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
           {/* Left Column: Savings Allocation */}
-          <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors flex flex-col justify-between font-mono">
+          <Card className="rounded-2xl border border-border/40 bg-card/70 p-6 flex flex-col justify-between">
             <div>
-              <h4 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground border-b border-border/30 pb-2 mb-4">Savings Allocation</h4>
+              <h4 className="text-sm font-sans font-semibold text-foreground pb-3 mb-4 border-b border-border/30">Savings allocation</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
                 {/* Table */}
-                <div className="min-w-0 overflow-x-auto rounded-lg border border-border/30 self-start">
+                <div className="min-w-0 overflow-x-auto rounded-xl border border-border/30 self-start">
                   <table className="w-full text-xs text-left">
                     <thead>
-                      <tr className="bg-muted/30 border-b border-border/20 font-mono font-semibold text-xs uppercase tracking-wider text-muted-foreground">
+                      <tr className="bg-muted/30 border-b border-border/20 font-sans font-semibold text-xs text-muted-foreground">
                         <th className="p-3">Category</th>
-                        <th className="p-3 text-right">Value (%)</th>
+                        <th className="p-3 text-right">Amount (%)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/10 font-mono text-xs">
@@ -557,18 +560,18 @@ return (
           </Card>
 
           {/* Right Column: Money Allocation Summary & Pie Chart */}
-          <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors flex flex-col justify-between font-mono">
+          <Card className="rounded-2xl border border-border/40 bg-card/70 p-6 flex flex-col justify-between">
             <div>
-              <h4 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground border-b border-border/30 pb-2 mb-4">Money Allocation</h4>
+              <h4 className="text-sm font-sans font-semibold text-foreground pb-3 mb-4 border-b border-border/30">Money allocation</h4>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
 
                 {/* Summary table */}
-                <div className="min-w-0 overflow-x-auto rounded-lg border border-border/30 self-start">
+                <div className="min-w-0 overflow-x-auto rounded-xl border border-border/30 self-start">
                   <table className="w-full text-xs text-left">
                     <thead>
-                      <tr className="bg-muted/30 border-b border-border/20 font-mono font-semibold text-xs uppercase tracking-wider text-muted-foreground">
-                        <th className="p-3">Category</th>
-                        <th className="p-3 text-right">Value (%)</th>
+                      <tr className="bg-muted/30 border-b border-border/20 font-sans font-semibold text-xs text-muted-foreground">
+                        <th className="p-3">Bucket</th>
+                        <th className="p-3 text-right">Amount (%)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/10 font-mono text-xs">

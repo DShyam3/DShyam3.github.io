@@ -147,24 +147,64 @@ export default function BankAccountsSection() {
 
   return (
     <>
-      <div className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+      <div className="space-y-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-primary shrink-0" /> Bank Accounts & Credit Cards
-            </h3>
-            <p className="text-xs text-muted-foreground font-mono mt-1">Monitor current balances, card products, and credit accounts</p>
+            <h2 className="text-lg font-semibold font-sans text-foreground">
+              Accounts &amp; cards
+            </h2>
+            <p className="text-xs text-muted-foreground font-sans mt-1">
+              Live bank balances, credit cards, and connected institutions
+            </p>
           </div>
-          <Button onClick={() => setIsAddAccountOpen(true)} className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs h-8 px-3 shrink-0 self-start sm:self-auto font-mono">
-            <Plus className="h-3.5 w-3.5" /> Add Account
+          <Button onClick={() => setIsAddAccountOpen(true)} className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs h-9 px-4 shrink-0 self-start sm:self-auto font-sans">
+            <Plus className="h-3.5 w-3.5" /> Add account
           </Button>
         </div>
+
+        {/* Monarch-style 3-tile balance snapshot */}
+        {(() => {
+          const cashTotal = bankAccounts
+            .filter(a => a.type === 'checking' || a.type === 'savings')
+            .reduce((sum, a) => sum + (a.balance || 0), 0);
+          const creditDebt = bankAccounts
+            .filter(a => a.type === 'credit')
+            .reduce((sum, a) => sum + Math.abs(Math.min(0, a.balance || 0)), 0);
+          const netLiquid = cashTotal - creditDebt;
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-1">
+                <p className="text-xs font-sans font-medium text-muted-foreground">Cash &amp; savings</p>
+                <p className="text-2xl font-bold font-mono tabular-nums text-foreground">{formatGBP(cashTotal)}</p>
+                <p className="text-xs font-sans text-muted-foreground">
+                  {bankAccounts.filter(a => a.type === 'checking' || a.type === 'savings').length} deposit accounts
+                </p>
+              </div>
+              <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-1">
+                <p className="text-xs font-sans font-medium text-muted-foreground">Credit card balances</p>
+                <p className={cn('text-2xl font-bold font-mono tabular-nums', creditDebt > 0 ? 'text-destructive' : 'text-foreground')}>
+                  {creditDebt > 0 ? `-${formatGBP(creditDebt)}` : formatGBP(0)}
+                </p>
+                <p className="text-xs font-sans text-muted-foreground">
+                  {bankAccounts.filter(a => a.type === 'credit').length} credit cards
+                </p>
+              </div>
+              <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-1">
+                <p className="text-xs font-sans font-medium text-muted-foreground">Net liquid cash</p>
+                <p className={cn('text-2xl font-bold font-mono tabular-nums', netLiquid < 0 ? 'text-destructive' : 'text-positive')}>
+                  {netLiquid < 0 ? `-${formatGBP(Math.abs(netLiquid))}` : formatGBP(netLiquid)}
+                </p>
+                <p className="text-xs font-sans text-muted-foreground">Cash minus live card balances</p>
+              </div>
+            </div>
+          );
+        })()}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {bankAccounts.map(account => <AccountInspector key={account.id} account={account} transactions={mockTransactions} spendingTransactions={spendingLedger} exclusionsUnreliable={exclusionsUnreliable} bills={recurrings}
             onEdit={() => { setActiveAccount(account); setEditBase(account); setIsEditAccountOpen(true); }}
             onDelete={() => handleDeleteAccount(account.id)} />)}
-          {bankAccounts.length === 0 && <p className="surface-card rounded-3xl border p-6 text-sm text-muted-foreground sm:col-span-2 xl:col-span-3">{unloaded.includes('bank_accounts') ? 'Bank accounts did not load.' : 'No accounts yet. Add an account to track balances and linked activity.'}</p>}
+          {bankAccounts.length === 0 && <p className="surface-card rounded-2xl border p-6 text-sm font-sans text-muted-foreground sm:col-span-2 xl:col-span-3">{unloaded.includes('bank_accounts') ? 'Bank accounts did not load.' : 'No accounts yet. Add an account to track balances and linked activity.'}</p>}
         </div>
       </div>
 
@@ -174,10 +214,10 @@ export default function BankAccountsSection() {
         const hasConnections = trueLayerStatus?.connected && connections.length > 0;
 
         return (
-          <div className="surface-card rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-4">
+          <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div className="space-y-1">
-                <h4 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
+                <h4 className="text-sm font-sans font-semibold text-foreground flex items-center gap-2">
                   <Activity className="h-4 w-4 text-primary shrink-0" /> TrueLayer Open Banking
                 </h4>
               </div>

@@ -145,30 +145,34 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Recurrings Header */}
-      <div className="flex items-center gap-3 border-b border-border/50 pb-4">
-        <h3 className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground">
-          Recurrings
-        </h3>
-        <Button variant="outline" size="sm" onClick={onOpenAddModal} disabled={busy} className="text-xs font-mono">
-          <Plus className="h-4 w-4 mr-2" /> Add manually
+      {/* Subscriptions Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="text-lg font-semibold font-sans text-foreground">
+            Subscriptions &amp; bills
+          </h2>
+          <p className="text-xs font-sans text-muted-foreground mt-1">
+            Auto-tracked recurring payments, renewals, and scheduled bills
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={onOpenAddModal} disabled={busy} className="rounded-xl text-xs font-sans h-9 px-4">
+          <Plus className="h-3.5 w-3.5" /> Add bill
         </Button>
       </div>
 
       <SubscriptionRadarSection />
 
-      <section className="surface-card bg-card/50 border border-border/40 rounded-lg p-4 space-y-3">
+      {(detectionUnavailable || candidates.length > 0) && (
+      <section className="surface-card bg-card/70 border border-border/40 rounded-2xl p-5 space-y-3">
         <div className="flex min-w-0 items-center gap-2">
-          <h4 className="text-sm font-semibold font-mono">Suggested recurring payments ({candidates.length})</h4>
+          <h4 className="text-sm font-semibold font-sans text-foreground">Suggested recurring payments ({candidates.length})</h4>
           <InfoTip title="Suggested recurring payments">
             <p>Detected from repeated payments in your imported bank records. Confirm each suggestion before it joins your schedule.</p>
             <p>A payment last seen in records does not prove the subscription is still active.</p>
           </InfoTip>
         </div>
-        {detectionUnavailable ? (
-          <p className="text-xs text-muted-foreground">Suggestions wait for transactions to finish loading.</p>
-        ) : candidates.length === 0 && (
-          <p className="text-xs text-muted-foreground">No new recurring payments detected.</p>
+        {detectionUnavailable && (
+          <p className="text-xs font-sans text-muted-foreground">Suggestions wait for transactions to finish loading.</p>
         )}
         {!detectionUnavailable && candidates.map(candidate => (
           <div key={candidate.key} className="border-t border-border/40 pt-3 space-y-2">
@@ -198,16 +202,17 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
           </div>
         ))}
       </section>
+      )}
 
       <div className="space-y-8">
         {/* Progress Card */}
-        <div className="surface-card bg-card/50 border border-border/40 rounded-lg p-6 md:p-8 flex flex-col sm:flex-row items-center justify-around gap-6 hover:border-border/80 transition-colors">
+        <div className="surface-card bg-card/70 border border-border/40 rounded-2xl p-6 md:p-8 flex flex-col sm:flex-row items-center justify-around gap-6">
           <div className="text-center sm:text-left space-y-1">
-            <span className="text-3xl md:text-4xl font-bold font-mono text-foreground block">
+            <span className="text-3xl md:text-4xl font-bold font-mono tabular-nums text-foreground block">
               {formatGBP(leftAmount)}
             </span>
-            <span className="text-xs text-muted-foreground block font-sans font-medium uppercase tracking-wider">
-              left to pay
+            <span className="text-xs text-muted-foreground block font-sans font-medium">
+              Left to pay this month
             </span>
           </div>
 
@@ -234,24 +239,24 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
           </div>
 
           <div className="text-center sm:text-right space-y-1">
-            <span className="text-3xl md:text-4xl font-bold font-mono text-foreground block">
+            <span className="text-3xl md:text-4xl font-bold font-mono tabular-nums text-foreground block">
               {formatGBP(paidAmount)}
             </span>
-            <span className="text-xs text-muted-foreground block font-sans font-medium uppercase tracking-wider">
-              paid so far
+            <span className="text-xs text-muted-foreground block font-sans font-medium">
+              Paid so far
             </span>
           </div>
         </div>
 
-        <section className="surface-card bg-card/50 rounded-lg border border-border/40 p-4 space-y-3">
-          <h4 className="text-sm font-semibold font-mono">Calendar</h4>
+        <section className="surface-card bg-card/70 rounded-2xl border border-border/40 p-5 space-y-3">
+          <h4 className="text-sm font-semibold font-sans text-foreground">Bills calendar</h4>
           <BillsCalendar recurrings={recurrings} paymentEvidence={paymentEvidence} formatGBP={formatGBP} />
         </section>
 
         {inactiveBills.length > 0 && (
-          <section className="surface-card bg-card/50 rounded-lg border border-border/40 p-4 space-y-3">
+          <section className="surface-card bg-card/70 rounded-2xl border border-border/40 p-5 space-y-3">
             <div className="flex min-w-0 items-center gap-2">
-              <h4 className="text-sm font-semibold font-mono">Inactive / dismissed ({inactiveBills.length})</h4>
+              <h4 className="text-sm font-semibold font-sans text-foreground">Inactive &amp; dismissed ({inactiveBills.length})</h4>
               <InfoTip title="Inactive and dismissed payments">
                 <p>Excluded from your recurring schedule. Edit an entry to make it active again.</p>
                 <p>A payment marked not recurring stays out of suggestions until you show it again.</p>
@@ -280,8 +285,8 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
         <div className="space-y-8">
           {/* Section 1: Due This Month */}
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <h4 className="text-sm font-semibold text-foreground uppercase tracking-wider font-mono">
+            <div className="flex items-center justify-between mb-3">
+              <h4 className="text-sm font-semibold text-foreground font-sans">
                 Due this month ({thisMonthBills.length})
               </h4>
               <span className="text-xs font-mono font-medium text-muted-foreground">
@@ -289,7 +294,7 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
               </span>
             </div>
 
-            <div className="surface-card bg-card/50 rounded-lg border border-border/40 p-4 space-y-1 hover:border-border/80 transition-colors">
+            <div className="surface-card bg-card/70 rounded-2xl border border-border/40 p-5 space-y-1">
               {thisMonthBills.map(bill => {
                 const settledByBank = !bill.isPaid && settledBillIds.has(bill.id);
                 const effectivelyPaid = bill.isPaid || settledByBank;
@@ -392,11 +397,11 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
 
           {/* Section 2: Future Bills */}
           <div>
-            <h4 className="text-sm font-semibold text-foreground uppercase tracking-wider font-mono mb-4">
-              Future / Scheduled ({futureBills.length})
+            <h4 className="text-sm font-semibold text-foreground font-sans mb-3">
+              Upcoming &amp; scheduled ({futureBills.length})
             </h4>
 
-            <div className="surface-card bg-card/50 rounded-lg border border-border/40 p-4 space-y-1 hover:border-border/80 transition-colors">
+            <div className="surface-card bg-card/70 rounded-2xl border border-border/40 p-5 space-y-1">
               {futureBills.map(bill => {
                 const dueDateText = getDueDateText(bill, currentMonth, bill.displayMonth);
                 // A bill in both lists keeps its button in Due this month only.
