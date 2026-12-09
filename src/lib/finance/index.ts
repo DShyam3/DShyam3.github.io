@@ -8,6 +8,7 @@
 
 export * from './account-spend';
 export * from './alerts';
+export * from './budget-drift';
 export * from './category-rules';
 export * from './cash-flow';
 export * from './change-summary';
@@ -17,6 +18,7 @@ export * from './debt';
 export * from './geometry';
 export * from './history';
 export * from './holidays';
+export * from './insights';
 export * from './investment-import';
 export * from './llm';
 export * from './merchant';
@@ -34,6 +36,7 @@ export * from './spend-history';
 export * from './statement-import';
 export * from './student-loan';
 export * from './student-loan-check';
+export * from './subscription-lifecycle';
 export * from './tax-code';
 export * from './tools';
 export * from './transfers';

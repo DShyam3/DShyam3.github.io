@@ -107,6 +107,9 @@ const TRANSFER_NAME_PATTERN = /\b(transfer|xfer|to savings|from savings)\b/i;
 /** Unambiguous self-investment & savings platforms whose single-leg movements are internal transfers. */
 const AUTO_INTERNAL_PLATFORM_PATTERN = /\b(trading\s*212|kraken|vanguard|moneybox|hargreaves\s+lansdown|aj\s+bell|freetrade|nutmeg|interactive\s+investor|ns&i|ns\s+and\s+i|premium\s+bonds)\b/i;
 
+/** Credit card repayment inflows (e.g. "PAYMENT RECEIVED - THANK YOU") when the paying bank account is untracked. */
+const CREDIT_CARD_REPAYMENT_NAME = /\b(payment\s+received|direct\s+debit\s+payment|card\s+payment|thank\s+you)\b/i;
+
 const suggestsTransfer = (name: string): boolean => TRANSFER_NAME_PATTERN.test(name);
 
 const normaliseToken = (value: string): string =>
@@ -282,7 +285,13 @@ export const findAutoInternalSingleLegs = (
     if (excludedIds.has(transaction.id)) continue;
     const amountPence = pence(transaction.amount);
     if (amountPence === 0) continue;
-    if (!AUTO_INTERNAL_PLATFORM_PATTERN.test(transaction.name)) continue;
+    const isPlatformTransfer = AUTO_INTERNAL_PLATFORM_PATTERN.test(transaction.name);
+    const isCardRepaymentInflow = (
+      transaction.accountType === 'credit'
+      && amountPence < 0
+      && CREDIT_CARD_REPAYMENT_NAME.test(transaction.name)
+    );
+    if (!isPlatformTransfer && !isCardRepaymentInflow) continue;
     candidates.push({
       transactionId: transaction.id,
       direction: amountPence > 0 ? 'out' : 'in',

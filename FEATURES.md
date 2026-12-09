@@ -712,7 +712,10 @@ Category rules, local ML, Transaction fixes and Merchant Dossiers:
 - Transactions inspector pane provides an inline Category Rule helper ("Always for this merchant") showing live row impact before saving, plus a "View merchant history" link opening a lifetime Merchant Dossier (net spend, visit count, average basket, refunds, monthly spend chart, and full transaction history across all accounts).
 - A "Rules" dialog in the Transactions toolbar manages profile-scoped composable merchant category rules with pattern matching, optional direction (spending/income) and min/max £ bounds, target category, optional merchant rename, live match counts, and impact preview.
 - An in-browser personal classifier trains locally on the profile's categorised ledger (zero external APIs) to fill high-confidence uncategorised rows at read time without overriding manual edits or explicit rules.
-- A 1-click "Transaction fixes" card on Home and Transactions surfaces refund matches and bank-vs-history category disagreements with single-row or batch Dismiss / Fix actions persisted per profile.
+- A 1-click "Transaction fixes" card on Home and Transactions surfaces refund matches (with full dates including year, excluding generic bank transfer descriptions) and bank-vs-history category disagreements with single-row or batch Dismiss / Fix actions persisted per profile.
+- A Subscription Radar at the top of Recurrings stitches recurring payments across all accounts by canonical merchant (preserving history across switched cards), showing active count, monthly/annual burn, lifetime spend, cancelled subscriptions, 2020–now timeline bars, price-creep deltas, and 14-day renewal badges.
+- A 1-click "Budget suggestions" (Rebalance) card on Home and Budget detects sustained 3-month category drift, shows a 6-month trend comparison chart and net monthly delta, and updates category budgets in one click.
+- A deterministic Insights card on Home surfaces duplicate same-day charges, recent subscription price hikes, upcoming annual renewals, and 12-month FX/bank fee leaks without requiring an AI key.
 
 ### Plan
 

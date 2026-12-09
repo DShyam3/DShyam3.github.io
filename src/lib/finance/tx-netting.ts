@@ -45,8 +45,12 @@ export const REFUND_MATCH_WINDOW_DAYS = 60;
 
 const toPence = (amount: number): number => Math.round(amount * 100);
 
+/** Generic bank plumbing / transfer labels that are never retail refunds. */
+const NON_REFUND_DESCRIPTION = /\b(transfer|xfer|faster\s+payment|bacs|chaps|direct\s+debit|standing\s+order|payment\s+received|card\s+payment|atm|cash\s+withdrawal|interest\s+paid|savings)\b/i;
+
 const normaliseMerchant = (tx: Pick<NettingCandidateTransaction, 'name' | 'merchant'>): string => {
   const raw = (tx.merchant || tx.name || '').toLowerCase();
+  if (NON_REFUND_DESCRIPTION.test(raw)) return '';
   return raw
     .replace(/\b(refund|return|credit|reversal)\b/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
