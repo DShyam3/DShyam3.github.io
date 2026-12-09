@@ -5,7 +5,6 @@ import { MockTransaction, BankAccount, Goal, BudgetCategory } from '@/features/f
 import {
   Search,
   Filter,
-  SlidersHorizontal,
   Download,
   Plus,
   Check,
@@ -71,7 +70,7 @@ import { TransactionFixesCard } from '@/features/finance/components/TransactionF
 import { MerchantDossierDialog } from '@/features/finance/components/MerchantDossierDialog';
 import { CategoryRulesDialog } from '@/features/finance/components/CategoryRulesDialog';
 import { useFinanceData } from '@/features/finance/FinanceDataContext';
-import { resolveMerchant, matchesCategoryRule, calculateRuleImpact, findPayslipReimbursementCandidates } from '@/lib/finance';
+import { canonicalMerchantName, resolveMerchant, matchesCategoryRule, calculateRuleImpact, findPayslipReimbursementCandidates } from '@/lib/finance';
 import {
   TRANSACTION_PAGE_SIZE,
   buildTransactionsCsv,
@@ -160,6 +159,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [rulesInitialPattern, setRulesInitialPattern] = useState('');
   const [rulesInitialCategory, setRulesInitialCategory] = useState('');
   const [dossierMerchant, setDossierMerchant] = useState<string | null>(null);
+  const [isCleanupOpen, setIsCleanupOpen] = useState(false);
 
   // Form states for manual transaction addition
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -523,6 +523,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     deleteCategoryRule,
     payslips,
     payslipReimbursementLinks,
+    transactionFixes,
   } = useFinanceData();
   const reimbursedTransactionIds = useMemo(() => {
     const payslipsById = new Map(payslips.map(payslip => [payslip.id, payslip]));
@@ -1014,25 +1015,26 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 a Button shrinks below its label rather than overflow a row. */}
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto min-w-0 max-w-full ml-auto justify-end">
               {syncStatus}
-              {/* Rules Dialog Trigger */}
+
+              {/* Quiet Fixes & Transfers drawer trigger — keeps the transaction list immediately at the top */}
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  setRulesInitialPattern('');
-                  setRulesInitialCategory('');
-                  setIsRulesDialogOpen(true);
-                }}
-                className="h-9 border-border/40 rounded-lg text-xs flex items-center gap-2 bg-background/30 hover:bg-background/80 hover:text-foreground font-mono"
+                onClick={() => setIsCleanupOpen(true)}
+                className={cn(
+                  'h-9 rounded-full text-xs font-sans flex items-center gap-2 px-3',
+                  transactionFixes.length > 0
+                    ? 'border-primary/35 bg-primary/10 text-primary hover:bg-primary/15'
+                    : 'border-border/40 bg-background/40 text-muted-foreground hover:text-foreground',
+                )}
               >
-                <Sparkles className="h-3.5 w-3.5 text-primary" />
-                <span>Rules</span>
-                {categoryRules.length > 0 && (
-                  <Badge variant="secondary" className="px-1 text-xs font-mono ml-1">
-                    {categoryRules.length}
-                  </Badge>
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Fixes &amp; transfers</span>
+                {transactionFixes.length > 0 && (
+                  <span className="font-mono font-semibold tabular-nums">({transactionFixes.length})</span>
                 )}
               </Button>
+
               {/* Date Range Filter */}
               <ResponsivePopover
                 title="Date range"
@@ -1041,7 +1043,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-9 border-border/40 rounded-lg text-xs flex items-center bg-background/30 hover:bg-background/80 hover:text-foreground font-mono"
+                    className="h-9 border-border/40 rounded-full text-xs flex items-center bg-background/40 hover:bg-background/80 hover:text-foreground font-sans px-3"
                   >
                     <CalendarIcon className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>
@@ -1073,7 +1075,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               {/* Filter Popover */}
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-9 border-border/40 rounded-lg text-xs flex items-center bg-background/30 hover:bg-background/80 hover:text-foreground font-mono">
+                  <Button variant="outline" size="sm" className="h-9 border-border/40 rounded-full text-xs flex items-center bg-background/40 hover:bg-background/80 hover:text-foreground font-sans px-3">
                     <Filter className="h-3.5 w-3.5" />
                     <span>Filter</span>
                     {(statusFilter !== 'all' || categoryFilter !== 'all' || accountFilter !== 'all') && (
@@ -1081,50 +1083,65 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     )}
                   </Button>
                 </PopoverTrigger>
-                <PopoverContent className="w-64 bg-card border border-border/60 rounded-lg p-4 shadow-xl space-y-4 z-50 font-mono">
+                <PopoverContent className="w-64 bg-card border border-border/60 rounded-xl p-4 shadow-xl space-y-4 z-50 font-sans">
                   <div className="space-y-2">
-                    <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider font-mono">Status</h4>
+                    <h4 className="text-xs font-semibold text-foreground">Status</h4>
                     <Select value={statusFilter} onValueChange={(val: 'all' | 'pending' | 'reviewed' | 'uncategorised') => setStatusFilter(val)}>
-                      <SelectTrigger className="h-8 bg-background/50 border-border/40 rounded-lg text-xs font-mono">
+                      <SelectTrigger className="h-8 bg-background/50 border-border/40 rounded-lg text-xs">
                         <SelectValue placeholder="All status" />
                       </SelectTrigger>
-                      <SelectContent className="bg-card border-border/40 z-[60] font-mono">
-                        <SelectItem value="all" className="text-xs font-mono">All Review Status</SelectItem>
-                        <SelectItem value="pending" className="text-xs font-mono">To Review (Pending)</SelectItem>
-                        <SelectItem value="reviewed" className="text-xs font-mono">Reviewed</SelectItem>
-                        <SelectItem value="uncategorised" className="text-xs font-mono">Uncategorised / Needs Review</SelectItem>
+                      <SelectContent className="bg-card border-border/40 z-[60]">
+                        <SelectItem value="all" className="text-xs">All transactions</SelectItem>
+                        <SelectItem value="uncategorised" className="text-xs">Uncategorised only</SelectItem>
+                        <SelectItem value="pending" className="text-xs">Pending</SelectItem>
+                        <SelectItem value="reviewed" className="text-xs">Reviewed</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-2">
-                    <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider font-mono">Category</h4>
+                    <h4 className="text-xs font-semibold text-foreground">Category</h4>
                     <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-                      <SelectTrigger className="h-8 bg-background/50 border-border/40 rounded-lg text-xs font-mono">
+                      <SelectTrigger className="h-8 bg-background/50 border-border/40 rounded-lg text-xs">
                         <SelectValue placeholder="All categories" />
                       </SelectTrigger>
-                      <SelectContent className="bg-card border-border/40 z-[60] font-mono">
-                        <SelectItem value="all" className="text-xs font-mono">All Categories</SelectItem>
+                      <SelectContent className="bg-card border-border/40 z-[60]">
+                        <SelectItem value="all" className="text-xs">All Categories</SelectItem>
                         {Array.from(new Set(transactions.map(t => t.category))).filter(Boolean).map(cat => (
-                          <SelectItem key={cat} value={cat} className="text-xs font-mono">{cat}</SelectItem>
+                          <SelectItem key={cat} value={cat} className="text-xs">{cat}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="space-y-2">
-                    <h4 className="text-xs font-semibold text-foreground uppercase tracking-wider font-mono">Account</h4>
+                    <h4 className="text-xs font-semibold text-foreground">Account</h4>
                     <Select value={accountFilter} onValueChange={setAccountFilter}>
-                      <SelectTrigger className="h-8 bg-background/50 border-border/40 rounded-lg text-xs font-mono">
+                      <SelectTrigger className="h-8 bg-background/50 border-border/40 rounded-lg text-xs">
                         <SelectValue placeholder="All accounts" />
                       </SelectTrigger>
-                      <SelectContent className="bg-card border-border/40 z-[60] font-mono">
-                        <SelectItem value="all" className="text-xs font-mono">All Accounts</SelectItem>
+                      <SelectContent className="bg-card border-border/40 z-[60]">
+                        <SelectItem value="all" className="text-xs">All Accounts</SelectItem>
                         {bankAccounts.map(acc => (
-                          <SelectItem key={acc.id} value={acc.id} className="text-xs font-mono">
+                          <SelectItem key={acc.id} value={acc.id} className="text-xs">
                             {acc.name}
                           </SelectItem>
                         ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-semibold text-foreground">Sort</h4>
+                    <Select value={sortOrder} onValueChange={(val: 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc') => setSortOrder(val)}>
+                      <SelectTrigger className="h-8 bg-background/50 border-border/40 rounded-lg text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="bg-card border-border/40 z-[60]">
+                        <SelectItem value="date-desc" className="text-xs">Newest first</SelectItem>
+                        <SelectItem value="date-asc" className="text-xs">Oldest first</SelectItem>
+                        <SelectItem value="amount-desc" className="text-xs">Highest amount</SelectItem>
+                        <SelectItem value="amount-asc" className="text-xs">Lowest amount</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -1141,61 +1158,50 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       }}
                       className="text-xs h-7 text-muted-foreground hover:text-foreground"
                     >
-                      Clear Filters
+                      Clear filters
                     </Button>
                   </div>
                 </PopoverContent>
               </Popover>
 
-              {/* Sort Dropdown */}
+              {/* More menu: Rules, Import, Export */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-9 border-border/40 rounded-lg text-xs flex items-center bg-background/30 hover:bg-background/80 hover:text-foreground font-mono">
-                    <SlidersHorizontal className="h-3.5 w-3.5" />
-                    <span>Sort</span>
+                  <Button variant="outline" size="sm" aria-label="More transaction actions" className="h-9 w-9 p-0 border-border/40 rounded-full bg-background/40 hover:bg-background/80">
+                    <MoreHorizontal className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="bg-card border-border/60 rounded-lg z-50 font-mono">
-                  <DropdownMenuItem className="text-xs cursor-pointer font-mono" onClick={() => setSortOrder('date-desc')}>
-                    Newest Date
+                <DropdownMenuContent align="end" className="bg-card border-border/60 rounded-xl z-50 font-sans">
+                  <DropdownMenuItem
+                    className="text-xs cursor-pointer gap-2"
+                    onClick={() => {
+                      setRulesInitialPattern('');
+                      setRulesInitialCategory('');
+                      setIsRulesDialogOpen(true);
+                    }}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+                    Category rules ({categoryRules.length})
                   </DropdownMenuItem>
-                  <DropdownMenuItem className="text-xs cursor-pointer font-mono" onClick={() => setSortOrder('date-asc')}>
-                    Oldest Date
+                  <DropdownMenuItem className="text-xs cursor-pointer gap-2" onClick={() => setIsStatementImportOpen(true)}>
+                    <FileUp className="h-3.5 w-3.5" />
+                    Import statement (CSV/OFX)
                   </DropdownMenuItem>
-                  <DropdownMenuItem className="text-xs cursor-pointer font-mono" onClick={() => setSortOrder('amount-desc')}>
-                    Highest Amount
-                  </DropdownMenuItem>
-                  <DropdownMenuItem className="text-xs cursor-pointer font-mono" onClick={() => setSortOrder('amount-asc')}>
-                    Lowest Amount
+                  <DropdownMenuItem className="text-xs cursor-pointer gap-2" onClick={handleExportCSV}>
+                    <Download className="h-3.5 w-3.5" />
+                    Export CSV
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-
-              {/* Add Single Transaction */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsStatementImportOpen(true)}
-                aria-label="Import a statement"
-                className="h-9 rounded-lg border-border/40 bg-background/30 hover:bg-background/80 hover:text-foreground text-xs flex items-center gap-2 px-3 font-mono"
-              >
-                <FileUp className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Import</span>
-              </Button>
 
               <Button
                 size="sm"
                 onClick={() => setIsAddOpen(true)}
                 aria-label="Add a transaction"
-                className="h-9 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground text-xs flex items-center gap-2 px-3 font-mono"
+                className="h-9 rounded-full bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-sans flex items-center gap-1 px-4"
               >
                 <Plus className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Add</span>
-              </Button>
-
-              {/* Export CSV */}
-              <Button variant="outline" size="sm" aria-label="Export as CSV" className="h-9 border-border/40 rounded-lg text-xs bg-background/30 hover:bg-background/80 hover:text-foreground p-3 font-mono" onClick={handleExportCSV}>
-                <Download className="h-3.5 w-3.5" />
+                <span>Add</span>
               </Button>
             </div>
           </div>
@@ -1299,11 +1305,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           )}
         </div>
 
-        <TransactionFixesCard />
-        <TransferReviewSection />
-
-        {/* LIST RENDER: Grouped by date */}
-        <div className="surface-card bg-card/50 border border-border/40 rounded-lg p-4 flex flex-col justify-start hover:border-border/80 transition-colors">
+        {/* LIST RENDER: Grouped by date (opens immediately without walls of boxes above it) */}
+        <div className="surface-card bg-card/70 border border-border/40 rounded-2xl p-4 flex flex-col justify-start hover:border-border/80 transition-colors">
           {groupedTransactions.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center space-y-3 my-auto">
               <div className="p-3 bg-muted/20 rounded-lg border border-border/30">
@@ -1452,14 +1455,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             />
 
                             <div className="min-w-0 flex-1">
-                              <div className="flex flex-col xl:flex-row xl:items-baseline gap-1 xl:gap-2">
-                                <span className="text-xs font-semibold text-foreground break-words block">
-                                  {tx.name}
-                                  <span className="block mt-1 font-normal text-muted-foreground">{tx.isReviewed ? 'Reviewed' : 'Needs review'}</span>
-                                  {reimbursedTransactionIds.has(tx.id) && <span className="mt-1 block font-normal text-positive">Reimbursed through payroll</span>}
+                              <div className="flex flex-col xl:flex-row xl:items-center gap-1 xl:gap-2">
+                                <span className="text-sm font-sans font-medium text-foreground break-words block">
+                                  {canonicalMerchantName(tx.merchant || tx.name)}
+                                  {reimbursedTransactionIds.has(tx.id) && (
+                                    <span className="mt-1 block text-xs font-normal text-positive">Reimbursed through payroll</span>
+                                  )}
                                 </span>
                                 {accInfo && (
-                                  <span className="inline-flex items-center gap-1 text-xs leading-5 text-muted-foreground bg-muted/40 border border-border/40 px-2 rounded-md shrink-0 font-medium">
+                                  <span className="inline-flex items-center gap-1 text-xs leading-5 text-muted-foreground bg-muted/40 border border-border/40 px-2 rounded-md shrink-0 font-sans">
                                     <span>{accInfo.emoji || (accInfo.type === 'credit' ? '💳' : '🏦')}</span>
                                     <span className="truncate max-w-[110px]">{accInfo.name}</span>
                                   </span>
@@ -1791,6 +1795,20 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         transactions={transactions}
         bankAccounts={bankAccounts}
       />
+
+      {/* Fixes & Transfers Drawer — only mounts its heavy detection when opened */}
+      <Dialog open={isCleanupOpen} onOpenChange={setIsCleanupOpen}>
+        <DialogContent className="sm:rounded-2xl border border-border/50 bg-card max-w-2xl max-h-[85vh] overflow-y-auto p-6 space-y-4">
+          <DialogHeader>
+            <DialogTitle className="text-base font-sans font-semibold">Fixes &amp; transfers</DialogTitle>
+            <DialogDescription className="text-xs font-sans text-muted-foreground">
+              Review refund matches, category suggestions, and internal transfers. High-confidence transfers are already auto-linked.
+            </DialogDescription>
+          </DialogHeader>
+          <TransactionFixesCard />
+          <TransferReviewSection />
+        </DialogContent>
+      </Dialog>
 
       {deleteDialog}
     </div>

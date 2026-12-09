@@ -62,19 +62,19 @@ export function HistoricalNetWorthCard() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
-            <h4 className="text-xs font-semibold uppercase tracking-wider font-mono text-foreground">
-              Net worth ({nw.series[0]?.month.slice(0, 4) ?? today.slice(0, 4)}–{today.slice(0, 4)})
+            <h4 className="text-sm font-semibold font-sans text-foreground">
+              Net worth <span className="font-mono font-normal text-xs text-muted-foreground">({nw.series[0]?.month.slice(0, 4) ?? today.slice(0, 4)}–{today.slice(0, 4)})</span>
             </h4>
             <InfoTip title="Historical Net Worth">
               <p>Reconstructed month-by-month backwards from your anchored account balances using settled transactions, overlaid with nightly snapshots.</p>
             </InfoTip>
           </div>
-          <div className="flex flex-wrap items-baseline gap-3 font-mono">
-            <span className="text-xl font-bold tabular-nums text-foreground">
+          <div className="flex flex-wrap items-baseline gap-3">
+            <span className="text-xl font-bold font-mono tabular-nums text-foreground">
               {nw.currentNetWorth < 0 ? `-${formatGBP(Math.abs(nw.currentNetWorth))}` : formatGBP(nw.currentNetWorth)}
             </span>
-            <span className="text-xs text-muted-foreground">
-              Assets {formatGBP(nw.currentAssets)} · Liabilities {formatGBP(nw.currentLiabilities)}
+            <span className="text-xs font-sans text-muted-foreground">
+              Assets <span className="font-mono">{formatGBP(nw.currentAssets)}</span> · Liabilities <span className="font-mono">{formatGBP(nw.currentLiabilities)}</span>
             </span>
           </div>
         </div>
@@ -84,9 +84,9 @@ export function HistoricalNetWorthCard() {
             type="button"
             onClick={() => setIncludeStudentLoan(v => !v)}
             className={cn(
-              'rounded-lg border px-3 py-1 text-xs font-mono transition-colors',
+              'rounded-xl border px-3 py-1 text-xs font-sans transition-colors',
               includeStudentLoan
-                ? 'border-primary/40 bg-primary/10 text-primary'
+                ? 'border-primary/40 bg-primary/10 text-primary font-medium'
                 : 'border-border/40 bg-background/40 text-muted-foreground hover:text-foreground',
             )}
           >
@@ -117,22 +117,22 @@ export function HistoricalNetWorthCard() {
       )}
 
       {nw.attribution12m && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs font-mono">
-          <div className="rounded-lg border border-border/30 bg-background/40 p-3">
-            <div className="text-muted-foreground">{nw.attribution12m.periodMonths}m change</div>
-            <div className={cn('text-sm font-bold tabular-nums', nw.attribution12m.netWorthDelta >= 0 ? 'text-positive' : 'text-destructive')}>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div className="rounded-xl border border-border/35 bg-background/45 p-3">
+            <div className="font-sans text-muted-foreground">{nw.attribution12m.periodMonths}m change</div>
+            <div className={cn('text-sm font-bold font-mono tabular-nums', nw.attribution12m.netWorthDelta >= 0 ? 'text-positive' : 'text-destructive')}>
               {nw.attribution12m.netWorthDelta >= 0 ? '+' : '-'}{formatGBP(Math.abs(nw.attribution12m.netWorthDelta))}
             </div>
           </div>
-          <div className="rounded-lg border border-border/30 bg-background/40 p-3">
-            <div className="text-muted-foreground">From savings</div>
-            <div className="text-sm font-bold tabular-nums text-foreground">
+          <div className="rounded-xl border border-border/35 bg-background/45 p-3">
+            <div className="font-sans text-muted-foreground">From savings</div>
+            <div className="text-sm font-bold font-mono tabular-nums text-foreground">
               {nw.attribution12m.fromSavings >= 0 ? '+' : '-'}{formatGBP(Math.abs(nw.attribution12m.fromSavings))}
             </div>
           </div>
-          <div className="rounded-lg border border-border/30 bg-background/40 p-3">
-            <div className="text-muted-foreground">Market &amp; debt</div>
-            <div className="text-sm font-bold tabular-nums text-foreground">
+          <div className="rounded-xl border border-border/35 bg-background/45 p-3">
+            <div className="font-sans text-muted-foreground">Market &amp; debt</div>
+            <div className="text-sm font-bold font-mono tabular-nums text-foreground">
               {nw.attribution12m.fromMarketAndDebt >= 0 ? '+' : '-'}{formatGBP(Math.abs(nw.attribution12m.fromMarketAndDebt))}
             </div>
           </div>
@@ -141,9 +141,9 @@ export function HistoricalNetWorthCard() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-border/20">
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-mono">
-            <span className="text-muted-foreground">UK ISA ({taxWrappers.taxYearLabel})</span>
-            <span className="text-foreground tabular-nums font-semibold">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-sans text-muted-foreground">UK ISA ({taxWrappers.taxYearLabel})</span>
+            <span className="font-mono text-foreground tabular-nums font-semibold">
               {formatGBP(taxWrappers.isaUsed)} / £20,000
             </span>
           </div>
@@ -153,9 +153,9 @@ export function HistoricalNetWorthCard() {
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs font-mono">
-            <span className="text-muted-foreground">UK Pension ({taxWrappers.taxYearLabel})</span>
-            <span className="text-foreground tabular-nums font-semibold">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-sans text-muted-foreground">UK Pension ({taxWrappers.taxYearLabel})</span>
+            <span className="font-mono text-foreground tabular-nums font-semibold">
               {formatGBP(taxWrappers.pensionUsed)} / £60,000
             </span>
           </div>

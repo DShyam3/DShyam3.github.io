@@ -44,20 +44,20 @@ export function SpendPacingCard() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
-            <h4 className="text-xs font-semibold uppercase tracking-wider font-mono text-foreground">
-              Spend pacing &amp; safe to spend
+            <h4 className="text-sm font-semibold font-sans text-foreground">
+              Spend pacing
             </h4>
             <InfoTip title="Spend pacing & Safe to spend">
               <p>Cumulative spend for the current cycle compared against your historical average curve and budget target.</p>
               <p>Safe to spend subtracts unpaid bills and live credit card balances from checking cash.</p>
             </InfoTip>
           </div>
-          <p className="text-xs font-mono text-muted-foreground">
-            {formatDate(pacing.cycleStart)} – {formatDate(pacing.cycleEnd)} · Day {pacing.currentDayIndex} of {pacing.totalDays}
+          <p className="text-xs font-sans text-muted-foreground">
+            <span className="font-mono">{formatDate(pacing.cycleStart)} – {formatDate(pacing.cycleEnd)}</span> · Day {pacing.currentDayIndex} of {pacing.totalDays}
           </p>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-border/40 bg-background/40 p-1 font-mono text-xs">
+        <div className="flex items-center gap-1 rounded-xl border border-border/40 bg-muted/30 p-1 font-sans text-xs">
           {([
             ['payday', 'Payday cycle'],
             ['calendar', 'Calendar month'],
@@ -67,9 +67,9 @@ export function SpendPacingCard() {
               type="button"
               onClick={() => setCycleMode(key)}
               className={cn(
-                'px-2 py-1 rounded-md transition-colors',
+                'px-2 py-1 rounded-lg transition-colors',
                 cycleMode === key
-                  ? 'bg-primary text-primary-foreground font-semibold'
+                  ? 'bg-card text-foreground font-semibold shadow-sm'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
@@ -80,33 +80,33 @@ export function SpendPacingCard() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="rounded-lg border border-border/40 bg-background/40 p-3 space-y-1">
-          <div className="text-xs font-mono text-muted-foreground">Safe to spend</div>
+        <div className="rounded-xl border border-border/35 bg-background/45 p-3 space-y-1">
+          <div className="text-xs font-sans text-muted-foreground">Safe to spend</div>
           <div className={cn('text-lg font-bold font-mono tabular-nums', safeToSpend.safeToSpend < 0 ? 'text-destructive' : 'text-foreground')}>
             {safeToSpend.safeToSpend < 0 ? `-${formatGBP(Math.abs(safeToSpend.safeToSpend))}` : formatGBP(safeToSpend.safeToSpend)}
           </div>
-          <div className="text-xs font-mono text-muted-foreground">
-            {formatGBP(safeToSpend.checkingCash)} checking − {formatGBP(safeToSpend.liveCreditCardDebt)} cards − {formatGBP(safeToSpend.unpaidBills)} bills
+          <div className="text-xs font-sans text-muted-foreground">
+            <span className="font-mono">{formatGBP(safeToSpend.checkingCash)}</span> cash − <span className="font-mono">{formatGBP(safeToSpend.liveCreditCardDebt)}</span> cards − <span className="font-mono">{formatGBP(safeToSpend.unpaidBills)}</span> bills
           </div>
         </div>
 
-        <div className="rounded-lg border border-border/40 bg-background/40 p-3 space-y-1">
-          <div className="text-xs font-mono text-muted-foreground">Spent this cycle</div>
+        <div className="rounded-xl border border-border/35 bg-background/45 p-3 space-y-1">
+          <div className="text-xs font-sans text-muted-foreground">Spent this cycle</div>
           <div className="text-lg font-bold font-mono tabular-nums text-foreground">
             {formatGBP(pacing.actualToDate)}
           </div>
-          <div className={cn('text-xs font-mono', paceDelta <= 0 ? 'text-positive' : 'text-destructive')}>
-            {formatGBP(Math.abs(paceDelta))} {paceDelta <= 0 ? 'under' : 'over'} {paceLabel}
+          <div className={cn('text-xs font-sans', paceDelta <= 0 ? 'text-positive' : 'text-destructive')}>
+            <span className="font-mono">{formatGBP(Math.abs(paceDelta))}</span> {paceDelta <= 0 ? 'under' : 'over'} {paceLabel}
           </div>
         </div>
 
-        <div className="rounded-lg border border-border/40 bg-background/40 p-3 space-y-1">
-          <div className="text-xs font-mono text-muted-foreground">Credit card float</div>
+        <div className="rounded-xl border border-border/35 bg-background/45 p-3 space-y-1">
+          <div className="text-xs font-sans text-muted-foreground">Card float</div>
           <div className="text-lg font-bold font-mono tabular-nums text-foreground">
             {formatGBP(safeToSpend.liveCreditCardDebt)}
           </div>
-          <div className={cn('text-xs font-mono', safeToSpend.checkingCash >= safeToSpend.liveCreditCardDebt ? 'text-positive' : 'text-destructive')}>
-            {safeToSpend.checkingCash >= safeToSpend.liveCreditCardDebt ? '100% covered by checking' : 'Exceeds checking cash'}
+          <div className={cn('text-xs font-sans', safeToSpend.checkingCash >= safeToSpend.liveCreditCardDebt ? 'text-positive' : 'text-destructive')}>
+            {safeToSpend.checkingCash >= safeToSpend.liveCreditCardDebt ? '100% covered by cash' : 'Exceeds checking cash'}
           </div>
         </div>
       </div>
