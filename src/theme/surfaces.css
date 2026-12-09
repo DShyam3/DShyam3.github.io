@@ -279,17 +279,6 @@ button:focus-visible,
 .record-inspector {
   background-color: hsl(var(--popover));
 }
-@media (min-width: 768px) {
-  .record-inspector {
-    left: auto;
-    right: 1rem;
-    top: 1rem;
-    transform: none;
-    max-height: calc(100dvh - 2rem);
-    /* Side panels should not inherit a centred dialog's slide transform. */
-    animation: none;
-  }
-}
 .collection-cards[data-presentation="reading"] .card-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
   align-items: stretch;
