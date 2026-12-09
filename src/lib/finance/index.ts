@@ -6,6 +6,7 @@
  * ever moves off GitHub Pages. Nothing here may import from `features/`.
  */
 
+export * from './account-spend';
 export * from './alerts';
 export * from './category-rules';
 export * from './cash-flow';

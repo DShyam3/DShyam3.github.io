@@ -114,6 +114,8 @@ export interface BankAccount {
    *  utilisation rather than counted as fully used. Bank-synced cards take
    *  it from the bank whenever the bank returns one. */
   creditLimit?: number | null;
+  /** YYYY-MM-DD date the account/card was opened. Null when unknown. */
+  openedOn?: string | null;
   useCase?: string;
   emoji?: string;
   color?: string;

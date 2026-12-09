@@ -1081,7 +1081,10 @@ serve(async (req) => {
                 // it never decides a category on its own.
                 provider_category: tx.transaction_category?.trim().toLowerCase() || null,
                 category: mapCategory(tx.transaction_category || '', tx.transaction_classification || []),
-                amount: -Number(tx.amount),
+                // TrueLayer accounts report debits negative and credits positive;
+                // cards report purchases positive and repayments/refunds negative.
+                // Our ledger stores spending (money out) positive and inflows negative.
+                amount: kind === 'cards' ? Number(tx.amount) : -Number(tx.amount),
                 date: tx.timestamp.split('T')[0],
                 is_reviewed: false,
                 account_id: accountRowId(kind, raw.account_id),

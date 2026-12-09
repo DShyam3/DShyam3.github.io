@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useFinanceData } from '../FinanceDataContext';
+import { useSpendingLedger } from '../useSpendingLedger';
 import { editedFields } from '../save-safety';
 import { useTrueLayer } from '../useTrueLayer';
 import { Button } from '@/components/ui/button';
@@ -81,6 +82,7 @@ export default function BankAccountsSection() {
     fetchSupabaseData,
     unloaded,
   } = useFinanceData();
+  const { ledger: spendingLedger, exclusionsUnreliable } = useSpendingLedger();
 
   const {
     trueLayerStatus,
@@ -111,6 +113,7 @@ export default function BankAccountsSection() {
     issuer: '',
     balance: '',
     annualFee: '',
+    openedOn: null,
     useCase: '',
     emoji: '',
     color: 'hsl(var(--muted-foreground))'
@@ -134,7 +137,7 @@ export default function BankAccountsSection() {
     setBankAccounts(updated);
     saveDataToSupabase('accounts', { bankAccounts: updated, memberships, creditScores });
     setIsAddAccountOpen(false);
-    setNewAccount({ name: '', type: 'checking', issuer: '', balance: '', annualFee: '', useCase: '', emoji: '', color: 'hsl(var(--muted-foreground))' });
+    setNewAccount({ name: '', type: 'checking', issuer: '', balance: '', annualFee: '', openedOn: null, useCase: '', emoji: '', color: 'hsl(var(--muted-foreground))' });
     toast({ title: 'Account Added', description: `Added ${created.name}.` });
   };
 
@@ -187,7 +190,7 @@ export default function BankAccountsSection() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {bankAccounts.map(account => <AccountInspector key={account.id} account={account} transactions={mockTransactions} bills={recurrings}
+          {bankAccounts.map(account => <AccountInspector key={account.id} account={account} transactions={mockTransactions} spendingTransactions={spendingLedger} exclusionsUnreliable={exclusionsUnreliable} bills={recurrings}
             onEdit={() => { setActiveAccount(account); setEditBase(account); setIsEditAccountOpen(true); }}
             onDelete={() => handleDeleteAccount(account.id)} />)}
           {bankAccounts.length === 0 && <p className="surface-card rounded-3xl border p-6 text-sm text-muted-foreground sm:col-span-2 xl:col-span-3">{unloaded.includes('bank_accounts') ? 'Bank accounts did not load.' : 'No accounts yet. Add an account to track balances and linked activity.'}</p>}
@@ -464,6 +467,16 @@ export default function BankAccountsSection() {
               </div>
             )}
             <div className="space-y-1">
+              <Label htmlFor="acc-opened" className="text-xs font-mono text-muted-foreground">Opened Date (optional)</Label>
+              <Input
+                id="acc-opened"
+                type="date"
+                value={newAccount.openedOn || ''}
+                onChange={(e) => setNewAccount({ ...newAccount, openedOn: e.target.value || null })}
+                className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
+              />
+            </div>
+            <div className="space-y-1">
               <Label htmlFor="acc-use" className="text-xs font-mono text-muted-foreground">Primary Use Case</Label>
               <Input
                 id="acc-use"
@@ -574,6 +587,16 @@ export default function BankAccountsSection() {
                   />
                 </div>
               )}
+              <div className="space-y-1">
+                <Label htmlFor="edit-acc-opened" className="text-xs font-mono text-muted-foreground">Opened Date (optional)</Label>
+                <Input
+                  id="edit-acc-opened"
+                  type="date"
+                  value={activeAccount.openedOn || ''}
+                  onChange={(e) => setActiveAccount({ ...activeAccount, openedOn: e.target.value || null })}
+                  className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
+                />
+              </div>
               <div className="space-y-1">
                 <Label htmlFor="edit-acc-use" className="text-xs font-mono text-muted-foreground">Primary Use Case</Label>
                 <Input
