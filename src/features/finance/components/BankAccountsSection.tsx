@@ -17,7 +17,8 @@ import { cn } from '@/lib/utils';
 import { CooldownCountdown } from '@/components/shared/CooldownCountdown';
 import { BankSyncStatus } from './BankSyncStatus';
 import { BankLogo } from './BankLogo';
-import { Activity, ArrowUpRight, Clock, CreditCard, Edit2, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { toISODate } from '@/lib/finance/dates';
+import { ArrowUpRight, ChevronDown, Clock, Link2, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 
 /**
  * TrueLayer's `provider_name` is either already a display name (has a space
@@ -75,6 +76,8 @@ export default function BankAccountsSection() {
 
   const [isAddAccountOpen, setIsAddAccountOpen] = useState(false);
   const [isEditAccountOpen, setIsEditAccountOpen] = useState(false);
+  const [isConnectionsOpen, setIsConnectionsOpen] = useState(false);
+  const [showClosedAccounts, setShowClosedAccounts] = useState(false);
   const [activeAccount, setActiveAccount] = useState<BankAccount | null>(null);
   // The account as the edit dialog opened on it; see handleEditAccount.
   const [editBase, setEditBase] = useState<BankAccount | null>(null);
@@ -145,6 +148,42 @@ export default function BankAccountsSection() {
       onConfirm: () => performDeleteAccount(id),
     });
 
+  const handleToggleClosedAccount = (account: BankAccount) => {
+    const nextClosedOn = account.closedOn ? null : toISODate(new Date());
+    const updated = bankAccounts.map(a => (a.id === account.id ? { ...a, closedOn: nextClosedOn } : a));
+    setBankAccounts(updated);
+    saveDataToSupabase('accounts', { bankAccounts: updated, memberships, creditScores });
+    toast({
+      title: nextClosedOn ? 'Account closed' : 'Account reopened',
+      description: nextClosedOn
+        ? `${account.name} is hidden from active accounts. All historical transactions and net worth data are preserved.`
+        : `${account.name} is visible in active accounts again.`,
+    });
+  };
+
+  const activeAccounts = bankAccounts.filter(a => !a.closedOn);
+  const closedAccounts = bankAccounts.filter(a => Boolean(a.closedOn));
+  const connections = trueLayerStatus?.connections ?? [];
+  const hasConnections = Boolean(trueLayerStatus?.connected && connections.length > 0);
+
+  const accountGroups = [
+    {
+      key: 'cash',
+      label: 'Checking & savings',
+      items: activeAccounts.filter(a => a.type === 'checking' || a.type === 'savings'),
+    },
+    {
+      key: 'credit',
+      label: 'Credit cards',
+      items: activeAccounts.filter(a => a.type === 'credit'),
+    },
+    {
+      key: 'investments',
+      label: 'Investments & pensions',
+      items: activeAccounts.filter(a => a.type === 'investment'),
+    },
+  ].filter(group => group.items.length > 0);
+
   return (
     <>
       <div className="space-y-6">
@@ -154,20 +193,45 @@ export default function BankAccountsSection() {
               Accounts &amp; cards
             </h2>
             <p className="text-xs text-muted-foreground font-sans mt-1">
-              Live bank balances, credit cards, and connected institutions
+              Live balances, credit cards, and Open Banking connections
             </p>
           </div>
-          <Button onClick={() => setIsAddAccountOpen(true)} className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs h-9 px-4 shrink-0 self-start sm:self-auto font-sans">
-            <Plus className="h-3.5 w-3.5" /> Add account
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {hasConnections && (
+              <Button
+                variant="outline"
+                onClick={syncTrueLayer}
+                disabled={isSyncingTrueLayer || syncAvailableAt !== null}
+                className="rounded-xl text-xs h-9 px-3 font-sans"
+              >
+                <RefreshCw className={cn('h-3.5 w-3.5', isSyncingTrueLayer && 'animate-spin')} />
+                {isSyncingTrueLayer
+                  ? 'Syncing…'
+                  : syncAvailableAt !== null
+                    ? <CooldownCountdown until={syncAvailableAt} />
+                    : 'Sync banks'}
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => setIsConnectionsOpen(true)}
+              className="rounded-xl text-xs h-9 px-3 font-sans"
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              {hasConnections ? `Connections (${connections.length})` : 'Connect bank'}
+            </Button>
+            <Button onClick={() => setIsAddAccountOpen(true)} className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs h-9 px-4 font-sans">
+              <Plus className="h-3.5 w-3.5" /> Add account
+            </Button>
+          </div>
         </div>
 
-        {/* Monarch-style 3-tile balance snapshot */}
+        {/* Monarch-style 3-tile balance snapshot (active accounts only) */}
         {(() => {
-          const cashTotal = bankAccounts
+          const cashTotal = activeAccounts
             .filter(a => a.type === 'checking' || a.type === 'savings')
             .reduce((sum, a) => sum + (a.balance || 0), 0);
-          const creditDebt = bankAccounts
+          const creditDebt = activeAccounts
             .filter(a => a.type === 'credit')
             .reduce((sum, a) => sum + Math.abs(Math.min(0, a.balance || 0)), 0);
           const netLiquid = cashTotal - creditDebt;
@@ -177,7 +241,7 @@ export default function BankAccountsSection() {
                 <p className="text-xs font-sans font-medium text-muted-foreground">Cash &amp; savings</p>
                 <p className="text-2xl font-bold font-mono tabular-nums text-foreground">{formatGBP(cashTotal)}</p>
                 <p className="text-xs font-sans text-muted-foreground">
-                  {bankAccounts.filter(a => a.type === 'checking' || a.type === 'savings').length} deposit accounts
+                  {activeAccounts.filter(a => a.type === 'checking' || a.type === 'savings').length} active deposit accounts
                 </p>
               </div>
               <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-1">
@@ -186,7 +250,7 @@ export default function BankAccountsSection() {
                   {creditDebt > 0 ? `-${formatGBP(creditDebt)}` : formatGBP(0)}
                 </p>
                 <p className="text-xs font-sans text-muted-foreground">
-                  {bankAccounts.filter(a => a.type === 'credit').length} credit cards
+                  {activeAccounts.filter(a => a.type === 'credit').length} active credit cards
                 </p>
               </div>
               <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-1">
@@ -200,189 +264,224 @@ export default function BankAccountsSection() {
           );
         })()}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {bankAccounts.map(account => <AccountInspector key={account.id} account={account} transactions={mockTransactions} spendingTransactions={spendingLedger} exclusionsUnreliable={exclusionsUnreliable} bills={recurrings}
-            onEdit={() => { setActiveAccount(account); setEditBase(account); setIsEditAccountOpen(true); }}
-            onDelete={() => handleDeleteAccount(account.id)} />)}
-          {bankAccounts.length === 0 && <p className="surface-card rounded-2xl border p-6 text-sm font-sans text-muted-foreground sm:col-span-2 xl:col-span-3">{unloaded.includes('bank_accounts') ? 'Bank accounts did not load.' : 'No accounts yet. Add an account to track balances and linked activity.'}</p>}
-        </div>
+        {activeAccounts.length === 0 ? (
+          <p className="surface-card rounded-2xl border p-6 text-sm font-sans text-muted-foreground">
+            {unloaded.includes('bank_accounts') ? 'Bank accounts did not load.' : 'No active accounts yet. Connect a bank or add an account to track balances.'}
+          </p>
+        ) : (
+          <div className="space-y-6">
+            {accountGroups.map(group => {
+              const groupTotal = group.items.reduce((sum, a) => sum + (a.balance || 0), 0);
+              return (
+                <section key={group.key} className="space-y-3" aria-label={group.label}>
+                  <div className="flex items-center justify-between px-1">
+                    <h3 className="text-sm font-semibold font-sans text-foreground">
+                      {group.label}
+                      <span className="ml-2 text-xs font-normal text-muted-foreground">({group.items.length})</span>
+                    </h3>
+                    <span className="text-xs font-mono font-semibold tabular-nums text-muted-foreground">
+                      {groupTotal < 0 ? `-${formatGBP(Math.abs(groupTotal))}` : formatGBP(groupTotal)}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                    {group.items.map(account => (
+                      <AccountInspector
+                        key={account.id}
+                        account={account}
+                        transactions={mockTransactions}
+                        spendingTransactions={spendingLedger}
+                        exclusionsUnreliable={exclusionsUnreliable}
+                        bills={recurrings}
+                        onEdit={() => { setActiveAccount(account); setEditBase(account); setIsEditAccountOpen(true); }}
+                        onToggleClosed={() => handleToggleClosedAccount(account)}
+                        onDelete={() => handleDeleteAccount(account.id)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Collapsible Closed Accounts drawer — hidden by default, preserves all history */}
+        {closedAccounts.length > 0 && (
+          <section className="space-y-3 pt-2 border-t border-border/30" aria-label="Closed accounts">
+            <button
+              type="button"
+              onClick={() => setShowClosedAccounts(open => !open)}
+              aria-expanded={showClosedAccounts}
+              className="flex items-center gap-2 text-xs font-sans font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <ChevronDown className={cn('h-4 w-4 transition-transform', !showClosedAccounts && '-rotate-90')} aria-hidden="true" />
+              <span>Closed accounts ({closedAccounts.length})</span>
+              <span className="text-muted-foreground/70">· hidden from active balances, history preserved</span>
+            </button>
+            {showClosedAccounts && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 opacity-80">
+                {closedAccounts.map(account => (
+                  <AccountInspector
+                    key={account.id}
+                    account={account}
+                    transactions={mockTransactions}
+                    spendingTransactions={spendingLedger}
+                    exclusionsUnreliable={exclusionsUnreliable}
+                    bills={recurrings}
+                    onEdit={() => { setActiveAccount(account); setEditBase(account); setIsEditAccountOpen(true); }}
+                    onToggleClosed={() => handleToggleClosedAccount(account)}
+                    onDelete={() => handleDeleteAccount(account.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </section>
+        )}
       </div>
 
-      {/* TrueLayer Integration Card */}
-      {(() => {
-        const connections = trueLayerStatus?.connections ?? [];
-        const hasConnections = trueLayerStatus?.connected && connections.length > 0;
+      {/* DIALOG: TrueLayer Open Banking Connections */}
+      <Dialog open={isConnectionsOpen} onOpenChange={setIsConnectionsOpen}>
+        <DialogContent className="sm:rounded-2xl border border-border/40 bg-card max-w-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-base font-sans font-semibold text-foreground">
+              Open Banking connections
+            </DialogTitle>
+            <DialogDescription className="text-xs font-sans text-muted-foreground">
+              {hasConnections
+                ? `${connections.length} ${connections.length === 1 ? 'bank' : 'banks'} linked via TrueLayer.`
+                : 'Link your UK banks to sync balances and transactions automatically.'}
+            </DialogDescription>
+          </DialogHeader>
 
-        return (
-          <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <div className="space-y-1">
-                <h4 className="text-sm font-sans font-semibold text-foreground flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-primary shrink-0" /> TrueLayer Open Banking
-                </h4>
-              </div>
-              <div className="flex items-center gap-2 self-start sm:self-auto">
-                {hasConnections ? (
-                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-positive/10 text-positive border border-positive/20 font-mono">
-                    <span className="w-1.5 h-1.5 rounded-full bg-positive animate-pulse" />
-                    {connections.length} {connections.length === 1 ? 'Bank' : 'Banks'} Connected
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-muted text-muted-foreground border border-border/40 font-mono">
-                    <span className="w-1.5 h-1.5 rounded-full bg-muted-foreground" />
-                    Not Connected
-                  </span>
-                )}
-              </div>
-            </div>
+          {hasConnections ? (
+            <div className="space-y-4">
+              <div className="divide-y divide-border/20 rounded-xl border border-border/40 bg-background/50 overflow-hidden">
+                {connections.map(conn => {
+                  const providerName = providerDisplayName(conn.provider_name);
+                  const expiry = conn.consent_expires_at || (conn.created_at ? new Date(new Date(conn.created_at).getTime() + 90 * 24 * 60 * 60 * 1000).toISOString() : null);
+                  const daysLeft = expiry
+                    ? Math.max(0, Math.ceil((new Date(expiry).getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
+                    : null;
+                  const isExpiringSoon = daysLeft !== null && daysLeft <= 14 && daysLeft > 0;
 
-            {hasConnections ? (
-              <div className="space-y-3 pt-1">
-                <div className="divide-y divide-border/20 rounded-lg border border-border/40 bg-background/50 overflow-hidden">
-                  {connections.map(conn => {
-                    const providerName = providerDisplayName(conn.provider_name);
-                    const expiry = conn.consent_expires_at || (conn.created_at ? new Date(new Date(conn.created_at).getTime() + 90 * 24 * 60 * 60 * 1000).toISOString() : null);
-                    const daysLeft = expiry
-                      ? Math.max(0, Math.ceil((new Date(expiry).getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
-                      : null;
-                    const isExpiringSoon = daysLeft !== null && daysLeft <= 14 && daysLeft > 0;
-
-                    return (
-                      <div key={conn.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3 hover:bg-muted/10 transition-colors">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <BankLogo name={providerName} className="h-10 w-10" />
-                          <div className="min-w-0">
-                            <div className="font-semibold text-xs text-foreground truncate">{providerName}</div>
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground font-mono mt-1">
-                              {conn.last_synced_at ? (
-                                <span>Synced: {new Date(conn.last_synced_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-                              ) : (
-                                <span>Awaiting sync</span>
-                              )}
-                              {daysLeft !== null && (
-                                <span className={cn("inline-flex items-center gap-1", isExpiringSoon ? "text-chart-4 font-semibold" : "text-muted-foreground")}>
-                                  <Clock className="w-3 h-3" />
-                                  {daysLeft === 0 ? "Consent expired" : `Consent: ${daysLeft}d left`}
-                                </span>
-                              )}
-                              {/* backfilled_from is how far back the walk has checked, empty windows included, not the oldest transaction held. */}
-                              {conn.backfill_complete ? (
-                                <span title="History import has finished: the bank has no older transactions or will not send them. New transactions keep syncing.">
-                                  History imported
-                                </span>
-                              ) : conn.last_synced_at ? (
-                                <span title="Older transactions are still being fetched; each sync checks further back.">
-                                  {conn.backfilled_from
-                                    ? `Importing history · checked to ${new Date(conn.backfilled_from).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}`
-                                    : 'Importing history'}
-                                </span>
-                              ) : null}
-                            </div>
+                  return (
+                    <div key={conn.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3 hover:bg-muted/10 transition-colors">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <BankLogo name={providerName} className="h-10 w-10" />
+                        <div className="min-w-0">
+                          <div className="font-semibold font-sans text-sm text-foreground truncate">{providerName}</div>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground font-mono mt-1">
+                            {conn.last_synced_at ? (
+                              <span>Synced: {new Date(conn.last_synced_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                            ) : (
+                              <span>Awaiting sync</span>
+                            )}
+                            {daysLeft !== null && (
+                              <span className={cn('inline-flex items-center gap-1', isExpiringSoon ? 'text-chart-4 font-semibold' : 'text-muted-foreground')}>
+                                <Clock className="w-3 h-3" />
+                                {daysLeft === 0 ? 'Consent expired' : `${daysLeft}d left`}
+                              </span>
+                            )}
+                            {conn.backfill_complete ? (
+                              <span>History imported</span>
+                            ) : conn.last_synced_at ? (
+                              <span>Importing history</span>
+                            ) : null}
                           </div>
                         </div>
-
-                        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
-                          {/* Renews this bank's consent; the server replaces the connection and keeps its transactions. */}
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => connectTrueLayer({ newTab: true, connectionId: conn.id })}
-                            disabled={isConnectingTrueLayer}
-                            className={cn(
-                              "h-7 px-2 text-xs font-mono hover:bg-muted/40",
-                              daysLeft === 0 || isExpiringSoon ? "text-chart-4 font-semibold" : "text-muted-foreground hover:text-foreground",
-                            )}
-                          >
-                            <RefreshCw className="w-3 h-3 mr-1" />
-                            Reconnect
-                            <span className="sr-only"> {providerName} (opens in a new tab)</span>
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => askDelete({
-                              name: conn.provider_name,
-                              onConfirm: () => disconnectTrueLayer(conn.id),
-                            })}
-                            className="h-7 px-2 text-xs font-mono text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                          >
-                            <Trash2 className="w-3 h-3 mr-1" />
-                            Disconnect
-                          </Button>
-                        </div>
                       </div>
-                    );
-                  })}
-                </div>
 
-                <div className="border-t border-border/30 pt-3 flex flex-wrap items-center justify-between gap-3">
-                  <Button
-                    onClick={() => connectTrueLayer({ newTab: true })}
-                    disabled={isConnectingTrueLayer}
-                    variant="outline"
-                    className="rounded-lg gap-2 text-xs h-8 px-3 font-mono border-border/60 hover:border-border"
-                  >
-                    {isConnectingTrueLayer ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Plus className="h-3.5 w-3.5" />
-                    )}
-                    Connect Another Bank
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  </Button>
+                      <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => connectTrueLayer({ newTab: true, connectionId: conn.id })}
+                          disabled={isConnectingTrueLayer}
+                          className={cn(
+                            'h-8 px-2 text-xs font-sans hover:bg-muted/40',
+                            daysLeft === 0 || isExpiringSoon ? 'text-chart-4 font-semibold' : 'text-muted-foreground hover:text-foreground',
+                          )}
+                        >
+                          <RefreshCw className="w-3 h-3 mr-1" />
+                          Reconnect
+                          <span className="sr-only"> {providerName} (opens in a new tab)</span>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => askDelete({
+                            name: conn.provider_name,
+                            onConfirm: () => disconnectTrueLayer(conn.id),
+                          })}
+                          className="h-8 px-2 text-xs font-sans text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <Trash2 className="w-3 h-3 mr-1" />
+                          Disconnect
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <Button
+                  onClick={() => connectTrueLayer({ newTab: true })}
+                  disabled={isConnectingTrueLayer}
+                  variant="outline"
+                  className="rounded-xl gap-2 text-xs h-9 px-3 font-sans"
+                >
+                  {isConnectingTrueLayer ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                  Connect another bank
+                </Button>
+                <div className="flex flex-wrap items-center gap-2">
                   <BankSyncStatus
                     status={trueLayerStatus}
                     isSyncing={isSyncingTrueLayer}
                     syncAvailableAt={syncAvailableAt}
                     onSync={syncTrueLayer}
-                    className="h-8"
+                    className="h-9"
                   />
                   <Button
                     onClick={syncTrueLayer}
                     disabled={isSyncingTrueLayer || syncAvailableAt !== null}
-                    className="rounded-lg bg-primary text-primary-foreground gap-2 font-semibold text-xs h-8 px-4 font-mono"
+                    className="rounded-xl bg-primary text-primary-foreground gap-2 font-semibold text-xs h-9 px-4 font-sans"
                   >
-                    <RefreshCw className={cn("h-3.5 w-3.5", isSyncingTrueLayer && "animate-spin")} />
+                    <RefreshCw className={cn('h-3.5 w-3.5', isSyncingTrueLayer && 'animate-spin')} />
                     {isSyncingTrueLayer
-                      ? "Syncing..."
+                      ? 'Syncing…'
                       : syncAvailableAt !== null
                         ? <CooldownCountdown until={syncAvailableAt} />
-                        : "Sync All Banks"}
-                  </Button>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="border-t border-border/30 pt-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <p className="text-xs text-muted-foreground font-mono max-w-xl leading-relaxed">
-                  Link your UK banks to fetch balances and statements.
-                </p>
-                <div className="flex items-center gap-3 shrink-0">
-                  <Button
-                    onClick={() => connectTrueLayer()}
-                    disabled={isConnectingTrueLayer}
-                    className="rounded-lg bg-primary text-primary-foreground gap-2 font-semibold text-xs h-8 px-4 font-mono"
-                  >
-                    {isConnectingTrueLayer ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Connecting...
-                      </>
-                    ) : (
-                      <>
-                        Connect Bank Account
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </>
-                    )}
+                        : 'Sync all banks'}
                   </Button>
                 </div>
               </div>
-            )}
-          </div>
-        );
-      })()}
+            </div>
+          ) : (
+            <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <p className="text-xs text-muted-foreground font-sans leading-relaxed">
+                Connect your UK banks via TrueLayer to fetch balances and transactions automatically.
+              </p>
+              <Button
+                onClick={() => connectTrueLayer()}
+                disabled={isConnectingTrueLayer}
+                className="rounded-xl bg-primary text-primary-foreground gap-2 font-semibold text-xs h-9 px-4 font-sans shrink-0"
+              >
+                {isConnectingTrueLayer ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Connecting…
+                  </>
+                ) : (
+                  <>
+                    Connect bank
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </>
+                )}
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* DIALOG: Add Account */}
       <Dialog open={isAddAccountOpen} onOpenChange={setIsAddAccountOpen}>
@@ -605,6 +704,16 @@ export default function BankAccountsSection() {
                   type="date"
                   value={activeAccount.openedOn || ''}
                   onChange={(e) => setActiveAccount({ ...activeAccount, openedOn: e.target.value || null })}
+                  className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="edit-acc-closed" className="text-xs font-mono text-muted-foreground">Closed Date (hides account, keeps history)</Label>
+                <Input
+                  id="edit-acc-closed"
+                  type="date"
+                  value={activeAccount.closedOn || ''}
+                  onChange={(e) => setActiveAccount({ ...activeAccount, closedOn: e.target.value || null })}
                   className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                 />
               </div>

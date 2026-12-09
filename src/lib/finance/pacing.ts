@@ -182,16 +182,17 @@ export function computeSpendPacing(params: {
  * balances so you never accidentally spend money already owed on cards.
  */
 export function computeSafeToSpend(params: {
-  accounts: readonly { type: string; balance: number }[];
+  accounts: readonly { type: string; balance: number; closedOn?: string | null }[];
   unpaidBillsAmount: number;
 }): SafeToSpendBreakdown {
+  const active = params.accounts.filter(a => !a.closedOn);
   const checkingCash = round2(
-    params.accounts
+    active
       .filter(a => a.type === 'checking')
       .reduce((sum, a) => sum + Math.max(0, a.balance), 0),
   );
   const liveCreditCardDebt = round2(
-    params.accounts
+    active
       .filter(a => a.type === 'credit')
       .reduce((sum, a) => sum + Math.max(0, -a.balance), 0),
   );

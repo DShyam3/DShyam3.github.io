@@ -52,6 +52,7 @@ function AccountInspectorBody({
   exclusionsUnreliable,
   bills,
   onEdit,
+  onToggleClosed,
   onDelete,
 }: {
   account: BankAccount;
@@ -60,6 +61,7 @@ function AccountInspectorBody({
   exclusionsUnreliable?: boolean;
   bills: RecurringBill[];
   onEdit: () => void;
+  onToggleClosed?: () => void;
   onDelete: () => void;
 }) {
   const [range, setRange] = useState<ChartRange>('all');
@@ -508,8 +510,8 @@ function AccountInspectorBody({
               <li key={tx.id} className="py-3 flex justify-between gap-3 text-xs">
                 <span className="min-w-0 break-words">
                   {tx.name}
-                  <span className="block text-muted-foreground mt-1">
-                    {tx.date} · {tx.isReviewed ? 'Reviewed' : 'Needs review'}
+                  <span className="block text-muted-foreground mt-1 font-mono">
+                    {tx.date}
                   </span>
                 </span>
                 <span className="tabular-nums shrink-0">
@@ -528,6 +530,13 @@ function AccountInspectorBody({
         <DialogClose asChild>
           <Button onClick={onEdit}>Edit account</Button>
         </DialogClose>
+        {onToggleClosed && (
+          <DialogClose asChild>
+            <Button variant="outline" onClick={onToggleClosed}>
+              {account.closedOn ? 'Reopen account' : 'Close account'}
+            </Button>
+          </DialogClose>
+        )}
         <Button variant="ghost" className="text-destructive" onClick={onDelete}>
           Delete account
         </Button>
@@ -543,6 +552,7 @@ export function AccountInspector({
   exclusionsUnreliable,
   bills,
   onEdit,
+  onToggleClosed,
   onDelete,
 }: {
   account: BankAccount;
@@ -551,12 +561,13 @@ export function AccountInspector({
   exclusionsUnreliable?: boolean;
   bills: RecurringBill[];
   onEdit: () => void;
+  onToggleClosed?: () => void;
   onDelete: () => void;
 }) {
   return (
     <RecordInspector
       title={account.name}
-      subtitle={`${account.issuer} · ${account.type}`}
+      subtitle={`${account.issuer} · ${account.type}${account.closedOn ? ` · Closed ${account.closedOn}` : ''}`}
       leading={<BankLogo name={account.issuer || account.name} />}
       value={formatGBP(account.balance)}
       palette={account.type === 'credit' ? 'peach' : account.type === 'savings' ? 'sage' : 'sky'}
@@ -568,6 +579,7 @@ export function AccountInspector({
         exclusionsUnreliable={exclusionsUnreliable}
         bills={bills}
         onEdit={onEdit}
+        onToggleClosed={onToggleClosed}
         onDelete={onDelete}
       />
     </RecordInspector>
