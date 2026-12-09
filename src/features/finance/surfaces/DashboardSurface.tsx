@@ -1,47 +1,50 @@
 /**
- * Dashboard — the Finance Home cockpit (Monarch + Copilot bento layout).
+ * Finance Overview — Copilot + Monarch simplicity-first home screen.
  *
- * Hierarchy:
- *  1. Ask Your Money bar (Treasury.sh-style instant deterministic Q&A)
- *  2. Primary Bento Row: Copilot Spend Pacing & Safe-to-Spend (7 cols) +
- *     Monarch/Kubera 2020-now Historical Net Worth & UK Tax Wrappers (5 cols)
- *  3. Proactive Action Row: Transaction fixes, Budget Rebalance, Insights
- *     (collapses to zero height when empty)
- *  4. Lower Workspace Row: Recent Transactions + Top Spending Categories (8 cols)
- *     beside Next Payday, What Changed, Alerts, Upcoming Bills, and Goals (4 cols)
+ * 1. Sleek 1-line Ask Your Money bar
+ * 2. 3 calm KPI tiles (Safe to Spend · Spent this cycle · Net Worth)
+ * 3. Quiet "Needs you" pill strip (opens Action Center drawer on click — zero wall-of-boxes clutter)
+ * 4. Twin charts: Spend Pacing + 2020-Now Net Worth
+ * 5. Recent Activity beside Next Payday, Upcoming Bills & Goals
  */
 
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MetricProgress } from '@/components/ui/metric-progress';
-import { useFinanceData } from '../FinanceDataContext';
-import { getBudgetItemSpent, getDueDateText, isDueThisMonth } from '../finance-defaults';
+import { ArrowUpRight, Bell, Check, Lightbulb, RefreshCw, Sparkles, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { formatGBP } from '@/features/finance/utils/calculations';
-import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { MetricProgress } from '@/components/ui/metric-progress';
 import { CooldownCountdown } from '@/components/shared/CooldownCountdown';
-import { ArrowUpRight, Check, CheckCircle2, RefreshCw } from 'lucide-react';
+import { useFinanceData } from '../FinanceDataContext';
 import { useFinanceTotals } from '../useFinanceTotals';
-import { AlertList } from '../components/AlertList';
-import { TransactionFixesCard } from '../components/TransactionFixesCard';
-import { BudgetRebalanceCard } from '../components/BudgetRebalanceCard';
-import { InsightsFeedCard } from '../components/InsightsFeedCard';
-import { AskMoneyBar } from '../components/AskMoneyBar';
-import { SpendPacingCard } from '../components/SpendPacingCard';
-import { HistoricalNetWorthCard } from '../components/HistoricalNetWorthCard';
-import { WhatChangedCard } from '../components/WhatChangedCard';
 import { useSpendingLedger } from '../useSpendingLedger';
 import { useFinanceAlerts } from '../useFinanceAlerts';
 import { useTrueLayer } from '../useTrueLayer';
 import { useMerchantLogos } from '../useMerchantLogos';
-import { MerchantAvatar } from '../components/MerchantAvatar';
+import { getBudgetItemSpent, getDueDateText, isDueThisMonth } from '../finance-defaults';
+import { formatGBP } from '@/features/finance/utils/calculations';
+import { formatDate } from '@/lib/format-date';
+import { cn } from '@/lib/utils';
 import { pathForTab, type TabKey } from '../surfaces';
-import { deriveFinanceChangeSummary, isUncategorisedTransaction, resolveMerchant, toISODate } from '@/lib/finance';
+import { MerchantAvatar } from '../components/MerchantAvatar';
+import { AskMoneyBar } from '../components/AskMoneyBar';
+import { SpendPacingCard } from '../components/SpendPacingCard';
+import { HistoricalNetWorthCard } from '../components/HistoricalNetWorthCard';
+import { TransactionFixesCard } from '../components/TransactionFixesCard';
+import { BudgetRebalanceCard } from '../components/BudgetRebalanceCard';
+import { InsightsFeedCard } from '../components/InsightsFeedCard';
+import { AlertList } from '../components/AlertList';
 import { paydayCountdown } from '../components/PaydaySummary';
+import {
+  canonicalMerchantName,
+  computeSafeToSpend,
+  computeSpendPacing,
+  detectBudgetDrift,
+  resolveMerchant,
+  toISODate,
+} from '@/lib/finance';
 
-const DASHBOARD_TX_PAGE = 12;
+type ActionDrawerTab = 'fixes' | 'rebalance' | 'insights' | 'alerts' | null;
 
 export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurringPaid: (id: string) => void }) {
   const {
@@ -50,6 +53,9 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
     goals,
     mockTransactions,
     recurrings,
+    settings,
+    transactionFixes,
+    dismissedSuggestions,
     fetchSupabaseData,
     hasLoaded,
     unloaded,
@@ -63,51 +69,36 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
   const merchantLogos = useMerchantLogos();
   const setActiveTab = (tab: TabKey) => navigate(pathForTab(tab));
 
-  const { breakdownRates, nextPayday, currentMonth } = useFinanceTotals();
+  const { breakdownRates, nextPayday, currentMonth, totalBudget, unpaidRecurrings, netWorth, totalAssets, totalDebt } = useFinanceTotals();
+  const [actionDrawer, setActionDrawer] = useState<ActionDrawerTab>(null);
 
-  const [selectedAccountFilter, setSelectedAccountFilter] = useState<string>('all');
-  const [showUncategorisedOnly, setShowUncategorisedOnly] = useState(false);
-  const [visibleTxLimit, setVisibleTxLimit] = useState(DASHBOARD_TX_PAGE);
+  const safeToSpend = useMemo(
+    () => computeSafeToSpend({ accounts: bankAccounts, unpaidBillsAmount: unpaidRecurrings }),
+    [bankAccounts, unpaidRecurrings],
+  );
+
+  const pacing = useMemo(
+    () => computeSpendPacing({
+      transactions: ledger,
+      today: todayIso,
+      cycleMode: 'payday',
+      payDayOfMonth: settings.payDayOfMonth ?? 25,
+      monthlyBudget: totalBudget > 0 ? totalBudget : 1500,
+    }),
+    [ledger, todayIso, settings.payDayOfMonth, totalBudget],
+  );
+
+  const rebalanceProposal = useMemo(
+    () => detectBudgetDrift(budgetCategories, ledger, todayIso, dismissedSuggestions),
+    [budgetCategories, ledger, todayIso, dismissedSuggestions],
+  );
 
   const bankAccountById = useMemo(
     () => new Map(bankAccounts.map(acc => [acc.id, acc])),
     [bankAccounts],
   );
 
-  const { displayedTransactions, uncategorisedCount } = useMemo(() => {
-    const inAccount = selectedAccountFilter === 'all'
-      ? mockTransactions
-      : mockTransactions.filter(tx =>
-        tx.bankAccountId === selectedAccountFilter || tx.accountId === selectedAccountFilter,
-      );
-    const uncategorised = inAccount.filter(isUncategorisedTransaction);
-    return {
-      displayedTransactions: showUncategorisedOnly ? uncategorised : inAccount,
-      uncategorisedCount: uncategorised.length,
-    };
-  }, [mockTransactions, selectedAccountFilter, showUncategorisedOnly]);
-
-  const visibleTransactions = useMemo(
-    () => displayedTransactions.slice(0, visibleTxLimit),
-    [displayedTransactions, visibleTxLimit],
-  );
-
-  const openTransactions = (txId?: string) => {
-    const params = new URLSearchParams();
-    if (txId) {
-      params.set('tx', txId);
-    } else {
-      if (showUncategorisedOnly) params.set('status', 'uncategorised');
-      if (selectedAccountFilter !== 'all') params.set('account', selectedAccountFilter);
-    }
-    const query = params.toString();
-    navigate(query ? `${pathForTab('transactions')}?${query}` : pathForTab('transactions'));
-  };
-
-  const changeSummary = useMemo(
-    () => deriveFinanceChangeSummary(ledger, todayIso),
-    [ledger, todayIso],
-  );
+  const recentTransactions = useMemo(() => mockTransactions.slice(0, 8), [mockTransactions]);
 
   const upcomingUnpaidBills = useMemo(
     () => recurrings
@@ -116,12 +107,113 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
     [recurrings, currentMonth],
   );
 
+  const paceDelta = pacing.deltaVsHistorical ?? pacing.deltaVsBudget;
+  const paceTarget = pacing.deltaVsHistorical !== null ? 'usual pace' : 'budget pace';
+
+  const hasActions = transactionFixes.length > 0 || Boolean(rebalanceProposal) || alerts.length > 0;
+
   return (
     <div className="space-y-6">
-      {/* 1. Command Bar */}
+      {/* 1. Calm Command Bar */}
       {hasLoaded ? <AskMoneyBar /> : null}
 
-      {/* 2. Primary Bento Cockpit: Copilot Spend Pacing + 2020-Now Net Worth */}
+      {/* 2. Three Calm Hero KPIs */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <button
+          type="button"
+          onClick={() => setActiveTab('transactions')}
+          className="surface-card text-left rounded-2xl border border-border/40 bg-card/80 p-5 space-y-2 hover:border-border/80 transition-colors"
+        >
+          <div className="text-xs font-sans font-medium text-muted-foreground">Safe to spend</div>
+          <div className={cn('text-2xl sm:text-3xl font-bold font-mono tabular-nums tracking-tight', safeToSpend.safeToSpend < 0 ? 'text-destructive' : 'text-foreground')}>
+            {safeToSpend.safeToSpend < 0 ? `-${formatGBP(Math.abs(safeToSpend.safeToSpend))}` : formatGBP(safeToSpend.safeToSpend)}
+          </div>
+          <div className="text-xs font-sans text-muted-foreground">
+            After {formatGBP(safeToSpend.liveCreditCardDebt)} cards &amp; {formatGBP(safeToSpend.unpaidBills)} bills
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('budget')}
+          className="surface-card text-left rounded-2xl border border-border/40 bg-card/80 p-5 space-y-2 hover:border-border/80 transition-colors"
+        >
+          <div className="text-xs font-sans font-medium text-muted-foreground">Spent this cycle</div>
+          <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums tracking-tight text-foreground">
+            {formatGBP(pacing.actualToDate)}
+          </div>
+          <div className={cn('text-xs font-sans font-medium', paceDelta <= 0 ? 'text-positive' : 'text-chart-4')}>
+            {formatGBP(Math.abs(paceDelta))} {paceDelta <= 0 ? 'under' : 'over'} {paceTarget}
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('accounts')}
+          className="surface-card text-left rounded-2xl border border-border/40 bg-card/80 p-5 space-y-2 hover:border-border/80 transition-colors"
+        >
+          <div className="text-xs font-sans font-medium text-muted-foreground">Net worth</div>
+          <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums tracking-tight text-foreground">
+            {netWorth < 0 ? `-${formatGBP(Math.abs(netWorth))}` : formatGBP(netWorth)}
+          </div>
+          <div className="text-xs font-sans text-muted-foreground">
+            Assets {formatGBP(totalAssets)} · Debt {formatGBP(totalDebt)}
+          </div>
+        </button>
+      </div>
+
+      {/* 3. Quiet Action Strip (opens clean drawers instead of stacking walls of boxes) */}
+      {hasLoaded && (hasActions || exclusionsUnreliable) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {exclusionsUnreliable && (
+            <span role="alert" className="text-xs font-sans text-destructive px-3 py-1 rounded-full bg-destructive/10 border border-destructive/20">
+              Transfers could not load — totals may be overstated
+            </span>
+          )}
+          {transactionFixes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setActionDrawer('fixes')}
+              className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-2 text-xs font-sans font-medium text-primary hover:bg-primary/15 transition-colors"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>{transactionFixes.length} quick {transactionFixes.length === 1 ? 'fix' : 'fixes'}</span>
+            </button>
+          )}
+          {rebalanceProposal && (
+            <button
+              type="button"
+              onClick={() => setActionDrawer('rebalance')}
+              className="inline-flex items-center gap-2 rounded-full border border-chart-2/40 bg-chart-2/10 px-4 py-2 text-xs font-sans font-medium text-foreground hover:bg-chart-2/15 transition-colors"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-chart-2" />
+              <span>
+                Rebalance budget ({rebalanceProposal.netMonthlyDelta <= 0 ? '-' : '+'}{formatGBP(Math.abs(rebalanceProposal.netMonthlyDelta))}/mo)
+              </span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setActionDrawer('insights')}
+            className="inline-flex items-center gap-2 rounded-full border border-border/50 bg-card/70 px-4 py-2 text-xs font-sans font-medium text-muted-foreground hover:text-foreground hover:border-border/80 transition-colors"
+          >
+            <Lightbulb className="h-3.5 w-3.5 text-chart-4" />
+            <span>Insights</span>
+          </button>
+          {alerts.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setActionDrawer('alerts')}
+              className="inline-flex items-center gap-2 rounded-full border border-border/50 bg-card/70 px-4 py-2 text-xs font-sans font-medium text-muted-foreground hover:text-foreground hover:border-border/80 transition-colors"
+            >
+              <Bell className="h-3.5 w-3.5" />
+              <span>{alerts.length} {alerts.length === 1 ? 'alert' : 'alerts'}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* 4. Primary Charts Row */}
       {hasLoaded && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
           <div className="lg:col-span-7 min-w-0">
@@ -133,358 +225,208 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
         </div>
       )}
 
-      {/* 3. Proactive Action & Intelligence Strip (collapses when empty) */}
-      {hasLoaded && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 min-w-0 empty:hidden">
-          <TransactionFixesCard />
-          <BudgetRebalanceCard />
-          <InsightsFeedCard />
-        </div>
-      )}
-
-      {/* 4. Lower Workspace Row */}
-      <div className="ultrawide-finance-home">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
-          {/* Left Column (8 cols): Recent Activity & Top Categories */}
-          <div className="lg:col-span-8 space-y-6 min-w-0">
-            <Card className="rounded-2xl border border-border/40 bg-card/70 p-5 hover:border-border/80 transition-colors">
-              <CardHeader className="p-0 pb-4 border-b border-border/30 flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-                <div>
-                  <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-primary" />
-                    <button
-                      type="button"
-                      onClick={() => openTransactions()}
-                      className="hover:text-primary transition-colors flex items-center gap-1 text-left font-mono"
-                    >
-                      Recent Activity <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" />
-                    </button>
-                  </CardTitle>
-                  <CardDescription className="text-xs text-muted-foreground font-mono mt-1">
-                    Settled bank &amp; card activity across all accounts
-                  </CardDescription>
-                </div>
-
-                <div className="flex items-center gap-2 flex-wrap">
-                  {bankAccounts.length > 0 && (
-                    <Select
-                      value={selectedAccountFilter}
-                      onValueChange={(value) => {
-                        setSelectedAccountFilter(value);
-                        setVisibleTxLimit(DASHBOARD_TX_PAGE);
-                      }}
-                    >
-                      <SelectTrigger className="w-auto min-w-[140px] max-w-[220px] text-xs font-mono h-8 rounded-lg border-border/40 bg-muted/20">
-                        <SelectValue placeholder="All Accounts" />
-                      </SelectTrigger>
-                      <SelectContent className="rounded-lg border-border/40 font-mono">
-                        <SelectItem value="all" className="text-xs">All Accounts</SelectItem>
-                        {bankAccounts.map(acc => (
-                          <SelectItem key={acc.id} value={acc.id} className="text-xs">
-                            {acc.emoji} {acc.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
-
-                  {trueLayerStatus?.connected && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={syncTrueLayer}
-                      disabled={isSyncingTrueLayer || syncAvailableAt !== null}
-                      className="text-xs rounded-lg hover:bg-muted font-mono h-8 text-primary border-border/40 gap-1"
-                    >
-                      <RefreshCw className={cn('h-3 w-3', isSyncingTrueLayer && 'animate-spin')} />
-                      {isSyncingTrueLayer
-                        ? 'Syncing...'
-                        : syncAvailableAt !== null
-                          ? <CooldownCountdown until={syncAvailableAt} />
-                          : ((trueLayerStatus?.connections?.length ?? 0) > 1 ? `Sync Banks (${trueLayerStatus!.connections!.length})` : 'Sync Bank')}
-                    </Button>
-                  )}
-
-                  {uncategorisedCount > 0 && (
-                    <Button
-                      variant={showUncategorisedOnly ? 'default' : 'ghost'}
-                      size="sm"
-                      onClick={() => {
-                        setShowUncategorisedOnly(v => !v);
-                        setVisibleTxLimit(DASHBOARD_TX_PAGE);
-                      }}
-                      className="text-xs rounded-lg font-mono h-8"
-                    >
-                      {showUncategorisedOnly ? 'Show All' : `Uncategorised (${uncategorisedCount})`}
-                    </Button>
-                  )}
-                </div>
-              </CardHeader>
-
-              <CardContent className="p-0 pt-4">
-                <div className="ultrawide-finance-queue space-y-2">
-                  {visibleTransactions.map(tx => {
-                    const linkedAccount = bankAccountById.get(tx.bankAccountId || tx.accountId || '');
-                    const accountColor = linkedAccount?.color || 'hsl(var(--chart-5))';
-                    return (
-                      <button
-                        key={tx.id}
-                        type="button"
-                        onClick={() => openTransactions(tx.id)}
-                        title="Open in Transactions"
-                        className="group w-full flex items-center justify-between gap-3 p-3 rounded-xl border border-border/30 bg-background/40 hover:bg-muted/20 hover:border-border/60 transition-colors text-left font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <div className="flex items-center gap-3 min-w-0 flex-1">
-                          <MerchantAvatar
-                            merchant={tx.merchant}
-                            fallbackName={tx.name}
-                            category={tx.category}
-                            isIncome={tx.amount < 0}
-                            cachedLogo={merchantLogos.get(resolveMerchant(tx.merchant || tx.name).slug)}
-                          />
-                          <span className="block space-y-1 min-w-0">
-                            <span className="flex items-center gap-2 flex-wrap">
-                              <span className="text-xs font-semibold block truncate text-foreground group-hover:underline underline-offset-2">
-                                {tx.name}
-                              </span>
-                              {linkedAccount && (
-                                <span
-                                  className="text-xs leading-5 font-mono font-semibold px-2 rounded-sm border flex items-center gap-1 shrink-0 select-none"
-                                  style={{
-                                    backgroundColor: `color-mix(in srgb, ${accountColor} 8%, transparent)`,
-                                    color: accountColor,
-                                    borderColor: `color-mix(in srgb, ${accountColor} 22%, transparent)`,
-                                  }}
-                                >
-                                  <span>{linkedAccount.emoji || '💰'}</span>
-                                  <span>{linkedAccount.name}</span>
-                                </span>
-                              )}
-                            </span>
-                            <span className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                              <span>{tx.date}</span>
-                              <span>·</span>
-                              <span className="uppercase tracking-wider font-semibold text-primary">{tx.category}</span>
-                            </span>
-                          </span>
-                        </div>
-                        <span className={cn(
-                          'text-xs font-bold tabular-nums shrink-0',
-                          tx.amount < 0 ? 'text-positive' : 'text-foreground',
-                        )}>
-                          {tx.amount < 0 ? '+' : '-'}{formatGBP(Math.abs(tx.amount))}
-                        </span>
-                      </button>
-                    );
-                  })}
-
-                  {displayedTransactions.length > visibleTxLimit && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/30 font-mono">
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        Showing {visibleTransactions.length} of {displayedTransactions.length}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setVisibleTxLimit(prev => prev + DASHBOARD_TX_PAGE)}
-                          className="h-8 text-xs font-mono rounded-lg"
-                        >
-                          Show {Math.min(DASHBOARD_TX_PAGE, displayedTransactions.length - visibleTxLimit)} more
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openTransactions()}
-                          className="h-8 text-xs font-mono rounded-lg text-muted-foreground hover:text-foreground gap-1"
-                        >
-                          All transactions <ArrowUpRight className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-
-                  {displayedTransactions.length === 0 && (
-                    <p className="text-xs text-muted-foreground font-mono text-center py-8">
-                      {showUncategorisedOnly ? 'Every transaction is categorised.' : 'No transactions recorded yet.'}
-                    </p>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Top Spending Categories */}
-            <Card className="rounded-2xl border border-border/40 bg-card/70 p-5 hover:border-border/80 transition-colors">
-              <CardHeader className="p-0 pb-4 border-b border-border/30 flex flex-row items-center justify-between space-y-0">
-                <div>
-                  <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">
-                    Top Spending Categories
-                  </CardTitle>
-                  <CardDescription className="text-xs text-muted-foreground font-mono mt-1">
-                    Highest spend across your active budget groups
-                  </CardDescription>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('budget')}
-                  className="text-xs font-mono font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors uppercase"
+      {/* 5. Clean Activity & Right Rail */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-w-0">
+        {/* Recent Activity (8 cols) */}
+        <section className="lg:col-span-8 surface-card rounded-2xl border border-border/40 bg-card/80 p-5 space-y-4 min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-sans font-semibold text-foreground">Recent transactions</h3>
+              <p className="text-xs font-sans text-muted-foreground">Latest settled activity across your accounts</p>
+            </div>
+            <div className="flex items-center gap-2">
+              {trueLayerStatus?.connected && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={syncTrueLayer}
+                  disabled={isSyncingTrueLayer || syncAvailableAt !== null}
+                  className="h-8 rounded-full text-xs font-sans gap-1"
                 >
-                  Budget <ArrowUpRight className="h-3 w-3" />
-                </button>
-              </CardHeader>
-              <CardContent className="p-0 pt-4 space-y-4 font-mono">
-                {budgetCategories
-                  .map((cat, idx) => {
-                    const budget = cat.budgeted !== undefined ? cat.budgeted : cat.items.reduce((s, i) => s + i.budgeted, 0);
-                    const spent = cat.items.reduce((s, i) => s + getBudgetItemSpent(i, bankAccounts, recurrings), 0);
-                    return { id: cat.id || `${cat.name}-${idx}`, name: cat.name, emoji: cat.emoji || '📂', budget, spent };
-                  })
-                  .sort((a, b) => b.spent - a.spent)
-                  .slice(0, 4)
-                  .map(cat => (
-                    <div key={cat.id} className="space-y-1 text-xs">
-                      <div className="flex justify-between gap-2 font-medium min-w-0 items-center">
-                        <span className="truncate flex items-center gap-2 text-foreground font-semibold">
-                          <span className="text-base leading-none shrink-0">{cat.emoji}</span>
-                          <span className="truncate">{cat.name}</span>
-                        </span>
-                        <span className="font-mono text-muted-foreground shrink-0 whitespace-nowrap text-xs tabular-nums">
-                          {formatGBP(cat.spent)} / {formatGBP(cat.budget)}
-                        </span>
-                      </div>
-                      <MetricProgress
-                        label={`${cat.name} spending`}
-                        value={cat.spent}
-                        target={cat.budget}
-                        intent="budget"
-                        valueText={`${formatGBP(cat.spent)} / ${formatGBP(cat.budget)}`}
-                      />
-                    </div>
-                  ))}
-              </CardContent>
-            </Card>
+                  <RefreshCw className={cn('h-3 w-3', isSyncingTrueLayer && 'animate-spin')} />
+                  {isSyncingTrueLayer
+                    ? 'Syncing…'
+                    : syncAvailableAt !== null
+                      ? <CooldownCountdown until={syncAvailableAt} />
+                      : 'Sync'}
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setActiveTab('transactions')}
+                className="h-8 rounded-full text-xs font-sans text-muted-foreground hover:text-foreground gap-1"
+              >
+                See all <ArrowUpRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           </div>
 
-          {/* Right Column (4 cols): Payday, What Changed, Alerts, Bills & Goals */}
-          <div className="lg:col-span-4 space-y-6 min-w-0">
-            <Card data-palette="peach" className="rounded-2xl border border-border/40 bg-card/70 p-5 hover:border-border/80 transition-colors space-y-3 text-left font-mono">
-              <div className="flex items-center justify-between border-b border-border/30 pb-2">
-                <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Next Payday</span>
+          <div className="divide-y divide-border/20">
+            {recentTransactions.map(tx => {
+              const cleanName = canonicalMerchantName(tx.merchant || tx.name);
+              const account = bankAccountById.get(tx.bankAccountId || tx.accountId || '');
+              return (
                 <button
+                  key={tx.id}
                   type="button"
-                  onClick={() => setActiveTab('tax-income')}
-                  className="text-xs font-mono font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors uppercase"
+                  onClick={() => navigate(`${pathForTab('transactions')}?tx=${encodeURIComponent(tx.id)}`)}
+                  className="w-full flex items-center justify-between gap-3 py-3 px-2 -mx-2 rounded-xl hover:bg-muted/30 transition-colors text-left"
                 >
-                  Tax &amp; Income <ArrowUpRight className="h-3 w-3" />
-                </button>
-              </div>
-              <div className="flex items-center justify-between">
-                <div className="space-y-1">
-                  <span className="font-bold text-xl text-foreground block font-mono">
-                    {nextPayday.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                  </span>
-                  <span className="text-xs text-positive font-mono font-semibold block tabular-nums">
-                    +{formatGBP(breakdownRates.postTax.monthly)} expected
-                  </span>
-                </div>
-                <span className={cn(
-                  'font-mono px-2 rounded-md font-bold text-xs leading-5 select-none',
-                  nextPayday.daysRemaining === 0 ? 'bg-positive/10 text-positive' : 'bg-muted/60 text-muted-foreground',
-                )}>
-                  {paydayCountdown(nextPayday.daysRemaining)}
-                </span>
-              </div>
-            </Card>
-
-            <WhatChangedCard summary={changeSummary} loading={!hasLoaded} />
-
-            <Card className="rounded-2xl border border-border/40 bg-card/70 p-5 hover:border-border/80 transition-colors">
-              <CardHeader className="p-0 pb-4 border-b border-border/30">
-                <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">
-                  Needs Attention
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0 pt-4">
-                {exclusionsUnreliable && (
-                  <p role="alert" className="mb-3 font-sans text-xs text-destructive">
-                    Confirmed transfers could not load, so own-account moves count as spending.
-                  </p>
-                )}
-                {hasLoaded ? <AlertList alerts={alerts} /> : null}
-              </CardContent>
-            </Card>
-
-            <Card className="rounded-2xl border border-border/40 bg-card/70 p-5 hover:border-border/80 transition-colors">
-              <CardHeader className="p-0 pb-4 border-b border-border/30 flex flex-row items-center justify-between space-y-0">
-                <div>
-                  <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">Upcoming Bills</CardTitle>
-                  <CardDescription className="text-xs text-muted-foreground font-mono mt-1">Due this cycle</CardDescription>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('recurrings')}
-                  className="text-xs font-mono font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors uppercase"
-                >
-                  Recurrings <ArrowUpRight className="h-3 w-3" />
-                </button>
-              </CardHeader>
-              <CardContent className="p-0 pt-4 space-y-3">
-                {upcomingUnpaidBills.slice(0, 4).map(bill => (
-                  <div key={bill.id} className="flex items-center justify-between text-xs p-3 rounded-xl bg-background/40 border border-border/30 gap-3 font-mono">
-                    <div className="space-y-1 min-w-0 flex-1">
-                      <div className="flex items-center gap-2 font-semibold text-foreground min-w-0">
-                        {bill.emoji && <span className="shrink-0 text-sm">{bill.emoji}</span>}
-                        <span className="truncate">{bill.name}</span>
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <MerchantAvatar
+                      merchant={tx.merchant}
+                      fallbackName={cleanName}
+                      category={tx.category}
+                      isIncome={tx.amount < 0}
+                      cachedLogo={merchantLogos.get(resolveMerchant(tx.merchant || tx.name).slug)}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-sm font-sans font-medium text-foreground truncate">{cleanName}</div>
+                      <div className="text-xs font-sans text-muted-foreground truncate">
+                        {formatDate(tx.date)}
+                        {tx.category ? ` · ${tx.category}` : ''}
+                        {account ? ` · ${account.name}` : ''}
                       </div>
-                      <span className="text-xs text-muted-foreground block uppercase tracking-wider">
-                        {getDueDateText(bill, currentMonth)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="font-bold text-xs tabular-nums">{formatGBP(bill.amount)}</span>
-                      <button
-                        type="button"
-                        onClick={() => toggleRecurringPaid(bill.id)}
-                        className="h-6 w-6 rounded-md flex items-center justify-center border border-border/40 hover:border-positive/50 hover:bg-positive/10 text-transparent hover:text-positive transition-colors shrink-0"
-                        title="Mark as Paid"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                      </button>
                     </div>
                   </div>
-                ))}
-                {upcomingUnpaidBills.length === 0 && (
-                  <p className="text-xs text-muted-foreground font-mono text-center py-4">No upcoming bills left to pay.</p>
-                )}
-              </CardContent>
-            </Card>
+                  <span className={cn('text-sm font-mono font-semibold tabular-nums shrink-0', tx.amount < 0 ? 'text-positive' : 'text-foreground')}>
+                    {tx.amount < 0 ? `+${formatGBP(Math.abs(tx.amount))}` : formatGBP(tx.amount)}
+                  </span>
+                </button>
+              );
+            })}
+            {recentTransactions.length === 0 && (
+              <p className="text-xs font-sans text-muted-foreground text-center py-8">No transactions yet.</p>
+            )}
+          </div>
+        </section>
 
-            <Card className="rounded-2xl border border-border/40 bg-card/70 p-5 hover:border-border/80 transition-colors">
-              <CardHeader className="p-0 pb-4 border-b border-border/30 flex flex-row items-center justify-between space-y-0">
-                <div>
-                  <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">Goals</CardTitle>
-                  <CardDescription className="text-xs text-muted-foreground font-mono mt-1">Active savings targets</CardDescription>
+        {/* Right Rail (4 cols): Next Payday, Upcoming Bills, Top Budgets, Goals */}
+        <div className="lg:col-span-4 space-y-6 min-w-0">
+          <section className="surface-card rounded-2xl border border-border/40 bg-card/80 p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-sans font-semibold text-foreground">Next payday</h3>
+              <button
+                type="button"
+                onClick={() => setActiveTab('tax-income')}
+                className="text-xs font-sans text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
+              >
+                Pay &amp; tax <ArrowUpRight className="h-3 w-3" />
+              </button>
+            </div>
+            <div className="flex items-baseline justify-between gap-2">
+              <div>
+                <div className="text-xl font-bold font-mono text-foreground">
+                  {nextPayday.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                 </div>
+                <div className="text-xs font-mono text-positive font-medium tabular-nums">
+                  +{formatGBP(breakdownRates.postTax.monthly)} expected
+                </div>
+              </div>
+              <span className="rounded-full bg-muted/60 px-3 py-1 text-xs font-sans font-medium text-muted-foreground">
+                {paydayCountdown(nextPayday.daysRemaining)}
+              </span>
+            </div>
+          </section>
+
+          <section className="surface-card rounded-2xl border border-border/40 bg-card/80 p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-sans font-semibold text-foreground">Upcoming bills</h3>
+              <button
+                type="button"
+                onClick={() => setActiveTab('recurrings')}
+                className="text-xs font-sans text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
+              >
+                Subscriptions <ArrowUpRight className="h-3 w-3" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              {upcomingUnpaidBills.slice(0, 4).map(bill => (
+                <div key={bill.id} className="flex items-center justify-between gap-3 py-2 border-b border-border/20 last:border-b-0">
+                  <div className="min-w-0">
+                    <div className="text-xs font-sans font-medium text-foreground truncate">{bill.name}</div>
+                    <div className="text-xs font-mono text-muted-foreground">{getDueDateText(bill, currentMonth)}</div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-xs font-mono font-semibold tabular-nums">{formatGBP(bill.amount)}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleRecurringPaid(bill.id)}
+                      aria-label={`Mark ${bill.name} as paid`}
+                      className="h-6 w-6 rounded-full border border-border/50 flex items-center justify-center text-transparent hover:text-positive hover:border-positive/50 transition-colors"
+                    >
+                      <Check className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {upcomingUnpaidBills.length === 0 && (
+                <p className="text-xs font-sans text-muted-foreground py-2">All bills covered for this cycle.</p>
+              )}
+            </div>
+          </section>
+
+          <section className="surface-card rounded-2xl border border-border/40 bg-card/80 p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-sans font-semibold text-foreground">Top budgets</h3>
+              <button
+                type="button"
+                onClick={() => setActiveTab('budget')}
+                className="text-xs font-sans text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
+              >
+                Budget <ArrowUpRight className="h-3 w-3" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              {budgetCategories
+                .map((cat, idx) => {
+                  const budget = cat.budgeted !== undefined ? cat.budgeted : cat.items.reduce((s, i) => s + i.budgeted, 0);
+                  const spent = cat.items.reduce((s, i) => s + getBudgetItemSpent(i, bankAccounts, recurrings), 0);
+                  return { id: cat.id || `${cat.name}-${idx}`, name: cat.name, budget, spent };
+                })
+                .sort((a, b) => b.spent - a.spent)
+                .slice(0, 3)
+                .map(cat => (
+                  <div key={cat.id} className="space-y-1">
+                    <div className="flex justify-between gap-2 text-xs">
+                      <span className="font-sans font-medium text-foreground truncate">{cat.name}</span>
+                      <span className="font-mono text-muted-foreground tabular-nums shrink-0">
+                        {formatGBP(cat.spent)} / {formatGBP(cat.budget)}
+                      </span>
+                    </div>
+                    <MetricProgress
+                      label={`${cat.name} spending`}
+                      value={cat.spent}
+                      target={cat.budget}
+                      intent="budget"
+                      valueText={`${formatGBP(cat.spent)} / ${formatGBP(cat.budget)}`}
+                    />
+                  </div>
+                ))}
+            </div>
+          </section>
+
+          {goals.length > 0 && (
+            <section className="surface-card rounded-2xl border border-border/40 bg-card/80 p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-sans font-semibold text-foreground">Goals</h3>
                 <button
                   type="button"
                   onClick={() => setActiveTab('goals')}
-                  className="text-xs font-mono font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors uppercase"
+                  className="text-xs font-sans text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
                 >
-                  Goals <ArrowUpRight className="h-3 w-3" />
+                  All goals <ArrowUpRight className="h-3 w-3" />
                 </button>
-              </CardHeader>
-              <CardContent className="p-0 pt-4 space-y-4 font-mono">
-                {goals.slice(0, 3).map(goal => {
+              </div>
+              <div className="space-y-3">
+                {goals.slice(0, 2).map(goal => {
                   const progress = goal.targetAmount > 0 ? (goal.currentAmount / goal.targetAmount) * 100 : 0;
                   return (
-                    <div key={goal.id} className="space-y-1 text-xs">
-                      <div className="flex justify-between gap-2 font-semibold min-w-0">
-                        <span className="truncate text-foreground">{goal.name}</span>
-                        <span className="text-positive font-bold tabular-nums">{progress.toFixed(0)}%</span>
-                      </div>
-                      <div className="flex justify-between text-xs text-muted-foreground tabular-nums">
-                        <span>{formatGBP(goal.currentAmount)}</span>
-                        <span>Target: {formatGBP(goal.targetAmount)}</span>
+                    <div key={goal.id} className="space-y-1">
+                      <div className="flex justify-between gap-2 text-xs">
+                        <span className="font-sans font-medium text-foreground truncate">{goal.name}</span>
+                        <span className="font-mono font-semibold text-positive tabular-nums">{progress.toFixed(0)}%</span>
                       </div>
                       <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
                         <div className="h-full bg-positive rounded-full" style={{ width: `${Math.min(100, progress)}%` }} />
@@ -492,16 +434,39 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
                     </div>
                   );
                 })}
-                {goals.length === 0 && (
-                  <p className="text-xs text-muted-foreground text-center py-4">
-                    {unloaded.includes('goals') ? 'Goals did not load.' : 'No active savings goals set up.'}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          </div>
+              </div>
+            </section>
+          )}
+
+          {goals.length === 0 && unloaded.includes('goals') && (
+            <p className="text-xs font-sans text-muted-foreground">Goals did not load.</p>
+          )}
         </div>
       </div>
+
+      {/* Action Center Dialog (keeps Home clean until you click a pill) */}
+      <Dialog open={actionDrawer !== null} onOpenChange={open => { if (!open) setActionDrawer(null); }}>
+        <DialogContent className="sm:rounded-2xl border border-border/50 bg-card max-w-xl max-h-[85vh] overflow-y-auto p-6 space-y-4">
+          <DialogHeader>
+            <DialogTitle className="text-base font-sans font-semibold">
+              {actionDrawer === 'fixes'
+                ? 'Quick fixes'
+                : actionDrawer === 'rebalance'
+                  ? 'Budget rebalance'
+                  : actionDrawer === 'insights'
+                    ? 'Personal insights'
+                    : 'Alerts'}
+            </DialogTitle>
+            <DialogDescription className="text-xs font-sans text-muted-foreground">
+              Review and apply in one click — everything is reversible.
+            </DialogDescription>
+          </DialogHeader>
+          {actionDrawer === 'fixes' && <TransactionFixesCard />}
+          {actionDrawer === 'rebalance' && <BudgetRebalanceCard />}
+          {actionDrawer === 'insights' && <InsightsFeedCard />}
+          {actionDrawer === 'alerts' && <AlertList alerts={alerts} />}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

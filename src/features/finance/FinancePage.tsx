@@ -2,12 +2,9 @@ import { toISODate } from '@/lib/finance/dates';
 import { InfoTip } from '@/components/ui/info-tip';
 import { memo, Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, useReducedMotion } from 'framer-motion';
-import { SPRING_PILL } from '@/theme/motion';
 import { Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { AppShell } from '@/components/layout/AppShell';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -29,7 +26,6 @@ import {
   InvestmentsTab,
   mergeImportedHoldingsAndActivities,
   MoneyHubSurface,
-  pathForSurface,
   pathForTab,
   RecurringsTab,
   RetirementSurface,
@@ -38,7 +34,6 @@ import {
   showsSurfaceHero,
   StudentLoanSurface,
   surfaceForTab,
-  SURFACES,
   TAB_LABELS,
   tabFromPath,
   TaxCalculatorSurface,
@@ -61,7 +56,22 @@ import { NetWorthTrend } from './components/NetWorthTrend';
 import { FinanceSectionBoundary, FinanceSectionLoading } from './components/FinanceSectionBoundary';
 import { Button } from '@/components/ui/button';
 import { coversAllProfileData, describeTables, isSharedTable } from './unloaded-tables';
-import { ArrowUpRight, Eye, EyeOff, Loader2 } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  ArrowUpRight,
+  Briefcase,
+  CreditCard,
+  Eye,
+  EyeOff,
+  Landmark,
+  LayoutDashboard,
+  Loader2,
+  PieChart,
+  Receipt,
+  Repeat,
+  Target,
+  TrendingUp,
+} from 'lucide-react';
 import { useHiddenFigures } from './useHiddenFigures';
 import type {
   BudgetCategory,
@@ -81,13 +91,32 @@ import type {
   InvestmentImportProvider,
 } from '@/lib/finance';
 
+type FinanceNavItem = {
+  id: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  tabs: readonly TabKey[];
+};
+
+const FINANCE_NAV: readonly FinanceNavItem[] = [
+  { id: 'overview', label: 'Overview', icon: LayoutDashboard, tabs: ['dashboard'] },
+  { id: 'transactions', label: 'Transactions', icon: Receipt, tabs: ['transactions', 'transfers'] },
+  { id: 'subscriptions', label: 'Subscriptions', icon: Repeat, tabs: ['recurrings'] },
+  { id: 'budget', label: 'Budget', icon: PieChart, tabs: ['budget'] },
+  { id: 'cash-flow', label: 'Cash Flow', icon: ArrowLeftRight, tabs: ['cash-flow'] },
+  { id: 'accounts', label: 'Accounts', icon: Landmark, tabs: ['accounts'] },
+  { id: 'investments', label: 'Investments', icon: TrendingUp, tabs: ['investments'] },
+  { id: 'debts', label: 'Debts & Loans', icon: CreditCard, tabs: ['debts', 'student-loan'] },
+  { id: 'goals', label: 'Goals & Plan', icon: Target, tabs: ['goals', 'forecast', 'scenarios', 'retirement'] },
+  { id: 'income', label: 'Income & Tax', icon: Briefcase, tabs: ['tax-income', 'tax-calculator', 'money-hub'] },
+];
+
 /**
  * The finance shell. Data comes from `FinanceDataProvider` below rather than
  * from local state, so the five surfaces can be split out of this file in 7.2c
  * without threading two dozen props through each of them.
  */
 function FinanceView() {
-  const prefersReducedMotion = useReducedMotion();
   const {
     bankAccounts,
     budgetCategories,
@@ -156,7 +185,10 @@ function FinanceView() {
     ? profiles.find(p => p.id === profileId)?.name ?? 'this profile'
     : null;
   const nothingLoaded = coversAllProfileData(unloaded);
-  const activeSections = (SURFACES.find(su => su.key === activeSurface)?.tabs ?? []) as readonly TabKey[];
+  const activeNavItem = FINANCE_NAV.find(item => item.tabs.includes(activeTab)) ?? FINANCE_NAV[0];
+  const visibleSubTabs = activeNavItem.tabs.filter(
+    tab => tab !== 'transfers' || profiles.length > 1 || activeTab === 'transfers',
+  );
 
   // The provider outlives this view (FinanceSession), so a return visit finds
   // its rows already loaded. Re-read them behind the ones on screen if they
@@ -755,99 +787,66 @@ function FinanceView() {
     return null;
   })();
 
-  /* Handed to AppShell's toolbar slot, so the surface and section navs stay
-     pinned while the surface underneath scrolls. */
+  /* Compact mobile navigation in AppShell's toolbar slot; desktop uses the
+     Monarch-style flat left sidebar inside the workspace grid. */
   const toolbar = (
-    <div className="finance-navigation flex flex-col">
-    {/* Primary navigation: the five surfaces. */}
-    <div className="flex flex-wrap items-center justify-between border-b border-border/50 px-4 md:px-0 gap-x-4">
-      <nav aria-label="Finance" className="finance-surface-nav flex flex-wrap items-center justify-start gap-2 md:gap-4 py-3 flex-1">
-        {SURFACES.map((surface) => {
-          const isActive = activeSurface === surface.key;
-          return (
-            <div key={surface.key} className="flex items-center gap-2 md:gap-4">
+    <div className="finance-navigation lg:hidden flex flex-col border-b border-border/40">
+      <div className="flex items-center justify-between gap-2 px-4 py-2">
+        <nav aria-label="Finance" className="flex items-center gap-1 overflow-x-auto py-1 flex-1">
+          {FINANCE_NAV.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeNavItem.id === item.id;
+            return (
               <button
-                onClick={() => navigate(pathForSurface(surface.key))}
-                onPointerEnter={() => sectionChunks[surface.tabs[0]]?.()}
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.tabs[0])}
+                onPointerEnter={() => sectionChunks[item.tabs[0]]?.()}
                 aria-current={isActive ? 'page' : undefined}
                 className={cn(
-                  'nav-link relative py-1 text-xs whitespace-nowrap flex items-center gap-2',
-                  isActive && 'nav-link-active'
+                  'inline-flex items-center gap-2 rounded-xl px-3 min-h-11 text-xs font-sans whitespace-nowrap shrink-0 transition-colors',
+                  isActive
+                    ? 'bg-card text-foreground font-semibold shadow-sm border border-border/40'
+                    : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                <DotMatrixText text={surface.label.toUpperCase()} size="xs" />
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {item.label}
               </button>
-            </div>
-          );
-        })}
-      </nav>
-      {/* A row of its own on phones, so the surface nav keeps the full width
-          rather than stacking one link per line beside these. */}
-      <div className="flex w-full items-center gap-2 pb-3 empty:hidden sm:w-auto sm:pb-0">
-        {figures.supported && (
-          <Button variant="ghost" size="sm" onClick={figures.toggle} className="shrink-0 text-xs">
-            {figures.hidden ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
-            <DotMatrixText text={figures.hidden ? 'Show figures' : 'Hide figures'} size="ui" wrap={false} />
-          </Button>
-        )}
-        {loadingDb && (
-          <span className="text-xs text-muted-foreground animate-pulse flex items-center gap-1 shrink-0 pb-1 font-sans">
-            <Loader2 className="h-3 w-3 animate-spin text-primary" /> <span className="sr-only sm:not-sr-only">syncing...</span>
-          </span>
-        )}
-        {profiles.length > 1 && (
-          <Select value={profileId ?? undefined} onValueChange={setProfileId}>
-            <SelectTrigger className="ml-auto h-9 w-auto gap-2 rounded-lg border border-border/40 bg-background/60 px-3 text-sm font-mono shrink-0">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {profiles.map(p => (
-                <SelectItem key={p.id} value={p.id} className="text-sm font-sans">
-                  <span className="flex items-center gap-2">
-                    {/* `md` so the memoji reads as a face rather than a smudge —
-                        the trigger mirrors this row, so it is sized here. */}
-                    <ProfileAvatar profile={p} size="md" />
-                    {p.name}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-      </div>
-    </div>
-
-    {/* Secondary navigation: compact Monarch/Copilot pill switcher inside a
-        surface. Home has one section, so it renders no second row; household
-        Transfers hides when only one profile exists. */}
-    {activeSections.length > 1 && (
-      <nav aria-label="Finance sections" className="py-3 px-4 md:px-0 border-b border-border/30">
-        <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border/40 bg-muted/30 p-1">
-          {activeSections
-            .filter(tab => tab !== 'transfers' || profiles.length > 1 || activeTab === 'transfers')
-            .map(tab => {
-              const isCurrent = activeTab === tab;
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setActiveTab(tab)}
-                  onPointerEnter={() => sectionChunks[tab]?.()}
-                  aria-current={isCurrent ? 'page' : undefined}
-                  className={cn(
-                    'relative rounded-lg px-3 py-1 text-xs whitespace-nowrap font-sans transition-colors',
-                    isCurrent
-                      ? 'bg-card text-foreground font-semibold shadow-sm'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {TAB_LABELS[tab]}
-                </button>
-              );
-            })}
+            );
+          })}
+        </nav>
+        <div className="flex items-center gap-2 shrink-0">
+          {figures.supported && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={figures.toggle}
+              aria-label={figures.hidden ? 'Show figures' : 'Hide figures'}
+              className="h-11 w-11 rounded-xl"
+            >
+              {figures.hidden ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
+            </Button>
+          )}
+          {profiles.length > 1 && (
+            <Select value={profileId ?? undefined} onValueChange={setProfileId}>
+              <SelectTrigger className="h-11 w-auto gap-2 rounded-xl border border-border/40 bg-background/60 px-3 text-xs font-sans shrink-0">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {profiles.map(p => (
+                  <SelectItem key={p.id} value={p.id} className="text-sm font-sans">
+                    <span className="flex items-center gap-2">
+                      <ProfileAvatar profile={p} size="md" />
+                      {p.name}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
-      </nav>
-    )}
+      </div>
     </div>
   );
 
@@ -855,16 +854,105 @@ function FinanceView() {
     <>
       <AppShell
         title="Finance"
-        subtitle="Income & tax"
+        subtitle="Personal finance"
         toolbar={toolbar}
       >
-        {/* The shell owns the scroll container and the fluid padding; this
-            just stacks the sections it hands us. */}
-        {/* Each section is its own chunk, so opening Home no longer downloads
-            the charting and dialog code every other section needs. The
-            fallback is deliberately bare: the shell, nav and footer are
-            already painted, so only the middle is waiting. */}
-        <div className="finance-workspace flex flex-col py-6 sm:py-8 w-full min-w-0">
+        <div className="finance-workspace grid grid-cols-1 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-8 w-full min-w-0">
+          {/* Desktop Monarch-style flat left sidebar */}
+          <aside
+            aria-label="Finance navigation"
+            className="hidden lg:flex lg:flex-col lg:sticky lg:top-6 lg:self-start lg:max-h-[calc(100vh-3rem)] lg:justify-between gap-6 py-6"
+          >
+            <nav className="flex flex-col gap-1 overflow-y-auto">
+              {FINANCE_NAV.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeNavItem.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.tabs[0])}
+                    onPointerEnter={() => sectionChunks[item.tabs[0]]?.()}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={cn(
+                      'flex items-center gap-3 rounded-xl px-3 py-2 min-h-10 text-sm font-sans text-left transition-colors',
+                      isActive
+                        ? 'bg-card text-foreground font-semibold shadow-sm border border-border/40'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent',
+                    )}
+                  >
+                    <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="border-t border-border/30 pt-4 space-y-2">
+              {loadingDb && (
+                <div className="flex items-center gap-2 px-3 py-1 text-xs font-sans text-muted-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
+                  <span>Syncing ledger…</span>
+                </div>
+              )}
+              {figures.supported && (
+                <button
+                  type="button"
+                  onClick={figures.toggle}
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2 min-h-10 text-xs font-sans text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
+                >
+                  {figures.hidden ? <Eye className="h-4 w-4 shrink-0" aria-hidden="true" /> : <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />}
+                  <span>{figures.hidden ? 'Show figures' : 'Hide figures'}</span>
+                </button>
+              )}
+              {profiles.length > 1 && (
+                <Select value={profileId ?? undefined} onValueChange={setProfileId}>
+                  <SelectTrigger className="h-10 w-full gap-2 rounded-xl border border-border/40 bg-card/60 px-3 text-xs font-sans">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {profiles.map(p => (
+                      <SelectItem key={p.id} value={p.id} className="text-sm font-sans">
+                        <span className="flex items-center gap-2">
+                          <ProfileAvatar profile={p} size="md" />
+                          {p.name}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          </aside>
+
+          {/* Main Finance content column */}
+          <div className="flex flex-col py-6 sm:py-8 w-full min-w-0">
+            {visibleSubTabs.length > 1 && (
+              <nav aria-label={`${activeNavItem.label} views`} className="mb-6">
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border/40 bg-muted/30 p-1">
+                  {visibleSubTabs.map(tab => {
+                    const isCurrent = activeTab === tab;
+                    return (
+                      <button
+                        key={tab}
+                        type="button"
+                        onClick={() => setActiveTab(tab)}
+                        onPointerEnter={() => sectionChunks[tab]?.()}
+                        aria-current={isCurrent ? 'page' : undefined}
+                        className={cn(
+                          'rounded-lg px-3 py-1 text-xs whitespace-nowrap font-sans transition-colors',
+                          isCurrent
+                            ? 'bg-card text-foreground font-semibold shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {TAB_LABELS[tab]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </nav>
+            )}
           {!profileId ? (
             <div role={profileLoadState === 'error' ? 'alert' : 'status'} className="py-16 text-center text-sm font-sans space-y-3">
               <p className="font-semibold">{profileLoadState === 'error' ? 'Finance could not load' : 'Loading finance profiles…'}</p>
@@ -1003,6 +1091,7 @@ function FinanceView() {
             </Suspense>
           </FinanceSectionBoundary>}
           </>}
+          </div>
         </div>
       </AppShell>
 
