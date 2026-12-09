@@ -16,9 +16,8 @@ import { formatGBP, getAccountDefaultColor, getAccountDefaultEmoji } from '@/fea
 import { cn } from '@/lib/utils';
 import { CooldownCountdown } from '@/components/shared/CooldownCountdown';
 import { BankSyncStatus } from './BankSyncStatus';
-import { Activity, ArrowUpRight, Clock, CreditCard, Edit2, Landmark, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
-
-type ProviderLogoSize = 'account' | 'connection';
+import { BankLogo } from './BankLogo';
+import { Activity, ArrowUpRight, Clock, CreditCard, Edit2, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 
 /**
  * TrueLayer's `provider_name` is either already a display name (has a space
@@ -33,34 +32,6 @@ function providerDisplayName(name: string) {
     .filter(Boolean)
     .map(word => word[0].toUpperCase() + word.slice(1))
     .join(' ');
-}
-
-function ProviderFallback({ name, size }: { name: string; size: ProviderLogoSize }) {
-  const shell = size === 'connection' ? 'h-10 w-10' : 'h-7 w-7';
-  return (
-    <div className={`${shell} rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0`} aria-label={`${name} bank`}>
-      <Landmark className={size === 'connection' ? 'w-5 h-5 text-primary' : 'w-3.5 h-3.5 text-primary'} aria-hidden="true" />
-    </div>
-  );
-}
-
-function ProviderLogo({ name, uri, size = 'connection' }: { name: string; uri: string | null; size?: ProviderLogoSize }) {
-  const [failed, setFailed] = useState(false);
-  const displayName = providerDisplayName(name);
-  const shell = size === 'connection' ? 'h-10 w-10' : 'h-7 w-7';
-
-  if (uri && !failed) {
-    return (
-      <img
-        src={uri}
-        alt={`${displayName} logo`}
-        className={`${shell} rounded-lg object-contain bg-card border border-border/40 p-1 shrink-0`}
-        onError={() => setFailed(true)}
-      />
-    );
-  }
-
-  return <ProviderFallback name={displayName} size={size} />;
 }
 
 function isTrueLayerAccount(account: BankAccount) {
@@ -239,7 +210,7 @@ export default function BankAccountsSection() {
                     return (
                       <div key={conn.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3 hover:bg-muted/10 transition-colors">
                         <div className="flex items-center gap-3 min-w-0">
-                          <ProviderLogo name={providerName} uri={conn.provider_logo_uri} />
+                          <BankLogo name={providerName} className="h-10 w-10" />
                           <div className="min-w-0">
                             <div className="font-semibold text-xs text-foreground truncate">{providerName}</div>
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground font-mono mt-1">

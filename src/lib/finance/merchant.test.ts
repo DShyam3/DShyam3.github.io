@@ -211,3 +211,18 @@ describe('ledger spellings the directory has to catch', () => {
     }
   });
 });
+
+describe('bank names', () => {
+  it('resolve account issuers and connection names to the bank, not a lookalike', () => {
+    const cases: Array<[string, string]> = [
+      ['LLOYDS', 'lloyds'], ['AMEX', 'american-express'], ['American Express', 'american-express'],
+      ['HSBC', 'hsbc'], ['SANTANDER-PERSONAL', 'santander'], ['Santander Personal', 'santander'],
+      ['SANTANDERCARDS LTDFIRST PAYMENT', 'santander'], ['Revolut', 'revolut'],
+      ['Barclaycard', 'barclaycard'], ['Kraken', 'kraken'], ['Monzo', 'monzo'],
+      ['Chase', 'chase'], ['Vanguard', 'vanguard'],
+      // Whole words only: the bar is not the bank.
+      ['REVOLUTION BAR', 'revolution-bars'],
+    ];
+    for (const [raw, slug] of cases) expect(resolveMerchant(raw).slug, raw).toBe(slug);
+  });
+});
