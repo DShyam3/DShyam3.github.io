@@ -241,9 +241,6 @@ footer.app-footer { padding-block: .75rem; }
 .content-rail > * { scroll-snap-align: start; }
 /* All modal sizes have an outer gutter, even when a caller requests a wide panel. */
 .glass-dialog { width: calc(100vw - 2rem); }
-@media (min-width: 1280px) {
-  .record-inspector { right: max(1rem, calc((100vw - var(--page-max)) / 2)); }
-}
 
 /* Distance viewing is opted into, not inferred from the screen's pixel count. */
 html[data-display="larger"] { font-size: 125%; }

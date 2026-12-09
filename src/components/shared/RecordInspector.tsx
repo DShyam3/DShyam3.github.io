@@ -23,7 +23,7 @@ export function RecordInspector({ title, subtitle, value, palette = 'sky', child
           <span className="block text-xs text-primary">View details</span>
         </button>
       </DialogTrigger>
-      <DialogContent className="record-inspector sm:max-w-xl gap-6 p-6 sm:p-8">
+      <DialogContent className="record-inspector sm:max-w-2xl max-h-[85dvh] gap-6 p-6 sm:p-8">
         <DialogHeader className="pr-10 text-left">
           <DialogTitle className="font-serif text-2xl leading-snug break-words">{title}</DialogTitle>
           <DialogDescription>{subtitle}</DialogDescription>
