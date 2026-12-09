@@ -216,40 +216,52 @@ export const findCrossCurrencyTransferCandidates = (
   }
 
   const outflows = dated.filter(t => pence(t.amount) > 0);
-  const inflows = dated.filter(t => pence(t.amount) < 0);
+  const inflowsByDay = new Map<number, DatedTransaction[]>();
+  for (const t of dated) {
+    if (pence(t.amount) >= 0) continue;
+    const dayNum = Math.floor(t.timestamp / 86_400_000);
+    const bucket = inflowsByDay.get(dayNum);
+    if (bucket) bucket.push(t);
+    else inflowsByDay.set(dayNum, [t]);
+  }
 
   const scored: CrossCurrencyTransferCandidate[] = [];
   for (const outflow of outflows) {
     const outPence = pence(outflow.amount);
-    for (const inflow of inflows) {
-      if (outflow.accountId === inflow.accountId) continue;
-      if (excludedPairs.has(transferPairKey(outflow.id, inflow.id))) continue;
-      const inPence = -pence(inflow.amount);
-      if (outPence === inPence) continue; // exact matches are handled by findTransferPairCandidates
-      const daysApart = Math.abs(outflow.timestamp - inflow.timestamp) / 86_400_000;
-      if (daysApart > windowDays) continue;
+    const outDay = Math.floor(outflow.timestamp / 86_400_000);
+    const outflowTransfer = outflow.providerCategory === 'transfer' || suggestsTransfer(outflow.name);
 
-      const hasTransferEvidence = (
-        outflow.providerCategory === 'transfer'
-        || inflow.providerCategory === 'transfer'
-        || suggestsTransfer(outflow.name)
-        || suggestsTransfer(inflow.name)
-      );
-      if (!hasTransferEvidence) continue;
+    for (let offset = -windowDays; offset <= windowDays; offset += 1) {
+      const candidates = inflowsByDay.get(outDay + offset);
+      if (!candidates) continue;
+      for (const inflow of candidates) {
+        if (outflow.accountId === inflow.accountId) continue;
+        if (excludedPairs.has(transferPairKey(outflow.id, inflow.id))) continue;
+        const inPence = -pence(inflow.amount);
+        if (outPence === inPence) continue; // exact matches are handled by findTransferPairCandidates
 
-      const diffRatio = Math.abs(outPence - inPence) / Math.max(outPence, inPence);
-      if (diffRatio > toleranceRatio) continue;
+        const hasTransferEvidence = (
+          outflowTransfer
+          || inflow.providerCategory === 'transfer'
+          || suggestsTransfer(inflow.name)
+        );
+        if (!hasTransferEvidence) continue;
 
-      scored.push({
-        outflowId: outflow.id,
-        inflowId: inflow.id,
-        outflowAmount: outPence / 100,
-        inflowAmount: inPence / 100,
-        fromAccountId: outflow.accountId,
-        toAccountId: inflow.accountId,
-        daysApart,
-        diffRatio: Math.round(diffRatio * 1000) / 1000,
-      });
+        const diffRatio = Math.abs(outPence - inPence) / Math.max(outPence, inPence);
+        if (diffRatio > toleranceRatio) continue;
+
+        const daysApart = Math.abs(offset);
+        scored.push({
+          outflowId: outflow.id,
+          inflowId: inflow.id,
+          outflowAmount: outPence / 100,
+          inflowAmount: inPence / 100,
+          fromAccountId: outflow.accountId,
+          toAccountId: inflow.accountId,
+          daysApart,
+          diffRatio: Math.round(diffRatio * 1000) / 1000,
+        });
+      }
     }
   }
 
