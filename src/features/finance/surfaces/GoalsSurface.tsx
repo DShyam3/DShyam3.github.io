@@ -293,14 +293,17 @@ export default function GoalsSurface() {
     <>
 <div className="space-y-6">
 
-  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div className="min-w-0">
-      <h3 className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
-        <PiggyBank className="h-4 w-4 text-primary shrink-0" /> Savings Goals & Contributions
-      </h3>
+      <h2 className="text-lg font-semibold font-sans text-foreground">
+        Savings goals
+      </h2>
+      <p className="text-xs font-sans text-muted-foreground mt-1">
+        Target pots, progress timelines, and linked contributions
+      </p>
     </div>
-    <Button onClick={() => setIsAddGoalOpen(true)} className="rounded-lg h-8 px-3 bg-primary text-primary-foreground text-xs font-mono shrink-0 self-start sm:self-auto">
-      <Plus className="h-3.5 w-3.5" /> Add Goal
+    <Button onClick={() => setIsAddGoalOpen(true)} className="rounded-xl h-9 px-4 bg-primary text-primary-foreground text-xs font-sans shrink-0 self-start sm:self-auto">
+      <Plus className="h-3.5 w-3.5" /> Add goal
     </Button>
   </div>
 
@@ -317,14 +320,14 @@ export default function GoalsSurface() {
             key={goal.id}
             onClick={() => setSelectedGoalId(isActiveGoal ? null : goal.id)}
             className={cn(
-              "surface-card text-left p-5 rounded-lg border cursor-pointer transition-colors duration-200 flex flex-col justify-between space-y-3 font-mono",
+              "surface-card text-left p-5 rounded-2xl border cursor-pointer transition-colors duration-200 flex flex-col justify-between space-y-3 font-sans",
               isActiveGoal
-                ? "bg-card/90 border-border/80 shadow-sm"
-                : "bg-card/40 border-border/30 hover:border-border/60 hover:bg-card/60"
+                ? "bg-card border-primary/40 shadow-sm"
+                : "bg-card/60 border-border/35 hover:border-border/60 hover:bg-card/80"
             )}
           >
             <div className="flex justify-between items-start gap-2 min-w-0">
-              <span className="text-xs font-bold text-foreground truncate flex items-center gap-2">
+              <span className="text-sm font-semibold text-foreground truncate flex items-center gap-2">
                 {goal.emoji && <span className="text-base font-normal shrink-0">{goal.emoji}</span>}
                 <span>{goal.name}</span>
               </span>
@@ -443,22 +446,24 @@ export default function GoalsSurface() {
         }
 
         return (
-          <Card className="bg-card/50 border border-border/40 rounded-lg p-5 space-y-6 hover:border-border/80 transition-colors">
+          <Card className="bg-card/70 border border-border/40 rounded-2xl p-6 space-y-6">
 
             {/* Title Block */}
             <div className="flex flex-col gap-4 md:flex-row md:justify-between md:items-start border-b border-border/30 pb-4">
               <div className="space-y-1 min-w-0">
-                <span className="text-lg md:text-xl font-bold font-mono text-foreground block break-words flex items-center gap-2">
+                <span className="text-lg md:text-xl font-bold font-sans text-foreground break-words flex items-center gap-2">
                   {goal.emoji && <span className="text-xl font-normal shrink-0">{goal.emoji}</span>}
                   <span>{goal.name}</span>
                 </span>
-                <span className="text-xs text-muted-foreground block">Timeline: {formatReadableDate(startD)} – {formatReadableDate(goal.targetDate)}</span>
+                <span className="text-xs font-sans text-muted-foreground block">
+                  Timeline: <span className="font-mono">{formatReadableDate(startD)} – {formatReadableDate(goal.targetDate)}</span>
+                </span>
               </div>
               <div className="flex items-start justify-between md:justify-end gap-4 shrink-0">
                 <div className="text-right">
-                  <span className="text-xs text-muted-foreground block uppercase tracking-wider">Saved</span>
-                  <span className="text-xl font-bold text-positive font-mono block">{formatGBP(goal.currentAmount)}</span>
-                  <span className="text-xs text-positive font-medium block mt-1">
+                  <span className="text-xs font-sans font-medium text-muted-foreground block">Saved</span>
+                  <span className="text-xl font-bold text-positive font-mono tabular-nums block">{formatGBP(goal.currentAmount)}</span>
+                  <span className="text-xs font-sans text-positive font-medium block mt-1">
                     {progress >= 100 ? "Goal achieved!" : `${progress.toFixed(0)}% complete`}
                   </span>
                 </div>
