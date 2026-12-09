@@ -729,11 +729,17 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
 ### Wealth
 
 - **Accounts** — bank accounts, reward memberships and credit reports, each a
-  self-contained section with its own inspector. Credit cards take a credit limit
+  self-contained section with its own inspector. Clicking any bank account or
+  credit card opens its inspector with account age (from an optional opened date
+  or earliest recorded transaction), all-time spend, year-to-date spend, monthly
+  average, peak month, a monthly spending bar chart since the first recorded
+  spend (with All/24M/12M zoom when history exceeds a year), and a yearly spend
+  breakdown — all computed from the transfer-excluded spending ledger alongside
+  scheduled bills and recent transactions. Credit cards take a credit limit
   (entered by hand, or filled from the bank for synced cards); the account view
   shows it or "Not known". On bank-synced accounts the bank fills in the name,
-  emoji and colour once; changes you make to them, and any annual fee you enter,
-  are kept through later syncs
+  emoji and colour once; changes you make to them, and any annual fee or opened
+  date you enter, are kept through later syncs
 - **Debts** — mortgages, car finance (PCP), cards and personal loans. Opens on
   total owed, monthly total and a debt-free year. One row per debt with balance,
   clear year and share repaid. Projections step forward from verified anchors

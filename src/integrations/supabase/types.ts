@@ -425,6 +425,7 @@ export type Database = {
           is_default: boolean
           issuer: string | null
           name: string
+          opened_on: string | null
           profile_id: string | null
           type: string
           updated_at: string
@@ -442,6 +443,7 @@ export type Database = {
           is_default?: boolean
           issuer?: string | null
           name: string
+          opened_on?: string | null
           profile_id?: string | null
           type: string
           updated_at?: string
@@ -458,6 +460,7 @@ export type Database = {
           is_default?: boolean
           issuer?: string | null
           name?: string
+          opened_on?: string | null
           profile_id?: string | null
           type?: string
           updated_at?: string
