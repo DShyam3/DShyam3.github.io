@@ -132,6 +132,16 @@ const ROWS: [string, string, ...string[]][] = [
   // `TRADING 212` loses its digits to the normaliser, so the bank's spelling
   // arrives as `trading-uk`.
   ['trading212', 'Trading 212', 'trading-uk'],
+  // Banks the owner holds accounts with, so account cards and connections can
+  // wear their mark (BankLogo). A card repayment reads `SANTANDERCARDS ...`.
+  ['hsbc', 'HSBC'],
+  ['santander', 'Santander', 'santandercards'],
+  ['revolut', 'Revolut'],
+  ['kraken', 'Kraken'],
+  ['monzo', 'Monzo'],
+  ['chase', 'Chase'],
+  ['vanguard', 'Vanguard'],
+  ['sei', 'SEI Master Trust', 'sei-master-trust'],
   ['freetrade', 'Freetrade'],
   ['airbus', 'Airbus'],
   ['capgemini', 'Capgemini'],

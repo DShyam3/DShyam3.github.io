@@ -112,7 +112,7 @@ const MERCHANT_ALIASES: Record<string, string> = {
   'papajohns': 'papa-johns', 'papajohn-s': 'papa-johns',
   'vue-cinemas': 'vue', 'myvue': 'vue', 'holidayextras': 'holiday-extras',
   'lloyds-bank': 'lloyds', 'club-lloyds': 'lloyds', 'trading-uk': 'trading212',
-  'mytutorweb': 'mytutor',
+  'mytutorweb': 'mytutor', 'santandercards': 'santander', 'sei-master-trust': 'sei',
 }
 
 // Canonical slugs the directory knows. Needed here as well as in the aliases
@@ -135,7 +135,8 @@ const MERCHANT_CANONICAL = new Set<string>([
   'tk-maxx', 'sports-direct', 'charles-tyrwhitt', 'wetherspoon', 'popworld',
   'revolution-bars', 'papa-johns', 'cineworld', 'vue', 'hostelworld',
   'holiday-extras', 'lloyds', 'barclaycard', 'trading212', 'freetrade',
-  'airbus', 'capgemini', 'mytutor',
+  'airbus', 'capgemini', 'mytutor', 'hsbc', 'santander', 'revolut', 'kraken',
+  'monzo', 'chase', 'vanguard', 'sei',
 ])
 
 /**
@@ -188,6 +189,12 @@ const MERCHANT_DOMAIN_HINTS: Record<string, string> = {
   // Search found an unrelated app and the bar group's corporate mark.
   'popworld': 'popworldparty.co.uk',
   'revolution-bars': 'revolution-bars.co.uk',
+  // The exchange, not Kraken Technologies or the rum.
+  'kraken': 'kraken.com',
+  'hsbc': 'hsbc.co.uk',
+  'santander': 'santander.co.uk',
+  'revolut': 'revolut.com',
+  'sei': 'seic.com',
 }
 
 /**
@@ -528,8 +535,20 @@ serve(async (req) => {
     // Counted per canonical slug, so five spellings of one supermarket are one
     // merchant seen five times rather than five merchants seen once.
     const occurrences = new Map<string, number>()
-    for (const row of rows ?? []) {
-      const raw = row.merchant
+    // Banks are brands the ledger holds without paying them: a card's issuer
+    // rarely appears as a merchant on it. Account issuers and connected
+    // providers join the merchant names so each account can wear its mark.
+    // Decoration, so a failed read just leaves those to their initials.
+    const [accounts, connections] = await Promise.all([
+      supabaseAdmin.from('finance_bank_accounts').select('issuer'),
+      supabaseAdmin.from('finance_truelayer_connection').select('provider_name'),
+    ])
+    const names = [
+      ...(rows ?? []).map(row => row.merchant),
+      ...(accounts.data ?? []).map(row => row.issuer),
+      ...(connections.data ?? []).map(row => row.provider_name),
+    ]
+    for (const raw of names) {
       if (!raw) continue
       const alias = merchantSlug(raw)
       if (!alias) continue
