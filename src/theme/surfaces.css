@@ -154,7 +154,8 @@
   min-height: 9rem;
 }
 
-.finance-hero > :last-child:not(:first-child) {
+/* Only wrap secondary-figure asides in a well; action buttons sit directly on the hero. */
+.finance-hero > :last-child:not(:first-child):not(:has(> button, > a)) {
   padding: 0.75rem 1rem;
   border-radius: 0.25rem;
   background: hsl(var(--well));
