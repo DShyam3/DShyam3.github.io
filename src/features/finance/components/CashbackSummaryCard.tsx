@@ -95,7 +95,7 @@ export function CashbackSummaryCard() {
               aria-pressed={activeYear === 'all'}
               onClick={() => setSelectedYear('all')}
               className={cn(
-                'min-h-[44px] sm:min-h-[28px] px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'min-h-[44px] sm:min-h-[28px] px-3 py-1 rounded-lg transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 activeYear === 'all'
                   ? 'bg-card text-foreground font-semibold shadow-sm'
                   : 'text-muted-foreground hover:text-foreground',
@@ -110,7 +110,7 @@ export function CashbackSummaryCard() {
                 aria-pressed={activeYear === y.year}
                 onClick={() => setSelectedYear(y.year)}
                 className={cn(
-                  'min-h-[44px] sm:min-h-[28px] px-2.5 py-1 rounded-lg transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'min-h-[44px] sm:min-h-[28px] px-3 py-1 rounded-lg transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   activeYear === y.year
                     ? 'bg-card text-foreground font-semibold shadow-sm'
                     : 'text-muted-foreground hover:text-foreground',
@@ -156,7 +156,7 @@ export function CashbackSummaryCard() {
 
           {/* Monthly chart */}
           {visibleMonths.length > 0 && (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-sans text-muted-foreground">
                 <span>
                   Monthly total {activeYear === 'all' ? '(all time)' : `(${activeYear})`}
@@ -223,7 +223,7 @@ export function CashbackSummaryCard() {
                 return (
                   <li key={row.accountId ?? 'unlinked'} className="space-y-1">
                     <div className="flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex items-center gap-3 min-w-0">
                         <BankLogo name={account?.issuer || account?.name || label} />
                         <div className="min-w-0">
                           <div className="text-xs font-medium font-sans text-foreground truncate">
