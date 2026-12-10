@@ -16,8 +16,8 @@ export interface SpendPacingPoint {
   label: string;
   /** Actual cumulative spend up to this day (null for future days). */
   actual: number | null;
-  /** Linear monthly budget target at this day. */
-  budgetPace: number;
+  /** Linear monthly budget target at this day (null when no budget is set). */
+  budgetPace: number | null;
   /** Owner's historical average cumulative spend at this day of the cycle. */
   historicalPace: number | null;
 }
@@ -29,12 +29,20 @@ export interface SpendPacingResult {
   totalDays: number;
   currentDayIndex: number;
   actualToDate: number;
-  budgetPaceToDate: number;
+  budgetPaceToDate: number | null;
   historicalPaceToDate: number | null;
   /** Negative means under pace (good), positive means over pace. */
   deltaVsHistorical: number | null;
-  deltaVsBudget: number;
+  deltaVsBudget: number | null;
   series: SpendPacingPoint[];
+}
+
+export interface LiquidCashBreakdown {
+  checkingCash: number;
+  savingsCash: number;
+  cashAndSavings: number;
+  liveCreditCardDebt: number;
+  netLiquidCash: number;
 }
 
 export interface SafeToSpendBreakdown {
@@ -91,17 +99,74 @@ const cycleBounds = (
 };
 
 /**
+ * Infers the owner's actual payday day-of-month from payslips first, then from
+ * recurring salary deposits (inflows >= £800), falling back to an explicitly
+ * configured pay day. Never invents a default when none is known.
+ */
+export function inferPaydayFromRecords(params: {
+  payslips?: readonly { payDate: string }[];
+  transactions?: readonly { date: string; amount: number; category?: string }[];
+  fallbackPayDay?: number | null;
+}): { dayOfMonth: number | null; source: 'payslips' | 'deposits' | 'settings' | 'none' } {
+  const modalDay = (dates: readonly string[]): number | null => {
+    if (dates.length < 2) return null;
+    const counts = new Map<number, number>();
+    for (const d of dates.slice(0, 6)) {
+      const day = Number(d.slice(8, 10));
+      if (Number.isInteger(day) && day >= 1 && day <= 31) {
+        counts.set(day, (counts.get(day) ?? 0) + 1);
+      }
+    }
+    let bestDay: number | null = null;
+    let bestCount = 0;
+    for (const [day, count] of counts) {
+      if (count > bestCount) {
+        bestCount = count;
+        bestDay = day;
+      }
+    }
+    return bestDay;
+  };
+
+  if (params.payslips && params.payslips.length >= 2) {
+    const sorted = [...params.payslips]
+      .map(p => p.payDate)
+      .filter(Boolean)
+      .sort((a, b) => b.localeCompare(a));
+    const fromSlips = modalDay(sorted);
+    if (fromSlips !== null) return { dayOfMonth: fromSlips, source: 'payslips' };
+  }
+
+  if (params.transactions && params.transactions.length > 0) {
+    const salaryDates = params.transactions
+      .filter(tx => tx.amount <= -800 && (!tx.category || /income|salary|pay/i.test(tx.category)))
+      .map(tx => tx.date)
+      .sort((a, b) => b.localeCompare(a));
+    const fromDeposits = modalDay(salaryDates);
+    if (fromDeposits !== null) return { dayOfMonth: fromDeposits, source: 'deposits' };
+  }
+
+  if (params.fallbackPayDay && params.fallbackPayDay >= 1 && params.fallbackPayDay <= 31) {
+    return { dayOfMonth: params.fallbackPayDay, source: 'settings' };
+  }
+
+  return { dayOfMonth: null, source: 'none' };
+}
+
+/**
  * Computes Copilot-style cumulative spend pacing for the current cycle.
  */
 export function computeSpendPacing(params: {
   transactions: readonly { date: string; amount: number }[];
   today: string;
   cycleMode: SpendCycleMode;
-  payDayOfMonth?: number;
-  monthlyBudget: number;
+  payDayOfMonth?: number | null;
+  monthlyBudget?: number | null;
 }): SpendPacingResult {
-  const { transactions, today, cycleMode, payDayOfMonth = 25, monthlyBudget } = params;
-  const { start, end } = cycleBounds(today, cycleMode, payDayOfMonth);
+  const { transactions, today, cycleMode, payDayOfMonth, monthlyBudget } = params;
+  const effectiveMode: SpendCycleMode = cycleMode === 'payday' && payDayOfMonth && payDayOfMonth >= 1 ? 'payday' : 'calendar';
+  const { start, end } = cycleBounds(today, effectiveMode, payDayOfMonth ?? 1);
+  const hasBudget = typeof monthlyBudget === 'number' && Number.isFinite(monthlyBudget) && monthlyBudget > 0;
   const startDay = epochDay(start) ?? 0;
   const endDay = epochDay(end) ?? startDay;
   const todayDay = Math.min(endDay, Math.max(startDay, epochDay(today) ?? startDay));
@@ -147,7 +212,7 @@ export function computeSpendPacing(params: {
     if (histCount > 0) {
       runningHist += histDailyTotals[i]! / histCount;
     }
-    const budgetPace = round2((monthlyBudget / totalDays) * dayNumber);
+    const budgetPace = hasBudget ? round2(((monthlyBudget as number) / totalDays) * dayNumber) : null;
     series.push({
       dayIndex: dayNumber,
       label,
@@ -163,7 +228,7 @@ export function computeSpendPacing(params: {
   const historicalPaceToDate = todayPoint.historicalPace;
 
   return {
-    cycleMode,
+    cycleMode: effectiveMode,
     cycleStart: start,
     cycleEnd: end,
     totalDays,
@@ -172,8 +237,41 @@ export function computeSpendPacing(params: {
     budgetPaceToDate,
     historicalPaceToDate,
     deltaVsHistorical: historicalPaceToDate !== null ? round2(actualToDate - historicalPaceToDate) : null,
-    deltaVsBudget: round2(actualToDate - budgetPaceToDate),
+    deltaVsBudget: budgetPaceToDate !== null ? round2(actualToDate - budgetPaceToDate) : null,
     series,
+  };
+}
+
+/**
+ * Single source of truth for active liquid balances (checking, savings, live
+ * credit card debt, and net liquid cash). Closed accounts are always excluded.
+ */
+export function computeLiquidCash(
+  accounts: readonly { type: string; balance: number; closedOn?: string | null }[],
+): LiquidCashBreakdown {
+  const active = accounts.filter(a => !a.closedOn);
+  const checkingCash = round2(
+    active
+      .filter(a => a.type === 'checking')
+      .reduce((sum, a) => sum + Math.max(0, a.balance), 0),
+  );
+  const savingsCash = round2(
+    active
+      .filter(a => a.type === 'savings')
+      .reduce((sum, a) => sum + Math.max(0, a.balance), 0),
+  );
+  const cashAndSavings = round2(checkingCash + savingsCash);
+  const liveCreditCardDebt = round2(
+    active
+      .filter(a => a.type === 'credit')
+      .reduce((sum, a) => sum + Math.max(0, -a.balance), 0),
+  );
+  return {
+    checkingCash,
+    savingsCash,
+    cashAndSavings,
+    liveCreditCardDebt,
+    netLiquidCash: round2(cashAndSavings - liveCreditCardDebt),
   };
 }
 
@@ -185,17 +283,7 @@ export function computeSafeToSpend(params: {
   accounts: readonly { type: string; balance: number; closedOn?: string | null }[];
   unpaidBillsAmount: number;
 }): SafeToSpendBreakdown {
-  const active = params.accounts.filter(a => !a.closedOn);
-  const checkingCash = round2(
-    active
-      .filter(a => a.type === 'checking')
-      .reduce((sum, a) => sum + Math.max(0, a.balance), 0),
-  );
-  const liveCreditCardDebt = round2(
-    active
-      .filter(a => a.type === 'credit')
-      .reduce((sum, a) => sum + Math.max(0, -a.balance), 0),
-  );
+  const { checkingCash, liveCreditCardDebt } = computeLiquidCash(params.accounts);
   const unpaidBills = round2(Math.max(0, params.unpaidBillsAmount));
   return {
     checkingCash,

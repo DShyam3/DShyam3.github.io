@@ -144,9 +144,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   // initial state; the params are dropped below so a refresh after changing a
   // filter does not put Home's view back.
   const [searchParams, setSearchParams] = useSearchParams();
-  const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'reviewed' | 'uncategorised'>(() => {
+  const [statusFilter, setStatusFilter] = useState<'all' | 'needs-attention' | 'uncategorised'>(() => {
     const status = searchParams.get('status');
-    return status === 'pending' || status === 'reviewed' || status === 'uncategorised' ? status : 'all';
+    if (status === 'uncategorised') return 'uncategorised';
+    if (status === 'needs-attention' || status === 'pending') return 'needs-attention';
+    return 'all';
   });
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [accountFilter, setAccountFilter] = useState<string>(() => searchParams.get('account') ?? 'all');
@@ -213,6 +215,26 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     return options;
   }, [budgetCategories]);
 
+  const {
+    deleteFinanceRows,
+    fetchSupabaseData,
+    categoryRules,
+    saveCategoryRule,
+    deleteCategoryRule,
+    payslips,
+    payslipReimbursementLinks,
+    transactionFixes,
+  } = useFinanceData();
+
+  const fixTransactionIds = useMemo(
+    () => new Set(
+      transactionFixes.flatMap(f =>
+        f.kind === 'refund_match' ? [f.parentTransactionId, f.inflowTransactionId] : [f.transactionId],
+      ),
+    ),
+    [transactionFixes],
+  );
+
   // Filtered & Sorted Transactions
   const filteredTransactions = useMemo(() => {
     let result = [...transactions];
@@ -228,11 +250,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       );
     }
 
-    // Status Filter
-    if (statusFilter === 'pending') {
-      result = result.filter(t => !t.isReviewed);
-    } else if (statusFilter === 'reviewed') {
-      result = result.filter(t => t.isReviewed);
+    // Exception-only status filter (no manual review queue)
+    if (statusFilter === 'needs-attention') {
+      result = result.filter(t => {
+        const cat = t.category?.trim().toLowerCase();
+        const isUncat = !cat || cat === 'uncategorised' || cat === 'general' || cat === 'to review';
+        return isUncat || fixTransactionIds.has(t.id);
+      });
     } else if (statusFilter === 'uncategorised') {
       result = result.filter(t => {
         const cat = t.category?.trim().toLowerCase();
@@ -278,7 +302,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     });
 
     return result;
-  }, [transactions, searchQuery, statusFilter, categoryFilter, accountFilter, dateRange, sortOrder]);
+  }, [transactions, searchQuery, statusFilter, categoryFilter, accountFilter, dateRange, sortOrder, fixTransactionIds]);
 
   const [visibleCount, setVisibleCount] = useState(TRANSACTION_PAGE_SIZE);
   // A new filter or sort is a new list, so it starts from the top page again.
@@ -512,19 +536,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     };
   }, [transactions]);
 
-  // A save never deletes (the list may predate a sync), so a delete is sent
-  // by id as well as dropped from the list. If it fails, reload rather than
-  // leave rows that still exist missing from the screen.
-  const {
-    deleteFinanceRows,
-    fetchSupabaseData,
-    categoryRules,
-    saveCategoryRule,
-    deleteCategoryRule,
-    payslips,
-    payslipReimbursementLinks,
-    transactionFixes,
-  } = useFinanceData();
   const reimbursedTransactionIds = useMemo(() => {
     const payslipsById = new Map(payslips.map(payslip => [payslip.id, payslip]));
     const transactionsById = new Map(transactions.map(transaction => [transaction.id, transaction]));
@@ -1085,16 +1096,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 </PopoverTrigger>
                 <PopoverContent className="w-64 bg-card border border-border/60 rounded-xl p-4 shadow-xl space-y-4 z-50 font-sans">
                   <div className="space-y-2">
-                    <h4 className="text-xs font-semibold text-foreground">Status</h4>
-                    <Select value={statusFilter} onValueChange={(val: 'all' | 'pending' | 'reviewed' | 'uncategorised') => setStatusFilter(val)}>
+                    <h4 className="text-xs font-semibold text-foreground">View</h4>
+                    <Select value={statusFilter} onValueChange={(val: 'all' | 'needs-attention' | 'uncategorised') => setStatusFilter(val)}>
                       <SelectTrigger className="h-8 bg-background/50 border-border/40 rounded-lg text-xs">
-                        <SelectValue placeholder="All status" />
+                        <SelectValue placeholder="All transactions" />
                       </SelectTrigger>
                       <SelectContent className="bg-card border-border/40 z-[60]">
                         <SelectItem value="all" className="text-xs">All transactions</SelectItem>
+                        <SelectItem value="needs-attention" className="text-xs">Needs attention</SelectItem>
                         <SelectItem value="uncategorised" className="text-xs">Uncategorised only</SelectItem>
-                        <SelectItem value="pending" className="text-xs">Pending</SelectItem>
-                        <SelectItem value="reviewed" className="text-xs">Reviewed</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -1468,6 +1478,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                     <span className="truncate max-w-[110px]">{accInfo.name}</span>
                                   </span>
                                 )}
+                                <span className="hidden sm:inline-flex items-center text-xs leading-5 text-muted-foreground/80 bg-muted/25 border border-border/30 px-2 rounded-md shrink-0 font-sans">
+                                  {tx.id.startsWith('tl_') || tx.id.startsWith('stmt_') ? 'Bank' : 'You'}
+                                </span>
                               </div>
                             </div>
                           </div>
