@@ -70,7 +70,7 @@ export function HistoricalNetWorthCard() {
     <section
       data-palette="lavender"
       aria-label="Net worth history and UK tax wrappers"
-      className="surface-card rounded-2xl border border-border/40 bg-card/70 p-6 space-y-5 h-full flex flex-col justify-between"
+      className="surface-card rounded-2xl border border-border/40 bg-card/70 p-6 space-y-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 min-w-0">
