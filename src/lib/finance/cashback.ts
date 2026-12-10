@@ -1,0 +1,141 @@
+/**
+ * Cashback earned: all-time, per account, per year, and per month.
+ *
+ * Pure and deterministic (no "today"): sums in integer pence so totals never
+ * drift. Sign convention: `amount > 0` is money out, `amount < 0` is money in.
+ * Only money-in rows whose name looks like a cashback payout count; a
+ * money-out "cashback" row is a till cash withdrawal, never an earning.
+ */
+import type { MockTransaction } from './types';
+
+const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const CASHBACK_RES = [/\bcash\s?-?back\b/i, /\brebate\b/i, /^from rewards$/i];
+const EXCLUDE_RE = /refund|reversal/i;
+
+export type CashbackInput = Pick<MockTransaction, 'name' | 'amount' | 'date' | 'bankAccountId' | 'accountId'>;
+
+export interface CashbackSummary {
+  /** Positive GBP, rounded to pence. */
+  total: number;
+  count: number;
+  firstDate: string | null;
+  lastDate: string | null;
+  /** Sorted by total desc, then accountId asc (null last). */
+  byAccount: { accountId: string | null; total: number; count: number; lastDate: string }[];
+  /** Ascending. */
+  byYear: { year: number; total: number; count: number }[];
+  /** Ascending, contiguous from first to last month, zero-filled. */
+  byMonth: { key: string; total: number; count: number }[];
+}
+
+export function isCashbackTransaction(tx: { name: string; amount: number }): boolean {
+  if (!Number.isFinite(tx.amount) || tx.amount >= 0) return false;
+  const name = tx.name.trim();
+  if (EXCLUDE_RE.test(name)) return false;
+  return CASHBACK_RES.some(re => re.test(name));
+}
+
+function parseIso(raw: string | null | undefined) {
+  if (!raw) return null;
+  const m = ISO_DATE_RE.exec(raw.trim());
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  return { iso: `${m[1]}-${m[2]}-${m[3]}`, year, month };
+}
+
+const fromPence = (pence: number) => Math.round(pence) / 100;
+
+export function summarizeCashback(transactions: readonly CashbackInput[]): CashbackSummary {
+  let totalPence = 0;
+  let count = 0;
+  let firstDate: string | null = null;
+  let lastDate: string | null = null;
+  let first = { year: 0, month: 0 };
+  let last = { year: 0, month: 0 };
+  const accounts = new Map<string | null, { pence: number; count: number; lastDate: string }>();
+  const years = new Map<number, { pence: number; count: number }>();
+  const months = new Map<string, { pence: number; count: number }>();
+
+  for (const tx of transactions) {
+    if (!isCashbackTransaction(tx)) continue;
+    const d = parseIso(tx.date);
+    if (!d) continue;
+    const pence = Math.round(-tx.amount * 100);
+    if (pence <= 0) continue;
+
+    totalPence += pence;
+    count += 1;
+    if (!firstDate || d.iso < firstDate) {
+      firstDate = d.iso;
+      first = d;
+    }
+    if (!lastDate || d.iso > lastDate) {
+      lastDate = d.iso;
+      last = d;
+    }
+
+    const add = <K>(map: Map<K, { pence: number; count: number }>, key: K) => {
+      const b = map.get(key);
+      if (b) {
+        b.pence += pence;
+        b.count += 1;
+      } else {
+        map.set(key, { pence, count: 1 });
+      }
+    };
+    add(years, d.year);
+    add(months, `${d.year}-${String(d.month).padStart(2, '0')}`);
+
+    const acc = tx.bankAccountId ?? tx.accountId ?? null;
+    const a = accounts.get(acc);
+    if (a) {
+      a.pence += pence;
+      a.count += 1;
+      if (d.iso > a.lastDate) a.lastDate = d.iso;
+    } else {
+      accounts.set(acc, { pence, count: 1, lastDate: d.iso });
+    }
+  }
+
+  const byMonth: CashbackSummary['byMonth'] = [];
+  if (firstDate && lastDate) {
+    let y = first.year;
+    let m = first.month;
+    while (y < last.year || (y === last.year && m <= last.month)) {
+      const key = `${y}-${String(m).padStart(2, '0')}`;
+      const b = months.get(key);
+      byMonth.push({ key, total: b ? fromPence(b.pence) : 0, count: b?.count ?? 0 });
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+    }
+  }
+
+  const byAccount = [...accounts.entries()]
+    .map(([accountId, b]) => ({ accountId, total: fromPence(b.pence), count: b.count, lastDate: b.lastDate, pence: b.pence }))
+    .sort((a, b) => {
+      if (b.pence !== a.pence) return b.pence - a.pence;
+      if (a.accountId === b.accountId) return 0;
+      if (a.accountId === null) return 1;
+      if (b.accountId === null) return -1;
+      return a.accountId < b.accountId ? -1 : 1;
+    })
+    .map(({ pence: _pence, ...rest }) => rest);
+
+  return {
+    total: fromPence(totalPence),
+    count,
+    firstDate,
+    lastDate,
+    byAccount,
+    byYear: [...years.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([year, b]) => ({ year, total: fromPence(b.pence), count: b.count })),
+    byMonth,
+  };
+}

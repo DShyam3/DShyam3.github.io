@@ -8,6 +8,7 @@
 
 import { HistoricalNetWorthCard } from '../components/HistoricalNetWorthCard';
 import BankAccountsSection from '../components/BankAccountsSection';
+import { CashbackSummaryCard } from '../components/CashbackSummaryCard';
 import MembershipsSection from '../components/MembershipsSection';
 import CreditReportsSection from '../components/CreditReportsSection';
 
@@ -16,6 +17,7 @@ export default function AccountsSurface() {
     <div className="space-y-8">
       <HistoricalNetWorthCard />
       <BankAccountsSection />
+      <CashbackSummaryCard />
       <MembershipsSection />
       <CreditReportsSection />
     </div>

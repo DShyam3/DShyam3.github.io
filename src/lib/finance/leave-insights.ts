@@ -227,7 +227,8 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
       issues.push({ kind: 'duplicate', ids: [a.h.id, b.h.id], occasions: [a.h.occasion, b.h.occasion], days: shared });
     }
   }
-  if (allowanceUsed > allowance) issues.push({ kind: 'overbooked', over: allowanceUsed - allowance });
+  // Today's allowance setting says nothing about a past year.
+  if (year >= asOfYear && allowanceUsed > allowance) issues.push({ kind: 'overbooked', over: allowanceUsed - allowance });
 
   // --- Best (hindsight) and projected ---------------------------------------
   // shortcut: the planner computes year-1/year+1 bank holidays itself, so fetched dates for

@@ -146,12 +146,8 @@ type ProrationMethod = { counted: 'weekday' | 'calendar'; daysFor: (y: number, m
 const METHODS: ProrationMethod[] = [
   // a. working days at annual / 260
   { counted: 'weekday', daysFor: (y, m, _mo, annual) => ({ perDay: annual / 260, available: weekdaysInMonth(y, m) }) },
-  // b. working days in that month
-  { counted: 'weekday', daysFor: (y, m, monthly) => ({ perDay: monthly / weekdaysInMonth(y, m), available: weekdaysInMonth(y, m) }) },
-  // c. calendar days at annual / 365
+  // b. calendar days at annual / 365
   { counted: 'calendar', daysFor: (y, m, _mo, annual) => ({ perDay: annual / 365, available: daysInMonth(y, m) }) },
-  // d. calendar days in that month
-  { counted: 'calendar', daysFor: (y, m, monthly) => ({ perDay: monthly / daysInMonth(y, m), available: daysInMonth(y, m) }) },
 ];
 
 /**
@@ -271,7 +267,7 @@ const buildPayHistory = (entries: readonly BaseEntry[]): { payHistory: Employmen
   return { payHistory, payChanges };
 };
 
-const summarizeOne = (group: readonly Payslip[], asOf: string): EmploymentRecord => {
+const summarizeOne = (group: readonly Payslip[], asOf: string, paidElsewhereSince = false): EmploymentRecord => {
   const slips = [...group].sort((a, b) => (a.payDate < b.payDate ? -1 : a.payDate > b.payDate ? 1 : 0));
   const newest = slips[slips.length - 1];
   const employer = (newest.employer ?? '').trim() || 'Unattributed';
@@ -311,11 +307,13 @@ const summarizeOne = (group: readonly Payslip[], asOf: string): EmploymentRecord
     return run !== undefined && Math.abs(pence(b.base) - pence(run.monthlyBase)) <= 100;
   };
 
-  // A part month needs a full-month neighbour to prorate against; a pay rise or unpaid days do not qualify.
+  // A part month needs a full-month neighbour to prorate against. A rise that happens to equal a whole number
+  // of days (3250 -> 3520.83 at annual/260) can still read as a start; unpaid days on a current job never end it.
   const firstSlip = captured[0];
   const lastSlip = captured[captured.length - 1];
   let startDate: string | null = null;
   let endDate: string | null = null;
+  let dropTrailing = false;
   if (pos.length >= 2) {
     const [first, second] = pos;
     if (first.p === firstSlip && first.base < second.base - 0.01 && isFullMonth(second)) {
@@ -324,12 +322,13 @@ const summarizeOne = (group: readonly Payslip[], asOf: string): EmploymentRecord
     const lastB = pos[pos.length - 1];
     const prev = pos[pos.length - 2];
     if (lastB.p === lastSlip && lastB.base < prev.base - 0.01 && isFullMonth(prev)) {
-      endDate = endFrom(lastB.base, lastB.p.payDate, prev.base);
+      if (sinceLast > PRESENT_WITHIN_DAYS || paidElsewhereSince) endDate = endFrom(lastB.base, lastB.p.payDate, prev.base);
+      else dropTrailing = true; // unpaid days, not a pay cut: keep it out of the pay history
     }
   }
 
   const { payHistory, payChanges } = buildPayHistory(
-    toEntries(pos.filter(b => !(startDate !== null && b.p === firstSlip) && !(endDate !== null && b.p === lastSlip))),
+    toEntries(pos.filter(b => !(startDate !== null && b.p === firstSlip) && !((endDate !== null || dropTrailing) && b.p === lastSlip))),
   );
 
   // The job as it is now (or ended): the newest run that is not a single unconfirmed payslip.
@@ -343,7 +342,7 @@ const summarizeOne = (group: readonly Payslip[], asOf: string): EmploymentRecord
   }
   const annualSalary = monthlySalary === null ? null : fromPence(pence(monthlySalary) * 12);
 
-  const isCurrent = endDate === null && sinceLast >= -PRESENT_AHEAD_DAYS && sinceLast <= PRESENT_WITHIN_DAYS;
+  const isCurrent = endDate === null && !paidElsewhereSince && sinceLast >= -PRESENT_AHEAD_DAYS && sinceLast <= PRESENT_WITHIN_DAYS;
 
   // Without lines, an extra is gross over the run the payslip belongs to; the payslip that starts a later run is a raise.
   const extras: EmploymentExtra[] = [];
@@ -394,8 +393,12 @@ export const summarizeEmployment = (payslips: readonly Payslip[], asOf: string):
     if (list) list.push(p);
     else groups.set(key, [p]);
   }
+  const firsts = [...groups.values()].map(g => g.reduce((m, p) => (p.payDate < m ? p.payDate : m), g[0].payDate));
   return [...groups.values()]
-    .map(g => summarizeOne(g, asOf))
+    .map((g, i) => {
+      const last = g.reduce((m, p) => (p.payDate > m ? p.payDate : m), g[0].payDate);
+      return summarizeOne(g, asOf, firsts.some((f, j) => j !== i && f > last));
+    })
     .sort((a, b) => (a.lastPayDate < b.lastPayDate ? 1 : a.lastPayDate > b.lastPayDate ? -1 : 0));
 };
 

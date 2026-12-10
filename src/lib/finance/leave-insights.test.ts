@@ -99,6 +99,12 @@ describe('summarizeLeaveYear', () => {
     expect(r.projected).toBeNull();
   });
 
+  it('reports overbooking only for the asOf year onwards', () => {
+    const over = (year: number) => summarizeLeaveYear({ ...base, year, holidays: [hol('a', `${year}-06-01`, `${year}-06-05`, 27)] }).issues;
+    expect(over(2025)).toEqual([]);
+    expect(over(2026)).toContainEqual({ kind: 'overbooked', over: 2 });
+  });
+
   it('makes each half day its own break', () => {
     const r = summarizeLeaveYear({
       ...base,
@@ -141,7 +147,7 @@ describe('summarizeLeaveYear', () => {
     expect(r.breaks[0]).toMatchObject({ startDate: '2026-09-12', endDate: '2026-09-17' });
     // Independent merge: booked break plus every other recommended bridge, joined where they touch.
     const planned = p.breaks.map(b => [b.startDate, b.endDate] as const);
-    const touches = planned.filter(([s, e]) => e >= '2026-09-11' && s <= '2026-09-21');
+    const touches = planned.filter(([s, e]) => e >= '2026-09-11' && s <= '2026-09-19');
     expect(touches.length).toBeGreaterThan(0);
     const ivs = [['2026-09-12', '2026-09-17'] as const, ...planned].sort((x, y) => x[0].localeCompare(y[0]));
     const day = (iso: string) => Date.parse(iso) / 86_400_000;

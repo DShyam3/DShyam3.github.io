@@ -37,15 +37,35 @@ function Bar({ label, value, max, tone }: { label: string; value: number; max: n
   );
 }
 
+/**
+ * What one click may delete. A broken range has nothing worth keeping. Of a
+ * duplicate pair, only a booking lying wholly inside the other goes (the
+ * later of two identical ones): deleting the larger would lose the trip.
+ * Partly overlapping bookings get no button; which half is wrong is a guess.
+ */
+function deletable(issue: LeaveIssue, byId: ReadonlyMap<string, UserHoliday>): string[] {
+  if (issue.kind === 'invalid-range') return issue.ids;
+  if (issue.kind !== 'duplicate' || issue.ids.length !== 2) return [];
+  const [a, b] = issue.ids.map(id => byId.get(id));
+  if (!a || !b) return [];
+  const inside = (x: UserHoliday, y: UserHoliday) => x.startDate >= y.startDate && x.endDate <= y.endDate;
+  if (inside(b, a)) return [b.id];
+  if (inside(a, b)) return [a.id];
+  return [];
+}
+
 function issueText(issue: LeaveIssue, insight: LeaveYearInsight, byId: ReadonlyMap<string, UserHoliday>): string {
   if (issue.kind === 'duplicate') {
-    return `${issue.occasions.join(' and ')} book the same ${days(issue.days)}, so they count twice against ${insight.year}'s allowance. Delete one to get ${days(issue.days)} back.`;
+    return `${issue.occasions.join(' and ')} book the same ${days(issue.days)}, so they count twice against ${insight.year}'s allowance. ${deletable(issue, byId).length > 0 ? 'Delete' : 'Shorten'} one to get ${days(issue.days)} back.`;
   }
   if (issue.kind === 'invalid-range') {
     return issue.ids
       .map(id => byId.get(id))
       .filter((h): h is UserHoliday => Boolean(h))
-      .map(h => `"${h.occasion}" starts ${shortDate(h.startDate)} but its end date is ${shortDate(h.endDate)}, before it starts, so it counts for nothing and no month of the tracker shows it.`)
+      .map(h =>
+        `"${h.occasion}" starts ${shortDate(h.startDate)} but its end date is ${shortDate(h.endDate)}, before it starts, so no month of the tracker shows it` +
+        (issue.count > 0 ? `, yet it still uses ${days(issue.count)} of your allowance.` : '.'),
+      )
       .join(' ');
   }
   return `${insight.year} is booked ${days(issue.over)} over the ${insight.allowance}-day allowance.`;
@@ -54,6 +74,8 @@ function issueText(issue: LeaveIssue, insight: LeaveYearInsight, byId: ReadonlyM
 function YearInsight({ insight, byId, onDelete }: { insight: LeaveYearInsight; byId: ReadonlyMap<string, UserHoliday>; onDelete?: (id: string) => void }) {
   const [showBreaks, setShowBreaks] = useState(false);
   const { best, projected } = insight;
+  // Today's allowance setting says nothing about a past year's, so overbooking is only judged from this year on.
+  const issues = insight.issues.filter(issue => issue.kind !== 'overbooked' || insight.year >= new Date().getFullYear());
   const max = Math.max(insight.daysOff, best?.daysOff ?? 0, projected?.totalDaysOff ?? 0, 1);
   const gain = best ? best.daysOff - insight.daysOff : 0;
   const bestBreak = insight.breaks.reduce<LeaveYearInsight['breaks'][number] | null>(
@@ -102,15 +124,15 @@ function YearInsight({ insight, byId, onDelete }: { insight: LeaveYearInsight; b
         {best && (
           <p>
             {gain > 0
-              ? <>The best plan for the same {days(best.leaveDays)} gives <span className="font-semibold text-foreground">{days(gain)} more</span> off{best.breaks[0] ? `, led by ${best.breaks.slice().sort((a, b) => b.daysOff - a.daysOff)[0].label.replace(/\s*\([^)]*\)$/, '')}` : ''}.</>
-              : <>As good as the planner finds for {days(best.leaveDays)}.</>}
+              ? <>The best plan for {best.budget === insight.leaveDays ? 'the same ' : ''}{days(best.budget)} gives <span className="font-semibold text-foreground">{days(gain)} more</span> off{best.breaks[0] ? `, led by ${best.breaks.slice().sort((a, b) => b.daysOff - a.daysOff)[0].label.replace(/\s*\([^)]*\)$/, '')}` : ''}.</>
+              : <>As good as the planner finds for {days(best.budget)}.</>}
           </p>
         )}
         {projected && (
           <p>
             Planning the {days(insight.remaining)} left{projected.breaks.some(b => b.usesBirthday) ? ' and your birthday day' : ''} adds{' '}
             <span className="font-semibold text-foreground">{days(projected.daysOff)} off</span>, for {days(projected.totalDaysOff)} across{' '}
-            {insight.year}. The planner above lays it out.
+            {insight.year}, planned with default settings.
           </p>
         )}
         {bestBreak && insight.breaks.length > 1 && (
@@ -120,15 +142,14 @@ function YearInsight({ insight, byId, onDelete }: { insight: LeaveYearInsight; b
         )}
       </div>
 
-      {insight.issues.length > 0 && (
+      {issues.length > 0 && (
         <ul className="space-y-1 rounded-lg border border-chart-4/30 px-3 py-2 text-xs text-chart-4">
-          {insight.issues.map(issue => (
+          {issues.map(issue => (
             <li key={`${issue.kind}:${'ids' in issue ? issue.ids.join(',') : issue.over}`} className="[overflow-wrap:anywhere]">
               {issueText(issue, insight, byId)}
               {onDelete && 'ids' in issue && (
                 <span className="mt-1 flex flex-wrap gap-2">
-                  {/* A duplicate keeps its first booking; a broken range has nothing worth keeping. */}
-                  {(issue.kind === 'duplicate' ? issue.ids.slice(1) : issue.ids).map(id => (
+                  {deletable(issue, byId).map(id => (
                     <button
                       key={id}
                       type="button"
@@ -151,7 +172,7 @@ function YearInsight({ insight, byId, onDelete }: { insight: LeaveYearInsight; b
             type="button"
             onClick={() => setShowBreaks(open => !open)}
             aria-expanded={showBreaks}
-            aria-controls={breaksId}
+            aria-controls={showBreaks ? breaksId : undefined}
             className="inline-flex min-h-8 items-center gap-1 rounded-md text-xs text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11"
           >
             <ChevronDown className={cn('h-3.5 w-3.5 transition-transform duration-200', showBreaks && 'rotate-180')} aria-hidden="true" />
@@ -191,9 +212,8 @@ export function LeaveInsights({
   holidays,
   allowance,
   region,
-  browsedYear,
-  bankHolidays,
-  bankHolidaysMap,
+  fetchedBankHolidays,
+  fetchedBankHolidaysMap,
   birthdayLeaveEnabled,
   birthdayLeaveRule,
   birthdayMonth,
@@ -203,10 +223,9 @@ export function LeaveInsights({
   holidays: readonly UserHoliday[];
   allowance: number;
   region?: UkHolidayRegion;
-  /** The year the tracker shows, whose fetched bank holidays are passed in. */
-  browsedYear: number;
-  bankHolidays: string[];
-  bankHolidaysMap: Record<string, string>;
+  /** gov.uk bank holidays for any years; computed ones fill the rest. */
+  fetchedBankHolidays: string[];
+  fetchedBankHolidaysMap: Record<string, string>;
   birthdayLeaveEnabled?: boolean;
   birthdayLeaveRule?: BirthdayLeaveRule;
   birthdayMonth?: number | null;
@@ -223,13 +242,14 @@ export function LeaveInsights({
         allowance,
         holidays,
         region,
-        ...(year === browsedYear ? { bankHolidays, bankHolidaysMap } : {}),
+        fetchedBankHolidays,
+        fetchedBankHolidaysMap,
         birthdayLeaveEnabled,
         birthdayLeaveRule,
         birthday: birthdayMonth && birthdayDay ? { month: birthdayMonth, day: birthdayDay } : null,
       }),
     );
-  }, [holidays, allowance, region, browsedYear, bankHolidays, bankHolidaysMap, birthdayLeaveEnabled, birthdayLeaveRule, birthdayMonth, birthdayDay]);
+  }, [holidays, allowance, region, fetchedBankHolidays, fetchedBankHolidaysMap, birthdayLeaveEnabled, birthdayLeaveRule, birthdayMonth, birthdayDay]);
 
   const byId = useMemo(() => new Map(holidays.map(h => [h.id, h])), [holidays]);
 
