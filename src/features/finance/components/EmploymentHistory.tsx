@@ -246,7 +246,7 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
       {(linked.length > 0 || unlinkedPay.length > 0) && (
         <section aria-labelledby="job-progression-heading" className="space-y-3">
           <h3 id="job-progression-heading" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Progression</h3>
-          <ol className="space-y-4 border-l border-border/60 pl-4">
+          <ol className="ml-1 space-y-4 border-l border-border/60 pl-4">
             {linked.map(({ role, pay }) => (
               <li key={role.id} className="relative">
                 <span className="absolute -left-4 top-1 h-2 w-2 -translate-x-1/2 rounded-full bg-primary" aria-hidden="true" />
