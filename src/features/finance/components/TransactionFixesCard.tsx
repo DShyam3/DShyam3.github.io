@@ -102,7 +102,7 @@ export function TransactionFixesCard() {
               merchant={fix.merchantName}
               fallbackName={fix.merchantName}
               isIncome={fix.kind === 'refund_match' || fix.amount < 0}
-              cachedLogo={merchantLogos[resolveMerchant(fix.merchantName).slug]}
+              cachedLogo={merchantLogos.get(resolveMerchant(fix.merchantName).slug)}
             />
             <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-foreground truncate">

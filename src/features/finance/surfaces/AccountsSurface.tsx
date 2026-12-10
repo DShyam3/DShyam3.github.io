@@ -1,10 +1,12 @@
 /**
- * Accounts — the Wealth surface (REHAUL_PLAN.md 7.C).
+ * Net worth — unified balance sheet surface.
  *
- * Coordinates bank accounts, reward memberships and credit reports. Debts and
- * the student loan have their own sections.
+ * Shows the 2020-to-now net worth chart with time ranges, reconstructed vs
+ * snapshot provenance, UK ISA/Pension allowance bars, grouped accounts (Cash,
+ * Cards, Investments & Pensions), memberships, and credit reports.
  */
 
+import { HistoricalNetWorthCard } from '../components/HistoricalNetWorthCard';
 import BankAccountsSection from '../components/BankAccountsSection';
 import MembershipsSection from '../components/MembershipsSection';
 import CreditReportsSection from '../components/CreditReportsSection';
@@ -12,6 +14,7 @@ import CreditReportsSection from '../components/CreditReportsSection';
 export default function AccountsSurface() {
   return (
     <div className="space-y-8">
+      <HistoricalNetWorthCard />
       <BankAccountsSection />
       <MembershipsSection />
       <CreditReportsSection />

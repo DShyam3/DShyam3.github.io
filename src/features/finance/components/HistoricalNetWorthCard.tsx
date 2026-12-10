@@ -18,6 +18,7 @@ export function HistoricalNetWorthCard() {
     payslips,
   } = useFinanceData();
   const [includeStudentLoan, setIncludeStudentLoan] = useState(false);
+  const [range, setRange] = useState<'1m' | '1y' | 'all'>('all');
 
   const today = toISODate(new Date());
 
@@ -53,52 +54,94 @@ export function HistoricalNetWorthCard() {
   const isaPct = Math.min(100, (taxWrappers.isaUsed / taxWrappers.isaLimit) * 100);
   const pensionPct = Math.min(100, (taxWrappers.pensionUsed / taxWrappers.pensionLimit) * 100);
 
+  const visibleSeries = useMemo(() => {
+    if (range === '1m') return nw.series.slice(-2);
+    if (range === '1y') return nw.series.slice(-12);
+    return nw.series;
+  }, [nw.series, range]);
+
+  const snapshotCount = useMemo(
+    () => visibleSeries.filter(p => p.source === 'snapshot').length,
+    [visibleSeries],
+  );
+  const reconstructedCount = Math.max(0, visibleSeries.length - snapshotCount);
+
   return (
     <section
       data-palette="lavender"
       aria-label="Net worth history and UK tax wrappers"
       className="surface-card rounded-2xl border border-border/40 bg-card/70 p-6 space-y-5 h-full flex flex-col justify-between"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
             <h4 className="text-sm font-semibold font-sans text-foreground">
-              Net worth <span className="font-mono font-normal text-xs text-muted-foreground">({nw.series[0]?.month.slice(0, 4) ?? today.slice(0, 4)}–{today.slice(0, 4)})</span>
+              Net worth <span className="font-mono font-normal text-xs text-muted-foreground">({visibleSeries[0]?.month.slice(0, 4) ?? today.slice(0, 4)}–{today.slice(0, 4)})</span>
             </h4>
             <InfoTip title="Historical Net Worth">
               <p>Reconstructed month-by-month backwards from your anchored account balances using settled transactions, overlaid with nightly snapshots.</p>
             </InfoTip>
           </div>
           <div className="flex flex-wrap items-baseline gap-3">
-            <span className="text-xl font-bold font-mono tabular-nums text-foreground">
+            <span className="text-2xl font-bold font-mono tabular-nums text-foreground">
               {nw.currentNetWorth < 0 ? `-${formatGBP(Math.abs(nw.currentNetWorth))}` : formatGBP(nw.currentNetWorth)}
             </span>
             <span className="text-xs font-sans text-muted-foreground">
               Assets <span className="font-mono">{formatGBP(nw.currentAssets)}</span> · Liabilities <span className="font-mono">{formatGBP(nw.currentLiabilities)}</span>
             </span>
           </div>
+          <p className="text-xs font-sans text-muted-foreground">
+            {snapshotCount > 0 && reconstructedCount > 0
+              ? `${reconstructedCount} reconstructed months · ${snapshotCount} verified snapshots`
+              : snapshotCount > 0
+                ? `${snapshotCount} verified snapshots`
+                : `${reconstructedCount} months reconstructed from settled ledger`}
+          </p>
         </div>
 
-        {nw.studentLoanBalance > 0 && (
-          <button
-            type="button"
-            onClick={() => setIncludeStudentLoan(v => !v)}
-            className={cn(
-              'rounded-xl border px-3 py-1 text-xs font-sans transition-colors',
-              includeStudentLoan
-                ? 'border-primary/40 bg-primary/10 text-primary font-medium'
-                : 'border-border/40 bg-background/40 text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {includeStudentLoan ? 'Student loan: Included' : 'Student loan: Excluded'}
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-1 rounded-xl border border-border/40 bg-muted/30 p-1 font-sans text-xs">
+            {([
+              ['1m', '1M'],
+              ['1y', '1Y'],
+              ['all', 'Since 2020'],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setRange(key)}
+                className={cn(
+                  'px-2 py-1 rounded-lg transition-colors whitespace-nowrap',
+                  range === key
+                    ? 'bg-card text-foreground font-semibold shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {nw.studentLoanBalance > 0 && (
+            <button
+              type="button"
+              onClick={() => setIncludeStudentLoan(v => !v)}
+              className={cn(
+                'rounded-xl border px-3 py-1 text-xs font-sans transition-colors',
+                includeStudentLoan
+                  ? 'border-primary/40 bg-primary/10 text-primary font-medium'
+                  : 'border-border/40 bg-background/40 text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {includeStudentLoan ? 'Student loan: Included' : 'Student loan: Excluded'}
+            </button>
+          )}
+        </div>
       </div>
 
-      {nw.series.length > 1 && (
+      {visibleSeries.length > 1 && (
         <div className="h-44 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={nw.series}>
+            <AreaChart data={visibleSeries}>
               <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border) / 0.3)" vertical={false} />
               <XAxis dataKey="month" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} minTickGap={28} />
               <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={56} tickFormatter={v => `£${Math.round(v / 1000)}k`} />

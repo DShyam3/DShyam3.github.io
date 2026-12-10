@@ -60,7 +60,6 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   Briefcase,
-  CreditCard,
   Eye,
   EyeOff,
   Landmark,
@@ -70,7 +69,6 @@ import {
   Receipt,
   Repeat,
   Target,
-  TrendingUp,
 } from 'lucide-react';
 import { useHiddenFigures } from './useHiddenFigures';
 import type {
@@ -99,16 +97,14 @@ type FinanceNavItem = {
 };
 
 const FINANCE_NAV: readonly FinanceNavItem[] = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard, tabs: ['dashboard'] },
+  { id: 'today', label: 'Today', icon: LayoutDashboard, tabs: ['dashboard'] },
   { id: 'transactions', label: 'Transactions', icon: Receipt, tabs: ['transactions', 'transfers'] },
-  { id: 'subscriptions', label: 'Subscriptions', icon: Repeat, tabs: ['recurrings'] },
+  { id: 'net-worth', label: 'Net worth', icon: Landmark, tabs: ['accounts', 'investments', 'debts', 'student-loan'] },
+  { id: 'recurring', label: 'Recurring', icon: Repeat, tabs: ['recurrings'] },
   { id: 'budget', label: 'Budget', icon: PieChart, tabs: ['budget'] },
-  { id: 'cash-flow', label: 'Cash Flow', icon: ArrowLeftRight, tabs: ['cash-flow'] },
-  { id: 'accounts', label: 'Accounts', icon: Landmark, tabs: ['accounts'] },
-  { id: 'investments', label: 'Investments', icon: TrendingUp, tabs: ['investments'] },
-  { id: 'debts', label: 'Debts & Loans', icon: CreditCard, tabs: ['debts', 'student-loan'] },
-  { id: 'goals', label: 'Goals & Plan', icon: Target, tabs: ['goals', 'forecast', 'scenarios', 'retirement'] },
-  { id: 'income', label: 'Income & Tax', icon: Briefcase, tabs: ['tax-income', 'tax-calculator', 'money-hub'] },
+  { id: 'cash-flow', label: 'Cash flow', icon: ArrowLeftRight, tabs: ['cash-flow'] },
+  { id: 'goals', label: 'Goals & plan', icon: Target, tabs: ['goals', 'forecast', 'scenarios', 'retirement'] },
+  { id: 'income', label: 'Income & tax', icon: Briefcase, tabs: ['tax-income', 'tax-calculator', 'money-hub'] },
 ];
 
 /**

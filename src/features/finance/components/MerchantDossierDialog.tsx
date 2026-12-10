@@ -51,7 +51,7 @@ export function MerchantDossierDialog({
                   merchant={dossier.canonicalName}
                   fallbackName={dossier.canonicalName}
                   isIncome={false}
-                  cachedLogo={merchantLogos[resolveMerchant(dossier.canonicalName).slug]}
+                  cachedLogo={merchantLogos.get(resolveMerchant(dossier.canonicalName).slug)}
                 />
                 <div className="min-w-0">
                   <DialogTitle className="text-base font-semibold truncate">

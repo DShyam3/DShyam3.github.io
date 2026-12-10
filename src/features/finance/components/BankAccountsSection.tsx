@@ -18,6 +18,7 @@ import { CooldownCountdown } from '@/components/shared/CooldownCountdown';
 import { BankSyncStatus } from './BankSyncStatus';
 import { BankLogo } from './BankLogo';
 import { toISODate } from '@/lib/finance/dates';
+import { computeLiquidCash } from '@/lib/finance/pacing';
 import { ArrowUpRight, ChevronDown, Clock, Link2, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 
 /**
@@ -226,28 +227,22 @@ export default function BankAccountsSection() {
           </div>
         </div>
 
-        {/* Monarch-style 3-tile balance snapshot (active accounts only) */}
+        {/* Monarch-style 3-tile balance snapshot (single tested liquid calculation) */}
         {(() => {
-          const cashTotal = activeAccounts
-            .filter(a => a.type === 'checking' || a.type === 'savings')
-            .reduce((sum, a) => sum + (a.balance || 0), 0);
-          const creditDebt = activeAccounts
-            .filter(a => a.type === 'credit')
-            .reduce((sum, a) => sum + Math.abs(Math.min(0, a.balance || 0)), 0);
-          const netLiquid = cashTotal - creditDebt;
+          const { cashAndSavings, liveCreditCardDebt, netLiquidCash } = computeLiquidCash(bankAccounts);
           return (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-1">
                 <p className="text-xs font-sans font-medium text-muted-foreground">Cash &amp; savings</p>
-                <p className="text-2xl font-bold font-mono tabular-nums text-foreground">{formatGBP(cashTotal)}</p>
+                <p className="text-2xl font-bold font-mono tabular-nums text-foreground">{formatGBP(cashAndSavings)}</p>
                 <p className="text-xs font-sans text-muted-foreground">
                   {activeAccounts.filter(a => a.type === 'checking' || a.type === 'savings').length} active deposit accounts
                 </p>
               </div>
               <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-1">
                 <p className="text-xs font-sans font-medium text-muted-foreground">Credit card balances</p>
-                <p className={cn('text-2xl font-bold font-mono tabular-nums', creditDebt > 0 ? 'text-destructive' : 'text-foreground')}>
-                  {creditDebt > 0 ? `-${formatGBP(creditDebt)}` : formatGBP(0)}
+                <p className={cn('text-2xl font-bold font-mono tabular-nums', liveCreditCardDebt > 0 ? 'text-destructive' : 'text-foreground')}>
+                  {liveCreditCardDebt > 0 ? `-${formatGBP(liveCreditCardDebt)}` : formatGBP(0)}
                 </p>
                 <p className="text-xs font-sans text-muted-foreground">
                   {activeAccounts.filter(a => a.type === 'credit').length} active credit cards
@@ -255,8 +250,8 @@ export default function BankAccountsSection() {
               </div>
               <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-1">
                 <p className="text-xs font-sans font-medium text-muted-foreground">Net liquid cash</p>
-                <p className={cn('text-2xl font-bold font-mono tabular-nums', netLiquid < 0 ? 'text-destructive' : 'text-positive')}>
-                  {netLiquid < 0 ? `-${formatGBP(Math.abs(netLiquid))}` : formatGBP(netLiquid)}
+                <p className={cn('text-2xl font-bold font-mono tabular-nums', netLiquidCash < 0 ? 'text-destructive' : 'text-positive')}>
+                  {netLiquidCash < 0 ? `-${formatGBP(Math.abs(netLiquidCash))}` : formatGBP(netLiquidCash)}
                 </p>
                 <p className="text-xs font-sans text-muted-foreground">Cash minus live card balances</p>
               </div>
@@ -652,6 +647,36 @@ export default function BankAccountsSection() {
                   className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                   required
                 />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="edit-acc-sort" className="text-xs font-mono text-muted-foreground">Sort Code</Label>
+                  <Input
+                    id="edit-acc-sort"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    pattern="\d{6}"
+                    title="Six digits"
+                    placeholder="123456"
+                    value={activeAccount.sortCode ?? ''}
+                    onChange={(e) => setActiveAccount({ ...activeAccount, sortCode: e.target.value.replace(/\D/g, '').slice(0, 6) || null })}
+                    className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="edit-acc-last4" className="text-xs font-mono text-muted-foreground">Account / Card Last 4</Label>
+                  <Input
+                    id="edit-acc-last4"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    pattern="\d{4}"
+                    title="Last four digits"
+                    placeholder="1234"
+                    value={activeAccount.accountNumberLast4 ?? ''}
+                    onChange={(e) => setActiveAccount({ ...activeAccount, accountNumberLast4: e.target.value.replace(/\D/g, '').slice(-4) || null })}
+                    className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
+                  />
+                </div>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="edit-acc-balance" className="text-xs font-mono text-muted-foreground">

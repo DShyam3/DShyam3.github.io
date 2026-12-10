@@ -124,7 +124,7 @@ export function SubscriptionRadarSection() {
                     merchant={sub.canonicalName}
                     fallbackName={sub.canonicalName}
                     isIncome={false}
-                    cachedLogo={merchantLogos[resolveMerchant(sub.canonicalName).slug]}
+                    cachedLogo={merchantLogos.get(resolveMerchant(sub.canonicalName).slug)}
                   />
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">

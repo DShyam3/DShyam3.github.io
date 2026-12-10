@@ -564,10 +564,30 @@ export function AccountInspector({
   onToggleClosed?: () => void;
   onDelete: () => void;
 }) {
+  const wrapperLabel = /\blisa\b/i.test(account.name)
+    ? 'LISA'
+    : /\bisa\b/i.test(account.name)
+      ? 'ISA'
+      : /\b(pension|sipp)\b/i.test(account.name)
+        ? 'Pension'
+        : null;
+  // Sort code + last 4 tell apart same-named accounts at one bank.
+  const identifier = [
+    account.sortCode ? account.sortCode.replace(/(\d{2})(\d{2})(\d{2})/, '$1-$2-$3') : null,
+    account.accountNumberLast4 ? `••${account.accountNumberLast4}` : null,
+  ].filter(Boolean).join(' ');
+  const subtitleParts = [
+    account.issuer,
+    identifier || null,
+    account.type,
+    wrapperLabel,
+    account.closedOn ? `Closed ${account.closedOn}` : null,
+  ].filter(Boolean);
+
   return (
     <RecordInspector
       title={account.name}
-      subtitle={`${account.issuer} · ${account.type}${account.closedOn ? ` · Closed ${account.closedOn}` : ''}`}
+      subtitle={subtitleParts.join(' · ')}
       leading={<BankLogo name={account.issuer || account.name} />}
       value={formatGBP(account.balance)}
       palette={account.type === 'credit' ? 'peach' : account.type === 'savings' ? 'sage' : 'sky'}
