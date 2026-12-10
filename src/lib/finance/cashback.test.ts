@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { isCashbackTransaction, summarizeCashback, type CashbackInput } from './cashback';
+
+const tx = (
+  name: string,
+  amount: number,
+  date: string,
+  bankAccountId?: string | null,
+  accountId?: string | null,
+): CashbackInput => ({ name, amount, date, bankAccountId, accountId }) as CashbackInput;
+
+describe('isCashbackTransaction', () => {
+  it('accepts money-in cashback, rebate and Chase rewards payouts', () => {
+    for (const name of ['Barclaycard Cashback', 'CASHBACK REWARD', 'Cashback Rewards, VISA Clo', 'Cash back', 'Cashback Rebate', ' From Rewards ']) {
+      expect(isCashbackTransaction({ name, amount: -1 })).toBe(true);
+    }
+  });
+
+  it('rejects money-out, zero, non-finite, refunds and unrelated names', () => {
+    expect(isCashbackTransaction({ name: 'CASHBACK', amount: 20 })).toBe(false);
+    expect(isCashbackTransaction({ name: 'Cashback', amount: 0 })).toBe(false);
+    expect(isCashbackTransaction({ name: 'Cashback', amount: Number.NaN })).toBe(false);
+    expect(isCashbackTransaction({ name: 'Cashback refund', amount: -5 })).toBe(false);
+    expect(isCashbackTransaction({ name: 'Cashback reversal', amount: -5 })).toBe(false);
+    expect(isCashbackTransaction({ name: 'B/CARD REWARDS', amount: 30 })).toBe(false);
+    expect(isCashbackTransaction({ name: 'From Rewards Saver', amount: -5 })).toBe(false);
+  });
+});
+
+describe('summarizeCashback', () => {
+  it('returns zeros and empty arrays for empty input', () => {
+    expect(summarizeCashback([])).toEqual({
+      total: 0,
+      count: 0,
+      firstDate: null,
+      lastDate: null,
+      byAccount: [],
+      byYear: [],
+      byMonth: [],
+    });
+  });
+
+  it('handles a single row', () => {
+    const s = summarizeCashback([tx('Cashback', -1.5, '2026-03-04', 'a')]);
+    expect(s.total).toBe(1.5);
+    expect(s.count).toBe(1);
+    expect(s.firstDate).toBe('2026-03-04');
+    expect(s.lastDate).toBe('2026-03-04');
+    expect(s.byMonth).toEqual([{ key: '2026-03', total: 1.5, count: 1 }]);
+    expect(s.byYear).toEqual([{ year: 2026, total: 1.5, count: 1 }]);
+    expect(s.byAccount).toEqual([{ accountId: 'a', total: 1.5, count: 1, lastDate: '2026-03-04' }]);
+  });
+
+  it('excludes money-out cashback, card payments and Rewards Saver', () => {
+    const s = summarizeCashback([
+      tx('CASHBACK', 50, '2026-01-01', 'a'),
+      tx('B/CARD REWARDS', 30, '2026-01-02', 'a'),
+      tx('From Rewards', -2, '2026-01-03', 'a'),
+      tx('From Rewards Saver', -100, '2026-01-04', 'a'),
+    ]);
+    expect(s.total).toBe(2);
+    expect(s.count).toBe(1);
+  });
+
+  it('skips invalid dates entirely', () => {
+    const s = summarizeCashback([tx('Cashback', -5, 'not-a-date', 'a'), tx('Cashback', -5, '2026-13-01', 'a'), tx('Cashback', -1, '2026-02-01', 'a')]);
+    expect(s.total).toBe(1);
+    expect(s.count).toBe(1);
+  });
+
+  it('sums in pence so float drift does not leak', () => {
+    const s = summarizeCashback([tx('Cashback', -0.1, '2026-01-01', 'a'), tx('Cashback', -0.2, '2026-01-02', 'a')]);
+    expect(s.total).toBe(0.3);
+    expect(s.byMonth[0].total).toBe(0.3);
+  });
+
+  it('fills month gaps with zero and orders years ascending across a year boundary', () => {
+    const s = summarizeCashback([
+      tx('Cashback', -2, '2026-03-10', 'a'),
+      tx('Cashback', -1, '2025-11-30', 'a'),
+      tx('Cashback', -3, '2026-01-15', 'a'),
+    ]);
+    expect(s.byMonth.map(m => m.key)).toEqual(['2025-11', '2025-12', '2026-01', '2026-02', '2026-03']);
+    expect(s.byMonth[1]).toEqual({ key: '2025-12', total: 0, count: 0 });
+    expect(s.byMonth[3]).toEqual({ key: '2026-02', total: 0, count: 0 });
+    expect(s.byYear).toEqual([
+      { year: 2025, total: 1, count: 1 },
+      { year: 2026, total: 5, count: 2 },
+    ]);
+    expect(s.firstDate).toBe('2025-11-30');
+    expect(s.lastDate).toBe('2026-03-10');
+  });
+
+  it('buckets rows with no account under null and prefers bankAccountId over accountId', () => {
+    const s = summarizeCashback([
+      tx('Cashback', -1, '2026-01-01'),
+      tx('Cashback', -2, '2026-01-02', null, 'acc'),
+      tx('Cashback', -4, '2026-01-03', 'bank', 'acc'),
+    ]);
+    expect(s.byAccount.map(a => a.accountId)).toEqual(['bank', 'acc', null]);
+  });
+
+  it('orders accounts by total desc then accountId asc, with lastDate per account', () => {
+    const s = summarizeCashback([
+      tx('Cashback', -2, '2026-01-01', 'b'),
+      tx('Cashback', -2, '2026-02-01', 'a'),
+      tx('Cashback', -1, '2026-01-05', 'c'),
+      tx('Cashback', -1, '2026-03-05', 'c'),
+      tx('Cashback', -5, '2026-01-05', 'z'),
+    ]);
+    expect(s.byAccount.map(a => a.accountId)).toEqual(['z', 'a', 'b', 'c']);
+    expect(s.byAccount[3]).toEqual({ accountId: 'c', total: 2, count: 2, lastDate: '2026-03-05' });
+  });
+});

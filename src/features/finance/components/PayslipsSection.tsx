@@ -1005,6 +1005,14 @@ export function PayslipsSection() {
       <PayslipRescanDialog open={isRescanOpen} onOpenChange={setIsRescanOpen} />
 
       {deleteDialog}
+      <JobDialog
+        job={openJob}
+        orgs={orgs}
+        thisMonth={career.thisMonth}
+        salarySacrifice={settings.pensionType === 'salary_sacrifice'}
+        benefitsAnnual={benefitsAnnual}
+        onOpenChange={open => { if (!open) setOpenJobKey(null); }}
+      />
     </div>
   );
 }

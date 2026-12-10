@@ -2,9 +2,9 @@
  * The leave planner's answer: the plan's headline, then each break it
  * suggests with the days it would book drawn as a strip.
  *
- * Breaks whose days overlap are alternatives -- booking one changes the
- * other -- so they share a card as "or" rows instead of reading as two
- * separate trips. A break that needs more leave than is left cannot be
+ * Each recommended break gets a card; breaks the plan passed over that
+ * overlap it are its alternatives, shown as "or" rows, since booking one
+ * changes the other. A break that needs more leave than is left cannot be
  * booked from here; it says how many days it needs instead.
  */
 
@@ -30,7 +30,7 @@ const DAY_STYLE: Record<DayKind, string> = {
 };
 const DAY_LABEL: Record<DayKind, string> = {
   book: 'To book',
-  booked: 'Booked',
+  booked: 'Booked or planned',
   bank: 'Bank holiday',
   weekend: 'Weekend',
 };
@@ -52,24 +52,42 @@ const dayLabel = (iso: string, weekday = false) => formatUkDate(iso, weekday).re
 /** "Christmas & New Year (Ultimate Shutdown)" -> "Christmas & New Year". */
 const cleanLabel = (label: string) => label.replace(/\s*\([^)]*\)\s*$/, '').trim() || label;
 
-/** Bridges whose breaks overlap, oldest first; the recommended (or longest) one leads. */
+const overlaps = (a: OptimalHolidayBridge, b: OptimalHolidayBridge) =>
+  a.breakStartDate <= b.breakEndDate && b.breakStartDate <= a.breakEndDate;
+
+/**
+ * One card per recommended bridge, with the non-recommended bridges that
+ * overlap it as its alternatives. Recommended bridges never share a card:
+ * the planner books them together (an extension rides on the bridge it
+ * extends), so neither is an "or" of the other. Leftover bridges that
+ * overlap nothing recommended group among themselves.
+ */
 function groupAlternatives(bridges: readonly OptimalHolidayBridge[]): OptimalHolidayBridge[][] {
-  const sorted = [...bridges].sort((a, b) => a.breakStartDate.localeCompare(b.breakStartDate));
-  const groups: OptimalHolidayBridge[][] = [];
+  const byStart = (a: OptimalHolidayBridge, b: OptimalHolidayBridge) => a.breakStartDate.localeCompare(b.breakStartDate);
+  const recommended = bridges.filter(b => b.recommended).sort(byStart);
+  const groups = recommended.map(b => [b]);
+  const loose: OptimalHolidayBridge[] = [];
+  for (const bridge of bridges.filter(b => !b.recommended).sort(byStart)) {
+    const home = groups.find(([lead]) => overlaps(lead, bridge));
+    if (home) home.push(bridge);
+    else loose.push(bridge);
+  }
   let groupEnd = '';
-  for (const bridge of sorted) {
-    const current = groups[groups.length - 1];
+  const looseGroups: OptimalHolidayBridge[][] = [];
+  for (const bridge of loose) {
+    const current = looseGroups[looseGroups.length - 1];
     if (current && bridge.breakStartDate <= groupEnd) {
       current.push(bridge);
       if (bridge.breakEndDate > groupEnd) groupEnd = bridge.breakEndDate;
     } else {
-      groups.push([bridge]);
+      looseGroups.push([bridge]);
       groupEnd = bridge.breakEndDate;
     }
   }
-  return groups.map(group =>
-    [...group].sort((a, b) => Number(b.recommended) - Number(a.recommended) || b.totalDaysOff - a.totalDaysOff),
-  );
+  return [
+    ...groups.map(([lead, ...rest]) => [lead, ...rest.sort((a, b) => b.totalDaysOff - a.totalDaysOff)]),
+    ...looseGroups.map(group => [...group].sort((a, b) => b.totalDaysOff - a.totalDaysOff)),
+  ].sort((a, b) => byStart(a[0], b[0]));
 }
 
 function DayStrip({ bridge, bankHolidays }: { bridge: OptimalHolidayBridge; bankHolidays: ReadonlySet<string> }) {
@@ -102,6 +120,7 @@ export function LeaveSuggestions({
   daysLeft,
   allowance,
   region,
+  fetchedBankHolidays,
   onBook,
   onBookAll,
   onPlanNextYear,
@@ -111,6 +130,8 @@ export function LeaveSuggestions({
   daysLeft: number;
   allowance: number;
   region?: UkHolidayRegion;
+  /** gov.uk dates, which carry one-off holidays the computed list lacks. */
+  fetchedBankHolidays?: readonly string[];
   onBook: (bridge: OptimalHolidayBridge) => void;
   onBookAll: () => void;
   /** Offered once this year's allowance is used up. */
@@ -118,16 +139,21 @@ export function LeaveSuggestions({
 }) {
   const [showMore, setShowMore] = useState(false);
   const bankHolidays = useMemo(
-    () => new Set([plan.year - 1, plan.year, plan.year + 1].flatMap(y => computeUkBankHolidaysForYear(y, region).map(e => e.date))),
-    [plan.year, region],
+    () => new Set([
+      ...[plan.year - 1, plan.year, plan.year + 1].flatMap(y => computeUkBankHolidaysForYear(y, region).map(e => e.date)),
+      ...(fetchedBankHolidays ?? []),
+    ]),
+    [plan.year, region, fetchedBankHolidays],
   );
   const groups = useMemo(() => groupAlternatives(plan.bridges), [plan.bridges]);
-  const canAfford = (bridge: OptimalHolidayBridge) => bridge.leaveDaysRequired <= daysLeft;
+  const canAfford = (bridge: OptimalHolidayBridge) => bridge.leaveDaysRequired === 0 || bridge.leaveDaysRequired <= daysLeft;
   const planned = groups.filter(group => group.some(b => b.recommended));
   const others = groups.filter(group => !group.some(b => b.recommended));
   const affordableOthers = others.filter(group => group.some(canAfford));
-  const shown = showMore ? [...planned, ...others] : planned.length > 0 ? planned : affordableOthers;
-  const hiddenCount = groups.length - shown.length;
+  const collapsedSet = planned.length > 0 ? planned : affordableOthers;
+  const shown = showMore ? groups : collapsedSet;
+  const hiddenCount = groups.length - collapsedSet.length;
+  const recommendedCount = plan.bridges.filter(b => b.recommended).length;
   const efficiency = plan.recommendedLeaveDays + (plan.recommendedUsesBirthday ? 1 : 0) > 0
     ? plan.recommendedTotalDaysOff / (plan.recommendedLeaveDays + (plan.recommendedUsesBirthday ? 1 : 0))
     : null;
@@ -155,7 +181,7 @@ export function LeaveSuggestions({
             onClick={onBookAll}
             className="h-8 shrink-0 rounded-lg px-3 text-xs [@media(pointer:coarse)]:min-h-11"
           >
-            Book all {planned.length}
+            Book all {recommendedCount}
           </Button>
         </div>
       ) : (
@@ -180,8 +206,11 @@ export function LeaveSuggestions({
             </div>
           ) : (
             <span>
-              No break beats using your <span className="font-semibold text-foreground tabular-nums">{daysLeft}</span>{' '}
-              {daysLeft === 1 ? 'day' : 'days'} whenever suits you.
+              {plan.reservedDays > 0 && plan.reservedDays >= daysLeft ? (
+                <>All <span className="font-semibold text-foreground tabular-nums">{plan.reservedDays}</span> days left are kept in reserve, so nothing is planned. Lower the reserve in Plan preferences to plan with them.</>
+              ) : (
+                <>No break beats using your <span className="font-semibold text-foreground tabular-nums">{daysLeft}</span>{' '}{daysLeft === 1 ? 'day' : 'days'} whenever suits you.</>
+              )}
             </span>
           )}
         </div>

@@ -636,6 +636,9 @@ serve(async (req) => {
         updated_at: string
         /** Cards only, and only when the bank returned one; see the upsert. */
         credit_limit?: number
+        /** Only when the bank returned them; see importedAccountIdentifiers. */
+        sort_code?: string
+        account_number_last4?: string
       }
       type SyncedTxRow = {
         is_default: boolean
@@ -754,11 +757,13 @@ serve(async (req) => {
         account_id: string
         display_name?: string
         account_type?: string
+        account_number?: { sort_code?: string; number?: string }
         provider?: { display_name?: string; provider_id?: string; logo_uri?: string }
       }
       type TlCard = {
         account_id: string
         display_name?: string
+        partial_card_number?: string
         provider?: { display_name?: string; provider_id?: string; logo_uri?: string }
       }
       type TlTransaction = {
@@ -802,6 +807,18 @@ serve(async (req) => {
         return displayName && !looksLikeAccountHolder
           ? displayName
           : importedAccountLabel((raw as TlAccount).account_type, isCard)
+      }
+
+      // Sort code and the last four digits only (never the full number), and
+      // only when the bank returns them, so a hand-entered value survives.
+      const importedAccountIdentifiers = (raw: TlAccount | TlCard, isCard: boolean) => {
+        const digits = (value: string | undefined) => (value || '').replace(/\D/g, '')
+        const sortCode = isCard ? '' : digits((raw as TlAccount).account_number?.sort_code)
+        const number = digits(isCard ? (raw as TlCard).partial_card_number : (raw as TlAccount).account_number?.number)
+        return {
+          ...(sortCode.length === 6 ? { sort_code: sortCode } : {}),
+          ...(number.length >= 4 ? { account_number_last4: number.slice(-4) } : {}),
+        }
       }
 
       const accountRowId = (kind: 'accounts' | 'cards', id: string) =>
@@ -964,6 +981,7 @@ serve(async (req) => {
 
             return {
               ...creditLimit,
+              ...importedAccountIdentifiers(raw, isCard),
               id: accId,
               is_default: false,
               profile_id: selfProfileId,

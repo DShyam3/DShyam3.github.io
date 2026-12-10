@@ -9,7 +9,7 @@
  * starts then), the job says so and points at the About page.
  */
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, GraduationCap } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -40,12 +40,13 @@ const dayLabel = (iso: string) => `${Number(iso.slice(8, 10))} ${formatIsoMonthY
 const spanLabel = (from: string, to: string) => (from === to ? monthLabel(from) : `${monthLabel(from)} – ${monthLabel(to)}`);
 const percent = (value: number) => `${Number(value.toFixed(2))}%`;
 const normalize = (employer: string | undefined) => (employer ?? '').trim().toLowerCase();
-const compact = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 export interface CareerJob {
   record: EmploymentRecord;
   /** About-page roles at this employer, newest first. */
   roles: Experience[];
+  /** The payroll name, when it matched a role only through the role's aliases (an agency). */
+  via: string | null;
 }
 export interface CareerGap {
   from: string;
@@ -69,7 +70,9 @@ export function useCareer(payslips: readonly Payslip[], experience: readonly Exp
         .filter(role => matchEmployerOrg(record.employer, [{ name: role.company, aliases: role.aliases }]))
         .sort((a, b) => (parseResumeMonth(b.start_date) ?? '').localeCompare(parseResumeMonth(a.start_date) ?? ''));
       roles.forEach(role => matched.add(role.id));
-      jobs.set(normalize(record.employer), { record, roles });
+      // "Acme Robotics UK Ltd" still matches "Acme Robotics" by name; only an alias match means a different payroll.
+      const viaAlias = roles.length > 0 && !roles.some(role => matchEmployerOrg(record.employer, [{ name: role.company }]));
+      jobs.set(normalize(record.employer), { record, roles, via: viaAlias ? record.employer : null });
     }
     const rangeOf = (start: string, end: string) => {
       const from = parseResumeMonth(start);
@@ -132,10 +135,13 @@ export function JobDialog({
   benefitsAnnual: number;
   onOpenChange: (open: boolean) => void;
 }) {
+  // Keep the last job on screen while the dialog animates closed.
+  const [shown, setShown] = useState(job);
+  if (job !== null && job !== shown) setShown(job);
   return (
     <Dialog open={job !== null} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto border border-border/40 bg-card p-6 sm:rounded-lg">
-        {job && <JobDetail job={job} orgs={orgs} thisMonth={thisMonth} salarySacrifice={salarySacrifice} benefitsAnnual={benefitsAnnual} />}
+        {shown && <JobDetail job={shown} orgs={orgs} thisMonth={thisMonth} salarySacrifice={salarySacrifice} benefitsAnnual={benefitsAnnual} />}
       </DialogContent>
     </Dialog>
   );
@@ -157,11 +163,9 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
   salarySacrifice: boolean;
   benefitsAnnual: number;
 }) {
-  const { record, roles } = job;
+  const { record, roles, via } = job;
   const lead = roles[0] ?? null;
   const name = lead?.company ?? record.employer;
-  // A contractor's payslips name the agency; the role names the client.
-  const via = lead && compact(lead.company) !== compact(record.employer) ? record.employer : null;
   const logo = employerLogo(record.employer, orgs);
   const from = record.startDate ? dayLabel(record.startDate) : monthLabel(record.firstPayDate.slice(0, 7));
   const to = record.isCurrent
@@ -252,7 +256,7 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
                 </div>
                 {pay.length > 0 ? (
                   <ul className="mt-2 space-y-1">
-                    {pay.slice().reverse().map(run => <PayRun key={run.from} run={run} />)}
+                    {pay.map(run => <PayRun key={run.from} run={run} />)}
                   </ul>
                 ) : (
                   <div className="mt-1 text-xs text-muted-foreground">No payslips in these months</div>
@@ -264,7 +268,7 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
                 <span className="absolute -left-4 top-1 h-2 w-2 -translate-x-1/2 rounded-full bg-muted-foreground/50" aria-hidden="true" />
                 <div className="text-sm font-semibold text-foreground">{linked.length > 0 ? 'Outside your About roles' : 'Pay'}</div>
                 <ul className="mt-2 space-y-1">
-                  {unlinkedPay.slice().reverse().map(run => <PayRun key={run.from} run={run} />)}
+                  {unlinkedPay.map(run => <PayRun key={run.from} run={run} />)}
                 </ul>
               </li>
             )}

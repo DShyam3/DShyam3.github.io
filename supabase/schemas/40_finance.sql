@@ -10,6 +10,8 @@ CREATE TABLE IF NOT EXISTS "public"."finance_bank_accounts" (
     "credit_limit" numeric,
     "opened_on" "date",
     "closed_on" "date",
+    "sort_code" "text",
+    "account_number_last4" "text",
     "use_case" "text",
     "emoji" "text",
     "color" "text",
@@ -21,6 +23,12 @@ ALTER TABLE "public"."finance_bank_accounts" OWNER TO "postgres";
 
 COMMENT ON COLUMN "public"."finance_bank_accounts"."credit_limit" IS
     'The card''s credit limit in GBP. For bank-synced cards, truelayer-sync writes it from TrueLayer''s card balance `credit_limit` whenever the bank returns one; otherwise the owner enters it. NULL means the limit is unknown, not zero -- a card with no known limit is left out of credit utilisation rather than counted as fully used. Meaningful only for type ''credit''.';
+
+COMMENT ON COLUMN "public"."finance_bank_accounts"."sort_code" IS
+    'UK sort code as exactly 6 digits, no dashes. truelayer-sync writes it from TrueLayer''s `account_number.sort_code`; otherwise the owner can enter it by hand. NULL means unknown. Never sent to a model -- the Ask Your Money projection is an allowlist and does not include it.';
+
+COMMENT ON COLUMN "public"."finance_bank_accounts"."account_number_last4" IS
+    'Last 4 digits of the account number (or of the card number for credit cards) -- deliberately not the full number, so sort code plus last 4 is enough to tell same-named accounts apart. truelayer-sync writes it from the last 4 of TrueLayer''s `account_number.number`, or from a card''s `partial_card_number`; otherwise the owner can enter it by hand. NULL means unknown. Never sent to a model -- the Ask Your Money projection is an allowlist and does not include it.';
 
 CREATE TABLE IF NOT EXISTS "public"."finance_budget_categories" (
     "id" "text" NOT NULL,
@@ -1018,6 +1026,12 @@ ALTER TABLE ONLY "public"."finance_bank_accounts"
 ALTER TABLE ONLY "public"."finance_bank_accounts"
     ADD CONSTRAINT "finance_bank_accounts_credit_limit_check"
     CHECK (("credit_limit" IS NULL) OR ("credit_limit" >= (0)::numeric));
+ALTER TABLE ONLY "public"."finance_bank_accounts"
+    ADD CONSTRAINT "finance_bank_accounts_sort_code_check"
+    CHECK (("sort_code" IS NULL) OR ("sort_code" ~ '^[0-9]{6}$'));
+ALTER TABLE ONLY "public"."finance_bank_accounts"
+    ADD CONSTRAINT "finance_bank_accounts_account_number_last4_check"
+    CHECK (("account_number_last4" IS NULL) OR ("account_number_last4" ~ '^[0-9]{4}$'));
 CREATE INDEX "idx_finance_bank_accounts_profile_id" ON "public"."finance_bank_accounts" ("profile_id");
 
 ALTER TABLE ONLY "public"."finance_budget_categories"

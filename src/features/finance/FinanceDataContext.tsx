@@ -1834,7 +1834,7 @@ function useProvideFinanceData() {
             .order('date', { ascending: true })
             .order('id', { ascending: true })
             .range(from, to), row => row.id),
-          scoped(supabase.from('finance_bank_accounts').select('id, is_default, name, type, issuer, balance, annual_fee, credit_limit, opened_on, closed_on, use_case, emoji, color')),
+          scoped(supabase.from('finance_bank_accounts').select('id, is_default, name, type, issuer, balance, annual_fee, credit_limit, opened_on, closed_on, sort_code, account_number_last4, use_case, emoji, color')),
           scopedByProfile(supabase.from('finance_investment_holdings').select('id, account_id, name, ticker, shares, avg_price, cost_basis_known, current_price, current_price_known, category')),
           selectAllPages((from, to) => scopedByProfile(supabase.from('finance_investment_activities').select('id, account_id, provider, activity_type, occurred_on, name, ticker, quantity, unit_price_gbp, source_reference', { count: 'exact' }))
             .order('occurred_on', { ascending: false })

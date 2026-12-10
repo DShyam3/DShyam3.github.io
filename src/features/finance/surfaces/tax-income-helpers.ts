@@ -10,9 +10,6 @@ import {
   type OptimalHolidayBridge,
 } from '@/lib/finance';
 
-/** Past this many bridges the Maximiser lists only the recommended ones. */
-export const MAX_INLINE_BRIDGES = 5;
-
 export const HALF_DAY_LABEL: Record<HalfDay, string> = { am: 'morning', pm: 'afternoon' };
 export const HALF_DAY_BUTTON: Record<HalfDay, string> = { am: 'Morning', pm: 'Afternoon' };
 

@@ -118,6 +118,11 @@ export interface BankAccount {
   openedOn?: string | null;
   /** YYYY-MM-DD date the account/card was closed. When set, hidden from active lists while keeping history intact. */
   closedOn?: string | null;
+  /** Six digits, no dashes. Null when unknown. Never sent to a model. */
+  sortCode?: string | null;
+  /** Last four digits of the account (or card) number -- never the full
+   *  number. Null when unknown. Never sent to a model. */
+  accountNumberLast4?: string | null;
   useCase?: string;
   emoji?: string;
   color?: string;

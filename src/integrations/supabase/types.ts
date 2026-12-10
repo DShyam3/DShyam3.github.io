@@ -415,6 +415,7 @@ export type Database = {
       }
       finance_bank_accounts: {
         Row: {
+          account_number_last4: string | null
           annual_fee: number
           balance: number
           closed_on: string | null
@@ -428,12 +429,14 @@ export type Database = {
           name: string
           opened_on: string | null
           profile_id: string | null
+          sort_code: string | null
           type: string
           updated_at: string
           use_case: string | null
         }
         ComputedFields: never
         Insert: {
+          account_number_last4?: string | null
           annual_fee?: number
           balance?: number
           closed_on?: string | null
@@ -447,11 +450,13 @@ export type Database = {
           name: string
           opened_on?: string | null
           profile_id?: string | null
+          sort_code?: string | null
           type: string
           updated_at?: string
           use_case?: string | null
         }
         Update: {
+          account_number_last4?: string | null
           annual_fee?: number
           balance?: number
           closed_on?: string | null
@@ -465,6 +470,7 @@ export type Database = {
           name?: string
           opened_on?: string | null
           profile_id?: string | null
+          sort_code?: string | null
           type?: string
           updated_at?: string
           use_case?: string | null

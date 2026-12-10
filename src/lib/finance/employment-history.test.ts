@@ -129,7 +129,7 @@ describe('summarizeEmployment basics', () => {
 });
 
 describe('Acme Robotics (lines, part months at both ends)', () => {
-  const r = only(acme(), '2026-07-15');
+  const r = only(acme(), '2026-09-01');
 
   it('infers start and end from the part-month payslips', () => {
     expect(r.monthlySalary).toBe(2500);
@@ -349,7 +349,7 @@ describe('payHistory and payChanges', () => {
   });
 
   it('excludes inferred part-month first and last payslips', () => {
-    const r = only(acme(), '2026-07-15');
+    const r = only(acme(), '2026-09-01');
     expect(r.payHistory).toEqual([{ from: '2025-12', to: '2026-02', monthlyBase: 2500, payslips: 3 }]);
     expect(r.payChanges).toEqual([]);
   });
@@ -366,6 +366,54 @@ describe('payHistory and payChanges', () => {
   });
 });
 
+describe('inference regressions', () => {
+  it('does not read a pay rise as a part-month start', () => {
+    // October 2026 has 22 weekdays; 3000 is 20/22 of 3300, a clean proration by coincidence of a 10% rise.
+    const r = only(series(['2026-10', '2026-11', '2026-12', '2027-01'], [3000, 3300, 3300, 3300]), '2027-01-30');
+    expect(r.startDate).toBeNull();
+  });
+
+  it('does not end a current job on unpaid days in the latest payslip', () => {
+    const weekdays = 22; // October 2026
+    const unpaid = Math.round(((39600 / 260) * (weekdays - 2)) * 100) / 100;
+    const r = only(series(['2026-08', '2026-09', '2026-10'], [3300, 3300, unpaid]), '2026-10-31');
+    expect(r.endDate).toBeNull();
+    expect(r.isCurrent).toBe(true);
+    expect(r.monthlySalary).toBe(3300);
+    expect(r.payHistory).toEqual([{ from: '2026-08', to: '2026-09', monthlyBase: 3300, payslips: 2 }]);
+    expect(r.payChanges).toEqual([]);
+    expect(linkRolesToPay(r, [{ id: 'a', title: 'Engineer', from: '2026-01', to: 'present' }], '2026-10').prompts).toEqual([]);
+  });
+
+  it('ends a leaver when the next employer is already paying', () => {
+    const old = [
+      slip('Acme Robotics', '2026-01-30', 2500), slip('Acme Robotics', '2026-02-27', 2500),
+      slip('Acme Robotics', '2026-03-31', 2500), slip('Acme Robotics', '2026-04-30', 1730.77),
+    ];
+    const out = summarizeEmployment([...old, slip('Northwind Marine', '2026-05-29', 4000)], '2026-05-31');
+    const a = out.find(r => r.employer === 'Acme Robotics');
+    expect(a?.endDate).not.toBeNull();
+    expect(a?.isCurrent).toBe(false);
+    expect(out.find(r => r.employer === 'Northwind Marine')?.isCurrent).toBe(true);
+  });
+
+  it('reports the salary now, not the most common historic one', () => {
+    const r = only(series(['2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08'], [3000, 3000, 3000, 3300, 3300, 3400]), '2026-08-31');
+    expect(r.monthlySalary).toBe(3300);
+    expect(r.annualSalary).toBe(39600);
+  });
+
+  it('flags no extras for a persisting raise without lines', () => {
+    expect(only(raiseSlips(), '2026-09-30').extras).toEqual([]);
+  });
+
+  it('counts a pay date up to 31 days ahead as current', () => {
+    const r = only(series(['2026-10', '2026-11'], [3000, 3000]).map((p, i) => (i === 1 ? { ...p, payDate: '2026-12-24' } : p)), '2026-12-20');
+    expect(r.isCurrent).toBe(true);
+    expect(only([slip('X', '2027-02-01', 100)], '2026-12-20').isCurrent).toBe(false);
+  });
+});
+
 describe('linkRolesToPay', () => {
   const eng = { id: 'a', title: 'Engineer', from: '2025-01', to: '2026-02' };
   const senior = { id: 'b', title: 'Senior Engineer', from: '2026-03', to: 'present' as const };
@@ -379,6 +427,8 @@ describe('linkRolesToPay', () => {
     expect(out.linked[0].pay).toEqual([{ from: '2026-03', to: '2026-05', monthlyBase: 3300 }]);
     expect(out.linked[1].pay).toEqual([{ from: '2025-09', to: '2026-02', monthlyBase: 3000 }]);
     expect(out.unlinkedPay).toEqual([]);
+    const both = linkRolesToPay(raised(), [{ ...eng, from: '2025-01', to: 'present' as const }], '2026-06');
+    expect(both.linked[0].pay.map(p => p.from)).toEqual(['2026-03', '2025-09']);
     expect(out.prompts).toEqual([]);
   });
 
