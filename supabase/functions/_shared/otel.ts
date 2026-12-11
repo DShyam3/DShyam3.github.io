@@ -70,10 +70,10 @@ export function parseOtlpHeaders(raw: string | undefined): Record<string, string
 const strAttr = (key: string, value: string) => ({ key, value: { stringValue: value } });
 const intAttr = (key: string, value: number) => ({ key, value: { intValue: String(Math.round(value)) } });
 
-const resourceOf = (serviceName: string) => ({
+const resourceOf = (serviceName: string, environment = 'production') => ({
   attributes: [
     strAttr('service.name', serviceName),
-    strAttr('deployment.environment', Deno.env.get('OTEL_ENV') ?? 'production'),
+    strAttr('deployment.environment', environment),
   ],
 });
 
@@ -84,6 +84,7 @@ export function buildOtlpTracesPayload(
   events: readonly OtlpApiEvent[],
   serviceName: string,
   nowMs = Date.now(),
+  environment = 'production',
 ) {
   const endNs = BigInt(nowMs) * 1_000_000n;
   const spans = events.map((ev) => {
@@ -115,7 +116,7 @@ export function buildOtlpTracesPayload(
 
   return {
     resourceSpans: [{
-      resource: resourceOf(serviceName),
+      resource: resourceOf(serviceName, environment),
       scopeSpans: [{ scope: SCOPE, spans }],
     }],
   };
@@ -126,6 +127,7 @@ export function buildOtlpLogsPayload(
   events: readonly OtlpApiEvent[],
   serviceName: string,
   nowMs = Date.now(),
+  environment = 'production',
 ) {
   const problems = events.filter((ev) => ev.outcome !== 'ok');
   if (problems.length === 0) return null;
@@ -159,7 +161,7 @@ export function buildOtlpLogsPayload(
 
   return {
     resourceLogs: [{
-      resource: resourceOf(serviceName),
+      resource: resourceOf(serviceName, environment),
       scopeLogs: [{ scope: SCOPE, logRecords }],
     }],
   };
@@ -170,6 +172,7 @@ export function buildOtlpMetricsPayload(
   events: readonly OtlpApiEvent[],
   serviceName: string,
   nowMs = Date.now(),
+  environment = 'production',
 ) {
   const timeNs = (BigInt(nowMs) * 1_000_000n).toString();
   const countPoints = events.map((ev) => ({
@@ -217,7 +220,7 @@ export function buildOtlpMetricsPayload(
 
   return {
     resourceMetrics: [{
-      resource: resourceOf(serviceName),
+      resource: resourceOf(serviceName, environment),
       scopeMetrics: [{ scope: SCOPE, metrics }],
     }],
   };
@@ -236,16 +239,18 @@ export async function exportOtlpEvents(
   if (!endpoint) return;
 
   const serviceName = Deno.env.get('OTEL_SERVICE_NAME') || 'dhyans-website-edge';
+  const environment = Deno.env.get('OTEL_ENV') || 'production';
   const headers = {
     'Content-Type': 'application/json',
     ...parseOtlpHeaders(Deno.env.get('OTEL_EXPORTER_OTLP_HEADERS')),
   };
 
+  const nowMs = Date.now();
   const posts: Array<[string, unknown]> = [
-    [`${endpoint}/v1/traces`, buildOtlpTracesPayload(events, serviceName)],
-    [`${endpoint}/v1/metrics`, buildOtlpMetricsPayload(events, serviceName)],
+    [`${endpoint}/v1/traces`, buildOtlpTracesPayload(events, serviceName, nowMs, environment)],
+    [`${endpoint}/v1/metrics`, buildOtlpMetricsPayload(events, serviceName, nowMs, environment)],
   ];
-  const logsPayload = buildOtlpLogsPayload(events, serviceName);
+  const logsPayload = buildOtlpLogsPayload(events, serviceName, nowMs, environment);
   if (logsPayload) posts.push([`${endpoint}/v1/logs`, logsPayload]);
 
   await Promise.allSettled(
