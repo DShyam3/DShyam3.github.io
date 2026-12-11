@@ -19,6 +19,8 @@ export interface ClientUsageSample {
   statusCode: number | null;
   outcome: ClientTelemetryOutcome;
   durationMs: number;
+  errorMessage?: string | null;
+  traceId?: string | null;
 }
 
 interface PendingBucket {
@@ -28,6 +30,29 @@ interface PendingBucket {
   outcome: ClientTelemetryOutcome;
   totalDurationMs: number;
   count: number;
+  errorMessage: string | null;
+  traceId: string | null;
+}
+
+function generateClientTraceId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const buf = new Uint8Array(16);
+    crypto.getRandomValues(buf);
+    return Array.from(buf, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+}
+
+function sanitizeClientError(raw: unknown): string | null {
+  if (raw == null) return null;
+  const text = raw instanceof Error ? `${raw.name}: ${raw.message}` : String(raw);
+  const cleaned = text
+    .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, '$1 [redacted]')
+    .replace(/\b(apikey|api_key|token|secret|password|authorization)=[^\s&;]+/gi, '$1=[redacted]')
+    .replace(/\?[^\s)]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned ? cleaned.slice(0, 240) : null;
 }
 
 const FLUSH_INTERVAL_MS = 15_000;
@@ -203,6 +228,8 @@ export async function flushClientUsage(): Promise<void> {
     outcome: b.outcome,
     duration_ms: Math.round(b.totalDurationMs / Math.max(1, b.count)),
     request_count: b.count,
+    error_message: b.errorMessage,
+    trace_id: b.traceId,
   }));
 
   try {
@@ -251,6 +278,7 @@ function recordSample(sample: ClientUsageSample, eager = true) {
   if (existing) {
     existing.count += 1;
     existing.totalDurationMs += sample.durationMs;
+    if (!existing.errorMessage && sample.errorMessage) existing.errorMessage = sample.errorMessage;
   } else {
     pendingBuckets.set(bucketKey, {
       provider: sample.provider,
@@ -259,6 +287,8 @@ function recordSample(sample: ClientUsageSample, eager = true) {
       outcome: sample.outcome,
       totalDurationMs: sample.durationMs,
       count: 1,
+      errorMessage: sample.errorMessage ?? null,
+      traceId: sample.traceId ?? null,
     });
   }
 
@@ -298,13 +328,16 @@ export function withApiUsageTelemetry(
     try {
       const response = await fetchImpl(input, init);
       const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt;
+      const outcome = outcomeFromStatus(response.status);
       recordSample({
         occurredAt: new Date().toISOString(),
         provider: classified.provider,
         endpoint: classified.endpoint,
         statusCode: response.status,
-        outcome: outcomeFromStatus(response.status),
+        outcome,
         durationMs: Math.max(0, Math.round(elapsed)),
+        errorMessage: outcome === 'ok' ? null : sanitizeClientError(`HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''}`),
+        traceId: outcome === 'ok' ? null : generateClientTraceId(),
       });
       return response;
     } catch (error) {
@@ -316,6 +349,8 @@ export function withApiUsageTelemetry(
         statusCode: null,
         outcome: 'error',
         durationMs: Math.max(0, Math.round(elapsed)),
+        errorMessage: sanitizeClientError(error),
+        traceId: generateClientTraceId(),
       });
       throw error;
     }

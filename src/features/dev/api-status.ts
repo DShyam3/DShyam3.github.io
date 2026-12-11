@@ -26,6 +26,8 @@ export interface UsageRow {
   outcome: string;
   duration_ms: number | null;
   request_count: number;
+  error_message?: string | null;
+  trace_id?: string | null;
 }
 
 export type ServiceId =
@@ -274,6 +276,58 @@ export function describeResult(row: Pick<UsageRow, 'outcome' | 'status_code' | '
   if (outcome === 'rate_limited') return `Rate limited (${row.status_code ?? 429})`;
   if (outcome === 'error') return `Error ${row.status_code}`;
   return row.status_code != null ? `OK (${row.status_code})` : 'OK';
+}
+
+/** Plain-English explanation of an error or rate-limit row for the Dev error log. */
+export function explainError(
+  row: Pick<UsageRow, 'outcome' | 'status_code' | 'duration_ms' | 'error_message'>,
+  timeoutMs: number | null,
+): string {
+  if (row.error_message) return row.error_message;
+  const outcome = outcomeOf(row);
+  if (isTimeout(row, timeoutMs)) return `Request took longer than the ${formatSeconds(timeoutMs as number)} timeout.`;
+  if (outcome === 'rate_limited' || row.status_code === 429) return 'Provider rate limit hit; requests were throttled.';
+  const code = row.status_code;
+  if (code == null) return 'Network failure or dropped connection before a response arrived.';
+  if (code === 401 || code === 403) return `Auth or permission rejected (HTTP ${code}) — check API key or token.`;
+  if (code === 404) return 'Requested endpoint or resource was not found (HTTP 404).';
+  if (code >= 500 && code < 600) return `Upstream server error (HTTP ${code}) — provider side issue.`;
+  return `Request failed with HTTP ${code}.`;
+}
+
+/** Short, actionable next step for debugging a failed or rate-limited API call. */
+export function debugHint(
+  row: Pick<UsageRow, 'outcome' | 'status_code' | 'duration_ms' | 'source' | 'provider'>,
+  timeoutMs: number | null,
+): string {
+  const outcome = outcomeOf(row);
+  if (isTimeout(row, timeoutMs)) {
+    return `Exceeded the ${formatSeconds(timeoutMs as number)} timeout. Check if ${labelForProvider(row.provider)} is degraded or if the request payload is too large.`;
+  }
+  if (outcome === 'rate_limited' || row.status_code === 429) {
+    return `Rate limit hit from ${row.source}. Check for burst retries or wait for the rate-limit window to reset.`;
+  }
+  const code = row.status_code;
+  if (code == null) {
+    return row.source === 'client'
+      ? 'Browser network error, offline state, or CORS/blocked host.'
+      : 'DNS/TLS failure or connection dropped before a response arrived.';
+  }
+  if (code === 401 || code === 403) {
+    return row.source === 'client'
+      ? 'Session expired or RLS policy denied access. Check auth state and table policies.'
+      : 'Upstream rejected credentials. Verify the API key or OAuth token in Supabase secrets.';
+  }
+  if (code === 404) {
+    return 'Check the endpoint path or resource ID — the upstream route may have moved or been deleted.';
+  }
+  if (code >= 500 && code < 600) {
+    return `Temporary failure on ${labelForProvider(row.provider)}'s side. Check their status page or retry later.`;
+  }
+  if (code >= 400 && code < 500) {
+    return 'Bad request parameters or schema mismatch — inspect the caller payload for this endpoint.';
+  }
+  return 'Call completed normally.';
 }
 
 export type ApiHealth = 'ok' | 'slow' | 'near-limit' | 'some-errors' | 'rate-limited' | 'timed-out' | 'failing' | 'idle';

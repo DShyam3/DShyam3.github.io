@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   RANGE_MS,
   callBuckets,
+  debugHint,
   describeResult,
+  explainError,
   isTimeout,
   liveWindow,
   serviceStatus,
@@ -164,5 +166,33 @@ describe('usageRowFromDay', () => {
 
   it('has no duration when nothing was timed', () => {
     expect(usageRowFromDay({ ...day, timed_requests: 0 }, 4)).toMatchObject({ id: -5, duration_ms: null });
+  });
+});
+
+describe('explainError', () => {
+  it('prefers stored error_message and explains common HTTP/timeout failures in plain English', () => {
+    expect(explainError({ outcome: 'error', status_code: 502, duration_ms: 200, error_message: 'HTTP 502 Bad Gateway' }, 15_000))
+      .toBe('HTTP 502 Bad Gateway');
+    expect(explainError({ outcome: 'error', status_code: null, duration_ms: 15_000 }, 15_000))
+      .toContain('15 s timeout');
+    expect(explainError({ outcome: 'rate_limited', status_code: 429, duration_ms: 80 }, 15_000))
+      .toContain('rate limit');
+    expect(explainError({ outcome: 'error', status_code: 401, duration_ms: 90 }, 15_000))
+      .toContain('HTTP 401');
+    expect(explainError({ outcome: 'error', status_code: 503, duration_ms: 110 }, 15_000))
+      .toContain('HTTP 503');
+  });
+});
+
+describe('debugHint', () => {
+  it('gives actionable next steps by failure class and source', () => {
+    expect(debugHint({ outcome: 'error', status_code: 401, duration_ms: 50, source: 'edge', provider: 'truelayer' }, null))
+      .toContain('Supabase secrets');
+    expect(debugHint({ outcome: 'error', status_code: 403, duration_ms: 50, source: 'client', provider: 'supabase_rest' }, null))
+      .toContain('RLS');
+    expect(debugHint({ outcome: 'rate_limited', status_code: 429, duration_ms: 40, source: 'cron', provider: 'tmdb' }, 15_000))
+      .toContain('Rate limit');
+    expect(debugHint({ outcome: 'error', status_code: null, duration_ms: 15_000, source: 'edge', provider: 'omdb' }, 15_000))
+      .toContain('timeout');
   });
 });

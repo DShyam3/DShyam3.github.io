@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   arenaIsOpen,
   bestArenaByKey,
+  blendedPerMillion,
+  catalogueByKey,
   formatBenchmarkScore,
   formatContext,
   formatPerMillion,
@@ -10,6 +12,8 @@ import {
   modelKey,
   modelSize,
   unifiedBenchmarkRows,
+  valueScatterPoints,
+  type AiModelRow,
   type ArenaScoreRow,
 } from './ai-catalogue';
 
@@ -110,5 +114,56 @@ describe('formatting', () => {
     expect(formatContext(1048576)).toBe('1M');
     expect(formatContext(131072)).toBe('131K');
     expect(formatContext(null)).toBe('—');
+  });
+});
+
+const model = (
+  name: string,
+  input: number | null,
+  output: number | null,
+  is_open_weight = false,
+): AiModelRow => ({
+  id: name,
+  name,
+  author: 'acme',
+  listed_at: null,
+  context_length: 128000,
+  input_usd_per_mtok: input,
+  output_usd_per_mtok: output,
+  is_open_weight,
+  hugging_face_id: null,
+  license: is_open_weight ? 'MIT' : null,
+  parameters_b: null,
+  updated_at: '2026-12-10T00:00:00Z',
+});
+
+describe('blendedPerMillion and valueScatterPoints', () => {
+  it('computes 3:1 blended price and rejects missing or negative values', () => {
+    expect(blendedPerMillion(1, 5)).toBe(2);
+    expect(blendedPerMillion(0, 0)).toBe(0);
+    expect(blendedPerMillion(null, 5)).toBeNull();
+    expect(blendedPerMillion(-1, 5)).toBeNull();
+  });
+
+  it('joins benchmark rows with positive priced models sorted by score', () => {
+    const priced = catalogueByKey([
+      model('Alpha Pro', 2, 10, false),
+      model('Beta Open', 0.2, 0.6, true),
+      model('Free Model', 0, 0, true),
+    ]);
+    const points = valueScatterPoints(
+      [
+        arena('Alpha Pro (High)', 1490),
+        arena('Beta Open', 1430, 'MIT'),
+        arena('Free Model', 1400, 'MIT'),
+        arena('Unpriced Model', 1500),
+      ],
+      priced,
+    );
+    expect(points.map((p) => p.name)).toEqual(['Alpha Pro (High)', 'Beta Open']);
+    expect(points[0].blendedUsd).toBe(4);
+    expect(points[0].isOpen).toBe(false);
+    expect(points[1].blendedUsd).toBeCloseTo(0.3);
+    expect(points[1].isOpen).toBe(true);
   });
 });
