@@ -1718,6 +1718,7 @@ serve(async (req) => {
                 statusCode: res.status,
                 outcome: outcome.kind === 'limit' ? 'rate_limited' : outcome.kind === 'error' ? 'error' : 'ok',
                 durationMs: Date.now() - omdbT0,
+                errorMessage: outcome.kind === 'error' ? outcome.message : null,
               })
             } catch {
               usage.record({
@@ -2010,6 +2011,7 @@ serve(async (req) => {
                   statusCode: res.status,
                   outcome: outcome.kind === 'limit' ? 'rate_limited' : outcome.kind === 'error' ? 'error' : 'ok',
                   durationMs: Date.now() - omdbT0,
+                  errorMessage: outcome.kind === 'error' ? outcome.message : null,
                 })
               } catch {
                 usage.record({

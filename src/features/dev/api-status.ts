@@ -100,7 +100,8 @@ export const SERVICES: ServiceDefinition[] = [
     limitLabel: 'Counts towards the TMDB proxy limit',
     timeoutMs: null,
     timeoutLabel: 'None set',
-    slowMs: 5_000,
+    // Bulk nightly SPARQL batches across the whole library routinely take 10–20s.
+    slowMs: 25_000,
   },
   {
     id: 'supabase',

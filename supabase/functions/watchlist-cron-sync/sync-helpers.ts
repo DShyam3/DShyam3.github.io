@@ -320,7 +320,9 @@ export function parseOmdbResponse(json: unknown): OmdbOutcome {
     const message = omdbText(data.Error) || 'OMDb returned an error'
     const lower = message.toLowerCase()
     if (lower.includes('limit')) return { kind: 'limit' }
-    if (lower.includes('not found') || lower.includes('incorrect imdb id')) return { kind: 'not-found' }
+    if (lower.includes('not found') || lower.includes('incorrect imdb id') || lower.includes('error getting data')) {
+      return { kind: 'not-found' }
+    }
     return { kind: 'error', message }
   }
   if (data.Response !== 'True') return { kind: 'error', message: 'OMDb response had no Response flag' }
@@ -345,7 +347,9 @@ export function parseOmdbSeasonResponse(json: unknown): OmdbSeasonOutcome {
     const message = omdbText(data.Error) || 'OMDb returned an error'
     const lower = message.toLowerCase()
     if (lower.includes('limit')) return { kind: 'limit' }
-    if (lower.includes('not found') || lower.includes('incorrect imdb id')) return { kind: 'not-found' }
+    if (lower.includes('not found') || lower.includes('incorrect imdb id') || lower.includes('error getting data')) {
+      return { kind: 'not-found' }
+    }
     return { kind: 'error', message }
   }
   if (data.Response !== 'True') return { kind: 'error', message: 'OMDb response had no Response flag' }

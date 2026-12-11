@@ -163,10 +163,26 @@ serve(async (req) => {
         const timeoutSignal = AbortSignal.timeout(30_000)
         const signal = init?.signal ? AbortSignal.any([init.signal, timeoutSignal]) : timeoutSignal
         const res = await fetch(url, { ...init, signal })
-        usage.record({ provider: 'truelayer', endpoint, statusCode: res.status, durationMs: Date.now() - t0 })
+        // Card-only providers (e.g. Amex, Barclaycard) return 501 on /data/v1/accounts; that is expected, not an outage.
+        const isExpectedCardOnly501 = endpoint === 'data/v1/accounts' && res.status === 501
+        usage.record({
+          provider: 'truelayer',
+          endpoint,
+          statusCode: res.status,
+          outcome: isExpectedCardOnly501 ? 'ok' : undefined,
+          durationMs: Date.now() - t0,
+          errorMessage: !isExpectedCardOnly501 && !res.ok ? `HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}` : null,
+        })
         return res
       } catch (err) {
-        usage.record({ provider: 'truelayer', endpoint, statusCode: null, outcome: 'error', durationMs: Date.now() - t0 })
+        usage.record({
+          provider: 'truelayer',
+          endpoint,
+          statusCode: null,
+          outcome: 'error',
+          durationMs: Date.now() - t0,
+          errorMessage: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+        })
         throw err
       }
     }
