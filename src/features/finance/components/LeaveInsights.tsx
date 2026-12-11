@@ -74,8 +74,7 @@ function issueText(issue: LeaveIssue, insight: LeaveYearInsight, byId: ReadonlyM
 function YearInsight({ insight, byId, onDelete }: { insight: LeaveYearInsight; byId: ReadonlyMap<string, UserHoliday>; onDelete?: (id: string) => void }) {
   const [showBreaks, setShowBreaks] = useState(false);
   const { best, projected } = insight;
-  // Today's allowance setting says nothing about a past year's, so overbooking is only judged from this year on.
-  const issues = insight.issues.filter(issue => issue.kind !== 'overbooked' || insight.year >= new Date().getFullYear());
+  const { issues } = insight;
   const max = Math.max(insight.daysOff, best?.daysOff ?? 0, projected?.totalDaysOff ?? 0, 1);
   const gain = best ? best.daysOff - insight.daysOff : 0;
   const bestBreak = insight.breaks.reduce<LeaveYearInsight['breaks'][number] | null>(
