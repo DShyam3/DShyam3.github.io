@@ -202,6 +202,7 @@ export type Database = {
         Row: {
           duration_ms: number | null
           endpoint: string
+          error_message: string | null
           id: number
           occurred_at: string
           outcome: string
@@ -209,11 +210,13 @@ export type Database = {
           request_count: number
           source: string
           status_code: number | null
+          trace_id: string | null
         }
         ComputedFields: never
         Insert: {
           duration_ms?: number | null
           endpoint: string
+          error_message?: string | null
           id?: number
           occurred_at?: string
           outcome?: string
@@ -221,10 +224,12 @@ export type Database = {
           request_count?: number
           source?: string
           status_code?: number | null
+          trace_id?: string | null
         }
         Update: {
           duration_ms?: number | null
           endpoint?: string
+          error_message?: string | null
           id?: number
           occurred_at?: string
           outcome?: string
@@ -232,6 +237,7 @@ export type Database = {
           request_count?: number
           source?: string
           status_code?: number | null
+          trace_id?: string | null
         }
         Relationships: []
       }

@@ -226,3 +226,57 @@ export function formatContext(tokens: number | null): string {
   if (tokens >= 1_000_000) return `${Math.round(tokens / 100_000) / 10}M`;
   return `${Math.round(tokens / 1000)}K`;
 }
+
+/**
+ * Standard 3:1 input-to-output blended price per million tokens so models can
+ * sit on a single price axis. Returns null when either side is missing.
+ */
+export function blendedPerMillion(input: number | null, output: number | null): number | null {
+  if (input === null || output === null || !Number.isFinite(input) || !Number.isFinite(output)) return null;
+  if (input < 0 || output < 0) return null;
+  return (3 * input + output) / 4;
+}
+
+export interface ValueScatterPoint {
+  key: string;
+  name: string;
+  organization: string | null;
+  rating: number;
+  blendedUsd: number;
+  inputUsd: number;
+  outputUsd: number;
+  isOpen: boolean;
+  license: string | null;
+}
+
+/**
+ * Joins one benchmark's top row per model with OpenRouter pricing for a
+ * Score-vs-Price scatter plot. Excludes unpriced and $0 models because the
+ * x-axis is logarithmic.
+ */
+export function valueScatterPoints(
+  rows: readonly ArenaScoreRow[],
+  priced: Map<string, AiModelRow>,
+): ValueScatterPoint[] {
+  const best = bestArenaByKey(rows);
+  const points: ValueScatterPoint[] = [];
+  for (const [key, row] of best) {
+    const model = priced.get(key);
+    if (!model) continue;
+    const blended = blendedPerMillion(model.input_usd_per_mtok, model.output_usd_per_mtok);
+    if (blended === null || blended <= 0 || model.input_usd_per_mtok === null || model.output_usd_per_mtok === null) continue;
+    const isOpen = arenaIsOpen(row) || model.is_open_weight;
+    points.push({
+      key,
+      name: row.model_name,
+      organization: row.organization ?? model.author ?? null,
+      rating: row.rating,
+      blendedUsd: blended,
+      inputUsd: model.input_usd_per_mtok,
+      outputUsd: model.output_usd_per_mtok,
+      isOpen,
+      license: isOpen ? (row.license ?? model.license) : 'Proprietary',
+    });
+  }
+  return points.sort((a, b) => b.rating - a.rating);
+}

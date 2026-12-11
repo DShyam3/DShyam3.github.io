@@ -1,8 +1,11 @@
 /**
  * Fire-and-forget usage telemetry for Edge Functions calling public APIs.
- * Writes directly to `public.api_usage_events` via the service role and
- * fails open so logging never disrupts a live request.
+ * Writes directly to `public.api_usage_events` via the service role, exports
+ * OTLP traces/logs/metrics when configured, and fails open so logging never
+ * disrupts a live request.
  */
+
+import { exportOtlpEvents, generateTraceId, sanitizeErrorMessage, type OtlpApiEvent } from './otel.ts';
 
 export type ApiUsageOutcome = 'ok' | 'rate_limited' | 'error';
 
@@ -14,6 +17,8 @@ export interface ApiUsageEvent {
   outcome?: ApiUsageOutcome;
   durationMs?: number | null;
   requestCount?: number;
+  errorMessage?: string | null;
+  traceId?: string | null;
 }
 
 /** Collapses numeric path segments (`movie/105/recommendations` -> `movie/:id/recommendations`)
@@ -32,7 +37,7 @@ export function outcomeFromStatus(status: number | null | undefined): ApiUsageOu
   return 'error';
 }
 
-function toRow(event: ApiUsageEvent) {
+function toRow(event: ApiUsageEvent): OtlpApiEvent {
   const outcome = event.outcome ?? outcomeFromStatus(event.statusCode);
   return {
     provider: event.provider.slice(0, 40),
@@ -42,29 +47,33 @@ function toRow(event: ApiUsageEvent) {
     outcome,
     duration_ms: event.durationMs != null ? Math.max(0, Math.round(event.durationMs)) : null,
     request_count: Math.max(1, Math.round(event.requestCount ?? 1)),
+    error_message: outcome === 'ok' ? null : sanitizeErrorMessage(event.errorMessage),
+    trace_id: event.traceId ?? generateTraceId(),
   };
 }
 
-async function postRows(rows: ReturnType<typeof toRow>[]): Promise<void> {
+async function postRows(rows: OtlpApiEvent[]): Promise<void> {
   if (rows.length === 0) return;
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!supabaseUrl || !serviceRoleKey) return;
 
-  try {
-    await fetch(`${supabaseUrl}/rest/v1/api_usage_events`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-        Prefer: 'return=minimal',
-      },
-      body: JSON.stringify(rows),
-    });
-  } catch {
-    // Telemetry is best-effort; never fail the caller.
+  const tasks: Promise<unknown>[] = [exportOtlpEvents(rows)];
+  if (supabaseUrl && serviceRoleKey) {
+    tasks.push(
+      fetch(`${supabaseUrl}/rest/v1/api_usage_events`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: serviceRoleKey,
+          Authorization: `Bearer ${serviceRoleKey}`,
+          Prefer: 'return=minimal',
+        },
+        body: JSON.stringify(rows),
+      }),
+    );
   }
+
+  await Promise.allSettled(tasks);
 }
 
 export async function recordApiUsage(event: ApiUsageEvent): Promise<void> {
@@ -75,7 +84,7 @@ export async function recordApiUsage(event: ApiUsageEvent): Promise<void> {
  * Aggregates many upstream calls inside a single Edge Function / cron run into
  * one batched write per `(provider, endpoint, source, outcome, statusCode)`.
  */
-export function createUsageBatcher(defaultSource: 'edge' | 'cron' = 'edge') {
+export function createUsageBatcher(defaultSource: 'edge' | 'cron' = 'edge', batchTraceId = generateTraceId()) {
   const buckets = new Map<
     string,
     {
@@ -87,10 +96,13 @@ export function createUsageBatcher(defaultSource: 'edge' | 'cron' = 'edge') {
       durationSum: number;
       durationN: number;
       count: number;
+      errorMessage: string | null;
+      traceId: string;
     }
   >();
 
   return {
+    traceId: batchTraceId,
     record(event: ApiUsageEvent) {
       const provider = event.provider.slice(0, 40);
       const endpoint = normalizeEndpoint(event.endpoint);
@@ -98,6 +110,8 @@ export function createUsageBatcher(defaultSource: 'edge' | 'cron' = 'edge') {
       const statusCode = event.statusCode ?? null;
       const outcome = event.outcome ?? outcomeFromStatus(statusCode);
       const count = Math.max(1, Math.round(event.requestCount ?? 1));
+      const errorMessage = outcome === 'ok' ? null : sanitizeErrorMessage(event.errorMessage);
+      const traceId = event.traceId ?? batchTraceId;
       const key = `${provider}|${endpoint}|${source}|${outcome}|${statusCode ?? 'err'}`;
       const existing = buckets.get(key);
       if (existing) {
@@ -105,6 +119,9 @@ export function createUsageBatcher(defaultSource: 'edge' | 'cron' = 'edge') {
         if (event.durationMs != null) {
           existing.durationSum += Math.max(0, event.durationMs) * count;
           existing.durationN += count;
+        }
+        if (!existing.errorMessage && errorMessage) {
+          existing.errorMessage = errorMessage;
         }
       } else {
         buckets.set(key, {
@@ -116,12 +133,14 @@ export function createUsageBatcher(defaultSource: 'edge' | 'cron' = 'edge') {
           durationSum: event.durationMs != null ? Math.max(0, event.durationMs) * count : 0,
           durationN: event.durationMs != null ? count : 0,
           count,
+          errorMessage,
+          traceId,
         });
       }
     },
     async flush() {
       if (buckets.size === 0) return;
-      const rows = [...buckets.values()].map((b) => ({
+      const rows: OtlpApiEvent[] = [...buckets.values()].map((b) => ({
         provider: b.provider,
         endpoint: b.endpoint,
         source: b.source,
@@ -129,6 +148,8 @@ export function createUsageBatcher(defaultSource: 'edge' | 'cron' = 'edge') {
         outcome: b.outcome,
         duration_ms: b.durationN > 0 ? Math.round(b.durationSum / b.durationN) : null,
         request_count: b.count,
+        error_message: b.errorMessage,
+        trace_id: b.traceId,
       }));
       buckets.clear();
       await postRows(rows);
@@ -136,7 +157,7 @@ export function createUsageBatcher(defaultSource: 'edge' | 'cron' = 'edge') {
   };
 }
 
-export type UsageBatcher = ReturnType<typeof createUsageBatcher>
+export type UsageBatcher = ReturnType<typeof createUsageBatcher>;
 
 /**
  * Wraps `fetchImpl` so every call is recorded. The endpoint defaults to the
@@ -150,20 +171,31 @@ export function measuredFetch(
   endpointOf: (url: URL) => string = (u) => u.hostname,
 ): typeof fetch {
   return async (input, init) => {
-    const startedAt = Date.now()
-    let endpoint = 'unknown'
+    const startedAt = Date.now();
+    let endpoint = 'unknown';
     try {
-      endpoint = endpointOf(new URL(input instanceof Request ? input.url : String(input)))
+      endpoint = endpointOf(new URL(input instanceof Request ? input.url : String(input)));
     } catch {
       // Unparseable input: the call itself will fail or be refused; still count it.
     }
     try {
-      const res = await fetchImpl(input, init)
-      usage.record({ provider, endpoint, statusCode: res.status, durationMs: Date.now() - startedAt })
-      return res
+      const res = await fetchImpl(input, init);
+      const outcome = outcomeFromStatus(res.status);
+      const errorMessage = outcome === 'ok'
+        ? null
+        : `HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}`;
+      usage.record({ provider, endpoint, statusCode: res.status, outcome, durationMs: Date.now() - startedAt, errorMessage });
+      return res;
     } catch (err) {
-      usage.record({ provider, endpoint, statusCode: null, outcome: 'error', durationMs: Date.now() - startedAt })
-      throw err
+      usage.record({
+        provider,
+        endpoint,
+        statusCode: null,
+        outcome: 'error',
+        durationMs: Date.now() - startedAt,
+        errorMessage: sanitizeErrorMessage(err),
+      });
+      throw err;
     }
-  }
+  };
 }

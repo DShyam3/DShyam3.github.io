@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS "public"."api_usage_events" (
     "outcome" "text" DEFAULT 'ok'::"text" NOT NULL,
     "duration_ms" integer,
     "request_count" integer DEFAULT 1 NOT NULL,
+    "error_message" "text",
+    "trace_id" "text",
     CONSTRAINT "api_usage_events_outcome_check" CHECK (("outcome" = ANY (ARRAY['ok'::"text", 'rate_limited'::"text", 'error'::"text"]))),
     CONSTRAINT "api_usage_events_request_count_check" CHECK (("request_count" >= 1))
 );
@@ -33,6 +35,10 @@ CREATE INDEX IF NOT EXISTS "api_usage_events_occurred_at_idx"
 
 CREATE INDEX IF NOT EXISTS "api_usage_events_provider_occurred_idx"
     ON "public"."api_usage_events" USING btree ("provider", "occurred_at" DESC);
+
+CREATE INDEX IF NOT EXISTS "api_usage_events_errors_idx"
+    ON "public"."api_usage_events" USING btree ("occurred_at" DESC)
+    WHERE ("outcome" <> 'ok'::"text");
 
 ALTER TABLE "public"."api_usage_events" ENABLE ROW LEVEL SECURITY;
 
