@@ -23,6 +23,7 @@ Updated 2026-12-10. Branch `main` pushed to `origin/main` (clean working tree). 
 
 ## Still open / unverified
 - **Live GitHub Pages deploy & signed-in browser check:** Pending for account identifiers, Cashback summary card, Today hero, inline Assistant Stack, Net worth balance sheet, and Transactions provenance/Needs attention filter. Re-sync TrueLayer once live to backfill sort codes and last-4 digits.
+- **Jobs popup, leave planner, Leave insights** (landed in `a2df707a`): two Opus review passes fixed; not checked signed-in. Known limit: a second employer whose first payslip lands after this job's latest marks this job not current until its next payslip (`paidElsewhereSince`, `employment-history.ts`). Owner data: 2027 "India Trip"/"India Holiday" booked twice; sick entry "Flu" ends before it starts.
 - **Carried forward, unverified:** iOS Safari SW/back-swipe/focus, offline edit replay, Travel EXIF upload, live credit score reminder, Watchlist standalone favourites backfill.
 
 ## Next (in order)
