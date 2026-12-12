@@ -290,7 +290,9 @@ CREATE TABLE IF NOT EXISTS "public"."finance_settings" (
     "birthday_month" integer,
     "birthday_day" integer,
     "package_benefits" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
-    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "leave_policy" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "finance_settings_leave_policy_object" CHECK (jsonb_typeof("leave_policy") = 'object')
 );
 
 ALTER TABLE "public"."finance_settings" OWNER TO "postgres";
@@ -668,6 +670,9 @@ ALTER TABLE ONLY "public"."finance_transactions"
 CREATE UNIQUE INDEX IF NOT EXISTS "idx_finance_transactions_profile_id_id"
     ON "public"."finance_transactions" ("profile_id", "id");
 
+CREATE INDEX IF NOT EXISTS "idx_finance_transactions_profile_date_id"
+    ON "public"."finance_transactions" ("profile_id", "date", "id");
+
 ALTER TABLE ONLY "public"."finance_truelayer_connection"
     ADD CONSTRAINT "finance_truelayer_connection_pkey" PRIMARY KEY ("id");
 
@@ -702,8 +707,11 @@ CREATE INDEX "idx_finance_transactions_account_id" ON "public"."finance_transact
 
 CREATE UNIQUE INDEX "idx_finance_transactions_provider_source" ON "public"."finance_transactions" USING "btree" ("profile_id", "account_id", "provider_transaction_id") WHERE ("provider_transaction_id" IS NOT NULL);
 
+-- A concurrent child blocks a category delete. A profile still deletes both
+-- tables together, so check the relationship at the end of the transaction.
 ALTER TABLE ONLY "public"."finance_budget_items"
-    ADD CONSTRAINT "finance_budget_items_category_id_fkey" FOREIGN KEY ("category_id") REFERENCES "public"."finance_budget_categories"("id") ON DELETE CASCADE;
+    ADD CONSTRAINT "finance_budget_items_category_id_fkey" FOREIGN KEY ("category_id")
+    REFERENCES "public"."finance_budget_categories"("id") ON DELETE NO ACTION DEFERRABLE INITIALLY DEFERRED;
 
 ALTER TABLE ONLY "public"."finance_goal_contributions"
     ADD CONSTRAINT "finance_goal_contributions_goal_id_fkey" FOREIGN KEY ("goal_id") REFERENCES "public"."finance_goals"("id") ON DELETE CASCADE;

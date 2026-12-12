@@ -29,6 +29,7 @@ import { SITE } from '@/config/site';
 import { supabase } from '@/integrations/supabase/client';
 import { readProfilesWithRetry } from './profile-load';
 import { isRestTimeout } from '@/integrations/supabase/rest-timeout-fetch';
+import { deleteFinanceDocument } from './finance-storage';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import type { Json, TablesInsert } from '@/integrations/supabase/types';
 import {
@@ -36,6 +37,7 @@ import {
   applyTransactionNetting,
   buildTransactionFixes,
   findPayslipReimbursementCandidates,
+  normalizeLeavePolicy,
   trainTransactionClassifier,
   type Payslip,
   type PayslipLine,
@@ -1129,8 +1131,8 @@ function useProvideFinanceData() {
    * 'unknown' when the write was abandoned for time: it may still commit, so a
    * caller must not delete a file the row may now point at.
    */
-  const savePayslip = async (slip: Payslip): Promise<PayslipSaveOutcome> => {
-    if (!isAdmin || !profileId) return 'failed';
+  const savePayslip = async (slip: Payslip, refresh = true): Promise<PayslipSaveOutcome> => {
+    if (!isAdmin || !profileId || profileId !== currentProfileRef.current) return 'failed';
     // An import can create a fresh client ID for an existing employer/pay-date
     // row. Resolve its natural key first so correcting that row never changes
     // the primary key a confirmed bank-payment link refers to.
@@ -1179,8 +1181,25 @@ function useProvideFinanceData() {
       });
       return unknown ? 'unknown' : 'failed';
     }
-    await fetchPayslips(profileId);
+    if (refresh) await fetchPayslips(profileId);
     return 'saved';
+  };
+
+  // A report can back several scores. An unreadable reference list is not empty.
+  const removeUnusedDocument = async (path: string) => {
+    if (!isAdmin || !profileId || profileId !== currentProfileRef.current || !path.startsWith(`${profileId}/`)) return;
+    try {
+      const [scores, slips] = await Promise.all([
+        supabase.from('finance_credit_scores').select('id').eq('storage_path', path).limit(1),
+        supabase.from('finance_payslips').select('id').eq('storage_path', path).limit(1),
+      ]);
+      if (!scores.error && !slips.error && scores.data?.length === 0 && slips.data?.length === 0) {
+        await deleteFinanceDocument(path);
+      }
+    } catch {
+      // The row has already committed. Leave cleanup to document reconciliation.
+      console.warn('Could not verify document cleanup');
+    }
   };
 
   const deletePayslip = async (id: string): Promise<boolean> => {
@@ -1339,33 +1358,33 @@ function useProvideFinanceData() {
     return true;
   };
 
-  const saveTransactionNetting = async (
-    parentTransactionId: string,
-    inflowTransactionId: string,
+  const saveTransactionNettings = async (
+    matches: readonly { parentTransactionId: string; inflowTransactionId: string }[],
     kind: TransactionNettingKind = 'refund',
   ): Promise<boolean> => {
-    if (!isAdmin || !profileId || !transactionNettingAvailable) return false;
+    if (!isAdmin || !profileId || !transactionNettingAvailable || profileId !== currentProfileRef.current) return false;
+    const byInflow = new Map(matches.map(m => [m.inflowTransactionId, m.parentTransactionId]));
     const { error } = await supabase
       .from('finance_transaction_netting')
-      .upsert({
+      .upsert(Array.from(byInflow, ([inflowTransactionId, parentTransactionId]) => ({
         id: `tx_netting_${parentTransactionId}_${inflowTransactionId}`,
         profile_id: profileId,
         parent_transaction_id: parentTransactionId,
         inflow_transaction_id: inflowTransactionId,
         kind,
-      }, { onConflict: 'profile_id,inflow_transaction_id' });
+      })), { onConflict: 'profile_id,inflow_transaction_id' });
+    if (profileId !== currentProfileRef.current) return false;
+    await fetchTransactionNetting(profileId);
     if (error) {
-      toast({
-        title: 'Could not net transaction',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
+      toast({ title: 'Could not confirm transaction matches', description: 'Check the refreshed matches before retrying.', variant: 'destructive' });
       return false;
     }
-    await fetchTransactionNetting(profileId);
-    toast({ title: kind === 'refund' ? 'Matched as a refund' : 'Linked as a reimbursement' });
+    toast({ title: byInflow.size > 1 ? `${byInflow.size} refunds matched` : kind === 'refund' ? 'Matched as a refund' : 'Linked as a reimbursement' });
     return true;
   };
+
+  const saveTransactionNetting = (parentTransactionId: string, inflowTransactionId: string, kind?: TransactionNettingKind) =>
+    saveTransactionNettings([{ parentTransactionId, inflowTransactionId }], kind);
 
   const deleteTransactionNetting = async (id: string): Promise<boolean> => {
     if (!isAdmin || !profileId) return false;
@@ -1791,6 +1810,61 @@ function useProvideFinanceData() {
     void fetchNetWorthHistory(profileId);
   }, [fetchNetWorthHistory, profileId]);
 
+  const readBankAccounts = () => selectAllPages((from, to) => scoped(supabase.from('finance_bank_accounts').select('id, is_default, name, type, issuer, balance, annual_fee, credit_limit, opened_on, closed_on, sort_code, account_number_last4, use_case, emoji, color', { count: 'exact' }))
+    .order('id').range(from, to), row => row.id);
+
+  const readTransactions = () => selectAllPages((from, to) => scopedByProfile(supabase.from('finance_transactions').select('id, name, merchant, provider_category, category, amount, date, is_reviewed, account_id, bank_account_id, goal_id, notes, tags, is_recurring', { count: 'exact' }))
+    .order('date', { ascending: true })
+    .order('id', { ascending: true })
+    .range(from, to), row => row.id);
+
+  const applyBankAccounts = (bankAccountsRes: Awaited<ReturnType<typeof readBankAccounts>>, profileId: string) => {
+    const userAccounts = bankAccountsRes.data?.filter(d => !d.is_default) || [];
+    const defaultAccounts = bankAccountsRes.data?.filter(d => d.is_default) || [];
+    const activeAccounts = userAccounts.length > 0 ? userAccounts : defaultAccounts;
+
+    // Shared bank accounts keep their ids: transactions, contributions,
+    // budget items and bills link to them, so a copy would orphan those
+    // links. They are stored as shared, and edits to them are refused.
+    const mappedBankAccounts: BankAccount[] = activeAccounts.map(a => bankAccountFromRow(a));
+    setBankAccounts(mappedBankAccounts);
+    rememberStoredRows('finance_bank_accounts', mappedBankAccounts, a => bankAccountRow(a, profileId), userAccounts.length > 0 ? profileId : null, true);
+    markLoaded('finance_bank_accounts', mappedBankAccounts);
+  };
+
+  const goalIdsRef = useRef(new Map<string, string>());
+  const applyTransactions = (transactionsRes: Awaited<ReturnType<typeof readTransactions>>, profileId: string, rulesShown: CategoryRule[]) => {
+    const goalIdFor = goalIdsRef.current;
+    const mappedTransactions: MockTransaction[] = (transactionsRes.data ?? []).map(t => {
+      const tx = transactionFromRow(t);
+      const goalId = tx.goalId && goalIdFor.get(tx.goalId);
+      return goalId && goalId !== tx.goalId ? { ...tx, goalId } : tx;
+    });
+    const appliedTransactions = applyReadTimeCategories(mappedTransactions, rulesShown);
+    setMockTransactions(appliedTransactions);
+    rememberStoredRows('finance_transactions', mappedTransactions, t => transactionRow(t, profileId), profileId, true);
+    markLoaded('finance_transactions', appliedTransactions);
+  };
+
+  const bankSyncSeq = useRef(0);
+  const refreshAfterBankSync = async () => {
+    if (!isAdmin || !profileId || profileId !== currentProfileRef.current) return;
+    const syncSeq = ++bankSyncSeq.current;
+    if (loadingDb || lastLoadedProfileRef.current !== profileId || blockedSaveKeysFor(profileId).size) {
+      await Promise.all([fetchSupabaseData({ skipStaticReference: true }), fetchNetWorthHistory(profileId)]);
+      return;
+    }
+    const loadSeq = loadSeqRef.current;
+    for (const flush of beforeLoadFlushesRef.current) flush();
+    await Promise.all(saveChains.values());
+    if (syncSeq !== bankSyncSeq.current || loadSeq !== loadSeqRef.current || profileId !== currentProfileRef.current) return;
+    const [accounts, transactions] = await Promise.all([readBankAccounts(), readTransactions(), fetchNetWorthHistory(profileId)]);
+    if (syncSeq !== bankSyncSeq.current || loadSeq !== loadSeqRef.current || profileId !== currentProfileRef.current) return;
+    if (accounts.error || transactions.error) return fetchSupabaseData({ skipStaticReference: true });
+    applyBankAccounts(accounts, profileId);
+    applyTransactions(transactions, profileId, categoryRulesRef.current);
+  };
+
   const fetchSupabaseData = async (options?: { skipStaticReference?: boolean }) => {
     if (!isAdmin) return;
     // Every query below is scoped, and `scoped` throws without a profile. The
@@ -1837,7 +1911,7 @@ function useProvideFinanceData() {
           selfProfileRes,
           categoryRulesRes
         ] = await Promise.all([
-          scoped(supabase.from('finance_settings').select('id, is_default, gross_salary, pension_type, personal_pension_percent, employer_pension_percent, student_loan_plan, tax_code, personal_allowance, weekends, bank_holidays, work_holidays, working_hours_per_day, tax_year, uk_region, pay_day_of_month, payday_schedule, payday_weekday, payday_biweekly_anchor, active_savings_types, birthday_leave_enabled, birthday_leave_rule, birthday_month, birthday_day, package_benefits, updated_at')),
+          scoped(supabase.from('finance_settings').select('id, is_default, gross_salary, pension_type, personal_pension_percent, employer_pension_percent, student_loan_plan, tax_code, personal_allowance, weekends, bank_holidays, work_holidays, working_hours_per_day, tax_year, uk_region, pay_day_of_month, payday_schedule, payday_weekday, payday_biweekly_anchor, active_savings_types, birthday_leave_enabled, birthday_leave_rule, birthday_month, birthday_day, package_benefits, leave_policy, updated_at')),
           selectAllPages((from, to) => scoped(supabase.from('finance_user_holidays').select('id, is_default, start_date, end_date, occasion, count, type, half_day', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_goals').select('id, is_default, name, target_amount, current_amount, target_date, is_emergency_fund, monthly_contribution, start_date, status, emoji', { count: 'exact' }))
@@ -1846,8 +1920,7 @@ function useProvideFinanceData() {
             .order('date', { ascending: true })
             .order('id', { ascending: true })
             .range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_bank_accounts').select('id, is_default, name, type, issuer, balance, annual_fee, credit_limit, opened_on, closed_on, sort_code, account_number_last4, use_case, emoji, color', { count: 'exact' }))
-            .order('id').range(from, to), row => row.id),
+          readBankAccounts(),
           selectAllPages((from, to) => scopedByProfile(supabase.from('finance_investment_holdings').select('id, account_id, name, ticker, shares, avg_price, cost_basis_known, current_price, current_price_known, category', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scopedByProfile(supabase.from('finance_investment_activities').select('id, account_id, provider, activity_type, occurred_on, name, ticker, quantity, unit_price_gbp, source_reference', { count: 'exact' }))
@@ -1863,7 +1936,7 @@ function useProvideFinanceData() {
             .order('id', { ascending: true })
             .range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_credit_scores').select('id, is_default, bureau, date, score, storage_path', { count: 'exact' }))
-            .order('id').range(from, to), row => row.id),
+            .order('date').order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_budget_categories').select('id, is_default, is_template, name, budgeted, group_type, emoji', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_budget_items').select('id, is_default, is_template, category_id, name, budgeted, spent, linked_account_id, emoji, provider', { count: 'exact' }))
@@ -1872,10 +1945,7 @@ function useProvideFinanceData() {
             .order('id').range(from, to), row => row.id),
           // The ledger outgrows one response (max_rows), so it is read in pages.
           // Ledger rows are never templates (a check constraint forces is_default rows to a null profile), and the is_default OR defeats the profile_id index.
-          selectAllPages((from, to) => scopedByProfile(supabase.from('finance_transactions').select('id, name, merchant, provider_category, category, amount, date, is_reviewed, account_id, bank_account_id, goal_id, notes, tags, is_recurring', { count: 'exact' }))
-            .order('date', { ascending: true })
-            .order('id', { ascending: true })
-            .range(from, to), row => row.id),
+          readTransactions(),
           cachedRef ? Promise.resolve(cachedRef.taxConfigsRes) : readTaxConfigs(),
           cachedRef ? Promise.resolve(cachedRef.recurringTemplatesRes) : readRecurringTemplates(),
           cachedRef ? Promise.resolve(cachedRef.creditBureausRes) : readCreditBureaus(),
@@ -2032,6 +2102,7 @@ function useProvideFinanceData() {
             birthdayMonth: activeSettings.birthday_month ?? null,
             birthdayDay: activeSettings.birthday_day ?? null,
             packageBenefits: asPackageBenefits(activeSettings.package_benefits),
+            leavePolicy: normalizeLeavePolicy(activeSettings.leave_policy as Record<string, unknown> | null),
           };
           setSettings(prev => ({
             ...prev,
@@ -2066,7 +2137,7 @@ function useProvideFinanceData() {
           profileId,
         ))), goalsOwned, profileId);
         // A transaction linked to a shared goal follows it to this profile's copy.
-        const goalIdFor = new Map(activeGoals.map((g, at) => [g.id, mappedGoals[at].id]));
+        goalIdsRef.current = new Map(activeGoals.map((g, at) => [g.id, mappedGoals[at].id]));
         if (!goalsRes.error && !contributionsRes.error) {
           setGoals(mappedGoals);
           if (mappedGoals.length > 0) setSelectedGoalId(mappedGoals[0].id);
@@ -2079,18 +2150,8 @@ function useProvideFinanceData() {
           setSelectedGoalId(null);
         }
 
-        const userAccounts = bankAccountsRes.data?.filter(d => !d.is_default) || [];
-        const defaultAccounts = bankAccountsRes.data?.filter(d => d.is_default) || [];
-        const activeAccounts = userAccounts.length > 0 ? userAccounts : defaultAccounts;
-
-        // Shared bank accounts keep their ids: transactions, contributions,
-        // budget items and bills link to them, so a copy would orphan those
-        // links. They are stored as shared, and edits to them are refused.
-        const mappedBankAccounts: BankAccount[] = activeAccounts.map(a => bankAccountFromRow(a));
         if (!bankAccountsRes.error) {
-          setBankAccounts(mappedBankAccounts);
-          rememberStoredRows('finance_bank_accounts', mappedBankAccounts, a => bankAccountRow(a, profileId), userAccounts.length > 0 ? profileId : null, true);
-          markLoaded('finance_bank_accounts', mappedBankAccounts);
+          applyBankAccounts(bankAccountsRes, profileId);
         } else if (clearing.has('bank_accounts')) {
           setBankAccounts([]);
         }
@@ -2237,7 +2298,7 @@ function useProvideFinanceData() {
         );
         const budgetLoaded = !budgetCategoriesRes.error && !budgetItemsRes.error;
         if (budgetLoaded) {
-          const owned = userBudgetCats.length ? mappedBudgetCategories : [];
+          const owned = loadedBudget.filter(c => ownBudgetCatIds.has(c.id));
           rememberStoredRows('finance_budget_categories', owned, c => budgetCategoryRow(c, profileId), profileId, true);
           rememberStoredRows('finance_budget_items', budgetItemsOf(owned), i => budgetItemRow(i, profileId), profileId, true);
           markLoaded('finance_budget_categories', loadedBudget);
@@ -2276,7 +2337,7 @@ function useProvideFinanceData() {
             profileId,
             budgetLoaded ? loadedBudget : null,
           );
-          rememberStoredRows('finance_recurring_bills', userRecurrings.length ? mappedRecurrings : [], r => recurringRow(r, profileId), profileId, true);
+          rememberStoredRows('finance_recurring_bills', userRecurrings.length ? loadedBills : [], r => recurringRow(r, profileId), profileId, true);
           markLoaded('finance_recurring_bills', loadedBills);
           setRecurrings(loadedBills);
         } else if (clearing.has('recurring_bills')) {
@@ -2310,16 +2371,8 @@ function useProvideFinanceData() {
           ? loadedRules
           : clearing.has('category_rules') ? [] : categoryRulesRef.current;
 
-        const mappedTransactions: MockTransaction[] = (transactionsRes.data ?? []).map(t => {
-          const tx = transactionFromRow(t);
-          const goalId = tx.goalId && goalIdFor.get(tx.goalId);
-          return goalId && goalId !== tx.goalId ? { ...tx, goalId } : tx;
-        });
         if (!transactionsRes.error) {
-          const appliedTransactions = applyReadTimeCategories(mappedTransactions, rulesShown);
-          setMockTransactions(appliedTransactions);
-          rememberStoredRows('finance_transactions', mappedTransactions, t => transactionRow(t, profileId), profileId, true);
-          markLoaded('finance_transactions', appliedTransactions);
+          applyTransactions(transactionsRes, profileId, rulesShown);
         } else if (clearing.has('transactions')) {
           setMockTransactions([]);
         }
@@ -2482,6 +2535,7 @@ function useProvideFinanceData() {
             birthdayMonth: defaultSettings.birthday_month ?? null,
             birthdayDay: defaultSettings.birthday_day ?? null,
             packageBenefits: asPackageBenefits(defaultSettings.package_benefits),
+            leavePolicy: normalizeLeavePolicy(defaultSettings.leave_policy as Record<string, unknown> | null),
             // Ids of this profile's own, so a reset saves copies rather than
             // writing (or deleting) against the shared rows.
             holidaysByUser: scopeToProfile(defaultHolidaysList.map(h => holidayFromRow(h)), false, profileId),
@@ -2844,7 +2898,7 @@ function useProvideFinanceData() {
         for (const id of chunk) {
           const saved = found.get(id);
           const row = byId.get(id);
-          if (!saved || !row) {
+          if (!saved || !row || saved.is_template || saved.is_default) {
             rejected.push(id);
             continue;
           }
@@ -3001,18 +3055,16 @@ function useProvideFinanceData() {
    * after it and bring it back. Chunked: 3,700 ids in one filter made a URL
    * of ~190 KB.
    */
-  const deleteFinanceRows = (table: RowTable, ids: readonly string[]) =>
+  const deleteFinanceRows = (table: 'finance_transactions' | 'finance_bank_accounts' | 'finance_credit_scores', ids: readonly string[]) =>
     enqueueSave(SAVE_KEY_OF[table], async () => {
       if (!isAdmin || !profileId || ids.length === 0) return false;
       try {
         for (const chunk of inChunks(ids, 100)) {
-          const { error } = await supabase
-            .from<RowTable, never>(table)
-            .delete()
-            .eq('profile_id', profileId)
-            .eq('is_default', false)
-            .in('id', chunk);
+          const query = supabase.from<RowTable, never>(table).delete()
+            .eq('profile_id', profileId).eq('is_default', false).in('id', chunk);
+          const { data, error } = await (table === 'finance_credit_scores' ? query.select('id') : query);
           if (error) throw error;
+          if (table === 'finance_credit_scores' && data?.length !== chunk.length) throw new Error('Credit score deletion unconfirmed');
           markSaveProgress(table);
           // Forgotten, so the same id added again (a statement re-imported)
           // is inserted rather than sent as an update that matches nothing.
@@ -3120,6 +3172,7 @@ function useProvideFinanceData() {
           birthday_month: settingsObj.birthdayMonth ?? null,
           birthday_day: settingsObj.birthdayDay ?? null,
           package_benefits: (settingsObj.packageBenefits || []) as unknown as Json,
+          leave_policy: normalizeLeavePolicy(settingsObj.leavePolicy) as unknown as Json,
           updated_at: new Date().toISOString()
         };
 
@@ -3399,7 +3452,7 @@ function useProvideFinanceData() {
   );
   // The site owner's name says "own money" only on the owner's own profile.
   const isSelfProfile = profiles.some(p => p.id === profileId && p.isSelf);
-  const { autoTransferLinks, autoInternalSingleLegs, spendingLedger, transactionFixes, transferExcludedIds } = useMemo(() => {
+  const { autoTransferLinks, autoInternalSingleLegs, mlCategorised, classifier, excludedIds } = useMemo(() => {
     const accountsById = new Map(bankAccounts.map(a => [a.id, a]));
     const linkedIds = new Set<string>();
     for (const link of transferLinks) {
@@ -3456,53 +3509,44 @@ function useProvideFinanceData() {
     // Train local in-browser ML classifier on categorised non-transfer rows
     const classifier = trainTransactionClassifier(withoutTransfers);
     const mlCategorised = applyMlCategories(withoutTransfers, classifier, 0.85);
-    const nettedLedger = applyTransactionNetting(mlCategorised, transactionNetting);
+    return { autoTransferLinks: highConfidencePairs, autoInternalSingleLegs: autoInternals, mlCategorised, classifier, excludedIds };
+  }, [mockTransactions, bankAccounts, transferLinks, transferDismissals, transferSingleLegs, isSelfProfile]);
 
+  const spendingLedger = useMemo(() => applyTransactionNetting(mlCategorised, transactionNetting), [mlCategorised, transactionNetting]);
+  const transactionFixes = useMemo(() => {
     const alreadyNettedInflows = new Set(transactionNetting.map(n => n.inflowTransactionId));
-    const fixes = buildTransactionFixes({
+    return buildTransactionFixes({
       transactions: mockTransactions,
       classifier,
       excludedTransferIds: excludedIds,
       alreadyNettedInflowIds: alreadyNettedInflows,
       dismissedFingerprints: dismissedSuggestions,
     }).filter(fix => fix.kind !== 'refund_match' || transactionNettingAvailable);
-
-    return {
-      autoTransferLinks: highConfidencePairs,
-      autoInternalSingleLegs: autoInternals,
-      spendingLedger: nettedLedger,
-      transactionFixes: fixes,
-      transferExcludedIds: excludedIds,
-    };
-  }, [
-    mockTransactions,
-    bankAccounts,
-    isSelfProfile,
-    transferLinks,
-    transferDismissals,
-    transferSingleLegs,
-    transactionNetting,
-    transactionNettingAvailable,
-    dismissedSuggestions,
-  ]);
+  }, [mockTransactions, classifier, excludedIds, transactionNetting, transactionNettingAvailable, dismissedSuggestions]);
 
   const applyAllTransactionFixes = async (fixes: readonly TransactionFix[]): Promise<boolean> => {
     if (!isAdmin || !profileId || fixes.length === 0) return false;
+    const builtAt = currentLoadGenerations();
     const categoryUpdates = new Map<string, string>();
+    const refunds = fixes.filter(fix => fix.kind === 'refund_match');
     for (const fix of fixes) {
-      if (fix.kind === 'refund_match') {
-        await saveTransactionNetting(fix.parentTransactionId, fix.inflowTransactionId, 'refund');
-      } else {
-        categoryUpdates.set(fix.transactionId, fix.toCategory);
-      }
+      if (fix.kind !== 'refund_match') categoryUpdates.set(fix.transactionId, fix.toCategory);
     }
+    if (refunds.length && !(await saveTransactionNettings(refunds))) return false;
+    if (currentProfileRef.current !== profileId) return false;
     if (categoryUpdates.size > 0) {
-      const nextTxs = mockTransactions.map(tx => {
+      const applyCategory = (tx: MockTransaction) => {
         const nextCategory = categoryUpdates.get(tx.id);
         return nextCategory ? { ...tx, category: nextCategory, userModified: true, isReviewed: true } : tx;
-      });
-      setMockTransactions(nextTxs);
-      await saveDataToSupabase('transactions', nextTxs);
+      };
+      const nextTxs = mockTransactions.map(applyCategory);
+      if (!(await saveDataToSupabase('transactions', nextTxs, builtAt))) {
+        if (refunds.length) toast({ title: 'Refunds saved. Check categories before retrying.', variant: 'destructive' });
+        await fetchSupabaseData({ skipStaticReference: true });
+        return false;
+      }
+      if (currentProfileRef.current !== profileId) return false;
+      setMockTransactions(current => current === mockTransactions ? nextTxs : current.map(applyCategory));
       toast({
         title: categoryUpdates.size === 1 ? 'Category updated' : `${categoryUpdates.size} categories updated`,
       });
@@ -3522,6 +3566,8 @@ function useProvideFinanceData() {
     saveStudentLoanRate,
     deleteStudentLoanRate,
     savePayslip,
+    removeUnusedDocument,
+    fetchPayslips,
     deletePayslip,
     payslipReconciliations,
     payslipReimbursementLinks,
@@ -3536,7 +3582,7 @@ function useProvideFinanceData() {
     // every figure that drops transfers may be overstated.
     transferExclusionsFailed: transferLinksFailed || transferSingleLegsFailed,
     /** Every row answered as a transfer, linked or auto-linked: not a row to categorise. */
-    transferExcludedIds,
+    transferExcludedIds: excludedIds,
     saveTransferLink,
     deleteTransferLink,
     transferDismissals,
@@ -3586,6 +3632,7 @@ function useProvideFinanceData() {
     debts,
     defaultBudgetCategories,
     fetchSupabaseData,
+    refreshAfterBankSync,
     goals,
     holidayDefaults,
     investmentHoldings,

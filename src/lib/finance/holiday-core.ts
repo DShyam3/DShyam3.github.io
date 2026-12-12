@@ -9,6 +9,188 @@ import { calendarParts, getDaysInMonth, isoOfEpochDay } from './dates';
 
 export type LeaveType = 'holiday' | 'sick' | 'birthday';
 
+export type BuyLeaveWindow = 'anytime' | 'window';
+
+export interface LeavePolicy {
+  /** 1 = Calendar year (Jan–Dec), 4 = UK tax year (Apr–Mar), or any start month 1..12. */
+  leaveYearStartMonth: number;
+  /** Max unused days that can roll into the next leave year (0 = use it or lose it). */
+  maxCarryOverDays: number;
+  /** Optional calendar month (1..12) by end of which carried-over days must be used, or null. */
+  carryOverExpiryMonth: number | null;
+  /** Whether the employer allows buying extra annual leave. */
+  canBuyLeave: boolean;
+  /** Max extra days that can be bought per leave year. */
+  maxBuyDays: number;
+  /** Whether leave can be bought anytime or only during a specific enrolment month. */
+  buyLeaveWindow: BuyLeaveWindow;
+  /** Calendar month (1..12) when buying leave is open (used when buyLeaveWindow === 'window'). */
+  buyLeaveWindowMonth: number | null;
+  /** True when bought leave is deducted pre-tax (salary sacrifice); false = post-tax gross. */
+  buyLeaveSalarySacrifice: boolean;
+}
+
+export const DEFAULT_LEAVE_POLICY: LeavePolicy = {
+  leaveYearStartMonth: 1,
+  maxCarryOverDays: 0,
+  carryOverExpiryMonth: null,
+  canBuyLeave: false,
+  maxBuyDays: 5,
+  buyLeaveWindow: 'anytime',
+  buyLeaveWindowMonth: null,
+  buyLeaveSalarySacrifice: true,
+};
+
+const POLICY_MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+] as const;
+
+const clampInt = (v: unknown, min: number, max: number, fallback: number): number => {
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(n)));
+};
+
+const clampOptionalMonth = (v: unknown): number | null => {
+  if (v === null || v === undefined || v === '' || v === 'none') return null;
+  const n = typeof v === 'number' ? v : typeof v === 'string' ? Number(v) : NaN;
+  if (!Number.isInteger(n) || n < 1 || n > 12) return null;
+  return n;
+};
+
+/** Normalises a stored or partial leave policy into valid defaults. */
+export const normalizeLeavePolicy = (
+  raw?: Partial<LeavePolicy> | Record<string, unknown> | null,
+): LeavePolicy => {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_LEAVE_POLICY };
+  const r = raw as Record<string, unknown>;
+  const buyLeaveWindow: BuyLeaveWindow = r.buyLeaveWindow === 'window' ? 'window' : 'anytime';
+  return {
+    leaveYearStartMonth: clampInt(r.leaveYearStartMonth, 1, 12, DEFAULT_LEAVE_POLICY.leaveYearStartMonth),
+    maxCarryOverDays: clampInt(r.maxCarryOverDays, 0, 60, DEFAULT_LEAVE_POLICY.maxCarryOverDays),
+    carryOverExpiryMonth: clampOptionalMonth(r.carryOverExpiryMonth),
+    canBuyLeave: Boolean(r.canBuyLeave),
+    maxBuyDays: clampInt(r.maxBuyDays, 0, 30, DEFAULT_LEAVE_POLICY.maxBuyDays),
+    buyLeaveWindow,
+    buyLeaveWindowMonth: buyLeaveWindow === 'window' ? clampOptionalMonth(r.buyLeaveWindowMonth) : null,
+    buyLeaveSalarySacrifice: r.buyLeaveSalarySacrifice === undefined ? true : Boolean(r.buyLeaveSalarySacrifice),
+  };
+};
+
+export interface LeaveYearBounds {
+  year: number;
+  startMonth: number;
+  startIso: string;
+  endIso: string;
+  endYear: number;
+  /** "2030" for Jan–Dec, "2030/31" for Apr–Mar or any other start month. */
+  label: string;
+  /** 12 chronological months belonging to this leave year (1-based month). */
+  months: { year: number; month: number }[];
+}
+
+/** Calendar bounds of a leave year starting on 1st of `startMonth` in `year`. */
+export const getLeaveYearBounds = (year: number, startMonth = 1): LeaveYearBounds => {
+  const sm = clampInt(startMonth, 1, 12, 1);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const startIso = `${year}-${pad(sm)}-01`;
+  const endYear = sm === 1 ? year : year + 1;
+  const endMonth = sm === 1 ? 12 : sm - 1;
+  const endDay = getDaysInMonth(endYear, endMonth - 1);
+  const endIso = `${endYear}-${pad(endMonth)}-${pad(endDay)}`;
+  const label = sm === 1 ? String(year) : `${year}/${String(endYear % 100).padStart(2, '0')}`;
+  const months: { year: number; month: number }[] = [];
+  for (let i = 0; i < 12; i++) {
+    const m0 = (sm - 1 + i) % 12;
+    const y = year + Math.floor((sm - 1 + i) / 12);
+    months.push({ year: y, month: m0 + 1 });
+  }
+  return { year, startMonth: sm, startIso, endIso, endYear, label, months };
+};
+
+/** Which leave year (`year` of its start date) an ISO date belongs to. */
+export const leaveYearOfDate = (iso: string, startMonth = 1): number | null => {
+  const p = calendarParts(iso);
+  if (!p) return null;
+  const sm = clampInt(startMonth, 1, 12, 1);
+  return p.month >= sm ? p.year : p.year - 1;
+};
+
+/** Last calendar day of `expiryMonth` inside `leaveYear`, or `null` if no expiry. */
+export const getCarryOverExpiryIso = (
+  leaveYear: number,
+  startMonth: number,
+  expiryMonth: number | null,
+): string | null => {
+  if (!expiryMonth || expiryMonth < 1 || expiryMonth > 12) return null;
+  const sm = clampInt(startMonth, 1, 12, 1);
+  const expiryYear = expiryMonth >= sm ? leaveYear : leaveYear + 1;
+  const lastDay = getDaysInMonth(expiryYear, expiryMonth - 1);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${expiryYear}-${pad(expiryMonth)}-${pad(lastDay)}`;
+};
+
+/** Whether buying extra leave is currently open or upcoming for `leaveYear`. */
+export const isBuyLeaveWindowOpen = (
+  asOfIso: string | null | undefined,
+  leaveYear: number,
+  policy: LeavePolicy,
+): { open: boolean; windowNote: string | null } => {
+  if (!policy.canBuyLeave || policy.maxBuyDays <= 0) {
+    return { open: false, windowNote: null };
+  }
+  if (policy.buyLeaveWindow === 'anytime' || !policy.buyLeaveWindowMonth) {
+    return { open: true, windowNote: 'Available anytime' };
+  }
+  const monthName = POLICY_MONTH_NAMES[policy.buyLeaveWindowMonth - 1];
+  if (!asOfIso) {
+    return { open: true, windowNote: `Enrolment in ${monthName}` };
+  }
+  const asOfParts = calendarParts(asOfIso);
+  if (!asOfParts) {
+    return { open: true, windowNote: `Enrolment in ${monthName}` };
+  }
+  const curLeaveYear = leaveYearOfDate(asOfIso, policy.leaveYearStartMonth) ?? asOfParts.year;
+  if (leaveYear < curLeaveYear) {
+    return { open: false, windowNote: null };
+  }
+  if (asOfParts.month === policy.buyLeaveWindowMonth) {
+    return { open: true, windowNote: `Enrolment open now (${monthName})` };
+  }
+  if (leaveYear > curLeaveYear) {
+    return { open: true, windowNote: `Enrolment in ${monthName}` };
+  }
+  const windowEndIso = getCarryOverExpiryIso(leaveYear, policy.leaveYearStartMonth, policy.buyLeaveWindowMonth);
+  if (windowEndIso && asOfIso <= windowEndIso) {
+    return { open: true, windowNote: `Enrolment in ${monthName}` };
+  }
+  return { open: false, windowNote: `Enrolment closed (${monthName})` };
+};
+
+/** Working days of a booking that fall inside `[startIso, endIso]`.
+ *  Preserves `hol.count` verbatim when the entire booking lies inside the bounds. */
+export const countHolidayDaysInBounds = (
+  hol: UserHoliday,
+  startIso: string,
+  endIso: string,
+  bankHolidays: ReadonlySet<string>,
+): number => {
+  if (!hol.startDate || !hol.endDate || hol.endDate < startIso || hol.startDate > endIso) {
+    return 0;
+  }
+  if (hol.startDate >= startIso && hol.endDate <= endIso) {
+    return Number.isFinite(hol.count) ? hol.count : 0;
+  }
+  const clampedStart = hol.startDate < startIso ? startIso : hol.startDate;
+  const clampedEnd = hol.endDate > endIso ? endIso : hol.endDate;
+  let days = 0;
+  for (const d of calendarDays(clampedStart, clampedEnd)) {
+    if (!d.weekend && !bankHolidays.has(d.iso)) days++;
+  }
+  return days;
+};
+
 export type BirthdayLeaveRule =
   | 'exact_or_nearest'
   | 'within_week'

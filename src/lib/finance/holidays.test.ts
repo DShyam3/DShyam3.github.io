@@ -8,6 +8,7 @@ import {
   adjustHolidayCountForBirthday,
   calculateWorkingDaysInRange,
   computeUkBankHolidaysForYear,
+  countHolidayDaysInBounds,
   expectedLeaveCount,
   findBirthdayDayForHolidayRange,
   findHolidayCoveringDate,
@@ -17,8 +18,13 @@ import {
   formatUkDate,
   getBirthdayLeaveWindow,
   getBookedDaysForMonth,
+  getCarryOverExpiryIso,
+  getLeaveYearBounds,
+  isBuyLeaveWindowOpen,
   isHalfDay,
+  leaveYearOfDate,
   normalizeHolidays,
+  normalizeLeavePolicy,
   parseDays,
   parseEntryDays,
   planOptimalHolidays,
@@ -1594,5 +1600,150 @@ describe('planOptimalHolidays preferences and exact solver', () => {
     const maxShort = Math.max(...shortRec.map(b => b.totalDaysOff));
     expect(maxLong).toBeGreaterThanOrEqual(maxShort);
     expect(shortRec.length).toBeGreaterThanOrEqual(longRec.length);
+  });
+});
+
+describe('leave policy: cross-year bridges, carry-over, buy leave, and tax/NHS leave years', () => {
+  it('computes calendar and UK tax/NHS leave-year bounds and date attribution', () => {
+    const cal = getLeaveYearBounds(2030, 1);
+    expect(cal.startIso).toBe('2030-01-01');
+    expect(cal.endIso).toBe('2030-12-31');
+    expect(cal.label).toBe('2030');
+    expect(cal.months).toHaveLength(12);
+
+    const nhs = getLeaveYearBounds(2030, 4);
+    expect(nhs.startIso).toBe('2030-04-01');
+    expect(nhs.endIso).toBe('2031-03-31');
+    expect(nhs.label).toBe('2030/31');
+    expect(nhs.months[0]).toEqual({ year: 2030, month: 4 });
+    expect(nhs.months[11]).toEqual({ year: 2031, month: 3 });
+
+    expect(leaveYearOfDate('2030-03-31', 4)).toBe(2029);
+    expect(leaveYearOfDate('2030-04-01', 4)).toBe(2030);
+    expect(getCarryOverExpiryIso(2030, 1, 3)).toBe('2030-03-31');
+    expect(getCarryOverExpiryIso(2030, 4, 6)).toBe('2030-06-30');
+    expect(getCarryOverExpiryIso(2030, 4, 2)).toBe('2031-02-28');
+  });
+
+  it('splits a cross-year booking cleanly across leave-year boundaries', () => {
+    const bh = new Set(['2030-12-25', '2030-12-26', '2031-01-01']);
+    const hol: UserHoliday = {
+      id: 'xyear',
+      startDate: '2030-12-30',
+      endDate: '2031-01-03',
+      occasion: 'New Year',
+      count: 4,
+      type: 'holiday',
+    };
+    expect(countHolidayDaysInBounds(hol, '2030-01-01', '2030-12-31', bh)).toBe(2);
+    expect(countHolidayDaysInBounds(hol, '2031-01-01', '2031-12-31', bh)).toBe(2);
+  });
+
+  it('generates cross-year Christmas/New Year 2030->2031 bridge using Jan 2-3 from 2031', () => {
+    const plan = planOptimalHolidays({
+      year: 2030,
+      annualAllowance: 25,
+      policy: { maxCarryOverDays: 5 },
+    });
+    const crossYear = plan.bridges.find(
+      b => b.label.includes('Christmas') && (b.nextYearLeaveDays ?? 0) > 0,
+    );
+    expect(crossYear).toBeDefined();
+    expect(crossYear!.datesToBookNextYear).toEqual(['2031-01-02', '2031-01-03']);
+    expect(crossYear!.breakEndDate).toBe('2031-01-05');
+    expect(crossYear!.returnToWorkDate).toBe('2031-01-06');
+  });
+
+  it('keeps spare days to carry over instead of spending them on 1x padding when maxCarryOverDays > 0', () => {
+    const noCarry = planOptimalHolidays({
+      year: 2030,
+      annualAllowance: 32,
+      policy: { maxCarryOverDays: 0 },
+    });
+    const withCarry = planOptimalHolidays({
+      year: 2030,
+      annualAllowance: 32,
+      policy: { maxCarryOverDays: 5 },
+    });
+    expect(noCarry.recommendedCarryOverDays).toBe(0);
+    expect(withCarry.recommendedCarryOverDays).toBeGreaterThan(0);
+    expect(withCarry.recommendedCarryOverDays).toBeLessThanOrEqual(5);
+    expect(withCarry.recommendedLeaveDays).toBeLessThan(noCarry.recommendedLeaveDays);
+  });
+
+  it('tracks carry-over expiry risk when carried-in days are not booked before expiry month', () => {
+    const atRisk = planOptimalHolidays({
+      year: 2030,
+      annualAllowance: 25,
+      carriedInDays: 5,
+      policy: { maxCarryOverDays: 5, carryOverExpiryMonth: 2 },
+    });
+    expect(atRisk.carriedInDays).toBe(5);
+    expect(atRisk.carryOverExpiryIso).toBe('2030-02-28');
+    // Planner uses Jan 2-4 (3 days) before expiry, leaving 2 carried-in days still at risk
+    expect(atRisk.carryOverAtRiskDays).toBeGreaterThan(0);
+
+    const safe = planOptimalHolidays({
+      year: 2030,
+      annualAllowance: 25,
+      carriedInDays: 5,
+      policy: { maxCarryOverDays: 5, carryOverExpiryMonth: 2 },
+      existingHolidays: [
+        { id: 'feb', startDate: '2030-02-11', endDate: '2030-02-15', occasion: 'Winter break', count: 5, type: 'holiday' },
+      ],
+    });
+    expect(safe.carryOverAtRiskDays).toBe(0);
+  });
+
+  it('recommends buying extra days with net cost and enrolment window when it unlocks >=2x breaks', () => {
+    const plan = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 10,
+      policy: {
+        canBuyLeave: true,
+        maxBuyDays: 5,
+        buyLeaveWindow: 'window',
+        buyLeaveWindowMonth: 11,
+        buyLeaveSalarySacrifice: true,
+      },
+      buyLeaveCost: {
+        grossPerDay: 200,
+        netCostForDays: (days) => days * 116,
+      },
+    });
+    expect(plan.buyRecommendation).not.toBeNull();
+    expect(plan.buyRecommendation!.daysToBuy).toBeGreaterThanOrEqual(1);
+    expect(plan.buyRecommendation!.daysToBuy).toBeLessThanOrEqual(5);
+    expect(plan.buyRecommendation!.marginalEfficiency).toBeGreaterThanOrEqual(2);
+    expect(plan.buyRecommendation!.grossCost).toBe(plan.buyRecommendation!.daysToBuy * 200);
+    expect(plan.buyRecommendation!.netCost).toBe(plan.buyRecommendation!.daysToBuy * 116);
+    expect(plan.buyRecommendation!.windowOpen).toBe(true);
+    expect(plan.buyRecommendation!.windowNote).toContain('November');
+
+    const closed = isBuyLeaveWindowOpen('2026-12-05', 2026, normalizeLeavePolicy({
+      canBuyLeave: true,
+      maxBuyDays: 5,
+      buyLeaveWindow: 'window',
+      buyLeaveWindowMonth: 11,
+    }));
+    expect(closed.open).toBe(false);
+    expect(closed.windowNote).toContain('closed');
+  });
+
+  it('plans an April-March (UK tax / NHS) leave year with Dec 2030 + Jan 2031 inside the same leave year', () => {
+    const plan = planOptimalHolidays({
+      year: 2030,
+      annualAllowance: 25,
+      policy: { leaveYearStartMonth: 4 },
+    });
+    expect(plan.leaveYearStartIso).toBe('2030-04-01');
+    expect(plan.leaveYearEndIso).toBe('2031-03-31');
+    expect(plan.leaveYearLabel).toBe('2030/31');
+    // Dec 2030 + Jan 2-3 2031 are both inside 2030/31, so no next-year borrowing is needed
+    const xmasNewYear = plan.bridges.find(
+      b => b.label.includes('Christmas') && b.datesToBook.includes('2031-01-02'),
+    );
+    expect(xmasNewYear).toBeDefined();
+    expect(xmasNewYear!.nextYearLeaveDays).toBeUndefined();
   });
 });

@@ -10,7 +10,20 @@
 
 import { calendarParts, isoOfEpochDay } from './dates';
 import { computeUkBankHolidaysForYear, resolveBankHolidaysForYear, type UkHolidayRegion } from './holiday-bank';
-import { calendarDays, HALF_DAY, isHalfDay, utcMidnight, type BirthdayDate, type BirthdayLeaveRule, type UserHoliday } from './holiday-core';
+import {
+  calendarDays,
+  countHolidayDaysInBounds,
+  getLeaveYearBounds,
+  HALF_DAY,
+  isHalfDay,
+  leaveYearOfDate,
+  normalizeLeavePolicy,
+  utcMidnight,
+  type BirthdayDate,
+  type BirthdayLeaveRule,
+  type LeavePolicy,
+  type UserHoliday,
+} from './holiday-core';
 import { planOptimalHolidays } from './holiday-planner';
 
 export interface LeaveBreak {
@@ -67,6 +80,8 @@ export interface LeaveInsightOptions {
   birthdayLeaveEnabled?: boolean;
   birthdayLeaveRule?: BirthdayLeaveRule;
   birthday?: BirthdayDate | null;
+  policy?: Partial<LeavePolicy>;
+  carriedInDays?: number;
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -97,27 +112,38 @@ export function leaveInsightYears(holidays: readonly UserHoliday[], asOf: string
 
 export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsight {
   const { year, asOf, allowance, region } = options;
-  const asOfYear = yearOf(asOf) ?? year;
+  const policy = normalizeLeavePolicy(options.policy);
+  const bounds = getLeaveYearBounds(year, policy.leaveYearStartMonth);
+  const { startIso: yearStartIso, endIso: yearEndIso, endYear } = bounds;
+  const asOfLeaveYear = leaveYearOfDate(asOf, policy.leaveYearStartMonth) ?? year;
+  const rawCarriedIn = Number.isFinite(options.carriedInDays) ? Math.max(0, options.carriedInDays!) : 0;
+  const carriedInDays = policy.maxCarryOverDays > 0 ? Math.min(rawCarriedIn, policy.maxCarryOverDays) : 0;
+  const effectiveAllowance = allowance + carriedInDays;
 
   const valid = options.holidays.filter(isValid);
   const issues: LeaveIssue[] = [];
-
-  // Tracker convention: the booking's start year decides the year.
-  const inYear = valid.filter(h => yearOf(h.startDate) === year);
-  // The tracker also charges inverted ranges, so allowanceUsed counts them (they stay out of breaks).
-  const allowanceUsed = options.holidays
-    .filter(h => yearOf(h.startDate) === year && typeOf(h) === 'holiday')
-    .reduce((sum, h) => sum + num(h.count), 0);
-  const sickDays = inYear.filter(h => typeOf(h) === 'sick').reduce((sum, h) => sum + num(h.count), 0);
 
   // Each year prefers fetched dates; the legacy bankHolidays override applies to `year` only.
   const resolveYear = (y: number) =>
     y === year && options.bankHolidays
       ? resolveBankHolidaysForYear(y, region, options.bankHolidays, options.bankHolidaysMap)
       : resolveBankHolidaysForYear(y, region, options.fetchedBankHolidays, options.fetchedBankHolidaysMap);
-  const bh = new Set<string>([year - 1, year, year + 1].flatMap(y => resolveYear(y).dates));
+  const bhYears = [...new Set([year - 1, year, endYear, endYear + 1])];
+  const bh = new Set<string>(bhYears.flatMap(y => resolveYear(y).dates));
   const lo = `${year - 1}-01-01`;
-  const hi = `${year + 1}-12-31`;
+  const hi = `${endYear + 1}-12-31`;
+
+  const inYear = valid.filter(h => h.startDate >= yearStartIso && h.startDate <= yearEndIso);
+  // Attribute working days across leave-year boundaries cleanly; inverted ranges stay in allowanceUsed.
+  const allowanceUsed = options.holidays
+    .filter(h => typeOf(h) === 'holiday')
+    .reduce((sum, h) => {
+      if (!isValid(h)) {
+        return h.startDate >= yearStartIso && h.startDate <= yearEndIso ? sum + num(h.count) : sum;
+      }
+      return sum + countHolidayDaysInBounds(h, yearStartIso, yearEndIso, bh);
+    }, 0);
+  const sickDays = inYear.filter(h => typeOf(h) === 'sick').reduce((sum, h) => sum + num(h.count), 0);
   const isWeekend = (iso: string): boolean => {
     const wd = utcMidnight(iso).getUTCDay();
     return wd === 0 || wd === 6;
@@ -182,9 +208,9 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
     }
     return runs;
   };
-  /** Days off of the runs whose first booked day falls in `year`. */
+  /** Days off of the runs whose first booked day falls in this leave year. */
   const yearDaysOff = (runs: ReturnType<typeof mergeRuns>): number =>
-    runs.filter(r => yearOf(r.days[0]) === year).reduce((sum, r) => sum + r.daysOff, 0);
+    runs.filter(r => r.days[0] >= yearStartIso && r.days[0] <= yearEndIso).reduce((sum, r) => sum + r.daysOff, 0);
 
   const sortedBooked = [...booked.keys()].sort();
   for (const r of mergeRuns(sortedBooked)) {
@@ -194,9 +220,9 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
 
   const breaks = allBreaks
     .filter(b => {
-      // A break belongs to the year of its first booked working day; a lone half day is that day.
+      // A break belongs to the leave year of its first booked working day; a lone half day is that day.
       const firstBooked = sortedBooked.find(d => d >= b.startDate && d <= b.endDate) ?? b.startDate;
-      return yearOf(firstBooked) === year;
+      return firstBooked >= yearStartIso && firstBooked <= yearEndIso;
     })
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
   const leaveDays = breaks.reduce((s, b) => s + b.leaveDays, 0);
@@ -204,7 +230,7 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
 
   // --- Issues ---------------------------------------------------------------
   for (const h of options.holidays) {
-    if (!isValid(h) && yearOf(h.startDate) === year) issues.push({ kind: 'invalid-range', ids: [h.id], occasions: [h.occasion], count: typeOf(h) === 'holiday' ? num(h.count) : 0 });
+    if (!isValid(h) && h.startDate >= yearStartIso && h.startDate <= yearEndIso) issues.push({ kind: 'invalid-range', ids: [h.id], occasions: [h.occasion], count: typeOf(h) === 'holiday' ? num(h.count) : 0 });
   }
   // A birthday inside a holiday is how the tracker books it, so only like kinds clash.
   const clashable = nonSick.map(h => ({ h, days: new Map(workingDaysOf(h).map(d => [d, isHalfDay(h) ? h.halfDay : 'both'] as const)) }));
@@ -223,16 +249,14 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
       }
       if (shared <= 0) continue;
       const earlierStart = a.h.startDate <= b.h.startDate ? a.h.startDate : b.h.startDate;
-      if (yearOf(earlierStart) !== year) continue;
+      if (earlierStart < yearStartIso || earlierStart > yearEndIso) continue;
       issues.push({ kind: 'duplicate', ids: [a.h.id, b.h.id], occasions: [a.h.occasion, b.h.occasion], days: shared });
     }
   }
   // Today's allowance setting says nothing about a past year.
-  if (year >= asOfYear && allowanceUsed > allowance) issues.push({ kind: 'overbooked', over: allowanceUsed - allowance });
+  if (year >= asOfLeaveYear && allowanceUsed > effectiveAllowance) issues.push({ kind: 'overbooked', over: allowanceUsed - effectiveAllowance });
 
   // --- Best (hindsight) and projected ---------------------------------------
-  // shortcut: the planner computes year-1/year+1 bank holidays itself, so fetched dates for
-  // those neighbours reach the breaks above but not the planner; upgrade if the planner takes a per-year map.
   const planYearBh = resolveYear(year);
   const planBase = {
     year,
@@ -241,6 +265,7 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
     bankHolidaysMap: planYearBh.map,
     birthdayLeaveRule: options.birthdayLeaveRule,
     birthday: options.birthday,
+    policy,
   };
   /** Plan summary whose days off come from merging the plan's own booked days, not the planner's per-bridge sum. */
   const summarize = (plan: ReturnType<typeof planOptimalHolidays>, budget: number, extraDays: Iterable<string>, daysOffOf: (runs: ReturnType<typeof mergeRuns>) => number): LeavePlanSummary => {
@@ -276,17 +301,18 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
     );
   }
 
-  const remaining = allowance - allowanceUsed;
+  const remaining = effectiveAllowance - allowanceUsed;
   let projected: LeaveYearInsight['projected'] = null;
-  if (year >= asOfYear && remaining > 0) {
+  if (year >= asOfLeaveYear && remaining > 0) {
     const plan = planOptimalHolidays({
       ...planBase,
       existingHolidays: valid,
       annualAllowance: allowance,
+      carriedInDays,
       birthdayLeaveEnabled: options.birthdayLeaveEnabled,
-      asOfDate: year === asOfYear ? asOf : undefined,
+      asOfDate: year === asOfLeaveYear ? asOf : undefined,
     });
-    const budget = Math.floor(allowance) + (options.birthdayLeaveEnabled ? 1 : 0);
+    const budget = Math.floor(effectiveAllowance) + (options.birthdayLeaveEnabled ? 1 : 0);
     // Merge the planned days into the booked calendar so a bridge joining booked leave is not counted twice;
     // half-day breaks stand alone and stay in the total.
     const halfDaysOff = breaks.filter(b => b.leaveDays === HALF_DAY && b.daysOff === HALF_DAY).reduce((sum, b) => sum + b.daysOff, 0);
@@ -303,7 +329,7 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
 
   return {
     year,
-    allowance,
+    allowance: effectiveAllowance,
     allowanceUsed,
     remaining,
     sickDays,

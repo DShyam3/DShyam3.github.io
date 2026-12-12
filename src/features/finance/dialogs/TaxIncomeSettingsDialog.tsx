@@ -54,7 +54,10 @@ import {
   BIRTHDAY_LEAVE_RULE_LABELS,
   allowanceFromTaxCode,
   getDaysInMonth,
+  normalizeLeavePolicy,
   type BirthdayLeaveRule,
+  type BuyLeaveWindow,
+  type LeavePolicy,
 } from '@/lib/finance';
 import type { FinanceSettings, TaxConfig, RecurringTemplate, CreditBureauConfig } from '../finance-types';
 import { supabase } from '@/integrations/supabase/client';
@@ -128,6 +131,7 @@ export function TaxIncomeSettingsDialog({
   const [birthdayLeaveRule, setBirthdayLeaveRule] = useState<BirthdayLeaveRule>(settings.birthdayLeaveRule || 'within_week');
   const [birthdayDayInput, setBirthdayDayInput] = useState<string>(settings.birthdayDay ? String(settings.birthdayDay) : '');
   const [birthdayMonthInput, setBirthdayMonthInput] = useState<string>(settings.birthdayMonth ? String(settings.birthdayMonth) : 'none');
+  const [leavePolicy, setLeavePolicy] = useState<LeavePolicy>(() => normalizeLeavePolicy(settings.leavePolicy));
 
   useEffect(() => {
     if (isOpen) {
@@ -153,6 +157,7 @@ export function TaxIncomeSettingsDialog({
       setBirthdayLeaveRule(settings.birthdayLeaveRule || 'within_week');
       setBirthdayDayInput(settings.birthdayDay ? String(settings.birthdayDay) : '');
       setBirthdayMonthInput(settings.birthdayMonth ? String(settings.birthdayMonth) : 'none');
+      setLeavePolicy(normalizeLeavePolicy(settings.leavePolicy));
     }
   }, [isOpen, taxConfig, recurringTemplates, creditBureaus, settings]);
 
@@ -261,6 +266,7 @@ export function TaxIncomeSettingsDialog({
       birthdayLeaveRule,
       birthdayMonth: parsedBdayMonth,
       birthdayDay: parsedBdayDay,
+      leavePolicy: normalizeLeavePolicy(leavePolicy),
     };
 
     setSettings(updatedSettings);
@@ -330,6 +336,7 @@ export function TaxIncomeSettingsDialog({
     setBirthdayLeaveRule(defaultSettings.birthdayLeaveRule || 'within_week');
     setBirthdayDayInput(defaultSettings.birthdayDay ? String(defaultSettings.birthdayDay) : '');
     setBirthdayMonthInput(defaultSettings.birthdayMonth ? String(defaultSettings.birthdayMonth) : 'none');
+    setLeavePolicy(normalizeLeavePolicy(defaultSettings.leavePolicy));
 
     if (isAdmin) {
       try {
@@ -806,6 +813,171 @@ export function TaxIncomeSettingsDialog({
                       </div>
                     </div>
                   )}
+                </div>
+
+                {/* Employer Leave Policy (Leave year, Carry-over, Buy leave) */}
+                <div className="rounded-lg border border-border/30 bg-muted/20 p-4 space-y-4">
+                  <div>
+                    <p className="text-xs font-semibold text-foreground">Leave year, carry-over &amp; buying days</p>
+                    <p className="text-xs text-muted-foreground">
+                      Employer rules used by the leave optimiser across year boundaries
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="leaveYearStartMonth" className="text-xs font-medium text-muted-foreground">Leave year starts</Label>
+                    <Select
+                      value={String(leavePolicy.leaveYearStartMonth)}
+                      onValueChange={(val) => setLeavePolicy(p => ({ ...p, leaveYearStartMonth: parseInt(val, 10) || 1 }))}
+                    >
+                      <SelectTrigger id="leaveYearStartMonth" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                        <SelectValue placeholder="Select start month..." />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                        {MONTH_NAMES.map((mName, idx) => {
+                          const mNum = idx + 1;
+                          const suffix = mNum === 1 ? ' (Calendar year)' : mNum === 4 ? ' (UK tax / NHS year)' : mNum === 9 ? ' (Academic year)' : '';
+                          return (
+                            <SelectItem key={mNum} value={String(mNum)}>
+                              {mName}{suffix}
+                            </SelectItem>
+                          );
+                        })}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="maxCarryOverDays" className="text-xs font-medium text-muted-foreground">Max carry-over days</Label>
+                      <Input
+                        id="maxCarryOverDays"
+                        type="number"
+                        inputMode="numeric"
+                        min="0"
+                        max="60"
+                        value={leavePolicy.maxCarryOverDays}
+                        onChange={(e) => setLeavePolicy(p => ({ ...p, maxCarryOverDays: Math.max(0, Math.min(60, parseInt(e.target.value, 10) || 0)) }))}
+                        className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="carryOverExpiryMonth" className="text-xs font-medium text-muted-foreground">Carry-over expires end of</Label>
+                      <Select
+                        value={leavePolicy.carryOverExpiryMonth ? String(leavePolicy.carryOverExpiryMonth) : 'none'}
+                        onValueChange={(val) => setLeavePolicy(p => ({ ...p, carryOverExpiryMonth: val === 'none' ? null : parseInt(val, 10) }))}
+                        disabled={leavePolicy.maxCarryOverDays === 0}
+                      >
+                        <SelectTrigger id="carryOverExpiryMonth" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                          <SelectValue placeholder="No expiry" />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                          <SelectItem value="none">No expiry</SelectItem>
+                          {MONTH_NAMES.map((mName, idx) => (
+                            <SelectItem key={idx + 1} value={String(idx + 1)}>
+                              End of {mName}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-border/30 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <Label htmlFor="canBuyLeave" className="text-xs font-semibold text-foreground">
+                          Can buy extra leave
+                        </Label>
+                        <p id="canBuyLeave-hint" className="text-xs text-muted-foreground">
+                          Recommend buying days when they unlock high-value breaks, with take-home cost
+                        </p>
+                      </div>
+                      <Switch
+                        id="canBuyLeave"
+                        checked={leavePolicy.canBuyLeave}
+                        onCheckedChange={(checked) => setLeavePolicy(p => ({ ...p, canBuyLeave: checked }))}
+                        aria-describedby="canBuyLeave-hint"
+                      />
+                    </div>
+
+                    {leavePolicy.canBuyLeave && (
+                      <div className="space-y-3 pt-1">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1.5">
+                            <Label htmlFor="maxBuyDays" className="text-xs font-medium text-muted-foreground">Max days to buy</Label>
+                            <Input
+                              id="maxBuyDays"
+                              type="number"
+                              inputMode="numeric"
+                              min="1"
+                              max="30"
+                              value={leavePolicy.maxBuyDays}
+                              onChange={(e) => setLeavePolicy(p => ({ ...p, maxBuyDays: Math.max(1, Math.min(30, parseInt(e.target.value, 10) || 1)) }))}
+                              className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs"
+                            />
+                          </div>
+                          <div className="space-y-1.5">
+                            <Label htmlFor="buyLeaveWindow" className="text-xs font-medium text-muted-foreground">When you can buy</Label>
+                            <Select
+                              value={leavePolicy.buyLeaveWindow}
+                              onValueChange={(val) => setLeavePolicy(p => ({
+                                ...p,
+                                buyLeaveWindow: val as BuyLeaveWindow,
+                                buyLeaveWindowMonth: val === 'window' ? (p.buyLeaveWindowMonth ?? 11) : null,
+                              }))}
+                            >
+                              <SelectTrigger id="buyLeaveWindow" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                                <SelectItem value="anytime">Anytime in year</SelectItem>
+                                <SelectItem value="window">Annual enrolment month</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </div>
+
+                        {leavePolicy.buyLeaveWindow === 'window' && (
+                          <div className="space-y-1.5">
+                            <Label htmlFor="buyLeaveWindowMonth" className="text-xs font-medium text-muted-foreground">Enrolment month</Label>
+                            <Select
+                              value={String(leavePolicy.buyLeaveWindowMonth ?? 11)}
+                              onValueChange={(val) => setLeavePolicy(p => ({ ...p, buyLeaveWindowMonth: parseInt(val, 10) }))}
+                            >
+                              <SelectTrigger id="buyLeaveWindowMonth" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                                {MONTH_NAMES.map((mName, idx) => (
+                                  <SelectItem key={idx + 1} value={String(idx + 1)}>
+                                    {mName}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between gap-3">
+                          <div>
+                            <Label htmlFor="buyLeaveSalarySacrifice" className="text-xs font-medium text-foreground">
+                              Salary sacrifice (pre-tax)
+                            </Label>
+                            <p id="buyLeaveSalarySacrifice-hint" className="text-xs text-muted-foreground">
+                              Net cost reflects Income Tax, NI &amp; student loan savings
+                            </p>
+                          </div>
+                          <Switch
+                            id="buyLeaveSalarySacrifice"
+                            checked={leavePolicy.buyLeaveSalarySacrifice}
+                            onCheckedChange={(checked) => setLeavePolicy(p => ({ ...p, buyLeaveSalarySacrifice: checked }))}
+                            aria-describedby="buyLeaveSalarySacrifice-hint"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             </section>

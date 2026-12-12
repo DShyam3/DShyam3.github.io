@@ -13,11 +13,17 @@ import {
 } from './holiday-bank';
 import {
   calendarDays,
+  countHolidayDaysInBounds,
   formatHolidayDates,
   getBirthdayLeaveWindow,
+  getCarryOverExpiryIso,
+  getLeaveYearBounds,
+  isBuyLeaveWindowOpen,
+  normalizeLeavePolicy,
   utcMidnight,
   type BirthdayDate,
   type BirthdayLeaveRule,
+  type LeavePolicy,
   type UserHoliday,
 } from './holiday-core';
 
@@ -143,15 +149,19 @@ export interface OptimalHolidayBridge {
   breakEndDate: string;
   /** Exact working days (`YYYY-MM-DD`) that need to be booked as leave (including birthday day if used). */
   datesToBook: string[];
+  /** Working days in the *next* leave year when a boundary bridge crosses into `year + 1`. */
+  datesToBookNextYear?: string[];
   /** First working day back at work after `breakEndDate` (`YYYY-MM-DD`). */
   returnToWorkDate: string;
   /** Optional tier (1 = Efficient 3-Day Bridge, 2 = Balanced 4-5 Day Stretch, 3 = Ultimate 7-8 Day Shutdown). */
   tier?: 1 | 2 | 3;
   /** Human-readable tier badge, e.g. "Tier 1 · Efficient Bridge". */
   tierLabel?: string;
-  /** Standard annual leave days required (excludes the 1 birthday day when usesBirthdayDay is true). */
+  /** Standard annual leave days required from *this* leave year (excludes the 1 birthday day when usesBirthdayDay is true). */
   leaveDaysRequired: number;
-  /** Total working days in [startDate, endDate] (leaveDaysRequired + (usesBirthdayDay ? 1 : 0)). */
+  /** Annual leave days drawn from *next* leave year for a cross-year boundary bridge (0 or omitted otherwise). */
+  nextYearLeaveDays?: number;
+  /** Total working days booked across both years (leaveDaysRequired + nextYearLeaveDays + (usesBirthdayDay ? 1 : 0)). */
   workingDaysBooked: number;
   /** Total consecutive calendar days off from breakStartDate to breakEndDate inclusive. */
   totalDaysOff: number;
@@ -194,17 +204,54 @@ export interface PlanOptimalHolidaysOptions {
   maxBreakDays?: number;
   /** Optional reference date (`YYYY-MM-DD`) to plan only remaining bridges from `asOfDate` onwards. */
   asOfDate?: string;
+  /** Employer leave policy (leave year start month, carry-over cap/expiry, buying extra days). */
+  policy?: Partial<LeavePolicy>;
+  /** Unused days carried in from the previous leave year (clamped to policy.maxCarryOverDays). */
+  carriedInDays?: number;
+  /** Whether boundary bridges may borrow 1–4 working days from the start of the next leave year (default: true). */
+  allowCrossYearBridges?: boolean;
+  /** Optional cost model for evaluating buying extra leave days. */
+  buyLeaveCost?: BuyLeaveCostModel;
+}
+
+export interface BuyLeaveCostModel {
+  /** Gross salary deduction per bought leave day (e.g. grossSalary / 260). */
+  grossPerDay: number;
+  /** Net take-home cost of buying `days` leave days (after tax/NI/student loan savings when salary sacrifice). */
+  netCostForDays: (days: number) => number;
+}
+
+export interface BuyLeaveRecommendation {
+  daysToBuy: number;
+  extraDaysOff: number;
+  marginalEfficiency: number;
+  grossCost: number | null;
+  netCost: number | null;
+  netCostPerDayOff: number | null;
+  windowOpen: boolean;
+  windowNote: string | null;
+  /** Bridges unlocked or upgraded compared to the base-allowance plan. */
+  unlockedBridges: OptimalHolidayBridge[];
 }
 
 export interface OptimalHolidayPlan {
   year: number;
   bias: OptimalLeaveBias;
+  leaveYearStartIso: string;
+  leaveYearEndIso: string;
+  leaveYearLabel: string;
   bridges: OptimalHolidayBridge[];
   recommendedLeaveDays: number;
+  recommendedNextYearLeaveDays: number;
   recommendedTotalDaysOff: number;
   recommendedUsesBirthday: boolean;
   remainingAllowanceAfterPlan: number;
   reservedDays: number;
+  carriedInDays: number;
+  carryOverExpiryIso: string | null;
+  carryOverAtRiskDays: number;
+  recommendedCarryOverDays: number;
+  buyRecommendation: BuyLeaveRecommendation | null;
 }
 
 /** Computes optimal annual-leave bridges around bank holidays, weekends, and
@@ -231,41 +278,65 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
       ? Math.floor(options.maxBreakDays!)
       : null;
 
+  const policy = normalizeLeavePolicy(options.policy);
+  const allowCrossYearBridges = options.allowCrossYearBridges ?? true;
+  const bounds = getLeaveYearBounds(year, policy.leaveYearStartMonth);
+  const { startIso: yearStartIso, endIso: yearEndIso, endYear, label: leaveYearLabel } = bounds;
+  const rawCarriedIn = Number.isFinite(options.carriedInDays) ? Math.max(0, options.carriedInDays!) : 0;
+  const carriedInDays = policy.maxCarryOverDays > 0 ? Math.min(rawCarriedIn, policy.maxCarryOverDays) : 0;
+  const carryOverExpiryIso =
+    carriedInDays > 0
+      ? getCarryOverExpiryIso(year, policy.leaveYearStartMonth, policy.carryOverExpiryMonth)
+      : null;
+
   if (!Number.isInteger(year) || year < 1900 || year > 9999) {
     return {
       year,
       bias,
+      leaveYearStartIso: `${year}-01-01`,
+      leaveYearEndIso: `${year}-12-31`,
+      leaveYearLabel: String(year),
       bridges: [],
       recommendedLeaveDays: 0,
+      recommendedNextYearLeaveDays: 0,
       recommendedTotalDaysOff: 0,
       recommendedUsesBirthday: false,
       remainingAllowanceAfterPlan: safeAllowance,
       reservedDays: Math.min(safeAllowance, requestedReserve),
+      carriedInDays: 0,
+      carryOverExpiryIso: null,
+      carryOverAtRiskDays: 0,
+      recommendedCarryOverDays: 0,
+      buyRecommendation: null,
     };
   }
 
   const asOfParts = options.asOfDate ? calendarParts(options.asOfDate) : null;
-  const activeAsOfIso = asOfParts && asOfParts.year === year ? options.asOfDate! : null;
+  const activeAsOfIso =
+    asOfParts && options.asOfDate! >= yearStartIso && options.asOfDate! <= yearEndIso
+      ? options.asOfDate!
+      : null;
 
   const region = options.region ?? 'england-and-wales';
-  const currentYearBh = resolveBankHolidaysForYear(
-    year,
-    region,
-    options.bankHolidays,
-    options.bankHolidaysMap,
-  );
-  const prevYearBh = computeUkBankHolidaysForYear(year - 1, region);
-  const nextYearBh = computeUkBankHolidaysForYear(year + 1, region);
-
-  const allBhSet = new Set<string>([
-    ...prevYearBh.map(e => e.date),
-    ...currentYearBh.dates,
-    ...nextYearBh.map(e => e.date),
-  ]);
+  const bhYears = [...new Set([year - 1, year, endYear, endYear + 1])];
+  const allBhSet = new Set<string>();
   const allBhMap: Record<string, string> = {};
-  for (const e of prevYearBh) allBhMap[e.date] = e.title;
-  for (const [k, v] of Object.entries(currentYearBh.map)) allBhMap[k] = v;
-  for (const e of nextYearBh) allBhMap[e.date] = e.title;
+  for (const y of bhYears) {
+    if (y === year && (options.bankHolidays || options.bankHolidaysMap)) {
+      const resolved = resolveBankHolidaysForYear(y, region, options.bankHolidays, options.bankHolidaysMap);
+      for (const d of resolved.dates) allBhSet.add(d);
+      for (const [k, v] of Object.entries(resolved.map)) allBhMap[k] = v;
+    } else {
+      const computed = computeUkBankHolidaysForYear(y, region);
+      for (const e of computed) {
+        allBhSet.add(e.date);
+        allBhMap[e.date] = e.title;
+      }
+    }
+  }
+  const leaveYearBhDates = [...allBhSet].filter(d => d >= yearStartIso && d <= yearEndIso).sort();
+  const leaveYearBhMap: Record<string, string> = {};
+  for (const d of leaveYearBhDates) leaveYearBhMap[d] = allBhMap[d] || 'Bank Holiday';
 
   const existing = options.existingHolidays ?? [];
   const bookedDatesSet = new Set<string>();
@@ -274,11 +345,11 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
   let alreadyHasBirthdayInYear = false;
 
   for (const hol of existing) {
-    const inYear = calendarParts(hol.startDate)?.year === year;
-    if (hol.type === 'birthday' && inYear) {
+    const startInBounds = hol.startDate >= yearStartIso && hol.startDate <= yearEndIso;
+    if (hol.type === 'birthday' && startInBounds) {
       alreadyHasBirthdayInYear = true;
-    } else if (inYear && hol.type !== 'sick') {
-      usedHolidayDays += Number.isFinite(hol.count) ? hol.count : 0;
+    } else if (hol.type !== 'sick' && hol.type !== 'birthday') {
+      usedHolidayDays += countHolidayDaysInBounds(hol, yearStartIso, yearEndIso, allBhSet);
     }
     for (const day of calendarDays(hol.startDate, hol.endDate)) {
       if (!day.weekend && !allBhSet.has(day.iso)) {
@@ -288,13 +359,16 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
     }
   }
 
-  const availableAllowance = Math.max(0, safeAllowance - usedHolidayDays);
+  const totalYearAllowance = safeAllowance + carriedInDays;
+  const availableAllowance = Math.max(0, totalYearAllowance - usedHolidayDays);
   const reservedDays = Math.min(availableAllowance, requestedReserve);
   const planningAllowance = Math.max(0, availableAllowance - reservedDays);
   const canUseBirthday = Boolean(options.birthdayLeaveEnabled) && !alreadyHasBirthdayInYear;
   const birthdayRule: BirthdayLeaveRule = options.birthdayLeaveRule ?? 'within_week';
+  const birthdayCalendarYear =
+    options.birthday && options.birthday.month < policy.leaveYearStartMonth ? endYear : year;
   const birthdayWindow = canUseBirthday
-    ? getBirthdayLeaveWindow(year, birthdayRule, options.birthday, currentYearBh.dates)
+    ? getBirthdayLeaveWindow(birthdayCalendarYear, birthdayRule, options.birthday, leaveYearBhDates)
     : null;
 
   const isNonWorkingOrBooked = (iso: string, extraBooked?: Set<string>): boolean => {
@@ -325,7 +399,10 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
     clusterId?: string;
     startDate: string;
     endDate: string;
+    /** All working days booked across this break (in-year + any cross-year next-year days). */
     workDays: string[];
+    /** Subset of `workDays` falling in the *next* leave year (> yearEndIso). */
+    nextYearWorkDays: string[];
     breakStartDate: string;
     breakEndDate: string;
     returnToWorkDate: string;
@@ -340,6 +417,7 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
     tierLabel?: string;
     usesBirthdayDay: boolean;
     birthdayDayDate?: string;
+    /** Leave days charged to *this* leave year. */
     leaveDaysRequired: number;
   }
 
@@ -378,18 +456,29 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
     customLabel?: string;
     tier?: 1 | 2 | 3;
     tierLabel?: string;
+    /** Allow up to 4 working days immediately after `yearEndIso` to be borrowed from next leave year. */
+    allowNextYearDays?: boolean;
   }
 
   const addCandidateSpan = (rawStartIso: string, rawEndIso: string, meta?: SpanMeta) => {
-    const workDays: string[] = [];
+    const inYearWorkDays: string[] = [];
+    const nextYearWorkDays: string[] = [];
     for (const day of calendarDays(rawStartIso, rawEndIso)) {
       if (sickDatesSet.has(day.iso)) return;
-      if (day.year !== year) continue;
+      if (day.iso < yearStartIso) continue;
+      if (day.iso > yearEndIso) {
+        if (!meta?.allowNextYearDays || !allowCrossYearBridges) continue;
+        if (!day.weekend && !allBhSet.has(day.iso) && !bookedDatesSet.has(day.iso)) {
+          nextYearWorkDays.push(day.iso);
+        }
+        continue;
+      }
       if (!day.weekend && !allBhSet.has(day.iso) && !bookedDatesSet.has(day.iso)) {
-        workDays.push(day.iso);
+        inYearWorkDays.push(day.iso);
       }
     }
-    if (workDays.length === 0) return;
+    if (inYearWorkDays.length === 0 || nextYearWorkDays.length > 4) return;
+    const workDays = [...inYearWorkDays, ...nextYearWorkDays];
 
     const startDate = workDays[0];
     const endDate = workDays[workDays.length - 1];
@@ -440,6 +529,7 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
       startDate,
       endDate,
       workDays,
+      nextYearWorkDays,
       breakStartDate,
       breakEndDate,
       returnToWorkDate,
@@ -451,12 +541,12 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
       ...(meta?.tier ? { tier: meta.tier } : {}),
       ...(meta?.tierLabel ? { tierLabel: meta.tierLabel } : {}),
       usesBirthdayDay: false,
-      leaveDaysRequired: workDays.length,
+      leaveDaysRequired: inYearWorkDays.length,
     });
   };
 
-  // Generate Monday-Friday week spans and 1-day long-weekend bridges around every bank holiday in `year`
-  for (const bhDate of currentYearBh.dates) {
+  // Generate Monday-Friday week spans and 1-day long-weekend bridges around every bank holiday in the leave year
+  for (const bhDate of leaveYearBhDates) {
     // Skip Dec 25/26/27/28 here so Christmas Tiers 1, 2, 3 are added cleanly below
     if (bhDate.startsWith(`${year}-12-2`)) continue;
     const parts = calendarParts(bhDate);
@@ -465,15 +555,18 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
     const offsetToMon = (wd + 6) % 7;
     const monIso = isoOfEpochDay(parts.epoch - offsetToMon);
     const friIso = isoOfEpochDay(parts.epoch - offsetToMon + 4);
-    const clampedStart = monIso < `${year}-01-01` ? `${year}-01-01` : monIso;
-    const clampedEnd = friIso > `${year}-12-31` ? `${year}-12-31` : friIso;
+    const clampedStart = monIso < yearStartIso ? yearStartIso : monIso;
+    const clampedEnd = friIso > yearEndIso ? yearEndIso : friIso;
     addCandidateSpan(clampedStart, clampedEnd);
+    if (allowCrossYearBridges && friIso > yearEndIso) {
+      addCandidateSpan(clampedStart, friIso, { allowNextYearDays: true });
+    }
 
     // 1-day long weekend: Friday before a Monday bank holiday (1 leave day -> 4 days off, 4.0x)
-    const bhTitle = currentYearBh.map[bhDate] || 'Bank Holiday';
+    const bhTitle = leaveYearBhMap[bhDate] || 'Bank Holiday';
     if (wd === 1 && bhTitle !== 'Easter Monday') {
       const prevFriIso = isoOfEpochDay(parts.epoch - 3);
-      if (prevFriIso >= `${year}-01-01` && prevFriIso <= `${year}-12-31`) {
+      if (prevFriIso >= yearStartIso && prevFriIso <= yearEndIso) {
         addCandidateSpan(prevFriIso, prevFriIso, {
           customLabel: `${bhTitle} Long Weekend`,
           tier: 1,
@@ -490,7 +583,7 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
       const startParts = calendarParts(hol.startDate);
       const endParts = calendarParts(hol.endDate);
       if (!startParts || !endParts) continue;
-      if (startParts.year !== year && endParts.year !== year) continue;
+      if (hol.endDate < yearStartIso || hol.startDate > yearEndIso) continue;
 
       // Gap immediately before the booked holiday up to the preceding weekend/BH (1-3 working days)
       const preGap: string[] = [];
@@ -535,35 +628,37 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
   }
 
   // Easter Tiers (Tier 1 Pre-Easter, Tier 1 Post-Easter, Tier 3 16-Day Easter Mega-Break)
-  const goodFridayIso = currentYearBh.dates.find(d => currentYearBh.map[d] === 'Good Friday');
-  const easterMondayIso = currentYearBh.dates.find(d => currentYearBh.map[d] === 'Easter Monday');
-  if (goodFridayIso) {
+  const goodFridays = leaveYearBhDates.filter(d => leaveYearBhMap[d] === 'Good Friday');
+  for (const goodFridayIso of goodFridays) {
     const gfParts = calendarParts(goodFridayIso);
-    if (gfParts) {
-      const monBeforeGf = isoOfEpochDay(gfParts.epoch - 4);
-      const thuBeforeGf = isoOfEpochDay(gfParts.epoch - 1);
-      addCandidateSpan(monBeforeGf, thuBeforeGf, {
-        customLabel: 'Easter (Pre-Easter Week)',
-        tier: 1,
-        tierLabel: 'Tier 1 · Pre-Easter 4-Day Bridge',
-      });
+    if (!gfParts) continue;
+    const monBeforeGf = isoOfEpochDay(gfParts.epoch - 4);
+    const thuBeforeGf = isoOfEpochDay(gfParts.epoch - 1);
+    addCandidateSpan(monBeforeGf, thuBeforeGf, {
+      customLabel: 'Easter (Pre-Easter Week)',
+      tier: 1,
+      tierLabel: 'Tier 1 · Pre-Easter 4-Day Bridge',
+    });
 
-      if (easterMondayIso) {
-        const emParts = calendarParts(easterMondayIso);
-        if (emParts) {
-          const tueAfterEm = isoOfEpochDay(emParts.epoch + 1);
-          const friAfterEm = isoOfEpochDay(emParts.epoch + 4);
-          addCandidateSpan(tueAfterEm, friAfterEm, {
-            customLabel: 'Easter (Post-Easter Week)',
-            tier: 1,
-            tierLabel: 'Tier 1 · Post-Easter 4-Day Bridge',
-          });
-          addCandidateSpan(monBeforeGf, friAfterEm, {
-            customLabel: 'Easter (16-Day Mega-Break)',
-            tier: 3,
-            tierLabel: 'Tier 3 · 16-Day Easter Shutdown',
-          });
-        }
+    const expectedEasterMonIso = isoOfEpochDay(gfParts.epoch + 3);
+    if (allBhSet.has(expectedEasterMonIso)) {
+      const emParts = calendarParts(expectedEasterMonIso);
+      if (emParts) {
+        const tueAfterEm = isoOfEpochDay(emParts.epoch + 1);
+        const friAfterEm = isoOfEpochDay(emParts.epoch + 4);
+        const crossesBoundary = friAfterEm > yearEndIso;
+        addCandidateSpan(tueAfterEm, friAfterEm, {
+          customLabel: 'Easter (Post-Easter Week)',
+          tier: 1,
+          tierLabel: 'Tier 1 · Post-Easter 4-Day Bridge',
+          allowNextYearDays: crossesBoundary,
+        });
+        addCandidateSpan(monBeforeGf, friAfterEm, {
+          customLabel: 'Easter (16-Day Mega-Break)',
+          tier: 3,
+          tierLabel: 'Tier 3 · 16-Day Easter Shutdown',
+          allowNextYearDays: crossesBoundary,
+        });
       }
     }
   }
@@ -631,9 +726,37 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
         tierLabel: 'Tier 3 · Ultimate Shutdown',
       });
     }
+
+    // Cross-year (or post-New-Year for non-Jan leave years) extension into the first working week of Jan `year + 1`:
+    // e.g. 2030->2031 where Wed 1 Jan is a BH and Thu–Fri 2–3 Jan bridge straight into Sat–Sun 4–5 Jan.
+    const jan1Parts = calendarParts(`${year + 1}-01-01`);
+    if (jan1Parts) {
+      const jan1Wd = utcMidnight(`${year + 1}-01-01`).getUTCDay(); // 0=Sun..6=Sat
+      // If Jan 1 is Mon..Thu (1..4), the Friday of that week is 1..4 days after Jan 1.
+      if (jan1Wd >= 1 && jan1Wd <= 4) {
+        const janFriIso = isoOfEpochDay(jan1Parts.epoch + (5 - jan1Wd));
+        const crossesBoundary = janFriIso > yearEndIso;
+        if (!crossesBoundary || allowCrossYearBridges) {
+          addCandidateSpan(`${year}-12-25`, janFriIso, {
+            customLabel: 'Christmas & New Year (New Year Bridge)',
+            tier: 1,
+            tierLabel: crossesBoundary ? 'Cross-Year Bridge' : 'Tier 1 · New Year Bridge',
+            allowNextYearDays: crossesBoundary,
+          });
+          if (preXmasWorkDays.length >= 1) {
+            addCandidateSpan(xmasMonIso, janFriIso, {
+              customLabel: 'Christmas & New Year (Cross-Year Shutdown)',
+              tier: 2,
+              tierLabel: crossesBoundary ? 'Cross-Year Shutdown' : 'Tier 2 · New Year Shutdown',
+              allowNextYearDays: crossesBoundary,
+            });
+          }
+        }
+      }
+    }
   }
 
-  // Filter out candidates in the past when `asOfDate` is in `year`
+  // Filter out candidates in the past when `asOfDate` is in the leave year
   if (activeAsOfIso) {
     for (const [key, cand] of candidateMap.entries()) {
       if (cand.endDate < activeAsOfIso || cand.workDays.some(d => d < activeAsOfIso)) {
@@ -667,29 +790,32 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
           ? birthdayWindow.birthdayIso
           : primary.workDays.find(d => eligibleSet.has(d))) ?? primary.workDays[0];
       for (const cand of matchingCandidates) {
-        if (cand.workDays.includes(matchDate)) {
+        if (cand.workDays.includes(matchDate) && matchDate <= yearEndIso) {
           cand.usesBirthdayDay = true;
           cand.birthdayDayDate = matchDate;
-          cand.leaveDaysRequired = Math.max(0, cand.workDays.length - 1);
+          cand.leaveDaysRequired = Math.max(0, cand.workDays.length - cand.nextYearWorkDays.length - 1);
         }
       }
     } else if (birthdayRule === 'anytime' && !birthdayWindow.birthdayIso && validEligibleDates.length > 0) {
       // Floating 'anytime' rule with no specific birthday date set: apply to best Tier 1 bridge
       const allCandidates = [...candidateMap.values()]
-        .filter(c => !c.tier || c.tier === 1)
+        .filter(c => (!c.tier || c.tier === 1) && c.workDays.some(d => d <= yearEndIso))
         .sort((a, b) => b.totalDaysOff / b.workDays.length - a.totalDaysOff / a.workDays.length);
       if (allCandidates.length > 0) {
         const best = allCandidates[0];
         best.usesBirthdayDay = true;
-        best.birthdayDayDate = best.workDays[0];
-        best.leaveDaysRequired = Math.max(0, best.workDays.length - 1);
+        best.birthdayDayDate = best.workDays.find(d => d <= yearEndIso) ?? best.workDays[0];
+        best.leaveDaysRequired = Math.max(0, best.workDays.length - best.nextYearWorkDays.length - 1);
       }
     }
   }
 
-  // When planning from mid-year (`asOfDate >= YYYY-02-01`) and spare allowance exceeds
+  // When planning from after the first month of the leave year and spare allowance exceeds
   // the remaining bank-holiday bridges, emit up to 2 high-efficiency non-bank-holiday stretches
-  if (activeAsOfIso && activeAsOfIso >= `${year}-02-01` && planningAllowance > 0) {
+  const yearStartParts = calendarParts(yearStartIso);
+  const yearEndParts = calendarParts(yearEndIso);
+  const secondMonthStartIso = yearStartParts ? isoOfEpochDay(yearStartParts.epoch + 31) : `${year}-02-01`;
+  if (activeAsOfIso && activeAsOfIso >= secondMonthStartIso && planningAllowance > 0 && yearEndParts) {
     const bhBreakDates = new Set<string>();
     for (const cand of candidateMap.values()) {
       for (const d of calendarDays(cand.breakStartDate, cand.breakEndDate)) {
@@ -702,7 +828,8 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
       utcMidnight(iso).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
 
     // 1. Long Weekend Bridge (Fri + Mon across a weekend -> 4 days off for 2 leave days, efficiency 2.0)
-    for (const day of calendarDays(activeAsOfIso, `${year}-12-20`)) {
+    const lwScanEnd = isoOfEpochDay(yearEndParts.epoch - 11);
+    for (const day of calendarDays(activeAsOfIso, lwScanEnd)) {
       const wd = utcMidnight(day.iso).getUTCDay();
       if (wd !== 5) continue; // look for Friday
       const friParts = calendarParts(day.iso);
@@ -710,7 +837,7 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
       const satIso = isoOfEpochDay(friParts.epoch + 1);
       const sunIso = isoOfEpochDay(friParts.epoch + 2);
       const monIso = isoOfEpochDay(friParts.epoch + 3);
-      if (monIso > `${year}-12-31`) break;
+      if (monIso > yearEndIso) break;
       const monParts = calendarParts(monIso);
       if (avoidMonthsSet.has(friParts.month) || (monParts && avoidMonthsSet.has(monParts.month))) continue;
 
@@ -742,6 +869,7 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
         startDate: day.iso,
         endDate: monIso,
         workDays,
+        nextYearWorkDays: [],
         breakStartDate,
         breakEndDate,
         returnToWorkDate,
@@ -762,13 +890,14 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
     }
 
     // 2. Full Week Nine-Day Break (Mon..Fri between two weekends -> 9 days off for 5 leave days, efficiency 1.8)
-    for (const day of calendarDays(activeAsOfIso, `${year}-12-18`)) {
+    const weekScanEnd = isoOfEpochDay(yearEndParts.epoch - 13);
+    for (const day of calendarDays(activeAsOfIso, weekScanEnd)) {
       const wd = utcMidnight(day.iso).getUTCDay();
       if (wd !== 1) continue; // look for Monday
       const monParts = calendarParts(day.iso);
       if (!monParts) continue;
       const friIso = isoOfEpochDay(monParts.epoch + 4);
-      if (friIso > `${year}-12-31`) break;
+      if (friIso > yearEndIso) break;
 
       const weekDays: string[] = [];
       let blocked = false;
@@ -809,6 +938,7 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
         startDate: day.iso,
         endDate: friIso,
         workDays: weekDays,
+        nextYearWorkDays: [],
         breakStartDate,
         breakEndDate,
         returnToWorkDate,
@@ -843,9 +973,23 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
 
   const scoreCandidate = (cand: RawCandidate): number => {
     // Primary objective: maximise true incremental days off gained, with efficiency tie-breaker.
+    const totalLeaveBooked = Math.max(1, cand.leaveDaysRequired + cand.nextYearWorkDays.length);
     let score = cand.incrementalDaysOff * 100;
-    score += Math.round((cand.incrementalDaysOff / Math.max(1, cand.leaveDaysRequired)) * 12);
+    score += Math.round((cand.incrementalDaysOff / totalLeaveBooked) * 12);
     if (cand.leaveDaysRequired === 0) score += 2000;
+
+    // Opportunity cost for borrowing next-year leave days: only borrow when combined return beats ~1.75x
+    if (cand.nextYearWorkDays.length > 0) {
+      score -= cand.nextYearWorkDays.length * 175;
+    }
+
+    // Prioritise using carried-in days before their expiry date when an expiry month is set
+    if (carryOverExpiryIso && carriedInDays > 0) {
+      const beforeExpiry = cand.workDays.filter(d => d <= carryOverExpiryIso).length;
+      if (beforeExpiry > 0) {
+        score += Math.min(beforeExpiry, carriedInDays) * 150;
+      }
+    }
 
     // Strategy bias
     if (bias === 'long_christmas') {
@@ -910,11 +1054,43 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
   const selectedKeys = new Set<string>();
   const usedWorkDays = new Set<string>();
   let recommendedLeaveDays = 0;
+  let recommendedNextYearLeaveDays = 0;
   let recommendedTotalDaysOff = 0;
   let recommendedUsesBirthday = false;
+  let buyRecommendation: BuyLeaveRecommendation | null = null;
+
+  const toPublicBridge = (cand: RawCandidate, idx: number, recommended: boolean): OptimalHolidayBridge => {
+    const workingDaysBooked = cand.workDays.length;
+    const efficiency = Math.round((cand.totalDaysOff / workingDaysBooked) * 100) / 100;
+    return {
+      id: cand.customId ?? `bridge-${year}-${idx}-${cand.startDate}-${cand.endDate}`,
+      ...(cand.clusterId ? { clusterId: cand.clusterId } : {}),
+      label: cand.label,
+      startDate: cand.startDate,
+      endDate: cand.endDate,
+      breakStartDate: cand.breakStartDate,
+      breakEndDate: cand.breakEndDate,
+      datesToBook: cand.workDays,
+      ...(cand.nextYearWorkDays.length > 0 ? { datesToBookNextYear: cand.nextYearWorkDays } : {}),
+      returnToWorkDate: cand.returnToWorkDate,
+      ...(cand.tier ? { tier: cand.tier } : {}),
+      ...(cand.tierLabel ? { tierLabel: cand.tierLabel } : {}),
+      leaveDaysRequired: cand.leaveDaysRequired,
+      ...(cand.nextYearWorkDays.length > 0 ? { nextYearLeaveDays: cand.nextYearWorkDays.length } : {}),
+      workingDaysBooked,
+      totalDaysOff: cand.totalDaysOff,
+      efficiency,
+      usesBirthdayDay: cand.usesBirthdayDay,
+      ...(cand.birthdayDayDate ? { birthdayDayDate: cand.birthdayDayDate } : {}),
+      bankHolidayNames: cand.bankHolidayNames,
+      recommended,
+    };
+  };
 
   if (clusters.length > 0) {
-    const budgetCap = Math.max(0, Math.floor(planningAllowance));
+    const baseBudgetCap = Math.max(0, Math.floor(planningAllowance));
+    const extraBuyCap = policy.canBuyLeave && policy.maxBuyDays > 0 ? policy.maxBuyDays : 0;
+    const budgetCap = baseBudgetCap + extraBuyCap;
     const width = budgetCap + 1;
     // dpScore[bday][cost] = best score; choice[clusterIdx][bday][cost] = chosen candidate or null
     let prevScore: [number[], number[]] = [
@@ -961,39 +1137,95 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
       backtrace.push(nextChoice);
     }
 
-    // Find best terminal (bday, cost)
-    let bestScore = -Infinity;
-    let bestBday = 0;
-    let bestCost = 0;
-    for (let bday = 0; bday <= 1; bday++) {
-      for (let cost = 0; cost <= budgetCap; cost++) {
-        if (prevScore[bday][cost] > bestScore) {
-          bestScore = prevScore[bday][cost];
-          bestBday = bday;
-          bestCost = cost;
+    const reconstruct = (maxCost: number): { chosen: RawCandidate[]; score: number; daysOff: number } => {
+      let bestScore = -Infinity;
+      let bestBday = 0;
+      let bestCost = 0;
+      for (let bday = 0; bday <= 1; bday++) {
+        for (let cost = 0; cost <= maxCost; cost++) {
+          if (prevScore[bday][cost] > bestScore) {
+            bestScore = prevScore[bday][cost];
+            bestBday = bday;
+            bestCost = cost;
+          }
         }
       }
-    }
-
-    // Reconstruct chosen candidates
-    let curBday = bestBday;
-    let curCost = bestCost;
-    const chosenList: RawCandidate[] = [];
-    for (let i = clusters.length - 1; i >= 0; i--) {
-      const picked = backtrace[i][curBday][curCost];
-      if (picked) {
-        chosenList.push(picked);
-        curCost -= picked.leaveDaysRequired;
-        if (picked.usesBirthdayDay) curBday -= 1;
+      let curBday = bestBday;
+      let curCost = bestCost;
+      const chosen: RawCandidate[] = [];
+      for (let i = clusters.length - 1; i >= 0; i--) {
+        const picked = backtrace[i][curBday][curCost];
+        if (picked) {
+          chosen.push(picked);
+          curCost -= picked.leaveDaysRequired;
+          if (picked.usesBirthdayDay) curBday -= 1;
+        }
       }
-    }
+      const daysOff = chosen.reduce((sum, c) => sum + c.incrementalDaysOff, 0);
+      return { chosen, score: bestScore, daysOff };
+    };
 
-    for (const cand of chosenList) {
+    const baseResult = reconstruct(baseBudgetCap);
+    for (const cand of baseResult.chosen) {
       selectedKeys.add(`${cand.startDate}:${cand.endDate}`);
       for (const d of cand.workDays) usedWorkDays.add(d);
       recommendedLeaveDays += cand.leaveDaysRequired;
+      recommendedNextYearLeaveDays += cand.nextYearWorkDays.length;
       recommendedTotalDaysOff += cand.totalDaysOff;
       if (cand.usesBirthdayDay) recommendedUsesBirthday = true;
+    }
+
+    // Evaluate buying 1..maxBuyDays extra leave when employer policy allows it
+    if (extraBuyCap > 0) {
+      const buyWindow = isBuyLeaveWindowOpen(activeAsOfIso ?? options.asOfDate, year, policy);
+      let bestBuy: { k: number; extraDaysOff: number; marginal: number; chosen: RawCandidate[] } | null = null;
+      for (let k = 1; k <= extraBuyCap; k++) {
+        const bought = reconstruct(baseBudgetCap + k);
+        const extraDaysOff = bought.daysOff - baseResult.daysOff;
+        if (extraDaysOff <= 0) continue;
+        const marginal = Math.round((extraDaysOff / k) * 100) / 100;
+        // Only recommend buying days when each bought day unlocks at least 2 days off
+        if (marginal < 2) continue;
+        if (
+          !bestBuy ||
+          marginal > bestBuy.marginal ||
+          (marginal === bestBuy.marginal && extraDaysOff > bestBuy.extraDaysOff)
+        ) {
+          bestBuy = { k, extraDaysOff, marginal, chosen: bought.chosen };
+        }
+      }
+      if (bestBuy) {
+        const baseKeySet = new Set(baseResult.chosen.map(c => `${c.startDate}:${c.endDate}`));
+        const unlockedBridges = bestBuy.chosen
+          .filter(c => !baseKeySet.has(`${c.startDate}:${c.endDate}`))
+          .sort((a, b) => a.startDate.localeCompare(b.startDate))
+          .map((c, idx) => toPublicBridge(c, idx, true));
+        const costModel = options.buyLeaveCost;
+        const grossCost =
+          costModel && Number.isFinite(costModel.grossPerDay) && costModel.grossPerDay > 0
+            ? Math.round(costModel.grossPerDay * bestBuy.k * 100) / 100
+            : null;
+        const rawNet = costModel ? costModel.netCostForDays(bestBuy.k) : null;
+        const netCost =
+          rawNet !== null && Number.isFinite(rawNet) && rawNet > 0
+            ? Math.round(rawNet * 100) / 100
+            : null;
+        const netCostPerDayOff =
+          netCost !== null && bestBuy.extraDaysOff > 0
+            ? Math.round((netCost / bestBuy.extraDaysOff) * 100) / 100
+            : null;
+        buyRecommendation = {
+          daysToBuy: bestBuy.k,
+          extraDaysOff: bestBuy.extraDaysOff,
+          marginalEfficiency: bestBuy.marginal,
+          grossCost,
+          netCost,
+          netCostPerDayOff,
+          windowOpen: buyWindow.open,
+          windowNote: buyWindow.windowNote,
+          unlockedBridges,
+        };
+      }
     }
   }
 
@@ -1052,6 +1284,7 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
           startDate: chosenDate,
           endDate: chosenDate,
           workDays: [chosenDate],
+          nextYearWorkDays: [],
           breakStartDate,
           breakEndDate,
           returnToWorkDate,
@@ -1103,10 +1336,12 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
     };
 
     const extensionDays: string[] = [];
-    const scanStart = activeAsOfIso ?? `${year}-01-01`;
+    const scanStart = activeAsOfIso ?? yearStartIso;
+    const minSpendInYear = Math.max(0, Math.floor(planningAllowance) - policy.maxCarryOverDays);
+    let spentSoFar = recommendedLeaveDays;
     while (spareAllowance > 0) {
       let best: { iso: string; gain: number; preferred: number; lengthPref: number } | null = null;
-      for (const day of calendarDays(scanStart, `${year}-12-31`)) {
+      for (const day of calendarDays(scanStart, yearEndIso)) {
         if (day.weekend || allBhSet.has(day.iso) || bookedDatesSet.has(day.iso) || planned.has(day.iso)) continue;
         const parts = calendarParts(day.iso);
         if (!parts || avoidMonthsSet.has(parts.month)) continue;
@@ -1140,8 +1375,14 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
         }
       }
       if (!best) break;
+      // When remaining spare days can safely carry over into next leave year,
+      // don't burn them on low-return (1x) padding — keep them to carry forward.
+      if (policy.maxCarryOverDays > 0 && spentSoFar >= minSpendInYear && best.gain < 2) {
+        break;
+      }
       extensionDays.push(best.iso);
       planned.add(best.iso);
+      spentSoFar++;
       spareAllowance--;
     }
 
@@ -1187,6 +1428,7 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
         startDate,
         endDate,
         workDays,
+        nextYearWorkDays: [],
         breakStartDate,
         breakEndDate,
         returnToWorkDate: isoOfEpochDay(end + 1),
@@ -1204,41 +1446,47 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
 
   const bridges: OptimalHolidayBridge[] = [...candidateMap.values()]
     .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.workDays.length - b.workDays.length)
-    .map((cand, idx) => {
-      const workingDaysBooked = cand.workDays.length;
-      const efficiency = Math.round((cand.totalDaysOff / workingDaysBooked) * 100) / 100;
-      const recommended = selectedKeys.has(`${cand.startDate}:${cand.endDate}`);
-      return {
-        id: cand.customId ?? `bridge-${year}-${idx}-${cand.startDate}-${cand.endDate}`,
-        ...(cand.clusterId ? { clusterId: cand.clusterId } : {}),
-        label: cand.label,
-        startDate: cand.startDate,
-        endDate: cand.endDate,
-        breakStartDate: cand.breakStartDate,
-        breakEndDate: cand.breakEndDate,
-        datesToBook: cand.workDays,
-        returnToWorkDate: cand.returnToWorkDate,
-        ...(cand.tier ? { tier: cand.tier } : {}),
-        ...(cand.tierLabel ? { tierLabel: cand.tierLabel } : {}),
-        leaveDaysRequired: cand.leaveDaysRequired,
-        workingDaysBooked,
-        totalDaysOff: cand.totalDaysOff,
-        efficiency,
-        usesBirthdayDay: cand.usesBirthdayDay,
-        ...(cand.birthdayDayDate ? { birthdayDayDate: cand.birthdayDayDate } : {}),
-        bankHolidayNames: cand.bankHolidayNames,
-        recommended,
-      };
-    });
+    .map((cand, idx) => toPublicBridge(cand, idx, selectedKeys.has(`${cand.startDate}:${cand.endDate}`)));
+
+  const remainingAllowanceAfterPlan = Math.max(0, availableAllowance - recommendedLeaveDays);
+  const recommendedCarryOverDays =
+    policy.maxCarryOverDays > 0 ? Math.min(policy.maxCarryOverDays, remainingAllowanceAfterPlan) : 0;
+
+  let carryOverAtRiskDays = 0;
+  if (carryOverExpiryIso && carriedInDays > 0) {
+    let usedBeforeExpiry = 0;
+    for (const hol of existing) {
+      if (hol.type === 'sick' || hol.type === 'birthday') continue;
+      usedBeforeExpiry += countHolidayDaysInBounds(hol, yearStartIso, carryOverExpiryIso, allBhSet);
+    }
+    for (const b of bridges) {
+      if (!b.recommended) continue;
+      for (const d of b.datesToBook) {
+        if (d >= yearStartIso && d <= carryOverExpiryIso && d !== b.birthdayDayDate) {
+          usedBeforeExpiry++;
+        }
+      }
+    }
+    carryOverAtRiskDays = Math.max(0, carriedInDays - usedBeforeExpiry);
+  }
 
   return {
     year,
     bias,
+    leaveYearStartIso: yearStartIso,
+    leaveYearEndIso: yearEndIso,
+    leaveYearLabel,
     bridges,
     recommendedLeaveDays,
+    recommendedNextYearLeaveDays,
     recommendedTotalDaysOff,
     recommendedUsesBirthday,
-    remainingAllowanceAfterPlan: Math.max(0, availableAllowance - recommendedLeaveDays),
+    remainingAllowanceAfterPlan,
     reservedDays,
+    carriedInDays,
+    carryOverExpiryIso,
+    carryOverAtRiskDays,
+    recommendedCarryOverDays,
+    buyRecommendation,
   };
 }
