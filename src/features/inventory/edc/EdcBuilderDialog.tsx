@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { Check, ChevronDown, Package, Plus } from 'lucide-react';
 import { toast } from 'sonner';
-import { useQueryClient } from '@tanstack/react-query';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,7 +19,6 @@ interface EdcBuilderDialogProps {
 }
 
 export function EdcBuilderDialog({ open, onOpenChange, onCloseAutoFocus, allItems, updateItem }: EdcBuilderDialogProps) {
-  const queryClient = useQueryClient();
   const [category, setCategory] = useState('all');
   const [search, setSearch] = useState('');
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -42,9 +40,6 @@ export function EdcBuilderDialog({ open, onOpenChange, onCloseAutoFocus, allItem
     setSavingId(item.id);
     try {
       await updateItem(item.id, { is_edc: !item.is_edc });
-      queryClient.setQueriesData<InventoryRow[]>({ queryKey: ['inventory_items'] }, (current) =>
-        current?.map((row) => row.id === item.id ? { ...row, is_edc: !item.is_edc } : row),
-      );
       toast.success(`${item.is_edc ? 'Removed' : 'Added'} ${item.name} ${item.is_edc ? 'from' : 'to'} EDC`);
     } catch {
       toast.error(`Could not update ${item.name}. Please try again.`);

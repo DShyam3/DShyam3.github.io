@@ -44,7 +44,7 @@ Every new capability plugs into one deterministic pipeline so nothing duplicates
 1. **Truth layer (Automated, reversible):** Bank/statement settled rows are trusted on ingest → high-confidence transfers & card repayments auto-link → merchant names canonicalise → composable rules + local ML assign categories → refunds & friend splits net out of spending → recurring bills auto-settle from bank hits.
 2. **Intelligence layer (Pure TypeScript in `src/lib/finance/`, 0 AI dependency):**
    - `transfer-detection.ts` (tiered confidence + transfer rules + FX tolerance)
-   - `tx-classifier.ts` (in-browser Naive Bayes / linear classifier trained on the profile's labelled ledger)
+   - `tx-classifier.ts` (in-browser evidence learner trained on the profile's labelled ledger: the merchant's own history, or words several merchants agree on)
    - `subscription-lifecycle.ts` (cross-account merchant stitching, start/end/active/cancelled/paused, price-creep, annual burn)
    - `tx-fixes.ts` (unified generator for refund matches, category mismatches, ambiguous transfers, friend splits, recurring price updates)
    - `budget-drift.ts` (3–6 month trend detector generating `Rebalance` proposals)
@@ -88,9 +88,10 @@ Every new capability plugs into one deterministic pipeline so nothing duplicates
 - **Composable Rules Engine (`category-rules.ts` + `CategoryRulesDialog.tsx`):**
   - Upgrade rules from single substring match to Monarch/Actual-style conditions: `merchant/name pattern` + optional `account_id`, `min_amount`/`max_amount`, `direction` (`spend` / `income`), and actions: `set_category`, `rename_to`, `add_tags`, `mark_internal_transfer`.
 - **In-browser personal ML classifier (`tx-classifier.ts`):**
-  - Pure TypeScript TF-IDF + Multinomial Naive Bayes / linear classifier in `src/lib/finance/` (zero external deps, runs in <20 ms in the browser).
-  - Trains locally on the profile's already-categorised rows (`user_modified = true` or rule-matched rows).
-  - Features: canonicalised merchant tokens, character 3-grams, account type, log-amount bucket, day-of-month bucket, direction, and `provider_category`.
+  - Pure TypeScript in `src/lib/finance/` (zero external deps; trains on ~14k rows in about 12 ms in the browser).
+  - Trains locally on the profile's rows that carry a real category, after rules and the brand list have run.
+  - Two kinds of evidence, each kept apart by direction (money in vs out): the merchant's own rows (first two words after bank wording and order references), when 80% agree; otherwise words that mean one category across several merchants, counted once per merchant. Towns (a word ending the text of merchants filed two or more ways), country codes, payment wrappers and filler are never evidence; a brand's bank, betting arm or cash machine is never guessed. No evidence, or evidence pointing two ways, means no guess. Naive Bayes over every word, amount and account type was replaced: on the owner's ledger it was right 18–53% of the time for unseen merchants because town names carried the prediction.
+  - Confidence: two of the merchant's own agreeing rows, or a word four merchants agree on, reach the 0.85 auto-fill bar; one row, or two or three merchants, only suggest.
   - Precedence: `manual edit` > `explicit rule` > `high-confidence ML (≥ 0.85)` > `bank provider_category` > `Uncategorised`.
   - Medium-confidence predictions (`0.55–0.84`) and bank-vs-history disagreements (`Uber Eats: Transport → Restaurants`) feed directly into the **Transaction fixes** card (`Dismiss` | `Fix all`, with optional "Always apply as rule").
 - **Merchant Dossier (`MerchantInspector.tsx`):**

@@ -3826,3 +3826,43 @@ Why: The recipe import was parked as "after the quantity shape is settled", beca
 Decision: schema.org `recipeIngredient` is free text, so parsing amounts at import or later is the same parser over the same strings. Import therefore stores each line verbatim and does not wait; the quantity decision stays open and is unchanged. The import reuses `links-metadata` (owner-only, every hop through the `fetchPublic` SSRF guard) rather than adding a function.
 
 Closure: Shipped in `28b6243e`, 2026-12-08; `links-metadata` v5 and `item-image` v6 deployed (both boot and refuse a non-owner). Read against seven real recipe pages; not yet used in the live form, which is owner-only.
+
+### Watchlist Discover prioritises favourites and viewing history — 2026-12-11
+
+Public reads returned 103 favourites, 508 watched films out of 1,588, and no
+personal ratings. At a quarter of a watch per save, the backlog could still
+outweigh explicit favourites. Of 2,060 dismissals, 1,314 were bulk skips and
+746 were individual Not interested answers. A page skip says little about
+each title. A save now counts as a tenth of a watch and a skip as a tenth of
+a direct rejection. A favourite adds four watches of weight unless a rating
+under 6 overrides it. Scores and recent watches outrank franchise membership
+within their respective lists.
+
+Waiting for both media types and all sources made the slowest response decide
+when the grid appeared. For you now shows up to four filtered matches early,
+one per source. Each source ranks its own candidates and keeps its preview
+within its allowance. A match repeated by a later source gets no special
+priority there. The grid favours recommendations three to one over Likely
+seen when both are available. With the nightly collection cache, three
+batches, one widely watched page and two directors and two actors fit the
+42-call minute in All.
+
+### Categories are chosen at read time; the budget's groups are the taxonomy — 2026-12-11
+
+Why: The hosted ledger (14,130 rows, Oct 2020 onward) held Transfers 5,660, Wants 4,523, Uncategorised 3,554 and Needs 382. Budget matches spending to its 14 groups and their items by name, so almost no spending reached a budget line, Budget suggestions could not fire, and the in-browser classifier could only learn Wants and Needs.
+
+Decision: Categories are chosen at read time, and the budget's groups are the taxonomy. A brand category, like a rule's category, is shown and not stored: storing it would freeze today's brand list into the rows and make them indistinguishable from the owner's choices. `storedCategory` carries the stored value, and `transactionRow` writes it back unless the owner edited the category. Reviewing a row pins the category it shows. Brand categories live in `src/lib/finance/merchant-category.ts`, not in `merchant-directory.ts`, because the merchant-logo-cache edge function mirrors the directory and would need a redeploy.
+
+Closure: On the tree, uncommitted, 2026-12-11; not pushed. Held by `merchant-category.test.ts` and the finance suites. Not seen signed-in: the check waits on another session's warmup edit.
+
+### Category guesses come from agreeing evidence, not a model over every word — 2026-12-11
+
+Why: The in-browser Naive Bayes learned from every word, amount and account type in a row, so town names carried predictions: a town in a card line pulled a merchant toward whatever category that town's other rows had. Held out by brand on the owner's ledger, the old model auto-filled 212 rows at 53% and suggested 389 at 18%.
+
+Decision: A guess needs evidence that agrees, and there are two kinds: the merchant's own rows in the same direction (80% must agree), and words that several merchants agree on, each merchant counted once. Towns are found from the text endings of merchants filed two or more ways, across categories, so a town is never evidence. Country codes, filler, payment wrappers and a brand's bank, cash machine or betting arm never count. Where the evidence conflicts the learner guesses nothing. Auto-fill (0.85 or more) needs two of the merchant's own agreeing rows or a word four merchants share; thinner evidence only suggests.
+
+Cost: The hold-out now gives 92 auto-fills at 79% and 45 suggestions at 96%, far fewer guesses than before. Every miss is Uber Eats, which the brand list files first at read time. A town bought in only one category (Newton Abbot, food only) can still suggest that category, though not auto-fill it. A new Uber Eats spelling missing from the brand list would be guessed Transportation.
+
+Boundary: The learner stays rules over rows, not generated output. It lives in `src/lib/finance/tx-classifier.ts`, is covered by `tx-classifier.test.ts`, and runs in the browser, so no row leaves it.
+
+Closure: On the tree, uncommitted, 2026-12-11; not pushed. Checked by lint, typecheck, build and the finance Vitest suites.

@@ -69,6 +69,9 @@ describe('transaction exception helpers', () => {
     expect(isUncategorisedTransaction({ category: 'Uncategorised' })).toBe(true);
     expect(isUncategorisedTransaction({ category: 'General' })).toBe(true);
     expect(isUncategorisedTransaction({ category: 'Groceries' })).toBe(false);
+    // The old statement import's buckets file nothing a budget can use.
+    expect(isUncategorisedTransaction({ category: 'Wants' })).toBe(true);
+    expect(isUncategorisedTransaction({ category: ' needs ' })).toBe(true);
     expect(countTransactionExceptions([
       { category: 'Groceries' },
       { category: 'Uncategorised' },

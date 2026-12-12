@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // The pure helpers only; the query itself is not run here.
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
-import { applyRatings, withRating, type RatingRow } from './ratings-query';
+import { applyRatings, rollbackRating, withRating, type RatingRow } from './ratings-query';
 import type { WatchlistItem } from './WatchlistContext';
 
 const film: WatchlistItem = { id: '5', title: 'Film', category: 'Movies', created_at: '' };
@@ -36,5 +36,21 @@ describe('withRating', () => {
     expect(withRating(rows, { movie_id: 5 }, 9).find((r) => r.movie_id === 5)?.rating).toBe(9);
     expect(withRating(rows, { movie_id: 5 }, null).map((r) => r.episode_id)).toEqual([500]);
     expect(withRating(rows, { tv_show_id: 5 }, 8)).toHaveLength(3);
+  });
+});
+
+describe('rollbackRating', () => {
+  const target = { movie_id: 5 };
+  const before = [row(target)];
+  it('restores a failed clear without losing a show edit with the same id', () => {
+    const changed = withRating(withRating(before, target, null), { tv_show_id: 5 }, 9);
+    expect(rollbackRating(changed, before, target, null)).toEqual([row({ tv_show_id: 5, rating: 9 }), row(target)]);
+  });
+  it('leaves a newer edit on the same target alone', () => {
+    const newer = withRating(before, target, 8);
+    expect(rollbackRating(newer, before, target, 9)).toBe(newer);
+  });
+  it('removes a failed first score', () => {
+    expect(rollbackRating(before, [], target, 7)).toEqual([]);
   });
 });

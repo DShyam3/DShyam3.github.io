@@ -1,4 +1,3 @@
-import { warmChunk } from '@/lib/idle';
 import type { TabKey } from './surfaces';
 
 /**
@@ -29,8 +28,3 @@ export const sectionChunks = {
   'tax-calculator': () => import('./surfaces/TaxCalculatorSurface'),
   'money-hub': () => import('./surfaces/MoneyHubSurface'),
 } satisfies Record<TabKey, () => Promise<unknown>>;
-
-/** Fetches every section's chunk in the background. Already-loaded ones cost nothing. */
-export const warmFinanceSections = (): void => {
-  Object.values(sectionChunks).forEach(warmChunk);
-};

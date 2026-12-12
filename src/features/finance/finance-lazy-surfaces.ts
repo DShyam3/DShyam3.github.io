@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { sectionChunks, warmFinanceSections } from './section-chunks';
+import { sectionChunks } from './section-chunks';
 import {
   pathForSurface,
   SURFACES,
@@ -39,7 +39,6 @@ export {
   pathForTab,
   showsSurfaceHero,
   sectionChunks,
-  warmFinanceSections,
   type TabKey,
 };
 

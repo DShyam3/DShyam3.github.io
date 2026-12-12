@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIKELY_SEEN_POOL_PAGES, LIKELY_SEEN_TOP_PAGES, admitWildcards, curateDiscovery, discoverySeeds, filmGroupsNeeded, forYouTiles, justLoggedSeeds, loggedStates, SEED_LIMITS, franchiseUpcomingItems, interleaveBySeed, interleaveFreshBySeed, interleaveUpcoming, keepFirstSeenOrder, keepHeldInPlace, LIKELY_SEEN_LANGUAGE_MIN_VOTES, likelySeenConsensus, likelySeenLanguage, likelySeenPoolPageItems, likelySeenPoolSources, likelySeenStillPaging, likelySeenTmdbPage, upcomingGenreParams, upcomingRelevanceScore, type DiscoveryItem } from './discovery';
+import { LIKELY_SEEN_POOL_PAGES, LIKELY_SEEN_TOP_PAGES, admitWildcards, curateDiscovery, discoverySeeds, filmGroupsNeeded, forYouTiles, previewRecommendations, justLoggedSeeds, loggedStates, SEED_LIMITS, franchiseUpcomingItems, interleaveBySeed, interleaveFreshBySeed, interleaveUpcoming, keepFirstSeenOrder, keepHeldInPlace, LIKELY_SEEN_LANGUAGE_MIN_VOTES, likelySeenConsensus, likelySeenLanguage, likelySeenPoolPageItems, likelySeenPoolSources, likelySeenStillPaging, likelySeenTmdbPage, upcomingGenreParams, upcomingRelevanceScore, type DiscoveryItem } from './discovery';
 import { buildTasteProfiles, tasteTitles } from './taste-profile';
 import type { DismissalAnswer, DismissalAnswers } from './discovery-answers';
 import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
@@ -163,14 +163,20 @@ describe('discoverySeeds', () => {
     expect(seeds.map((seed) => `${seed.media}:${seed.id}`)).toEqual(['movie:42', 'tv:42']);
   });
 
-  it('prioritises franchise titles within seed signals regardless of release or watch date', () => {
+  it('prioritises ratings and recent watches over franchise membership, using franchises to break ties', () => {
     const watchlist: WatchlistItem[] = [
       makeWatchlistItem({ id: '1', title: 'Recent Solo', category: 'Movies', tmdb_id: 1, watched: true, watched_at: '2026-11-20T00:00:00Z', release_date: '2026-01-01' }),
       makeWatchlistItem({ id: '2', title: 'Older Franchise', category: 'Movies', tmdb_id: 2, watched: true, watched_at: '2020-01-01T00:00:00Z', release_date: '2009-05-01', collection_id: 86119 }),
     ];
 
     const seeds = discoverySeeds(watchlist, [], weekZero);
-    expect(seeds.map((seed) => seed.title)).toEqual(['Older Franchise', 'Recent Solo']);
+    expect(seeds.map((seed) => seed.title)).toEqual(['Recent Solo', 'Older Franchise']);
+    const rated = [
+      makeWatchlistItem({ title: 'Solo', tmdb_id: 1, personal_rating: 10 }),
+      makeWatchlistItem({ title: 'A tie', tmdb_id: 2, personal_rating: 8 }),
+      makeWatchlistItem({ title: 'Franchise', tmdb_id: 3, personal_rating: 8, collection_id: 1 }),
+    ];
+    expect(discoverySeeds(rated, [], weekZero).map((seed) => seed.title)).toEqual(['Solo', 'Franchise', 'A tie']);
   });
 });
 
@@ -415,24 +421,39 @@ describe('forYouTiles', () => {
   const rec = (id: number) => makeDiscoveryItem({ id, kind: 'recommendation' });
   const ids = (list: DiscoveryItem[]) => list.map((item) => item.id);
 
-  it('shows nothing until the recommendations have settled, then lets both lists take turns', () => {
+  it('shows up to four recommendations immediately and preserves them as more sources arrive', () => {
     const seen = new Map<string, number>();
-    expect(forYouTiles([rec(1), rec(2)], [], seen, false)).toEqual([]);
-    expect(ids(forYouTiles([rec(1), rec(2), rec(3)], [rec(11), rec(12)], seen, true))).toEqual([1, 11, 2, 12, 3]);
+    const likely = [rec(11), rec(12)];
+    expect(ids(previewRecommendations([], seen))).toEqual([]);
+    expect(ids(previewRecommendations([rec(2)], seen))).toEqual([2]);
+    const recs = [1, 3, 4, 5, 2, 6, 7].map(rec);
+    expect(ids(previewRecommendations(recs, seen))).toEqual([2, 1, 3, 4]);
+    expect(ids(forYouTiles(recs, likely, seen))).toEqual([2, 1, 3, 4, 11, 5, 6, 12, 7]);
+  });
+
+  it('leads with three recommendations per Likely seen title, then keeps the remaining titles', () => {
+    expect(ids(forYouTiles([1, 2, 3, 4, 5, 6, 7].map(rec), [rec(11), rec(12)], new Map()))).toEqual([1, 2, 3, 11, 4, 5, 6, 12, 7]);
+    expect(ids(forYouTiles([], [rec(11), rec(12)], new Map()))).toEqual([11, 12]);
+  });
+
+  it('does not let the fastest source fill the preview', () => {
+    const items = [1, 2, 3, 4].map((id) => ({ ...rec(id), seedKey: 'movie:8' }));
+    const seen = new Map<string, number>();
+    expect(ids(previewRecommendations(items, seen))).toEqual([1]);
+    expect(ids(forYouTiles(items, [], seen))).toEqual([1, 2, 3, 4]);
   });
 
   it('does not wait for Likely seen: its tiles join after the recommendations already shown', () => {
     const seen = new Map<string, number>();
-    expect(ids(forYouTiles([rec(1), rec(2)], [], seen, true))).toEqual([1, 2]);
-    expect(ids(forYouTiles([rec(1), rec(2), rec(3)], [rec(11), rec(12)], seen, true))).toEqual([1, 2, 11, 12, 3]);
+    expect(ids(forYouTiles([rec(1), rec(2)], [], seen))).toEqual([1, 2]);
+    expect(ids(forYouTiles([rec(1), rec(2), rec(3)], [rec(11), rec(12)], seen))).toEqual([1, 2, 3, 11, 12]);
   });
 
   it('keeps every tile in its place once shown: one leaving closes the gap, new ones go last', () => {
     const seen = new Map<string, number>();
-    forYouTiles([rec(1), rec(2)], [rec(11), rec(12)], seen, true);
-    // Recommendation 1 answered, a new Likely seen arrives; nothing reshuffles,
-    // and a loading flicker after the first showing never empties the grid.
-    expect(ids(forYouTiles([rec(2)], [rec(11), rec(12), rec(13)], seen, false))).toEqual([11, 2, 12, 13]);
+    forYouTiles([rec(1), rec(2)], [rec(11), rec(12)], seen);
+    // Recommendation 1 answered and a new Likely seen arrives.
+    expect(ids(forYouTiles([rec(2)], [rec(11), rec(12), rec(13)], seen))).toEqual([2, 11, 12, 13]);
   });
 });
 
@@ -529,6 +550,15 @@ describe('interleaveFreshBySeed with a score', () => {
   it('reorders a filler seed too, without capping it', () => {
     const items = [1, 2, 3, 4, 5, 6].map((id) => item('filler:top', id, id));
     expect(interleaveFreshBySeed(items, new Set(), fit).map((entry) => entry.id)).toEqual([6, 5, 4, 3, 2, 1]);
+  });
+
+  it('reserves a preview only in its original source when a later page overlaps', () => {
+    const preview = new Map([['movie:10', 1]]);
+    const page = (source: string) => interleaveFreshBySeed(
+      [item(source, 1, 1), item(source, 2, 9)], new Set(), fit, () => 1, preview,
+    ).map((entry) => entry.id);
+    expect(page('movie:10')).toEqual([1]);
+    expect(page('movie:20')).toEqual([2]);
   });
 });
 

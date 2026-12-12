@@ -8,6 +8,7 @@ import { ALL, countFilters, defaultFor, nextFilters, revealFilters } from './fac
 function collectionRead<T extends CollectionRow, R>(config: CollectionConfig<T, R>): TableReadOptions {
   return {
     columns: config.columns,
+    collection: true,
     ...(config.sortColumn
       ? {
           orderBy: {
@@ -32,7 +33,7 @@ export const collectionQuery = <T extends CollectionRow, R>(config: CollectionCo
  * does not need its own copy either.
  */
 export function useCollection<T extends CollectionRow, R>(config: CollectionConfig<T, R>) {
-  const { data, loading, addItem, updateItem, removeItem } = useSupabaseTable<T>(
+  const { data, loading, error, refresh, addItem, updateItem, removeItem } = useSupabaseTable<T>(
     config.table,
     collectionRead(config),
   );
@@ -147,6 +148,8 @@ export function useCollection<T extends CollectionRow, R>(config: CollectionConf
     groups,
     all: data,
     loading,
+    error,
+    refresh,
     sortKey,
     setSortKey,
     sortOptions: config.sortOptions ?? [],

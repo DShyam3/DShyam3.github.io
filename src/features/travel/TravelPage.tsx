@@ -1,20 +1,19 @@
 import { AppShell } from '@/components/layout/AppShell';
 import { buildMemberships, countMembers, assertTotals, countPlaces } from '@/features/travel/memberships';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu';
 import { DotMatrixGlobe } from '@/components/dot-matrix/DotMatrixGlobe';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { useAuth } from '@/contexts/AuthContext';
 import { useVisitedCountries } from '@/features/travel/useVisitedCountries';
 import { useVisitedCities } from '@/features/travel/useVisitedCities';
 import { useCityMap } from '@/features/travel/useCityMap';
-import { useState, useCallback, useMemo, useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef, type ReactNode } from 'react';
 import { CONTINENT_ORDER } from '@/features/travel/continents';
 import { useContinentMap, loadCountriesJson } from '@/features/travel/useContinentMap';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { FlagStrip } from '@/components/shared/FlagStrip';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
-import { MapPin, Search, X, Loader2, ChevronDown, Plane, Play, Square, Crosshair, Globe } from 'lucide-react';
+import { MapPin, Search, X, Loader2, ChevronDown, Plane, Play, Square, Crosshair, Compass, Layers, Map as MapIcon, ChartColumn, BookOpen, Upload, Archive, ChevronRight } from 'lucide-react';
 import { CountryCityPanel, type City } from '@/features/travel/CountryCityPanel';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -64,39 +63,25 @@ interface CachedCountryItem {
 let cachedAllCountries: CachedCountryItem[] | null = null;
 
 
-/** The query responsive.css and Index.css use for the side-by-side travel layout. */
-const SIDE_BY_SIDE = '(min-width: 1024px) and (min-height: 600px)';
-const subscribeSideBySide = (onChange: () => void) => {
-    const query = window.matchMedia(SIDE_BY_SIDE);
-    query.addEventListener('change', onChange);
-    return () => query.removeEventListener('change', onChange);
-};
-/** True where the map and the list are stacked down the page rather than side by side. */
-function useStackedLayout() {
-    return useSyncExternalStore(subscribeSideBySide, () => !window.matchMedia(SIDE_BY_SIDE).matches, () => true);
-}
-
 const TravelContent = () => {
-    const isMobile = useIsMobile();
     const canHover = useMediaQuery('(hover: hover) and (pointer: fine)');
     const { isAdmin } = useAuth();
     const { target, selectTarget, resetTarget, setDockedDetail } = useWorkspaceInspector();
     const journal = useTravelJournal();
     const [section, setSection] = useState<'places' | 'wrapped' | 'trips'>('places');
     const [showRoutes, setShowRoutes] = useState(false);
-    const [showCapitals, setShowCapitals] = useState(true);
-    const [worldHubsLayer, setWorldHubsLayer] = useState<'off' | 'airports' | 'ports' | 'both'>('off');
+    const [showCapitals, setShowCapitals] = useState(false);
+    const [needWorldAirports, setWorldAirports] = useState(false);
+    const [needWorldPorts, setWorldPorts] = useState(false);
     const [routePeriodValue, setRoutePeriodValue] = useState('all');
     const [routeMode, setRouteMode] = useState<TravelTransportKind | 'all'>('all');
     const [hoveredRoute, setHoveredRoute] = useState<RouteHit | null>(null);
     const [selectedRoute, setSelectedRoute] = useState<RouteHit | null>(null);
-    const needWorldAirports = worldHubsLayer === 'airports' || worldHubsLayer === 'both';
-    const needWorldPorts = worldHubsLayer === 'ports' || worldHubsLayer === 'both';
     const airportCoords = useAirportCoords(showRoutes || section === 'wrapped' || needWorldAirports);
     const worldPorts = useWorldPorts(needWorldPorts);
     const [allCountries, setAllCountries] = useState<CachedCountryItem[]>(() => cachedAllCountries ?? []);
     const activeWorldHubs = useMemo<MapWorldHub[] | undefined>(() => {
-        if (worldHubsLayer === 'off' && !showCapitals) return undefined;
+        if (!needWorldAirports && !needWorldPorts && !showCapitals) return undefined;
         const list: MapWorldHub[] = [];
         if (showCapitals) {
             for (const c of allCountries) {
@@ -134,7 +119,7 @@ const TravelContent = () => {
             }
         }
         return list.length ? list : undefined;
-    }, [worldHubsLayer, showCapitals, allCountries, needWorldAirports, needWorldPorts, airportCoords, worldPorts]);
+    }, [showCapitals, allCountries, needWorldAirports, needWorldPorts, airportCoords, worldPorts]);
     const routePeriods = useMemo(() => availablePeriods(journal.data.itinerary), [journal.data.itinerary]);
     const routeModes = useMemo(() => availableModes(journal.data.itinerary), [journal.data.itinerary]);
     const completedTransportCount = useMemo(
@@ -312,7 +297,8 @@ const TravelContent = () => {
     // Stacked (a phone, or a short window) the list follows the map down the
     // page, and every country at once was several screens of scrolling. There
     // each continent folds to one row, its flags showing what is inside.
-    const stacked = useStackedLayout();
+    // Keep a usable map when the shell is wide but short. Matches Index.css.
+    const stacked = !useMediaQuery('(min-width: 1024px) and (min-height: 720px)');
     const [openSections, setOpenSections] = useState<Set<string>>(() => new Set());
     const toggleSection = useCallback((key: string) => setOpenSections(prev => {
         const next = new Set(prev);
@@ -513,9 +499,9 @@ const TravelContent = () => {
                 if (entry) return `${entry.stop.label.toUpperCase()} · ${entry.count} ${entry.count === 1 ? 'LEG' : 'LEGS'}`;
             }
         }
-        if (!hovered) return selectedCountry ? `${selectedCountry.name.toUpperCase()} · SELECTED` : canHover ? 'HOVER TO EXPLORE' : 'TAP TO EXPLORE';
+        if (!hovered) return selectedCountry ? `${selectedCountry.name.toUpperCase()} · SELECTED` : 'My atlas';
         return hovered.name.toUpperCase();
-    }, [replaying, routePeriodValue, showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, canHover, selectedCountry]);
+    }, [replaying, routePeriodValue, showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, selectedCountry]);
 
     const handleRouteClick = useCallback((hit: RouteHit) => {
         setSelectedRoute(hit);
@@ -687,44 +673,37 @@ const TravelContent = () => {
         const isHighlighted = (selectedCountry?.code || hovered?.code) === country.country_code;
         const cityCount = citiesByCountry[country.country_code]?.length ?? 0;
         return (
-            <li
-                key={country.country_code}
-                className={`travel-country-row${isHighlighted ? ' travel-country-row--active' : ''}`}
-                data-country={country.country_code}
-                role="button"
-                tabIndex={0}
-                aria-label={`Explore ${country.country_name}`}
-                onKeyDown={(event) => {
-                    if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); handleCountryClick(country.country_code, country.country_name); }
-                }}
-                onClick={() => handleCountryClick(country.country_code, country.country_name)}
-                style={{ cursor: 'pointer' }}
-            >
-                <div className="travel-flag">
-                    <img src={flag} alt={`${country.country_name} flag`} className="travel-flag-img"
-                        onError={(e) => { (e.target as HTMLImageElement).src = `https://flagcdn.com/w80/${country.country_code.toLowerCase()}.png`; }}
+            <li key={country.country_code} className={`travel-country-row${isHighlighted ? ' travel-country-row--active' : ''}`}>
+                <button
+                    type="button"
+                    className="travel-country-link"
+                    data-country={country.country_code}
+                    aria-label={`Explore ${country.country_name}, ${cityCount} ${cityCount === 1 ? 'city' : 'cities'}`}
+                    onClick={() => handleCountryClick(country.country_code, country.country_name)}
+                >
+                <span className="travel-flag">
+                    <img src={flag} alt={`${country.country_name} flag`} width={28} height={19} className="travel-flag-img"
+                        onError={event => {
+                            const fallback = `https://flagcdn.com/w80/${country.country_code.toLowerCase()}.png`;
+                            if (event.currentTarget.src === fallback) event.currentTarget.hidden = true;
+                            else event.currentTarget.src = fallback;
+                        }}
                     />
-                </div>
+                </span>
                 <span className="travel-country-name">{country.country_name}</span>
-                {/* Fixed-width columns, always rendered, so the UN marker
-                    and the city count line up whether or not either is set. */}
-                <span className="travel-un-col">
-                    {showUn && sovereignCodes.has(country.country_code) && (
-                        <span className="travel-un-badge" title="UN member or observer state">UN</span>
-                    )}
-                </span>
-                <span className="travel-city-col">
-                    {cityCount > 0 && (
-                        <>
-                            <MapPin className="w-2.5 h-2.5" />
-                            {cityCount}
-                        </>
-                    )}
-                </span>
+                {showUn && sovereignCodes.has(country.country_code) && <span className="sr-only">UN member or observer state</span>}
+                {cityCount > 0 && (
+                    <span className="travel-city-col">
+                        <MapPin size={13} aria-hidden="true" />{cityCount}
+                    </span>
+                )}
+                <ChevronRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                </button>
                 {isAdmin && (
                     <button
                         className="travel-remove-btn"
                         onClick={(e) => { e.stopPropagation(); confirmRemoveCountry(country.country_code, country.country_name); }}
+                        aria-label={`Remove ${country.country_name}`}
                         title={`Remove ${country.country_name}`}
                     >
                         <X className="w-3 h-3" />
@@ -765,28 +744,28 @@ const TravelContent = () => {
     };
 
     return (
-        <AppShell title="Travel" subtitle="Where I've been" layout={section === 'places' ? 'workspace' : 'content'}>
+        <AppShell title="Travel" subtitle="Where I've been" layout={section === 'places' && !stacked ? 'workspace' : 'content'}>
             <div className="flex-1 min-h-0 flex flex-col">
                 <div className="flex-1 min-h-0 flex flex-col px-4 md:px-0 py-4">
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-                        <div className="flex flex-wrap gap-1" aria-label="Travel view">
-                            <Button variant={section === 'places' ? 'secondary' : 'ghost'} aria-pressed={section === 'places'} onClick={() => setSection('places')}>
-                                <DotMatrixText text="Places" size="ui" wrap={false} />
-                            </Button>
-                            <Button variant={section === 'wrapped' ? 'secondary' : 'ghost'} aria-pressed={section === 'wrapped'} onClick={() => setSection('wrapped')}>
-                                <DotMatrixText text="Wrapped" size="ui" wrap={false} />
-                            </Button>
-                            <Button variant={section === 'trips' ? 'secondary' : 'ghost'} aria-pressed={section === 'trips'} onClick={() => setSection('trips')}>
-                                <DotMatrixText text="Trips & memories" size="ui" wrap={false} />
-                            </Button>
+                    <div className="travel-nav">
+                        <div className="travel-views" role="group" aria-label="Travel view">
+                            <button aria-pressed={section === 'places'} onClick={() => setSection('places')}>
+                                <MapIcon aria-hidden="true" />Places
+                            </button>
+                            <button aria-pressed={section === 'wrapped'} onClick={() => setSection('wrapped')}>
+                                <ChartColumn aria-hidden="true" />Wrapped
+                            </button>
+                            <button aria-pressed={section === 'trips'} onClick={() => setSection('trips')}>
+                                <BookOpen aria-hidden="true" />Trips &amp; memories
+                            </button>
                         </div>
-                        {isAdmin && <div className="flex flex-wrap gap-2">
-                            <Button size="sm" variant="outline" disabled={journal.loading || !!journal.error} onClick={() => setImportOpen(true)}>
-                                <DotMatrixText text="Import itinerary" size="ui" wrap={false} />
+                        {isAdmin && <div className="flex flex-wrap gap-1">
+                            <Button size="sm" variant="ghost" disabled={journal.loading || !!journal.error} onClick={() => setImportOpen(true)}>
+                                <Upload size={14} aria-hidden="true" />Import itinerary
                             </Button>
                             <Button size="sm" variant="ghost" disabled={journal.loading || !!journal.error} onClick={() => setBackupOpen(true)}>
-                                <DotMatrixText text="Backup & restore" size="ui" wrap={false} />
+                                <Archive size={14} aria-hidden="true" />Backup &amp; restore
                             </Button>
                         </div>}
                     </div>
@@ -806,43 +785,20 @@ const TravelContent = () => {
 
                             {/* LEFT — title above, country list in card below */}
                             <div className="travel-sidebar-col">
-                                {/* Title + counter + percentage — every country and territory */}
-                                <div className="travel-sidebar-labels">
-                                    <DotMatrixText
-                                        text="WHERE I'VE BEEN  "
-                                        size={isMobile ? "xs" : "sm"}
-                                        wrap={false}
-                                        className="text-muted-foreground whitespace-nowrap"
-                                    />
+                                <div className="travel-progress">
                                     <button
                                         type="button"
                                         onClick={() => setFlagsOpen(true)}
-                                        className="ui-hit-area relative inline-flex items-center rounded text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                         aria-label={`Browse all ${places.total} countries, flags, and capitals (${places.visited} visited)`}
                                     >
-                                        <DotMatrixText
-                                            text={`${places.visited}/${places.total}`}
-                                            size={isMobile ? "xs" : "sm"}
-                                            wrap={false}
-                                            className="whitespace-nowrap"
-                                        />
+                                        <strong>{places.visited}</strong>
+                                        <span>of {places.total} places</span>
                                     </button>
-                                    <DotMatrixText
-                                        text={`${placesPercent}%`}
-                                        size={isMobile ? "xs" : "sm"}
-                                        wrap={false}
-                                        className="text-muted-foreground whitespace-nowrap"
-                                    />
-                                    <button
-                                        onClick={() => setShowStats((v) => !v)}
-                                        className="ml-1 text-muted-foreground hover:text-foreground transition-colors"
-                                        aria-expanded={showStats}
-                                        aria-label="Membership breakdown"
-                                    >
-                                        <ChevronDown
-                                            className={`h-3.5 w-3.5 transition-transform ${showStats ? 'rotate-180' : ''}`}
-                                        />
+                                    <button onClick={() => setShowStats(v => !v)} aria-expanded={showStats} aria-label="Membership breakdown">
+                                        {placesPercent}%
+                                        <ChevronDown size={16} className={showStats ? 'rotate-180' : ''} aria-hidden="true" />
                                     </button>
+                                    <progress value={places.visited} max={places.total} aria-label="Places visited" />
                                 </div>
 
                                 {showStats && (
@@ -915,10 +871,12 @@ const TravelContent = () => {
                                                     <div className="relative">
                                                         <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                                                         <Input
-                                                            type="text"
-                                                            placeholder="SEARCH COUNTRIES..."
+                                                            type="search"
+                                                            name="country"
+                                                            autoComplete="off"
+                                                            placeholder="Search countries…"
                                                             aria-label="Search countries"
-                                                            className="pl-8 h-8 text-xs uppercase bg-background"
+                                                            className="pl-8 h-11 text-base sm:text-sm bg-background"
                                                             value={countrySearch}
                                                             onChange={(e) => {
                                                                 setCountrySearch(e.target.value);
@@ -976,13 +934,13 @@ const TravelContent = () => {
                                                         const stats = typeof total === 'number'
                                                             ? `${countries.length}/${total} · ${Math.round((countries.length / total) * 100)}%`
                                                             : `${countries.length}/?`;
-                                                        return renderSection(continent, <DotMatrixText text={continent.toUpperCase()} size="xs" />, stats, countries, true);
+                                                        return renderSection(continent, continent, stats, countries, true);
                                                     })}
 
                                                     {/* Territories section — shown but never counted in stats */}
                                                     {territoriesSorted.length > 0 && renderSection(
                                                         'territories',
-                                                        <DotMatrixText text="TERRITORIES AND DEPENDENCIES" size="xs" />,
+                                                        'Territories & dependencies',
                                                         `${territoriesSorted.length} visited`,
                                                         territoriesSorted,
                                                         false,
@@ -994,22 +952,11 @@ const TravelContent = () => {
                                 </aside>
                             </div>
 
-                            {/* RIGHT — centred tooltip above map */}
                             <div className="travel-map-col">
-
-                                {/* Dot-matrix tooltip — fixed single-line height so hover never shifts the map */}
-                                <div className="travel-dot-tooltip">
-                                    <span className="travel-tooltip-label" title={tooltipText}>
-                                        <DotMatrixText
-                                            text={tooltipText}
-                                            size="sm"
-                                            wrap={false}
-                                            className={hovered
-                                                ? (visitedCodes.includes(hovered.code) ? 'text-chart-4' : 'text-muted-foreground')
-                                                : 'text-muted-foreground'
-                                            }
-                                        />
-                                    </span>
+                                <div className="travel-atlas-header">
+                                    <div className="travel-dot-tooltip">
+                                        <Compass className="shrink-0 text-brass" size={18} aria-hidden="true" />
+                                        <span className="travel-tooltip-label" title={tooltipText}>{tooltipText}</span>
                                     {hovered && (
                                         <img
                                             src={hovered.flagUrl}
@@ -1035,35 +982,20 @@ const TravelContent = () => {
                                     )}
                                 </div>
 
-                                <div className="flex flex-wrap items-center justify-end gap-2 pb-2">
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant={showCapitals ? 'secondary' : 'outline'}
-                                        aria-pressed={showCapitals}
-                                        onClick={() => setShowCapitals(prev => !prev)}
-                                        className="h-7 gap-1 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
-                                    >
-                                        <span
-                                            aria-hidden="true"
-                                            className="inline-block h-2 w-2 rounded-full bg-violet-500"
-                                        />
-                                        Capitals
-                                    </Button>
-                                    <Select value={worldHubsLayer} onValueChange={v => setWorldHubsLayer(v as 'off' | 'airports' | 'ports' | 'both')}>
-                                        <SelectTrigger aria-label="World transport hubs layer" className="h-7 w-auto min-w-[7rem] px-2 text-xs [@media(pointer:coarse)]:min-h-11">
-                                            <Globe className="mr-1 h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="off">Hubs: Off</SelectItem>
-                                            <SelectItem value="airports">World airports</SelectItem>
-                                            <SelectItem value="ports">World ports</SelectItem>
-                                            <SelectItem value="both">Airports &amp; ports</SelectItem>
-                                        </SelectContent>
-                                    </Select>
+                                    <DropdownMenu modal={false}>
+                                        <DropdownMenuTrigger className="travel-layer-menu" aria-label="Map layers">
+                                            <Layers size={15} aria-hidden="true" />
+                                            <span>Layers</span>
+                                            <ChevronDown size={14} aria-hidden="true" />
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                            <DropdownMenuCheckboxItem checked={showCapitals} onCheckedChange={setShowCapitals}>Capitals</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={needWorldAirports} onCheckedChange={setWorldAirports}>Airports</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={needWorldPorts} onCheckedChange={setWorldPorts}>Ports</DropdownMenuCheckboxItem>
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                     {completedTransportCount > 0 && (
-                                        <>
+                                        <div className="flex flex-wrap items-center gap-1">
                                             <Button
                                                 type="button"
                                                 size="sm"
@@ -1074,7 +1006,7 @@ const TravelContent = () => {
                                                     setSelectedRoute(null);
                                                     setHoveredRoute(null);
                                                 }}
-                                                className="h-7 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
+                                                className="h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
                                             >
                                                 <Plane className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
                                                 Routes{showRoutes ? ` · ${activeRouteData.routes.length}` : ''}
@@ -1125,7 +1057,7 @@ const TravelContent = () => {
                                                                 setReplaying(true);
                                                             }
                                                         }}
-                                                        className="h-7 px-3 text-xs [@media(pointer:coarse)]:min-h-11"
+                                                        className="h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
                                                         aria-label={replaying ? 'Stop journey replay' : 'Replay journeys in chronological order'}
                                                     >
                                                         {replaying ? <Square className="mr-1 h-3 w-3" aria-hidden="true" /> : <Play className="mr-1 h-3 w-3" aria-hidden="true" />}
@@ -1159,7 +1091,7 @@ const TravelContent = () => {
                                                     )}
                                                 </>
                                             )}
-                                        </>
+                                        </div>
                                     )}
                                 </div>
 
@@ -1202,7 +1134,7 @@ const TravelContent = () => {
                                         return (
                                             <div
                                                 aria-live="polite"
-                                                className="pointer-events-none absolute left-3 bottom-14 sm:left-4 sm:bottom-16 z-20 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl border border-border/60 bg-background/85 backdrop-blur-md p-3 shadow-lg space-y-2"
+                                                className="pointer-events-none absolute left-3 bottom-32 sm:left-4 sm:bottom-24 z-20 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl border border-border/60 bg-background/85 backdrop-blur-md p-3 shadow-lg space-y-2"
                                             >
                                                 <div className="flex items-center justify-between gap-2">
                                                     <span className="flex items-center gap-2 font-mono text-sm font-bold tracking-wide text-foreground min-w-0">

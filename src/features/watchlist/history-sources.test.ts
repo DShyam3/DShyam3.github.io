@@ -42,6 +42,8 @@ describe('historyPeople', () => {
     expect(week(1)).toEqual(['Eve', 'Fay', 'Ava', 'Ben']);
     expect(week(2)).toEqual(['Cat', 'Dan', 'Eve', 'Fay']);
     expect(week(0)).toHaveLength(PEOPLE_PER_ROLE);
+    expect(historyPeople(films, 1, 2).map((p) => p.name)).toEqual(['Cat', 'Dan']);
+    expect(historyPeople(films, 2, 2).map((p) => p.name)).toEqual(['Eve', 'Fay']);
   });
 
   it('rotates only through the twelve most watched', () => {

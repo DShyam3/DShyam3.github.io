@@ -101,7 +101,8 @@ export function useDiscoveryPages<C>(feed: Feed<C>) {
       const context = pageParam.context ?? feed.context;
       const loaded = await loadSources(feed.sources(context, pageParam.index), (endpoint, params) =>
         client.fetchQuery(discoverySourceOptions(endpoint, params, () => feed.read(endpoint, params))));
-      await flushPublicQueryPersistence(client);
+      // Start saving immediately without holding the grid behind IndexedDB.
+      void flushPublicQueryPersistence(client);
       return { ...loaded, context };
     },
     getNextPageParam: (last, _pages, _param, params) => {

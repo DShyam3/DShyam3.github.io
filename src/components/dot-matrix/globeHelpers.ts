@@ -273,7 +273,7 @@ export interface CanvasBorders {
     width: number;
 }
 
-type CanvasSurface = Pick<NonNullable<HexGlPalette['surface']>, 'raster' | 'colors' | 'zoom'>;
+type CanvasSurface = Pick<NonNullable<HexGlPalette['surface']>, 'raster' | 'colors' | 'zoom' | 'styleMode'>;
 const surfaceIndices = new WeakMap<HexTierData, WeakMap<ImageData, Uint8Array>>();
 const baseHexSpacing = hexSpacingRad(3);
 
@@ -298,8 +298,9 @@ function canvasTerrainIndices(tier: HexTierData, raster: ImageData): Uint8Array 
 }
 
 const isCityStyle = (style: number) => style === CELL_STYLE.city || style === CELL_STYLE.cityHovered;
-const visitedOrange = (style: number) => style === CELL_STYLE.cityHovered
-    ? '#ff8c60' : '#ff571f';
+// The eight terrain bands from surfaceColors, graded to match the Classic shaders.
+const classicDay = ['#c5a36f', '#d0ae78', '#d6b57d', '#d5b47c', '#cda975', '#b48f60', '#d6b57d', '#d6b57d'];
+const classicNight = ['#8d765d', '#978064', '#9c8569', '#9b8468', '#957e63', '#856e56', '#9c8569', '#9c8569'];
 
 /**
  * The canvas 2D renderer, for a browser without WebGL2 or a GPU that dropped
@@ -329,7 +330,12 @@ export function drawCellsCanvas(
     }
 
     const indices = surface && canvasTerrainIndices(tier, surface.raster);
+    // A switch from Satellite can still be showing its raster while terrain loads.
     const bands = surface?.colors.length ?? 0;
+    const classic = surface?.styleMode === 8 ? classicNight : surface?.styleMode === 7 ? classicDay : null;
+    const terrain = classic?.length === bands ? classic : surface?.colors;
+    const cityColor = (style: number) => style === CELL_STYLE.cityHovered
+        ? `color-mix(in srgb, ${borders.accent} 70%, white)` : borders.accent;
     const steps = progress === 0 ? 1 : OPACITY_STEPS;
     const batches: Path2D[] = [];
     // Project the base hex spacing in CSS pixels. Near the globe's limb the
@@ -354,10 +360,10 @@ export function drawCellsCanvas(
             const alpha = steps === 1 ? 1 : (key % steps) / (steps - 1);
             if (alpha <= 0.01) return;
             ctx.globalAlpha = alpha;
-            if (surface && paint >= CELL_STYLES.length) {
+            if (terrain && paint >= CELL_STYLES.length) {
                 const offset = paint - CELL_STYLES.length;
                 const style = Math.floor(offset / bands);
-                let color = surface.colors[offset % bands];
+                let color = terrain[offset % bands];
                 if (style === CELL_STYLE.unvisitedHovered) {
                     color = `color-mix(in srgb, ${color} 68%, white)`;
                 }
@@ -367,12 +373,12 @@ export function drawCellsCanvas(
                     ctx.strokeStyle = '#552519';
                     ctx.lineWidth = 2.6;
                     ctx.stroke(path);
-                    ctx.strokeStyle = visitedOrange(style);
+                    ctx.strokeStyle = cityColor(style);
                     ctx.lineWidth = 1.5;
                     ctx.stroke(path);
                 }
             } else {
-                ctx.fillStyle = surface && isCityStyle(paint) ? visitedOrange(paint) : colors[paint];
+                ctx.fillStyle = surface && isCityStyle(paint) ? cityColor(paint) : colors[paint];
                 ctx.fill(path);
             }
         });

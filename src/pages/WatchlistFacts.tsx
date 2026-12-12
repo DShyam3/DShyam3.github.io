@@ -664,7 +664,7 @@ export default function WatchlistFacts() {
   // Skip the separate credits fetch when titleDetailsQuery has already
   // hydrated directors/creators/top_cast onto the library items.
   const hasHydratedCredits = useMemo(
-    () => watchlist.some((item) => item.top_cast !== undefined || item.directors !== undefined || item.creators !== undefined),
+    () => watchlist.every((item) => item.descriptionLoaded === true),
     [watchlist],
   );
 
@@ -672,12 +672,12 @@ export default function WatchlistFacts() {
     queryKey: ['watchlist-credits-index'],
     queryFn: fetchWatchlistCreditsIndex,
     staleTime: 10 * 60_000,
-    enabled: !hasHydratedCredits,
+    enabled: !libraryLoading && !hasHydratedCredits,
   });
 
   const facts = useMemo(
-    () => computeCoolFacts(watchlist, creditsQuery.data ?? new Map()),
-    [watchlist, creditsQuery.data],
+    () => computeCoolFacts(watchlist, hasHydratedCredits ? new Map() : creditsQuery.data ?? new Map()),
+    [watchlist, hasHydratedCredits, creditsQuery.data],
   );
 
   const watchedHours = Math.round(facts.totalWatchedMinutes / 60);
@@ -692,7 +692,7 @@ export default function WatchlistFacts() {
       : 0;
   const episodesPerSeries =
     facts.watchedShowsCount > 0 ? Math.round(facts.watchedEpisodesCount / facts.watchedShowsCount) : 0;
-  const loading = libraryLoading || creditsQuery.isLoading;
+  const loading = libraryLoading || (!hasHydratedCredits && creditsQuery.isLoading);
 
   const normalizedPersonQuery = personQuery.trim().toLowerCase();
   const filterPeople = (list: WatchedPersonStat[]) =>
@@ -742,7 +742,7 @@ export default function WatchlistFacts() {
     >
       <div className="space-y-8 pb-8 pt-4">
         <SegmentedControl label="Diary view" options={DIARY_SUB_TABS} value="stats" onChange={handleDiaryTab} />
-        {creditsQuery.isError ? (
+        {!hasHydratedCredits && creditsQuery.isError ? (
           <SectionFailure>
             Could not load credits index.
           </SectionFailure>

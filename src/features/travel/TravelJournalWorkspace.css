@@ -1,0 +1,10 @@
+.journal-entry:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .journal-entry:hover {
+    background: hsl(var(--accent));
+  }
+}

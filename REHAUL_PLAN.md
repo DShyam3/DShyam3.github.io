@@ -384,14 +384,6 @@ Decided, with reasons:
   genres mapped onto films'), decade and original language. On 2026-11-22
   the owner's series leaned to Drama (283 of about 400) and their films to
   Comedy, Action and Adventure; one blended profile ranked drama films first.
-- **Saved titles count a quarter of a watch.** At half, 1,021 saved films
-  outweighed 379 watched ones and named Drama and the 2020s, which the
-  watched films do not lean to: a backlog is mostly what is new.
-- **The profile picks within each source title.** Each source title offers
-  its four best fits, best first, instead of TMDB's first four; seeds keep
-  their turns and tiles already on screen never move. The profile is fixed
-  with the first page and travels with the pages, like the seeds, so a title
-  added mid-visit, or leaving Discover and coming back, re-picks nothing.
 - **Dislikes are a share, not a sum.** Each value's like share less at most
   half its dislike share. Turned-down suggestions are drawn from near the
   owner's taste, so raw sums would mark their favourite genres down most;
@@ -425,10 +417,13 @@ Decided, with reasons:
   was dropped: 70% of watched films are from 2005–2019, which the all-time
   most-voted pool already covers.
 
-1. **Browser check, signed in as the owner**, of steps 1 to 3 and dislikes: Not interested
-   and Skip these written with their source, a skip upgraded to Not interested,
-   skipped titles reappearing in Likely seen, Not seen written to
-   `watchlist_not_seen`, the taste line from the owner's whole library
+1. **Browser check, signed in as the owner**, of steps 1 to 3 and dislikes.
+   Check that the first For you matches respect dismissals, hold their places
+   as more titles arrive, and reflect the owner's favourites and watches.
+   Verify Not interested and Skip these are saved with their source, a skip
+   can be upgraded to Not interested, skipped titles can return to Likely seen
+   after 90 days, and Not seen is written to
+   `watchlist_not_seen`. Check the taste line from the owner's whole library
    (hidden titles included), Seen it's rating offer on a Discover tile, and the
    Rate what you’ve watched queue (its count per tab, order, number keys, S, 0 as 10,
    skips kept and ordered last on reopen). Only the signed-out view has been checked.

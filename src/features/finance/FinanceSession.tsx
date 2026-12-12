@@ -18,7 +18,7 @@ import { PageLoader } from '@/components/layout/PageLoader';
 import { isLoadFailure } from '@/components/layout/RouteErrorBoundary';
 import { Button } from '@/components/ui/button';
 import { hasWritesInFlight, writesSettled } from '@/integrations/supabase/write-tracking-fetch';
-import { prefersSavedData, whenIdle } from '@/lib/idle';
+import { useSiteWarmup } from '@/hooks/useSiteWarmup';
 
 const loadFinanceHost = () => lazy(() => import('./FinancePage'));
 
@@ -79,23 +79,12 @@ export function FinanceSession({ children }: { children: ReactNode }) {
   };
   const { attempt, FinanceHost } = host;
 
-  useEffect(() => {
-    if (!isAdmin || prefersSavedData()) return;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const cancelIdle = whenIdle(() => {
-      // Wait briefly past the first idle tick so the visible page (e.g. Watchlist
-      // or Home) finishes its own stage-1 reads before Finance's ledger loads.
-      timer = setTimeout(() => setRequested(true), 2_500);
-    });
-    return () => {
-      cancelIdle();
-      if (timer !== null) clearTimeout(timer);
-    };
-  }, [isAdmin]);
+  useSiteWarmup(setRequested);
 
   useEffect(() => {
-    if (target) setRequested(true);
-  }, [target]);
+    if (!isAdmin) setRequested(false);
+    else if (target) setRequested(true);
+  }, [isAdmin, target]);
 
   const hosted = isAdmin && (requested || target !== null);
 

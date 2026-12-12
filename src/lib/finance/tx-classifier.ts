@@ -1,12 +1,23 @@
 /**
- * In-browser personal transaction classifier (Multinomial Naive Bayes).
+ * In-browser personal transaction classifier.
  *
- * Trains locally in milliseconds on the profile's already-categorised ledger
- * rows — zero external APIs, zero network calls, zero PII leaving the browser.
- * Pure TypeScript (REHAUL_PLAN.md 7.I, 7.P).
+ * Learns locally from the profile's already-categorised rows -- zero external
+ * APIs, zero network calls, zero PII leaving the browser (REHAUL_PLAN.md 7.I,
+ * 7.P). It guesses from two kinds of evidence only:
+ *
+ *  1. The merchant's own history, when its rows agree.
+ *  2. Words that mean the same category across several different merchants
+ *     ("parking", "petrol"), counted once per merchant so one busy shop cannot
+ *     teach that its town means groceries.
+ *
+ * With no evidence, or evidence pointing two ways, it does not guess. A Naive
+ * Bayes model over every word, amount and account type was replaced: on the
+ * owner's ledger it was right 18-53% of the time for merchants it had not seen,
+ * because town names carried the prediction.
  */
 
-import { normaliseMerchant, resolveMerchant } from './merchant';
+import { NOISE_WORDS, PROCESSOR_WORDS, resolveMerchant } from './merchant';
+import { merchantPatternFor, namesOtherBusiness, wordsAfterBankWording } from './merchant-category';
 import { isUncategorisedTransaction } from './review';
 
 export interface ClassifiableTransaction {
@@ -16,187 +27,200 @@ export interface ClassifiableTransaction {
   category?: string | null;
   amount: number;
   date: string;
+  /** The bank feed's own label; `atm` marks cash from a machine. */
   providerCategory?: string | null;
-  accountType?: 'checking' | 'savings' | 'credit' | 'investment';
   userModified?: boolean;
 }
 
 export interface CategoryPrediction {
   category: string;
-  /** Softmax posterior probability in [0, 1]. */
+  /** Agreement of the evidence in [0, 1], discounted when it is thin. */
   confidence: number;
-  runnerUp?: { category: string; confidence: number };
 }
+
+type Counts = ReadonlyMap<string, ReadonlyMap<string, number>>;
 
 export interface TransactionClassifier {
   readonly totalDocs: number;
-  readonly vocabSize: number;
-  readonly classDocCounts: ReadonlyMap<string, number>;
-  readonly classTokenTotals: ReadonlyMap<string, number>;
-  readonly classTokenCounts: ReadonlyMap<string, ReadonlyMap<string, number>>;
-  /** Count of training examples per (canonical merchant slug -> category -> count). */
-  readonly merchantCategoryCounts: ReadonlyMap<string, ReadonlyMap<string, number>>;
+  readonly categoryCount: number;
+  /** Training rows per ("out:" or "in:" + the merchant's own name -> category -> count). */
+  readonly merchantHistory: Counts;
+  /** Distinct merchants per ("out:word" or "in:word" -> category -> count). */
+  readonly wordMerchantCounts: Counts;
+  /** Words ending the card text of merchants filed two or more ways: towns. */
+  readonly places: ReadonlySet<string>;
 }
 
-const IGNORED_TRAINING_CATEGORIES = new Set([
-  '',
-  'uncategorised',
-  'uncategorized',
-  'general',
-  'to review',
-  'transfers',
-  'transfer',
-]);
+const TRANSFER_CATEGORIES = new Set(['transfers', 'transfer']);
 
-const amountBucket = (amount: number): string => {
-  const abs = Math.abs(amount);
-  if (abs < 5) return 'amt:micro';
-  if (abs < 20) return 'amt:small';
-  if (abs < 60) return 'amt:med';
-  if (abs < 200) return 'amt:large';
-  return 'amt:xl';
+// Words that say nothing about what a merchant sells.
+const FILLER_WORDS = new Set([
+  ...NOISE_WORDS, ...PROCESSOR_WORDS,
+  'new', 'com', 'www', 'card', 'payment', 'purchase', 'store', 'stores', 'shop', 'online',
+  'retail', 'services', 'group', 'from', 'with', 'for',
+]);
+const COUNTRY_CODE = /^(gb|gbr|uk|us|usa|ie|fr|de|es|it|nl|be|ch|at|pt|in|ca|au|lu|se|dk|no|pl|cz|hu)$/;
+
+/** Minimum share of merchants (or rows) that must agree before a guess. */
+const MIN_AGREEMENT = 0.8;
+// Full confidence takes two of the merchant's own rows, or a word shared by four
+// merchants: a town where the owner only ever ate ("NEWTON ABBOT") can look
+// like a word for food across three, so three only suggests.
+const HISTORY_FULL = 3;
+const WORD_FULL = 5;
+
+const splitWords = (raw: string): { words: string[]; last?: string } => {
+  const words = wordsAfterBankWording(raw).filter(w => !/\d/.test(w));
+  while (words.length > 0 && COUNTRY_CODE.test(words[words.length - 1]!)) words.pop();
+  const last = words.length >= 2 ? words[words.length - 1] : undefined;
+  if (words.length >= 3) words.pop();
+  return { words: [...new Set(words.filter(w => w.length >= 3 && !FILLER_WORDS.has(w)))], last };
 };
 
 /**
- * Extracts bag-of-features tokens from a transaction.
- * Merchant tokens are weighted (repeated twice) so brand identity dominates
- * over generic amount/direction buckets.
+ * The words that say what a merchant is, not where: bank wording, digits,
+ * country codes and filler go, and with three or more words left so does the
+ * last, since card text ends with the town ("AUNTIES ANNES BASINGSTOKE GB").
  */
-export function extractTransactionFeatures(tx: ClassifiableTransaction): string[] {
-  const features: string[] = [];
-  const rawMerchant = (tx.merchant || tx.name || '').trim();
-  const resolved = resolveMerchant(rawMerchant);
-  const normalised = normaliseMerchant(rawMerchant);
+export const merchantWords = (raw: string): string[] => splitWords(raw).words;
 
-  if (resolved.slug) {
-    features.push(`slug:${resolved.slug}`, `slug:${resolved.slug}`);
-  }
+const rawName = (tx: ClassifiableTransaction): string => (tx.merchant || tx.name || '').trim();
+const directionOf = (tx: ClassifiableTransaction): 'out' | 'in' => (tx.amount >= 0 ? 'out' : 'in');
 
-  const words = normalised.split(' ').filter(w => w.length >= 2);
-  for (const w of words) {
-    features.push(`w:${w}`, `w:${w}`);
-  }
-  for (let i = 0; i < words.length - 1; i += 1) {
-    features.push(`bi:${words[i]}_${words[i + 1]}`);
-  }
+// The merchant itself, finer than the brand: `CLUB LLOYDS` is not `LLOYDS ULTRA`.
+const identityOf = (raw: string): string => merchantPatternFor(raw) || resolveMerchant(raw).slug;
 
-  features.push(tx.amount >= 0 ? 'dir:out' : 'dir:in');
-  features.push(amountBucket(tx.amount));
-  if (tx.accountType) features.push(`acc:${tx.accountType}`);
-  if (tx.providerCategory) features.push(`pcat:${tx.providerCategory.toLowerCase().trim()}`);
+// A brand's bank, betting arm or cash machine says nothing about its shop.
+const isOtherBusiness = (tx: ClassifiableTransaction): boolean =>
+  tx.providerCategory?.toLowerCase() === 'atm' || namesOtherBusiness(rawName(tx)) || namesOtherBusiness(tx.name);
 
-  return features;
+const bump = (counts: Map<string, Map<string, number>>, key: string, category: string) => {
+  let inner = counts.get(key);
+  if (!inner) counts.set(key, inner = new Map());
+  inner.set(category, (inner.get(category) ?? 0) + 1);
+};
+
+export interface Consensus {
+  category: string;
+  count: number;
+  share: number;
+  total: number;
 }
 
+// Ties need no breaking: a tie is a share of at most a half, below MIN_AGREEMENT.
+const leader = (counts: ReadonlyMap<string, number>): Consensus => {
+  let category = '';
+  let count = 0;
+  let total = 0;
+  for (const [name, n] of counts) {
+    total += n;
+    if (n > count) {
+      count = n;
+      category = name;
+    }
+  }
+  return { category, count, share: total > 0 ? count / total : 0, total };
+};
+
+const confidenceOf = (share: number, support: number, full: number): number =>
+  Math.round(share * Math.min(1, support / full) * 1000) / 1000;
+
 /**
- * Trains a Multinomial Naive Bayes model on all transactions carrying a real
- * category (excluding uncategorised, general, and transfers).
+ * Learns from every transaction carrying a real category (not uncategorised,
+ * not a transfer, not a brand's bank or cash machine).
  */
 export function trainTransactionClassifier(
   transactions: readonly ClassifiableTransaction[],
 ): TransactionClassifier {
-  const classDocCounts = new Map<string, number>();
-  const classTokenTotals = new Map<string, number>();
-  const classTokenCounts = new Map<string, Map<string, number>>();
-  const merchantCategoryCounts = new Map<string, Map<string, number>>();
-  const vocab = new Set<string>();
+  const merchantHistory = new Map<string, Map<string, number>>();
+  const wordsByMerchantCategory = new Map<string, { direction: string; category: string; words: Set<string> }>();
+  const lastWordSeen = new Map<string, { merchants: Set<string>; categories: Set<string> }>();
+  const categories = new Set<string>();
   let totalDocs = 0;
 
   for (const tx of transactions) {
-    const rawCat = tx.category?.trim() ?? '';
-    if (IGNORED_TRAINING_CATEGORIES.has(rawCat.toLowerCase())) continue;
-
+    const category = tx.category?.trim() ?? '';
+    if (isUncategorisedTransaction(tx) || TRANSFER_CATEGORIES.has(category.toLowerCase())) continue;
+    if (isOtherBusiness(tx)) continue;
     totalDocs += 1;
-    classDocCounts.set(rawCat, (classDocCounts.get(rawCat) ?? 0) + 1);
+    categories.add(category);
 
-    let tokenMap = classTokenCounts.get(rawCat);
-    if (!tokenMap) {
-      tokenMap = new Map<string, number>();
-      classTokenCounts.set(rawCat, tokenMap);
-    }
+    const raw = rawName(tx);
+    const direction = directionOf(tx);
+    const merchant = `${direction}:${identityOf(raw)}`;
+    bump(merchantHistory, merchant, category);
 
-    const features = extractTransactionFeatures(tx);
-    let added = 0;
-    for (const token of features) {
-      vocab.add(token);
-      tokenMap.set(token, (tokenMap.get(token) ?? 0) + 1);
-      added += 1;
-    }
-    classTokenTotals.set(rawCat, (classTokenTotals.get(rawCat) ?? 0) + added);
-
-    const slug = resolveMerchant((tx.merchant || tx.name || '').trim()).slug;
-    if (slug) {
-      let mMap = merchantCategoryCounts.get(slug);
-      if (!mMap) {
-        mMap = new Map<string, number>();
-        merchantCategoryCounts.set(slug, mMap);
-      }
-      mMap.set(rawCat, (mMap.get(rawCat) ?? 0) + 1);
+    // Keyed by merchant and category, so petrol rows at a supermarket teach
+    // "petrol" while its shop rows teach nothing about the town.
+    const { words, last } = splitWords(raw);
+    const key = `${merchant}|${category}`;
+    let entry = wordsByMerchantCategory.get(key);
+    if (!entry) wordsByMerchantCategory.set(key, entry = { direction, category, words: new Set() });
+    for (const word of words) entry.words.add(word);
+    if (last) {
+      let seen = lastWordSeen.get(last);
+      if (!seen) lastWordSeen.set(last, seen = { merchants: new Set(), categories: new Set() });
+      seen.merchants.add(merchant);
+      seen.categories.add(category);
     }
   }
 
-  return {
-    totalDocs,
-    vocabSize: vocab.size,
-    classDocCounts,
-    classTokenTotals,
-    classTokenCounts,
-    merchantCategoryCounts,
-  };
+  // A town ends the text of merchants of every kind; "parking" ends only car
+  // parks. A town also turns up mid-text ("U P S U BAR PLYMOUTH"), where it
+  // would otherwise teach whatever the owner bought there.
+  const places = new Set(
+    [...lastWordSeen].filter(([, seen]) => seen.merchants.size >= 2 && seen.categories.size >= 2).map(([word]) => word),
+  );
+  const wordMerchantCounts = new Map<string, Map<string, number>>();
+  for (const { direction, category, words } of wordsByMerchantCategory.values()) {
+    for (const word of words) if (!places.has(word)) bump(wordMerchantCounts, `${direction}:${word}`, category);
+  }
+
+  return { totalDocs, categoryCount: categories.size, merchantHistory, wordMerchantCounts, places };
 }
 
 /**
- * Predicts the most likely category and its calibrated softmax confidence.
- * Returns null when the model has fewer than 2 categories or 3 training rows.
+ * How this merchant's own past rows in the same direction were filed, or null
+ * when it has none or is a brand's bank or cash machine.
+ */
+export function merchantConsensus(
+  classifier: TransactionClassifier,
+  tx: ClassifiableTransaction,
+): Consensus | null {
+  if (isOtherBusiness(tx)) return null;
+  const history = classifier.merchantHistory.get(`${directionOf(tx)}:${identityOf(rawName(tx))}`);
+  return history ? leader(history) : null;
+}
+
+/**
+ * The likely category and how far the evidence agrees, or null when there is
+ * no evidence, it disagrees, or the model knows fewer than 2 categories.
  */
 export function predictTransactionCategory(
   classifier: TransactionClassifier,
   tx: ClassifiableTransaction,
 ): CategoryPrediction | null {
-  if (classifier.totalDocs < 3 || classifier.classDocCounts.size < 2) return null;
+  if (classifier.totalDocs < 3 || classifier.categoryCount < 2 || isOtherBusiness(tx)) return null;
 
-  const features = extractTransactionFeatures(tx);
-  if (features.length === 0) return null;
-
-  const alpha = 1;
-  const denomBase = classifier.vocabSize * alpha;
-  const scored: Array<{ category: string; logProb: number }> = [];
-
-  for (const [category, docCount] of classifier.classDocCounts) {
-    let logProb = Math.log(docCount / classifier.totalDocs);
-    const tokenCounts = classifier.classTokenCounts.get(category);
-    const tokenTotal = classifier.classTokenTotals.get(category) ?? 0;
-    const denom = tokenTotal + denomBase;
-
-    for (const token of features) {
-      const count = tokenCounts?.get(token) ?? 0;
-      logProb += Math.log((count + alpha) / denom);
-    }
-    scored.push({ category, logProb });
+  const history = merchantConsensus(classifier, tx);
+  if (history) {
+    // A merchant filed two ways is the owner's call, not a word's.
+    if (history.share < MIN_AGREEMENT) return null;
+    return { category: history.category, confidence: confidenceOf(history.share, history.total + 1, HISTORY_FULL) };
   }
 
-  scored.sort((a, b) => b.logProb - a.logProb || a.category.localeCompare(b.category));
-  const maxLog = scored[0]!.logProb;
-
-  // Temperature-scaled softmax prevents extreme overconfidence from correlated n-grams.
-  const temperature = 2.0;
-  let sumExp = 0;
-  const exps = scored.map(item => {
-    const e = Math.exp((item.logProb - maxLog) / temperature);
-    sumExp += e;
-    return { category: item.category, exp: e };
-  });
-
-  const top = exps[0]!;
-  const second = exps[1];
-  const confidence = Math.round((top.exp / sumExp) * 1000) / 1000;
-  return {
-    category: top.category,
-    confidence,
-    runnerUp: second
-      ? { category: second.category, confidence: Math.round((second.exp / sumExp) * 1000) / 1000 }
-      : undefined,
-  };
+  let best: CategoryPrediction | null = null;
+  for (const word of merchantWords(rawName(tx))) {
+    if (classifier.places.has(word)) continue;
+    const counts = classifier.wordMerchantCounts.get(`${directionOf(tx)}:${word}`);
+    if (!counts) continue;
+    const { category, share, total } = leader(counts);
+    if (total < 2 || share < MIN_AGREEMENT) continue;
+    if (best && best.category !== category) return null;
+    const confidence = confidenceOf(share, total + 1, WORD_FULL);
+    if (!best || confidence > best.confidence) best = { category, confidence };
+  }
+  return best;
 }
 
 /**
@@ -208,7 +232,7 @@ export function applyMlCategories<T extends ClassifiableTransaction>(
   classifier: TransactionClassifier,
   minConfidence: number = 0.85,
 ): Array<T & { mlPredicted?: boolean; mlConfidence?: number }> {
-  if (classifier.totalDocs < 3 || classifier.classDocCounts.size < 2) {
+  if (classifier.totalDocs < 3 || classifier.categoryCount < 2) {
     return transactions.map(tx => ({ ...tx }));
   }
 

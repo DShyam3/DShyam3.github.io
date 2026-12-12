@@ -454,13 +454,6 @@ function UpcomingGrid({
  * actual rendered Watch Next and Out Now rows below, not re-derived.
  */
 const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
-  const today = new Date();
-  const { watchlist, loading: watchlistLoading, getAutoStatus, isEpisodeWatched, isSeasonWatched, toggleEpisodeWatched } = useWatchlist();
-  const { isAdmin } = useAuth();
-  const { schedule, loading: scheduleLoading, addToSchedule, removeFromSchedule, updateScheduleDay, removeFromScheduleByWatchlistId, isInSchedule } = useSchedule();
-  const [detailScheduleOpen, setDetailScheduleOpen] = useState(false);
-  const [selectedRef, setSelectedRef] = useState<EntityRef | null>(null);
-  const [declinedReleases, setDeclinedReleases] = useState<string[]>(readDeclinedReleases);
   // Page level (REHAUL_PLAN.md 8.C-bis): drives both Upcoming (forward) and
   // Updates (backward), and Out Now (backward) too.
   const [newsWindow, setNewsWindow] = useState<UpdatesWindow>(readStoredNewsWindow);
@@ -470,9 +463,6 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
   );
   useEffect(() => writeStored('watchlist-news-type', newsType), [newsType]);
   useEffect(() => writeStored('watchlist-discover-section', discoverSection), [discoverSection]);
-  const typeMatches = (entityType: EntityRef['entityType']) =>
-    newsType === 'all' || (newsType === 'movie' ? entityType === 'movie' : entityType === 'tv_show');
-
   useEffect(() => {
     try {
       localStorage.setItem(NEWS_WINDOW_STORAGE_KEY, newsWindow);
@@ -481,6 +471,83 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
       // "This week" next visit -- see readStoredNewsWindow.
     }
   }, [newsWindow]);
+
+  const toolbar = (
+    <div className="ultrawide-toolbar flex flex-wrap items-center justify-between gap-3">
+      <WatchlistNav current={panel} />
+    </div>
+  );
+
+  return (
+    <AppShell
+      title="Watchlist"
+      subtitle={panel === 'discover' ? 'Discover' : 'Today'}
+      toolbar={toolbar}
+    >
+      <div className={cn('curated-news py-2', panel === 'today' ? 'curated-news-following flex flex-col gap-4' : 'space-y-8 py-4')}>
+        <div className="shrink-0">
+          <div className="grid grid-cols-2 gap-2 sm:hidden">
+            <Select value={newsType} onValueChange={(value) => setNewsType(value as LibraryType)}>
+              <SelectTrigger aria-label="Show films, series or both" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {LIBRARY_TYPE_OPTIONS.map((option) => (
+                  <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {panel === 'today' ? (
+              <Select value={newsWindow} onValueChange={(value) => setNewsWindow(value as UpdatesWindow)}>
+                <SelectTrigger aria-label="Today time range" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {NEWS_WINDOW_OPTIONS.map((option) => (
+                    <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <Select value={discoverSection} onValueChange={(value) => setDiscoverSection(value as DiscoverSection)}>
+                <SelectTrigger aria-label="Discover section" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DISCOVER_SECTION_OPTIONS.map((option) => (
+                    <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </div>
+          <div className="ultrawide-toolbar hidden flex-wrap items-center justify-between gap-3 sm:flex">
+            <SegmentedControl label="Show films, series or both" options={LIBRARY_TYPE_OPTIONS} value={newsType} onChange={setNewsType} />
+            {panel === 'today' ? (
+              <SegmentedControl label="Today time range" options={NEWS_WINDOW_OPTIONS} value={newsWindow} onChange={setNewsWindow} />
+            ) : (
+              <SegmentedControl label="Discover section" options={DISCOVER_SECTION_OPTIONS} value={discoverSection} onChange={setDiscoverSection} />
+            )}
+          </div>
+        </div>
+        {panel === 'today'
+          ? <TodayPanel newsType={newsType} newsWindow={newsWindow} />
+          : <DiscoverySection type={newsType} section={discoverSection} />}
+      </div>
+    </AppShell>
+  );
+};
+
+function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindow: UpdatesWindow }) {
+  const today = new Date();
+  const { watchlist, loading: watchlistLoading, getAutoStatus, isEpisodeWatched, isSeasonWatched, toggleEpisodeWatched } = useWatchlist();
+  const { isAdmin } = useAuth();
+  const { schedule, loading: scheduleLoading, addToSchedule, removeFromSchedule, updateScheduleDay, removeFromScheduleByWatchlistId, isInSchedule } = useSchedule();
+  const [detailScheduleOpen, setDetailScheduleOpen] = useState(false);
+  const [selectedRef, setSelectedRef] = useState<EntityRef | null>(null);
+  const [declinedReleases, setDeclinedReleases] = useState<string[]>(readDeclinedReleases);
+  const typeMatches = (entityType: EntityRef['entityType']) =>
+    newsType === 'all' || (newsType === 'movie' ? entityType === 'movie' : entityType === 'tv_show');
 
   const selectedItem =
     selectedRef &&
@@ -718,121 +785,59 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
     .filter((row) => typeMatches(row.entityType) && isFollowing(row.entityType, row.entityId) && (row.kind !== 'released' || !used.has(`${row.entityType}:${row.entityId}`)))
     .slice(0, rowLimit);
 
-  const toolbar = (
-    <div className="ultrawide-toolbar flex flex-wrap items-center justify-between gap-3">
-      <WatchlistNav current={panel} />
-    </div>
-  );
-
   return (
-    <AppShell
-      title="Watchlist"
-      subtitle={panel === 'discover' ? 'Discover' : 'Today'}
-      toolbar={toolbar}
-    >
-      <div className={cn('curated-news py-2', panel === 'today' ? 'curated-news-following flex flex-col gap-4' : 'space-y-8 py-4')}>
-        <div className="shrink-0">
-          <div className="grid grid-cols-2 gap-2 sm:hidden">
-            <Select value={newsType} onValueChange={(value) => setNewsType(value as LibraryType)}>
-              <SelectTrigger aria-label="Show films, series or both" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LIBRARY_TYPE_OPTIONS.map((option) => (
-                  <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>
+    <>
+      <TonightSection type={newsType} onSelect={openDetail} />
+      <div className="ultrawide-news-grid">
+        <div className="news-left-col flex flex-col gap-5 min-w-0">
+          {featured && <div className="shrink-0"><FeaturedCard key={`${featured.entityType}:${featured.entityId}`} featured={featured} run={featuredRun} onOpen={() => openDetail(featured)} /></div>}
+          {!pinnedLoading && pinnedFailed && <SectionFailure>Could not load the countdown.</SectionFailure>}
+          <section className="shrink-0 space-y-3" aria-labelledby="news-out-now">
+            <h2 id="news-out-now" className="news-pane-heading"><DotMatrixText text="OUT NOW" size="sm" /></h2>
+            {outNowLoading && <p role="status" className="text-sm text-muted-foreground">Loading new releases…</p>}
+            {outNowFailed && <SectionFailure>Some new releases could not load.</SectionFailure>}
+            {!outNowLoading && !outNowFailed && visibleOutNow.length === 0 && (
+              <p className="px-2 py-3 text-xs text-muted-foreground">{newsWindow === 'week' ? 'Nothing new this week' : 'Nothing new this month'}</p>
+            )}
+            {visibleOutNow.length > 0 && (
+              <div className="news-card-grid">
+                {visibleOutNow.map((item) => (
+                  <NewsPosterCard
+                    key={item.key}
+                    title={item.title}
+                    poster={item.poster}
+                    platform={item.platform}
+                    sub={`${item.kind === 'premiere' ? `Season ${item.seasonNumber} · ` : ''}Out ${shortDay(item.date)}`}
+                    onClick={() => openDetail({ entityType: item.kind === 'movie' ? 'movie' : 'tv_show', entityId: item.entityId })}
+                    schedule={scheduleFor(item.kind === 'movie' ? 'movie' : 'tv_show', item.entityId, item.title, item.date)}
+                  />
                 ))}
-              </SelectContent>
-            </Select>
-            {panel === 'today' ? (
-              <Select value={newsWindow} onValueChange={(value) => setNewsWindow(value as UpdatesWindow)}>
-                <SelectTrigger aria-label="Today time range" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {NEWS_WINDOW_OPTIONS.map((option) => (
-                    <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <Select value={discoverSection} onValueChange={(value) => setDiscoverSection(value as DiscoverSection)}>
-                <SelectTrigger aria-label="Discover section" className="h-11 min-w-0 rounded-full border-border/70 bg-card/60 pl-3 text-base text-foreground">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {DISCOVER_SECTION_OPTIONS.map((option) => (
-                    <SelectItem key={option.key} value={option.key}>{option.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              </div>
             )}
-          </div>
-          <div className="ultrawide-toolbar hidden flex-wrap items-center justify-between gap-3 sm:flex">
-            <SegmentedControl label="Show films, series or both" options={LIBRARY_TYPE_OPTIONS} value={newsType} onChange={setNewsType} />
-            {panel === 'today' ? (
-              <SegmentedControl label="Today time range" options={NEWS_WINDOW_OPTIONS} value={newsWindow} onChange={setNewsWindow} />
-            ) : (
-              <SegmentedControl label="Discover section" options={DISCOVER_SECTION_OPTIONS} value={discoverSection} onChange={setDiscoverSection} />
-            )}
-          </div>
+          </section>
+          {upcomingLoading ? <p role="status" className="text-sm text-muted-foreground">Loading upcoming releases…</p> : <UpcomingGrid items={visibleUpcoming} activeWindow={newsWindow} onSelect={openDetail} scheduleFor={(item) => scheduleFor(item.entityType, item.entityId, item.title, item.date)} failed={upcomingFailed} />}
         </div>
-        {panel === 'today' ? (
-          <>
-            <TonightSection type={newsType} onSelect={openDetail} />
-            <div className="ultrawide-news-grid">
-            <div className="news-left-col flex flex-col gap-5 min-w-0">
-              {featured && <div className="shrink-0"><FeaturedCard key={`${featured.entityType}:${featured.entityId}`} featured={featured} run={featuredRun} onOpen={() => openDetail(featured)} /></div>}
-              {!pinnedLoading && pinnedFailed && <SectionFailure>Could not load the countdown.</SectionFailure>}
-              <section className="shrink-0 space-y-3" aria-labelledby="news-out-now">
-                <h2 id="news-out-now" className="news-pane-heading"><DotMatrixText text="OUT NOW" size="sm" /></h2>
-                {outNowLoading && <p role="status" className="text-sm text-muted-foreground">Loading new releases…</p>}
-                {outNowFailed && <SectionFailure>Some new releases could not load.</SectionFailure>}
-                {!outNowLoading && !outNowFailed && visibleOutNow.length === 0 && (
-                  <p className="px-2 py-3 text-xs text-muted-foreground">{newsWindow === 'week' ? 'Nothing new this week' : 'Nothing new this month'}</p>
-                )}
-                {visibleOutNow.length > 0 && (
-                  <div className="news-card-grid">
-                    {visibleOutNow.map((item) => (
-                      <NewsPosterCard
-                        key={item.key}
-                        title={item.title}
-                        poster={item.poster}
-                        platform={item.platform}
-                        sub={`${item.kind === 'premiere' ? `Season ${item.seasonNumber} · ` : ''}Out ${shortDay(item.date)}`}
-                        onClick={() => openDetail({ entityType: item.kind === 'movie' ? 'movie' : 'tv_show', entityId: item.entityId })}
-                        schedule={scheduleFor(item.kind === 'movie' ? 'movie' : 'tv_show', item.entityId, item.title, item.date)}
-                      />
-                    ))}
-                  </div>
-                )}
-              </section>
-              {upcomingLoading ? <p role="status" className="text-sm text-muted-foreground">Loading upcoming releases…</p> : <UpcomingGrid items={visibleUpcoming} activeWindow={newsWindow} onSelect={openDetail} scheduleFor={(item) => scheduleFor(item.entityType, item.entityId, item.title, item.date)} failed={upcomingFailed} />}
-            </div>
-            <div className="flex min-h-0 flex-col gap-4 min-w-0">
-              <section aria-label="Your week" className="news-calendar-pane shrink-0 rounded-2xl border border-border/60 bg-card p-4">
-                <YourWeek
-                  schedule={schedule}
-                  loading={scheduleLoading || watchlistLoading}
-                  watchlist={watchlist}
-                  declined={declinedReleases}
-                  onDeclineChange={setDeclinedReleases}
-                  removeFromSchedule={isAdmin ? removeFromSchedule : undefined}
-                  updateScheduleDay={isAdmin ? updateScheduleDay : undefined}
-                  addToSchedule={isAdmin ? addToSchedule : undefined}
-                  toggleEpisodeWatched={isAdmin ? toggleEpisodeWatched : undefined}
-                  isEpisodeWatched={isEpisodeWatched}
-                  isSeasonWatched={isSeasonWatched}
-                  getAutoStatus={getAutoStatus}
-                  isInSchedule={isInSchedule}
-                />
-              </section>
-              {updatesLoading ? <p role="status" className="text-sm text-muted-foreground">Loading updates…</p> : <UpdatesList rows={visibleUpdates} activeWindow={newsWindow} today={today} onSelect={openDetail} failed={updatesFailed} />}
-            </div>
-          </div>
-          </>
-        ) : <DiscoverySection type={newsType} section={discoverSection} />}
+        <div className="flex min-h-0 flex-col gap-4 min-w-0">
+          <section aria-label="Your week" className="news-calendar-pane shrink-0 rounded-2xl border border-border/60 bg-card p-4">
+            <YourWeek
+              schedule={schedule}
+              loading={scheduleLoading || watchlistLoading}
+              watchlist={watchlist}
+              declined={declinedReleases}
+              onDeclineChange={setDeclinedReleases}
+              removeFromSchedule={isAdmin ? removeFromSchedule : undefined}
+              updateScheduleDay={isAdmin ? updateScheduleDay : undefined}
+              addToSchedule={isAdmin ? addToSchedule : undefined}
+              toggleEpisodeWatched={isAdmin ? toggleEpisodeWatched : undefined}
+              isEpisodeWatched={isEpisodeWatched}
+              isSeasonWatched={isSeasonWatched}
+              getAutoStatus={getAutoStatus}
+              isInSchedule={isInSchedule}
+            />
+          </section>
+          {updatesLoading ? <p role="status" className="text-sm text-muted-foreground">Loading updates…</p> : <UpdatesList rows={visibleUpdates} activeWindow={newsWindow} today={today} onSelect={openDetail} failed={updatesFailed} />}
+        </div>
       </div>
-
       {selectedItem && (
         <WatchlistDetailDialog
           open={!!selectedItem}
@@ -855,8 +860,8 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
         defaultMode={selectedItem.category === 'TV Shows' ? 'weekly' : 'date'}
         onAdd={(day, date, mode) => { void addToSchedule({ watchlistItemId: selectedItem.id, category: selectedItem.category, title: selectedItem.title, image_url: selectedItem.image_url, day, mode, scheduledDate: mode === 'date' ? date : undefined }); }}
       />}
-    </AppShell>
+    </>
   );
-};
+}
 
 export default WatchlistNews;

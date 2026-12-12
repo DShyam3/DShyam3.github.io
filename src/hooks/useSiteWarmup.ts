@@ -4,7 +4,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import { collections } from '@/collections/registry';
 import { collectionQuery } from '@/collections/useCollection';
 import { favouriteTitlesQuery } from '@/components/home/FactCards';
-import { warmFinanceSections } from '@/features/finance/section-chunks';
+import { sectionChunks } from '@/features/finance/section-chunks';
+import { bankSyncLogQuery } from '@/features/finance/useBankSyncLog';
 import { merchantLogosQuery } from '@/features/finance/useMerchantLogos';
 import { trueLayerConnectionQuery } from '@/features/finance/useTrueLayer';
 import { travelJournalQuery } from '@/features/travel/useTravelJournal';
@@ -40,6 +41,9 @@ import { supabaseTableQuery } from './useSupabaseTable';
  * - **Stage 1 (immediate idle):** Sibling tabs of the section the user is on.
  * - **Stage 2 (+1.5 s idle):** The other major sections (Watchlist, Travel,
  *   Finance chunks/status) and route chunks.
+ * - **Finance ledger (+2.5 s idle, admin only):** `requestFinance` mounts the
+ *   Finance provider, so its rows load in the background and opening Finance
+ *   later is a render. Past stage 1, so the page on screen reads first.
  * - **Stage 3 (+4.5 s idle):** Remaining collections (Books, EDC/Inventory,
  *   Projects, Links, Recipes, etc.).
  *
@@ -47,7 +51,7 @@ import { supabaseTableQuery } from './useSupabaseTable';
  * IndexedDB), so stages never duplicate work. Waits for auth to settle so
  * admin-only reads are warmed only for the admin account.
  */
-export function useSiteWarmup() {
+export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
   const queryClient = useQueryClient();
   const { session, isAdmin, isAuthLoading } = useAuth();
   const userId = session?.user.id;
@@ -109,7 +113,7 @@ export function useSiteWarmup() {
     ];
 
     const financeReads: FetchQueryOptions[] = isAdmin
-      ? [trueLayerConnectionQuery, merchantLogosQuery]
+      ? [trueLayerConnectionQuery, merchantLogosQuery, bankSyncLogQuery as FetchQueryOptions]
       : [];
 
     const collectionReads: FetchQueryOptions[] = [
@@ -121,14 +125,17 @@ export function useSiteWarmup() {
     const warmFinanceCode = () => {
       if (!isAdmin) return;
       warmChunk(() => import('@/features/finance/FinancePage'));
-      warmFinanceSections();
+      Object.values(sectionChunks).forEach(warmChunk);
     };
 
     // Stage 1: warm the sibling tabs of whichever section the user opened.
     scheduleStage(0, () => {
       if (pathname.startsWith('/watchlist')) {
         warmChunk(() => import('@/features/watchlist/WatchlistPage'));
-        prefetchAll(watchlistReads);
+        // Let Discover's answers and first picks lead. Stage 2 still warms Today.
+        prefetchAll(pathname.startsWith('/watchlist/discover')
+          ? [watchlistLibraryQuery, watchlistRatingsQuery, collectionPartsQuery]
+          : watchlistReads);
       } else if (pathname.startsWith('/finance')) {
         warmFinanceCode();
         prefetchAll(financeReads);
@@ -154,6 +161,10 @@ export function useSiteWarmup() {
       ]);
     });
 
+    scheduleStage(2_500, () => {
+      if (isAdmin) requestFinance(true);
+    });
+
     // Stage 3: warm all remaining collections (Books, EDC/Inventory, Projects, etc.).
     scheduleStage(4_500, () => {
       prefetchAll(collectionReads);
@@ -164,5 +175,5 @@ export function useSiteWarmup() {
       for (const timer of timers) clearTimeout(timer);
       for (const cancel of idleCancels) cancel();
     };
-  }, [queryClient, userId, isAdmin, isAuthLoading]);
+  }, [queryClient, userId, isAdmin, isAuthLoading, requestFinance]);
 }

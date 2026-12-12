@@ -12,6 +12,7 @@
 import { canonicalMerchantName, resolveMerchant } from './merchant';
 import { isUncategorisedTransaction } from './review';
 import {
+  merchantConsensus,
   predictTransactionCategory,
   type ClassifiableTransaction,
   type TransactionClassifier,
@@ -44,6 +45,8 @@ export type TransactionFix =
 
 export interface FixableTransaction extends ClassifiableTransaction, NettingCandidateTransaction {
   isReviewed?: boolean;
+  /** Set when the shown category was chosen at read time (see applyReadTimeCategories). */
+  storedCategory?: string;
 }
 
 export interface BuildTransactionFixesOptions {
@@ -103,8 +106,6 @@ export function buildTransactionFixes({
 
     const currentCat = tx.category?.trim() ?? '';
     const uncategorised = isUncategorisedTransaction(tx);
-    const slug = resolveMerchant((tx.merchant || tx.name || '').trim()).slug;
-
     if (uncategorised) {
       const pred = predictTransactionCategory(classifier, tx);
       if (!pred || pred.confidence < 0.55 || pred.confidence >= 0.85) continue;
@@ -117,7 +118,7 @@ export function buildTransactionFixes({
         merchantName: canonicalMerchantName(tx.merchant || tx.name),
         amount: tx.amount,
         date: tx.date,
-        fromCategory: currentCat || 'Uncategorised',
+        fromCategory: 'Uncategorised',
         toCategory: pred.category,
         confidence: pred.confidence,
       });
@@ -125,22 +126,11 @@ export function buildTransactionFixes({
     }
 
     // Disagreement with bank category: require strong merchant history consensus (>= 3 rows & >= 80%)
-    if (!slug) continue;
-    const history = classifier.merchantCategoryCounts.get(slug);
-    if (!history) continue;
-    let totalForMerchant = 0;
-    let bestCat = '';
-    let bestCount = 0;
-    for (const [cat, count] of history) {
-      totalForMerchant += count;
-      if (count > bestCount) {
-        bestCount = count;
-        bestCat = cat;
-      }
-    }
-    if (bestCat === currentCat || bestCount < 3) continue;
-    const consensus = bestCount / totalForMerchant;
-    if (consensus < 0.8) continue;
+    // A category a rule or the brand list chose at read time is not the bank's to disagree with.
+    if (tx.storedCategory !== undefined) continue;
+    const history = merchantConsensus(classifier, tx);
+    if (!history || history.category === currentCat || history.count < 3 || history.share < 0.8) continue;
+    const bestCat = history.category;
 
     const fingerprint = `cat:${tx.id}:${bestCat}`;
     if (dismissedFingerprints.has(fingerprint)) continue;
@@ -153,7 +143,7 @@ export function buildTransactionFixes({
       date: tx.date,
       fromCategory: currentCat,
       toCategory: bestCat,
-      confidence: Math.round(consensus * 1000) / 1000,
+      confidence: Math.round(history.share * 1000) / 1000,
     });
   }
 

@@ -321,9 +321,6 @@ html[data-display="larger"] .city-remove-btn { opacity: 1; }
    keeps p-6 beside a px- or pr- override, which may leave less than the lane. */
 .glass-dialog.p-6:not([class*="px-"]):not([class*="pr-"]) > .dialog-body { margin-right: -.75rem; padding-right: .75rem; }
 
-.travel-sidebar-labels { flex-wrap: wrap; }
-.travel-sidebar-labels .dot-matrix-text { white-space: normal; }
-
 /* Keep the library frame compact; disclosure content lives in portals. */
 .app-shell[data-section="watchlist"] .app-toolbar,
 .app-toolbar:has(.collection-toolbar) { padding-block: .5rem; }
@@ -467,7 +464,7 @@ html[data-wide-mode="centered"] {
 /* Travel: the list keeps a fixed track and the map takes the rest. Capping the
    list item instead left its 30% track full width, an empty band beside it.
    The height guard keeps the stacked layout Index.css gives short windows. */
-@media (min-width: 2200px) and (min-height: 600px) {
+@media (min-width: 2200px) and (min-height: 720px) {
   html:not([data-wide-mode="centered"]) .travel-layout {
     grid-template-columns: 26rem minmax(0, 1fr);
   }

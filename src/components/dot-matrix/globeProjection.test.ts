@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { projectEqualEarth } from '@/lib/equalEarth';
 import { getMapProjection } from '@/lib/mapProjections';
-import { globePointAt, mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
+import { globeZoomAnchor, zoomFrame, globePointAt, mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
@@ -68,5 +68,32 @@ describe('mapPointAt', () => {
 
     it('names nowhere mid-morph', () => {
         expect(mapPointAt(view({ progress: 0.5 }), 400, 300, getMapProjection('equal-earth'))).toBeNull();
+    });
+});
+
+describe('atlas zoom', () => {
+    it('keeps the same place under an off-centre pointer on a tilted globe in both directions', () => {
+        for (const radius of [225, 450]) {
+            const v = view();
+            const place = globePointAt(v, 505, 234)!;
+            const anchor = globeZoomAnchor(105, -66, v.radius, radius, -0.4)!;
+            const rotation = 0.7 + anchor.rotationDelta;
+            const projected = projectToGlobe(view({
+                radius, sinRot: Math.sin(rotation), cosRot: Math.cos(rotation),
+                sinLat: Math.sin(anchor.tilt), cosLat: Math.cos(anchor.tilt),
+            }), unit(place.lat, place.lon));
+            expect(projected.x).toBeCloseTo(505);
+            expect(projected.y).toBeCloseTo(234);
+        }
+        expect(globeZoomAnchor(300, 0, 270, 400, 0)).toBeNull();
+        expect(globeZoomAnchor(250, 0, 270, 180, 0)).toBeNull();
+    });
+
+    it('is refresh-rate independent, limits jumps after stalls and comes to rest', () => {
+        expect(zoomFrame(1, 1.5, 16)).toBeCloseTo(zoomFrame(zoomFrame(1, 1.5, 8), 1.5, 8));
+        expect(zoomFrame(1, 16000, 100)).toBeLessThan(1.3);
+        let zoom = 16000;
+        for (let frame = 0; frame < 120; frame++) zoom = zoomFrame(zoom, 1, 16);
+        expect(zoom).toBe(1);
     });
 });

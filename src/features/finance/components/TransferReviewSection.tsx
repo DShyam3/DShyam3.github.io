@@ -112,17 +112,6 @@ export function TransferReviewSection() {
     });
   }, [mockTransactions, bankAccounts]);
 
-  /* Only ambiguous pairs require human review; high-confidence pairs are
-     auto-linked at read time and shown in the collapsible audit list below. */
-  const pending = useMemo(
-    () => findTransferPairCandidates(
-      candidateTransactions.filter(tx => !linkedIds.has(tx.id)),
-      TRANSFER_MATCH_WINDOW_DAYS,
-      dismissedKeys,
-    ).filter(pair => !isHighConfidenceTransferPair(pair)),
-    [candidateTransactions, linkedIds, dismissedKeys],
-  );
-
   const autoExcludedIds = useMemo(() => {
     const ids = new Set(linkedIds);
     for (const pair of autoTransferLinks) {
@@ -132,6 +121,18 @@ export function TransferReviewSection() {
     for (const leg of autoInternalSingleLegs) ids.add(leg.transactionId);
     return ids;
   }, [linkedIds, autoTransferLinks, autoInternalSingleLegs]);
+
+  /* Only ambiguous pairs require human review; high-confidence pairs are
+     auto-linked at read time and shown in the collapsible audit list below.
+     A row already excluded by any route is not offered again. */
+  const pending = useMemo(
+    () => findTransferPairCandidates(
+      candidateTransactions.filter(tx => !autoExcludedIds.has(tx.id)),
+      TRANSFER_MATCH_WINDOW_DAYS,
+      dismissedKeys,
+    ).filter(pair => !isHighConfidenceTransferPair(pair)),
+    [candidateTransactions, autoExcludedIds, dismissedKeys],
+  );
 
   const fxPending = useMemo(() => {
     const busy = new Set(autoExcludedIds);
@@ -355,7 +356,7 @@ export function TransferReviewSection() {
                 >
                   <div className="min-w-0 flex-1 text-xs font-mono truncate">
                     {transactionName(leg.transactionId)} ({accountName(leg.accountId)})
-                    <span> · {formatGBP(leg.amount)} · investment/savings transfer (auto)</span>
+                    <span> · {formatGBP(leg.amount)} · own money moving (auto)</span>
                   </div>
                   <button
                     type="button"

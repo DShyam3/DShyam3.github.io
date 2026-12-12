@@ -2,6 +2,8 @@ import { cellToParent, gridDisk, latLngToCell } from 'h3-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildHexTier } from './hexMapData';
 import { CELL_STYLE, STYLE_CSS, cellStyle, detailMarksByPatch, drawCellsCanvas } from './globeHelpers';
+import { surfaceColors } from './surfaceColors';
+import { surfaceAccentColor } from './mapSurface';
 import { latToMercatorY, lonToMercatorX } from './slippyTileAtlas';
 
 beforeEach(() => {
@@ -27,14 +29,15 @@ describe('canvas hex surfaces', () => {
         };
         const raster = { width: 2, height: 180, data: new Uint8ClampedArray(2 * 180 * 4) } as ImageData;
         for (let row = 0; row < 90; row++) raster.data[(2 * row + 1) * 4] = 1; // Northeastern quarter.
-        const colors = ['#345678', '#56789a'];
-        const render = (style: number, zoom: number, radius: number) => {
+        const colors = surfaceColors.topographic;
+        const render = (style: number, zoom: number, radius: number, styleMode = 1) => {
+            const { css: accent } = surfaceAccentColor(styleMode === 1 ? 'topographic' : 'classic', styleMode === 8, 'orange');
             fills.length = strokes.length = 0;
             drawCellsCanvas(context as unknown as CanvasRenderingContext2D, tier, Uint8Array.of(style), STYLE_CSS.dark, {
                 width: 2500, height: 1500, radius, dpr: 1, progress,
                 cosLat: 1, sinLat: 0, cosRot: 1, sinRot: 0,
                 flatW: 2 * Math.PI * radius, flatH: 1200, flatX: 1250 - Math.PI * radius, flatY: 0,
-            }, { color: 'white', alpha: 0, width: 1, visited: new Set(), accent: 'orange' }, { raster, colors, zoom });
+            }, { color: 'white', alpha: 0, width: 1, visited: new Set(), accent }, { raster, colors, zoom, styleMode });
         };
         render(CELL_STYLE.unvisited, 1, 200);
         expect(fills).toEqual([colors[1]]);
@@ -49,6 +52,12 @@ describe('canvas hex surfaces', () => {
         render(CELL_STYLE.selected, 3, 900);
         expect(fills).toEqual([STYLE_CSS.dark[CELL_STYLE.selected]]);
         expect(strokes).toEqual([]);
+        render(CELL_STYLE.city, 3, 900, 7);
+        expect(fills).toEqual(['#d0ae78']);
+        expect(strokes).toEqual(['#552519', '#b02a20']);
+        render(CELL_STYLE.city, 3, 900, 8);
+        expect(fills).toEqual(['#978064']);
+        expect(strokes).toEqual(['#552519', '#ffcf82']);
     });
 });
 

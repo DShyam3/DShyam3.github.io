@@ -25,6 +25,7 @@ import {
 } from 'react';
 import { isActiveRecurring, isRecurringPaidForPeriod } from '@/lib/finance/recurring-detection';
 import defaultPresets from '@/data/presets.json';
+import { SITE } from '@/config/site';
 import { supabase } from '@/integrations/supabase/client';
 import { readProfilesWithRetry } from './profile-load';
 import { isRestTimeout } from '@/integrations/supabase/rest-timeout-fetch';
@@ -66,7 +67,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import {
   type CategoryRule,
-  applyCategoryRules,
+  applyReadTimeCategories,
   calculateRuleImpact,
   normalizeHolidays,
   resolveBankHolidaysForYear,
@@ -144,6 +145,11 @@ import { PROFILE_COLLECTIONS, describeTables, planFailedLoad } from './unloaded-
 import {
   bankAccountFromRow,
   bankAccountRow,
+  holdingRow,
+  budgetCategoryRow,
+  budgetItemsOf,
+  budgetItemRow,
+  recurringRow,
   contributionFromRow,
   contributionRow,
   contributionsOf,
@@ -288,7 +294,6 @@ function useProvideFinanceData() {
     return [];
   });
 
-  const rawTransactionsRef = useRef<MockTransaction[]>([]);
   const [categoryRules, setCategoryRules] = useState<CategoryRule[]>([]);
   // The rules on screen as of the last commit, for a load that finishes after
   // they changed: its own closure may hold a copy from before.
@@ -1670,16 +1675,21 @@ function useProvideFinanceData() {
   };
 
   /* ---- Category Rules (8.H) ----------------------------------------------- */
+  // Built from the list on screen, so edits, additions and deletions since the
+  // load all stay. Rows shown with a read-time category go back to their
+  // stored one first, so a deleted rule stops showing.
   const reapplyRules = useCallback((rules: CategoryRule[], currentTxs: MockTransaction[]) => {
-    const userModifiedMap = new Map<string, MockTransaction>();
-    for (const tx of currentTxs) {
-      if (tx.userModified || (tx as { user_modified?: boolean }).user_modified) {
-        userModifiedMap.set(tx.id, tx);
-      }
-    }
-    const baseTxs = rawTransactionsRef.current.length > 0 ? rawTransactionsRef.current : currentTxs;
-    const merged = baseTxs.map(rawTx => userModifiedMap.get(rawTx.id) || rawTx);
-    return applyCategoryRules(merged, rules);
+    const asStored = currentTxs.map(tx =>
+      tx.storedCategory !== undefined && !tx.userModified
+        ? { ...tx, category: tx.storedCategory, storedCategory: undefined }
+        : tx);
+    return applyReadTimeCategories(asStored, rules).map((tx, i) => {
+      const before = currentTxs[i]!;
+      // Unchanged rows keep their object: saves recognise stored rows by identity.
+      return tx.category === before.category && tx.name === before.name && tx.storedCategory === before.storedCategory
+        ? before
+        : tx;
+    });
   }, []);
 
   const saveCategoryRule = useCallback(async (
@@ -1828,28 +1838,38 @@ function useProvideFinanceData() {
           categoryRulesRes
         ] = await Promise.all([
           scoped(supabase.from('finance_settings').select('id, is_default, gross_salary, pension_type, personal_pension_percent, employer_pension_percent, student_loan_plan, tax_code, personal_allowance, weekends, bank_holidays, work_holidays, working_hours_per_day, tax_year, uk_region, pay_day_of_month, payday_schedule, payday_weekday, payday_biweekly_anchor, active_savings_types, birthday_leave_enabled, birthday_leave_rule, birthday_month, birthday_day, package_benefits, updated_at')),
-          scoped(supabase.from('finance_user_holidays').select('id, is_default, start_date, end_date, occasion, count, type, half_day')),
-          scoped(supabase.from('finance_goals').select('id, is_default, name, target_amount, current_amount, target_date, is_emergency_fund, monthly_contribution, start_date, status, emoji')),
+          selectAllPages((from, to) => scoped(supabase.from('finance_user_holidays').select('id, is_default, start_date, end_date, occasion, count, type, half_day', { count: 'exact' }))
+            .order('id').range(from, to), row => row.id),
+          selectAllPages((from, to) => scoped(supabase.from('finance_goals').select('id, is_default, name, target_amount, current_amount, target_date, is_emergency_fund, monthly_contribution, start_date, status, emoji', { count: 'exact' }))
+            .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_goal_contributions').select('id, is_default, goal_id, amount, date, note, bank_account_id', { count: 'exact' }))
             .order('date', { ascending: true })
             .order('id', { ascending: true })
             .range(from, to), row => row.id),
-          scoped(supabase.from('finance_bank_accounts').select('id, is_default, name, type, issuer, balance, annual_fee, credit_limit, opened_on, closed_on, sort_code, account_number_last4, use_case, emoji, color')),
-          scopedByProfile(supabase.from('finance_investment_holdings').select('id, account_id, name, ticker, shares, avg_price, cost_basis_known, current_price, current_price_known, category')),
+          selectAllPages((from, to) => scoped(supabase.from('finance_bank_accounts').select('id, is_default, name, type, issuer, balance, annual_fee, credit_limit, opened_on, closed_on, sort_code, account_number_last4, use_case, emoji, color', { count: 'exact' }))
+            .order('id').range(from, to), row => row.id),
+          selectAllPages((from, to) => scopedByProfile(supabase.from('finance_investment_holdings').select('id, account_id, name, ticker, shares, avg_price, cost_basis_known, current_price, current_price_known, category', { count: 'exact' }))
+            .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scopedByProfile(supabase.from('finance_investment_activities').select('id, account_id, provider, activity_type, occurred_on, name, ticker, quantity, unit_price_gbp, source_reference', { count: 'exact' }))
             .order('occurred_on', { ascending: false })
             .order('id', { ascending: true })
             .range(from, to), row => row.id),
-          scoped(supabase.from('finance_memberships').select('id, is_default, name, type, status, annual_fee, use_case')),
-          scoped(supabase.from('finance_debts').select('id, is_default, name, type, lender, original_amount, balance, interest_rate, min_payment, start_date, course_end_date, payoff_date, repayment_type, student_loan_plan, write_off_years, draws, rate_periods, final_payment, notes, emoji, color')),
+          selectAllPages((from, to) => scoped(supabase.from('finance_memberships').select('id, is_default, name, type, status, annual_fee, use_case', { count: 'exact' }))
+            .order('id').range(from, to), row => row.id),
+          selectAllPages((from, to) => scoped(supabase.from('finance_debts').select('id, is_default, name, type, lender, original_amount, balance, interest_rate, min_payment, start_date, course_end_date, payoff_date, repayment_type, student_loan_plan, write_off_years, draws, rate_periods, final_payment, notes, emoji, color', { count: 'exact' }))
+            .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scopedByProfile(supabase.from('finance_debt_observations').select('id, debt_id, observed_on, balance, source, statement_date, note, created_at', { count: 'exact' }))
             .order('observed_on', { ascending: true })
             .order('id', { ascending: true })
             .range(from, to), row => row.id),
-          scoped(supabase.from('finance_credit_scores').select('id, is_default, bureau, date, score, storage_path')),
-          scoped(supabase.from('finance_budget_categories').select('id, is_default, is_template, name, budgeted, group_type, emoji')),
-          scoped(supabase.from('finance_budget_items').select('id, is_default, is_template, category_id, name, budgeted, spent, linked_account_id, emoji, provider')),
-          scoped(supabase.from('finance_recurring_bills').select('id, is_default, name, amount, due_date, is_paid, frequency, due_month, emoji, category, tag, linked_budget_item_id, linked_account_id, provider, status, detection_key, last_paid_date, paid_for_due_date')),
+          selectAllPages((from, to) => scoped(supabase.from('finance_credit_scores').select('id, is_default, bureau, date, score, storage_path', { count: 'exact' }))
+            .order('id').range(from, to), row => row.id),
+          selectAllPages((from, to) => scoped(supabase.from('finance_budget_categories').select('id, is_default, is_template, name, budgeted, group_type, emoji', { count: 'exact' }))
+            .order('id').range(from, to), row => row.id),
+          selectAllPages((from, to) => scoped(supabase.from('finance_budget_items').select('id, is_default, is_template, category_id, name, budgeted, spent, linked_account_id, emoji, provider', { count: 'exact' }))
+            .order('id').range(from, to), row => row.id),
+          selectAllPages((from, to) => scoped(supabase.from('finance_recurring_bills').select('id, is_default, name, amount, due_date, is_paid, frequency, due_month, emoji, category, tag, linked_budget_item_id, linked_account_id, provider, status, detection_key, last_paid_date, paid_for_due_date', { count: 'exact' }))
+            .order('id').range(from, to), row => row.id),
           // The ledger outgrows one response (max_rows), so it is read in pages.
           // Ledger rows are never templates (a check constraint forces is_default rows to a null profile), and the is_default OR defeats the profile_id index.
           selectAllPages((from, to) => scopedByProfile(supabase.from('finance_transactions').select('id, name, merchant, provider_category, category, amount, date, is_reviewed, account_id, bank_account_id, goal_id, notes, tags, is_recurring', { count: 'exact' }))
@@ -2087,7 +2107,11 @@ function useProvideFinanceData() {
           currentPriceKnown: holding.current_price_known ?? true,
           category: asInvestmentCategory(holding.category),
         }));
-        if (!investmentHoldingsRes.error) setInvestmentHoldings(mappedInvestmentHoldings);
+        if (!investmentHoldingsRes.error) {
+          rememberStoredRows('finance_investment_holdings', mappedInvestmentHoldings, h => holdingRow(h, profileId), profileId, true);
+          markLoaded('finance_investment_holdings', mappedInvestmentHoldings);
+          setInvestmentHoldings(mappedInvestmentHoldings);
+        }
         else if (clearing.has('investment_holdings')) setInvestmentHoldings([]);
 
         const mappedInvestmentActivities: InvestmentActivity[] = (investmentActivitiesRes.data ?? []).map(activity => ({
@@ -2212,7 +2236,14 @@ function useProvideFinanceData() {
           profileId,
         );
         const budgetLoaded = !budgetCategoriesRes.error && !budgetItemsRes.error;
-        if (budgetLoaded) setBudgetCategories(loadedBudget);
+        if (budgetLoaded) {
+          const owned = userBudgetCats.length ? mappedBudgetCategories : [];
+          rememberStoredRows('finance_budget_categories', owned, c => budgetCategoryRow(c, profileId), profileId, true);
+          rememberStoredRows('finance_budget_items', budgetItemsOf(owned), i => budgetItemRow(i, profileId), profileId, true);
+          markLoaded('finance_budget_categories', loadedBudget);
+          markLoaded('finance_budget_items', budgetItemsOf(loadedBudget).map(i => i.item));
+          setBudgetCategories(loadedBudget);
+        }
         else if (clearing.has('budget_categories') || clearing.has('budget_items')) setBudgetCategories([]);
 
         const userRecurrings = recurringBillsRes.data?.filter(d => !d.is_default) || [];
@@ -2239,12 +2270,15 @@ function useProvideFinanceData() {
           paidForDueDate: r.paid_for_due_date || undefined
         }));
         if (!recurringBillsRes.error) {
-          setRecurrings(materialiseRecurringsForProfile(
+          const loadedBills = materialiseRecurringsForProfile(
             mappedRecurrings,
             new Set(userRecurrings.map(r => r.id)),
             profileId,
             budgetLoaded ? loadedBudget : null,
-          ));
+          );
+          rememberStoredRows('finance_recurring_bills', userRecurrings.length ? mappedRecurrings : [], r => recurringRow(r, profileId), profileId, true);
+          markLoaded('finance_recurring_bills', loadedBills);
+          setRecurrings(loadedBills);
         } else if (clearing.has('recurring_bills')) {
           setRecurrings([]);
         }
@@ -2255,6 +2289,11 @@ function useProvideFinanceData() {
           merchant_pattern: r.merchant_pattern,
           category: r.category,
           rename_to: r.rename_to,
+          // Read back, or a spend-only rule would file money in after a reload.
+          account_id: r.account_id,
+          min_amount: r.min_amount,
+          max_amount: r.max_amount,
+          direction: r.direction === 'spend' || r.direction === 'income' ? r.direction : null,
           created_at: r.created_at,
           updated_at: r.updated_at,
         }));
@@ -2277,13 +2316,11 @@ function useProvideFinanceData() {
           return goalId && goalId !== tx.goalId ? { ...tx, goalId } : tx;
         });
         if (!transactionsRes.error) {
-          rawTransactionsRef.current = mappedTransactions;
-          const appliedTransactions = applyCategoryRules(mappedTransactions, rulesShown);
+          const appliedTransactions = applyReadTimeCategories(mappedTransactions, rulesShown);
           setMockTransactions(appliedTransactions);
           rememberStoredRows('finance_transactions', mappedTransactions, t => transactionRow(t, profileId), profileId, true);
           markLoaded('finance_transactions', appliedTransactions);
         } else if (clearing.has('transactions')) {
-          rawTransactionsRef.current = [];
           setMockTransactions([]);
         }
         // Kept transactions stay exactly as shown, rules and edits included:
@@ -2607,62 +2644,24 @@ function useProvideFinanceData() {
     void fetchNetWorthHistory(profileId);
   };
 
-  // Only tables still saved whole. A row-saved table (RowTable) is never
-  // pruned: a list may predate rows a sync or another device added.
-  type ScopedFinanceTable =
-    | 'finance_budget_categories'
-    | 'finance_budget_items'
-    | 'finance_investment_holdings'
-    | 'finance_recurring_bills';
-
-  /**
-   * Removes this profile's rows that are no longer in `keepIds`.
-   *
-   * Saves used to delete every non-template row and then insert the new set,
-   * which leaves a window where the data is simply gone -- a constraint
-   * violation or a dropped connection between the two took the lot. Each save
-   * now upserts first and calls this after, so a failure leaves the previous
-   * rows intact. Template rows (where a table has them) and other profiles are
-   * untouched.
-   */
-  const pruneScoped = async (
-    table: ScopedFinanceTable,
-    keepIds: string[],
-    isTemplate?: boolean,
-  ) => {
-    const ids = keepIds.filter(Boolean);
-    // `from` is generic per table, so the builder is typed differently for
-    // each name in the union. The delete filters are identical across them and
-    // touch no column-specific types, which is what this narrowing asserts.
-    const base = supabase
-      .from<ScopedFinanceTable, never>(table)
-      .delete()
-      .eq('profile_id', profileId);
-    // Holdings do not have defaults/templates: every row is a real position.
-    // The older finance tables do, so preserve the default rows when their
-    // collections are replaced.
-    const userRows = table === 'finance_investment_holdings'
-      ? base
-      : base.eq('is_default', false);
-    const scopedBase = isTemplate === undefined || table === 'finance_investment_holdings'
-      ? userRows
-      : userRows.eq('is_template', isTemplate);
-    const { error } = await (ids.length > 0
-      ? scopedBase.not('id', 'in', `(${ids.join(',')})`)
-      : scopedBase);
-    if (error) throw error;
-  };
-
   /** Tables saved row by row, never whole (save-safety.ts). */
   type RowTable =
     | 'finance_transactions' | 'finance_bank_accounts'
     | 'finance_goals' | 'finance_goal_contributions'
     | 'finance_memberships' | 'finance_debts' | 'finance_credit_scores'
+    | 'finance_investment_holdings'
+    | 'finance_budget_categories'
+    | 'finance_budget_items'
+    | 'finance_recurring_bills'
     | 'finance_user_holidays';
   const ROW_TABLES: readonly RowTable[] = [
     'finance_transactions', 'finance_bank_accounts',
     'finance_goals', 'finance_goal_contributions',
     'finance_memberships', 'finance_debts', 'finance_credit_scores',
+    'finance_investment_holdings',
+    'finance_budget_categories',
+    'finance_budget_items',
+    'finance_recurring_bills',
     'finance_user_holidays',
   ];
 
@@ -2734,8 +2733,9 @@ function useProvideFinanceData() {
     rows: readonly T[],
     toRow: (row: T) => Record<string, unknown>,
     requestedAtGeneration: number,
-    { deleteMissing = false, asLoaded, loadedAs, releases }: {
+    { deleteMissing = false, deferDeletes, asLoaded, loadedAs, releases }: {
       deleteMissing?: boolean;
+      deferDeletes?: Array<() => Promise<void>>;
       asLoaded?: (saved: Record<string, unknown>) => Record<string, unknown>;
       loadedAs?: (row: T) => object;
       releases?: (patch: Record<string, unknown>) => boolean;
@@ -2855,27 +2855,38 @@ function useProvideFinanceData() {
       }
     };
 
-    // Deletes, then updates, then inserts: whatever frees a unique slot (the
-    // one emergency-fund goal per profile) goes before whatever takes it.
-    for (const chunk of inChunks(deletes, 100)) {
-      const { error } = await supabase
-        .from<RowTable, never>(table)
-        .delete()
-        .eq('profile_id', owner)
-        .eq('is_default', false)
-        .in('id', chunk);
-      if (error) throw error;
-      markSaveProgress(table);
-      for (const id of chunk) stored.delete(id);
-    }
+    const budget = table === 'finance_budget_categories' || table === 'finance_budget_items';
+    const remove = async () => {
+      for (const chunk of inChunks(deletes, 100)) {
+        if (table === 'finance_budget_categories') {
+          // A new child from another tab must not be lost to the cascading FK.
+          const { data, error } = await supabase.from('finance_budget_items')
+            .select('id').in('category_id', chunk).limit(1);
+          if (error) throw error;
+          if (!data || data.length) throw new Error('Budget items changed while saving');
+        }
+        const query = supabase.from<RowTable, never>(table).delete()
+          .eq('profile_id', owner).in('id', chunk);
+        if (table !== 'finance_investment_holdings') query.eq('is_default', false);
+        if (budget) query.eq('is_template', false);
+        const { error } = await query;
+        if (error) throw error;
+        markSaveProgress(table);
+        for (const id of chunk) stored.delete(id);
+      }
+    };
+    // Goals release unique slots first. Portfolio, bill and budget removals
+    // wait until every replacement has been written.
+    if (deferDeletes) deferDeletes.push(remove);
+    else await remove();
     for (const { patch, ids } of releases ? orderUpdates(updates, releases) : updates) {
       for (const chunk of inChunks(ids, 100)) {
-        const { data, error } = await supabase
-          .from<RowTable, never>(table)
-          .update(patch as never)
-          .eq('profile_id', owner)
-          .in('id', chunk)
-          .select('id');
+        const changes = table === 'finance_investment_holdings' ? { ...patch, updated_at: new Date().toISOString() } : patch;
+        const query = supabase.from<RowTable, never>(table).update(changes as never)
+          .eq('profile_id', owner).in('id', chunk);
+        if (budget) query.eq('is_template', false).eq('is_default', false);
+        if (table === 'finance_recurring_bills') query.eq('is_default', false);
+        const { data, error } = await query.select('id');
         if (error) throw error;
         markSaveProgress(table);
         const updated = new Set(((data ?? []) as { id: string }[]).map(row => row.id));
@@ -2910,6 +2921,7 @@ function useProvideFinanceData() {
         if (row) storedRowObjectsRef.current.set(row, generation);
       }
     }
+    if (alreadyExisted || rejected.length) throw new Error('Conflicting finance rows');
   };
 
   // A request that never settles would otherwise hold every later save of
@@ -2976,6 +2988,10 @@ function useProvideFinanceData() {
     finance_memberships: 'accounts',
     finance_debts: 'accounts',
     finance_credit_scores: 'accounts',
+    finance_investment_holdings: 'investments',
+    finance_budget_categories: 'budget',
+    finance_budget_items: 'budget',
+    finance_recurring_bills: 'recurrings',
     finance_user_holidays: 'settings',
   };
 
@@ -3156,9 +3172,7 @@ function useProvideFinanceData() {
           loadedAs: c => c.contribution,
         });
       } else if (key === 'accounts') {
-        // `debts` is optional so the existing account/membership/score callers
-        // don't all have to thread it through; fall back to current state.
-        const accsObj = contentData as { bankAccounts: BankAccount[]; memberships: Membership[]; creditScores: CreditScores; debts?: Debt[] };
+        const accsObj = contentData as { bankAccounts?: BankAccount[]; memberships?: Membership[]; creditScores?: CreditScores; debts?: Debt[] };
         // Each table row by row: the sync writes bank accounts too (balances,
         // newly connected accounts), and another device can write any of
         // them. A collection the caller did not pass is left alone rather
@@ -3172,7 +3186,7 @@ function useProvideFinanceData() {
             asLoaded: saved => membershipRow(membershipFromRow(saved as never), owner),
           });
         }
-        await writeEditedRows('finance_debts', accsObj.debts ?? debts, d => debtRow(d, owner), requestedAt.finance_debts, {
+        if (accsObj.debts) await writeEditedRows('finance_debts', accsObj.debts, d => debtRow(d, owner), requestedAt.finance_debts, {
           deleteMissing: true,
           asLoaded: saved => debtRow(debtFromRow(saved as never), owner),
         });
@@ -3184,27 +3198,9 @@ function useProvideFinanceData() {
           });
         }
       } else if (key === 'investments') {
-        const holdings = contentData as InvestmentHolding[];
-        // Upsert before pruning: if an edited position is invalid or the
-        // connection drops, the last persisted portfolio remains intact.
-        if (holdings.length > 0) {
-          const { error } = await supabase.from('finance_investment_holdings').upsert(holdings.map(holding => ({
-            id: holding.id,
-            profile_id: profileId,
-            account_id: holding.accountId ?? null,
-            name: holding.name.trim(),
-            ticker: holding.ticker?.trim().toUpperCase() || null,
-            shares: holding.shares,
-            avg_price: holding.avgPrice,
-            cost_basis_known: holding.costBasisKnown ?? true,
-            current_price: holding.currentPrice,
-            current_price_known: holding.currentPriceKnown ?? true,
-            category: holding.category,
-            updated_at: new Date().toISOString(),
-          })), { onConflict: 'id' });
-          if (error) throw error;
-        }
-        await pruneScoped('finance_investment_holdings', holdings.map(holding => holding.id));
+        const deferDeletes: Array<() => Promise<void>> = [];
+        await writeEditedRows('finance_investment_holdings', contentData as InvestmentHolding[], h => holdingRow(h, owner), requestedAt.finance_investment_holdings, { deleteMissing: true, deferDeletes });
+        for (const remove of deferDeletes) await remove();
       } else if (key === 'investment-activities') {
         // History is append/upsert only. A narrower subsequent export must
         // never erase a valid older execution that was already confirmed.
@@ -3227,68 +3223,18 @@ function useProvideFinanceData() {
           if (error) throw error;
         }
       } else if (key === 'budget') {
-        const budgetCats = contentData as BudgetCategory[];
-        // Upsert, then prune: a failed write must leave the stored rows alone.
-        if (budgetCats.length > 0) {
-          const { error: categoriesError } = await supabase.from('finance_budget_categories').upsert(budgetCats.map(c => ({
-            id: c.id,
-            is_default: false,
-            profile_id: profileId,
-            is_template: false,
-            name: c.name,
-            budgeted: c.budgeted,
-            group_type: c.group || null,
-            emoji: c.emoji || null
-          })), { onConflict: 'id' });
-          if (categoriesError) throw categoriesError;
-          const items = budgetCats.flatMap(c => (c.items || []).map(i => ({
-            id: i.id,
-            is_default: false,
-            profile_id: profileId,
-            is_template: false,
-            category_id: c.id,
-            name: i.name,
-            budgeted: i.budgeted,
-            spent: i.spent,
-            linked_account_id: i.linkedAccountId || null,
-            emoji: i.emoji || null,
-            provider: i.provider?.trim() || null
-          })));
-          if (items.length > 0) {
-            const { error: itemsError } = await supabase.from('finance_budget_items').upsert(items, { onConflict: 'id' });
-            if (itemsError) throw itemsError;
-          }
-        }
-        await pruneScoped('finance_budget_items', budgetCats.flatMap(c => (c.items || []).map(i => i.id)), false);
-        await pruneScoped('finance_budget_categories', budgetCats.map(c => c.id), false);
+        const categories = contentData as BudgetCategory[];
+        const deferDeletes: Array<() => Promise<void>> = [];
+        await writeEditedRows('finance_budget_categories', categories, c => budgetCategoryRow(c, owner), requestedAt.finance_budget_categories, { deleteMissing: true, deferDeletes });
+        await writeEditedRows('finance_budget_items', budgetItemsOf(categories), i => budgetItemRow(i, owner), requestedAt.finance_budget_items, {
+          deleteMissing: true, deferDeletes, loadedAs: i => i.item,
+        });
+        // Remove children first, after moves to other categories have landed.
+        for (const remove of deferDeletes.reverse()) await remove();
       } else if (key === 'recurrings') {
-        const recurringsList = contentData as RecurringBill[];
-        // Upsert, then prune: a failed write must leave the stored rows alone.
-        if (recurringsList.length > 0) {
-          const { error: recurringsError } = await supabase.from('finance_recurring_bills').upsert(recurringsList.map(r => ({
-            id: r.id,
-            is_default: false,
-            profile_id: profileId,
-            name: r.name,
-            amount: r.amount,
-            due_date: r.dueDate,
-            is_paid: r.isPaid,
-            frequency: r.frequency,
-            due_month: r.dueMonth || null,
-            emoji: r.emoji || null,
-            category: r.category || null,
-            tag: r.tag || null,
-            linked_budget_item_id: r.linkedBudgetItemId || null,
-            linked_account_id: r.linkedAccountId || null,
-            provider: r.provider?.trim() || null,
-            status: r.status || 'active',
-            detection_key: r.detectionKey || null,
-            last_paid_date: r.lastPaidDate || null,
-            paid_for_due_date: r.paidForDueDate || null
-          })), { onConflict: 'id' });
-          if (recurringsError) throw recurringsError;
-        }
-        await pruneScoped('finance_recurring_bills', recurringsList.map(r => r.id));
+        const deferDeletes: Array<() => Promise<void>> = [];
+        await writeEditedRows('finance_recurring_bills', contentData as RecurringBill[], r => recurringRow(r, owner), requestedAt.finance_recurring_bills, { deleteMissing: true, deferDeletes });
+        for (const remove of deferDeletes) await remove();
       } else if (key === 'transactions') {
         await writeEditedRows('finance_transactions', contentData as MockTransaction[], t => transactionRow(t, owner), requestedAt.finance_transactions, {
           asLoaded: saved => transactionRow(transactionFromRow(saved as never), owner),
@@ -3424,6 +3370,9 @@ function useProvideFinanceData() {
       return true;
     } catch (err) {
       console.error(`Error saving ${key} to Supabase:`, err);
+      if (key === 'budget' || key === 'recurrings' || key === 'investments') {
+        window.setTimeout(() => { void fetchSupabaseData({ skipStaticReference: true }); }, 0);
+      }
       const aborted = isRestTimeout(err);
       if (aborted) abortedSaveKeysRef.current.add(key);
       toast({
@@ -3448,7 +3397,9 @@ function useProvideFinanceData() {
     () => visibleRecurrings.filter(isActiveRecurring),
     [visibleRecurrings],
   );
-  const { autoTransferLinks, autoInternalSingleLegs, spendingLedger, transactionFixes } = useMemo(() => {
+  // The site owner's name says "own money" only on the owner's own profile.
+  const isSelfProfile = profiles.some(p => p.id === profileId && p.isSelf);
+  const { autoTransferLinks, autoInternalSingleLegs, spendingLedger, transactionFixes, transferExcludedIds } = useMemo(() => {
     const accountsById = new Map(bankAccounts.map(a => [a.id, a]));
     const linkedIds = new Set<string>();
     for (const link of transferLinks) {
@@ -3486,7 +3437,11 @@ function useProvideFinanceData() {
       answeredIds.add(pair.inflowId);
     }
     for (const decision of transferSingleLegs) answeredIds.add(decision.transactionId);
-    const autoInternals = findAutoInternalSingleLegs(candidateTxs, answeredIds);
+    const autoInternals = findAutoInternalSingleLegs(candidateTxs, answeredIds, {
+      fullName: isSelfProfile ? SITE.name : undefined,
+      accountNames: bankAccounts.map(a => a.name),
+      accountIssuers: bankAccounts.map(a => a.issuer ?? ''),
+    });
 
     const excludedIds = transferExcludedTransactionIds(
       transferLinks,
@@ -3517,10 +3472,12 @@ function useProvideFinanceData() {
       autoInternalSingleLegs: autoInternals,
       spendingLedger: nettedLedger,
       transactionFixes: fixes,
+      transferExcludedIds: excludedIds,
     };
   }, [
     mockTransactions,
     bankAccounts,
+    isSelfProfile,
     transferLinks,
     transferDismissals,
     transferSingleLegs,
@@ -3578,6 +3535,8 @@ function useProvideFinanceData() {
     // Either half of what decides a transfer exclusion failed to load, so
     // every figure that drops transfers may be overstated.
     transferExclusionsFailed: transferLinksFailed || transferSingleLegsFailed,
+    /** Every row answered as a transfer, linked or auto-linked: not a row to categorise. */
+    transferExcludedIds,
     saveTransferLink,
     deleteTransferLink,
     transferDismissals,

@@ -24,6 +24,14 @@ describe('buildTransactionFixes', () => {
     const afterDismiss = buildTransactionFixes({ transactions: txs, classifier, dismissedFingerprints: dismissed });
     expect(afterDismiss).toHaveLength(fixes.length - 1);
   });
+
+  it('does not argue with a category the brand list or a rule chose', () => {
+    const shop = (id: string) => ({ id, name: 'SAINSBURYS S/MKTS', category: 'Food & Drink', storedCategory: 'Wants', amount: 5, date: '2026-09-01' });
+    const txs = [shop('s1'), shop('s2'), shop('s3'), shop('s4'),
+      { id: 'fuel', name: 'SAINSBURYS PETROL', category: 'Transportation', storedCategory: 'Wants', amount: 60, date: '2026-11-01' }];
+    const classifier = trainTransactionClassifier(txs);
+    expect(buildTransactionFixes({ transactions: txs, classifier }).some(f => f.kind === 'category_fix' && f.transactionId === 'fuel')).toBe(false);
+  });
 });
 
 describe('buildMerchantDossier', () => {

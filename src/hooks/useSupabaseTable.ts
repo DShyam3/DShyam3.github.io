@@ -1,6 +1,7 @@
-import { queryOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, type QueryKey, queryOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import { useToast } from '@/hooks/use-toast';
 
 /** A value a PostgREST `.eq()` filter can be compared against. */
@@ -22,6 +23,8 @@ export interface TableReadOptions {
   orderBy?: { column: string; ascending?: boolean };
   /** At most this many rows, after ordering. */
   limit?: number;
+  /** Full collections have an id and created_at, with no server-side filter or limit. */
+  collection?: boolean;
 }
 
 /**
@@ -36,9 +39,19 @@ export function supabaseTableQuery<T>(tableName: string, options?: TableReadOpti
   const columns = options?.columns ?? '*';
 
   return queryOptions({
-    // The limit joins the key only when set, so existing keys (and persisted caches) are unchanged.
-    queryKey: [tableName, columns, options?.filter, ...(options?.limit ? [options.limit] : [])],
+    queryKey: [tableName, columns, options?.filter, options?.orderBy, options?.limit, options?.collection],
     queryFn: async () => {
+      if (options?.collection && !options.limit && !options.filter) {
+        const { data, error } = await selectAllPages(
+          (from, to) => db.from(tableName).select(columns, { count: 'exact' })
+            .order(options.orderBy?.column ?? 'created_at', { ascending: options.orderBy?.ascending ?? false })
+            .order('id').range(from, to),
+          row => (row as unknown as { id: string }).id,
+        );
+        if (error) throw error;
+        return data as T[];
+      }
+
       let q = db.from(tableName).select(columns);
 
       if (options?.filter) {
@@ -66,6 +79,26 @@ export function supabaseTableQuery<T>(tableName: string, options?: TableReadOpti
   });
 }
 
+type CollectionRecord = { id: string; created_at: string };
+
+/** Only complete, newest-first lists can be patched without guessing membership or rank. */
+export async function patchCollection(client: QueryClient, queryKey: QueryKey, id: string, saved?: CollectionRecord) {
+  const exact = { queryKey, exact: true };
+  if (!client.getQueryData(queryKey)) return client.invalidateQueries(exact);
+  await client.cancelQueries(exact);
+  const updatedAt = client.getQueryState(queryKey)?.dataUpdatedAt;
+  client.setQueryData<CollectionRecord[]>(queryKey, current => {
+    if (!current) return;
+    const rows = current.filter(row => row.id !== id);
+    if (saved) {
+      const index = rows.findIndex(row => row.created_at < saved.created_at ||
+        (row.created_at === saved.created_at && row.id > id));
+      rows.splice(index < 0 ? rows.length : index, 0, saved);
+    }
+    return rows;
+  }, { updatedAt });
+}
+
 export function useSupabaseTable<T>(
   tableName: string,
   options?: TableReadOptions & { primaryKey?: string },
@@ -74,24 +107,28 @@ export function useSupabaseTable<T>(
   const { toast } = useToast();
   const pk = options?.primaryKey || 'id';
 
-  const query = useQuery(supabaseTableQuery<T>(tableName, options));
+  const read = supabaseTableQuery<T>(tableName, options);
+  const query = useQuery(read);
+  const commit = (id: string | number, row?: T) => {
+    if (options?.collection && !options.filter && !options.limit && !options.orderBy) {
+      return patchCollection(queryClient, read.queryKey, String(id), row as CollectionRecord | undefined);
+    }
+    return queryClient.invalidateQueries({ queryKey: options?.filter ? read.queryKey : [tableName] });
+  };
 
   const addMutation = useMutation({
     mutationFn: async (newItem: TableRowInput) => {
       const { data, error } = await db
         .from(tableName)
         .insert(newItem)
-        .select()
+        .select(options?.columns)
         .single();
 
-      if (error) throw error;
+      if (error || !data) throw error ?? new Error('Insert was not confirmed.');
       return data as T;
     },
-    onSuccess: () => {
-      const targetKey = options?.filter
-        ? supabaseTableQuery<T>(tableName, options).queryKey
-        : [tableName];
-      queryClient.invalidateQueries({ queryKey: targetKey });
+    onSuccess: async (row) => {
+      await commit((row as Record<string, string>)[pk], row);
       toast({ title: `${tableName} updated!` });
     },
     onError: (error) => {
@@ -102,18 +139,18 @@ export function useSupabaseTable<T>(
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, updates }: { id: string | number; updates: Partial<T> }) => {
-      const { error } = await db
+      const { data, error } = await db
         .from(tableName)
         .update(updates)
-        .eq(pk, id);
+        .eq(pk, id)
+        .select(options?.columns)
+        .single();
 
-      if (error) throw error;
+      if (error || !data) throw error ?? new Error('Change was not confirmed.');
+      return data as T;
     },
-    onSuccess: () => {
-      const targetKey = options?.filter
-        ? supabaseTableQuery<T>(tableName, options).queryKey
-        : [tableName];
-      queryClient.invalidateQueries({ queryKey: targetKey });
+    onSuccess: async (row, { id }) => {
+      await commit(id, row);
       toast({ title: 'Item updated!' });
     },
     onError: (error) => {
@@ -124,18 +161,17 @@ export function useSupabaseTable<T>(
 
   const removeMutation = useMutation({
     mutationFn: async (id: string | number) => {
-      const { error } = await db
+      const { data, error } = await db
         .from(tableName)
         .delete()
-        .eq(pk, id);
+        .eq(pk, id)
+        .select(pk)
+        .single();
 
-      if (error) throw error;
+      if (error || !data) throw error ?? new Error('Change was not confirmed.');
     },
-    onSuccess: () => {
-      const targetKey = options?.filter
-        ? supabaseTableQuery<T>(tableName, options).queryKey
-        : [tableName];
-      queryClient.invalidateQueries({ queryKey: targetKey });
+    onSuccess: async (_, id) => {
+      await commit(id);
       toast({ title: 'Item removed' });
     },
     onError: (error) => {

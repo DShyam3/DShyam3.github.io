@@ -66,7 +66,9 @@ export function reviewKeyAction(
   }
 }
 
-const UNCATEGORISED_LABELS = new Set(['', 'uncategorised', 'uncategorized', 'general', 'to review']);
+// `Wants` and `Needs` are the buckets an old statement import used. They say
+// nothing a budget can file, so they count as no category at all.
+const UNCATEGORISED_LABELS = new Set(['', 'uncategorised', 'uncategorized', 'general', 'to review', 'wants', 'needs']);
 
 /** True when a transaction has no meaningful category yet and belongs in the exception queue. */
 export function isUncategorisedTransaction(tx: { category?: string | null }): boolean {

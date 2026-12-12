@@ -219,6 +219,10 @@ export interface MockTransaction {
   isRecurring?: boolean;
   accountId?: string;
   userModified?: boolean;
+  /** The stored category, kept when a rule or the merchant directory chose
+   *  the shown one at read time. Saves write this back instead, so an
+   *  inferred category reaches the row only once a person edits it. */
+  storedCategory?: string;
 }
 
 export interface TaxConfig {
