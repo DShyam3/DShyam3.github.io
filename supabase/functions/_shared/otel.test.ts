@@ -8,7 +8,7 @@ import {
   sanitizeErrorMessage,
   type OtlpApiEvent,
 } from './otel.ts';
-import { assertEquals } from './test-assert.ts';
+import { assertEquals, assertJsonEquals } from './test-assert.ts';
 
 Deno.test('generateTraceId and generateSpanId return W3C hex lengths', () => {
   assertEquals(/^[0-9a-f]{32}$/.test(generateTraceId()), true);
@@ -70,4 +70,24 @@ Deno.test('OTLP builders produce traces, metrics, and error-only logs with trace
 
   const metrics = buildOtlpMetricsPayload(events, 'test-svc', 1_700_000_000_000);
   assertEquals(metrics.resourceMetrics[0].scopeMetrics[0].metrics.length, 2);
+});
+
+Deno.test('OTLP merges matching labels, excluding untimed calls from the latency mean', () => {
+  const row: OtlpApiEvent = {
+    provider: 'tmdb', endpoint: 'movie', source: 'cron', status_code: 200, outcome: 'ok',
+    duration_ms: 100, request_count: 3, error_message: null, trace_id: null,
+  };
+  const result = buildOtlpMetricsPayload([
+    row,
+    { ...row, endpoint: 'tv', duration_ms: 200, request_count: 1 },
+    { ...row, status_code: 204, duration_ms: null },
+    { ...row, source: 'edge', duration_ms: null },
+    { ...row, status_code: 500, outcome: 'error', duration_ms: 0 },
+  ], 'test-svc');
+  const [counter, gauge] = result.resourceMetrics[0].scopeMetrics[0].metrics as [
+    { sum: { dataPoints: { asInt: string }[] } },
+    { gauge: { dataPoints: { asDouble: number }[] } },
+  ];
+  assertJsonEquals(counter.sum.dataPoints.map(point => point.asInt), ['7', '3', '3']);
+  assertJsonEquals(gauge.gauge.dataPoints.map(point => point.asDouble), [125, 0]);
 });

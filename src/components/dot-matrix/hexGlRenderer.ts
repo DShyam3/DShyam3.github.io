@@ -195,7 +195,12 @@ vec3 terrariumToHypsometric(vec3 rgb) {
 vec3 gradeVertexTerrain(vec3 raw, int mode, float latSin) {
     float l = dot(raw, vec3(0.299, 0.587, 0.114));
     if (mode == 6) {
-        return mix(vec3(0.23, 0.37, 0.29), vec3(0.91, 0.86, 0.69), smoothstep(0.2, 0.85, l));
+        // The overview uses the eight elevation bands, before contour tiles arrive.
+        vec3 paper = vec3(0.920, 0.895, 0.840);
+        vec3 lowland = mix(vec3(0.595, 0.629, 0.535), paper, smoothstep(0.61, 0.82, raw.r));
+        vec3 upland = mix(paper, vec3(0.722, 0.579, 0.424), smoothstep(0.01, 0.17, raw.r - raw.g));
+        vec3 land = mix(lowland, upland, smoothstep(-0.04, 0.02, raw.r - raw.g));
+        return mix(land, vec3(0.964, 0.943, 0.896), smoothstep(0.82, 0.93, l));
     }
     if (mode == 7) {
         // Vintage atlas: rich 19th-century antique ochre/amber parchment (distinct from Classic cream).
@@ -326,10 +331,14 @@ out vec4 o_color;
 vec3 gradeFragmentTile(vec3 raw, int mode, vec2 fragCoord) {
     float l = dot(raw, vec3(0.299, 0.587, 0.114));
     if (mode == 6) {
-        // Survey keeps the source's contours and forest shading in pine ink on sand.
-        float forest = clamp((raw.g - raw.r) * 3.0, 0.0, 1.0);
-        vec3 paper = mix(vec3(0.94, 0.89, 0.73), vec3(0.52, 0.68, 0.48), forest);
-        return mix(vec3(0.09, 0.22, 0.16), paper, smoothstep(0.22, 0.97, l));
+        // Separate woodland, waterways and warm contour ink before restoring dark type.
+        float forest = smoothstep(0.01, 0.14, raw.g - max(raw.r, raw.b));
+        float water = smoothstep(0.02, 0.14, raw.b - raw.r);
+        float contour = smoothstep(0.035, 0.19, raw.r - raw.b) * (1.0 - smoothstep(0.70, 0.95, l));
+        vec3 paper = mix(vec3(0.920, 0.895, 0.840), vec3(0.595, 0.629, 0.535), forest);
+        paper = mix(paper, vec3(0.676, 0.724, 0.762), water);
+        paper = mix(paper, vec3(0.546, 0.300, 0.054), contour);
+        return mix(vec3(0.122, 0.098, 0.142), paper, smoothstep(0.10, 0.85, l));
     }
     if (mode == 7) {
         // Classic (light theme): 19th-century copperplate sepia engraving on warm antique ochre-parchment with paper grain.
@@ -362,9 +371,8 @@ void main() {
         vec4 tile = texture(u_tileAtlas, v_tileUv);
         vec3 graded = gradeFragmentTile(tile.rgb, u_styleMode, gl_FragCoord.xy / max(u_dpr, 1.0));
         if (v_hasTile > 1.5) graded = mix(graded, vec3(1.0), 0.25);
-        // In Satellite mosaic (mode == 2), smoothly transition from discrete per-hex mosaic colours
-        // into crisp per-fragment satellite imagery as hexes grow past ~6px on screen.
-        float detailMix = u_styleMode == 2 ? smoothstep(4.5, 11.0, apothem) : 1.0;
+        // At city scale show the actual imagery even when automatic detail keeps hexes small.
+        float detailMix = u_styleMode == 2 ? max(smoothstep(4.5, 11.0, apothem), smoothstep(7.0, 10.0, u_tileBounds.x)) : 1.0;
         vec2 edgeDist = min(v_tileUv, maxUv - v_tileUv);
         float feather = smoothstep(0.0, 0.04 * maxUv, min(edgeDist.x, edgeDist.y));
         o_color.rgb = mix(o_color.rgb, graded * v_color.a, tile.a * detailMix * feather);
@@ -379,6 +387,7 @@ void main() {
     }
     float seamStrength = u_styleMode == 8 ? 0.12 : (u_styleMode == 9 ? 0.52 : (u_styleMode == 2 ? 0.26 : (v_hasTile > 0.5 ? 0.18 : 0.24)));
     float seam = (1.0 - smoothstep(0.0, u_styleMode == 9 ? 1.05 : 0.60, edge)) * smoothstep(1.0, 4.0, apothem);
+    if (v_hasTile > 0.5) seamStrength *= 1.0 - 0.85 * smoothstep(7.0, 10.0, u_tileBounds.x);
     o_color.rgb *= 1.0 - seamStrength * seam;
     if (v_mark != 0) {
         vec3 accent = u_styleMode == 8

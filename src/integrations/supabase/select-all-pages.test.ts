@@ -91,3 +91,21 @@ describe('selectAllPages', () => {
     expect((await selectAllPages(page, keyOf)).error).toEqual({ message: 'A paged read needs an exact row count.' });
   });
 });
+
+it('limits follow-up pages across simultaneous ledgers without reordering rows', async () => {
+  const ids = range(131);
+  const read = table(() => ids, 10);
+  let active = 0;
+  let peak = 0;
+  const page = async (from: number, to: number) => {
+    if (from) {
+      peak = Math.max(peak, ++active);
+      await new Promise(resolve => setTimeout(resolve, from === 10 ? 5 : 0));
+      active--;
+    }
+    return read(from, to);
+  };
+  const results = await Promise.all([selectAllPages(page, keyOf), selectAllPages(page, keyOf)]);
+  expect(peak).toBe(4);
+  for (const result of results) expect(result.data).toEqual(rowsOf(ids));
+});

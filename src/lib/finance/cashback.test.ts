@@ -112,3 +112,53 @@ describe('summarizeCashback', () => {
     expect(s.byAccount[3]).toEqual({ accountId: 'c', total: 2, count: 2, lastDate: '2026-03-05' });
   });
 });
+
+describe('nameless Santander credit-card cashback', () => {
+  const accounts = [
+    { id: 'san-cc', issuer: 'SANTANDER-PERSONAL', type: 'credit' },
+    { id: 'san-cur', issuer: 'SANTANDER-PERSONAL', type: 'checking' },
+    { id: 'other-cc', issuer: 'BARCLAYS', type: 'credit' },
+  ];
+  const row = (id: string, name: string, amount: number, acct = 'san-cc', date = '2026-08-29') =>
+    ({ ...tx(name, amount, date, null, acct), id }) as CashbackInput;
+  const small = [0.14, 17.58, 12.25, 11.93, 0.62, 9.85, 11.3, 0.69];
+  const smallRows = small.map((a, i) => row(`s${i}`, 'GB', -a));
+
+  it('counts the 8 small nameless credits (64.36), resolving the account via accountId', () => {
+    const s = summarizeCashback(smallRows, { accounts, excludedIds: new Set() });
+    expect(s.count).toBe(8);
+    expect(s.total).toBe(64.36);
+  });
+
+  it('accepts blank and padded country-code names', () => {
+    const ctx = { accounts };
+    for (const name of ['', ' GB ', 'gb.', 'UK', 'GBR']) {
+      expect(isCashbackTransaction(row('x', name, -1), ctx)).toBe(true);
+    }
+  });
+
+  it('rejects nameless credits over 50 pounds, but keeps exactly 50.00', () => {
+    const ctx = { accounts };
+    expect(isCashbackTransaction(row('a', 'GB', -643.2), ctx)).toBe(false);
+    expect(isCashbackTransaction(row('b', 'GB', -50.01), ctx)).toBe(false);
+    expect(isCashbackTransaction(row('c', 'GB', -50), ctx)).toBe(true);
+  });
+
+  it('rejects a transfer-excluded nameless credit', () => {
+    expect(isCashbackTransaction(row('t1', 'GB', -5), { accounts, excludedIds: new Set(['t1']) })).toBe(false);
+  });
+
+  it('rejects a named refund, non-Santander card, Santander current account and money out', () => {
+    const ctx = { accounts };
+    expect(isCashbackTransaction(row('r', 'LOUNGERS BRISTOL GB', -1), ctx)).toBe(false);
+    expect(isCashbackTransaction(row('o', 'GB', -1, 'other-cc'), ctx)).toBe(false);
+    expect(isCashbackTransaction(row('c', 'GB', -1, 'san-cur'), ctx)).toBe(false);
+    expect(isCashbackTransaction(row('u', 'GB', -1, 'missing'), ctx)).toBe(false);
+    expect(isCashbackTransaction(row('m', 'GB', 1), ctx)).toBe(false);
+  });
+
+  it('keeps old behaviour without context, and name rules ignore excludedIds', () => {
+    expect(summarizeCashback(smallRows).count).toBe(0);
+    expect(isCashbackTransaction(row('f', 'From Rewards', -2), { accounts, excludedIds: new Set(['f']) })).toBe(true);
+  });
+});

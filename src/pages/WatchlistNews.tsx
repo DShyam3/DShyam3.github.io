@@ -54,6 +54,7 @@ import { SmartScheduleDialog, scheduleReleaseDate } from '@/features/watchlist/c
 import './WatchlistNews.css';
 import { DISCOVER_SECTION_OPTIONS, DiscoverySection, type DiscoverSection } from '@/features/watchlist/components/DiscoverySection';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
+import { readNewsType, readDiscoverSection } from '@/features/watchlist/discovery-idle';
 import { LIBRARY_TYPE_OPTIONS, type LibraryType, isFollowedState } from '@/features/watchlist/library-state';
 import { readDeclinedReleases, YourWeek } from '@/features/watchlist/components/YourWeek';
 import { TonightSection } from '@/features/watchlist/components/TonightSection';
@@ -209,15 +210,6 @@ const NEWS_WINDOW_OPTIONS: { key: UpdatesWindow; label: string }[] = [
 
 type WatchlistPanel = 'today' | 'discover';
 
-/** Remembered choices; unavailable storage falls back to the default. */
-function readStored<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
-  try {
-    const stored = localStorage.getItem(key);
-    return allowed.find((value) => value === stored) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
 function writeStored(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
@@ -457,10 +449,8 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
   // Page level (REHAUL_PLAN.md 8.C-bis): drives both Upcoming (forward) and
   // Updates (backward), and Out Now (backward) too.
   const [newsWindow, setNewsWindow] = useState<UpdatesWindow>(readStoredNewsWindow);
-  const [newsType, setNewsType] = useState<LibraryType>(() => readStored('watchlist-news-type', ['all', 'movie', 'tv'], 'all'));
-  const [discoverSection, setDiscoverSection] = useState<DiscoverSection>(() =>
-    readStored('watchlist-discover-section', ['coming_soon', 'might_like'], 'coming_soon'),
-  );
+  const [newsType, setNewsType] = useState<LibraryType>(readNewsType);
+  const [discoverSection, setDiscoverSection] = useState<DiscoverSection>(readDiscoverSection);
   useEffect(() => writeStored('watchlist-news-type', newsType), [newsType]);
   useEffect(() => writeStored('watchlist-discover-section', discoverSection), [discoverSection]);
   useEffect(() => {

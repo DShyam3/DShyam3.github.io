@@ -86,7 +86,7 @@ export const photosCollection: CollectionConfig<PhotoRow> = {
     },
   ],
 
-  uploadFile: uploadPhoto,
+  uploadFile: file => uploadPhoto(file, true),
 
   renderDetail: (photo) => (
     <>

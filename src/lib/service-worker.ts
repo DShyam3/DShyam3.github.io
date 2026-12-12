@@ -1,3 +1,5 @@
+import { prefersSavedData } from './idle';
+
 /**
  * Registers /sw.js (emitted by `serviceWorkerPlugin` in vite.config.ts), which
  * keeps the app shell and the Watchlist's code in the browser so the site
@@ -6,6 +8,8 @@
 export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
   window.addEventListener('load', () => {
+    // Keep offline Watchlist available on a direct visit, including on Data Saver.
+    if (prefersSavedData() && !location.pathname.startsWith('/watchlist')) return;
     navigator.serviceWorker.register('/sw.js').catch(() => {
       // Unsupported or blocked (private mode): the site works as before, online.
     });

@@ -298,9 +298,13 @@ function canvasTerrainIndices(tier: HexTierData, raster: ImageData): Uint8Array 
 }
 
 const isCityStyle = (style: number) => style === CELL_STYLE.city || style === CELL_STYLE.cityHovered;
-// The eight terrain bands from surfaceColors, graded to match the Classic shaders.
+// The eight terrain bands from surfaceColors, graded to match the shaders.
 const classicDay = ['#c5a36f', '#d0ae78', '#d6b57d', '#d5b47c', '#cda975', '#b48f60', '#d6b57d', '#d6b57d'];
 const classicNight = ['#8d765d', '#978064', '#9c8569', '#9b8468', '#957e63', '#856e56', '#9c8569', '#9c8569'];
+const survey = [
+    'rgb(152 160 136)', 'rgb(197 198 179)', 'rgb(234 228 214)', 'rgb(213 199 172)',
+    'rgb(198 178 141)', 'rgb(184 148 108)', 'rgb(217 201 178)', 'rgb(246 241 229)',
+];
 
 /**
  * The canvas 2D renderer, for a browser without WebGL2 or a GPU that dropped
@@ -332,8 +336,8 @@ export function drawCellsCanvas(
     const indices = surface && canvasTerrainIndices(tier, surface.raster);
     // A switch from Satellite can still be showing its raster while terrain loads.
     const bands = surface?.colors.length ?? 0;
-    const classic = surface?.styleMode === 8 ? classicNight : surface?.styleMode === 7 ? classicDay : null;
-    const terrain = classic?.length === bands ? classic : surface?.colors;
+    const graded = surface?.styleMode === 8 ? classicNight : surface?.styleMode === 7 ? classicDay : surface?.styleMode === 6 ? survey : null;
+    const terrain = graded?.length === bands ? graded : surface?.colors;
     const cityColor = (style: number) => style === CELL_STYLE.cityHovered
         ? `color-mix(in srgb, ${borders.accent} 70%, white)` : borders.accent;
     const steps = progress === 0 ? 1 : OPACITY_STEPS;

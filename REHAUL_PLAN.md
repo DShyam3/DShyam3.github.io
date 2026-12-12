@@ -418,15 +418,14 @@ Decided, with reasons:
   most-voted pool already covers.
 
 1. **Browser check, signed in as the owner**, of steps 1 to 3 and dislikes.
-   Check that the first For you matches respect dismissals, hold their places
-   as more titles arrive, and reflect the owner's favourites and watches.
-   Verify Not interested and Skip these are saved with their source, a skip
+   Check that the first For you matches respect dismissals on a second device.
+   Verify Not interested and Skip these in Upcoming and For you save their source, a skip
    can be upgraded to Not interested, skipped titles can return to Likely seen
    after 90 days, and Not seen is written to
    `watchlist_not_seen`. Check the taste line from the owner's whole library
    (hidden titles included), Seen it's rating offer on a Discover tile, and the
    Rate what you’ve watched queue (its count per tab, order, number keys, S, 0 as 10,
-   skips kept and ordered last on reopen). Only the signed-out view has been checked.
+   skips kept and ordered last on reopen).
 ### Watchlist Diary, Franchises, import and public ratings — what is left
 
 Merged to main, deployed, and migration `20261118190243_watchlist_tracking` applied to hosted. Decisions are in `REHAUL_HISTORY.md` under 2026-11-18.
@@ -634,10 +633,9 @@ Open now that it is live:
 
 Later:
 
-- Orphaned photos. Removing or replacing a photo memory, or a restore that
-  fails after uploading, leaves the file in storage, where nothing can list,
-  relink or delete it. Add a `travel-photo` delete route that removes a path
-  under the caller's prefix only when no memory references it.
+- Add a `travel-photo` delete route for reviewed, unmatched photos. Restrict it
+  to the caller's prefix and recheck that no memory references the path
+  immediately before removal.
 - Thumbnails (blueprint): tiles load the full derivative, each signing its own
   URL; `createSignedUrls` would batch them.
 - One CSV parser (`journal-import.ts` duplicates `parseDelimitedRows` in

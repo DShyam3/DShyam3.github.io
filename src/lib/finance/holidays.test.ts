@@ -34,6 +34,7 @@ import {
   resolveBankHolidaysForYear,
   resolveBirthdayInYear,
   removeHolidayWithBirthdayRestoration,
+  suggestBetterNearbyDates,
   summariseLeaveRange,
   type UserHoliday,
   validateBirthdayLeaveBooking,
@@ -1639,18 +1640,23 @@ describe('leave policy: cross-year bridges, carry-over, buy leave, and tax/NHS l
     expect(countHolidayDaysInBounds(hol, '2031-01-01', '2031-12-31', bh)).toBe(2);
   });
 
-  it('generates cross-year Christmas/New Year 2030->2031 bridge using Jan 2-3 from 2031', () => {
+  it('generates and recommends cross-year Christmas/New Year 2030->2031 bridge using Jan 2-3 from 2031', () => {
     const plan = planOptimalHolidays({
       year: 2030,
       annualAllowance: 25,
+      optimizeFor: 'best_value',
       policy: { maxCarryOverDays: 5 },
     });
     const crossYear = plan.bridges.find(
-      b => b.label.includes('Christmas') && (b.nextYearLeaveDays ?? 0) > 0,
+      b => b.recommended && b.label.includes('Christmas') && (b.nextYearLeaveDays ?? 0) > 0,
     );
     expect(crossYear).toBeDefined();
+    expect(crossYear!.leaveDaysRequired).toBe(5);
+    expect(crossYear!.nextYearLeaveDays).toBe(2);
     expect(crossYear!.datesToBookNextYear).toEqual(['2031-01-02', '2031-01-03']);
+    expect(crossYear!.breakStartDate).toBe('2030-12-21');
     expect(crossYear!.breakEndDate).toBe('2031-01-05');
+    expect(crossYear!.totalDaysOff).toBe(16);
     expect(crossYear!.returnToWorkDate).toBe('2031-01-06');
   });
 
@@ -1745,5 +1751,46 @@ describe('leave policy: cross-year bridges, carry-over, buy leave, and tax/NHS l
     );
     expect(xmasNewYear).toBeDefined();
     expect(xmasNewYear!.nextYearLeaveDays).toBeUndefined();
+  });
+
+  it('suggestBetterNearbyDates finds a better shift within ±7 days for the India 2027 Easter trip without jumping to May', () => {
+    // 2027-03-30..2027-04-09 (9 leave days -> 17 days off, 1.9x)
+    const tip = suggestBetterNearbyDates({
+      startDate: '2027-03-30',
+      endDate: '2027-04-09',
+    });
+    expect(tip).not.toBeNull();
+    expect(Math.abs(tip!.shiftDays)).toBeLessThanOrEqual(7);
+    expect(tip!.efficiency).toBeGreaterThan(17 / 9);
+    // Must stay in March/April, never jump weeks away to May
+    expect(tip!.startDate.startsWith('2027-03-')).toBe(true);
+  });
+
+  it('suggestBetterNearbyDates returns null when dates are already optimal within ±7 days', () => {
+    // 2027-05-04..2027-05-07 (4 leave days around Early May BH -> 9 days off, 2.25x)
+    const tip = suggestBetterNearbyDates({
+      startDate: '2027-05-04',
+      endDate: '2027-05-07',
+    });
+    expect(tip).toBeNull();
+  });
+
+  it('optimizeFor: "best_value" picks the 3.3x Christmas bridge first while "max_days" picks the longer shutdown', () => {
+    const bestValue = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 25,
+      optimizeFor: 'best_value',
+    });
+    const maxDays = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 25,
+      optimizeFor: 'max_days',
+    });
+    const bvXmas = bestValue.bridges.find(b => b.recommended && b.label.includes('Christmas'));
+    const mdXmas = maxDays.bridges.find(b => b.recommended && b.label.includes('Christmas'));
+    expect(bvXmas).toBeDefined();
+    expect(mdXmas).toBeDefined();
+    expect(bvXmas!.efficiency).toBeGreaterThan(mdXmas!.efficiency);
+    expect(bvXmas!.leaveDaysRequired).toBeLessThan(mdXmas!.leaveDaysRequired);
   });
 });

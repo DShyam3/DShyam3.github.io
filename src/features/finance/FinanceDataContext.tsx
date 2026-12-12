@@ -1204,8 +1204,9 @@ function useProvideFinanceData() {
 
   const deletePayslip = async (id: string): Promise<boolean> => {
     if (!isAdmin || !profileId) return false;
-    const { error } = await supabase.from('finance_payslips').delete().eq('id', id).eq('profile_id', profileId);
-    if (error) {
+    const { data, error } = await supabase.from('finance_payslips').delete()
+      .eq('id', id).eq('profile_id', profileId).select('id').single();
+    if (error || data?.id !== id) {
       toast({
         title: 'Could not delete payslip',
         description: 'Please try again.',
@@ -1855,14 +1856,22 @@ function useProvideFinanceData() {
       return;
     }
     const loadSeq = loadSeqRef.current;
-    for (const flush of beforeLoadFlushesRef.current) flush();
-    await Promise.all(saveChains.values());
-    if (syncSeq !== bankSyncSeq.current || loadSeq !== loadSeqRef.current || profileId !== currentProfileRef.current) return;
-    const [accounts, transactions] = await Promise.all([readBankAccounts(), readTransactions(), fetchNetWorthHistory(profileId)]);
-    if (syncSeq !== bankSyncSeq.current || loadSeq !== loadSeqRef.current || profileId !== currentProfileRef.current) return;
-    if (accounts.error || transactions.error) return fetchSupabaseData({ skipStaticReference: true });
-    applyBankAccounts(accounts, profileId);
-    applyTransactions(transactions, profileId, categoryRulesRef.current);
+    const current = () => syncSeq === bankSyncSeq.current && loadSeq === loadSeqRef.current && profileId === currentProfileRef.current;
+    while (current()) {
+      for (const flush of beforeLoadFlushesRef.current) flush();
+      const pending = new Map(saveChains);
+      await Promise.all(pending.values());
+      if (!current()) return;
+      const [accounts, transactions] = await Promise.all([readBankAccounts(), readTransactions(), fetchNetWorthHistory(profileId)]);
+      if (!current()) return;
+      // A coalesced edit or save can land during the paged read.
+      for (const flush of beforeLoadFlushesRef.current) flush();
+      if (['accounts', 'transactions'].some(key => pending.get(key) !== saveChains.get(key))) continue;
+      if (accounts.error || transactions.error) return fetchSupabaseData({ skipStaticReference: true });
+      applyBankAccounts(accounts, profileId);
+      applyTransactions(transactions, profileId, categoryRulesRef.current);
+      return;
+    }
   };
 
   const fetchSupabaseData = async (options?: { skipStaticReference?: boolean }) => {
@@ -2923,8 +2932,9 @@ function useProvideFinanceData() {
           .eq('profile_id', owner).in('id', chunk);
         if (table !== 'finance_investment_holdings') query.eq('is_default', false);
         if (budget) query.eq('is_template', false);
-        const { error } = await query;
+        const { data, error } = await query.select('id');
         if (error) throw error;
+        if (data?.length !== chunk.length) throw new Error('Removal unconfirmed');
         markSaveProgress(table);
         for (const id of chunk) stored.delete(id);
       }
@@ -2945,11 +2955,12 @@ function useProvideFinanceData() {
         markSaveProgress(table);
         const updated = new Set(((data ?? []) as { id: string }[]).map(row => row.id));
         rememberPatched(updated, patch);
-        // Matched nothing: the row is gone (deleted, then added again, or
-        // deleted in another tab). Insert it; an insert cannot overwrite.
-        const gone = chunk.filter(id => !updated.has(id));
-        if (gone.length > 0) {
-          await recordExisting(await insertRows(gone.flatMap(id => byId.has(id) ? [toRow(byId.get(id)!)] : [])));
+        // A stale edit must never restore a deleted row or an obsolete document path.
+        if (chunk.some(id => !updated.has(id))) {
+          if (!deferDeletes && table !== 'finance_credit_scores') {
+            window.setTimeout(() => { void fetchSupabaseData({ skipStaticReference: true }); }, 0);
+          }
+          throw new Error('A row changed while saving');
         }
       }
     }
@@ -3187,9 +3198,11 @@ function useProvideFinanceData() {
             .eq('is_default', false);
           if (lookupError) return lookupError;
           const existingSettings = latestOwnRow(ownSettingsRows ?? []);
-          const { error } = existingSettings
-            ? await supabase.from('finance_settings').update(settingsRow).eq('id', existingSettings.id)
-            : await supabase.from('finance_settings').insert(settingsRow);
+          const write = existingSettings
+            ? supabase.from('finance_settings').update(settingsRow)
+              .eq('id', existingSettings.id).eq('profile_id', owner).eq('is_default', false)
+            : supabase.from('finance_settings').insert(settingsRow);
+          const { error } = await write.select('id').single();
           return error;
         };
         // Two saves racing on a profile with no row yet both insert; the

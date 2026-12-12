@@ -848,7 +848,7 @@ export function TaxIncomeSettingsDialog({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <Label htmlFor="maxCarryOverDays" className="text-xs font-medium text-muted-foreground">Max carry-over days</Label>
                       <Input
                         id="maxCarryOverDays"
@@ -861,7 +861,7 @@ export function TaxIncomeSettingsDialog({
                         className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs"
                       />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <Label htmlFor="carryOverExpiryMonth" className="text-xs font-medium text-muted-foreground">Carry-over expires end of</Label>
                       <Select
                         value={leavePolicy.carryOverExpiryMonth ? String(leavePolicy.carryOverExpiryMonth) : 'none'}
@@ -904,7 +904,7 @@ export function TaxIncomeSettingsDialog({
                     {leavePolicy.canBuyLeave && (
                       <div className="space-y-3 pt-1">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div className="space-y-1.5">
+                          <div className="space-y-2">
                             <Label htmlFor="maxBuyDays" className="text-xs font-medium text-muted-foreground">Max days to buy</Label>
                             <Input
                               id="maxBuyDays"
@@ -917,7 +917,7 @@ export function TaxIncomeSettingsDialog({
                               className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs"
                             />
                           </div>
-                          <div className="space-y-1.5">
+                          <div className="space-y-2">
                             <Label htmlFor="buyLeaveWindow" className="text-xs font-medium text-muted-foreground">When you can buy</Label>
                             <Select
                               value={leavePolicy.buyLeaveWindow}
@@ -939,7 +939,7 @@ export function TaxIncomeSettingsDialog({
                         </div>
 
                         {leavePolicy.buyLeaveWindow === 'window' && (
-                          <div className="space-y-1.5">
+                          <div className="space-y-2">
                             <Label htmlFor="buyLeaveWindowMonth" className="text-xs font-medium text-muted-foreground">Enrolment month</Label>
                             <Select
                               value={String(leavePolicy.buyLeaveWindowMonth ?? 11)}

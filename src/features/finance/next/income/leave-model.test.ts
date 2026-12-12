@@ -1,0 +1,238 @@
+import { describe, expect, it } from 'vitest';
+import type { OptimalHolidayBridge, UserHoliday } from '@/lib/finance';
+import type { LeaveBreak } from '@/lib/finance/leave-insights';
+import {
+  bookingPreview,
+  buildBooking,
+  buildBreakRows,
+  buildCalendar,
+  checksLine,
+  compareBars,
+  daysLabel,
+  describeRange,
+  fmtDays,
+  lastYearLine,
+  planHeadline,
+  type BookingContext,
+  type BookingDraft,
+} from './leave-model';
+
+const BANK = { '2027-05-03': 'Early May', '2027-05-31': 'Spring bank holiday' };
+const hol = (id: string, startDate: string, endDate: string, extra: Partial<UserHoliday> = {}): UserHoliday => ({
+  id, startDate, endDate, occasion: id, count: 1, ...extra,
+});
+const ctx = (over: Partial<BookingContext> = {}): BookingContext => ({
+  existing: [], region: 'england-and-wales', fetchedBankHolidays: [],
+  birthdayEnabled: false, birthdayRule: 'birthday_month', birthday: { month: 6, day: 14 }, ...over,
+});
+const draft = (over: Partial<BookingDraft> = {}): BookingDraft => ({
+  kind: 'holiday', start: '2027-05-27', end: '2027-06-04', halfDay: 'am', occasion: '', useBirthday: false, ...over,
+});
+const cal = (over: Partial<Parameters<typeof buildCalendar>[0]> = {}) =>
+  buildCalendar({ year: 2027, holidays: [], bankHolidays: BANK, planned: new Set(), windows: [], today: '2027-01-01', ...over });
+const dayOf = (c: ReturnType<typeof cal>, iso: string) => c.months[Number(iso.slice(5, 7)) - 1].days.find(d => d.iso === iso)!;
+
+describe('days display', () => {
+  it('writes halves as ½, never 0½', () => {
+    expect(fmtDays(20.5)).toBe('20½');
+    expect(fmtDays(0.5)).toBe('½');
+    expect(fmtDays(0)).toBe('0');
+    expect(daysLabel(0.5)).toBe('½ day');
+    expect(daysLabel(1)).toBe('1 day');
+    expect(daysLabel(20.5)).toBe('20½ days');
+  });
+});
+
+describe('buildCalendar', () => {
+  it('has no marks for a year with no bookings', () => {
+    const c = cal();
+    expect(c.months.flatMap(m => m.days).every(d => d.kind === 'free')).toBe(true);
+    expect(c.months.every(m => m.used === 0)).toBe(true);
+    expect(c.booked.size).toBe(0);
+  });
+
+  it('covers a leap year with 366 days', () => {
+    const c = cal({ year: 2028, bankHolidays: {} });
+    expect(c.months[1].days).toHaveLength(29);
+    expect(c.months.reduce((n, m) => n + m.days.length, 0)).toBe(366);
+  });
+
+  it('pads months to a Monday start and flags weekends', () => {
+    const c = cal();
+    expect(c.months[4].pad).toBe(5); // 1 May 2027 is a Saturday
+    expect(dayOf(c, '2027-05-01').weekend).toBe(true);
+  });
+
+  it('books working days only, skipping weekends and bank holidays', () => {
+    const c = cal({ holidays: [hol('a', '2027-05-27', '2027-06-04')] });
+    expect(dayOf(c, '2027-05-28').kind).toBe('leave');
+    expect(dayOf(c, '2027-05-29').kind).toBe('free');
+    expect(dayOf(c, '2027-05-31').kind).toBe('free');
+    expect(dayOf(c, '2027-05-31').bank).toBe('Spring bank holiday');
+    expect(c.months[4].used).toBe(2);
+    expect(c.months[5].used).toBe(4);
+  });
+
+  it('counts a half day as ½ and gives sick and birthday precedence', () => {
+    const c = cal({
+      holidays: [
+        hol('h', '2027-07-19', '2027-07-23'),
+        hol('half', '2027-08-02', '2027-08-02', { halfDay: 'pm', count: 0.5 }),
+        hol('s', '2027-07-20', '2027-07-20', { type: 'sick' }),
+        hol('b', '2027-07-21', '2027-07-21', { type: 'birthday' }),
+      ],
+    });
+    expect(dayOf(c, '2027-08-02').kind).toBe('half');
+    expect(dayOf(c, '2027-08-02').label).toContain('afternoon');
+    expect(dayOf(c, '2027-07-20').kind).toBe('sick');
+    expect(dayOf(c, '2027-07-21').kind).toBe('birthday');
+    expect(c.months[6].used).toBe(3);
+    expect(c.months[7].used).toBe(0.5);
+  });
+
+  it('marks suggested days and the days off around a break, with a name for each cell', () => {
+    const c = cal({
+      planned: new Set(['2027-03-30']),
+      windows: [{ start: '2027-03-26', end: '2027-04-04' }],
+      today: '2027-03-30',
+    });
+    expect(dayOf(c, '2027-03-30').kind).toBe('planned');
+    expect(dayOf(c, '2027-03-30').label).toBe('Tuesday 30 March, suggested leave, today');
+    expect(dayOf(c, '2027-03-27').around).toBe(true);
+    expect(dayOf(c, '2027-03-27').label).toBe('Saturday 27 March, weekend, day off within a break');
+  });
+
+  it('ignores a booking in another year', () => {
+    const c = cal({ holidays: [hol('x', '2026-12-28', '2027-01-04')] });
+    expect(dayOf(c, '2027-01-04').kind).toBe('leave');
+    expect(c.booked.size).toBe(2); // 1 Jan is a Friday: 1 and 4 Jan
+  });
+});
+
+describe('bookingPreview and describeRange', () => {
+  it('counts working days across weekends and a bank holiday', () => {
+    const p = bookingPreview(draft(), ctx());
+    expect(p).toMatchObject({ workingDays: 6, weekendDays: 2, charged: 6, bankHolidayDates: ['2027-05-31'] });
+    expect(describeRange(p)).toBe('6 working days, skipping 2 weekend days and 1 bank holiday (31 May).');
+  });
+
+  it('takes a day off the count when the birthday day is used', () => {
+    const c = ctx({ birthdayEnabled: true });
+    const p = bookingPreview(draft({ useBirthday: true }), c);
+    expect(p.eligibleBirthday).not.toBeNull();
+    expect(p.charged).toBe(5);
+    expect(bookingPreview(draft({ useBirthday: false }), c).charged).toBe(6);
+  });
+
+  it('charges a half day as ½ and sick leave as nothing', () => {
+    expect(bookingPreview(draft({ kind: 'half', start: '2027-06-01' }), ctx()).charged).toBe(0.5);
+    const sick = bookingPreview(draft({ kind: 'sick', end: '2027-05-28' }), ctx());
+    expect(sick.workingDays).toBe(2);
+    expect(sick.charged).toBe(0);
+  });
+
+  it('is invalid for an inverted or missing range', () => {
+    expect(bookingPreview(draft({ end: '2027-05-01' }), ctx()).workingDays).toBe(0);
+    expect(bookingPreview(draft({ start: '' }), ctx()).valid).toBe(false);
+  });
+});
+
+describe('buildBooking', () => {
+  it('keeps every existing booking and saves the old tracker shape', () => {
+    const existing = [hol('old', '2027-02-01', '2027-02-02', { count: 2 })];
+    const r = buildBooking(draft({ occasion: 'Lakes' }), ctx({ existing }), 7);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.holidays).toHaveLength(2);
+    expect(r.holidays[0]).toBe(existing[0]);
+    expect(r.holidays[1]).toEqual({ id: 'hol_7', startDate: '2027-05-27', endDate: '2027-06-04', occasion: 'Lakes', count: 6, type: 'holiday' });
+  });
+
+  it('attaches a birthday entry and charges one day less', () => {
+    const r = buildBooking(draft({ useBirthday: true }), ctx({ birthdayEnabled: true }), 7);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.holidays).toHaveLength(2);
+    expect(r.holidays[0].count).toBe(5);
+    expect(r.holidays[1]).toMatchObject({ id: 'hol_bday_7_1', type: 'birthday', count: 1, occasion: 'Leave (Birthday Day Off)' });
+  });
+
+  it('saves a half day with its half', () => {
+    const r = buildBooking(draft({ kind: 'half', start: '2027-06-01', halfDay: 'pm' }), ctx(), 1);
+    expect(r.ok && r.holidays[0]).toMatchObject({ count: 0.5, halfDay: 'pm', type: 'holiday', startDate: '2027-06-01', endDate: '2027-06-01' });
+  });
+
+  it('refuses an inverted range and an all-weekend range', () => {
+    expect(buildBooking(draft({ end: '2027-05-01' }), ctx(), 1).ok).toBe(false);
+    expect(buildBooking(draft({ start: '2027-05-29', end: '2027-05-30' }), ctx(), 1).ok).toBe(false);
+  });
+});
+
+describe('plan numbers', () => {
+  it('writes the headline', () => {
+    expect(planHeadline({ openCount: 5, openLeave: 15, openOff: 37, remaining: 20.5 })).toBe(
+      '15 more days of leave could give you 37 days off, leaving 5½ spare.',
+    );
+    expect(planHeadline({ openCount: 0, openLeave: 0, openOff: 0, remaining: 3.5 })).toBe('All planned. 3½ days left to use as you like.');
+    expect(planHeadline({ openCount: 0, openLeave: 0, openOff: 0, remaining: 0 })).toBe('Your allowance is fully booked.');
+  });
+
+  it('drops the plan bar when nothing is planned, and scales to the longest', () => {
+    const none = compareBars({ bookedOff: 10, bookedLeave: 5, planOff: 10, planLeave: 5, lastOff: 0, lastLeave: 0 });
+    expect(none.map(b => b.key)).toEqual(['booked']);
+    const all = compareBars({ bookedOff: 10, bookedLeave: 5, planOff: 40, planLeave: 20, lastOff: 20, lastLeave: 10 });
+    expect(all.map(b => b.pct)).toEqual([25, 100, 50]);
+    expect(all[1].note).toBe('from 20 days (2.0×)');
+  });
+
+  it('writes last year and the checks', () => {
+    expect(lastYearLine({ leaveDays: 25, daysOff: 52, efficiency: 2.08, best: { daysOff: 58 } })).toBe(
+      'Last year: 25 days gave 52 days off (2.1×). The best plan for 25 days gave 58.',
+    );
+    expect(lastYearLine(null)).toBe('Last year: no leave booked.');
+    expect(checksLine([])).toContain('nothing counts twice');
+    expect(checksLine([{ kind: 'overbooked', over: 1.5 }])).toBe('Checks: 1½ days over your allowance.');
+  });
+});
+
+describe('buildBreakRows', () => {
+  const bridge = (id: string, o: Partial<OptimalHolidayBridge>): OptimalHolidayBridge => ({
+    id, label: id, startDate: '2027-08-31', endDate: '2027-09-03', breakStartDate: '2027-08-28', breakEndDate: '2027-09-05',
+    datesToBook: [], returnToWorkDate: '2027-09-06', leaveDaysRequired: 4, workingDaysBooked: 4, totalDaysOff: 9, efficiency: 2.25,
+    usesBirthdayDay: false, bankHolidayNames: [], recommended: true, ...o,
+  });
+  const booked: LeaveBreak = {
+    startDate: '2027-03-26', endDate: '2027-04-04', leaveDays: 5, daysOff: 10, efficiency: 2, occasions: ['Easter'], usesBirthday: false, status: 'upcoming',
+  };
+
+  it('lists booked and open breaks in date order with strips and an alternative', () => {
+    const rows = buildBreakRows({
+      breaks: [booked],
+      bridges: [bridge('Summer', {}), bridge('cheaper', { recommended: false, workingDaysBooked: 2, totalDaysOff: 5, breakStartDate: '2027-08-28', breakEndDate: '2027-09-01' })],
+      bankHolidays: { '2027-08-30': 'Summer bank holiday' },
+      booked: new Set(['2027-03-30']),
+    });
+    expect(rows.map(r => [r.label, r.state])).toEqual([['Easter', 'booked'], ['Summer', 'open']]);
+    expect(rows[0]).toMatchObject({ dates: '26 Mar – 4 Apr', back: 'Mon 5 Apr', ratio: '2.0×' });
+    expect(rows[1].strip).toEqual(['off', 'off', 'bank', 'planned', 'planned', 'planned', 'planned', 'off', 'off']);
+    expect(rows[1].alt).toBe('28 Aug – 1 Sep: 2 days → 5 off (2.5×)');
+  });
+
+  it('adds prev/next boundary months to the calendar so cross-year plans line up visually', () => {
+    const { months } = buildCalendar({
+      year: 2030,
+      includeBoundaryMonths: true,
+      holidays: [],
+      bankHolidays: { '2030-12-25': 'Christmas Day', '2030-12-26': 'Boxing Day', '2031-01-01': "New Year's Day" },
+      planned: new Set(['2030-12-30', '2030-12-31', '2031-01-02', '2031-01-03']),
+      windows: [{ start: '2030-12-21', end: '2031-01-05' }],
+      today: '2030-01-01',
+    });
+    expect(months).toHaveLength(14);
+    expect(months[0]).toMatchObject({ name: 'December 2029', boundary: 'prev' });
+    expect(months[13]).toMatchObject({ name: 'January 2031', boundary: 'next' });
+    expect(months[13].days.find(d => d.iso === '2031-01-02')?.kind).toBe('planned');
+    expect(months[13].days.find(d => d.iso === '2031-01-03')?.kind).toBe('planned');
+    expect(months[13].days.find(d => d.iso === '2031-01-04')?.around).toBe(true);
+  });
+});

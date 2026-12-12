@@ -19,11 +19,13 @@ import {
   isoOfEpochDay,
   resolveBankHolidaysForRange,
   resolveBankHolidaysForYear,
+  suggestBetterNearbyDates,
   summariseLeaveRange,
   validateBirthdayLeaveBooking,
   type BirthdayDate,
   type BirthdayLeaveRule,
   type HalfDay,
+  type NearbyDateSuggestion,
   type OptimalHolidayBridge,
   type UkHolidayRegion,
   type UserHoliday,
@@ -92,12 +94,16 @@ export interface CalendarMonth {
   days: CalendarDay[];
   /** Leave charged in this month: a day is 1, a half day ½. */
   used: number;
+  /** Set on the adjacent prev/next year peek months so the calendar can style them as context. */
+  boundary?: 'prev' | 'next';
 }
 
 export interface CalendarInput {
   year: number;
   /** 1 = Jan–Dec, 4 = Apr–Mar (UK tax / NHS year), or any start month 1..12. */
   leaveYearStartMonth?: number;
+  /** When true, prepend the previous month and append the next month as boundary context. */
+  includeBoundaryMonths?: boolean;
   holidays: readonly UserHoliday[];
   /** Bank holiday date to name. */
   bankHolidays: Readonly<Record<string, string>>;
@@ -123,8 +129,24 @@ export function buildCalendar(input: CalendarInput): { months: CalendarMonth[]; 
   const startMonth = input.leaveYearStartMonth ?? 1;
   const bounds = getLeaveYearBounds(year, startMonth);
   const bank = new Map(Object.entries(input.bankHolidays));
-  const first = bounds.startIso;
-  const last = bounds.endIso;
+
+  type MonthSpec = { year: number; month: number; boundary?: 'prev' | 'next' };
+  const monthSpecs: MonthSpec[] = bounds.months.map(m => ({ ...m }));
+  if (input.includeBoundaryMonths) {
+    const firstM = bounds.months[0];
+    const prevMonth = firstM.month === 1 ? { year: firstM.year - 1, month: 12 } : { year: firstM.year, month: firstM.month - 1 };
+    const lastM = bounds.months[bounds.months.length - 1];
+    const nextMonth = lastM.month === 12 ? { year: lastM.year + 1, month: 1 } : { year: lastM.year, month: lastM.month + 1 };
+    monthSpecs.unshift({ ...prevMonth, boundary: 'prev' });
+    monthSpecs.push({ ...nextMonth, boundary: 'next' });
+  }
+
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const firstSpec = monthSpecs[0];
+  const lastSpec = monthSpecs[monthSpecs.length - 1];
+  const lastDaysInMonth = new Date(Date.UTC(lastSpec.year, lastSpec.month, 0)).getUTCDate();
+  const first = `${firstSpec.year}-${pad2(firstSpec.month)}-01`;
+  const last = `${lastSpec.year}-${pad2(lastSpec.month)}-${pad2(lastDaysInMonth)}`;
 
   const marks = new Map<string, { kind: DayKind; halfDay?: HalfDay }>();
   for (const h of input.holidays) {
@@ -150,16 +172,16 @@ export function buildCalendar(input: CalendarInput): { months: CalendarMonth[]; 
     for (let epoch = s.epoch; epoch <= e.epoch; epoch++) around.add(isoOfEpochDay(epoch));
   }
 
-  const months = bounds.months.map(({ year: my, month: mm }): CalendarMonth => {
+  const months = monthSpecs.map(({ year: my, month: mm, boundary }): CalendarMonth => {
     const mIdx = mm - 1;
     const baseName = MONTHS[mIdx];
-    const name = my === year ? baseName : `${baseName} ${my}`;
+    const name = my === year && !boundary ? baseName : `${baseName} ${my}`;
     const count = new Date(Date.UTC(my, mm, 0)).getUTCDate();
-    const pad = weekdayIndex(`${my}-${String(mm).padStart(2, '0')}-01`);
+    const pad = weekdayIndex(`${my}-${pad2(mm)}-01`);
     let used = 0;
     const days: CalendarDay[] = [];
     for (let d = 1; d <= count; d++) {
-      const iso = `${my}-${String(mm).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const iso = `${my}-${pad2(mm)}-${pad2(d)}`;
       const wd = (pad + d - 1) % 7;
       const weekend = wd >= 5;
       const mark = marks.get(iso);
@@ -178,7 +200,7 @@ export function buildCalendar(input: CalendarInput): { months: CalendarMonth[]; 
       if (iso === today) parts.push('today');
       days.push({ iso, day: d, kind, halfDay: mark?.halfDay, weekend, bank: bankName, around: isAround, today: iso === today, label: parts.join(', ') });
     }
-    return { name, pad, days, used };
+    return { name, pad, days, used, ...(boundary ? { boundary } : {}) };
   });
   return { months, booked };
 }
@@ -230,8 +252,12 @@ export interface BreakRow {
   state: 'booked' | 'open';
   /** The suggestion behind an open row. */
   bridge?: OptimalHolidayBridge;
-  /** A cheaper way to get a similar break. */
+  /** A cheaper or longer alternative in the same holiday cluster. */
   alt?: string;
+  /** The bridge object for `alt`, so it can be booked directly. */
+  altBridge?: OptimalHolidayBridge;
+  /** For an upcoming booked break, a ±7-day shift that gives a better deal. */
+  nearbyTip?: NearbyDateSuggestion;
 }
 
 /** "Geneva" and "Geneva (Birthday Day Off)" are one trip. */
@@ -251,9 +277,21 @@ export interface BreakRowsInput {
   bankHolidays: Readonly<Record<string, string>>;
   /** Working days already booked as leave. */
   booked: ReadonlySet<string>;
+  /** Optional region & holidays so upcoming booked breaks can check ±7-day improvements. */
+  region?: UkHolidayRegion;
+  fetchedBankHolidays?: string[];
+  existingHolidays?: readonly UserHoliday[];
 }
 
-export function buildBreakRows({ breaks, bridges, bankHolidays, booked }: BreakRowsInput): BreakRow[] {
+export function buildBreakRows({
+  breaks,
+  bridges,
+  bankHolidays,
+  booked,
+  region,
+  fetchedBankHolidays,
+  existingHolidays,
+}: BreakRowsInput): BreakRow[] {
   const bank = new Map(Object.entries(bankHolidays));
   const isOff = (iso: string) => weekdayIndex(iso) >= 5 || bank.has(iso);
   const strip = (start: string, end: string): BreakRow['strip'] => {
@@ -268,24 +306,49 @@ export function buildBreakRows({ breaks, bridges, bankHolidays, booked }: BreakR
     return out;
   };
 
-  const rows: BreakRow[] = breaks.map(b => ({
-    key: `booked-${b.startDate}`,
-    label: tripName(b.occasions),
-    dates: dateSpan(b.startDate, b.endDate),
-    back: shortWeekday(nextWorkingDay(b.endDate, isOff)),
-    leave: b.leaveDays,
-    off: b.daysOff,
-    ratio: ratio(b.daysOff, b.leaveDays),
-    strip: strip(b.startDate, b.endDate),
-    state: 'booked',
-  }));
+  const rows: BreakRow[] = breaks.map(b => {
+    const nearbyTip =
+      b.status === 'upcoming' && b.leaveDays >= 1
+        ? suggestBetterNearbyDates({
+            startDate: b.startDate,
+            endDate: b.endDate,
+            region,
+            bankHolidays: fetchedBankHolidays,
+            existingHolidays,
+          }) ?? undefined
+        : undefined;
+    return {
+      key: `booked-${b.startDate}`,
+      label: tripName(b.occasions),
+      dates: dateSpan(b.startDate, b.endDate),
+      back: shortWeekday(nextWorkingDay(b.endDate, isOff)),
+      leave: b.leaveDays,
+      off: b.daysOff,
+      ratio: ratio(b.daysOff, b.leaveDays),
+      strip: strip(b.startDate, b.endDate),
+      state: 'booked',
+      ...(nearbyTip ? { nearbyTip } : {}),
+    };
+  });
 
   const open = bridges.filter(b => b.recommended);
   for (const b of open) {
-    const alt = bridges
-      .filter(a => !a.recommended && a.workingDaysBooked > 0 && a.workingDaysBooked < b.workingDaysBooked
-        && a.breakStartDate <= b.breakEndDate && a.breakEndDate >= b.breakStartDate)
-      .sort((x, y) => x.workingDaysBooked - y.workingDaysBooked || y.totalDaysOff - x.totalDaysOff)[0];
+    const overlapping = bridges.filter(
+      a =>
+        !a.recommended &&
+        a.workingDaysBooked > 0 &&
+        a.breakStartDate <= b.breakEndDate &&
+        a.breakEndDate >= b.breakStartDate,
+    );
+    const cheaper = overlapping
+      .filter(a => a.workingDaysBooked < b.workingDaysBooked)
+      .sort((x, y) => y.efficiency - x.efficiency || x.workingDaysBooked - y.workingDaysBooked)[0];
+    const longer = !cheaper
+      ? overlapping
+          .filter(a => a.totalDaysOff > b.totalDaysOff)
+          .sort((x, y) => y.totalDaysOff - x.totalDaysOff || y.efficiency - x.efficiency)[0]
+      : undefined;
+    const alt = cheaper ?? longer;
     rows.push({
       key: `open-${b.id}`,
       label: b.usesBirthdayDay ? `${b.label} (uses your birthday day)` : b.label,
@@ -299,8 +362,9 @@ export function buildBreakRows({ breaks, bridges, bankHolidays, booked }: BreakR
       state: 'open',
       bridge: b,
       alt: alt
-        ? `${dateSpan(alt.breakStartDate, alt.breakEndDate)}: ${daysLabel(alt.workingDaysBooked)} → ${alt.totalDaysOff} off (${ratio(alt.totalDaysOff, alt.workingDaysBooked)})`
+        ? `${dateSpan(alt.breakStartDate, alt.breakEndDate)}: ${daysLabel(alt.workingDaysBooked - (alt.nextYearLeaveDays ?? 0))}${alt.nextYearLeaveDays ? ` + ${fmtDays(alt.nextYearLeaveDays)} next yr` : ''} → ${alt.totalDaysOff} off (${ratio(alt.totalDaysOff, alt.workingDaysBooked)})`
         : undefined,
+      ...(alt ? { altBridge: alt } : {}),
     });
   }
   return rows.sort((a, b) => (a.bridge?.breakStartDate ?? a.key.slice(7)).localeCompare(b.bridge?.breakStartDate ?? b.key.slice(7)));

@@ -12,7 +12,7 @@ import {
 import { summarizeLeaveYear } from '@/lib/finance/leave-insights';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { cn } from '@/lib/utils';
-import type { OptimalHolidayBridge } from '@/lib/finance/holiday-planner';
+import type { OptimalHolidayBridge, OptimalLeaveObjective } from '@/lib/finance/holiday-planner';
 import { useToast } from '@/hooks/use-toast';
 import { createBuyLeaveCostModel, getNormalizedHolidays } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
@@ -29,6 +29,7 @@ import {
   fmtDays,
   lastYearLine,
   planHeadline,
+  shortDate,
   type BookingDraft,
   type BreakRow,
 } from './leave-model';
@@ -60,10 +61,12 @@ function Tile({ label, value, children }: { label: string; value: string; childr
 export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
   const { settings, setSettings, saveDataToSupabase, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap } = useFinanceData();
   const { toast } = useToast();
+  const [saving, setSaving] = useState(false);
   const today = toISODate(new Date());
   const policy = useMemo(() => normalizeLeavePolicy(settings.leavePolicy), [settings.leavePolicy]);
   const thisLeaveYear = leaveYearOfDate(today, policy.leaveYearStartMonth) ?? Number(today.slice(0, 4));
   const [year, setYear] = useState(thisLeaveYear);
+  const [optimizeFor, setOptimizeFor] = useState<OptimalLeaveObjective>('best_value');
   const [sheet, setSheet] = useState<{ key: number; open: boolean; initial: Partial<BookingDraft> } | null>(null);
   const openSheet = (initial: Partial<BookingDraft>) => setSheet(s => ({ key: (s?.key ?? 0) + 1, open: true, initial }));
 
@@ -78,7 +81,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
   );
   const holidays = useMemo(() => getNormalizedHolidays(settings, holidayDefaults), [settings, holidayDefaults]);
   const bank = useMemo(() => {
-    const years = [...new Set([year, bounds.endYear, bounds.endYear + 1])];
+    const years = [...new Set([year - 1, year, bounds.endYear, bounds.endYear + 1])];
     const map: Record<string, string> = {};
     const dates: string[] = [];
     for (const y of years) {
@@ -123,31 +126,71 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
           year, region, annualAllowance: allowance, bankHolidays: bank.dates, bankHolidaysMap: bank.map, existingHolidays: holidays,
           birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday,
           asOfDate: year === thisLeaveYear ? today : undefined,
-          policy, carriedInDays, buyLeaveCost,
+          policy, carriedInDays, buyLeaveCost, optimizeFor,
         })
       : null),
-    [hasAllowance, year, thisLeaveYear, today, region, allowance, bank, holidays, birthdayEnabled, birthdayRule, birthday, policy, carriedInDays, buyLeaveCost],
+    [hasAllowance, year, thisLeaveYear, today, region, allowance, bank, holidays, birthdayEnabled, birthdayRule, birthday, policy, carriedInDays, buyLeaveCost, optimizeFor],
   );
 
   const open = useMemo(() => plan?.bridges.filter(b => b.recommended) ?? [], [plan]);
-  const calendar = useMemo(
-    () => buildCalendar({
+  // Lightly compute adjacent years' plans only so the Prev/Next year boundary cards
+  // show how surrounding holidays line up across the year boundary (never charged to `year`).
+  const adjacentOpen = useMemo(() => {
+    if (!hasAllowance || year < thisLeaveYear) return [];
+    const out: OptimalHolidayBridge[] = [];
+    if (year - 1 >= thisLeaveYear) {
+      const prevPlan = planOptimalHolidays({
+        year: year - 1, region, annualAllowance: allowance, existingHolidays: holidays,
+        birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday,
+        asOfDate: year - 1 === thisLeaveYear ? today : undefined,
+        policy, optimizeFor,
+      });
+      out.push(...prevPlan.bridges.filter(b => b.recommended));
+    }
+    const nextPlan = planOptimalHolidays({
+      year: year + 1, region, annualAllowance: allowance, existingHolidays: holidays,
+      birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday,
+      policy, optimizeFor,
+    });
+    out.push(...nextPlan.bridges.filter(b => b.recommended));
+    return out;
+  }, [hasAllowance, year, thisLeaveYear, region, allowance, holidays, birthdayEnabled, birthdayRule, birthday, today, policy, optimizeFor]);
+
+  const calendar = useMemo(() => {
+    const planned = new Set<string>(open.flatMap(b => b.datesToBook));
+    for (const b of adjacentOpen) {
+      for (const d of b.datesToBook) {
+        if (d < bounds.startIso || d > bounds.endIso) planned.add(d);
+      }
+    }
+    return buildCalendar({
       year,
       leaveYearStartMonth: policy.leaveYearStartMonth,
+      includeBoundaryMonths: true,
       holidays,
       bankHolidays: bank.map,
-      planned: new Set(open.flatMap(b => b.datesToBook)),
+      planned,
       windows: [
         ...(insight?.breaks ?? []).map(b => ({ start: b.startDate, end: b.endDate })),
         ...open.map(b => ({ start: b.breakStartDate, end: b.breakEndDate })),
+        ...adjacentOpen
+          .filter(b => b.breakEndDate < bounds.startIso || b.breakStartDate > bounds.endIso || b.breakStartDate < bounds.startIso || b.breakEndDate > bounds.endIso)
+          .map(b => ({ start: b.breakStartDate, end: b.breakEndDate })),
       ],
       today,
-    }),
-    [year, policy.leaveYearStartMonth, holidays, bank, open, insight, today],
-  );
+    });
+  }, [year, bounds.startIso, bounds.endIso, policy.leaveYearStartMonth, holidays, bank, open, adjacentOpen, insight, today]);
   const rows = useMemo(
-    () => buildBreakRows({ breaks: insight?.breaks ?? [], bridges: plan?.bridges ?? [], bankHolidays: bank.map, booked: calendar.booked }),
-    [insight, plan, bank, calendar],
+    () => buildBreakRows({
+      breaks: insight?.breaks ?? [],
+      bridges: plan?.bridges ?? [],
+      bankHolidays: bank.map,
+      booked: calendar.booked,
+      region,
+      fetchedBankHolidays,
+      existingHolidays: holidays,
+    }),
+    [insight, plan, bank, calendar, region, fetchedBankHolidays, holidays],
   );
 
   if (!insight || !lastYear) {
@@ -164,13 +207,17 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
 
   // Suggested breaks book the way the old page did: its entry builder places the
   // birthday day the planner chose and splits a break with gaps into runs.
-  const bookBridges = (bridges: readonly OptimalHolidayBridge[]) => {
+  const bookBridges = async (bridges: readonly OptimalHolidayBridge[]) => {
+    if (saving) return;
     const countDays = (start: string, end: string) => workingDaysIn(start, end, settings.ukRegion, fetchedBankHolidays);
     const entries = bridges.flatMap((b, i) => buildHolidayEntriesForBridge(b, countDays, i));
     if (entries.length === 0) return;
     const updated = { ...settings, holidaysByUser: [...holidays, ...entries] };
-    setSettings(updated);
-    void saveDataToSupabase('settings', updated);
+    setSaving(true);
+    const saved = await saveDataToSupabase('settings', updated);
+    setSaving(false);
+    if (!saved) return;
+    setSettings(current => current === settings ? updated : current);
     const off = bridges.reduce((n, b) => n + b.totalDaysOff, 0);
     toast({ title: bridges.length === 1 ? `Booked ${bridges[0].label}` : `Booked ${bridges.length} breaks`, description: `${off} days off.` });
   };
@@ -198,8 +245,8 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
           {year > thisLeaveYear && <span className="pl-2 text-xs text-muted-foreground">Future year: bank holidays follow the usual rules.</span>}
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => openSheet({ ...bookable(startDay), kind: 'sick' })} className={GHOST}>Record sick day</button>
-          <button type="button" onClick={() => openSheet(bookable(startDay))} className={PRIMARY}>Book leave</button>
+          <button type="button" disabled={saving} onClick={() => openSheet({ ...bookable(startDay), kind: 'sick' })} className={GHOST}>Record sick day</button>
+          <button type="button" disabled={saving} onClick={() => openSheet(bookable(startDay))} className={PRIMARY}>Book leave</button>
         </div>
       </div>
 
@@ -247,21 +294,47 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
               })}
             </h2>
             <span className="text-xs text-muted-foreground">
-              Most days off for your allowance{year === thisLeaveYear ? ' · rest of the year' : ''} ·{' '}
+              {optimizeFor === 'best_value' ? 'Highest-efficiency deals first' : 'Most days off for your allowance'}
+              {year === thisLeaveYear ? ' · rest of the year' : ''} ·{' '}
               <button type="button" onClick={onEditSetup} className="inline-flex min-h-11 items-center font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 Change leave policy, allowance or birthday rule
               </button>
             </span>
           </div>
-          {open.length > 0 && (
-            <button
-              type="button"
-              onClick={() => bookBridges(open)}
-              className={PRIMARY}
-            >
-              {open.length === 1 ? 'Book it' : `Book all ${open.length}`}
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="radiogroup" aria-label="Optimiser goal" className="flex gap-1 rounded-xl bg-muted p-1">
+              {(
+                [
+                  { key: 'best_value', label: 'Best value' },
+                  { key: 'max_days', label: 'Max days' },
+                ] as const
+              ).map(opt => (
+                <button
+                  key={opt.key}
+                  type="button"
+                  role="radio"
+                  aria-checked={optimizeFor === opt.key}
+                  onClick={() => setOptimizeFor(opt.key)}
+                  className={cn(
+                    'inline-flex min-h-9 items-center rounded-lg px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    optimizeFor === opt.key ? 'bg-card font-bold text-foreground shadow-sm' : 'text-muted-foreground',
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {open.length > 0 && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => bookBridges(open)}
+                className={PRIMARY}
+              >
+                {open.length === 1 ? 'Book it' : `Book all ${open.length}`}
+              </button>
+            )}
+          </div>
         </div>
 
         {plan && plan.carryOverAtRiskDays > 0 && plan.carryOverExpiryIso && (
@@ -271,14 +344,14 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
         )}
 
         {plan?.buyRecommendation && (
-          <div className="flex flex-col gap-1.5 rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs leading-relaxed">
+          <div className="flex flex-col gap-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs leading-relaxed">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <b className="text-sm text-foreground">
                 Buy {daysLabel(plan.buyRecommendation.daysToBuy)} → +{plan.buyRecommendation.extraDaysOff} extra days off ({plan.buyRecommendation.marginalEfficiency.toFixed(1)}×)
               </b>
               {plan.buyRecommendation.windowNote && (
                 <span className={cn(
-                  'rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                  'rounded-full px-3 py-1 text-xs font-semibold',
                   plan.buyRecommendation.windowOpen ? 'bg-positive/10 text-positive' : 'bg-muted text-muted-foreground',
                 )}>
                   {plan.buyRecommendation.windowNote}
@@ -341,6 +414,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
                     <button
                       type="button"
                       aria-label={`Book ${r.label}`}
+                      disabled={saving}
                       onClick={() => r.bridge && bookBridges([r.bridge])}
                       className="inline-flex min-h-11 items-center rounded-lg border border-primary px-4 text-xs font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
@@ -348,7 +422,26 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
                     </button>
                   )}
                 </span>
-                {r.alt && <span className="basis-full text-xs text-muted-foreground sm:pl-4">Or {r.alt}</span>}
+                {r.alt && (
+                  <span className="flex basis-full flex-wrap items-center gap-2 text-xs text-muted-foreground sm:pl-4">
+                    <span>Or {r.alt}</span>
+                    {r.altBridge && (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => r.altBridge && bookBridges([r.altBridge])}
+                        className="inline-flex min-h-9 items-center font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        Book instead
+                      </button>
+                    )}
+                  </span>
+                )}
+                {r.nearbyTip && (
+                  <span className="basis-full text-xs text-primary sm:pl-4">
+                    Tip: {r.nearbyTip.reason} ({shortDate(r.nearbyTip.breakStartDate)} – {shortDate(r.nearbyTip.breakEndDate)}).
+                  </span>
+                )}
               </li>
             ))}
           </ul>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { Library, Plus } from 'lucide-react';
@@ -15,7 +15,9 @@ import { supabase } from '@/integrations/supabase/client';
 import type { ImageJob } from '@/lib/images/image-cache';
 import { ImageCacheStatus } from './ImageCacheStatus';
 import { ALL } from '../facets';
-import { useCollection } from '../useCollection';
+import { Button } from '@/components/ui/button';
+import { patchCollection } from '@/hooks/useSupabaseTable';
+import { collectionQuery, useCollection } from '../useCollection';
 import { FilterBar } from './FilterBar';
 import { EntityCard, CARD_LAYOUT } from './EntityCard';
 import { EntityFormDialog } from './EntityFormDialog';
@@ -58,6 +60,8 @@ function CollectionPageView<T extends CollectionRow, R>({
     sortOptions,
     loading,
     filters,
+    error,
+    refresh,
     setFilter,
     search,
     setSearch,
@@ -103,13 +107,20 @@ function CollectionPageView<T extends CollectionRow, R>({
         // they did not ask for raises no "Item updated" toast.
         replace: async (url: string) => {
           const update = (supabase as unknown as SupabaseClient).from(table).update({ [field]: url }).eq('id', row.id);
-          const { error } = await (current == null ? update.is(field, null) : update.eq(field, current));
+          const { data, error } = await (current == null ? update.is(field, null) : update.eq(field, current))
+            .select(config.columns).maybeSingle()
+            .overrideTypes<{ id: string; created_at: string }, { merge: false }>();
           if (error) throw error;
-          await queryClient.invalidateQueries({ queryKey: [table] });
+          if (!data) return;
+          const key = collectionQuery(config).queryKey;
+          // A newer edit or removal may already have reached this tab.
+          if (!queryClient.getQueryData(key)?.includes(row)) return;
+          if (config.sortColumn) await queryClient.invalidateQueries({ queryKey: key });
+          else await patchCollection(queryClient, key, row.id, data);
         },
       }];
     });
-  }, [all, cleanImage, cardImage, isAdmin, table, queryClient]);
+  }, [all, cleanImage, cardImage, isAdmin, table, queryClient, config]);
 
   const layout = CARD_LAYOUT[config.card.variant];
   const CollectionIcon = config.card.fallbackIcon ?? Library;
@@ -150,6 +161,18 @@ function CollectionPageView<T extends CollectionRow, R>({
     addItem,
     search,
   });
+
+  const [visible, setVisible] = useState(48);
+  const more = useRef<HTMLButtonElement>(null);
+  const hasMore = !customViewContent && !groups && count > visible;
+  useEffect(() => {
+    if (!hasMore || !more.current || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setVisible(limit => limit + 48);
+    }, { rootMargin: '600px' });
+    observer.observe(more.current);
+    return () => observer.disconnect();
+  }, [hasMore, visible]);
 
   const customToolbarContent = config.customToolbarActions?.({
     items,
@@ -222,7 +245,13 @@ function CollectionPageView<T extends CollectionRow, R>({
         </div>
       }
     >
-      {customViewContent ?? (
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-center gap-3 py-4">
+          Could not load {config.noun.plural.toLowerCase()}.
+          <Button variant="outline" className="min-h-11" onClick={() => void refresh()}>Retry</Button>
+        </div>
+      )}
+      {error && !all.length ? null : customViewContent ?? (
         <div
           className="collection-cards px-4 md:px-0"
           data-presentation={config.card.variant === 'text' ? 'reading' : config.card.imageIsContent || config.path === '/inspiration' ? 'gallery' : 'grid'}
@@ -268,8 +297,13 @@ function CollectionPageView<T extends CollectionRow, R>({
           ) : (
             <CardGrid>
               {pinnedCards}
-              {cardsFor(items)}
+              {cardsFor(items.slice(0, visible))}
             </CardGrid>
+          )}
+          {hasMore && (
+            <Button ref={more} variant="outline" className="mx-auto flex min-h-11" onClick={() => setVisible(limit => limit + 48)}>
+              Show more
+            </Button>
           )}
         </div>
       )}

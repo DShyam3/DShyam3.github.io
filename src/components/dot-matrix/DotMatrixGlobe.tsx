@@ -30,6 +30,7 @@ import {
     type HexTierData,
 } from './hexMapData';
 import { shadeGlobe } from './daylight';
+import { drawLocalPlaces, mapPosition, nearbyPlace, placeTiles, useLocalPlaces } from './localPlaces';
 import { globeZoomAnchor, zoomFrame, mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
 import { createHexGlRenderer, type HexGlRenderer } from './hexGlRenderer';
 import {
@@ -250,6 +251,8 @@ export function DotMatrixGlobe({
     const [tileAtlas] = useState(() => new SlippyTileAtlas(() => requestDrawRef.current()));
     const [hexSize, setHexSize] = useState<HexSizeChoice>('auto');
     // The size on screen, for the control's readout; set from the frame when it changes.
+    const [placeKeys, setPlaceKeys] = useState('');
+    const places = useLocalPlaces(placeKeys);
     const [shownRes, setShownRes] = useState<ShownRes>(3);
     const shownResRef = useRef<ShownRes>(3);
     // Whether the WebGL renderer is up: the finer sizes, and so the size menu, need it.
@@ -261,12 +264,11 @@ export function DotMatrixGlobe({
     const spinLockUntilRef = useRef(0);
     const [spinLocked, setSpinLocked] = useState(false);
     // Live browser geolocation (lat/lon in degrees) snapped to the corresponding H3 hex at every resolution level (res 3..8).
-    const [userLocation, setUserLocation] = useState<{ lat: number; lon: number } | null>(null);
+    const [userLocation, setUserLocation] = useState<{ lat: number; lon: number; accuracy: number } | null>(null);
     const [locating, setLocating] = useState(false);
     const [locationDenied, setLocationDenied] = useState(false);
     // The hovered cell's outline at a finer level, kept between frames.
     const hoverCellRef = useRef<{ key: string; projection: string; cell: HexCell } | null>(null);
-    const userCellRef = useRef<{ key: string; projection: string; cell: HexCell } | null>(null);
     // The last frame's view, so a pointer can be worked back to a place.
     const viewRef = useRef<GlobeView | null>(null);
     // Off screen, the loop sleeps rather than drawing what nobody can see.
@@ -473,7 +475,7 @@ export function DotMatrixGlobe({
         setLocationDenied(false);
         navigator.geolocation.getCurrentPosition(
             (pos) => {
-                const next = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+                const next = { lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy };
                 setUserLocation(next);
                 setLocating(false);
                 flyTo(next.lat, next.lon);
@@ -532,7 +534,8 @@ export function DotMatrixGlobe({
                             : targetRes === 5
                                 ? LOCKED_LEVEL5_MIN_PX
                                 : LOCKED_LEVEL4_MIN_PX;
-        const needed = (minPx * 1.5) / (hexSpacingRad(targetRes) * base);
+        // A manually chosen local level should reveal neighbourhoods on arrival.
+        const needed = (targetRes >= 8 ? 24 : minPx * 1.5) / (hexSpacingRad(targetRes) * base);
         if (drag.targetZoom >= needed) return;
         drag.targetZoom = Math.min(MAX_ZOOM, needed);
         drag.zoomCursorX = 0;
@@ -568,7 +571,7 @@ export function DotMatrixGlobe({
     // The user's live location hex in the base tier (res 3).
     const userBaseHex = useMemo(() => {
         if (!userLocation || !activeTier) return null;
-        return resolveCityHex(userLocation.lat, userLocation.lon, activeTier) ?? latLngToCell(userLocation.lat, userLocation.lon, activeTier.res);
+        return latLngToCell(userLocation.lat, userLocation.lon, activeTier.res);
     }, [userLocation, activeTier]);
 
     const visitedCityNames = useMemo(() => {
@@ -642,7 +645,6 @@ export function DotMatrixGlobe({
         cities: Set<string>;
         cityNames: Map<string, string[]>;
         selected: string | null;
-        userHex: string | null;
     }>());
     const detailInfo = useCallback((res: DetailRes) => {
         const level = levels.level(res);
@@ -670,10 +672,8 @@ export function DotMatrixGlobe({
             const key = latLngToCell((lat * 180) / Math.PI, (lon * 180) / Math.PI, res);
             selected = codeOf(level, key) !== undefined ? key : null;
         }
-        let userHex: string | null = null;
         if (detailInputs.userLocation) {
-            userHex = resolveDetailCityHex(detailInputs.userLocation.lat, detailInputs.userLocation.lon, level)
-                ?? latLngToCell(detailInputs.userLocation.lat, detailInputs.userLocation.lon, res);
+            const userHex = latLngToCell(detailInputs.userLocation.lat, detailInputs.userLocation.lon, res);
             const list = cityNames.get(userHex);
             if (list) {
                 if (!list.includes('You are here')) list.unshift('You are here');
@@ -681,7 +681,7 @@ export function DotMatrixGlobe({
                 cityNames.set(userHex, ['You are here']);
             }
         }
-        const info = { level, inputs: detailInputs, cities, cityNames, selected, userHex };
+        const info = { level, inputs: detailInputs, cities, cityNames, selected };
         detailInfoRef.current.set(res, info);
         return info;
     }, [levels, detailInputs]);
@@ -1120,7 +1120,7 @@ export function DotMatrixGlobe({
         }
 
         if (daylight && progress > 0 && R > 0) {
-            shadeGlobe(ctx, view, cityPoints, !preparedRoutes && !preparedWorldHubs);
+            shadeGlobe(ctx, view, cityPoints, !preparedRoutes && !preparedWorldHubs && (!places.length || levels.shownRes < 8));
         }
 
         const traceHexIntoPath = (cx: number, cy: number, vertsX: number[], vertsY: number[], scale: number) => {
@@ -1204,44 +1204,11 @@ export function DotMatrixGlobe({
             }
         }
 
-        // The user's live location hex, fitted to whichever H3 level (res 3..8)
-        // its part of the map is currently showing: the exact 120 km -> 45 km -> 17 km -> 6 km -> 2 km -> 1 km hex lights up.
-        if (userLocation && userBaseHex) {
-            let uCell: HexCell | undefined;
-            const baseIdx = baseTier.cellIndexByH3.get(userBaseHex);
-            uCell = baseIdx !== undefined ? baseTier.cells[baseIdx] : hexCellOf(userBaseHex, projection);
-            let uRes: ShownRes = 3;
-            for (const r of gl ? ([10, 9, 8, 7, 6, 5, 4] as DetailRes[]) : []) {
-                const key = detailInfo(r)?.userHex ?? latLngToCell(userLocation.lat, userLocation.lon, r);
-                const kept = userCellRef.current;
-                const detailCell = kept && kept.key === key && kept.projection === projection.id ? kept.cell : hexCellOf(key, projection);
-                if (levels.shownAt(detailCell.lat, detailCell.lon) === r) {
-                    userCellRef.current = { key, projection: projection.id, cell: detailCell };
-                    uCell = detailCell;
-                    uRes = r;
-                    break;
-                }
-            }
-            if (uCell) {
-                const scale = hexSpacingRad(uRes) / hexSpacingRad(3);
-                const hex = placeSelectedHex(uCell, view, (mapW / 135) * curZoom * scale);
-                if (hex) {
-                    ctx.save();
-                    ctx.globalAlpha = hex.opacity;
-                    ctx.shadowColor = '#38bdf8';
-                    ctx.shadowBlur = Math.max(4, hex.radius * 1.4) * dpr;
-                    // Lit solid across 120 km..6 km; gently translucent at street scale (2 km..1 km) when huge so streets/labels remain readable inside the lit hex.
-                    ctx.fillStyle = hex.radius > 24 ? 'rgba(56, 189, 248, 0.52)' : 'rgba(56, 189, 248, 0.92)';
-                    ctx.strokeStyle = '#7dd3fc';
-                    ctx.lineWidth = Math.max(1.25, Math.min(2.5, hex.radius * 0.14));
-                    ctx.lineJoin = 'round';
-                    ctx.beginPath();
-                    traceHexIntoPath(hex.x, hex.y, hex.vertsX, hex.vertsY, 0.94);
-                    ctx.fill();
-                    ctx.stroke();
-                    ctx.restore();
-                }
-            }
+        const locationPoint = userLocation && mapPosition(userLocation, view, projection);
+        const localDetail = gl && levels.shownRes >= 8;
+        // Street, Classic and Survey already carry text in their raster tiles.
+        if (localDetail && places.length && (!activeTileAtlas || !tileLook || !isPerPixelTileSurface(tileLook))) {
+            drawLocalPlaces(ctx, places, view, projection, locationPoint);
         }
 
         // The hex under the pointer, outlined, so a name on hover is plainly
@@ -1341,6 +1308,18 @@ export function DotMatrixGlobe({
             routeFrameRef.current = null;
         }
 
+        if (locationPoint) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(locationPoint.x, locationPoint.y, 6, 0, Math.PI * 2);
+            ctx.fillStyle = '#1877e5';
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2.5;
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        }
+
         // Ask for another frame only while something is still moving.
         const moving =
             levelsFading ||
@@ -1349,6 +1328,12 @@ export function DotMatrixGlobe({
             drag.zoom !== drag.targetZoom ||
             (mode === '2d' && !panSettled) ||
             spinning;
+
+        // Only request names for a settled view, never for tiles passed during a zoom.
+        if (visibleRef.current && !moving && !drag.isDragging) {
+            const keys = localDetail ? placeTiles(view, projection) : '';
+            if (keys !== placeKeys) setPlaceKeys(keys);
+        }
 
         if (spinTimerRef.current !== undefined) {
             window.clearTimeout(spinTimerRef.current);
@@ -1373,7 +1358,7 @@ export function DotMatrixGlobe({
             );
             spinTimerRef.current = window.setTimeout(requestDraw, Math.max(0, wait) + 16);
         }
-    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, sky, daylight, cityPoints, focusedDotKey, selectedKey, markerCell, userLocation, userBaseHex, requestDraw, surface, preparedWorldHubs, preparedRoutes]);
+    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, sky, daylight, cityPoints, focusedDotKey, selectedKey, markerCell, userLocation, placeKeys, places, requestDraw, surface, preparedWorldHubs, preparedRoutes]);
 
     drawRef.current = draw;
 
@@ -1404,7 +1389,10 @@ export function DotMatrixGlobe({
         drag.zoomCursorY = 0;
         drag.targetRotation = lon;
         drag.targetOffsetLat = -lat;
-        drag.targetZoom = leg.distanceKm < 1500 ? 3.2 : leg.distanceKm < 4500 ? 2.4 : 1.85;
+        // Give short crossings enough room for the marker to travel between the ports.
+        drag.targetZoom = leg.distanceKm < 1500
+            ? Math.min(40, 4800 / Math.max(1, leg.distanceKm))
+            : leg.distanceKm < 4500 ? 2.4 : 1.85;
         const flat = projectionRef.current;
         const flatCentre = lat >= flat.minLat && lat <= flat.maxLat ? flat.project(lon, lat) : null;
         drag.targetPanXNorm = flatCentre?.nx ?? null;
@@ -1563,15 +1551,17 @@ export function DotMatrixGlobe({
         const visitedNames = dotKey
             ? (res === 3 ? visitedCityNames.get(dotKey) : detailInfo(res as DetailRes)?.cityNames.get(dotKey))
             : undefined;
+        const [lat, lon] = dotKey && res >= 8 ? cellToLatLng(dotKey) : [];
+        const nearby = lat !== undefined && lon !== undefined ? nearbyPlace(places, { lat, lon }) : undefined;
         const label = code && name
-            ? (visitedNames?.length ? visitedNames.join(', ') : getRegionHoverLabel(code, dotKey, name))
+            ? (visitedNames?.length ? visitedNames.join(', ') : nearby ? `Near ${nearby}, ${name}` : getRegionHoverLabel(code, dotKey, name))
             : null;
         const key = `${code ?? ''}|${label ?? ''}|${dotKey ?? ''}`;
         if (key === lastHoverRef.current) return;
         lastHoverRef.current = key;
         const flag = code ? `https://flagcdn.com/w80/${code.toLowerCase()}.png` : null;
         onCountryHover?.(code, label, flag, dotKey);
-        if (!dotKey || !name || visitedNames?.length || !onCountryHover) return;
+        if (!dotKey || !name || visitedNames?.length || nearby || !onCountryHover) return;
 
         const refine = (place: string | null) => {
             if (lastHoverRef.current === key && place && place !== label) onCountryHover(code, place, flag, dotKey);
@@ -1600,7 +1590,7 @@ export function DotMatrixGlobe({
         } else {
             fallback();
         }
-    }, [countryNames, detailInfo, onCountryHover, visitedCityNames]);
+    }, [countryNames, detailInfo, onCountryHover, places, visitedCityNames]);
 
     useEffect(() => {
         if (hoveredCountryRef.current) emitHover(hoveredCountryRef.current, dragRef.current.hoveredDotKey);
@@ -1949,13 +1939,14 @@ export function DotMatrixGlobe({
     );
     const legendAccent = surfaceAccentColor(surface?.look, resolvedTheme === 'dark', legendPalette.visited).css;
     const source = look === 'survey' ? ['https://opentopomap.org/about', 'OpenTopoMap / OSM']
-        : look === 'classic' || look === 'street' ? ['https://www.openstreetmap.org/copyright', 'OpenStreetMap']
+        : look === 'classic' || look === 'street' ? ['https://www.openstreetmap.org/copyright', '© OpenStreetMap']
         : look === 'topographic' ? (shownRes >= 6
             ? ['https://registry.opendata.aws/terrain-tiles/', 'AWS Terrain']
             : ['https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/', 'NASA / GEBCO'])
         : shownRes >= 6
             ? ['https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9', 'Esri World Imagery']
             : ['https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/', 'NASA Blue Marble'];
+    const locationName = userLocation && shownRes >= 8 && nearbyPlace(places, userLocation);
     const legend = (
         <div className="dot-matrix-legend" role="group" aria-label="Visited places">
             <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: surface ? legendAccent : legendPalette.city }} />{visitedCities?.length ?? 0} {visitedCities?.length === 1 ? 'city' : 'cities'}</span>
@@ -1973,7 +1964,7 @@ export function DotMatrixGlobe({
                 );
             })}
             {userLocation && (
-                <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: '#38bdf8' }} />You</span>
+                <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: '#1877e5', borderRadius: '50%' }} />You{locationName ? ` near ${locationName}` : ''} · ±{Math.ceil(userLocation.accuracy)} m</span>
             )}
         </div>
     );
@@ -2072,9 +2063,9 @@ export function DotMatrixGlobe({
                         onClick={locateUser}
                         disabled={locating}
                         className={userLocation ? 'text-sky' : locationDenied ? 'text-destructive' : undefined}
-                        aria-label={userLocation ? 'Center on your current location hex' : locationDenied ? 'Location access unavailable. Try again' : 'Find your current location hex'}
+                        aria-label={userLocation ? 'Center on your current location' : locationDenied ? 'Location access unavailable. Try again' : 'Find your current location'}
                         aria-pressed={userLocation !== null}
-                        title={userLocation ? 'Your live location hex (fits all zoom levels)' : locationDenied ? 'Location access was declined or unavailable' : 'Show your current location hex'}
+                        title={userLocation ? 'Refresh your current location' : locationDenied ? 'Location access was declined or unavailable' : 'Show your current location'}
                     >
                         <LocateFixed aria-hidden="true" className={`w-3.5 h-3.5 ${locating ? 'animate-pulse' : ''}`} />
                     </button>
@@ -2152,6 +2143,7 @@ export function DotMatrixGlobe({
                     ))}
                     <div className="atlas-sources">
                         <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>
+                        {shownRes >= 8 && look !== 'classic' && look !== 'street' && <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>}
                         {surface && <a href={source[0]} target="_blank" rel="noopener noreferrer">{source[1]}</a>}
                     </div>
                 </div>

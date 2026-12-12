@@ -14,13 +14,14 @@ function spy() {
 
 Deno.test('measuredFetch records the status against the hostname only', async () => {
   const { usage, events } = spy()
-  const wrapped = measuredFetch(() => Promise.resolve(new Response('x', { status: 404 })), usage, 'link_check')
+  const wrapped = measuredFetch(() => Promise.resolve(new Response('x', { status: 404, statusText: 'private path' })), usage, 'link_check')
   const res = await wrapped('https://example.com/private/path?token=1')
   assertEquals(res.status, 404)
   assertEquals(events.length, 1)
   assertEquals(events[0].provider, 'link_check')
   assertEquals(events[0].endpoint, 'example.com')
   assertEquals(events[0].statusCode, 404)
+  assertEquals(events[0].errorMessage, 'HTTP 404')
   assertEquals(typeof events[0].durationMs, 'number')
 })
 
@@ -37,6 +38,7 @@ Deno.test('measuredFetch records a thrown fetch as an error and rethrows', async
   assertEquals(events[0].endpoint, 'example.org')
   assertEquals(events[0].statusCode, null)
   assertEquals(events[0].outcome, 'error')
+  assertEquals(events[0].errorMessage, 'Fetch failed')
 })
 
 Deno.test('measuredFetch honours a custom endpointOf', async () => {

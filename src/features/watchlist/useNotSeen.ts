@@ -29,6 +29,27 @@ export interface NotSeenEntry {
   answeredAt: string | null;
 }
 
+export const notSeenQuery = {
+  queryKey: NOT_SEEN_QUERY_KEY,
+  staleTime: 5 * 60 * 1000,
+  retry: false,
+  queryFn: async () => {
+    // Paged: answers only grow, and the Data API stops at 1,000 rows.
+    const { data, error } = await selectAllPages((from, to) => supabase
+      .from('watchlist_not_seen')
+      .select('id, media, tmdb_id, created_at', { count: 'exact' })
+      .order('id', { ascending: true })
+      .range(from, to), (row) => String(row.id));
+    if (error) throw new Error(error.message);
+    return data.map((row): NotSeenEntry => ({
+      key: discoveryKey(row.media as DiscoveryMedia, row.tmdb_id),
+      media: row.media as DiscoveryMedia,
+      id: row.tmdb_id,
+      answeredAt: row.created_at ?? null,
+    }));
+  },
+};
+
 /**
  * Titles answered "Not seen" on Likely seen tiles, as
  * `media:tmdbId` keys: this browser's copy plus, once it is reachable, the
@@ -42,26 +63,7 @@ export function useNotSeen() {
   const [local, setLocal] = useState(readNotSeen);
 
   // If the read fails (the table not there yet), the browser copy carries on.
-  const remote = useQuery({
-    queryKey: NOT_SEEN_QUERY_KEY,
-    staleTime: 5 * 60 * 1000,
-    retry: false,
-    queryFn: async () => {
-      // Paged: answers only grow, and the Data API stops at 1,000 rows.
-      const { data, error } = await selectAllPages((from, to) => supabase
-        .from('watchlist_not_seen')
-        .select('id, media, tmdb_id, created_at', { count: 'exact' })
-        .order('id', { ascending: true })
-        .range(from, to), (row) => String(row.id));
-      if (error) throw new Error(error.message);
-      return data.map((row): NotSeenEntry => ({
-        key: discoveryKey(row.media as DiscoveryMedia, row.tmdb_id),
-        media: row.media as DiscoveryMedia,
-        id: row.tmdb_id,
-        answeredAt: row.created_at ?? null,
-      }));
-    },
-  });
+  const remote = useQuery(notSeenQuery);
   const ownerSynced = isAdmin && remote.isSuccess;
   // Read, failed, or paused offline and left to the browser copy: what
   // Discover waits for before showing titles this list may hide.

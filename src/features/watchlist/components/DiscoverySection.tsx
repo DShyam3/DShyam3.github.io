@@ -447,7 +447,7 @@ function TileGrid({ items, type = 'all', onDismiss, notSeenOf, fallbackRef }: {
   if (shown.length === 0) return null;
   return (
     <div ref={gridRef} onFocus={onFocus}>
-      <CardGrid>
+      <CardGrid className="discovery-grid">
         {shown.map((item) => (
           <SuggestionTile
             key={tileKey(item)}
@@ -643,41 +643,6 @@ export const DISCOVER_SECTION_OPTIONS: ReadonlyArray<{ key: DiscoverSection; lab
   { key: 'might_like', label: 'For you' },
 ];
 
-type UpcomingBucket = { key: string; label: string; items: DiscoveryItem[] };
-
-/** Group upcoming titles into calm release horizons: This month, Next month, Later. */
-function groupUpcomingByHorizon(items: readonly DiscoveryItem[], now = new Date()): UpcomingBucket[] {
-  const thisMonthKey = now.getFullYear() * 12 + now.getMonth();
-  const nextMonthKey = thisMonthKey + 1;
-  const thisMonth: DiscoveryItem[] = [];
-  const nextMonth: DiscoveryItem[] = [];
-  const later: DiscoveryItem[] = [];
-
-  for (const item of items) {
-    const raw = discoveryDate(item);
-    if (!raw || raw.length < 7) {
-      later.push(item);
-      continue;
-    }
-    const year = Number(raw.slice(0, 4));
-    const month = Number(raw.slice(5, 7)) - 1;
-    if (!Number.isFinite(year) || !Number.isFinite(month)) {
-      later.push(item);
-      continue;
-    }
-    const ym = year * 12 + month;
-    if (ym <= thisMonthKey) thisMonth.push(item);
-    else if (ym === nextMonthKey) nextMonth.push(item);
-    else later.push(item);
-  }
-
-  return [
-    { key: 'this-month', label: 'This month', items: thisMonth },
-    { key: 'next-month', label: 'Next month', items: nextMonth },
-    { key: 'later', label: 'Later', items: later },
-  ].filter((bucket) => bucket.items.length > 0);
-}
-
 /** One Discover tab: its heading, an info tip, and its body. */
 function DiscoverPart({ id, title, info, sectionRef, children }: {
   id: string;
@@ -738,8 +703,8 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
   );
   const likelySeenKeys = useMemo(() => new Set(discovery.likelySeen.map(tileKey)), [discovery.likelySeen]);
   const forYouLoading = forYou.length === 0 && (!discovery.recommendationsReady || discovery.likelySeenLoading);
-  const comingSoon = discovery.upcoming.slice(0, 12);
-  const upcomingBuckets = groupUpcomingByHorizon(comingSoon);
+  // Keep bulk skips bounded even after several pages have been fetched.
+  const comingSoon = discovery.upcoming.slice(0, 24);
   const tasteChips = [
     ...new Set(
       ([['movie'], ['tv']] as const)
@@ -806,6 +771,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
           info={
             <InfoTip title="Upcoming">
               <p>Future films and series matched to your taste that aren’t in your library yet, with sequels from your franchises first and sooner releases prioritised.</p>
+              <p>Skip these hides this batch for {SKIP_DAYS} days. Use × on a title to mark it as Not interested.</p>
               <p>Dates can change, and a cinema release isn’t streaming.</p>
             </InfoTip>
           }
@@ -817,23 +783,26 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
           {!discovery.upcomingLoading && !discovery.upcomingLoadingMore && !discovery.upcomingFailed && comingSoon.length === 0 && (
             <p className="text-sm text-muted-foreground">Nothing upcoming right now.</p>
           )}
-          {upcomingBuckets.length > 1 ? (
-            <div className="space-y-6">
-              {upcomingBuckets.map((bucket) => (
-                <div key={bucket.key} className="space-y-3">
-                  <div className="flex items-center gap-2 border-b border-border/50 pb-2">
-                    <h3 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
-                      {bucket.label}
-                    </h3>
-                    <span className="text-xs tabular-nums text-muted-foreground">({bucket.items.length})</span>
-                  </div>
-                  <TileGrid items={bucket.items} onDismiss={(item) => discovery.dismiss(item, 'coming_soon')} fallbackRef={comingSoonRef} />
-                </div>
-              ))}
+          <TileGrid
+            items={comingSoon}
+            type={type}
+            onDismiss={(item) => discovery.dismiss(item, 'coming_soon')}
+            fallbackRef={comingSoonRef}
+          />
+          {comingSoon.length > 0 && (
+            <div className="flex justify-center pt-2">
+              <Button
+                variant="ghost"
+                className="min-h-11"
+                onClick={() => {
+                  discovery.skipMany(comingSoon, 'coming_soon');
+                  comingSoonRef.current?.focus();
+                }}
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+                Skip these
+              </Button>
             </div>
-          ) : (
-            /* Mounted while empty too (it draws nothing): its last tile's focus goes to the section. */
-            <TileGrid items={comingSoon} onDismiss={(item) => discovery.dismiss(item, 'coming_soon')} fallbackRef={comingSoonRef} />
           )}
         </DiscoverPart>
       )}

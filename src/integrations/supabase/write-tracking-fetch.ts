@@ -1,4 +1,5 @@
 import { classifySupabaseRequest } from './api-usage-fetch';
+import { loads } from '@/lib/load-metrics';
 import { hrefOf } from './rest-timeout-fetch';
 
 /**
@@ -33,14 +34,50 @@ export const WRITE_QUIET_MS = 100;
 const writesTo = (tablePrefix: string): Promise<void>[] =>
   [...inFlight].filter(([, table]) => table.startsWith(tablePrefix)).map(([write]) => write);
 
+// The profile starts more than twenty independent reads. Limit only those
+// started off-route and never send a queued request with a signed-out token.
+let session = 0;
+let slots = 6;
+const readers: Array<() => void> = [];
+
+export function endReadSession() {
+  session++;
+}
+
+async function backgroundRead(fetchPage: () => Promise<Response>) {
+  const started = session;
+  if (slots) slots--;
+  else await new Promise<void>(resolve => readers.push(resolve));
+  try {
+    if (session !== started) throw new DOMException('Session ended', 'AbortError');
+    return await fetchPage();
+  } finally {
+    const next = readers.shift();
+    if (next) next();
+    else slots++;
+  }
+}
+
 /** `supabaseUrl` is the project URL the client was created with. */
 export const withWriteTracking = (fetchImpl: typeof fetch, supabaseUrl: string): typeof fetch =>
   (input, init) => {
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
-    const target = method === 'GET' || method === 'HEAD' ? null : classifySupabaseRequest(hrefOf(input), supabaseUrl);
+    if (method === 'GET' || method === 'HEAD') {
+      if (typeof location !== 'undefined' && !location.pathname.startsWith('/finance')
+        && hrefOf(input).includes('/rest/v1/finance_')) {
+        return backgroundRead(() => fetchImpl(input, init));
+      }
+      return fetchImpl(input, init);
+    }
+    const target = classifySupabaseRequest(hrefOf(input), supabaseUrl);
     if (target?.provider !== 'supabase_rest') return fetchImpl(input, init);
+    const started = session;
     const request = fetchImpl(input, init);
-    const settled = request.then(() => undefined, () => undefined);
+    const settled = request.then(response => {
+      if (session === started) loads[response.ok ? 'writes' : 'writeErrors']++;
+    }, () => {
+      if (session === started) loads.writeErrors++;
+    });
     inFlight.set(settled, target.endpoint);
     void settled.then(() => inFlight.delete(settled));
     return request;

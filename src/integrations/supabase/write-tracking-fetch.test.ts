@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { hasWritesInFlight, WRITE_QUIET_MS, withWriteTracking, writesSettled } from './write-tracking-fetch';
+import { endReadSession, hasWritesInFlight, WRITE_QUIET_MS, withWriteTracking, writesSettled } from './write-tracking-fetch';
 
 const PROJECT = 'https://x.supabase.co';
 
@@ -107,4 +107,24 @@ describe('writesSettled', () => {
     await write;
     expect(await settledAfter(wait, WRITE_QUIET_MS)).toBe(true);
   });
+});
+
+it('paces background profile reads, bypasses writes and drops queued work at logout', async () => {
+  vi.stubGlobal('location', { pathname: '/watchlist/library' });
+  try {
+    const { pending, tracked } = controlledFetch();
+    const url = PROJECT + '/rest/v1/finance_transactions';
+    const pages = Array.from({ length: 7 }, () => tracked(url));
+    expect(pending).toHaveLength(6);
+    const write = tracked(url, { method: 'POST' });
+    expect(pending).toHaveLength(7);
+    endReadSession();
+    for (const request of pending) request.resolve();
+    const results = await Promise.allSettled([...pages, write]);
+    expect(results[6].status).toBe('rejected');
+    expect(results[7].status).toBe('fulfilled');
+    expect(pending).toHaveLength(7);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

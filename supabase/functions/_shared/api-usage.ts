@@ -57,7 +57,11 @@ async function postRows(rows: OtlpApiEvent[]): Promise<void> {
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
-  const tasks: Promise<unknown>[] = [exportOtlpEvents(rows)];
+  const tasks: Promise<unknown>[] = [];
+  const exportTask = exportOtlpEvents(rows).catch(() => {});
+  const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (task: Promise<unknown>) => void } }).EdgeRuntime;
+  if (typeof runtime?.waitUntil === 'function') runtime.waitUntil(exportTask);
+  else tasks.push(exportTask);
   if (supabaseUrl && serviceRoleKey) {
     tasks.push(
       fetch(`${supabaseUrl}/rest/v1/api_usage_events`, {
@@ -183,7 +187,7 @@ export function measuredFetch(
       const outcome = outcomeFromStatus(res.status);
       const errorMessage = outcome === 'ok'
         ? null
-        : `HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}`;
+        : `HTTP ${res.status}`;
       usage.record({ provider, endpoint, statusCode: res.status, outcome, durationMs: Date.now() - startedAt, errorMessage });
       return res;
     } catch (err) {
@@ -193,7 +197,7 @@ export function measuredFetch(
         statusCode: null,
         outcome: 'error',
         durationMs: Date.now() - startedAt,
-        errorMessage: sanitizeErrorMessage(err),
+        errorMessage: err instanceof DOMException && err.name === 'TimeoutError' ? 'Request timed out' : 'Fetch failed',
       });
       throw err;
     }

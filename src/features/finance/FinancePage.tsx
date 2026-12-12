@@ -1,3 +1,4 @@
+import { financeLoad } from '@/lib/load-metrics';
 import { toISODate } from '@/lib/finance/dates';
 import { InfoTip } from '@/components/ui/info-tip';
 import { memo, Suspense, useState, useEffect, useRef, useMemo } from 'react';
@@ -41,6 +42,7 @@ import {
   TransfersSurface,
   type TabKey,
 } from './finance-lazy-surfaces';
+import { isOldIncomePath } from './next/income/paths';
 import { useTrueLayer } from './useTrueLayer';
 import { announceTrueLayerLink, consumeTrueLayerConnectIntent, consumeTrueLayerOAuthState, TRUE_LAYER_CONNECT_PARAM, trueLayerReconnectId } from './truelayer-oauth';
 import { useSpendingLedger } from './useSpendingLedger';
@@ -115,6 +117,7 @@ function FinanceView() {
     bankAccounts,
     budgetCategories,
     fetchSupabaseData,
+    refreshAfterBankSync,
     goals,
     investmentActivities,
     investmentHoldings,
@@ -151,8 +154,12 @@ function FinanceView() {
   // works. `setActiveTab` keeps its old signature so the cross-links further
   // down this file did not have to change.
   const navigate = useNavigate();
-  const [, surfaceSeg, sectionSeg] = useLocation().pathname.split('/').slice(1);
+  const { pathname } = useLocation();
+  const [, surfaceSeg, sectionSeg] = pathname.split('/').slice(1);
   const activeTab = tabFromPath(surfaceSeg, sectionSeg);
+  // The Income & tax page draws its own header and sub nav, so the surface
+  // hero and section pills stay off it; the old page under /old keeps both.
+  const ownIncomePage = activeTab === 'tax-income' && !isOldIncomePath(pathname);
   const activeSurface = surfaceForTab(activeTab);
   const setActiveTab = (tab: TabKey) => navigate(pathForTab(tab));
   const figures = useHiddenFigures();
@@ -221,7 +228,7 @@ function FinanceView() {
     disconnectTrueLayer,
     syncTrueLayer,
     callTrueLayerEdgeFunction,
-  } = useTrueLayer(fetchSupabaseData);
+  } = useTrueLayer(refreshAfterBankSync);
 
   // Dynamic Budget Presets loaded from Supabase or Fallback
 
@@ -914,7 +921,7 @@ function FinanceView() {
 
           {/* Main Finance content column */}
           <div className="flex flex-col py-6 sm:py-8 w-full min-w-0">
-            {visibleSubTabs.length > 1 && (
+            {visibleSubTabs.length > 1 && !ownIncomePage && (
               <nav aria-label={`${activeNavItem.label} views`} className="mb-6">
                 <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border/40 bg-muted/30 p-1">
                   {visibleSubTabs.map(tab => {
@@ -988,7 +995,7 @@ function FinanceView() {
           </div>
           {/* After a load that threw on a switch, nothing on screen is this
               profile's: the notice stands alone until a load lands. */}
-          {!nothingLoaded && showsSurfaceHero(activeTab) ? surfaceHero : null}
+          {!nothingLoaded && showsSurfaceHero(activeTab) && !ownIncomePage ? surfaceHero : null}
 
           {!nothingLoaded && <FinanceSectionBoundary>
             <Suspense fallback={<FinanceSectionLoading />}>
@@ -1137,6 +1144,12 @@ function FinanceView() {
  * navigating between site routes or switching internal Finance tabs.
  */
 function FinancePortal() {
+  const { hasLoaded, loadingDb, profileLoadState, unloaded } = useFinanceData();
+  useEffect(() => {
+    if (profileLoadState === 'error') financeLoad('Failed');
+    else if (loadingDb || !hasLoaded) financeLoad('Loading');
+    else financeLoad(unloaded.length ? 'Incomplete' : 'Ready');
+  }, [profileLoadState, loadingDb, hasLoaded, unloaded.length]);
   const target = useFinanceTarget();
   // The route's mount point is cleared a commit after navigation. Without the
   // match the view would re-render once for the new path in between, falling

@@ -10,11 +10,14 @@ function encode(bytes: Uint8Array): string {
   for (let offset = 0; offset < bytes.length; offset += 8192) binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
   return btoa(binary);
 }
-export function decodeArchivePhoto(value: string): Uint8Array {
-  if (value.length > 12 * 1024 * 1024 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) throw new Error('Invalid photo in backup.');
-  const bytes = Uint8Array.from(atob(value), character => character.charCodeAt(0));
+function validateJpeg(bytes: Uint8Array) {
   if (bytes.length < 4 || bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255) throw new Error('Invalid photo in backup.');
   return bytes;
+}
+
+export function decodeArchivePhoto(value: string): Uint8Array {
+  if (value.length > 12 * 1024 * 1024 || !/^[A-Za-z0-9+/]*={0,2}$/.test(value)) throw new Error('Invalid photo in backup.');
+  return validateJpeg(Uint8Array.from(atob(value), character => character.charCodeAt(0)));
 }
 
 const PHOTO_TRANSFER_CONCURRENCY = 4;
@@ -29,7 +32,12 @@ async function mapWithConcurrency<T, R>(
   const runWorker = async () => {
     while (nextIndex < items.length) {
       const current = nextIndex++;
-      results[current] = await worker(items[current], current);
+      try {
+        results[current] = await worker(items[current], current);
+      } catch (error) {
+        nextIndex = items.length;
+        throw error;
+      }
     }
   };
   await Promise.all(
@@ -42,20 +50,24 @@ async function mapWithConcurrency<T, R>(
 export async function buildTravelArchive(journal: TravelJournal, download: (path: string) => Promise<Uint8Array>): Promise<string> {
   const metadata = validateTravelBackup(buildTravelBackup(journal));
   const paths = photoPaths(journal);
-  const downloaded = await mapWithConcurrency(paths, PHOTO_TRANSFER_CONCURRENCY, async path => {
-    const bytes = await download(path);
-    const encoded = encode(bytes);
-    decodeArchivePhoto(encoded);
-    return [path, encoded] as const;
+  const archive: TravelArchive = { archive_version: 1, journal: metadata, photos: {} };
+  const encoder = new TextEncoder();
+  let size = encoder.encode(JSON.stringify(archive)).length;
+  const checkBudget = () => {
+    if (size > MAX_ARCHIVE_BYTES) throw new Error('This archive exceeds 60 MB. Export metadata and download photos separately.');
+  };
+  checkBudget();
+  const downloaded = await mapWithConcurrency(paths, PHOTO_TRANSFER_CONCURRENCY, async (path, index) => {
+    const bytes = validateJpeg(await download(path));
+    const encodedLength = 4 * Math.ceil(bytes.length / 3);
+    if (encodedLength > 12 * 1024 * 1024) throw new Error('Invalid photo in backup.');
+    // JSON key, colon, quoted base64 and a comma after the first entry.
+    size += encoder.encode(JSON.stringify(path)).length + 3 + encodedLength + (index ? 1 : 0);
+    checkBudget();
+    return [path, encode(bytes)] as const;
   });
-  const photos: Record<string, string> = {};
-  let size = new TextEncoder().encode(JSON.stringify(metadata)).length;
-  for (const [path, encoded] of downloaded) {
-    size += encoded.length + path.length + 8;
-    if (size > MAX_ARCHIVE_BYTES - 1024) throw new Error('This archive exceeds 60 MB. Export metadata and download photos separately.');
-    photos[path] = encoded;
-  }
-  return JSON.stringify({ archive_version: 1, journal: metadata, photos });
+  archive.photos = Object.fromEntries(downloaded);
+  return JSON.stringify(archive);
 }
 
 export function parseTravelArchive(text: string): TravelArchive {

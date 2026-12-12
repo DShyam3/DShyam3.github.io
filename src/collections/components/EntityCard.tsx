@@ -6,6 +6,7 @@ import { CardDetailDialog } from '@/components/cards/CardDetailDialog';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { cn } from '@/lib/utils';
 import { EntityFormDialog } from './EntityFormDialog';
+import { photoPreviewUrl } from '@/lib/storage';
 import { safeHref } from '@/lib/safe-url';
 import { plateProps, reportImageError, shownImageClass, useShownImage } from '@/lib/images/image-cache';
 import type { CardVariant, CollectionConfig, CollectionRow, ImageFit } from '../types';
@@ -28,6 +29,7 @@ interface FaceProps {
   title: string;
   subtitle?: string;
   image?: string;
+  original?: string;
   /** The image is still being looked up among the cleaned copies: hold it rather than load the original. */
   imagePending?: boolean;
   /** Classes for a cleaned copy with a transparent background, which sits on the theme rather than a plate. */
@@ -92,7 +94,7 @@ function openableProps(openable: boolean, title: string, onOpen: () => void) {
  * neighbours and the wall lost its rhythm.
  */
 function MediaFace({
-  Fallback, imageFit, aspect, title, subtitle, image, imagePending, cutoutClass, plate, excerpt, badge, meta, href, actions,
+  Fallback, imageFit, aspect, title, subtitle, image: preview, original, imagePending, cutoutClass, plate, excerpt, badge, meta, href, actions,
   onOpen, openable, canEdit,
 }: FaceProps) {
   // Stored image URLs go stale -- a cover moves, a shop takes a product photo
@@ -101,10 +103,11 @@ function MediaFace({
   // which a HEAD check would (and CORS would usually block anyway).
   const [failedImage, setFailedImage] = useState<string | null>(null);
   const [loadedImage, setLoadedImage] = useState<string | null>(null);
-  const showImage = image && image !== failedImage;
+  const image = preview === failedImage && original ? original : preview;
+  const showImage = image && image !== failedImage && original !== failedImage;
   // A visitor sees the same tile as a record that never had an image. Only
   // the person who can replace it is told the stored one has stopped loading.
-  const brokenImage = canEdit && Boolean(image) && image === failedImage;
+  const brokenImage = canEdit && Boolean(image) && !showImage;
   const loading = imagePending || (showImage && loadedImage !== image);
 
   return (
@@ -294,7 +297,7 @@ export function EntityCard<T extends CollectionRow, R>({
   const source = card.image?.(item);
   const clean = Boolean(card.cleanImage);
   const shown = useShownImage(source, clean);
-  const image = shown.image?.src;
+  const image = card.imageIsContent && shown.image ? photoPreviewUrl(shown.image.src) : shown.image?.src;
   const href = safeHref(card.href?.(item));
   const excerpt = card.excerpt?.(item);
   const badge = card.badge?.(item);
@@ -312,9 +315,13 @@ export function EntityCard<T extends CollectionRow, R>({
     ? (after?: () => void) =>
         askDelete({
           name: title,
-          onConfirm: () => {
-            onRemove(item.id);
-            after?.();
+          onConfirm: async () => {
+            try {
+              await onRemove(item.id);
+              after?.();
+            } catch {
+              // The mutation reports the failure. Keep the detail open for a retry.
+            }
           },
         })
     : undefined;
@@ -374,6 +381,7 @@ export function EntityCard<T extends CollectionRow, R>({
           title={title}
           subtitle={subtitle}
           image={image}
+          original={card.imageIsContent ? source : undefined}
           imagePending={shown.pending}
           cutoutClass={shown.image ? shownImageClass(shown.image, card.imageFit === 'logo') : undefined}
           plate={plateProps(shown.image)}

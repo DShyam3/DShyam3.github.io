@@ -18,20 +18,20 @@ const LOG_LIMIT = 60;
 
 export const bankSyncLogQuery = queryOptions({
   queryKey: BANK_SYNC_LOG_QUERY_KEY,
-    queryFn: async (): Promise<BankSyncLogRow[]> => {
-      const { data, error } = await supabase
-        .from('finance_sync_log')
-        .select('id, synced_at, trigger, status, duration_ms, connections_synced, accounts_synced, transactions_synced, transactions_new, banks, error_message')
-        .order('synced_at', { ascending: false })
-        .limit(LOG_LIMIT);
-      if (error) throw error;
-      return (data ?? []).map(row => ({
-        ...row,
-        trigger: row.trigger === 'manual' ? 'manual' : 'scheduled',
-        status: row.status === 'partial' || row.status === 'error' ? row.status : 'success',
-        banks: parseBankResults(row.banks),
-      }));
-    },
+  queryFn: async (): Promise<BankSyncLogRow[]> => {
+    const { data, error } = await supabase
+      .from('finance_sync_log')
+      .select('id, synced_at, trigger, status, duration_ms, connections_synced, accounts_synced, transactions_synced, transactions_new, banks, error_message')
+      .order('synced_at', { ascending: false })
+      .limit(LOG_LIMIT);
+    if (error) throw error;
+    return (data ?? []).map(row => ({
+      ...row,
+      trigger: row.trigger === 'manual' ? 'manual' : 'scheduled',
+      status: row.status === 'partial' || row.status === 'error' ? row.status : 'success',
+      banks: parseBankResults(row.banks),
+    }));
+  },
 });
 
 export function useBankSyncLog(enabled = true) {

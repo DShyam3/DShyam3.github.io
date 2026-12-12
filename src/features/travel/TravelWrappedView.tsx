@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, Eye, EyeOff, Plane, Play, Upload } from 'lucide-react';
+import { Eye, EyeOff, Plane, Play, Upload } from 'lucide-react';
+import { vehicleMarker } from '@/components/dot-matrix/vehicleMarker';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { TravelItinerary, TravelTransportKind } from './journal-types';
@@ -196,9 +197,9 @@ export function TravelWrappedView({
                         <path d="M5 37 Q120 -15 235 37" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
                         <path d="M5 37H235" strokeOpacity=".3" vectorEffect="non-scaling-stroke" />
                       </svg>
-                      {longestLeg.kind === 'flight'
-                        ? <Plane className="absolute left-1/2 top-0 h-6 w-6 -translate-x-1/2 rotate-45 bg-background" />
-                        : <ArrowRight className="absolute left-1/2 top-0 h-6 w-6 -translate-x-1/2 bg-background" />}
+                      <svg viewBox="0 0 24 24" fill="currentColor" className="absolute left-1/2 top-0 h-6 w-6 -translate-x-1/2 bg-background">
+                        <path d={vehicleMarker(longestLeg.kind, longestLeg.item.vehicle_type).path} transform="rotate(90 12 12)" />
+                      </svg>
                     </div>
                     <span className="text-right">{longestLeg.destination.code}</span>
                   </div>

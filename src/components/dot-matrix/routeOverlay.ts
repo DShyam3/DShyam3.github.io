@@ -1,7 +1,8 @@
 import { latLngToCell } from 'h3-js';
 import type { MapProjection } from '@/lib/mapProjections';
 import type { TravelTransportKind } from '@/features/travel/journal-types';
-import { greatCirclePoints, splitAntimeridian } from '@/features/travel/travel-routes';
+import { vehicleMarker } from './vehicleMarker';
+import { greatCirclePoints, haversineKm, splitAntimeridian, type GeoPoint } from '@/features/travel/travel-routes';
 import { projectToGlobe, type GlobeView } from './globeProjection';
 import type { SelectedHex } from './globeHelpers';
 import type { ShownRes } from './hexLevels';
@@ -57,73 +58,41 @@ export interface MapReplayState {
   follow?: boolean;
 }
 
-const legPathCache = new WeakMap<object, { lat: number; lon: number }[]>();
+type PathPoint = GeoPoint & { t: number };
+type LegPath = Pick<MapReplayLeg, 'a' | 'b' | 'trackPoints'> & { distanceKm?: number };
+const legPathCache = new WeakMap<LegPath, PathPoint[][]>();
 
-function cachedLegPoints(leg: Pick<MapReplayLeg, 'a' | 'b' | 'trackPoints'> & { distanceKm?: number }): { lat: number; lon: number }[] {
+// Distance, not GPS sampling frequency, controls speed and height along the path.
+function legPath(leg: LegPath): PathPoint[][] {
   const hit = legPathCache.get(leg);
   if (hit) return hit;
-  const pts = leg.trackPoints && leg.trackPoints.length >= 2
+  const points = leg.trackPoints && leg.trackPoints.length >= 2
     ? leg.trackPoints.map(([lat, lon]) => ({ lat, lon }))
     : greatCirclePoints(leg.a, leg.b, Math.max(24, Math.min(56, Math.round((leg.distanceKm ?? 5000) / 200) + 18)));
-  legPathCache.set(leg, pts);
-  return pts;
+  let total = 0;
+  const chunks = splitAntimeridian(points).map(chunk => chunk.map((point, i) => {
+    if (i) total += haversineKm(chunk[i - 1], point);
+    return { lat: point.lat, lon: point.lon, t: total };
+  }));
+  for (const chunk of chunks) for (const point of chunk) point.t /= total || 1;
+  legPathCache.set(leg, chunks);
+  return chunks;
 }
 
-/** Exact (lat, lon) along a recorded track (or great-circle fallback) at fraction `t` in [0, 1]. */
-export function sampleLegPathAt(
-  leg: Pick<MapReplayLeg, 'a' | 'b' | 'trackPoints'> & { distanceKm?: number },
-  t: number,
-): { lat: number; lon: number } {
-  const clamped = Math.max(0, Math.min(1, t));
-  const pts = cachedLegPoints(leg);
-  if (clamped <= 0) return pts[0];
-  if (clamped >= 1) return pts[pts.length - 1];
-  const exact = clamped * (pts.length - 1);
-  const i = Math.floor(exact);
-  const frac = exact - i;
-  if (i + 1 >= pts.length) return pts[pts.length - 1];
-  const p0 = pts[i];
-  const p1 = pts[i + 1];
-  let dLon = p1.lon - p0.lon;
-  if (dLon > 180) dLon -= 360;
-  else if (dLon < -180) dLon += 360;
-  return { lat: p0.lat + (p1.lat - p0.lat) * frac, lon: p0.lon + dLon * frac };
+export function sampleLegPathAt(leg: LegPath, t: number): GeoPoint {
+  const chunks = legPath(leg);
+  const points = chunks.find(chunk => chunk[chunk.length - 1].t >= t) ?? chunks[chunks.length - 1];
+  let lo = 0;
+  let hi = points.length - 1;
+  while (hi - lo > 1) {
+    const mid = (hi + lo) >> 1;
+    if (points[mid].t < t) lo = mid;
+    else hi = mid;
+  }
+  const a = points[lo], b = points[hi];
+  const f = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t || 1)));
+  return { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f };
 }
-
-type AircraftSilhouette = 'quad' | 'wide' | 'narrow' | 'turboprop';
-
-/** Maps Flighty / ICAO aircraft names to Flightradar24-style silhouette families. */
-function classifyAircraft(vehicleType: string | null | undefined): AircraftSilhouette {
-  const name = (vehicleType ?? '').toLowerCase();
-  if (!name) return 'narrow';
-  if (/a380|a340|747|b74|il-?96|an-?124/.test(name)) return 'quad';
-  if (/a350|a330|a300|a310|787|777|767|b78|b77|b76|md-?11|dc-?10|l-?1011/.test(name)) return 'wide';
-  if (/atr|dash|q400|dhc|dh8|saab|beech|king air|cessna|pilatus|twin otter|fokker 50|do-?328/.test(name)) return 'turboprop';
-  return 'narrow';
-}
-
-// Flightradar24-style top-down aircraft silhouettes (24x24 viewBox, nose pointing North at y=1..2).
-const AIRCRAFT_PATHS: Record<AircraftSilhouette, string> = {
-  // Quad-jet (A380 / 747 / A340): broad fuselage, deep swept wings, 4 under-wing engine nacelles.
-  quad:
-    'M12 1.2 C13.1 1.2 13.7 3 13.7 5.5 L13.7 8.4 L16.2 9.8 L16.2 8.9 L17.3 8.9 L17.3 10.4 L19.4 11.6 L19.4 10.7 L20.4 10.7 L20.4 12.2 L22.8 13.6 L22.8 15.2 L13.7 13.2 L13.7 18.4 L17.2 20.4 L17.2 21.8 L12.9 20.6 L12 22.4 L11.1 20.6 L6.8 21.8 L6.8 20.4 L10.3 18.4 L10.3 13.2 L1.2 15.2 L1.2 13.6 L3.6 12.2 L3.6 10.7 L4.6 10.7 L4.6 11.6 L6.7 10.4 L6.7 8.9 L7.8 8.9 L7.8 9.8 L10.3 8.4 L10.3 5.5 C10.3 3 10.9 1.2 12 1.2 Z',
-  // Wide-body twin-jet (A350 / 787 / 777 / A330): long sleek fuselage, wide swept wings, 2 prominent engines.
-  wide:
-    'M12 1.0 C12.9 1.0 13.4 2.8 13.4 5.2 L13.4 8.6 L16.3 10.2 L16.3 9.1 L17.6 9.1 L17.6 10.9 L22.6 13.8 L22.6 15.3 L13.4 13.1 L13.4 18.7 L16.8 20.6 L16.8 21.9 L12.8 20.8 L12 22.6 L11.2 20.8 L7.2 21.9 L7.2 20.6 L10.6 18.7 L10.6 13.1 L1.4 15.3 L1.4 13.8 L6.4 10.9 L6.4 9.1 L7.7 9.1 L7.7 10.2 L10.6 8.6 L10.6 5.2 C10.6 2.8 11.1 1.0 12 1.0 Z',
-  // Narrow-body twin-jet (A320 / 737 / A220 / E190): compact swept wings & fuselage.
-  narrow:
-    'M12 1.8 C12.8 1.8 13.2 3.3 13.2 5.4 L13.2 9.2 L16.0 10.9 L16.0 10.0 L17.1 10.0 L17.1 11.5 L21.4 14.0 L21.4 15.4 L13.2 13.3 L13.2 18.6 L16.2 20.3 L16.2 21.6 L12.7 20.6 L12 22.0 L11.3 20.6 L7.8 21.6 L7.8 20.3 L10.8 18.6 L10.8 13.3 L2.6 15.4 L2.6 14.0 L6.9 11.5 L6.9 10.0 L8.0 10.0 L8.0 10.9 L10.8 9.2 L10.8 5.4 C10.8 3.3 11.2 1.8 12 1.8 Z',
-  // Turboprop (ATR 72 / Dash 8 Q400): straight high wings with twin engine nacelles & T-tail.
-  turboprop:
-    'M12 2.2 C12.7 2.2 13.1 3.6 13.1 5.6 L13.1 9.8 L16.2 9.8 L16.2 8.2 L17.4 8.2 L17.4 9.8 L21.8 10.2 L21.8 12.0 L13.1 12.2 L13.1 18.8 L16.4 19.6 L16.4 21.0 L12.6 20.5 L12 21.8 L11.4 20.5 L7.6 21.0 L7.6 19.6 L10.9 18.8 L10.9 12.2 L2.2 12.0 L2.2 10.2 L6.6 9.8 L6.6 8.2 L7.8 8.2 L7.8 9.8 L10.9 9.8 L10.9 5.6 C10.9 3.6 11.3 2.2 12 2.2 Z',
-};
-
-// MarineTraffic AIS-style directional vessel marker (pointed bow, flat stern).
-const MARINE_SHIP_PATH = 'M12 2.5 L17.5 11.5 L16 20.5 L8 20.5 L6.5 11.5 Z';
-// Sleek directional rail capsule (trains).
-const RAIL_CAPSULE_PATH = 'M12 2.5 C14.6 2.5 16 5.2 16 8.5 L16 19.5 C16 20.6 15.1 21.5 14 21.5 L10 21.5 C8.9 21.5 8 20.6 8 19.5 L8 8.5 C8 5.2 9.4 2.5 12 2.5 Z';
-// Directional navigation chevron (bus / drive).
-const ROAD_CHEVRON_PATH = 'M12 3 L19 20 L12 16.5 L5 20 Z';
 
 const pathCache = new Map<string, Path2D>();
 function getPath2D(svg: string): Path2D {
@@ -135,48 +104,31 @@ function getPath2D(svg: string): Path2D {
   return path;
 }
 
-/** Draws a Flightradar24-style aircraft silhouette (or MarineTraffic ship / rail / road glyph) along the heading. */
 function drawVehicleGlyph(
   ctx: CanvasRenderingContext2D,
-  kind: TravelTransportKind,
-  vehicleType: string | null | undefined,
-  x: number,
-  y: number,
-  angleRad: number,
-  isDark: boolean,
+  leg: MapReplayLeg,
+  { x, y, angle }: { x: number; y: number; angle: number },
   accentColor: string,
 ) {
-  if (typeof Path2D === 'undefined') return;
-  let svg: string;
-  let scale = 0.98;
-  if (kind === 'flight') {
-    const family = classifyAircraft(vehicleType);
-    svg = AIRCRAFT_PATHS[family];
-    scale = family === 'quad' ? 1.12 : family === 'wide' ? 1.04 : 0.94;
-  } else if (kind === 'ferry') {
-    svg = MARINE_SHIP_PATH;
-    scale = 0.85;
-  } else if (kind === 'train') {
-    svg = RAIL_CAPSULE_PATH;
-    scale = 0.82;
-  } else {
-    svg = ROAD_CHEVRON_PATH;
-    scale = 0.8;
-  }
-
-  const path = getPath2D(svg);
+  const marker = vehicleMarker(leg.kind, leg.vehicleType);
+  const path = getPath2D(marker.path);
+  const scale = marker.scale * 1.28;
   ctx.save();
   ctx.translate(x, y);
   // All paths point North (-Y); rotate +90deg so heading 0 points East (+X).
-  ctx.rotate(angleRad + Math.PI / 2);
+  ctx.rotate(angle + Math.PI / 2);
   ctx.scale(scale, scale);
   ctx.translate(-12, -12);
 
   ctx.lineJoin = 'round';
-  ctx.lineWidth = 2.4;
-  ctx.strokeStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.98)';
+  // A double keyline stays visible across both satellite shadows and light land.
+  ctx.lineWidth = 3.2 / scale;
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
   ctx.stroke(path);
-  ctx.fillStyle = kind === 'flight' ? (isDark ? '#facc15' : '#0f172a') : accentColor;
+  ctx.lineWidth = 1.9 / scale;
+  ctx.strokeStyle = '#10202c';
+  ctx.stroke(path);
+  ctx.fillStyle = leg.kind === 'flight' ? '#ffcc32' : leg.kind === 'ferry' ? '#41e2cc' : accentColor;
   ctx.fill(path);
   ctx.restore();
 }
@@ -273,24 +225,13 @@ function discBoundaryT(a: ProjectedPt, b: ProjectedPt, cx: number, cy: number, r
 function clipPolylineToGlobe(
   points: { proj: ProjectedPt | null; snap?: { x: number; y: number } }[],
   view: GlobeView,
-): { polys: [number, number][][]; lastVisible: { x: number; y: number } | null } {
+): [number, number][][] {
   const isGlobe = view.progress >= 0.5;
   const cx = view.width / 2;
   const cy = view.height / 2;
   const r = view.radius;
-  const rSq = r * r;
-
-  const isVisible = (p: ProjectedPt): boolean => {
-    if (!isGlobe) return true;
-    if (p.z >= 0) return true;
-    const dx = p.x - cx;
-    const dy = p.y - cy;
-    return dx * dx + dy * dy >= rSq;
-  };
-
   const polys: [number, number][][] = [];
   let current: [number, number][] = [];
-  let lastVisible: { x: number; y: number } | null = null;
   let prev: ProjectedPt | null = null;
   let prevVisible = false;
 
@@ -307,7 +248,7 @@ function clipPolylineToGlobe(
       continue;
     }
 
-    const visible = isVisible(proj);
+    const visible = isVisible(proj, view);
     if (visible) {
       if (isGlobe && prev && !prevVisible) {
         const t = discBoundaryT(prev, proj, cx, cy, r);
@@ -315,7 +256,6 @@ function clipPolylineToGlobe(
       }
       const pt = coordOf({ proj, snap: entry.snap });
       current.push(pt);
-      lastVisible = { x: pt[0], y: pt[1] };
     } else if (prev && prevVisible) {
       if (isGlobe) {
         const t = discBoundaryT(prev, proj, cx, cy, r);
@@ -330,7 +270,7 @@ function clipPolylineToGlobe(
   }
 
   if (current.length >= 2) polys.push(current);
-  return { polys, lastVisible };
+  return polys;
 }
 
 /** Precomputes unit-sphere & antimeridian-split great-circle samples for fast per-frame drawing. */
@@ -339,32 +279,10 @@ export function prepareRouteGeometry(routes: MapRouteArc[], stops: MapRouteStop[
   stops: PreparedStop[];
 } {
   const preparedRoutes: PreparedRoute[] = routes.map(arc => {
-    const raw = arc.trackPoints && arc.trackPoints.length >= 2
-      ? arc.trackPoints.map(([lat, lon]) => ({ lat, lon }))
-      : greatCirclePoints(arc.a, arc.b, Math.max(16, Math.min(48, Math.round(arc.distanceKm / 260) + 14)));
-    const total = Math.max(1, raw.length - 1);
-    const peakLift = routePeakLift(arc.kind, arc.distanceKm);
-
-    const split = splitAntimeridian(raw);
-    let globalIdx = 0;
-    const chunks = split.map(chunk =>
-      chunk.map((pt, idx) => {
-        const frac = Math.min(1, (globalIdx + idx) / total);
-        const alt = 1 + Math.sin(Math.PI * frac) * peakLift;
-        return { ...toUnit(pt.lat, pt.lon), alt };
-      }),
-    );
-    // Keep fractional progression accurate across chunks
-    globalIdx = 0;
-    for (let c = 0; c < split.length; c++) {
-      for (let i = 0; i < split[c].length; i++) {
-        const frac = Math.min(1, globalIdx / total);
-        chunks[c][i].alt = 1 + Math.sin(Math.PI * frac) * peakLift;
-        globalIdx++;
-      }
-      globalIdx = Math.max(0, globalIdx - 1);
-    }
-
+    const peak = routePeakLift(arc.kind, arc.distanceKm);
+    const chunks = legPath(arc).map(chunk => chunk.map(pt => ({
+      ...toUnit(pt.lat, pt.lon), alt: 1 + Math.sin(Math.PI * pt.t) * peak,
+    })));
     return { arc, chunks };
   });
 
@@ -410,6 +328,31 @@ function projectPoint(
     y: fy + (g.y - fy) * progress,
     z: (1 - progress) + g.z * progress,
   };
+}
+
+function isVisible(p: ProjectedPt, view: GlobeView) {
+  return view.progress < 0.5 || p.z >= 0 ||
+    (p.x - view.width / 2) ** 2 + (p.y - view.height / 2) ** 2 >= view.radius ** 2;
+}
+
+// Sample the same raised arc as the trail, including the fractional final segment.
+export function replayPosition(leg: MapReplayLeg, t: number, view: GlobeView, projection: MapProjection) {
+  const peak = routePeakLift(leg.kind, leg.distanceKm);
+  const project = (point: GeoPoint, progress: number) => projectPoint({
+    ...toUnit(point.lat, point.lon), alt: 1 + Math.sin(Math.PI * progress) * peak,
+  }, view, projection);
+  const geo = sampleLegPathAt(leg, t);
+  const nose = project(geo, t);
+  if (!nose || !isVisible(nose, view)) return null;
+  // Use a one-sided tangent when the other sample would cross the flat map seam.
+  const tangent = (at: number) => {
+    const point = sampleLegPathAt(leg, at);
+    if (view.progress < 1 && Math.abs(point.lon - geo.lon) > 180) return nose;
+    return project(point, at) ?? nose;
+  };
+  const behind = tangent(Math.max(0, t - 0.018));
+  const ahead = tangent(Math.min(1, t + 0.018));
+  return { ...nose, angle: Math.atan2(ahead.y - behind.y, ahead.x - behind.x) };
 }
 
 interface ModeStyle {
@@ -647,13 +590,13 @@ export function drawRoutesOverlay(
               : undefined;
         return { proj: projectPoint(pt, view, projection), snap };
       });
-      const { polys } = clipPolylineToGlobe(projected, view);
+      const polys = clipPolylineToGlobe(projected, view);
       for (const poly of polys) screenSegments.push(poly);
     }
 
     if (!screenSegments.length) continue;
 
-    const alpha = morphAlpha * (isHighlighted ? 0.96 : hasFocus ? 0.24 : 0.78);
+    const alpha = morphAlpha * (isHighlighted ? 0.96 : hasFocus || replay ? 0.24 : 0.78);
     ctx.setLineDash(modeStyle.dash);
 
     // Subtle contrast casing so thin arcs stay crisp over both green terrain and dark oceans.
@@ -674,45 +617,25 @@ export function drawRoutesOverlay(
     ctx.stroke();
   }
 
-  // 2b. When replaying chronologically, draw the active leg's partial trail + rotating vehicle at its nose.
-  if (activeReplayLeg && replay) {
-    const raw = cachedLegPoints(activeReplayLeg);
-    const clampedT = Math.max(0.02, Math.min(1, replay.legProgress));
-    const exactIdx = clampedT * (raw.length - 1);
-    const wholeIdx = Math.floor(exactIdx);
-    const frac = exactIdx - wholeIdx;
-    const partial = raw.slice(0, wholeIdx + 1);
-    if (wholeIdx + 1 < raw.length && frac > 0) {
-      const p0 = raw[wholeIdx];
-      const p1 = raw[wholeIdx + 1];
-      let dLon = p1.lon - p0.lon;
-      if (dLon > 180) dLon -= 360;
-      else if (dLon < -180) dLon += 360;
-      partial.push({ lat: p0.lat + (p1.lat - p0.lat) * frac, lon: p0.lon + dLon * frac });
-    }
-
-    const peakLift = routePeakLift(activeReplayLeg.kind, activeReplayLeg.distanceKm);
-    const split = splitAntimeridian(partial);
-    const totalPts = Math.max(1, raw.length - 1);
+  const t = Math.max(0, Math.min(1, replay?.legProgress ?? 0));
+  const vehicle = activeReplayLeg && replayPosition(activeReplayLeg, t, view, projection);
+  if (activeReplayLeg) {
     const activeStyle = styleForMode(activeReplayLeg.kind, isDark);
-
-    let nosePos: { x: number; y: number } | null = null;
-    let ptCounter = 0;
-
+    const peak = routePeakLift(activeReplayLeg.kind, activeReplayLeg.distanceKm);
     ctx.setLineDash(activeStyle.dash);
     const polys: [number, number][][] = [];
-    for (let c = 0; c < split.length; c++) {
-      const projected = split[c].map((pt, i) => {
-        const fracAlongFull = Math.min(1, ptCounter / totalPts);
-        ptCounter++;
-        const alt = 1 + Math.sin(Math.PI * fracAlongFull) * peakLift;
-        const snap = c === 0 && i === 0 ? stopCenterByKey.get(activeReplayLeg.a.key) : undefined;
-        return { proj: projectPoint({ ...toUnit(pt.lat, pt.lon), alt }, view, projection), snap };
-      });
-      const clipped = clipPolylineToGlobe(projected, view);
-      for (const poly of clipped.polys) polys.push(poly);
-      if (clipped.lastVisible) nosePos = clipped.lastVisible;
-      ptCounter = Math.max(0, ptCounter - 1);
+    for (const chunk of legPath(activeReplayLeg)) {
+      if (chunk[0].t > t) break;
+      const projected = [];
+      for (const point of chunk) {
+        const end = point.t >= t;
+        const pos = end ? sampleLegPathAt(activeReplayLeg, t) : point;
+        const alt = 1 + Math.sin(Math.PI * (end ? t : point.t)) * peak;
+        projected.push({ proj: projectPoint({ ...toUnit(pos.lat, pos.lon), alt }, view, projection) });
+        if (end) break;
+      }
+      polys.push(...clipPolylineToGlobe(projected, view));
+      if (chunk[chunk.length - 1].t >= t) break;
     }
 
     if (polys.length) {
@@ -732,22 +655,6 @@ export function drawRoutesOverlay(
       ctx.stroke();
     }
 
-    if (nosePos) {
-      // Compute heading from a fixed symmetric window along the great circle so the
-      // icon never flips or jitters when an interpolated point is close to a vertex.
-      const tBehind = Math.max(0, clampedT - 0.018);
-      const tAhead = Math.min(1, clampedT + 0.018);
-      const geoBehind = sampleLegPathAt(activeReplayLeg, tBehind);
-      const geoAhead = sampleLegPathAt(activeReplayLeg, tAhead);
-      const altMid = 1 + Math.sin(Math.PI * clampedT) * peakLift;
-      const pBehind = projectPoint({ ...toUnit(geoBehind.lat, geoBehind.lon), alt: altMid }, view, projection);
-      const pAhead = projectPoint({ ...toUnit(geoAhead.lat, geoAhead.lon), alt: altMid }, view, projection);
-      if (pBehind && pAhead && Math.hypot(pAhead.x - pBehind.x, pAhead.y - pBehind.y) > 0.25) {
-        const angle = Math.atan2(pAhead.y - pBehind.y, pAhead.x - pBehind.x);
-        ctx.globalAlpha = morphAlpha;
-        drawVehicleGlyph(ctx, activeReplayLeg.kind, activeReplayLeg.vehicleType, nosePos.x, nosePos.y, angle, isDark, activeStyle.stroke);
-      }
-    }
   }
 
   ctx.setLineDash([]);
@@ -790,6 +697,7 @@ export function drawRoutesOverlay(
 
   // 4. Draw prominent, collision-avoided IATA / stop tags (top hubs always visible; zooming in reveals more).
   const placedBoxes: { x1: number; y1: number; x2: number; y2: number }[] = [];
+  if (vehicle) placedBoxes.push({ x1: vehicle.x - 18, y1: vehicle.y - 18, x2: vehicle.x + 18, y2: vehicle.y + 18 });
   const labelPadding = 4;
   ctx.save();
   ctx.textAlign = 'center';
@@ -858,6 +766,11 @@ export function drawRoutesOverlay(
     ctx.fill();
   }
 
+  // Keep the marker above stop hexes even on short crossings and at touchdown.
+  if (activeReplayLeg && vehicle) {
+    ctx.globalAlpha = morphAlpha;
+    drawVehicleGlyph(ctx, activeReplayLeg, vehicle, styleForMode(activeReplayLeg.kind, isDark).stroke);
+  }
   ctx.restore();
   return { routes: hitRoutes, stops: hitStops };
 }

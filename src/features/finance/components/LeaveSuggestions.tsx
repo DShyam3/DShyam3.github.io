@@ -113,7 +113,7 @@ function DayStrip({ bridge, bankHolidays }: { bridge: OptimalHolidayBridge; bank
 }
 
 const leaveText = (bridge: OptimalHolidayBridge) =>
-  `${bridge.leaveDaysRequired} ${bridge.leaveDaysRequired === 1 ? 'day' : 'days'}${bridge.usesBirthdayDay ? ' + birthday' : ''}`;
+  `${bridge.leaveDaysRequired} ${bridge.leaveDaysRequired === 1 ? 'day' : 'days'}${bridge.nextYearLeaveDays ? ` + ${bridge.nextYearLeaveDays} next yr` : ''}${bridge.usesBirthdayDay ? ' + birthday' : ''}`;
 
 export function LeaveSuggestions({
   plan,

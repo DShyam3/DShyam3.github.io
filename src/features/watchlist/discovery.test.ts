@@ -443,6 +443,17 @@ describe('forYouTiles', () => {
     expect(ids(forYouTiles(items, [], seen))).toEqual([1, 2, 3, 4]);
   });
 
+  it('spreads repeat reasons across pages without losing matches or moving a wildcard or preview', () => {
+    const seen = new Map<string, number>();
+    const films = [1, 2, 3, 4, 5, 6].map((id) => ({ ...rec(id), seedKey: 'movie:8' }));
+    const shows = [7, 8].map((id) => ({ ...rec(id), seedKey: 'tv:8', media: 'tv' as const }));
+    const wildcard = { ...rec(9), wildcard: true };
+    expect(ids(forYouTiles([...films, wildcard, ...shows], [], seen))).toEqual([1, 7, 2, 8, 3, 4, 9, 5, 6]);
+    seen.clear();
+    forYouTiles([shows[0]], [], seen);
+    expect(ids(forYouTiles([...films, ...shows], [], seen))).toEqual([7, 1, 2, 8, 3, 4, 5, 6]);
+  });
+
   it('does not wait for Likely seen: its tiles join after the recommendations already shown', () => {
     const seen = new Map<string, number>();
     expect(ids(forYouTiles([rec(1), rec(2)], [], seen))).toEqual([1, 2]);

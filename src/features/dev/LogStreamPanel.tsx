@@ -371,6 +371,7 @@ export function LogStreamPanel({
                         Copy debug JSON
                       </Button>
 
+                      {row.source !== 'client' && (
                       <Button
                         type="button"
                         size="sm"
@@ -384,6 +385,7 @@ export function LogStreamPanel({
                         )}
                         {row.trace_id ? 'Copy TraceQL' : 'Copy LogQL'}
                       </Button>
+                      )}
 
                       {row.trace_id && (
                         <Button
@@ -398,7 +400,7 @@ export function LogStreamPanel({
                           ) : (
                             <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                           )}
-                          trace {row.trace_id.slice(0, 8)}
+                          {row.source === 'client' ? 'Local ID' : 'Trace'} {row.trace_id.slice(0, 8)}
                         </Button>
                       )}
                     </div>

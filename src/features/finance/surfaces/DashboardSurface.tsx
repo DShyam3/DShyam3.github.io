@@ -18,6 +18,7 @@ import { useFinanceData } from '../FinanceDataContext';
 import { useFinanceTotals } from '../useFinanceTotals';
 import { useSpendingLedger } from '../useSpendingLedger';
 import { useFinanceAlerts } from '../useFinanceAlerts';
+import { newestTransactions } from '../finance-rows';
 import { useTrueLayer } from '../useTrueLayer';
 import { useMerchantLogos } from '../useMerchantLogos';
 import { useRecurringEvidence } from '../useRecurringEvidence';
@@ -53,7 +54,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
     recurrings,
     transactionFixes,
     dismissedSuggestions,
-    fetchSupabaseData,
+    refreshAfterBankSync,
     hasLoaded,
     unloaded,
   } = useFinanceData();
@@ -64,7 +65,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
   const todayIso = toISODate(todayDate);
   const todayDay = todayDate.getDate();
   const alerts = useFinanceAlerts(todayIso);
-  const { trueLayerStatus, isSyncingTrueLayer, syncAvailableAt, syncTrueLayer } = useTrueLayer(fetchSupabaseData);
+  const { trueLayerStatus, isSyncingTrueLayer, syncAvailableAt, syncTrueLayer } = useTrueLayer(refreshAfterBankSync);
   const merchantLogos = useMerchantLogos();
   const paymentEvidence = useRecurringEvidence(true);
   const setActiveTab = (tab: TabKey) => navigate(pathForTab(tab));
@@ -94,7 +95,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
     [bankAccounts],
   );
 
-  const recentTransactions = useMemo(() => mockTransactions.slice(0, 7), [mockTransactions]);
+  const recentTransactions = useMemo(() => newestTransactions(mockTransactions), [mockTransactions]);
 
   // Coming up in the next 14 days (plus any unpaid bills earlier this month)
   const comingUpBills = useMemo(

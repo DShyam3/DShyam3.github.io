@@ -39,6 +39,12 @@ describe('pathForTab', () => {
     expect(pathForTab('tax-calculator')).toBe('/finance/income/tax-calculator');
     expect(pathForTab('money-hub')).toBe('/finance/income/money-hub');
   });
+
+  it('opens Income on its own page, whose sub pages own the segments below it', () => {
+    expect(pathForTab('tax-income')).toBe('/finance/income');
+    expect(tabFromPath('income', 'payslips')).toBe('tax-income');
+    expect(tabFromPath('income', 'old')).toBe('tax-income');
+  });
 });
 
 describe('pathForSurface', () => {

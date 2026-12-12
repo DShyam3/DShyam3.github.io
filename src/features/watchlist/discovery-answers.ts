@@ -2,9 +2,8 @@ import type { DiscoveryMedia } from './discovery';
 
 /**
  * Why a title was turned down. `not_interested` is the per-title button and
- * hides the title everywhere. `skip` is FOR YOU's bulk Skip these: it says
- * no to a page of suggestions, not to the titles, so it hides a title from
- * the suggestion lists for `SKIP_DAYS` and never from franchise cards.
+ * hides the title everywhere. Skip these in Upcoming and For you hides a
+ * batch from suggestion lists for `SKIP_DAYS` and leaves franchise cards alone.
  */
 export type DismissReason = 'not_interested' | 'skip';
 /** Where the answer was given; `unknown` for answers older than the column. */

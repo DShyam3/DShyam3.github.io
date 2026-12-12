@@ -103,7 +103,7 @@
 
 @media (max-width: 639px) {
   .travel-views { width: 100%; justify-content: space-between; gap: 0; }
-  .travel-views button { font-size: 0.75rem; padding-inline: 0.5rem; }
+  .travel-views button { font-size: 0.75rem; padding-inline: 0.25rem; }
   .travel-views button svg { display: none; }
   .travel-nav .ui-button { min-height: 2.75rem; }
 }
@@ -347,6 +347,7 @@
 
 /* Map column — always align to start so it doesn't stretch */
 .travel-map-col {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -408,8 +409,19 @@
 }
 
 @media (max-width: 480px) {
+  .travel-dot-tooltip { flex-basis: 5.5rem; }
   .travel-atlas-header .travel-layer-menu { min-width: 2.75rem; padding: 0; justify-content: center; }
   .travel-layer-menu span, .travel-layer-menu svg:last-child { display: none; }
+}
+
+@container (max-width: 36rem) {
+  .travel-replay > p { display: none; }
+  .travel-replay { max-width: 15rem; }
+}
+
+@container (max-width: 16rem) {
+  .travel-dot-tooltip > svg { display: none; }
+  .travel-replay img { display: none; }
 }
 
 .travel-tooltip-flag {

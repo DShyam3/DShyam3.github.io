@@ -47,12 +47,12 @@ export default function BankAccountsSection() {
     bankAccounts,
     mockTransactions,
     recurrings,
-    creditScores,
-    memberships,
+    currentLoadGenerations,
     saveDataToSupabase,
     deleteFinanceRows,
     setBankAccounts,
     fetchSupabaseData,
+    refreshAfterBankSync,
     unloaded,
   } = useFinanceData();
   const { ledger: spendingLedger, exclusionsUnreliable } = useSpendingLedger();
@@ -65,7 +65,7 @@ export default function BankAccountsSection() {
     connectTrueLayer,
     disconnectTrueLayer,
     syncTrueLayer,
-  } = useTrueLayer(fetchSupabaseData);
+  } = useTrueLayer(refreshAfterBankSync);
 
   /* Blank means the limit is unknown, which is not the same as £0: an unknown
      limit leaves the card out of utilisation instead of counting it as maxed. */
@@ -94,7 +94,28 @@ export default function BankAccountsSection() {
     color: 'hsl(var(--muted-foreground))'
   });
 
-  const handleAddAccount = (e: React.FormEvent) => {
+  const [savingAccount, setSavingAccount] = useState(false);
+  const draftId = React.useRef<string | null>(null);
+  const closeAddAccount = () => {
+    draftId.current = null;
+    setIsAddAccountOpen(false);
+    setNewAccount({ name: '', type: 'checking', issuer: '', balance: '', annualFee: '', openedOn: null, useCase: '', emoji: '', color: 'hsl(var(--muted-foreground))' });
+  };
+  const saveAccounts = async (updated: BankAccount[]) => {
+    if (savingAccount) return false;
+    setSavingAccount(true);
+    const builtAt = currentLoadGenerations();
+    const saved = await saveDataToSupabase('accounts', { bankAccounts: updated }, builtAt);
+    if (!saved || currentLoadGenerations().finance_bank_accounts !== builtAt.finance_bank_accounts) {
+      await fetchSupabaseData({ skipStaticReference: true });
+    } else {
+      setBankAccounts(current => current === bankAccounts ? updated : current);
+    }
+    setSavingAccount(false);
+    return saved;
+  };
+
+  const handleAddAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAccount.name || !newAccount.issuer) {
       toast({ title: 'Error', description: 'Please fill in name and issuer.', variant: 'destructive' });
@@ -106,26 +127,27 @@ export default function BankAccountsSection() {
       annualFee: newAccount.annualFee === '' ? 0 : newAccount.annualFee,
       emoji: newAccount.emoji || getAccountDefaultEmoji(newAccount.type, newAccount.name),
       color: newAccount.color || getAccountDefaultColor(newAccount.name),
-      id: 'a_' + Date.now()
+      id: draftId.current ??= 'a_' + crypto.randomUUID()
     };
-    const updated = [...bankAccounts, created];
-    setBankAccounts(updated);
-    saveDataToSupabase('accounts', { bankAccounts: updated, memberships, creditScores });
-    setIsAddAccountOpen(false);
-    setNewAccount({ name: '', type: 'checking', issuer: '', balance: '', annualFee: '', openedOn: null, useCase: '', emoji: '', color: 'hsl(var(--muted-foreground))' });
+    const updated = [...bankAccounts.filter(a => a.id !== created.id), created];
+    if (!(await saveAccounts(updated))) return;
+    closeAddAccount();
     toast({ title: 'Account Added', description: `Added ${created.name}.` });
   };
 
-  const handleEditAccount = (e: React.FormEvent) => {
+  const handleEditAccount = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeAccount) return;
+    if (!bankAccounts.some(a => a.id === activeAccount.id)) {
+      toast({ title: 'Account no longer available', variant: 'destructive' });
+      return;
+    }
     // Only the fields changed in the dialog, applied to the account as it is
     // now: the dialog's copy dates from when it opened, and a bank sync since
     // may have moved the balance.
     const changed = editBase ? editedFields(editBase, activeAccount) : activeAccount;
     const updated = bankAccounts.map(a => a.id === activeAccount.id ? { ...a, ...changed } : a);
-    setBankAccounts(updated);
-    saveDataToSupabase('accounts', { bankAccounts: updated, memberships, creditScores });
+    if (!(await saveAccounts(updated))) return;
     setIsEditAccountOpen(false);
     setActiveAccount(null);
     toast({ title: 'Account Updated', description: 'Successfully saved changes.' });
@@ -149,11 +171,10 @@ export default function BankAccountsSection() {
       onConfirm: () => performDeleteAccount(id),
     });
 
-  const handleToggleClosedAccount = (account: BankAccount) => {
+  const handleToggleClosedAccount = async (account: BankAccount) => {
     const nextClosedOn = account.closedOn ? null : toISODate(new Date());
     const updated = bankAccounts.map(a => (a.id === account.id ? { ...a, closedOn: nextClosedOn } : a));
-    setBankAccounts(updated);
-    saveDataToSupabase('accounts', { bankAccounts: updated, memberships, creditScores });
+    if (!(await saveAccounts(updated))) return;
     toast({
       title: nextClosedOn ? 'Account closed' : 'Account reopened',
       description: nextClosedOn
@@ -479,7 +500,7 @@ export default function BankAccountsSection() {
       </Dialog>
 
       {/* DIALOG: Add Account */}
-      <Dialog open={isAddAccountOpen} onOpenChange={setIsAddAccountOpen}>
+      <Dialog open={isAddAccountOpen} onOpenChange={open => { if (!open && !savingAccount) closeAddAccount(); }}>
         <DialogContent className="sm:rounded-lg border border-border/40 bg-card max-w-sm font-mono shadow-none">
           <DialogHeader>
             <DialogTitle className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground">Add Bank Account</DialogTitle>
@@ -622,8 +643,8 @@ export default function BankAccountsSection() {
               </div>
             </div>
             <DialogFooter className="pt-4 gap-2 sm:gap-0">
-              <Button variant="outline" type="button" onClick={() => setIsAddAccountOpen(false)} className="rounded-lg h-9 px-4 text-xs font-mono border-border/40">Cancel</Button>
-              <Button type="submit" className="rounded-lg h-9 px-4 text-xs font-mono bg-primary text-primary-foreground">Save Account</Button>
+              <Button variant="outline" type="button" disabled={savingAccount} onClick={closeAddAccount} className="rounded-lg h-9 px-4 text-xs font-mono border-border/40">Cancel</Button>
+              <Button type="submit" disabled={savingAccount} className="rounded-lg h-9 px-4 text-xs font-mono bg-primary text-primary-foreground">Save Account</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -783,7 +804,7 @@ export default function BankAccountsSection() {
               </div>
               <DialogFooter className="pt-4 gap-2 sm:gap-0">
                 <Button variant="outline" type="button" onClick={() => setIsEditAccountOpen(false)} className="rounded-lg h-9 px-4 text-xs font-mono border-border/40">Cancel</Button>
-                <Button type="submit" className="rounded-lg h-9 px-4 text-xs font-mono bg-primary text-primary-foreground">Save Changes</Button>
+                <Button type="submit" disabled={savingAccount} className="rounded-lg h-9 px-4 text-xs font-mono bg-primary text-primary-foreground">Save Changes</Button>
               </DialogFooter>
             </form>
           )}

@@ -415,11 +415,16 @@ export function forYouTiles(
   seen: Map<string, number>,
 ): DiscoveryItem[] {
   const keyOf = (item: DiscoveryItem) => discoveryKey(item.media, item.id);
+  // A whole page can have just one seed left after filtering. Take turns
+  // across loaded pages too, leaving wildcards in their allotted places.
+  const matches = interleaveBySeed(recommendations.filter((item) => !item.wildcard), Infinity);
+  let next = 0;
+  const mixed = recommendations.map((item) => item.wildcard ? item : matches[next++]);
   const tiles: DiscoveryItem[] = [];
   for (let i = 0; i < likelySeen.length; i++) {
-    tiles.push(...recommendations.slice(i * 3, i * 3 + 3), likelySeen[i]);
+    tiles.push(...mixed.slice(i * 3, i * 3 + 3), likelySeen[i]);
   }
-  tiles.push(...recommendations.slice(likelySeen.length * 3));
+  tiles.push(...mixed.slice(likelySeen.length * 3));
   return keepFirstSeenOrder(tiles, keyOf, seen);
 }
 

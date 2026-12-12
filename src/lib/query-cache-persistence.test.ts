@@ -13,6 +13,7 @@ import {
   PUBLIC_CACHE_VERSION,
   RESTORE_TIMEOUT_MS,
   waitForPublicQueryRestore,
+  trimDiscoveryPages,
 } from './query-cache-persistence';
 
 interface StoredRecord {
@@ -345,4 +346,40 @@ describe('buildPublicSnapshot & hydratePublicSnapshot', () => {
     expect(hydratePublicSnapshot(fresherTarget, snapshot, now + 6_000)).toBe(0);
     expect(fresherTarget.getQueryData(['books', '*'])).toEqual([{ id: 'fresh' }]);
   });
+});
+
+it('evicts only old inactive recommendation pages, keeping offline titles', () => {
+  const client = new QueryClient();
+  const key = (n: number) => ['watchlist', n % 2 ? 'discovery-person' : 'discovery-source', n];
+  client.setQueryData(['watchlist', 'title-details'], 'offline');
+  for (let i = 1; i <= 65; i++) client.setQueryData(key(i), i, { updatedAt: i });
+  trimDiscoveryPages(client);
+  expect(client.getQueryCache().getAll()).toHaveLength(61);
+  expect(client.getQueryData(key(5))).toBeUndefined();
+  expect(client.getQueryData(key(6))).toBe(6);
+  expect(client.getQueryData(['watchlist', 'title-details'])).toBe('offline');
+  client.clear();
+});
+
+it('ignores a restore that finishes after sign-out', async () => {
+  const client = new QueryClient();
+  const key = ['watchlist', 'discovery-source', 1];
+  client.setQueryData(key, 'prior session');
+  const entry = buildPublicSnapshot(client).state.queries[0];
+  client.clear();
+  const { read } = fakeIndexedDb(new Map([[entry.queryHash, { version: PUBLIC_CACHE_VERSION, entry }]]));
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('document', new EventTarget());
+  const detach = attachPublicQueryPersistence(client);
+  try {
+    const done = flushPublicQueryPersistence(client, { force: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    read.onsuccess();
+    await done;
+    expect(client.getQueryData(key)).toBeUndefined();
+  } finally {
+    detach();
+    vi.unstubAllGlobals();
+  }
 });

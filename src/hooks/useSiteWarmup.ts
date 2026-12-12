@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useQueryClient, type FetchQueryOptions } from '@tanstack/react-query';
+import { useIsRestoring, useQueryClient, type FetchQueryOptions } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { collections } from '@/collections/registry';
 import { collectionQuery } from '@/collections/useCollection';
@@ -13,6 +13,8 @@ import { visitedCitiesQuery } from '@/features/travel/useVisitedCities';
 import { visitedCountriesQuery } from '@/features/travel/useVisitedCountries';
 import { collectionPartsQuery } from '@/features/watchlist/collection-parts-query';
 import { diaryQueryOptions } from '@/features/watchlist/diary-query';
+import { dismissedSuggestionsQuery } from '@/features/watchlist/useDismissedSuggestions';
+import { discoveryLoading } from '@/features/watchlist/discovery-idle';
 import { watchlistLibraryQuery } from '@/features/watchlist/library-query';
 import { watchlistRatingsQuery } from '@/features/watchlist/ratings-query';
 import { scheduleQuery } from '@/features/watchlist/useSchedule';
@@ -26,154 +28,149 @@ import {
   watchlistEventsQuery,
 } from '@/features/watchlist/useWatchlistNews';
 import { viewingOrdersQueryOptions } from '@/features/watchlist/viewing-orders-query';
-import { prefersSavedData, whenIdle, warmChunk } from '@/lib/idle';
-import { imageCacheQuery } from '@/lib/images/image-cache';
+import { prefersSavedData } from '@/lib/idle';
+import { imageCacheQuery, storedImageUrl, type ImageCacheRow } from '@/lib/images/image-cache';
 import { EDUCATION_READ, EXPERIENCE_READ } from './useResume';
 import { ABOUT_READ } from './useSiteContent';
 import { supabaseTableQuery } from './useSupabaseTable';
 
-/**
- * Progressively warms code chunks and Supabase reads in staged idle tiers so
- * moving between sections (Watchlist ↔ Finance, internal tabs, Travel, Books,
- * EDC) is a render rather than a round trip — without firing 50+ requests in
- * one burst on startup.
- *
- * - **Stage 1 (immediate idle):** Sibling tabs of the section the user is on.
- * - **Stage 2 (+1.5 s idle):** The other major sections (Watchlist, Travel,
- *   Finance chunks/status) and route chunks.
- * - **Finance ledger (+2.5 s idle, admin only):** `requestFinance` mounts the
- *   Finance provider, so its rows load in the background and opening Finance
- *   later is a render. Past stage 1, so the page on screen reads first.
- * - **Stage 3 (+4.5 s idle):** Remaining collections (Books, EDC/Inventory,
- *   Projects, Links, Recipes, etc.).
- *
- * `prefetchQuery` skips anything still fresh (including entries hydrated from
- * IndexedDB), so stages never duplicate work. Waits for auth to settle so
- * admin-only reads are warmed only for the admin account.
- */
+import { useActiveApp } from '@/apps/useActiveApp';
+import { inventoryCollection, type InventoryRow } from '@/collections/inventory';
+import { linkChecksQuery } from '@/collections/components/LinkCheckStatus';
+import { newsQueries } from '@/features/news/useNewsData';
+import { isInEdc } from '@/features/inventory/edc/categories';
+import { siteQueue, type Task } from './site-queue';
+
+/** Warm owner destinations once per session. Public visits only signal intent. */
 export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
-  const queryClient = useQueryClient();
-  const { session, isAdmin, isAuthLoading } = useAuth();
+  const client = useQueryClient();
+  const { session, isAdmin, isAuthLoading, mfaRequired, confirmedAdmin } = useAuth();
   const userId = session?.user.id;
+  const owner = Boolean(userId && isAdmin && confirmedAdmin);
+  const restoring = useIsRestoring();
+  const app = useActiveApp();
+  const eligible = !!app && (app.wildcard || app.basePath === window.location.pathname.replace(/\/$/, '') ||
+    (app.basePath === '/' && window.location.pathname === '/') || app.subRoutes?.some(route => route.path === window.location.pathname) === true);
 
   useEffect(() => {
-    if (isAuthLoading || prefersSavedData()) return;
-
-    let cancelled = false;
-    const timers: Array<ReturnType<typeof setTimeout>> = [];
-    const idleCancels: Array<() => void> = [];
-
-    const prefetchAll = (reads: FetchQueryOptions[]) => {
-      for (const read of reads) void queryClient.prefetchQuery(read);
+    if (!eligible || restoring || isAuthLoading || mfaRequired || (isAdmin && !owner) || prefersSavedData()) return;
+    const queue = siteQueue();
+    const read = (options: FetchQueryOptions): Task => () => client.prefetchQuery({ ...options, meta: { ...options.meta, warm: true } });
+    const chunks: Record<string, Task[]> = {
+      '/watchlist/library': [() => import('@/features/watchlist/WatchlistPage')],
+      '/watchlist/favourites': [() => import('@/pages/WatchlistFavourites')],
+      '/watchlist/finished': [() => import('@/pages/WatchlistFinished')],
+      '/watchlist/diary': [() => import('@/pages/WatchlistDiary')],
+      '/watchlist/franchises': [() => import('@/pages/WatchlistFranchises')],
+      '/watchlist/facts': [() => import('@/pages/WatchlistFacts')],
+      '/thoughts/year-in-hours': [() => import('@/pages/YearInHours'), () => import('@/features/thoughts/YearInHours')],
     };
+    const library = [read(watchlistLibraryQuery), read(watchlistRatingsQuery)];
+    const parts = read(collectionPartsQuery);
+    const inventory = collectionQuery(inventoryCollection);
+    const images = read(imageCacheQuery as FetchQueryOptions);
+    const tasks: Record<string, Task[]> = {
+      '/': [
+        read(supabaseTableQuery('site_content', EXPERIENCE_READ)),
+        read(supabaseTableQuery('site_content', EDUCATION_READ)),
+        read(supabaseTableQuery('site_content', ABOUT_READ)),
+        read(favouriteTitlesQuery),
+      ],
+      '/travel': [
+        () => import('@/features/travel/TravelPage'),
+        read(visitedCountriesQuery), read(visitedCitiesQuery),
+        read(travelJournalQuery(userId, owner)),
+        () => import('@/components/dot-matrix/DotMatrixGlobe').then(m => m.warmGlobeData()),
+      ],
+      '/watchlist': [
+        ...library,
+        read(scheduleQuery), read(pinnedTitleQuery), read(recentEpisodesQuery(30)), read(recentMoviesQuery(30)),
+        read(upcomingEpisodesQuery), read(upcomingMoviesQuery), read(watchlistEventsQuery(30)), read(recentAnnouncementsQuery(30)),
+      ],
+      '/watchlist/discover': [...library, parts],
+      '/watchlist/diary': [...library, read(diaryQueryOptions)],
+      '/watchlist/franchises': [...library, parts, read(viewingOrdersQueryOptions)],
+      '/news': [() => import('@/features/news/NewsPage'), ...newsQueries.map(read)],
+    };
+    for (const config of collections) {
+      if (owner || !config.adminOnly) tasks[config.path] = [read(collectionQuery(config))];
+    }
+    tasks['/inventory'].push(images);
+    tasks['/links'].push(images);
+    tasks['/news'].push(...tasks['/inventory'].slice(0, 1));
 
-    const scheduleStage = (delayMs: number, run: () => void) => {
-      const enqueueIdle = () => {
-        if (cancelled) return;
-        idleCancels.push(whenIdle(() => {
-          if (!cancelled) run();
-        }));
+    if (owner) {
+      tasks['/finance'] = [
+        async () => requestFinance(true),
+        sectionChunks.dashboard,
+        async () => {
+          const status = await client.fetchQuery({ ...trueLayerConnectionQuery, meta: { warm: true } });
+          if (status?.connections?.length) queue.add([read(bankSyncLogQuery as FetchQueryOptions)]);
+        },
+        read(merchantLogosQuery),
+      ];
+      tasks['/links'].push(read(linkChecksQuery));
+      const answers = read(dismissedSuggestionsQuery);
+      tasks['/watchlist/franchises'].push(answers);
+      tasks['/watchlist/discover'].push(answers);
+    }
+    const destination = (path: string) => {
+      if (owner && path.startsWith('/finance/')) {
+        const section = Object.entries(sectionChunks).find(([key]) => path.endsWith('/' + key));
+        return [...tasks['/finance'], ...(section ? [section[1]] : [])];
+      }
+      const data = tasks[path] ?? (path.startsWith('/watchlist/') ? library : []);
+      return [...(chunks[path] ?? []), ...data];
+    };
+    const intent = (event: Event) => {
+      const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!(link instanceof HTMLAnchorElement) || link.origin !== location.origin || link.hasAttribute('download')) return;
+      if (link.pathname !== location.pathname) queue.add(destination(link.pathname), true);
+    };
+    document.addEventListener('pointerover', intent);
+    document.addEventListener('pointerdown', intent);
+    document.addEventListener('focusin', intent);
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (owner) {
+      const path = location.pathname;
+      const start = performance.now();
+      const warm = () => {
+        // Discover's first picks can need multiple round trips on a slow connection.
+        if (discoveryLoading(client, location.pathname) || (performance.now() - start < 1200 && client.isFetching({ type: 'active' }))) {
+          timer = setTimeout(warm, 100);
+          return;
+        }
+        queue.add([
+          ...tasks['/finance'], ...tasks['/travel'], ...tasks['/inventory'],
+          ...(path.startsWith('/watchlist/') ? destination(path) : []),
+          ...destination('/watchlist/library'), ...tasks['/watchlist'],
+          ...destination('/watchlist/diary'), ...destination('/watchlist/franchises'),
+          ...tasks['/'], ...collections.flatMap(c => tasks[c.path] ?? []),
+          ...tasks['/news'], ...Object.values(sectionChunks),
+          ...Object.entries(chunks).flatMap(([url, imports]) => url.startsWith('/watchlist/') ? imports : []),
+          async () => {
+            const rows = client.getQueryData<InventoryRow[]>(inventory.queryKey) ?? [];
+            const cache = client.getQueryData<ImageCacheRow[]>(imageCacheQuery.queryKey) ?? [];
+            const paths = new Map(cache.map(r => [r.source_url, r.storage_path]));
+            for (const row of rows.filter(isInEdc).slice(0, 4)) {
+              const copy = row.image && paths.get(row.image);
+              if (!copy) continue;
+              const image = new Image();
+              image.fetchPriority = 'low';
+              image.src = storedImageUrl(copy);
+            }
+          },
+        ]);
       };
-      if (delayMs === 0) {
-        enqueueIdle();
-      } else {
-        timers.push(setTimeout(enqueueIdle, delayMs));
-      }
-    };
-
-    const pathname = typeof window !== 'undefined' ? window.location.pathname : '/';
-
-    const homeReads: FetchQueryOptions[] = [
-      supabaseTableQuery('site_content', EXPERIENCE_READ),
-      supabaseTableQuery('site_content', EDUCATION_READ),
-      supabaseTableQuery('site_content', ABOUT_READ),
-      favouriteTitlesQuery,
-    ];
-
-    const watchlistReads: FetchQueryOptions[] = [
-      watchlistLibraryQuery,
-      watchlistRatingsQuery,
-      scheduleQuery,
-      diaryQueryOptions,
-      viewingOrdersQueryOptions,
-      collectionPartsQuery,
-      pinnedTitleQuery,
-      recentEpisodesQuery(30),
-      recentMoviesQuery(30),
-      upcomingEpisodesQuery,
-      upcomingMoviesQuery,
-      watchlistEventsQuery(30),
-      recentAnnouncementsQuery(30),
-    ];
-
-    const travelReads: FetchQueryOptions[] = [
-      visitedCountriesQuery,
-      visitedCitiesQuery,
-      travelJournalQuery(userId, isAdmin),
-    ];
-
-    const financeReads: FetchQueryOptions[] = isAdmin
-      ? [trueLayerConnectionQuery, merchantLogosQuery, bankSyncLogQuery as FetchQueryOptions]
-      : [];
-
-    const collectionReads: FetchQueryOptions[] = [
-      ...collections.filter((c) => isAdmin || !c.adminOnly).map(collectionQuery),
-      // Inventory and Links cards wait on it before showing a picture.
-      imageCacheQuery as FetchQueryOptions,
-    ];
-
-    const warmFinanceCode = () => {
-      if (!isAdmin) return;
-      warmChunk(() => import('@/features/finance/FinancePage'));
-      Object.values(sectionChunks).forEach(warmChunk);
-    };
-
-    // Stage 1: warm the sibling tabs of whichever section the user opened.
-    scheduleStage(0, () => {
-      if (pathname.startsWith('/watchlist')) {
-        warmChunk(() => import('@/features/watchlist/WatchlistPage'));
-        // Let Discover's answers and first picks lead. Stage 2 still warms Today.
-        prefetchAll(pathname.startsWith('/watchlist/discover')
-          ? [watchlistLibraryQuery, watchlistRatingsQuery, collectionPartsQuery]
-          : watchlistReads);
-      } else if (pathname.startsWith('/finance')) {
-        warmFinanceCode();
-        prefetchAll(financeReads);
-      } else if (pathname.startsWith('/travel')) {
-        warmChunk(() => import('@/features/travel/TravelPage'));
-        prefetchAll(travelReads);
-      } else {
-        prefetchAll(homeReads);
-      }
-    });
-
-    // Stage 2: warm the other major sections and split route chunks.
-    scheduleStage(1_500, () => {
-      warmChunk(() => import('@/features/travel/TravelPage'));
-      warmChunk(() => import('@/components/dot-matrix/DotMatrixGlobe').then((m) => { m.warmGlobeData(); }));
-      warmChunk(() => import('@/features/watchlist/WatchlistPage'));
-      warmFinanceCode();
-      prefetchAll([
-        ...homeReads,
-        ...watchlistReads,
-        ...travelReads,
-        ...financeReads,
-      ]);
-    });
-
-    scheduleStage(2_500, () => {
-      if (isAdmin) requestFinance(true);
-    });
-
-    // Stage 3: warm all remaining collections (Books, EDC/Inventory, Projects, etc.).
-    scheduleStage(4_500, () => {
-      prefetchAll(collectionReads);
-    });
-
+      timer = setTimeout(warm, 180);
+    }
     return () => {
-      cancelled = true;
-      for (const timer of timers) clearTimeout(timer);
-      for (const cancel of idleCancels) cancel();
+      clearTimeout(timer);
+      queue.stop();
+      document.removeEventListener('pointerover', intent);
+      document.removeEventListener('pointerdown', intent);
+      document.removeEventListener('focusin', intent);
     };
-  }, [queryClient, userId, isAdmin, isAuthLoading, requestFinance]);
+  }, [client, eligible, userId, owner, isAdmin, restoring, isAuthLoading, mfaRequired, requestFinance]);
 }

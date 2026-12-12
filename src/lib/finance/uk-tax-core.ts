@@ -871,6 +871,17 @@ export type {
   Resolved as _UkTaxResolved,
 };
 
+/** A region's income tax bands on taxable income, lowest first (the last limit is Infinity): copies, so the rules stay untouched. */
+export const ukIncomeTaxBands = (region: UkTaxRegion): Band[] => RULES.bands[region].map(b => ({ ...b }));
+
+/** Student loan repayment thresholds (£/yr) and rates, for showing the rules beside the figures. */
+export const ukStudentLoanRules = () => ({
+  undergradThreshold: { ...RULES.undergradThreshold },
+  undergradRate: RULES.studentLoanRate,
+  postgradThreshold: RULES.postgradThreshold,
+  postgradRate: RULES.postgradRate,
+});
+
 /** @internal Shared with `./uk-tax-curves`. */
 export const _ukTaxInternals = {
   RULES,

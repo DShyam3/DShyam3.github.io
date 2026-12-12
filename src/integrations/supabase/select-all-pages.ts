@@ -8,6 +8,23 @@ export const PAGE_ROWS = 1000;
 /** Whole reads attempted before giving up. Reads are idempotent. */
 const READ_ATTEMPTS = 2;
 
+// Share the budget across large reads. First pages, interactive reads and writes bypass it.
+const PAGE_CONCURRENCY = 4;
+const waiting: Array<() => void> = [];
+let available = PAGE_CONCURRENCY;
+
+async function nextPage<T>(read: () => PromiseLike<T>): Promise<T> {
+  if (available) available--;
+  else await new Promise<void>(resolve => waiting.push(resolve));
+  try {
+    return await read();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else available++;
+  }
+}
+
 type ReadError = { message: string };
 type PageResult<Row> = { data: Row[] | null; error: ReadError | null; count?: number | null };
 type ReadResult<Row> = { data: Row[]; error: null } | { data: null; error: ReadError };
@@ -28,17 +45,18 @@ const readOnce = async <Row>(
     // Use the server's actual page size (respecting any server-side max_rows cap
     // lower than PAGE_ROWS) to slice remaining ranges and fetch them in parallel.
     const step = firstRows.length;
-    const ranges: Array<[number, number]> = [];
-    for (let from = step; from < expected; from += step) {
-      ranges.push([from, from + PAGE_ROWS - 1]);
-    }
-    const rest = await Promise.all(ranges.map(([from, to]) => page(from, to)));
-    for (const res of rest) {
-      if (res.error) return { data: null, error: res.error };
-      if (typeof res.count !== 'number' || res.count !== expected) {
-        return { data: null, error: { message: 'Rows changed while they were being read.' } };
+    for (let start = step; start < expected; start += step * PAGE_CONCURRENCY) {
+      const batch = [];
+      for (let from = start; from < expected && batch.length < PAGE_CONCURRENCY; from += step) {
+        batch.push(nextPage(() => page(from, from + PAGE_ROWS - 1)));
       }
-      for (const row of res.data ?? []) rows.set(keyOf(row), row);
+      for (const res of await Promise.all(batch)) {
+        if (res.error) return { data: null, error: res.error };
+        if (res.count !== expected) {
+          return { data: null, error: { message: 'Rows changed while they were being read.' } };
+        }
+        for (const row of res.data ?? []) rows.set(keyOf(row), row);
+      }
     }
   }
 
