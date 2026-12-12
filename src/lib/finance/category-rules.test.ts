@@ -136,6 +136,37 @@ describe('matchesCategoryRule', () => {
   });
 });
 
+describe('a pattern taken from the merchant clean-up', () => {
+  const rule = { merchant_pattern: 'subway lee', direction: null } as const;
+
+  it('matches the bank text it came from, digits and all', () => {
+    expect(matchesCategoryRule({ name: 'SUBWAY 44424-0 LEE ON THE SO GB', amount: 5 }, rule)).toBe(true);
+  });
+
+  it('leaves a hand-written pattern to its literal match, so cleaning cannot widen it', () => {
+    expect(matchesCategoryRule({ name: 'AMAZON PRIME', amount: 5 }, { merchant_pattern: 'amazon.co.uk', direction: null })).toBe(false);
+    expect(matchesCategoryRule({ name: 'STEAM ROOM SPA', amount: 5 }, { merchant_pattern: 'PAYPAL *STEAM', direction: null })).toBe(false);
+  });
+});
+
+describe('a row reviewed before it had a category', () => {
+  const rule: CategoryRule = { id: 'r', merchant_pattern: 'tesco', category: 'Groceries' };
+
+  it('is filed by a rule, while a reviewed real category is kept', () => {
+    const rows = [
+      { id: 'a', name: 'TESCO', category: 'Wants', isReviewed: true },
+      { id: 'b', name: 'TESCO', category: 'Gifts', isReviewed: true },
+    ];
+    expect(applyCategoryRules(rows, [rule]).map(t => t.category)).toEqual(['Groceries', 'Gifts']);
+    expect(calculateRuleImpact(rows, rule).unmodifiedCount).toBe(1);
+  });
+
+  it('judges a row shown with a read-time category by the category stored', () => {
+    const shown = [{ id: 'a', name: 'TESCO', category: 'Food & Drink', storedCategory: 'Wants', isReviewed: true }];
+    expect(calculateRuleImpact(shown, rule).unmodifiedCount).toBe(1);
+  });
+});
+
 describe('applyCategoryRules', () => {
   interface TestTx {
     id: string;

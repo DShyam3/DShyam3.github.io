@@ -1,15 +1,14 @@
-import { useState, Suspense } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import { Toaster as Sonner } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { IsRestoringProvider, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { ThemeProvider } from 'next-themes';
 import { DisplayModeProvider } from '@/contexts/DisplayModeContext';
 import { OpeningSequence } from '@/components/layout/OpeningSequence';
 import { useTimeBasedTheme } from '@/hooks/useTimeBasedTheme';
-import { useSiteWarmup } from '@/hooks/useSiteWarmup';
 import { useRouteMeta } from '@/hooks/useRouteMeta';
-import { attachPublicQueryPersistence } from '@/lib/query-cache-persistence';
+import { attachPublicQueryPersistence, waitForPublicQueryRestore } from '@/lib/query-cache-persistence';
 import { PageLoader } from '@/components/layout/PageLoader';
 import { RouteErrorBoundary } from '@/components/layout/RouteErrorBoundary';
 import { FinanceSession } from '@/features/finance/FinanceSession';
@@ -21,12 +20,6 @@ import { WorkspaceInspectorProvider } from './contexts/WorkspaceInspectorContext
 
 import Auth from './pages/Auth';
 import NotFound from './pages/NotFound';
-
-/** Invisible component that warms every page's code and rows on idle (see useSiteWarmup). */
-function SiteWarmup() {
-  useSiteWarmup();
-  return null;
-}
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -47,6 +40,21 @@ const queryClient = new QueryClient({
 
 attachPublicQueryPersistence(queryClient);
 
+// A stalled storage driver must not delay live reads on a cold visit.
+function RestoringQueries({ children }: { children: React.ReactNode }) {
+  const [restoring, setRestoring] = useState(true);
+  useEffect(() => {
+    const done = () => setRestoring(false);
+    const timer = setTimeout(done, 100);
+    void waitForPublicQueryRestore(queryClient).then(() => {
+      clearTimeout(timer);
+      done();
+    });
+    return () => clearTimeout(timer);
+  }, []);
+  return <IsRestoringProvider value={restoring}>{children}</IsRestoringProvider>;
+}
+
 // Flattened providers component
 // WatchlistProvider is deliberately NOT here: it mounts inside WatchlistLayout
 // (see `src/apps/routes.tsx`) so its fetch only runs under `/watchlist/*`.
@@ -54,8 +62,7 @@ const AppProviders = ({ children }: { children: React.ReactNode }) => (
   <AuthProvider>
     <DotMatrixProvider>
       <WorkspaceInspectorProvider>
-        <SiteWarmup />
-        <FinanceSession>{children}</FinanceSession>
+        <RestoringQueries><FinanceSession>{children}</FinanceSession></RestoringQueries>
       </WorkspaceInspectorProvider>
     </DotMatrixProvider>
   </AuthProvider>

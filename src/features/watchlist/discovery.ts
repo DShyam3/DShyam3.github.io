@@ -85,15 +85,16 @@ export function discoverySeeds(
   today = new Date(),
   type: LibraryType = 'all',
 ): DiscoverySeed[] {
-  const usable = watchlist.filter(usableSeed);
+  const usable = watchlist.filter((item) => (type === 'all' || mediaOf(item) === type) && usableSeed(item));
   const blocked = new Set(
-    watchlist.filter((item) => item.tmdb_id && !usable.includes(item)).map((item) => discoveryKey(mediaOf(item), item.tmdb_id!)),
+    watchlist.filter((item) => item.tmdb_id && !usableSeed(item)).map((item) => discoveryKey(mediaOf(item), item.tmdb_id!)),
   );
   const favouriteKeys = favouriteKeysOf(favourites);
   // Once per title: status walks a series' episodes, and the sort below asks often.
-  const seenOf = new Map(usable.map((item) => [item, seenInLibrary(item, today)]));
+  const status = new Map(usable.map((item) => [item, libraryStatus(item, today)]));
+  const seenOf = new Set(usable.filter((item) => item.personal_rating != null || SEEN_STATUSES.has(status.get(item)!)));
   const seed = (item: WatchlistItem, reason: string): DiscoverySeed => {
-    const seen = seenOf.get(item) ?? false;
+    const seen = seenOf.has(item);
     const loved = favouriteKeys.has(discoveryKey(mediaOf(item), item.tmdb_id!)) || (item.personal_rating ?? 0) >= 9;
     return { id: item.tmdb_id!, media: mediaOf(item), title: item.title, reason, limit: seedLimit(loved, seen), seen };
   };
@@ -102,36 +103,35 @@ export function discoverySeeds(
 
   const rated = usable
     .filter((item) => (item.personal_rating ?? 0) >= 8)
-    .sort((a, b) => Number(hasFranchise(b)) - Number(hasFranchise(a)) || (b.personal_rating ?? 0) - (a.personal_rating ?? 0) || a.title.localeCompare(b.title))
+    .sort((a, b) => (b.personal_rating ?? 0) - (a.personal_rating ?? 0) || Number(hasFranchise(b)) - Number(hasFranchise(a)) || a.title.localeCompare(b.title))
     .map((item) => seed(item, `Because you rated ${item.title} ${item.personal_rating}/10`));
   const favoured = favourites
-    .filter((item) => item.tmdb_id && !blocked.has(discoveryKey(item.media_type, item.tmdb_id)))
+    .filter((item) => (type === 'all' || item.media_type === type) && item.tmdb_id && !blocked.has(discoveryKey(item.media_type, item.tmdb_id)))
     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '') || a.title.localeCompare(b.title))
     .map((item): DiscoverySeed => ({ id: item.tmdb_id!, media: item.media_type, title: item.title, reason: `Because you favourited ${item.title}`, limit: SEED_LIMITS.loved, seen: true }));
   const recent = usable
     .filter((item) => item.watched_at)
-    .sort((a, b) => Number(hasFranchise(b)) - Number(hasFranchise(a)) || (b.watched_at ?? '').localeCompare(a.watched_at ?? ''))
+    .sort((a, b) => (b.watched_at ?? '').localeCompare(a.watched_at ?? '') || Number(hasFranchise(b)) - Number(hasFranchise(a)))
     .map((item) => seed(item, `Because you watched ${item.title}`));
   const watching = usable
     // Any started show with episodes in play: mid-season, kept up with, or
     // between seasons on To watch.
-    .filter((item) => ['Watching', 'Between seasons'].includes(libraryStatus(item, today)))
+    .filter((item) => ['Watching', 'Between seasons'].includes(status.get(item)!))
     .sort((a, b) => Number(hasFranchise(b)) - Number(hasFranchise(a)) || a.title.localeCompare(b.title))
     .map((item) => seed(item, `Because you’re watching ${item.title}`));
   const awaited = usable
     // New titles only: a caught-up series' dated return also sits on
     // Upcoming, but it is not what "waiting for" means here.
-    .filter((item) => libraryShelf(item, today) === 'Upcoming' && libraryStatus(item, today) !== 'Caught up')
+    .filter((item) => !seenOf.has(item) && libraryShelf(item, today) === 'Upcoming')
     .map((item) => ({ item, date: nextAirDate(item, today) ?? '9999' }))
     .sort((a, b) => a.date.localeCompare(b.date) || a.item.title.localeCompare(b.item.title))
     .map(({ item }) => seed(item, `Because you’re waiting for ${item.title}`));
   const saved = [...usable]
-    .sort((a, b) => Number(seenOf.get(b)) - Number(seenOf.get(a)) || Number(hasFranchise(b)) - Number(hasFranchise(a)) || a.title.localeCompare(b.title))
+    .sort((a, b) => Number(seenOf.has(b)) - Number(seenOf.has(a)) || Number(hasFranchise(b)) - Number(hasFranchise(a)) || a.title.localeCompare(b.title))
     .map((item) => seed(item, `Based on ${item.title} in your library`));
 
   const seen = new Set<string>();
   const ordered = [...takeTurns([rated, favoured, recent, watching]), ...awaited, ...saved].filter((item) => {
-    if (type !== 'all' && item.media !== type) return false;
     const key = discoveryKey(item.media, item.id);
     if (seen.has(key)) return false;
     seen.add(key);
@@ -360,13 +360,19 @@ export function interleaveFreshBySeed(
   score?: (item: DiscoveryItem) => number,
   /** Each seed's share (its `limit`); four when not given. */
   limitOf?: (seedKey: string) => number,
+  /** The one preview already shown from each source, before consensus settled. */
+  previewBySeed?: ReadonlyMap<string, number>,
 ): DiscoveryItem[] {
   const fresh = items.filter((item) => !known.has(discoveryKey(item.media, item.id)));
   if (!score) return interleaveBySeed(fresh, limitOf);
   const seedOrder = new Map<string, number>();
   for (const item of fresh) if (!seedOrder.has(item.seedKey ?? '')) seedOrder.set(item.seedKey ?? '', seedOrder.size);
   const ranked = fresh
-    .map((item, index) => ({ item, index, seed: seedOrder.get(item.seedKey ?? '')!, fit: item.wildcard ? 0 : score(item) }))
+    .map((item, index) => {
+      const key = item.seedKey ?? '';
+      const fit = item.wildcard ? 0 : previewBySeed?.get(key) === item.id ? Infinity : score(item);
+      return { item, index, seed: seedOrder.get(key)!, fit };
+    })
     .sort((a, b) => a.seed - b.seed || b.fit - a.fit || a.index - b.index)
     .map(({ item }) => item);
   return interleaveBySeed(ranked, limitOf);
@@ -385,20 +391,36 @@ export function keepFirstSeenOrder<T>(items: readonly T[], keyOf: (item: T) => s
   return [...items].sort((a, b) => (seen.get(keyOf(a)) ?? 0) - (seen.get(keyOf(b)) ?? 0));
 }
 
-/**
- * FOR YOU's one grid: recommendations and Likely seen take turns. Nothing is
- * shown until the recommendations have `settled`, so films and series start
- * out taking turns; Likely seen, slower to gather, joins as it arrives. Once
- * shown, every tile keeps its first place, so a late tile goes last.
- */
+/** One match per source while the rest load, keeping places for other films and series. */
+export function previewRecommendations(
+  recommendations: readonly DiscoveryItem[],
+  seen: Map<string, number>,
+): DiscoveryItem[] {
+  const keyOf = (item: DiscoveryItem) => discoveryKey(item.media, item.id);
+  const preview = recommendations.filter((item) => seen.has(keyOf(item)));
+  const sources = new Set(preview.map((item) => item.seedKey));
+  for (const item of recommendations) {
+    if (preview.length >= 4) break;
+    if (seen.has(keyOf(item)) || (item.seedKey && sources.has(item.seedKey))) continue;
+    sources.add(item.seedKey);
+    preview.push(item);
+  }
+  return keepFirstSeenOrder(preview, keyOf, seen);
+}
+
+/** Lead with three matches for each Likely seen title, keeping existing tiles in place. */
 export function forYouTiles(
   recommendations: readonly DiscoveryItem[],
   likelySeen: readonly DiscoveryItem[],
   seen: Map<string, number>,
-  settled: boolean,
 ): DiscoveryItem[] {
-  if (seen.size === 0 && !settled) return [];
-  return keepFirstSeenOrder(takeTurns([recommendations, likelySeen]), (item) => discoveryKey(item.media, item.id), seen);
+  const keyOf = (item: DiscoveryItem) => discoveryKey(item.media, item.id);
+  const tiles: DiscoveryItem[] = [];
+  for (let i = 0; i < likelySeen.length; i++) {
+    tiles.push(...recommendations.slice(i * 3, i * 3 + 3), likelySeen[i]);
+  }
+  tiles.push(...recommendations.slice(likelySeen.length * 3));
+  return keepFirstSeenOrder(tiles, keyOf, seen);
 }
 
 /** A library title as it stood, to spot what was logged since. */

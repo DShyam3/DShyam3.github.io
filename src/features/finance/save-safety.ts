@@ -1,10 +1,8 @@
 /**
  * Rules that stop a save overwriting rows it never read.
  *
- * Most collections are saved whole: what is on screen is upserted on `id`
- * and this profile's rows that are not on screen are pruned. That is only
- * safe when what is on screen is what the database holds for this profile.
- * Ways it was not:
+ * Saving whole collections used to prune profile rows missing from the
+ * page, even when the page was incomplete or out of date.
  *
  * - A collection whose load failed keeps whatever state it had -- the initial
  *   defaults, or an empty list -- and a save then pruned every stored row.

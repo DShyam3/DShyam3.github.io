@@ -1,4 +1,3 @@
-import type { MapProjection } from '@/lib/mapProjections';
 import { projectToGlobe, type GlobeView } from './globeProjection';
 import { countryStyleIndex, type HexPatchData } from './hexMapData';
 import { CELL_STYLE } from './globeHelpers';
@@ -195,27 +194,15 @@ vec3 terrariumToHypsometric(vec3 rgb) {
 
 vec3 gradeVertexTerrain(vec3 raw, int mode, float latSin) {
     float l = dot(raw, vec3(0.299, 0.587, 0.114));
-    if (mode == 4) {
-        // Night lights fallback base: deep nocturnal navy continent.
-        return vec3(0.035, 0.065, 0.13) + raw * 0.14;
-    }
-    if (mode == 5) {
-        // Tactical recon (acme-military.pages.dev): ultraviolet/indigo radar console with emerald canopy & ridge glow.
-        float canopy = clamp((raw.g - raw.r * 0.8) * 2.5, 0.0, 1.0);
-        vec3 uvBase = mix(vec3(0.11, 0.05, 0.24), vec3(0.32, 0.17, 0.58), smoothstep(0.15, 0.78, l));
-        return mix(uvBase, vec3(0.08, 0.55, 0.42), canopy * 0.55);
-    }
     if (mode == 6) {
-        // Military staff (map.army): high-contrast alpine survey paper base.
-        return mix(vec3(0.76, 0.83, 0.75), vec3(0.95, 0.96, 0.93), smoothstep(0.2, 0.75, l));
+        return mix(vec3(0.23, 0.37, 0.29), vec3(0.91, 0.86, 0.69), smoothstep(0.2, 0.85, l));
     }
     if (mode == 7) {
         // Vintage atlas: rich 19th-century antique ochre/amber parchment (distinct from Classic cream).
         return mix(vec3(0.45, 0.31, 0.17), vec3(0.84, 0.71, 0.49), smoothstep(0.12, 0.85, l));
     }
     if (mode == 8) {
-        // Blueprint cyanotype: Prussian drafting blue with technical chalk elevation wash.
-        return mix(vec3(0.06, 0.21, 0.36), vec3(0.22, 0.54, 0.78), smoothstep(0.1, 0.88, l));
+        return mix(vec3(0.36, 0.28, 0.21), vec3(0.61, 0.52, 0.41), smoothstep(0.12, 0.85, l));
     }
     if (mode == 9) {
         // Tabletop realms (Catan / Civ board-game biomes): quantize into saturated painted board-game tiles.
@@ -336,88 +323,13 @@ uniform float u_surfaceZoom;
 uniform float u_dpr;
 out vec4 o_color;
 
-float decodeTerrarium(vec3 rgb) {
-    return (rgb.r * 65280.0 + rgb.g * 255.0 + rgb.b) - 32768.0;
-}
-
-vec3 drainedEarthRamp(float m) {
-    // Drained-ocean planetary crust palette from Mariana Trench (-10,000 m) to Himalayan peaks (+6,000 m).
-    const vec3 trench   = vec3(0.118, 0.106, 0.114); // -9000 m: volcanic basalt
-    const vec3 abyssal  = vec3(0.227, 0.212, 0.204); // -5200 m: abyssal silt
-    const vec3 ridge    = vec3(0.412, 0.369, 0.325); // -2800 m: mid-ocean ridge & seamounts
-    const vec3 slope    = vec3(0.569, 0.486, 0.388); // -900 m:  continental slope
-    const vec3 shelf    = vec3(0.737, 0.667, 0.545); // -100 m:  exposed limestone shelf
-    const vec3 lowland  = vec3(0.643, 0.616, 0.490); // +50 m:   dry coastal basin
-    const vec3 upland   = vec3(0.776, 0.671, 0.494); // +1100 m: sandstone plateau
-    const vec3 mountain = vec3(0.612, 0.451, 0.337); // +2800 m: alpine rock
-    const vec3 summit   = vec3(0.910, 0.878, 0.816); // +5000 m: high peaks
-    if (m < -5200.0) return mix(trench, abyssal, smoothstep(-9000.0, -5200.0, m));
-    if (m < -2800.0) return mix(abyssal, ridge, (m + 5200.0) / 2400.0);
-    if (m < -900.0)  return mix(ridge, slope, (m + 2800.0) / 1900.0);
-    if (m < -80.0)   return mix(slope, shelf, (m + 900.0) / 820.0);
-    if (m < 20.0)    return mix(shelf, lowland, (m + 80.0) / 100.0);
-    if (m < 1100.0)  return mix(lowland, upland, (m - 20.0) / 1080.0);
-    if (m < 2800.0)  return mix(upland, mountain, (m - 1100.0) / 1700.0);
-    return mix(mountain, summit, clamp((m - 2800.0) / 2200.0, 0.0, 1.0));
-}
-
-vec3 sampleDrainedRelief(sampler2D atlas, vec2 uv, vec4 bounds) {
-    const float ATLAS_PX = 1536.0;
-    const float HALF_TEXEL = 0.5 / ATLAS_PX;
-    const float STEP = 1.0 / ATLAS_PX;
-    float maxUv = bounds.w / 6.0;
-    vec2 lo = vec2(HALF_TEXEL);
-    vec2 hi = vec2(max(HALF_TEXEL, maxUv - HALF_TEXEL));
-    vec2 cUv = clamp(uv, lo, hi);
-    vec4 center = texture(atlas, cUv);
-    float hC = decodeTerrarium(center.rgb);
-    float hL = decodeTerrarium(texture(atlas, clamp(cUv - vec2(STEP, 0.0), lo, hi)).rgb);
-    float hR = decodeTerrarium(texture(atlas, clamp(cUv + vec2(STEP, 0.0), lo, hi)).rgb);
-    float hU = decodeTerrarium(texture(atlas, clamp(cUv - vec2(0.0, STEP), lo, hi)).rgb);
-    float hD = decodeTerrarium(texture(atlas, clamp(cUv + vec2(0.0, STEP), lo, hi)).rgb);
-    float metersPerPx = 156543.0 / exp2(bounds.x);
-    float exag = mix(28.0, 2.5, clamp((bounds.x - 2.0) / 10.0, 0.0, 1.0));
-    float slopeScale = exag / (2.0 * metersPerPx);
-    vec3 nrm = normalize(vec3(-(hR - hL) * slopeScale, -(hD - hU) * slopeScale, 1.0));
-    vec3 lightDir = normalize(vec3(-0.62, -0.55, 0.56));
-    float diff = max(0.0, dot(nrm, lightDir));
-    float shade = clamp(0.38 + 0.96 * diff, 0.28, 1.32);
-    return clamp(drainedEarthRamp(hC) * shade, 0.0, 1.0);
-}
-
-vec3 gradeFragmentTile(vec3 raw, int mode, float zoomLevel, vec2 fragCoord) {
+vec3 gradeFragmentTile(vec3 raw, int mode, vec2 fragCoord) {
     float l = dot(raw, vec3(0.299, 0.587, 0.114));
-    if (mode == 4) {
-        // Night lights: z <= 8 is NASA VIIRS Black Marble radiance; z > 8 is inverted OSM street filaments!
-        if (zoomLevel <= 8.5) {
-            float glow = pow(clamp(l * 1.35, 0.0, 1.0), 1.25);
-            vec3 nightBase = vec3(0.035, 0.065, 0.13);
-            vec3 sodium = mix(vec3(1.0, 0.62, 0.18), vec3(1.0, 0.95, 0.75), smoothstep(0.45, 0.95, l));
-            return nightBase + sodium * glow * 1.45;
-        } else {
-            // At deep street zoom (z > 8), invert OSM road casements/labels into glowing golden city-light filaments.
-            float inv = clamp(1.0 - l, 0.0, 1.0);
-            float roadFilament = smoothstep(0.12, 0.58, inv);
-            vec3 nightBase = vec3(0.035, 0.065, 0.12) + vec3(0.05, 0.09, 0.16) * (1.0 - roadFilament);
-            vec3 gold = mix(vec3(1.0, 0.58, 0.16), vec3(1.0, 0.92, 0.68), smoothstep(0.35, 0.85, inv));
-            return mix(nightBase, gold, roadFilament * 0.92);
-        }
-    }
-    if (mode == 5) {
-        // Tactical recon (acme-military.pages.dev): invert OpenTopoMap contours/roads into neon ultraviolet & phosphor-emerald radar vectors.
-        float ink = smoothstep(0.08, 0.65, 1.0 - l);
-        float forest = clamp((raw.g - max(raw.r, raw.b) * 0.85) * 3.0, 0.0, 1.0);
-        float contourHue = clamp((raw.r - raw.b) * 2.5, 0.0, 1.0);
-        vec3 radarBg = mix(vec3(0.08, 0.04, 0.18), vec3(0.17, 0.09, 0.34), l);
-        radarBg = mix(radarBg, vec3(0.06, 0.28, 0.24), forest * 0.7);
-        vec3 vectorGlow = mix(vec3(0.58, 0.36, 0.98), vec3(0.15, 0.96, 0.68), contourHue * 0.6 + forest * 0.4);
-        vec3 consoleCol = mix(radarBg, vectorGlow, ink * 0.92);
-        float scanline = 1.0 - 0.10 * step(0.5, fract(fragCoord.y / 2.5));
-        return consoleCol * scanline;
-    }
     if (mode == 6) {
-        // Military staff (map.army): crisp alpine topographic survey with heightened ink contours.
-        return clamp((raw - 0.5) * 1.28 + 0.52, 0.0, 1.0);
+        // Survey keeps the source's contours and forest shading in pine ink on sand.
+        float forest = clamp((raw.g - raw.r) * 3.0, 0.0, 1.0);
+        vec3 paper = mix(vec3(0.94, 0.89, 0.73), vec3(0.52, 0.68, 0.48), forest);
+        return mix(vec3(0.09, 0.22, 0.16), paper, smoothstep(0.22, 0.97, l));
     }
     if (mode == 7) {
         // Classic (light theme): 19th-century copperplate sepia engraving on warm antique ochre-parchment with paper grain.
@@ -431,12 +343,9 @@ vec3 gradeFragmentTile(vec3 raw, int mode, float zoomLevel, vec2 fragCoord) {
         return clamp(engraved + (grain - 0.5) * 0.035, 0.0, 1.0);
     }
     if (mode == 8) {
-        // Classic (dark theme): Prussian cyanotype blueprint with chalk-white drafting ink.
-        float ink = smoothstep(0.05, 0.55, 1.0 - l);
-        vec3 prussian = vec3(0.05, 0.20, 0.35);
-        vec3 cyanWash = vec3(0.13, 0.40, 0.64);
-        vec3 chalk = vec3(0.92, 0.97, 1.0);
-        return mix(mix(prussian, cyanWash, l * 0.45), chalk, ink * 0.92);
+        float ink = smoothstep(0.06, 0.58, 1.0 - l);
+        vec3 bronze = mix(vec3(0.36, 0.28, 0.21), vec3(0.553, 0.463, 0.365), l);
+        return mix(bronze, vec3(0.95, 0.88, 0.73), ink);
     }
     return raw;
 }
@@ -451,9 +360,7 @@ void main() {
     float maxUv = u_tileBounds.w / 6.0;
     if (v_hasTile > 0.5 && v_tileUv.x >= 0.0 && v_tileUv.x <= maxUv && v_tileUv.y >= 0.0 && v_tileUv.y <= maxUv) {
         vec4 tile = texture(u_tileAtlas, v_tileUv);
-        vec3 graded = u_styleMode == 10
-            ? sampleDrainedRelief(u_tileAtlas, v_tileUv, u_tileBounds)
-            : gradeFragmentTile(tile.rgb, u_styleMode, u_tileBounds.x, gl_FragCoord.xy / max(u_dpr, 1.0));
+        vec3 graded = gradeFragmentTile(tile.rgb, u_styleMode, gl_FragCoord.xy / max(u_dpr, 1.0));
         if (v_hasTile > 1.5) graded = mix(graded, vec3(1.0), 0.25);
         // In Satellite mosaic (mode == 2), smoothly transition from discrete per-hex mosaic colours
         // into crisp per-fragment satellite imagery as hexes grow past ~6px on screen.
@@ -461,11 +368,6 @@ void main() {
         vec2 edgeDist = min(v_tileUv, maxUv - v_tileUv);
         float feather = smoothstep(0.0, 0.04 * maxUv, min(edgeDist.x, edgeDist.y));
         o_color.rgb = mix(o_color.rgb, graded * v_color.a, tile.a * detailMix * feather);
-    } else if (u_styleMode == 5) {
-        // Tactical recon scanline even when outside tile bounds
-        vec2 fc = gl_FragCoord.xy / max(u_dpr, 1.0);
-        float scanline = 1.0 - 0.10 * step(0.5, fract(fc.y / 2.5));
-        o_color.rgb *= scanline;
     }
     if (u_styleMode == 9) {
         // Tabletop realms: 3D physical board-game tile bevel (top-left highlight, bottom-right shadow) + recessed groove.
@@ -475,31 +377,20 @@ void main() {
         float innerLip = smoothstep(1.0, 2.0, edge) * (1.0 - smoothstep(2.0, 3.6, edge)) * smoothstep(3.0, 7.0, apothem);
         o_color.rgb += 0.08 * innerLip * v_color.a;
     }
-    float seamStrength = u_styleMode == 8 ? -0.38 : (u_styleMode == 9 ? 0.52 : (u_styleMode == 2 ? 0.26 : (v_hasTile > 0.5 ? 0.18 : 0.24)));
+    float seamStrength = u_styleMode == 8 ? 0.12 : (u_styleMode == 9 ? 0.52 : (u_styleMode == 2 ? 0.26 : (v_hasTile > 0.5 ? 0.18 : 0.24)));
     float seam = (1.0 - smoothstep(0.0, u_styleMode == 9 ? 1.05 : 0.60, edge)) * smoothstep(1.0, 4.0, apothem);
-    if (seamStrength < 0.0) {
-        // Blueprint mode draws crisp chalk-white hex drafting seams instead of dark seams.
-        o_color.rgb = mix(o_color.rgb, vec3(0.88, 0.95, 1.0) * v_color.a, (-seamStrength) * seam);
-    } else {
-        o_color.rgb *= 1.0 - seamStrength * seam;
-    }
+    o_color.rgb *= 1.0 - seamStrength * seam;
     if (v_mark != 0) {
-        vec3 accent = u_styleMode == 4
-            ? (v_mark == 1 ? vec3(0.22, 0.89, 0.97) : vec3(0.62, 0.96, 1.0))
+        vec3 accent = u_styleMode == 8
+            ? (v_mark == 1 ? vec3(1.0, 0.812, 0.51) : vec3(1.0, 0.93, 0.76))
             : u_styleMode == 6
-                ? (v_mark == 1 ? vec3(0.18, 0.62, 0.92) : vec3(0.45, 0.78, 0.98))
+                ? (v_mark == 1 ? vec3(0.84, 0.133, 0.133) : vec3(1.0, 0.34, 0.28))
                 : u_styleMode == 7
                     ? (v_mark == 1 ? vec3(0.72, 0.16, 0.13) : vec3(0.86, 0.28, 0.22))
                     : u_styleMode == 9
                         ? (v_mark == 1 ? vec3(1.0, 0.77, 0.18) : vec3(1.0, 0.88, 0.48))
                         : (v_mark == 1 ? vec3(1.0, 0.341, 0.122) : vec3(1.0, 0.549, 0.376));
         vec3 keyline = u_styleMode == 6 ? vec3(0.06, 0.12, 0.18) : vec3(0.333, 0.145, 0.098);
-        if (u_styleMode == 5) {
-            // Tactical recon (acme-military.pages.dev): radial FLIR thermal heat bloom + core beacon.
-            float heat = exp(-v_rim * v_rim * 2.2);
-            vec3 thermal = mix(vec3(1.0, 0.28, 0.08), vec3(1.0, 0.92, 0.55), smoothstep(0.35, 0.95, heat));
-            o_color.rgb = mix(o_color.rgb, thermal * v_color.a, clamp(heat * 0.92, 0.0, 1.0));
-        }
         vec3 ring = mix(keyline, accent, smoothstep(0.3, 0.8, edge));
         float inside = smoothstep(1.8, 2.3, edge);
         float detailed = step(3.0, u_surfaceZoom) * smoothstep(3.5, 4.5, apothem);
@@ -557,155 +448,14 @@ void main() {
 }
 `;
 
-const OCEAN_VERTEX = `${SHARED_GLSL}
-in vec3 a_u3;
-in vec2 a_f2;
-in vec2 a_ll;
-out vec2 v_ll;
-out float v_z;
-
-void main() {
-    vec3 g = globe(a_u3);
-    vec2 p = mix(flatMap(a_f2), g.xy, u_progress);
-    v_ll = a_ll;
-    v_z = g.z;
-    gl_Position = toClip(p);
-}
-`;
-
-const OCEAN_FRAGMENT = `#version 300 es
-precision highp float;
-in vec2 v_ll;
-in float v_z;
-uniform sampler2D u_tileAtlas;
-uniform vec4 u_tileBounds;
-uniform float u_progress;
-out vec4 o_color;
-
-float decodeTerrarium(vec3 rgb) {
-    return (rgb.r * 65280.0 + rgb.g * 255.0 + rgb.b) - 32768.0;
-}
-
-vec3 drainedEarthRamp(float m) {
-    const vec3 trench   = vec3(0.118, 0.106, 0.114);
-    const vec3 abyssal  = vec3(0.227, 0.212, 0.204);
-    const vec3 ridge    = vec3(0.412, 0.369, 0.325);
-    const vec3 slope    = vec3(0.569, 0.486, 0.388);
-    const vec3 shelf    = vec3(0.737, 0.667, 0.545);
-    const vec3 lowland  = vec3(0.643, 0.616, 0.490);
-    const vec3 upland   = vec3(0.776, 0.671, 0.494);
-    const vec3 mountain = vec3(0.612, 0.451, 0.337);
-    const vec3 summit   = vec3(0.910, 0.878, 0.816);
-    if (m < -5200.0) return mix(trench, abyssal, smoothstep(-9000.0, -5200.0, m));
-    if (m < -2800.0) return mix(abyssal, ridge, (m + 5200.0) / 2400.0);
-    if (m < -900.0)  return mix(ridge, slope, (m + 2800.0) / 1900.0);
-    if (m < -80.0)   return mix(slope, shelf, (m + 900.0) / 820.0);
-    if (m < 20.0)    return mix(shelf, lowland, (m + 80.0) / 100.0);
-    if (m < 1100.0)  return mix(lowland, upland, (m - 20.0) / 1080.0);
-    if (m < 2800.0)  return mix(upland, mountain, (m - 1100.0) / 1700.0);
-    return mix(mountain, summit, clamp((m - 2800.0) / 2200.0, 0.0, 1.0));
-}
-
-void main() {
-    if (u_progress > 0.5 && v_z < 0.0) discard;
-    const float PI = 3.14159265359;
-    const float MAX_LAT = 1.4844222297;
-    const float ATLAS_TILES = 6.0;
-    const float ATLAS_PX = 1536.0;
-    const float HALF_TEXEL = 0.5 / ATLAS_PX;
-    const float STEP = 1.0 / ATLAS_PX;
-    float lat = clamp(v_ll.y, -MAX_LAT, MAX_LAT);
-    float n = exp2(u_tileBounds.x);
-    float tx = (v_ll.x / (2.0 * PI) + 0.5) * n;
-    float s = sin(lat);
-    float ty = (0.5 - log((1.0 + s) / (1.0 - s)) / (4.0 * PI)) * n;
-    float dx = u_tileBounds.w >= n - 0.01 ? clamp(tx, 0.0, u_tileBounds.w) : mod(tx - u_tileBounds.y + n * 4.0, n);
-    if (u_tileBounds.w < n - 0.01 && dx > n * 0.5) dx -= n;
-    float dy = ty - u_tileBounds.z;
-    if (dx < 0.0 || dx > u_tileBounds.w || dy < 0.0 || dy > u_tileBounds.w) discard;
-    float maxUv = u_tileBounds.w / ATLAS_TILES;
-    vec2 lo = vec2(HALF_TEXEL);
-    vec2 hi = vec2(max(HALF_TEXEL, maxUv - HALF_TEXEL));
-    vec2 uv = clamp(vec2(dx / ATLAS_TILES, dy / ATLAS_TILES), lo, hi);
-    vec4 tile = texture(u_tileAtlas, uv);
-    if (tile.a <= 0.01) discard;
-    float hC = decodeTerrarium(tile.rgb);
-    float hL = decodeTerrarium(texture(u_tileAtlas, clamp(uv - vec2(STEP, 0.0), lo, hi)).rgb);
-    float hR = decodeTerrarium(texture(u_tileAtlas, clamp(uv + vec2(STEP, 0.0), lo, hi)).rgb);
-    float hU = decodeTerrarium(texture(u_tileAtlas, clamp(uv - vec2(0.0, STEP), lo, hi)).rgb);
-    float hD = decodeTerrarium(texture(u_tileAtlas, clamp(uv + vec2(0.0, STEP), lo, hi)).rgb);
-    float metersPerPx = 156543.0 / n;
-    float exag = mix(28.0, 2.5, clamp((u_tileBounds.x - 2.0) / 10.0, 0.0, 1.0));
-    float slopeScale = exag / (2.0 * metersPerPx);
-    vec3 nrm = normalize(vec3(-(hR - hL) * slopeScale, -(hD - hU) * slopeScale, 1.0));
-    vec3 lightDir = normalize(vec3(-0.62, -0.55, 0.56));
-    float shade = clamp(0.38 + 0.96 * max(0.0, dot(nrm, lightDir)), 0.28, 1.32);
-    vec3 relief = clamp(drainedEarthRamp(hC) * shade, 0.0, 1.0);
-    vec2 edgeDist = min(uv, maxUv - uv);
-    float feather = u_tileBounds.w >= n - 0.01 ? 1.0 : smoothstep(0.0, 0.04 * maxUv, min(edgeDist.x, edgeDist.y));
-    float opacity = (1.0 - u_progress) + max(0.1, 0.45 + 0.55 * v_z) * u_progress;
-    vec3 seabed = relief * mix(0.65, 1.0, opacity);
-    float a = tile.a * feather;
-    o_color = vec4(seabed * a, a);
-}
-`;
-
 /** Attribute name and float count, in the order they sit in a vertex. */
 type Layout = readonly (readonly [string, number])[];
 
 const HEX_LAYOUT: Layout = [['a_c3', 3], ['a_c2', 2], ['a_v3', 3], ['a_v2', 2], ['a_meta', 3]];
 const BORDER_LAYOUT: Layout = [['a_p1', 3], ['a_p2', 3], ['a_f1', 2], ['a_f2', 2], ['a_meta', 3], ['a_countries', 2]];
-const OCEAN_LAYOUT: Layout = [['a_u3', 3], ['a_f2', 2], ['a_ll', 2]];
 const stride = (layout: Layout) => layout.reduce((n, [, size]) => n + size, 0);
 const HEX_STRIDE = stride(HEX_LAYOUT);
 const BORDER_STRIDE = stride(BORDER_LAYOUT);
-const OCEAN_STRIDE = stride(OCEAN_LAYOUT);
-
-/** Builds a regular lon/lat mesh covering the world in both 3D sphere and 2D projected coordinates. */
-export function buildOceanMeshData(
-    projection: Pick<MapProjection, 'project' | 'minLat' | 'maxLat'>,
-    cols = 72,
-    rows = 36,
-): { vertices: Float32Array; indices: Uint32Array } {
-    const vertCount = (cols + 1) * (rows + 1);
-    const vertices = new Float32Array(vertCount * OCEAN_STRIDE);
-    let o = 0;
-    for (let r = 0; r <= rows; r++) {
-        const lat = projection.maxLat - (r / rows) * (projection.maxLat - projection.minLat);
-        const cosLat = Math.cos(lat);
-        const sinLat = Math.sin(lat);
-        for (let c = 0; c <= cols; c++) {
-            const lon = -Math.PI + (c / cols) * (2 * Math.PI);
-            const { nx, ny } = projection.project(lon, lat);
-            vertices[o++] = cosLat * Math.sin(lon);
-            vertices[o++] = -sinLat;
-            vertices[o++] = cosLat * Math.cos(lon);
-            vertices[o++] = nx;
-            vertices[o++] = ny;
-            vertices[o++] = lon;
-            vertices[o++] = lat;
-        }
-    }
-    const indices = new Uint32Array(cols * rows * 6);
-    let idx = 0;
-    const rowStride = cols + 1;
-    for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-            const i00 = r * rowStride + c;
-            const i10 = i00 + 1;
-            const i01 = i00 + rowStride;
-            const i11 = i01 + 1;
-            indices[idx++] = i00;
-            indices[idx++] = i01;
-            indices[idx++] = i10;
-            indices[idx++] = i10;
-            indices[idx++] = i01;
-            indices[idx++] = i11;
-        }
-    }
-    return { vertices, indices };
-}
-
 const SHARED_UNIFORMS = ['u_view', 'u_radius', 'u_turn', 'u_flat', 'u_progress', 'u_alpha'] as const;
 
 interface Program {
@@ -868,7 +618,6 @@ export function createHexGlRenderer(
     canvas: HTMLCanvasElement,
     styleCount: number,
     onLost: () => void,
-    projection?: Pick<MapProjection, 'project' | 'minLat' | 'maxLat'>,
 ): HexGlRenderer | null {
     const gl = canvas.getContext('webgl2', {
         alpha: true,
@@ -886,13 +635,6 @@ export function createHexGlRenderer(
     const borderProgram = link(gl, BORDER_VERTEX, BORDER_FRAGMENT, BORDER_LAYOUT, [
         'u_halfWidths', 'u_neutral', 'u_accent', 'u_visitedCountries',
     ]);
-    const oceanProgram = link(gl, OCEAN_VERTEX, OCEAN_FRAGMENT, OCEAN_LAYOUT, [
-        'u_tileAtlas', 'u_tileBounds',
-    ]);
-    const oceanMesh = projection ? (() => {
-        const { vertices, indices } = buildOceanMeshData(projection);
-        return mesh(gl, vertices, indices, OCEAN_LAYOUT);
-    })() : null;
     const countryLookup = gl.createTexture();
     if (!countryLookup) throw new Error('Could not allocate country lookup');
     const countryPixels = new Uint8Array(countryStyleIndex('ZZ') + 1);
@@ -1210,23 +952,6 @@ export function createHexGlRenderer(
                 gl.bindVertexArray(patch.hex.vao);
                 gl.drawElements(gl.TRIANGLES, patch.hex.count, gl.UNSIGNED_INT, 0);
             }
-            // Seabed pass for Ocean floor mode (styleMode === 10): drawn behind land hexes
-            // and borders with destination-over so bathymetry fills only ocean pixels.
-            if (oceanMesh && surface?.styleMode === 10 && tileAtlas && tileAtlas.bounds[3] > 0) {
-                gl.useProgram(oceanProgram.program);
-                setShared(oceanProgram, view);
-                gl.uniform1i(oceanProgram.uniforms.get('u_tileAtlas') ?? null, 5);
-                gl.uniform4f(
-                    oceanProgram.uniforms.get('u_tileBounds') ?? null,
-                    tileAtlas.bounds[0],
-                    tileAtlas.bounds[1],
-                    tileAtlas.bounds[2],
-                    tileAtlas.bounds[3],
-                );
-                gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
-                gl.bindVertexArray(oceanMesh.vao);
-                gl.drawElements(gl.TRIANGLES, oceanMesh.count, gl.UNSIGNED_INT, 0);
-            }
             gl.bindVertexArray(null);
             return !!fineImages && !fineReady;
         },
@@ -1239,13 +964,8 @@ export function createHexGlRenderer(
                 for (const cached of fineSurfaces.values()) gl.deleteTexture(cached.texture);
                 if (tileAtlasTex) gl.deleteTexture(tileAtlasTex);
                 gl.deleteTexture(countryLookup);
-                if (oceanMesh) {
-                    gl.deleteVertexArray(oceanMesh.vao);
-                    oceanMesh.buffers.forEach((b) => gl.deleteBuffer(b));
-                }
                 gl.deleteProgram(hexProgram.program);
                 gl.deleteProgram(borderProgram.program);
-                gl.deleteProgram(oceanProgram.program);
             }
             patches.clear();
             surfaces.clear();

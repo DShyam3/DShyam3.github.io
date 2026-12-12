@@ -48,7 +48,7 @@ const filmPersonWeight = (film: WatchedFilmCredits): number => {
  * `CANDIDATES_PER_ROLE` of each so a different few lead each week. Ties go by
  * watched count then name, so the order is the same on every device.
  */
-export function historyPeople(films: readonly WatchedFilmCredits[], week: number): HistoryPerson[] {
+export function historyPeople(films: readonly WatchedFilmCredits[], week: number, perRole = PEOPLE_PER_ROLE): HistoryPerson[] {
   const stats: Record<PersonRole, Map<string, { watched: number; score: number; loved: boolean }>> = {
     director: new Map(),
     actor: new Map(),
@@ -75,11 +75,11 @@ export function historyPeople(films: readonly WatchedFilmCredits[], week: number
       .filter(([, s]) => s.watched >= MIN_WATCHED[role])
       .sort(([a, x], [b, y]) => y.score - x.score || y.watched - x.watched || a.localeCompare(b, 'en'))
       .slice(0, CANDIDATES_PER_ROLE);
-    if (candidates.length <= PEOPLE_PER_ROLE) {
+    if (candidates.length <= perRole) {
       return candidates.map(([name, s]) => ({ name, role, watched: s.watched, ...(s.loved ? { loved: true } : {}) }));
     }
-    const start = (((week * PEOPLE_PER_ROLE) % candidates.length) + candidates.length) % candidates.length;
-    return Array.from({ length: PEOPLE_PER_ROLE }, (_, i) => {
+    const start = (((week * perRole) % candidates.length) + candidates.length) % candidates.length;
+    return Array.from({ length: perRole }, (_, i) => {
       const [name, s] = candidates[(start + i) % candidates.length];
       return { name, role, watched: s.watched, ...(s.loved ? { loved: true } : {}) };
     });

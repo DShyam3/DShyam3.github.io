@@ -11,7 +11,6 @@ import { cn } from '@/lib/utils';
 import { FinanceDataProvider, useFinanceData } from './FinanceDataContext';
 import { useFinanceTarget } from './FinanceSession';
 import { useCoalescedSave } from './useCoalescedSave';
-import { prefersSavedData, whenIdle } from '@/lib/idle';
 import {
   AccountsSurface,
   BudgetSurface,
@@ -40,7 +39,6 @@ import {
   TaxIncomeSurface,
   TransactionsTab,
   TransfersSurface,
-  warmFinanceSections,
   type TabKey,
 } from './finance-lazy-surfaces';
 import { useTrueLayer } from './useTrueLayer';
@@ -194,13 +192,6 @@ function FinanceView() {
     // Mount only: a return visit, not every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Once the rows are in, prefetch every other section's chunk on idle so
-  // switching sections never waits on network without saturating the initial paint.
-  useEffect(() => {
-    if (!hasLoaded || prefersSavedData()) return;
-    return whenIdle(warmFinanceSections, 1500);
-  }, [hasLoaded]);
 
   const [cfCustomStart, setCfCustomStart] = useState<string>(() => {
     const today = new Date();

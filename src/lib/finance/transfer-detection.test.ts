@@ -501,6 +501,72 @@ describe('findAutoInternalSingleLegs', () => {
     const detected = findAutoInternalSingleLegs(rows, new Set(['t2']));
     expect(detected.map(d => d.transactionId)).toEqual(['t1']);
   });
+
+  it('knows the broker names banks print instead of the brand', () => {
+    const rows = [
+      tx({ id: 't212', amount: 500, name: 'Trading TwoOneTwo 13zN69szK8' }),
+      tx({ id: 'kraken', amount: 250, name: 'Payward Services L8400f933611a88a3PL' }),
+    ];
+    expect(findAutoInternalSingleLegs(rows, new Set()).map(d => d.transactionId).sort()).toEqual(['kraken', 't212']);
+  });
+
+  describe('with the owner named', () => {
+    const owner = { fullName: 'Jane Doe', accountNames: ['Boosted Savings', 'Current Account'], accountIssuers: ['Chase', 'Amex'] };
+    const found = (names: string[]) => findAutoInternalSingleLegs(
+      names.map((name, i) => tx({ id: String(i), amount: i % 2 ? -100 : 100, name })),
+      new Set(),
+      owner,
+    ).map(d => names[Number(d.transactionId)]);
+
+    it('counts money paid to or from the owner by any bank spelling as their own', () => {
+      const own = [
+        'Jane Doe Chase Savings',
+        'From Doe J - Chase',
+        'From Doe J - Chase Savings',
+        'To Jane Doe - Chase',
+        'From J Doe',
+        'DOE J 4659430291043748',
+        'Payment from Jane Doe',
+        'DOE JANE',
+        'Jane Doe sent from Shares',
+      ];
+      expect(found(own)).toEqual(own);
+    });
+
+    it('leaves a friend paying the owner, a relative, and the surname alone counted', () => {
+      expect(found([
+        'From A Friend - Jane Doe',
+        'To Joe Doe - Chase',
+        'Doe Appa Home',
+        'To Doe',
+        'Sandwich Shop Jane Doe',
+        'JANEDOE LTD',
+        'Two One Two Cafe',
+      ])).toEqual([]);
+    });
+
+    it('leaves an initial with anything else after it counted: a relative prints the same', () => {
+      expect(found([
+        'DOE J JANE FEES',
+        'DOE J CODE CLUB',
+        'MRS J DOE',
+        'From Mrs J Doe',
+        'MR J DOE NOTTINGHAM BUILDIN',
+      ])).toEqual([]);
+    });
+
+    it('counts the bank\'s wording for one of the owner\'s accounts', () => {
+      expect(found(['To Boosted account', 'From Boosted account', 'To Gold account', 'To Box account'])).toEqual([
+        'To Boosted account',
+        'From Boosted account',
+      ]);
+    });
+
+    it('needs both names: a one-word name never matches', () => {
+      const rows = [tx({ id: 'x', amount: 10, name: 'From Jane - Chase' })];
+      expect(findAutoInternalSingleLegs(rows, new Set(), { fullName: 'Jane' })).toEqual([]);
+    });
+  });
 });
 
 describe('findCrossCurrencyTransferCandidates', () => {

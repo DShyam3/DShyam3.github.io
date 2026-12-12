@@ -729,11 +729,11 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
     { fallback: mightLikeRef },
   );
   // FOR YOU is one grid: recommendations and Likely seen together (see `forYouTiles`).
-  // It shows once the recommendations are in; Likely seen joins as it arrives.
+  // A few early matches can appear while the remaining sources load.
   const forYouOrder = useRef<Record<LibraryType, Map<string, number>>>({ all: new Map(), movie: new Map(), tv: new Map() });
   const forYouSettled = discovery.recommendationsReady;
   const forYou = useMemo(
-    () => forYouTiles(discovery.recommendations, discovery.likelySeen, forYouOrder.current[type], forYouSettled),
+    () => forYouTiles(discovery.recommendations, forYouSettled ? discovery.likelySeen : [], forYouOrder.current[type]),
     [discovery.recommendations, discovery.likelySeen, type, forYouSettled],
   );
   const likelySeenKeys = useMemo(() => new Set(discovery.likelySeen.map(tileKey)), [discovery.likelySeen]);
@@ -961,7 +961,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
                 Skip these
               </Button>
             )}
-            {discovery.hasMore && (
+            {forYouSettled && discovery.hasMore && (
               <Button variant="outline" onClick={discovery.loadMore} disabled={discovery.loadingMore}>
                 {discovery.loadingMore ? 'Loading…' : 'Show more suggestions'}
               </Button>

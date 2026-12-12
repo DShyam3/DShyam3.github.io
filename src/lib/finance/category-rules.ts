@@ -7,6 +7,26 @@
  * - First matching rule wins.
  */
 
+import { normaliseMerchant } from './merchant';
+import { isUncategorisedTransaction } from './review';
+
+// Bank text repeats heavily and the clean-up is several regex passes, run per
+// field, per row, per rule: cached so a load with rules stays fast.
+const cachedBy = (clean: (text: string) => string) => {
+  const cache = new Map<string, string>();
+  return (text: string): string => {
+    let out = cache.get(text);
+    if (out === undefined) {
+      out = clean(text);
+      cache.set(text, out);
+    }
+    return out;
+  };
+};
+const cleaned = cachedBy(normaliseMerchant);
+const spacedClean = cachedBy(text => ` ${normaliseMerchant(text)} `);
+const lowered = cachedBy(text => normalizeMerchantPattern(text));
+
 export interface CategoryRule {
   id: string;
   profile_id?: string;
@@ -83,11 +103,20 @@ export function matchesCategoryRule(
     }
   }
 
+  // A pattern already in the merchant clean-up's form (the merchant dialog
+  // saves those) is also compared as whole words of the cleaned text, so
+  // `subway lee` finds `SUBWAY 44424-0 LEE`. A hand-written `amazon.co.uk`
+  // keeps its literal match only: cleaning it to `amazon` would widen it.
+  const cleanedPattern = cleaned(rule.merchant_pattern);
+  const words = cleanedPattern === pattern && cleanedPattern ? ` ${cleanedPattern} ` : '';
   const candidates = [tx.merchant, tx.merchant_name, tx.name, tx.description];
   for (const field of candidates) {
     if (field && typeof field === 'string') {
-      const normalizedField = normalizeMerchantPattern(field);
+      const normalizedField = lowered(field);
       if (normalizedField.includes(pattern)) {
+        return true;
+      }
+      if (words && spacedClean(field).includes(words)) {
         return true;
       }
     }
@@ -95,6 +124,25 @@ export function matchesCategoryRule(
 
   return false;
 }
+
+/**
+ * A category a person chose, which no rule overrides: one edited, or one
+ * reviewed with a real category. A row reviewed while it still read
+ * `Uncategorised` (or an old `Wants` bucket) was never filed, so a rule may.
+ */
+const isHandFiled = (tx: {
+  category?: string | null;
+  /** The stored category, when the shown one was chosen at read time. */
+  storedCategory?: string;
+  user_modified?: boolean;
+  userModified?: boolean;
+  isReviewed?: boolean;
+  is_reviewed?: boolean;
+}): boolean =>
+  tx.user_modified === true ||
+  tx.userModified === true ||
+  ((tx.isReviewed === true || tx.is_reviewed === true)
+    && !isUncategorisedTransaction({ category: tx.storedCategory ?? tx.category }));
 
 /**
  * Pure mapping function applying category rules to transactions at read time.
@@ -125,13 +173,7 @@ export function applyCategoryRules<
   }
 
   return transactions.map(tx => {
-    // Hand-assigned or reviewed categories are sacrosanct
-    if (
-      tx.user_modified === true ||
-      tx.userModified === true ||
-      tx.isReviewed === true ||
-      tx.is_reviewed === true
-    ) {
+    if (isHandFiled(tx)) {
       return { ...tx };
     }
 
@@ -184,13 +226,7 @@ export function calculateRuleImpact<
   const matchingTransactions = transactions.filter(tx => matchesCategoryRule(tx, rule));
   const matchingCount = matchingTransactions.length;
 
-  const unmodified = matchingTransactions.filter(
-    tx =>
-      tx.user_modified !== true &&
-      tx.userModified !== true &&
-      tx.isReviewed !== true &&
-      tx.is_reviewed !== true,
-  );
+  const unmodified = matchingTransactions.filter(tx => !isHandFiled(tx));
   const unmodifiedCount = unmodified.length;
 
   const rename = rule.rename_to?.trim();

@@ -105,7 +105,7 @@ const dateAtMidnightUtc = (value: string): number | undefined => {
 const TRANSFER_NAME_PATTERN = /\b(transfer|xfer|to savings|from savings)\b/i;
 
 /** Unambiguous self-investment & savings platforms whose single-leg movements are internal transfers. */
-const AUTO_INTERNAL_PLATFORM_PATTERN = /\b(trading\s*212|kraken|vanguard|moneybox|hargreaves\s+lansdown|aj\s+bell|freetrade|nutmeg|interactive\s+investor|ns&i|ns\s+and\s+i|premium\s+bonds)\b/i;
+const AUTO_INTERNAL_PLATFORM_PATTERN = /\b(trading\s*212|trading\s*two\s*one\s*two|kraken|payward|vanguard|moneybox|hargreaves\s+lansdown|aj\s+bell|freetrade|nutmeg|interactive\s+investor|ns&i|ns\s+and\s+i|premium\s+bonds)\b/i;
 
 /** Credit card repayment inflows (e.g. "PAYMENT RECEIVED - THANK YOU") when the paying bank account is untracked. */
 const CREDIT_CARD_REPAYMENT_NAME = /\b(payment\s+received|direct\s+debit\s+payment|card\s+payment|thank\s+you)\b/i;
@@ -283,15 +283,79 @@ export const findCrossCurrencyTransferCandidates = (
   return result;
 };
 
+/** Who the owner's own money is named after, as their banks print it. */
+export interface OwnerIdentity {
+  /** First and last name, e.g. "Jane Doe": banks print "JANE DOE", "From Doe J - Chase". */
+  fullName?: string;
+  /** The owner's account names, for wording like "To Boosted account". */
+  accountNames?: readonly string[];
+  /** The owner's banks, e.g. "Chase": "From Doe J - Chase" names the owner. */
+  accountIssuers?: readonly string[];
+}
+
+// Bank wording that can come before the payee itself. A title is not stripped:
+// "MRS J DOE" is evidence of someone else, not a spelling of the owner.
+const LEADING_PAYEE_WORDS = /^(?:(?:payment\s+)?(?:to|from)\s+)?/;
+
+interface OwnerSpellings {
+  /** First and last name in either order: no relative shares both. */
+  full: string[];
+  /** Surname and initial: a relative with the same initial prints the same. */
+  initial: string[];
+}
+
+const ownerSpellings = (fullName: string): OwnerSpellings => {
+  const words = normaliseToken(fullName).split(' ');
+  if (words.length < 2) return { full: [], initial: [] };
+  const first = words[0]!;
+  const last = words[words.length - 1]!;
+  return { full: [`${first} ${last}`, `${last} ${first}`], initial: [`${last} ${first[0]}`, `${first[0]} ${last}`] };
+};
+
+const restAfter = (payee: string, spelling: string): string | undefined =>
+  payee === spelling ? '' : payee.startsWith(`${spelling} `) ? payee.slice(spelling.length + 1) : undefined;
+
+// The payee, not merely the reference, must be the owner: "From A Friend - Jane
+// Doe" is the friend paying. An initial alone counts only when nothing but a
+// number or one of the owner's banks follows ("From Doe J - Chase"), since
+// "DOE J SCHOOL FEES" may be a relative paying.
+const namesOwner = (txName: string, spellings: OwnerSpellings, ownBanks: readonly string[]): boolean => {
+  const payee = normaliseToken(txName).replace(LEADING_PAYEE_WORDS, '');
+  if (spellings.full.some(spelling => restAfter(payee, spelling) !== undefined)) return true;
+  return spellings.initial.some(spelling => {
+    const rest = restAfter(payee, spelling);
+    if (rest === undefined) return false;
+    return rest === '' || /^[0-9 ]+$/.test(rest) || ownBanks.some(bank => rest === bank || rest.startsWith(`${bank} `));
+  });
+};
+
+const POCKET_WORDING = /^(?:to|from) (.+) account$/;
+
+// "To Boosted account": a bank's own wording for one of the owner's pockets.
+const namesOwnAccount = (txName: string, accountNames: readonly string[]): boolean => {
+  const pocket = POCKET_WORDING.exec(normaliseToken(txName))?.[1];
+  if (!pocket || pocket.length < 4) return false;
+  return accountNames.some(name => {
+    const account = normaliseToken(name);
+    return account === pocket || account.startsWith(`${pocket} `);
+  });
+};
+
 /**
  * Finds unpaired rows to/from unambiguous self-investment & savings platforms
  * (e.g. Trading 212, Kraken, Vanguard, Moneybox) so they auto-exclude from
  * spending/income at read time unless the owner overrides them as 'external'.
+ * With an `owner`, so are rows paid to or from the owner by name, or to one of
+ * their accounts by its name.
  */
 export const findAutoInternalSingleLegs = (
   transactions: readonly TransferCandidateTransaction[],
   excludedIds: ReadonlySet<string>,
+  owner: OwnerIdentity = {},
 ): SingleLegTransferCandidate[] => {
+  const spellings = ownerSpellings(owner.fullName ?? '');
+  const accountNames = owner.accountNames ?? [];
+  const ownBanks = (owner.accountIssuers ?? []).map(normaliseToken).filter(bank => bank.length >= 4);
   const candidates: SingleLegTransferCandidate[] = [];
   for (const transaction of transactions) {
     if (excludedIds.has(transaction.id)) continue;
@@ -303,7 +367,8 @@ export const findAutoInternalSingleLegs = (
       && amountPence < 0
       && CREDIT_CARD_REPAYMENT_NAME.test(transaction.name)
     );
-    if (!isPlatformTransfer && !isCardRepaymentInflow) continue;
+    const isOwnMoney = namesOwner(transaction.name, spellings, ownBanks) || namesOwnAccount(transaction.name, accountNames);
+    if (!isPlatformTransfer && !isCardRepaymentInflow && !isOwnMoney) continue;
     candidates.push({
       transactionId: transaction.id,
       direction: amountPence > 0 ? 'out' : 'in',

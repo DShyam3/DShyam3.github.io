@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronsDownUp, ChevronsUpDown, Search, X } from 'lucide-react';
+import { collectionPartsQuery } from '@/features/watchlist/collection-parts-query';
+import { createCallPacer } from '@/features/watchlist/call-pacer';
 import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { CountLabel } from '@/components/shared/CountLabel';
@@ -85,6 +87,8 @@ const collectionSearchText = (c: { name: string; films: { title: string }[] }) =
   [c.name, ...c.films.map((f) => f.title)].join(' ').toLowerCase();
 
 /** Franchises: viewing orders for film series and cinematic universes. */
+const collectionSlot = createCallPacer(4, 1000);
+
 export default function WatchlistFranchises() {
   const { watchlist, loading: libraryLoading, getAutoStatus, isEpisodeWatched, isSeasonWatched, toggleEpisodeWatched } = useWatchlist();
   const { isAdmin } = useAuth();
@@ -182,14 +186,16 @@ export default function WatchlistFranchises() {
     () => searchedCollections.slice(0, collectionLimit),
     [searchedCollections, collectionLimit],
   );
+  const parts = useQuery({ ...collectionPartsQuery, enabled: !libraryLoading && activeCollections.length > 0 });
+  const partsReady = parts.data !== undefined || (parts.isError && !parts.isFetching);
   const collectionQueries = useQueries({
     queries: activeCollections.map((c) => ({
       queryKey: ['watchlist', 'franchise-collection', c.collectionId] as const,
-      enabled: !libraryLoading,
+      enabled: !libraryLoading && partsReady && !parts.data?.has(c.collectionId),
       staleTime: 24 * 60 * 60 * 1000,
       retry: false,
       queryFn: async () => {
-        const found = await getCollection(c.collectionId);
+        const found = await getCollection(c.collectionId, { beforeFetch: collectionSlot });
         if (!found) throw new Error('Collection unavailable');
         return found;
       },
@@ -198,12 +204,12 @@ export default function WatchlistFranchises() {
   const expandedCollections = useMemo(() => {
     const map = new Map<number, TMDBCollection>();
     activeCollections.forEach((c, idx) => {
-      const data = collectionQueries[idx]?.data;
+      const data = parts.data?.get(c.collectionId) ?? collectionQueries[idx]?.data;
       if (data) map.set(c.collectionId, data);
     });
     return map;
-  }, [activeCollections, collectionQueries]);
-  const collectionsChecking = activeCollections.length > 0 && collectionQueries.some((q) => q.isPending);
+  }, [activeCollections, collectionQueries, parts.data]);
+  const collectionsChecking = activeCollections.some((c, idx) => !parts.data?.has(c.collectionId) && collectionQueries[idx]?.isPending);
   const hasMoreCollections = collectionLimit < searchedCollections.length;
 
   const universeLibrary = useMemo(() => {

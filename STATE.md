@@ -1,34 +1,57 @@
 # State
 
-Updated 2026-12-10. Branch `main` pushed to `origin/main` (clean working tree). Hosted Supabase migration `20261210120000_finance_bank_account_identifiers.sql` applied and `truelayer-sync` deployed.
+Updated 2026-12-12. Branch `main`, one local commit ahead of `origin/main` (not pushed): it holds every change below that was local, including the concurrent globe, travel, Watchlist and styling work, with 12 off-grid spacing values in that work snapped to the 4px grid (`DotMatrixGlobe.css`, `Index.css`, `surfaces.css`, `TravelJournalWorkspace.tsx`). Hosted Supabase migration `20261210120000_finance_bank_account_identifiers.sql` applied and `truelayer-sync` deployed.
+
+## Committed locally, not pushed
+- **Finance classifier guesses** (committed locally, not pushed): `tx-classifier.ts` Naive Bayes replaced by an evidence learner behind the same exports; a guess needs the merchant's own agreeing rows or words several merchants share, and towns, filler, payment wrappers and a brand's bank/cash/betting arm are never evidence. Ledger hold-out by brand: auto-fills 212 at 53% → 92 at 79%, suggestions 389 at 18% → 45 at 96%. Seen signed-in: Transaction fixes lists 25, plausible, one Apple £99.95 → Subscriptions to check. Checks 2026-12-11: lint 0/0, typecheck 0, Vitest `src/lib/finance` + `src/features/finance` 2361 passed, build green; `reviewer` (Opus) findings applied. Still open: one-category two-word towns can still suggest (not auto-fill); the `LNK` cash-machine guard is untested on real rows; a new Uber Eats spelling missing the brand list is guessed Transportation.
+- **Finance category reset** (committed locally, not pushed; seen signed-in on the dev server 2026-12-11): known public brands show a budget group as the shown category, not saved until the owner edits the row or marks it reviewed (`src/lib/finance/merchant-category.ts` new + test, `review.ts`, `category-rules.ts`, `tx-classifier.ts`, `types.ts`, `index.ts` and their tests; `src/features/finance/finance-rows.ts`, `FinanceDataContext.tsx`, `tabs/TransactionsTab.tsx`, `components/MerchantTriageDialog.tsx` new). Old Wants/Needs rows count as uncategorised; transfers no longer do. The "By merchant" dialog files a merchant as a spend-only or income-only rule. Also fixed in passing: rules loaded without direction/account/amount limits; saving a rule rebuilt transactions from the load-time snapshot (dropping later edits and bringing deleted rows back); bulk category edits now count as the owner's choice. Checks 2026-12-11: `npm run lint` 0 errors 0 warnings; Vitest `src/lib/finance` + `src/features/finance` 2,341 passed (70 files); `impeccable detect src/` 0 anti-patterns (3 advisory). `npm run build` green. Seen signed-in 2026-12-11: 9,907 of 14,130 categorised (4,223 uncategorised); brand categories correct on sampled rows (Lidl/Tesco/M&S/Greggs/Subway Food & Drink, Sainsbury's petrol Transportation, ChatGPT Subscriptions, TK Maxx/eBay Shopping); old Wants/Needs rows now read Uncategorised in the row chip; By merchant scrolls, filing Booking as Travel saved `booking`/Travel/spend and moved 15 rows, count held at 4,208 after reload, stored rows untouched. Known limits: `rename_to` still reaches the stored name on the next save (pre-existing); the brand list files groups only, not items (Groceries vs Restaurants); Income is a picker value, not a budget group.
+- **Dev dashboard & LGTM observability** (committed in `f9ca17d7`; migration not on hosted): added `error_message` + `trace_id` + partial error index to `api_usage_events` (`supabase/schemas/03_api_usage.sql`, migration `20261211120000_api_usage_error_details.sql` **not yet pushed**), zero-dep OTLP/HTTP JSON exporter for Grafana Cloud LGTM (`supabase/functions/_shared/otel.ts` + `otel.test.ts`, wired into `_shared/api-usage.ts` and `api-usage-fetch.ts`, setup guide `docs/LGTM_OBSERVABILITY.md`), and upgraded `/dev` (`src/pages/Dev.tsx`, `src/features/dev/LogStreamPanel.tsx`, `src/features/dev/api-status.ts` + `debugHint` tests) with a focal Hero Health Banner (`CategoryBar` + 4-stat readout), clickable Active Alerts strip, full-width `1h/24h/7d` Traffic & Errors chart, full-width searchable & expandable **Logs & Debugger** (`Errors & 429s` / `All calls` / `This tab`, actionable next-step hints, Copy Debug JSON, Copy TraceQL/LogQL), and 3-column heartbeat/speed cards with 1-click log filtering. Checks 2026-12-11: `npm run lint` 0/0, `npm run typecheck` green, `npm run build` green, `typecheck:functions` green, Deno `_shared/otel` + `api-usage` 7 passed, Vitest `dev` + `news` 49 passed, `impeccable detect` 0 anti-patterns. Signed-in live browser check unverified; migration not pushed and OTLP secrets not configured yet.
+- **News** (`/news`, committed in `f9ca17d7`): visual, graph-first dashboard (`NewsPage.tsx`, `BenchmarkVisuals.tsx`, `RunItYourself.tsx`, `ai-catalogue.ts` + tests) with 3-card Overview strip (aligned scores), Leaderboard (`Top 10` bars, `Score vs Price` log-scatter with clean explicit ticks, and `Table`), Headlines with source filter chips + lead card + 2-column grid, compact New Releases cards (`Free` deduplicated), and Run It Yourself 2-col machine gauges + total-memory footprint & speed bars. Live desktop render inspected and polish fixes applied; re-check of polished `/news` and phone width remains unverified.
+- Watchlist Discover prioritises favourites and watches. For you shows filtered early matches and limits background lookups. No database changes or deployment.
+- Two signed-out Chrome runs against public data in the local production build, opening sequence skipped, showed matches after 3.1–4.1 s cold and 16 picks after 0.49–0.94 s on reload without repeat recommendation requests. Synthetic checks covered delayed responses, stable order, keyboard dismissal, focus and reload at phone width. Signed-in results and real phones remain unverified.
+
+- **Site warm-up finished** (committed locally, not pushed): the half-done edit that moved warm-up from `App.tsx` into `FinanceSession` now compiles. `useSiteWarmup(requestFinance)` warms every finance section chunk (`sectionChunks`) and the bank sync log, and on admin idle (+2.5 s) mounts the Finance provider so its rows load before Finance is opened. Checks 2026-12-11: typecheck 0 errors, lint 0/0, build green, `typecheck:functions` green. Seen signed-in 2026-12-11: on `/books`, Finance's ledger loaded in the background from 2.1 s (51 requests, each table once, 17 section chunks), and Finance then opened with no load.
 
 ## Pushed
 - **2026-12-10 (Account identifiers + Cashback summary):**
   - Added `sort_code` (6 digits) and `account_number_last4` (4 digits) to `finance_bank_accounts` (`supabase/schemas/40_finance.sql`, migration `20261210120000_finance_bank_account_identifiers.sql`), `truelayer-sync`, `BankAccount` type, row mappers, `FinanceDataContext` select list, `AccountInspector` subtitle (`XX-XX-XX ••1234`), and `BankAccountsSection` Edit Account dialog. Excluded from Ask Your Money LLM projection (allowlist).
-  - Added pure cashback module `src/lib/finance/cashback.ts` + `cashback.test.ts` (10 tests, integer-pence math, money-in cashback/rebate/Chase rewards only) and `CashbackSummaryCard.tsx` on `AccountsSurface.tsx` showing all-time total, yearly totals, filterable monthly bar chart, and per-account breakdown.
-  - Calibrated Revolut Boosted savings against live transfer history (£5,360.89 net principal + £50.94 accrued interest = £5,411.83 pre-transfer / £5,911.83 post-£500 transfer; ~4.87% implied AER).
+  - Hosted data after the nightly TrueLayer sync (2026-12-11 05:00): 3 of 6 synced accounts have a sort code (current accounts; cards have none by design), 6 of 6 have last 4. The 19 manual accounts (all the Chase ones, Barclaycard, etc.) have none; the owner enters them in Edit Account.
+  - Revolut Boosted savings is not visible to TrueLayer. Manual account `Boosted Savings` holds £5,911.83 (set 2026-12-10). Estimate from Revolut current-account transfers (history is complete; it reconstructs to the live current balance exactly): net principal £5,860.89 after the £500 moved in on 2026-12-10, plus interest of about £32–£53 at 3–5% AER, so £5,893–£5,914. The stored £5,911.83 implies ~4.9% AER and is **unverified**; the owner must supply the real balance to calibrate.
+- **2026-12-10 (Cashback summary):** pure module `src/lib/finance/cashback.ts` + `cashback.test.ts` (integer-pence math, money-in cashback/rebate/Chase rewards only) and `CashbackSummaryCard.tsx` on `AccountsSurface.tsx`.
+  - Verified against hosted data: the rule finds £485.81 across 219 payouts (Chase rewards £396.29, Amex £33.37, Barclaycard £32.14, Lloyds £24.01; 2022 £111.04, 2023 £129.72, 2024 £115.15, 2025 £72.52, 2026 £57.38).
+  - No Santander Rewards cashback row found yet (card synced since 2026-08). Card not yet seen rendered signed-in.
 - **2026-12-10 (Finance Brief + Income/Leave polish):** Single Hero Today, inline Assistant Stack, Unified Net Worth, Provenance & Needs Attention filter, employment history & leave insights updates.
 - **Hosted, not in git:** `20261208100000_clear_bulk_mark_watch_dates` (backup `backups/watch-dates-2026-12-08.json`, local only).
 
 ## Last checks
 | Check | Date | Result |
 |---|---|---|
-| `npm run lint` | 2026-12-10 | 0 errors, 0 warnings |
-| `npm run typecheck` | 2026-12-10 | 0 errors |
-| `npm run typecheck:functions` | 2026-12-10 | pass |
-| `npm run build` | 2026-12-10 | green |
-| Vitest (`cashback`, `rls-admin-check`) | 2026-12-10 | 15/15 passed |
-| `impeccable detect src/` | 2026-12-10 | 0 anti-patterns |
-| `graphify update .` + floorplan refresh/build | 2026-12-10 | updated |
+| `npm run lint` | 2026-12-11 | 0 errors, 0 warnings |
+| `npm run typecheck` | 2026-12-11 | 0 errors |
+| `npm run typecheck:functions` | 2026-12-11 | green |
+| `npm run build` | 2026-12-11 | green |
+| `impeccable detect src/` | 2026-12-11 | 0 anti-patterns (3 advisory) |
+| Vitest `src/lib/finance` + `src/features/finance` | 2026-12-11 | 2361 passed |
+| Vitest, whole suite | 2026-12-12 | 3628 passed (188 files) |
+| `graphify update .` + floorplan refresh/build | 2026-12-11 | done |
+| Vitest Watchlist + query cache | 2026-12-11 | 788 passed (58 files) |
+| Impeccable rendered Discover | 2026-12-11 | 14 existing card and cursor findings |
+| `npm run ship-check` | 2026-12-11 | 90/100, beta only, Semgrep skipped |
 
 ## Still open / unverified
-- **Live GitHub Pages deploy & signed-in browser check:** Pending for account identifiers, Cashback summary card, Today hero, inline Assistant Stack, Net worth balance sheet, and Transactions provenance/Needs attention filter. Re-sync TrueLayer once live to backfill sort codes and last-4 digits.
+- **Finance own-money transfers** (committed locally, not pushed): `findAutoInternalSingleLegs` takes the owner (`SITE.name`, own profile only), their account names and banks; full-name payees, surname+initial followed by nothing / a number / an own bank, and "To <own account> account" become auto internal legs; broker pattern gains "Trading TwoOneTwo" and "Payward"; Transaction fixes no longer argue with a read-time category (Sainsbury's petrol) and label Wants rows "Uncategorised"; pending pairs skip rows already excluded. Reviewed by `reviewer` (Opus); its findings applied (initials, titles, pending overlap, memo deps, anchored broker). Seen signed-in 2026-12-11: uncategorised 4,208 → 4,065; own-name, Trading 212 and Kraken groups gone from By merchant; family, employers and landlord remain. Left counted on purpose: "SHYAM D DHYAN FEES" (12 in), "SHYAM D CODE NINJAS", "MR D SHYAM NOTTINGHAM BUILDIN" (owner to decide). Still open: the By merchant "Shyam D" group says "files 337 in all" because a rule also re-files excluded own transfers; reference-prefixed payers split ("120489909KEYSIGHT").
+- **Dev server against hosted:** every `api_usage_events` POST and the `/dev` Error Log GET return 400 until migration `20261211120000_api_usage_error_details.sql` is pushed (seen in edge logs 2026-12-11).
+- **Watchlist** — verify For you signed in, including hidden titles in the taste profile, answer sync, delayed arrivals and Show more. See REHAUL_PLAN.md, Discover as taste data.
+- **Live GitHub Pages deploy & signed-in browser check:** Pending for account identifiers, Cashback summary card, Today hero, inline Assistant Stack, Net worth balance sheet, and Transactions provenance/Needs attention filter. Hosted identifiers are populated, but nothing has been seen rendered signed-in.
 - **Jobs popup, leave planner, Leave insights** (landed in `a2df707a`): two Opus review passes fixed; not checked signed-in. Known limit: a second employer whose first payslip lands after this job's latest marks this job not current until its next payslip (`paidElsewhereSince`, `employment-history.ts`). Owner data: 2027 "India Trip"/"India Holiday" booked twice; sick entry "Flu" ends before it starts.
 - **Carried forward, unverified:** iOS Safari SW/back-swipe/focus, offline edit replay, Travel EXIF upload, live credit score reminder, Watchlist standalone favourites backfill.
 
 ## Next (in order)
-1. Trigger a TrueLayer sync on `/finance` to populate sort codes and last-4 digits on synced accounts, and verify the Cashback earned card on live data.
-2. Optional: add Revolut Boosted Savings (£5,911.83) as a manual savings account, import Trading 212 / Kraken / SEI holdings, or wire an LLM key for `Ask Your Money`.
+1. Finance: decide the three left-counted "Shyam D" rows; then the owner files the top merchants (By merchant) and reviews Transaction fixes. Push the local commit when the owner asks; push migration `20261211120000_api_usage_error_details.sql` to hosted with it.
+2. Signed-in check of `/finance`: Accounts cards show `XX-XX-XX ••1234`, Edit Account sort code / last-4 fields, and the Cashback earned card.
+3. Owner supplies the real Revolut Boosted balance, so `Boosted Savings` can be corrected from the £5,911.83 estimate.
+4. Owner enters sort code / last 4 on the same-named Chase accounts, then closes the unused ones.
+5. Optional, carried over: import Trading 212 / Kraken / SEI holdings, or wire an LLM key for `Ask Your Money`.
 
 ## Blockers
-- None.
+- None for finance. The browser pane is signed in on `localhost:8081`.

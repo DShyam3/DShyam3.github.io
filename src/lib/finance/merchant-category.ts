@@ -1,0 +1,259 @@
+/**
+ * Categories for known brands, and the read-time pass that shows them.
+ *
+ * The names are the default budget's groups, so a row filed here lands in a
+ * budget line with no mapping step between. Public brands only: a person, an
+ * employer or a one-off shop is the owner's to file with a rule, which is
+ * stored per profile and never in this list.
+ *
+ * Nothing here is saved. `applyReadTimeCategories` keeps the stored category
+ * in `storedCategory`, and `transactionRow` writes that back unless a person
+ * edited the category, so a better list later re-files old rows too.
+ */
+
+import { applyCategoryRules, type CategoryRule } from './category-rules';
+import { canonicalMerchantName, merchantSlug, normaliseMerchant, resolveMerchant } from './merchant';
+import { MERCHANT_DIRECTORY } from './merchant-directory';
+import { isUncategorisedTransaction } from './review';
+import type { MockTransaction } from './types';
+
+export type DirectoryCategory =
+  | 'Food & Drink'
+  | 'Shopping'
+  | 'Transportation'
+  | 'Travel'
+  | 'Entertainment'
+  | 'Subscriptions'
+  | 'Home'
+  | 'Self Care'
+  | 'Other';
+
+/** By canonical slug (`merchant-directory.ts`). Banks, brokers and employers are left out on purpose. */
+const BRAND_CATEGORY: Record<string, DirectoryCategory> = {
+  tesco: 'Food & Drink', sainsburys: 'Food & Drink', asda: 'Food & Drink', morrisons: 'Food & Drink',
+  aldi: 'Food & Drink', lidl: 'Food & Drink', waitrose: 'Food & Drink', 'co-op': 'Food & Drink',
+  'marks-and-spencer': 'Food & Drink', iceland: 'Food & Drink', costco: 'Food & Drink',
+  londis: 'Food & Drink', budgens: 'Food & Drink',
+  deliveroo: 'Food & Drink', 'just-eat': 'Food & Drink', 'uber-eats': 'Food & Drink',
+  mcdonalds: 'Food & Drink', greggs: 'Food & Drink', 'pret-a-manger': 'Food & Drink',
+  costa: 'Food & Drink', starbucks: 'Food & Drink', nandos: 'Food & Drink', wagamama: 'Food & Drink',
+  subway: 'Food & Drink', kfc: 'Food & Drink', 'burger-king': 'Food & Drink', dominos: 'Food & Drink',
+  'papa-johns': 'Food & Drink',
+  wetherspoon: 'Food & Drink', popworld: 'Food & Drink', 'revolution-bars': 'Food & Drink',
+
+  amazon: 'Shopping', ebay: 'Shopping', argos: 'Shopping', 'john-lewis': 'Shopping', ikea: 'Shopping',
+  screwfix: 'Shopping', 'b-q': 'Shopping', currys: 'Shopping', zara: 'Shopping', 'h-m': 'Shopping',
+  uniqlo: 'Shopping', 'b-m': 'Shopping', 'home-bargains': 'Shopping', wilko: 'Shopping',
+  primark: 'Shopping', 'tk-maxx': 'Shopping', 'sports-direct': 'Shopping',
+  'charles-tyrwhitt': 'Shopping',
+
+  uber: 'Transportation', bolt: 'Transportation', tfl: 'Transportation', trainline: 'Transportation',
+  'national-rail': 'Transportation', lner: 'Transportation', gwr: 'Transportation',
+  shell: 'Transportation', bp: 'Transportation', esso: 'Transportation',
+
+  ryanair: 'Travel', easyjet: 'Travel', 'british-airways': 'Travel', hostelworld: 'Travel',
+  'holiday-extras': 'Travel',
+
+  steam: 'Entertainment', playstation: 'Entertainment', nintendo: 'Entertainment',
+  cineworld: 'Entertainment', vue: 'Entertainment',
+
+  netflix: 'Subscriptions', spotify: 'Subscriptions', 'disney-plus': 'Subscriptions',
+  youtube: 'Subscriptions', audible: 'Subscriptions', apple: 'Subscriptions',
+
+  vodafone: 'Home', ee: 'Home', o2: 'Home', three: 'Home', bt: 'Home', sky: 'Home',
+  'virgin-media': 'Home', 'octopus-energy': 'Home', 'british-gas': 'Home', 'thames-water': 'Home',
+  'tv-licensing': 'Home',
+
+  puregym: 'Self Care', thegym: 'Self Care', boots: 'Self Care', nhs: 'Self Care',
+
+  'royal-mail': 'Other',
+};
+
+// Matched on the bank's own spelling (`merchantSlug`), before the brand list:
+// the directory folds a forecourt onto its supermarket and the Apple Store
+// onto Apple's bills. Brands with no logo entry sit here too, so the list the
+// merchant-logo-cache function mirrors stays as it is.
+const BY_BANK_SPELLING: readonly (readonly [string, DirectoryCategory])[] = [
+  ['sainsburys-petrol', 'Transportation'],
+  ['tesco-petrol', 'Transportation'],
+  ['asda-petrol', 'Transportation'],
+  ['morrisons-petrol', 'Transportation'],
+  ['costco-pfs', 'Transportation'],
+  ['apple-store', 'Shopping'],
+  ['apple-itunes', 'Subscriptions'],
+  ['steam-purchase', 'Entertainment'],
+  ['vue-entertainment', 'Entertainment'],
+  ['club-lloyds', 'Other'],
+  ['taco-bell', 'Food & Drink'],
+  ['specsavers', 'Self Care'],
+  ['denplan', 'Self Care'],
+  ['everyone-active', 'Self Care'],
+  ['ringgo', 'Transportation'],
+  // A London Underground ticket machine (`LUL TICKET MACHINE`).
+  ['lul', 'Transportation'],
+  ['openai', 'Subscriptions'],
+  ['world-duty-free', 'Shopping'],
+  ['fixr', 'Entertainment'],
+];
+
+// A brand's bank, phone network or venue is not its shop: `TESCO BANK` is a
+// card repayment, `O2 ACADEMY` a gig, and cash from a supermarket's machine
+// was not spent there.
+const OTHER_BUSINESS = new Set([
+  'bank', 'mobile', 'money', 'betting', 'bet', 'insurance', 'finance', 'loans', 'academy', 'arena',
+  'cash', 'atm', 'withdrawal',
+]);
+
+/** True for a brand's bank, network, insurer or venue, which its shop's rows say nothing about. */
+export const namesOtherBusiness = (raw: string): boolean =>
+  merchantSlug(raw).split('-').some(word => OTHER_BUSINESS.has(word));
+
+// Brands named by an everyday word, filed only when nothing else follows the
+// name: `THREE HORSESHOES` is a pub, `APPLE TREE CAFE` a café.
+const EVERYDAY_WORD_BRANDS = new Set(['three', 'sky', 'apple', 'bolt', 'o2', 'steam', 'vue']);
+const REFERENCE_WORDS = new Set(['uk', 'gb', 'ltd', 'limited', 'plc', 'com', 'co', 'www']);
+
+/** The brand alone, a spelling the directory knows (`bolt-eu`), or the brand and a reference (`O2 - D2321`). */
+const isPlainSpelling = (alias: string): boolean => {
+  const words = alias.split('-');
+  for (let take = words.length; take > 1; take--) {
+    if (MERCHANT_DIRECTORY[words.slice(0, take).join('-')]) return true;
+  }
+  return words.slice(1).every(word => REFERENCE_WORDS.has(word) || /\d/.test(word));
+};
+
+// Bank text repeats heavily; the answer for a spelling never changes.
+const categoryBySpelling = new Map<string, DirectoryCategory | null>();
+
+/** The budget group a known brand files under, or null when the payee is not a known brand. */
+export const merchantCategoryFor = (raw: string): DirectoryCategory | null => {
+  let category = categoryBySpelling.get(raw);
+  if (category === undefined) {
+    category = categoryFromSpelling(raw);
+    categoryBySpelling.set(raw, category);
+  }
+  return category;
+};
+
+const categoryFromSpelling = (raw: string): DirectoryCategory | null => {
+  const alias = merchantSlug(raw);
+  if (!alias) return null;
+  for (const [prefix, category] of BY_BANK_SPELLING) {
+    if (alias === prefix || alias.startsWith(`${prefix}-`)) return category;
+  }
+  if (namesOtherBusiness(raw)) return null;
+  const merchant = resolveMerchant(raw);
+  if (!merchant.known) return null;
+  if (EVERYDAY_WORD_BRANDS.has(merchant.slug) && !isPlainSpelling(alias)) return null;
+  return BRAND_CATEGORY[merchant.slug] ?? null;
+};
+
+/**
+ * The categories transactions are shown with: rules first, then the brand
+ * list for rows still without a category. A row whose shown category differs
+ * from the stored one carries the stored one in `storedCategory`.
+ */
+export function applyReadTimeCategories<T extends MockTransaction>(
+  transactions: readonly T[],
+  rules: CategoryRule[],
+): T[] {
+  const ruled = applyCategoryRules([...transactions], rules);
+  return ruled.map((tx, i) => {
+    const stored = transactions[i]!;
+    const category = !tx.userModified && isUncategorisedTransaction(tx)
+      ? merchantCategoryFor(tx.merchant || tx.name) ?? tx.category
+      : tx.category;
+    // An untouched row stays the same object: saves and the stale-list check
+    // recognise a row read from the database by identity.
+    if (category === stored.category) return tx.name === stored.name ? stored : { ...tx, category };
+    return { ...tx, category, storedCategory: stored.storedCategory ?? stored.category };
+  });
+}
+
+export interface UnfiledMerchant {
+  /** The words every row in the group starts with; saved as the rule's pattern. */
+  pattern: string;
+  label: string;
+  direction: 'spend' | 'income';
+  count: number;
+  /** Absolute pounds across the group. */
+  total: number;
+  /** One bank description from the group, so a terse pattern can be recognised. */
+  example: string;
+}
+
+// Bank wording and articles, dropped from the front before the pattern is
+// taken: `CARD PAYMENT TO XYZ` is XYZ, `THE WHITE HART` is not `the white`.
+const LEADING_WORDS = new Set([
+  'the', 'to', 'from', 'card', 'payment', 'payments', 'fpo', 'fpi', 'bgc', 'dd', 'so',
+  'direct', 'debit', 'internet', 'transfer', 'faster', 'received', 'thank', 'you',
+]);
+
+/** A row's words after the bank's own wording in front (`CARD PAYMENT TO`, `FPO`). */
+export const wordsAfterBankWording = (raw: string): string[] => {
+  const words = normaliseMerchant(raw).split(' ').filter(Boolean);
+  const start = words.findIndex(word => !LEADING_WORDS.has(word));
+  return start < 0 ? [] : words.slice(start);
+};
+
+// An order or terminal reference (`AMAZON.CO.UK*AB1CD2`, `SUBWAY33931`) would
+// give every order its own merchant; one digit is a name (`O2`).
+const isReference = (word: string): boolean => (word.match(/\d/g)?.length ?? 0) >= 2;
+
+/** The words a merchant rule is saved with: the first two after bank wording and references, or '' when too short to be safe. */
+export const merchantPatternFor = (raw: string): string => {
+  const words = wordsAfterBankWording(raw);
+  const start = words.findIndex(word => !isReference(word));
+  if (start < 0) return '';
+  const [first, second] = words.slice(start, start + 2);
+  const pattern = second && !isReference(second) ? `${first} ${second}` : first!;
+  return pattern.length < 4 ? '' : pattern;
+};
+
+/**
+ * Rows with no category, grouped by `merchantPatternFor`, largest first.
+ * Transfers are left out: they are answered by the transfer links, not by a
+ * category. A row with no safe pattern (`GB`, `U P`, `PAYMENT RECEIVED`) is
+ * left for filing one at a time.
+ */
+export function unfiledMerchants(
+  transactions: readonly MockTransaction[],
+  transferIds: ReadonlySet<string>,
+): UnfiledMerchant[] {
+  const groups = new Map<string, UnfiledMerchant>();
+  for (const tx of transactions) {
+    if (transferIds.has(tx.id) || !isUncategorisedTransaction(tx) || tx.amount === 0) continue;
+    const raw = tx.merchant || tx.name;
+    const pattern = merchantPatternFor(raw);
+    if (!pattern) continue;
+    const direction = tx.amount > 0 ? 'spend' : 'income';
+    const key = `${direction}:${pattern}`;
+    // Summed in pence, so a few thousand rows add up to the penny.
+    const pence = Math.round(Math.abs(tx.amount) * 100);
+    const group = groups.get(key);
+    if (group) {
+      group.count += 1;
+      group.total += pence;
+    } else {
+      groups.set(key, {
+        pattern,
+        label: canonicalMerchantName(pattern),
+        direction,
+        count: 1,
+        total: pence,
+        example: raw.trim(),
+      });
+    }
+  }
+  return [...groups.values()]
+    .map(group => ({ ...group, total: group.total / 100 }))
+    .sort((a, b) => b.total - a.total || a.pattern.localeCompare(b.pattern));
+}
+
+/** The share of unfiled spending, as a whole percent, that the first `shown` groups hold. Money in is left out. */
+export function spendingShareOf(groups: readonly UnfiledMerchant[], shown: number): number {
+  const spend = (list: readonly UnfiledMerchant[]) =>
+    list.reduce((pence, g) => pence + (g.direction === 'spend' ? Math.round(g.total * 100) : 0), 0);
+  const all = spend(groups);
+  return all === 0 ? 0 : Math.round((spend(groups.slice(0, shown)) / all) * 100);
+}

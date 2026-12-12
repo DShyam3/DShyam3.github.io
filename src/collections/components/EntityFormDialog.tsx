@@ -262,6 +262,7 @@ export function EntityFormDialog<T extends CollectionRow, R>({
   // strings, and the uploaded public URL lands there on submit.
   const [files, setFiles] = useState<Record<string, File>>({});
   const [previews, setPreviews] = useState<Record<string, string>>({});
+  const uploadedFiles = useRef(new WeakMap<File, string>());
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -278,10 +279,13 @@ export function EntityFormDialog<T extends CollectionRow, R>({
     latestValues.current = values;
   }, [values]);
 
+  const wasOpen = useRef(false);
   // Re-seed on open so an edit dialog never shows a stale row, and an add
   // dialog starts clean after a previous submit.
   useEffect(() => {
-    if (open) {
+    const opening = open && !wasOpen.current;
+    wasOpen.current = open;
+    if (opening) {
       const initial = initialValues(config.fields, item);
       setValues(initial);
       // An edit dialog has its row's value already; only a new one is read.
@@ -419,7 +423,8 @@ export function EntityFormDialog<T extends CollectionRow, R>({
       setUploading(true);
       try {
         for (const [name, file] of staged) {
-          uploaded[name] = await config.uploadFile(file);
+          uploaded[name] = uploadedFiles.current.get(file) ?? await config.uploadFile(file);
+          uploadedFiles.current.set(file, uploaded[name]);
         }
       } catch (error) {
         console.error('Upload error:', error);

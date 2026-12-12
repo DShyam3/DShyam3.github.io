@@ -70,7 +70,8 @@ import { TransactionFixesCard } from '@/features/finance/components/TransactionF
 import { MerchantDossierDialog } from '@/features/finance/components/MerchantDossierDialog';
 import { CategoryRulesDialog } from '@/features/finance/components/CategoryRulesDialog';
 import { useFinanceData } from '@/features/finance/FinanceDataContext';
-import { canonicalMerchantName, resolveMerchant, matchesCategoryRule, calculateRuleImpact, findPayslipReimbursementCandidates } from '@/lib/finance';
+import { canonicalMerchantName, resolveMerchant, matchesCategoryRule, calculateRuleImpact, findPayslipReimbursementCandidates, isUncategorisedTransaction } from '@/lib/finance';
+import { MerchantTriageDialog } from '@/features/finance/components/MerchantTriageDialog';
 import {
   TRANSACTION_PAGE_SIZE,
   buildTransactionsCsv,
@@ -107,6 +108,11 @@ interface TransactionsTabProps {
   /** Bank sync status control, owned by the page that holds the TrueLayer state. */
   syncStatus?: React.ReactNode;
 }
+
+// Reviewing signs off the category on screen, so one a rule or the brand
+// list chose is saved with it and no later rule re-files the row.
+const withReviewed = (tx: MockTransaction, isReviewed: boolean): MockTransaction =>
+  isReviewed ? { ...tx, isReviewed, storedCategory: undefined } : { ...tx, isReviewed };
 
 export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   transactions,
@@ -200,20 +206,25 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     }
   }, [transactions, selectedTxId]);
 
-  // Dropdown list of categories including sub-items
+  // Each budget group, then its items: a group with no items (Shopping,
+  // Travel) is still somewhere a transaction can be filed.
   const allCategoryOptions = useMemo(() => {
     const options: { id: string; name: string; group?: string }[] = [];
+    const taken = new Set<string>();
+    const add = (name: string, group?: string) => {
+      if (!name || taken.has(name)) return;
+      taken.add(name);
+      options.push({ id: name, name, group });
+    };
     budgetCategories.forEach(cat => {
-      cat.items.forEach(item => {
-        options.push({
-          id: item.name,
-          name: item.name,
-          group: cat.name,
-        });
-      });
+      add(cat.name);
+      cat.items.forEach(item => add(item.name, cat.name));
     });
+    ['Income', 'Business Expense', 'Other'].forEach(name => add(name));
     return options;
   }, [budgetCategories]);
+  const budgetGroupNames = useMemo(() => budgetCategories.map(cat => cat.name), [budgetCategories]);
+  const [isTriageOpen, setIsTriageOpen] = useState(false);
 
   const {
     deleteFinanceRows,
@@ -224,7 +235,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     payslips,
     payslipReimbursementLinks,
     transactionFixes,
+    transferExcludedIds,
   } = useFinanceData();
+  // A row answered as a transfer needs no category.
+  const needsCategory = useCallback(
+    (tx: MockTransaction) => isUncategorisedTransaction(tx) && !transferExcludedIds.has(tx.id),
+    [transferExcludedIds],
+  );
 
   const fixTransactionIds = useMemo(
     () => new Set(
@@ -252,16 +269,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
     // Exception-only status filter (no manual review queue)
     if (statusFilter === 'needs-attention') {
-      result = result.filter(t => {
-        const cat = t.category?.trim().toLowerCase();
-        const isUncat = !cat || cat === 'uncategorised' || cat === 'general' || cat === 'to review';
-        return isUncat || fixTransactionIds.has(t.id);
-      });
+      result = result.filter(t => needsCategory(t) || fixTransactionIds.has(t.id));
     } else if (statusFilter === 'uncategorised') {
-      result = result.filter(t => {
-        const cat = t.category?.trim().toLowerCase();
-        return !cat || cat === 'uncategorised' || cat === 'general' || cat === 'to review';
-      });
+      result = result.filter(needsCategory);
     }
 
     // Category Filter
@@ -302,7 +312,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     });
 
     return result;
-  }, [transactions, searchQuery, statusFilter, categoryFilter, accountFilter, dateRange, sortOrder, fixTransactionIds]);
+  }, [transactions, searchQuery, statusFilter, categoryFilter, accountFilter, dateRange, sortOrder, fixTransactionIds, needsCategory]);
 
   const [visibleCount, setVisibleCount] = useState(TRANSACTION_PAGE_SIZE);
   // A new filter or sort is a new list, so it starts from the top page again.
@@ -425,7 +435,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   // Single Action Handlers
   const handleToggleReviewSingle = useCallback((id: string) => {
     const updated = transactions.map(tx =>
-      tx.id === id ? { ...tx, isReviewed: !tx.isReviewed } : tx
+      tx.id === id ? withReviewed(tx, !tx.isReviewed) : tx
     );
     onUpdateTransactions(updated);
   }, [transactions, onUpdateTransactions]);
@@ -523,10 +533,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
   const reviewProgress = useMemo(() => {
     const total = transactions.length;
-    const uncategorised = transactions.filter(tx => {
-      const cat = tx.category?.trim().toLowerCase();
-      return !cat || cat === 'uncategorised' || cat === 'uncategorized' || cat === 'general' || cat === 'to review';
-    }).length;
+    const uncategorised = transactions.filter(needsCategory).length;
     const categorised = total - uncategorised;
     return {
       total,
@@ -534,7 +541,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
       remaining: uncategorised,
       percent: total === 0 ? 100 : (categorised / total) * 100,
     };
-  }, [transactions]);
+  }, [transactions, needsCategory]);
 
   const reimbursedTransactionIds = useMemo(() => {
     const payslipsById = new Map(payslips.map(payslip => [payslip.id, payslip]));
@@ -575,7 +582,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const handleBulkReview = (isReviewed: boolean) => {
     const updated = transactions.map(tx => {
       if (selectedTxIds.has(tx.id)) {
-        return { ...tx, isReviewed };
+        return withReviewed(tx, isReviewed);
       }
       return tx;
     });
@@ -598,7 +605,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const handleBulkCategory = (catName: string) => {
     const updated = transactions.map(tx => {
       if (selectedTxIds.has(tx.id)) {
-        return { ...tx, category: catName };
+        // A person's choice: saved, and never re-filed by a rule.
+        return { ...tx, category: catName, userModified: true, isReviewed: true };
       }
       return tx;
     });
@@ -756,12 +764,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               <SelectContent className="max-h-64 overflow-y-auto bg-card border-border/40 z-50 font-mono">
                 {allCategoryOptions.map(opt => (
                   <SelectItem key={opt.id} value={opt.name} className="text-xs font-mono">
-                    <span className="text-xs text-muted-foreground mr-2">[{opt.group}]</span>
+                    {opt.group && <span className="text-xs text-muted-foreground mr-2">[{opt.group}]</span>}
                     {opt.name}
                   </SelectItem>
                 ))}
-                <SelectItem value="Business Expense" className="text-xs font-mono">Business Expense</SelectItem>
-                <SelectItem value="Other" className="text-xs font-mono">Other</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -1241,6 +1247,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               >
                 {reviewProgress.remaining} uncategorised
               </button>
+              <button
+                type="button"
+                onClick={() => setIsTriageOpen(true)}
+                className="text-xs leading-5 shrink-0 rounded-md border border-border/40 px-2 text-muted-foreground transition-colors hover:text-foreground hover:border-border/80"
+              >
+                By merchant
+              </button>
             </div>
           )}
 
@@ -1292,12 +1305,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         {opt.name}
                       </DropdownMenuItem>
                     ))}
-                    <DropdownMenuItem
-                      className="text-xs cursor-pointer"
-                      onClick={() => handleBulkCategory('Business Expense')}
-                    >
-                      Business Expense
-                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
 
@@ -1502,7 +1509,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                   getCategoryColor(tx.category)
                                 )}
                               >
-                                {tx.category}
+                                {/* An old import's Wants/Needs label is counted as no category, so it reads as one. */}
+                                {isUncategorisedTransaction(tx) ? 'Uncategorised' : tx.category}
                               </Badge>
                             )}
 
@@ -1709,8 +1717,6 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         {opt.name}
                       </SelectItem>
                     ))}
-                    <SelectItem value="Business Expense" className="text-xs font-mono">Business Expense</SelectItem>
-                    <SelectItem value="Other" className="text-xs font-mono">Other</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -1800,6 +1806,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         allCategoryOptions={allCategoryOptions}
         initialPattern={rulesInitialPattern}
         initialCategory={rulesInitialCategory}
+      />
+
+      <MerchantTriageDialog
+        open={isTriageOpen}
+        onOpenChange={setIsTriageOpen}
+        transactions={transactions}
+        transferIds={transferExcludedIds}
+        categories={budgetGroupNames}
+        onSaveRule={saveCategoryRule}
       />
 
       <MerchantDossierDialog

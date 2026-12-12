@@ -31,7 +31,9 @@ import type { TMDBDetails, TMDBSeasonDetails, TMDBSeasonSummary } from './tmdb-t
 import { missingCategoryColumns } from './category-schema';
 import { isSameTitle, isScheduleFor, isShowWithId, titleKey, type TitleRef } from './title-ref';
 import { scheduleQuery } from './useSchedule';
-import { applyRatings, saveRating, watchlistRatingsQuery, withRating, type RatingTarget } from './ratings-query';
+import { prefersSavedData, whenIdle } from '@/lib/idle';
+import { inChunks } from '@/lib/in-chunks';
+import { applyRatings, rollbackRating, saveRating, watchlistRatingsQuery, withRating, type RatingTarget } from './ratings-query';
 import {
   queuedWatches,
   offlineEditSnapshot,
@@ -473,7 +475,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   // The owner's only: it is what reopens offline, and a visitor's detail view
   // loads its one title (about 2.4 MB of JSON for the whole library).
   useEffect(() => {
-    if (loading || !isAdmin) return;
+    if (loading || !isAdmin || prefersSavedData()) return;
     let cancelled = false;
     const run = () => {
       const before = queryClient.getQueryState(titleDetailsQuery.queryKey)?.dataUpdatedAt;
@@ -483,12 +485,12 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         setDetails((prev) => mergeTitleDetails(prev, details, fresh));
       }).catch(() => { /* Offline or failed: each detail view loads its own. */ });
     };
-    const idle = window.requestIdleCallback?.(run, { timeout: 4000 });
-    const timer = idle === undefined ? window.setTimeout(run, 1500) : undefined;
+    let cancelIdle: (() => void) | undefined;
+    const timer = window.setTimeout(() => { cancelIdle = whenIdle(run); }, 1500);
     return () => {
       cancelled = true;
-      if (idle !== undefined) window.cancelIdleCallback?.(idle);
-      if (timer !== undefined) window.clearTimeout(timer);
+      window.clearTimeout(timer);
+      cancelIdle?.();
     };
   }, [queryClient, loading, isAdmin, setDetails]);
 
@@ -1073,13 +1075,14 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
                   .from('tv_show_episodes')
                   .insert(eps)
                   .select('id, episode_number, title, release_date, runtime, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes');
-                const { data: insertedEps } =
+                const { data: insertedEps, error: episodeError } =
                   firstEpInsert.error && EPISODE_SCORES_PATTERN.test(firstEpInsert.error.message)
                     ? await supabase
                         .from('tv_show_episodes')
                         .insert(baseEps)
                         .select('id, episode_number, title, release_date, runtime, watched')
                     : firstEpInsert;
+                if (episodeError) throw episodeError;
                 type InsertedEpisodeRow = {
                   id: number;
                   episode_number: number;
@@ -1130,56 +1133,30 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
               return true;
             };
 
-            // Seasons are independent of each other, so fetch/write them all
-            // in parallel instead of one at a time.
-            const results = groupedSeasons
-              ? await Promise.all(
-                  groupedSeasons.map(async (gs) => {
-                    try {
-                      return await insertSeasonWithEpisodes(
-                        gs.season_number,
-                        gs.release_date,
-                        null,
-                        false,
-                        gs.episodes,
-                      );
-                    } catch (seasonError) {
-                      console.error(
-                        `Failed to sync grouped season ${gs.season_number} while adding "${item.title}":`,
-                        seasonError,
-                      );
-                      return false;
-                    }
-                  }),
-                )
-              : await Promise.all(
-                  validSeasons.map(async (s) => {
-                    try {
-                      const sDetails = await fetchTMDBProxy<TMDBSeasonDetails>(
-                        `tv/${item.tmdb_id}/season/${s.season_number}`,
-                        { append_to_response: 'videos', ...TRAILER_VIDEO_PARAMS },
-                      );
-                      // Filter out TBA episodes (episodes with no air date)
-                      const validEpisodes = (sDetails.episodes || []).filter(
-                        hasAirDate,
-                      );
-                      return await insertSeasonWithEpisodes(
-                        s.season_number,
-                        s.air_date || null,
-                        pickTrailerKey(sDetails.videos?.results, s.season_number),
-                        true,
-                        validEpisodes,
-                      );
-                    } catch (seasonError) {
-                      console.error(
-                        `Failed to sync season ${s.season_number} while adding "${item.title}":`,
-                        seasonError,
-                      );
-                      return false;
-                    }
-                  }),
-                );
-            failedSeasonCount = results.filter((ok) => !ok).length;
+            for (const batch of inChunks<NormalizedGroupSeason | TMDBSeasonSummary>(groupedSeasons ?? validSeasons, 4)) {
+              const results = await Promise.all(batch.map(async (s) => {
+                try {
+                  if ('episodes' in s) {
+                    return await insertSeasonWithEpisodes(s.season_number, s.release_date, null, false, s.episodes);
+                  }
+                  const sDetails = await fetchTMDBProxy<TMDBSeasonDetails>(
+                    `tv/${item.tmdb_id}/season/${s.season_number}`,
+                    { append_to_response: 'videos', ...TRAILER_VIDEO_PARAMS },
+                  );
+                  return await insertSeasonWithEpisodes(
+                    s.season_number,
+                    s.air_date || null,
+                    pickTrailerKey(sDetails.videos?.results, s.season_number),
+                    true,
+                    (sDetails.episodes || []).filter(hasAirDate),
+                  );
+                } catch (seasonError) {
+                  console.error(`Failed to sync season ${s.season_number} while adding "${item.title}":`, seasonError);
+                  return false;
+                }
+              }));
+              failedSeasonCount += results.filter((ok) => !ok).length;
+            }
           }
 
           const marked = await markAddedWatched('episode', airedEpisodeIds, airedReleaseDates);
@@ -1419,6 +1396,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       const table = item.category === 'Movies' ? 'movies' : 'tv_shows';
       const { data, error } = await supabase.from(table).update({ library_state }).eq('id', Number(item.id)).select('id').single();
       if (error || !data) throw error ?? new Error('Library update failed');
+      void invalidateWatchDerived(queryClient);
     } catch (error) {
       setWatchlist((prev) =>
         prev.map((row) =>
@@ -1492,13 +1470,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   // are laid on at render (applyRatings) from their own query, so they are
   // never in the public library cache.
   const setPersonalRating = async (item: WatchlistItem, personal_rating: number | null, seasonNumber?: number, episodeNumber?: number) => {
-    const prevRatings = queryClient.getQueryData(watchlistRatingsQuery.queryKey);
-    let appliedOptimistic = false;
-    const restoreRatings = () => {
-      if (appliedOptimistic) {
-        queryClient.setQueryData(watchlistRatingsQuery.queryKey, prevRatings);
-      }
-    };
+    let restoreRatings: (() => void) | undefined;
     try {
       if (!isAdmin || !isValidPersonalRating(personal_rating)) throw new Error('Invalid rating');
       if (episodeNumber !== undefined && seasonNumber === undefined) throw new Error('Season required');
@@ -1519,12 +1491,17 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       if (navigator.onLine) {
         // Cancel any in-flight read so it cannot overwrite the optimistic score.
         void queryClient.cancelQueries({ queryKey: watchlistRatingsQuery.queryKey });
-        queryClient.setQueryData(watchlistRatingsQuery.queryKey, (rows) => withRating(rows ?? [], target, personal_rating));
-        appliedOptimistic = true;
+        const before = queryClient.getQueryData(watchlistRatingsQuery.queryKey) ?? [];
+        queryClient.setQueryData(watchlistRatingsQuery.queryKey, withRating(before, target, personal_rating));
+        restoreRatings = () => {
+          queryClient.setQueryData(watchlistRatingsQuery.queryKey, (rows) =>
+            rows && rollbackRating(rows, before, target, personal_rating),
+          );
+        };
       }
       const write = navigator.onLine ? await saveRating(userId, target, personal_rating, editedAt) : null;
       if (!write || isNetworkFailure(write.error)) {
-        restoreRatings();
+        restoreRatings?.();
         queueRating(target, personal_rating, userId, editedAt);
         keepForLater();
         return;
@@ -1535,7 +1512,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         void queryClient.invalidateQueries({ queryKey: watchlistRatingsQuery.queryKey });
       }
     } catch (error) {
-      restoreRatings();
+      restoreRatings?.();
       reportPersonalUpdateError(error);
     }
   };
@@ -1553,12 +1530,22 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     );
     try {
       const table = itemToRemove.category === 'TV Shows' ? 'tv_shows' : 'movies';
-      const { error } = await supabase.from(table).delete().eq('id', parseInt(ref.id));
-      if (error) throw error;
+      const { data, error } = await supabase.from(table).delete().eq('id', Number(ref.id)).select('id').single();
+      if (error || !data) throw error ?? new Error('Library deletion failed');
+      void invalidateWatchDerived(queryClient);
+      void queryClient.invalidateQueries({ queryKey: watchlistRatingsQuery.queryKey });
+      if (itemToRemove.category === 'Movies') {
+        void queryClient.invalidateQueries({ queryKey: ['watchlist', 'library-collections'] });
+      }
       toast({ title: 'Success', description: 'Item removed' });
     } catch (error) {
       setWatchlist((prev) => (prev.some((item) => isSameTitle(item, ref)) ? prev : [...prev, itemToRemove]));
-      queryClient.setQueryData(scheduleQuery.queryKey, prevSchedule);
+      const removed = prevSchedule?.filter((entry) => isScheduleFor(entry, ref));
+      if (removed?.length) {
+        queryClient.setQueryData(scheduleQuery.queryKey, (rows) =>
+          rows && !rows.some((entry) => isScheduleFor(entry, ref)) ? [...rows, ...removed] : rows,
+        );
+      }
       console.error('Error removing item:', error);
       toast({
         title: 'Error',

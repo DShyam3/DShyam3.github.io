@@ -202,7 +202,8 @@
 .app-shell .travel-map-col {
   border: 1px solid hsl(var(--brass) / 0.45);
   border-radius: 0.375rem;
-  padding: 1rem;
+  padding: 0.5rem 0.75rem;
+  padding: 0.5rem clamp(0.5rem, round(1vw, 4px), 1rem);
   background: hsl(var(--well));
 }
 
@@ -324,7 +325,7 @@ button:focus-visible,
 }
 .glass-dialog [aria-invalid="true"] { border-color: hsl(var(--destructive)); }
 .glass-dialog input:disabled, .glass-dialog textarea:disabled { opacity: .6; }
-.travel-sidebar .travel-country-row { min-height: 44px; border-radius: 12px; }
+.travel-sidebar .travel-country-row { min-height: 44px; }
 .travel-sidebar .travel-country-row--active { background: hsl(var(--primary) / .12); }
 .travel-sidebar .city-panel-header { padding: 1rem; background: hsl(var(--card)); }
 .travel-sidebar .city-panel-back { min-height: 44px; min-width: 44px; display: grid; place-items: center; }

@@ -14,6 +14,10 @@ import type { Json, Tables, TablesInsert } from '@/integrations/supabase/types';
 import type { StudentLoanPlanKey } from '@/lib/finance';
 import type {
   BankAccount,
+  BudgetCategory,
+  BudgetItem,
+  InvestmentHolding,
+  RecurringBill,
   CreditScoreEntry,
   CreditScores,
   Debt,
@@ -62,7 +66,9 @@ export const transactionRow = (t: MockTransaction, profileId: string) => ({
   // provider_category is left out on purpose: only the sync writes it, an
   // update leaves an omitted column alone, and a row this client inserts is
   // manual, so NULL is the right value there.
-  category: t.category || null,
+  // A category a rule or the brand list chose at read time is shown, not
+  // stored: the row keeps its own until a person edits the category.
+  category: (t.storedCategory !== undefined && !t.userModified ? t.storedCategory : t.category) || null,
   amount: t.amount,
   date: t.date,
   is_reviewed: t.isReviewed,
@@ -318,3 +324,67 @@ export const holidayRow = (h: UserHoliday, profileId: string) => ({
   type: h.type || 'holiday',
   half_day: h.halfDay ?? null,
 }) satisfies TablesInsert<'finance_user_holidays'>;
+
+export const budgetItemsOf = (categories: readonly BudgetCategory[]) =>
+  categories.flatMap(category => (category.items ?? []).map(item => ({ item, categoryId: category.id })));
+
+export const holdingRow = (holding: InvestmentHolding, profileId: string) => ({
+  id: holding.id,
+  profile_id: profileId,
+  account_id: holding.accountId ?? null,
+  name: holding.name.trim(),
+  ticker: holding.ticker?.trim().toUpperCase() || null,
+  shares: holding.shares,
+  avg_price: holding.avgPrice,
+  cost_basis_known: holding.costBasisKnown ?? true,
+  current_price: holding.currentPrice,
+  current_price_known: holding.currentPriceKnown ?? true,
+  category: holding.category,
+}) satisfies TablesInsert<'finance_investment_holdings'>;
+
+export const budgetCategoryRow = (c: BudgetCategory, profileId: string) => ({
+  id: c.id,
+  is_default: false,
+  profile_id: profileId,
+  is_template: false,
+  name: c.name,
+  budgeted: c.budgeted,
+  group_type: c.group || null,
+  emoji: c.emoji || null,
+}) satisfies TablesInsert<'finance_budget_categories'>;
+
+export const budgetItemRow = ({ item: i, categoryId }: { item: BudgetItem; categoryId: string }, profileId: string) => ({
+  id: i.id,
+  is_default: false,
+  profile_id: profileId,
+  is_template: false,
+  category_id: categoryId,
+  name: i.name,
+  budgeted: i.budgeted,
+  spent: i.spent,
+  linked_account_id: i.linkedAccountId || null,
+  emoji: i.emoji || null,
+  provider: i.provider?.trim() || null,
+}) satisfies TablesInsert<'finance_budget_items'>;
+
+export const recurringRow = (r: RecurringBill, profileId: string) => ({
+  id: r.id,
+  is_default: false,
+  profile_id: profileId,
+  name: r.name,
+  amount: r.amount,
+  due_date: r.dueDate,
+  is_paid: r.isPaid,
+  frequency: r.frequency,
+  due_month: r.dueMonth || null,
+  emoji: r.emoji || null,
+  category: r.category || null,
+  tag: r.tag || null,
+  linked_budget_item_id: r.linkedBudgetItemId || null,
+  linked_account_id: r.linkedAccountId || null,
+  provider: r.provider?.trim() || null,
+  status: r.status || 'active',
+  detection_key: r.detectionKey || null,
+  last_paid_date: r.lastPaidDate || null,
+  paid_for_due_date: r.paidForDueDate || null,
+}) satisfies TablesInsert<'finance_recurring_bills'>;

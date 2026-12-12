@@ -26,7 +26,7 @@ import Photos from '@/pages/Photos';
 import Articles from '@/pages/Articles';
 import Recipes from '@/pages/Recipes';
 import WatchlistNews from '@/pages/WatchlistNews';
-import WatchlistFacts from '@/pages/WatchlistFacts';
+const WatchlistFacts = lazy(() => import('@/pages/WatchlistFacts'));
 
 /** Heavy feature apps stay code-split and are prefetched on idle by `useSiteWarmup`. */
 const Travel = lazy(() => import('@/features/travel/TravelPage'));

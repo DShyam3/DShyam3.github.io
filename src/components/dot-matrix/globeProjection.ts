@@ -82,3 +82,31 @@ export function mapPointAt(
     }
     return null;
 }
+
+/** Ease in ratios so equal steps feel the same at city and world scale. */
+export function zoomFrame(current: number, target: number, dt: number): number {
+    const gap = Math.log(target / current);
+    if (Math.abs(gap) < 0.0004) return target;
+    const elapsed = Math.min(dt, 32);
+    const step = gap * (1 - Math.exp(-elapsed / 58));
+    const limit = elapsed * 0.008;
+    return current * Math.exp(Math.max(-limit, Math.min(limit, step)));
+}
+
+/** Keep a point fixed through a radius change. Coordinates are relative to the disc centre. */
+export function globeZoomAnchor(x: number, y: number, before: number, after: number, tilt: number) {
+    const d = Math.hypot(x, y);
+    if (!d || d >= Math.min(before, after)) return null;
+    const z = Math.sqrt(before * before - d * d);
+    const north = (y * Math.cos(tilt) + z * Math.sin(tilt)) / before;
+    const forward = (z * Math.cos(tilt) - y * Math.sin(tilt)) / before;
+    const nextForwardSq = 1 - north * north - (x / after) ** 2;
+    // Beyond a pole or the limb, a fixed anchor would flip the globe.
+    if (forward <= 0 || nextForwardSq <= 0) return null;
+    const nextForward = Math.sqrt(nextForwardSq);
+    const nextTilt = Math.atan2(north, nextForward) - Math.atan2(y, Math.sqrt(after * after - d * d));
+    return {
+        rotationDelta: Math.atan2(x / before, forward) - Math.atan2(x / after, nextForward),
+        tilt: Math.max(-Math.PI / 2, Math.min(Math.PI / 2, nextTilt)),
+    };
+}

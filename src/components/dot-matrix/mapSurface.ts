@@ -5,13 +5,10 @@ import { loadFineMapSurface, loadMapSurface } from './loadMapSurface';
 export const MAP_SURFACES = {
     classic: 'Classic',
     topographic: 'Topographic',
-    bathymetry: 'Ocean floor',
-    satellite: 'Satellite mosaic',
-    street: 'Street map',
-    night: 'Night lights',
-    recon: 'Tactical recon',
-    military: 'Military staff',
-    tabletop: 'Tabletop realms',
+    satellite: 'Satellite',
+    street: 'Street',
+    tabletop: 'Tabletop',
+    survey: 'Survey',
 } as const;
 
 export type MapSurface = keyof typeof MAP_SURFACES;
@@ -32,29 +29,16 @@ export function surfaceStyleId(look: MapSurface, isDark: boolean): number {
             return 2;
         case 'street':
             return 3;
-        case 'night':
-            return 4;
-        case 'recon':
-            return 5;
-        case 'military':
+        case 'survey':
             return 6;
         case 'tabletop':
             return 9;
-        case 'bathymetry':
-            return 10;
     }
 }
 
 /** Whether a surface samples its slippy-tile atlas per-fragment inside each hex. */
 export function isPerPixelTileSurface(look: MapSurface): boolean {
-    return (
-        look === 'classic' ||
-        look === 'bathymetry' ||
-        look === 'street' ||
-        look === 'night' ||
-        look === 'recon' ||
-        look === 'military'
-    );
+    return look === 'classic' || look === 'street' || look === 'survey';
 }
 
 /** Ocean disc / projection background colours for each surface mode. */
@@ -62,18 +46,12 @@ export function surfaceOceanColors(look: MapSurface, isDark = false): { ocean: s
     switch (look) {
         case 'classic':
             return isDark
-                ? { ocean: '#08223a', oceanEdge: '#041424' }
+                ? { ocean: '#234844', oceanEdge: '#102a2b' }
                 : { ocean: '#6b8e88', oceanEdge: '#486863' };
-        case 'night':
-            return { ocean: '#040914', oceanEdge: '#02040a' };
-        case 'recon':
-            return { ocean: '#0d061c', oceanEdge: '#05020b' };
-        case 'military':
+        case 'survey':
             return { ocean: '#b9d3df', oceanEdge: '#96b8c8' };
         case 'tabletop':
             return { ocean: '#1d5c82', oceanEdge: '#113c57' };
-        case 'bathymetry':
-            return { ocean: '#2b2827', oceanEdge: '#151314' };
         default:
             return { ocean: '#254e67', oceanEdge: '#17364d' };
     }
@@ -85,31 +63,27 @@ export function surfaceAccentColor(look: MapSurface | undefined, isDark: boolean
     css: string;
 } {
     switch (look) {
-        case 'night':
-            return { rgb: [56 / 255, 226 / 255, 248 / 255], css: '#38e2f8' };
-        case 'recon':
-            return { rgb: [1, 94 / 255, 36 / 255], css: '#ff5e24' };
-        case 'military':
+        case 'survey':
             return { rgb: [214 / 255, 34 / 255, 34 / 255], css: '#d62222' };
         case 'tabletop':
             return { rgb: [1, 196 / 255, 46 / 255], css: '#ffc42e' };
         case 'topographic':
-        case 'bathymetry':
         case 'satellite':
         case 'street':
             return { rgb: [1, 87 / 255, 31 / 255], css: '#ff571f' };
         case 'classic':
         default:
             return isDark
-                ? { rgb: [1, 146 / 255, 48 / 255], css: '#ff9230' }
-                : { rgb: [176 / 255, 42 / 255, 32 / 255], css: fallbackCss };
+                ? { rgb: [1, 207 / 255, 130 / 255], css: '#ffcf82' }
+                : { rgb: [176 / 255, 42 / 255, 32 / 255], css: look ? '#b02a20' : fallbackCss };
     }
 }
 
-function readSurface(): MapSurface {
+export function readSurface(): MapSurface {
     try {
         const stored = window.localStorage.getItem(STORAGE_KEY);
-        if (stored === 'vintage' || stored === 'blueprint') return 'classic';
+        if (stored === 'night') return 'satellite';
+        if (stored === 'recon' || stored === 'military') return 'survey';
         if (isSurface(stored)) return stored;
     } catch {
         // Storage can be unavailable in private browsing.
@@ -133,14 +107,6 @@ export function surfaceColorLegend(look: MapSurface): readonly SurfaceLegendItem
                 { label: '2,500 m', color: '#b58c6a' },
                 { label: 'Peaks', color: '#f3ede0' },
             ];
-        case 'bathymetry':
-            return [
-                { label: 'Trench', color: '#1f1c1d' },
-                { label: 'Abyssal', color: '#3a3634' },
-                { label: 'Ridge', color: '#655c52' },
-                { label: 'Shelf', color: '#b9a788' },
-                { label: 'Peaks', color: '#e8e0d0' },
-            ];
         case 'tabletop':
             return [
                 { label: 'Forest', color: '#296b3d' },
@@ -149,18 +115,6 @@ export function surfaceColorLegend(look: MapSurface): readonly SurfaceLegendItem
                 { label: 'Stone', color: '#8f9499' },
                 { label: 'Snow', color: '#ebf5fc' },
             ];
-        case 'night':
-            return [
-                { label: 'Unlit', color: '#091121' },
-                { label: 'Towns', color: '#ff9e2e' },
-                { label: 'Metros', color: '#fff2bf' },
-            ];
-        case 'recon':
-            return [
-                { label: 'Terrain', color: '#211245' },
-                { label: 'Canopy', color: '#2e856b' },
-                { label: 'Thermal', color: '#ff5e24' },
-            ];
         default:
             return null;
     }
@@ -168,7 +122,7 @@ export function surfaceColorLegend(look: MapSurface): readonly SurfaceLegendItem
 
 export function useMapSurface(showFine: boolean) {
     const [look, setLook] = useState(readSurface);
-    const usesSatBase = look === 'satellite' || look === 'night' || look === 'recon' || look === 'tabletop';
+    const usesSatBase = look === 'satellite' || look === 'tabletop';
     const baseLook: 'topographic' | 'satellite' = usesSatBase ? 'satellite' : 'topographic';
     const query = useQuery({
         queryKey: ['travel', 'map-surface', baseLook],

@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
-import { ChevronDown, Globe, Layers, LocateFixed, Lock, LockOpen, Map as MapIcon, Minus, Plus } from 'lucide-react';
+import { ChevronDown, Globe, LocateFixed, Lock, LockOpen, Map as MapIcon, Minus, Plus } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 import { useTheme } from 'next-themes';
 import { cellToLatLng, getResolution, latLngToCell } from 'h3-js';
 import {
@@ -28,7 +29,8 @@ import {
     type HexCell,
     type HexTierData,
 } from './hexMapData';
-import { mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
+import { shadeGlobe } from './daylight';
+import { globeZoomAnchor, zoomFrame, mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
 import { createHexGlRenderer, type HexGlRenderer } from './hexGlRenderer';
 import {
     MAP_SURFACES,
@@ -125,6 +127,16 @@ import {
     type RouteHit,
 } from './routeOverlay';
 import './DotMatrixGlobe.css';
+
+const DAYLIGHT_KEY = 'travel-satellite-daylight';
+
+function readDaylight() {
+    try {
+        return window.localStorage.getItem(DAYLIGHT_KEY) !== 'off';
+    } catch {
+        return true;
+    }
+}
 
 export interface CountryRegion {
     code: string;
@@ -276,7 +288,7 @@ export function DotMatrixGlobe({
         lastX: 0,
         lastY: 0,
         velocityX: 0,
-        offsetLat: 0, // up/down rotation offset for manual drag
+        offsetLat: -0.55,
         lastInteractionTime: 0,
         panX: 0,
         panY: 0,
@@ -304,7 +316,7 @@ export function DotMatrixGlobe({
     });
     const animRef = useRef({
         progress: 0,
-        rotation: 0,
+        rotation: 0.36,
         // The last frame's time, or -1 while the loop sleeps: a frame after a
         // nap must not count the nap as one long step.
         lastTime: -1,
@@ -344,16 +356,31 @@ export function DotMatrixGlobe({
         return () => query.removeEventListener('change', onChange);
     }, [requestDraw]);
 
-    const stars = useMemo(() => {
-        return Array.from({ length: 400 }).map(() => ({
-            x: Math.random(),
-            y: Math.random(),
-            r: Math.random() * 1.5 + 0.3,
-            opacity: Math.random() * 0.8 + 0.2,
-        }));
-    }, []);
+    const [showDaylight, setShowDaylight] = useState(readDaylight);
+    const satelliteGlobe = mode === '3d' && look === 'satellite';
+    const daylight = satelliteGlobe && showDaylight;
+    function toggleDaylight(enabled: boolean) {
+        setShowDaylight(enabled);
+        try {
+            window.localStorage.setItem(DAYLIGHT_KEY, enabled ? 'on' : 'off');
+        } catch {
+            // Private browsing can limit this choice to the current visit.
+        }
+    }
 
-    const shootingStarRef = useRef({ active: false, x: 0, y: 0, length: 0, speed: 0, angle: 0, progress: 0 });
+    // Batch the stars into three fills, and let the opaque ocean hide the far side.
+    const sky = useMemo(() => [0.55, 0.9, 1.35].map((radius, i) => ({
+        radius,
+        stars: Array.from({ length: [180, 85, 35][i] }, () => ({ x: Math.random(), y: Math.random() })),
+    })), []);
+    const cityPoints = useMemo(() => (visitedCities ?? []).map(c => ({ ...degToUnit(c.lat, c.lon).unit, name: c.name })), [visitedCities]);
+    useEffect(() => {
+        if (!daylight) return;
+        const timer = window.setInterval(() => {
+            if (visibleRef.current) requestDraw();
+        }, 60000);
+        return () => window.clearInterval(timer);
+    }, [daylight, requestDraw]);
 
     // Load base H3 tier (res 3) + country names
     useEffect(() => {
@@ -378,7 +405,7 @@ export function DotMatrixGlobe({
                 glRef.current = null;
                 setGlReady(false);
                 requestDraw();
-            }, projection);
+            });
         } catch {
             // A shader the driver rejects is as good as no WebGL: fall back.
             renderer = null;
@@ -743,7 +770,7 @@ export function DotMatrixGlobe({
 
         const target = mode === '3d' ? 1 : 0;
         const reduced = reducedMotionRef.current;
-        const speed = 0.002; // A full globe-to-map morph takes 500 ms.
+        const speed = 1 / 280;
         if (reduced) {
             anim.progress = target;
         } else if (anim.progress < target) {
@@ -840,15 +867,20 @@ export function DotMatrixGlobe({
 
         // Smooth zoom interpolation with cursor-centered pan correction
         const prevZoom = drag.zoom;
-        drag.zoom += (drag.targetZoom - drag.zoom) * (reduced ? 1 : easeOver(0.1, dt));
-        // Land on the target rather than creep at it for ever, which would
-        // keep the loop awake.
-        if (Math.abs(drag.targetZoom - drag.zoom) < 0.0005) drag.zoom = drag.targetZoom;
+        drag.zoom = reduced || drag.pinchDist ? drag.targetZoom : zoomFrame(prevZoom, drag.targetZoom, dt);
         const curZoom = drag.zoom;
+        const baseRadius = Math.min(W, H) * 0.45;
+        if (mode === '3d' && prevZoom !== curZoom && !spinning) {
+            const anchor = globeZoomAnchor(drag.zoomCursorX, drag.zoomCursorY, baseRadius * prevZoom, baseRadius * curZoom, drag.offsetLat);
+            if (anchor) {
+                anim.rotation += anchor.rotationDelta;
+                drag.offsetLat = anchor.tilt;
+            }
+        }
 
         // Apply cursor-centered pan correction for this frame's zoom delta (2D only)
         // This keeps the point under the cursor fixed as zoom smoothly changes.
-        if (mode === '2d' && Math.abs(curZoom - prevZoom) > 0.0001) {
+        if (mode === '2d' && curZoom !== prevZoom) {
             const factor = 1 - curZoom / prevZoom;
             drag.panX += (drag.zoomCursorX - drag.panX) * factor;
             drag.panY += (drag.zoomCursorY - drag.panY) * factor;
@@ -895,82 +927,7 @@ export function DotMatrixGlobe({
 
         const { panX, panY } = drag;
         const { progress, rotation } = anim;
-        const R = Math.min(W, H) * 0.45 * curZoom;
-
-        // Draw background stars ONLY in 3D mode (scales with progress)
-        const starVisibility = progress;
-
-        if (starVisibility > 0) {
-            ctx.save();
-            // Inverse clip to prevent stars from bleeding through the 3D globe itself
-            ctx.beginPath();
-            ctx.rect(0, 0, W, H);
-            ctx.arc(W / 2, H / 2, Math.max(0, R - 1), 0, Math.PI * 2, true);
-            ctx.clip('evenodd');
-
-            // Parallax effect using pan and rotation
-            const px = panX * 0.05 + rotation * 50;
-            const py = panY * 0.05 - drag.offsetLat * 50;
-
-            ctx.fillStyle = isDark ? '#ffffff' : '#111827';
-            for (const star of stars) {
-                const sx = (star.x * W + px) % W;
-                const sy = (star.y * H + py) % H;
-
-                const drawX = sx < 0 ? sx + W : sx;
-                const drawY = sy < 0 ? sy + H : sy;
-
-                ctx.globalAlpha = star.opacity * starVisibility;
-                ctx.beginPath();
-                ctx.arc(drawX, drawY, star.r, 0, Math.PI * 2);
-                ctx.fill();
-            }
-
-            // Handle shooting stars
-            const ss = shootingStarRef.current;
-            if (!ss.active && Math.random() < 0.005) {
-                ss.active = true;
-                ss.x = Math.random() * W;
-                ss.y = Math.random() * (H / 3);
-                ss.angle = Math.PI / 4 + (Math.random() - 0.5) * 0.5;
-                ss.length = 80 + Math.random() * 120;
-                ss.speed = 15 + Math.random() * 20;
-                ss.progress = 0;
-            }
-
-            if (ss.active) {
-                ss.progress += ss.speed;
-                const ex = ss.x - Math.cos(ss.angle) * ss.progress;
-                const ey = ss.y + Math.sin(ss.angle) * ss.progress;
-
-                const tailX = ss.x - Math.cos(ss.angle) * Math.max(0, ss.progress - ss.length);
-                const tailY = ss.y + Math.sin(ss.angle) * Math.max(0, ss.progress - ss.length);
-
-                ctx.globalAlpha = Math.max(0, 1 - (ss.progress / (W * 1.5))) * starVisibility;
-                const grad = ctx.createLinearGradient(ex, ey, tailX, tailY);
-                const colorBase = isDark ? '255, 255, 255' : '17, 24, 39';
-                grad.addColorStop(0, `rgba(${colorBase}, 1)`);
-                grad.addColorStop(1, `rgba(${colorBase}, 0)`);
-
-                ctx.beginPath();
-                ctx.moveTo(ex, ey);
-                ctx.lineTo(tailX, tailY);
-                ctx.strokeStyle = grad;
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
-
-                if (ss.progress > W * 1.5 || ey > H + 100) {
-                    ss.active = false;
-                }
-            }
-            ctx.restore();
-            ctx.globalAlpha = 1;
-        } else {
-            // No sky on the flat map. A star mid-flight when it flattened
-            // would otherwise stay in flight, and keep the loop awake, for ever.
-            shootingStarRef.current.active = false;
-        }
-
+        const R = baseRadius * curZoom;
         const W_zoom = mapW * curZoom;
         const H_zoom = mapH * curZoom;
         const isMobile = W < 600;
@@ -1002,6 +959,22 @@ export function DotMatrixGlobe({
             oceanCtx.setTransform(1, 0, 0, 1, 0, 0);
             oceanCtx.clearRect(0, 0, ocean.width, ocean.height);
             oceanCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            if (progress > 0 && R < Math.hypot(W, H) / 2) {
+                oceanCtx.fillStyle = isDark ? '#fff' : '#111827';
+                const dx = reduced ? 0 : rotation * 50;
+                const dy = reduced ? 0 : -drag.offsetLat * 50;
+                for (const { radius, stars } of sky) {
+                    oceanCtx.globalAlpha = progress * radius * 0.52;
+                    oceanCtx.beginPath();
+                    for (const star of stars) {
+                        const x = ((star.x * W + dx) % W + W) % W;
+                        const y = ((star.y * H + dy) % H + H) % H;
+                        oceanCtx.moveTo(x + radius, y);
+                        oceanCtx.arc(x, y, radius, 0, Math.PI * 2);
+                    }
+                    oceanCtx.fill();
+                }
+            }
             const sea = surface ? surfaceOceanColors(surface.look, isDark) : isDark ? DOT_PALETTE.dark : DOT_PALETTE.light;
             // Only with WebGL, which lays the land under its hexes: canvas 2D
             // does not, and its translucent hexes would take the sea's colour.
@@ -1085,7 +1058,7 @@ export function DotMatrixGlobe({
 
         let levelsFading = false;
         const tileLook: TileLook | null = surface ? surface.look : null;
-        const activeTileAtlas = tileAtlas.update(view, projection, tileLook, levels.requestedRes);
+        const activeTileAtlas = gl && tileAtlas.update(view, projection, tileLook, levels.requestedRes);
         const frameSurface = surface && {
             ...surface,
             zoom: curZoom,
@@ -1127,11 +1100,7 @@ export function DotMatrixGlobe({
                 setShownRes(levels.shownRes);
             }
             const glPalette = isDark ? STYLE_GL.dark : STYLE_GL.light;
-            const borderShade = surface?.look === 'night' || surface?.look === 'recon'
-                ? 1
-                : surface?.look === 'military'
-                    ? 0
-                    : (isDark ? 1 : 0);
+            const borderShade = isDark && surface?.look !== 'survey' ? 1 : 0;
             const uploadingSurface = gl.render(view, frameSurface ? { ...glPalette, surface: frameSurface } : glPalette, {
                 shade: borderShade,
                 alpha: borderAlpha,
@@ -1148,6 +1117,10 @@ export function DotMatrixGlobe({
                 visited: visitedSet,
                 accent: borderAccent.css,
             }, frameSurface);
+        }
+
+        if (daylight && progress > 0 && R > 0) {
+            shadeGlobe(ctx, view, cityPoints, !preparedRoutes && !preparedWorldHubs);
         }
 
         const traceHexIntoPath = (cx: number, cy: number, vertsX: number[], vertsY: number[], scale: number) => {
@@ -1375,8 +1348,7 @@ export function DotMatrixGlobe({
             (anim.progress > 0 && !drag.isDragging && (drag.targetRotation !== null || Math.abs(drag.velocityX) > 0.0001)) ||
             drag.zoom !== drag.targetZoom ||
             (mode === '2d' && !panSettled) ||
-            spinning ||
-            shootingStarRef.current.active;
+            spinning;
 
         if (spinTimerRef.current !== undefined) {
             window.clearTimeout(spinTimerRef.current);
@@ -1401,7 +1373,7 @@ export function DotMatrixGlobe({
             );
             spinTimerRef.current = window.setTimeout(requestDraw, Math.max(0, wait) + 16);
         }
-    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, stars, focusedDotKey, selectedKey, markerCell, userLocation, userBaseHex, requestDraw, surface, preparedWorldHubs, preparedRoutes]);
+    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, sky, daylight, cityPoints, focusedDotKey, selectedKey, markerCell, userLocation, userBaseHex, requestDraw, surface, preparedWorldHubs, preparedRoutes]);
 
     drawRef.current = draw;
 
@@ -1703,16 +1675,18 @@ export function DotMatrixGlobe({
             if (!activeTier) return;
             e.preventDefault();
             dragRef.current.lastInteractionTime = performance.now();
+            dragRef.current.velocityX = 0;
             releaseTargets(dragRef.current);
 
             // Lines (Firefox) and pages arrive as counts, not pixels.
             const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 800 : 1;
-            const px = Math.max(-WHEEL_MAX_PX, Math.min(WHEEL_MAX_PX, e.deltaY * unit));
+            const limit = e.ctrlKey ? 20 : WHEEL_MAX_PX;
+            const px = Math.max(-limit, Math.min(limit, e.deltaY * unit));
             const minZ = mode === '2d' ? 1.0 : 0.98;
-            dragRef.current.targetZoom = Math.max(minZ, Math.min(MAX_ZOOM, dragRef.current.targetZoom * Math.exp(-px * WHEEL_ZOOM_PER_PX)));
+            dragRef.current.targetZoom = Math.max(minZ, Math.min(MAX_ZOOM, dragRef.current.targetZoom * Math.exp(-px * (e.ctrlKey ? 0.009 : WHEEL_ZOOM_PER_PX))));
 
             // Store cursor position for cursor-centered zooming (applied per-frame in draw())
-            if (mode === '2d' && canvasRef.current) {
+            if (canvasRef.current) {
                 const rect = canvasRef.current.getBoundingClientRect();
                 dragRef.current.zoomCursorX = (e.clientX - rect.left) - rect.width / 2;
                 dragRef.current.zoomCursorY = (e.clientY - rect.top) - rect.height / 2;
@@ -1739,6 +1713,9 @@ export function DotMatrixGlobe({
                 // A selection is let go only once the finger moves: a tap
                 // must not drop it (see touchmove).
             } else if (e.touches.length === 2) {
+                dragRef.current.velocityX = 0;
+                dragRef.current.isDragging = true;
+                dragRef.current.lastInteractionTime = performance.now();
                 // Two fingers are a pinch, which a held selection would fight.
                 dragRef.current.touchGesture = 'drag';
                 releaseTargets(dragRef.current);
@@ -1775,7 +1752,7 @@ export function DotMatrixGlobe({
                     animRef.current.rotation += rotDelta;
                     dragRef.current.velocityX = rotDelta; // Save for momentum
                     dragRef.current.offsetLat -= dy * DRAG_RAD_PER_PX / dragRef.current.zoom;
-                    dragRef.current.offsetLat = Math.max(-1.2, Math.min(1.2, dragRef.current.offsetLat));
+                    dragRef.current.offsetLat = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, dragRef.current.offsetLat));
                 } else if (mode === '2d') {
                     dragRef.current.panX += rubberDelta(dragRef.current.panX, dx, dragRef.current.boundX);
                     dragRef.current.panY += rubberDelta(dragRef.current.panY, dy, dragRef.current.boundY);
@@ -1790,7 +1767,7 @@ export function DotMatrixGlobe({
                     dragRef.current.targetZoom = Math.max(minZ, Math.min(MAX_ZOOM, dragRef.current.targetZoom * (newDist / dragRef.current.pinchDist)));
 
                     // Store pinch midpoint for cursor-centered zooming (applied per-frame in draw())
-                    if (mode === '2d' && canvasRef.current) {
+                    if (canvasRef.current) {
                         const rect = canvasRef.current.getBoundingClientRect();
                         dragRef.current.zoomCursorX = ((e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left) - rect.width / 2;
                         dragRef.current.zoomCursorY = ((e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top) - rect.height / 2;
@@ -1804,7 +1781,7 @@ export function DotMatrixGlobe({
 
         const handleTouchEnd = (e: TouchEvent) => {
             // No strict preventDefault here to allow tap-to-click events if needed natively
-            const wasDragging = dragRef.current.isDragging;
+            const wasDragging = dragRef.current.isDragging && !dragRef.current.pinchDist;
             dragRef.current.isDragging = false;
             dragRef.current.pinchDist = 0;
             dragRef.current.lastInteractionTime = performance.now();
@@ -1898,7 +1875,7 @@ export function DotMatrixGlobe({
 
                 // Update latitude tilt (inverted dy), limit range so we don't go upside down
                 drag.offsetLat -= dy * DRAG_RAD_PER_PX / drag.zoom;
-                drag.offsetLat = Math.max(-1.2, Math.min(1.2, drag.offsetLat));
+                drag.offsetLat = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, drag.offsetLat));
             } else if (mode === '2d') {
                 drag.panX += rubberDelta(drag.panX, dx, drag.boundX);
                 drag.panY += rubberDelta(drag.panY, dy, drag.boundY);
@@ -1971,10 +1948,18 @@ export function DotMatrixGlobe({
         [worldHubs],
     );
     const legendAccent = surfaceAccentColor(surface?.look, resolvedTheme === 'dark', legendPalette.visited).css;
-    const legendPill = (
-        <div className="dot-matrix-legend dot-matrix-floating-pill" role="group" aria-label="Visited places">
-            <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: surface ? legendAccent : legendPalette.city }} />Cities{visitedCities?.length ? ` (${visitedCities.length})` : ''}</span>
-            <span><i aria-hidden="true" className="dot-matrix-legend-boundary" style={{ borderColor: surface ? legendAccent : legendPalette.visited }} />Countries</span>
+    const source = look === 'survey' ? ['https://opentopomap.org/about', 'OpenTopoMap / OSM']
+        : look === 'classic' || look === 'street' ? ['https://www.openstreetmap.org/copyright', 'OpenStreetMap']
+        : look === 'topographic' ? (shownRes >= 6
+            ? ['https://registry.opendata.aws/terrain-tiles/', 'AWS Terrain']
+            : ['https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/', 'NASA / GEBCO'])
+        : shownRes >= 6
+            ? ['https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9', 'Esri World Imagery']
+            : ['https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/', 'NASA Blue Marble'];
+    const legend = (
+        <div className="dot-matrix-legend" role="group" aria-label="Visited places">
+            <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: surface ? legendAccent : legendPalette.city }} />{visitedCities?.length ?? 0} {visitedCities?.length === 1 ? 'city' : 'cities'}</span>
+            <span><i aria-hidden="true" className="dot-matrix-legend-boundary" style={{ borderColor: surface ? legendAccent : legendPalette.visited }} />{visitedSet.size} {visitedSet.size === 1 ? 'country' : 'countries'}</span>
             {hasCapitalHubs && (
                 <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: resolvedTheme === 'dark' ? '#a78bfa' : '#7c3aed' }} />Capitals</span>
             )}
@@ -1990,7 +1975,6 @@ export function DotMatrixGlobe({
             {userLocation && (
                 <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: '#38bdf8' }} />You</span>
             )}
-            <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer" className="dot-matrix-legend-link pointer-events-auto underline-offset-2 hover:underline">GeoNames</a>
         </div>
     );
 
@@ -2005,6 +1989,7 @@ export function DotMatrixGlobe({
         // slot, flat or globe, and never resizes underneath the drawing.
         <div className={`dot-matrix-map-slot ${className}`}>
             <div className="dot-matrix-map-container">
+            {mode === '3d' && <div className="atlas-dial" aria-hidden="true" />}
             {!activeTier && (
                 <div className="dot-matrix-loading">
                     <div className="dot-matrix-loading-dots">
@@ -2013,12 +1998,14 @@ export function DotMatrixGlobe({
                 </div>
             )}
             {/* Cells and borders, drawn by WebGL. The canvas over it carries
-                the stars, the selection's glow and every pointer event. */}
+                the solar shading, the selection's glow and every pointer event. */}
             <canvas ref={oceanCanvasRef} className="dot-matrix-map-gl" aria-hidden="true" />
             <canvas ref={glCanvasRef} className="dot-matrix-map-gl" aria-hidden="true" />
             <canvas
                 ref={canvasRef}
                 className="dot-matrix-map-canvas"
+                role="img"
+                aria-label={`${MAP_SURFACES[look]} ${mode === '3d' ? 'globe' : 'map'} of visited places${daylight ? ' with live daylight' : ''}`}
                 style={{ width: '100%', height: '100%', cursor: 'grab' }}
                 onMouseDown={handleMouseDown}
                 onMouseUp={handleMouseUp}
@@ -2026,21 +2013,27 @@ export function DotMatrixGlobe({
                 onMouseLeave={handleMouseLeave}
                 onClick={handleClick}
             />
-            {activeTier && (
-                <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex flex-wrap items-start justify-between gap-1 sm:inset-x-4 sm:top-4">
-                    {legendPill}
-                    <div className="ml-auto flex max-w-full flex-col items-end gap-1">
+            {loadingSurface && <span role="status" className="dot-matrix-surface-note">Loading map colours…</span>}
+            {(surfaceFailed || detailFailed) && (
+                <div className="dot-matrix-surface-note">
+                    <span role="status">{surfaceFailed ? 'Map colours unavailable.' : 'Showing regional colours. Local detail unavailable.'}</span>{' '}
+                    <button type="button" onClick={() => void retrySurface()} className="underline">Retry</button>
+                </div>
+            )}
+            </div>
+            {activeTier && <>
+                <div className="atlas-controls" role="group" aria-label="Map controls">
                     <DropdownMenu modal={false}>
-                        <DropdownMenuTrigger className="dot-matrix-surface-control pointer-events-auto" aria-label={`Map appearance: ${MAP_SURFACES[look]}`}>
-                            <Layers aria-hidden="true" size={15} />
-                            {MAP_SURFACES[look]}
-                            <ChevronDown aria-hidden="true" size={14} />
+                        <DropdownMenuTrigger aria-label={`Map appearance: ${MAP_SURFACES[look]}`}>
+                            <span aria-hidden="true" className={`dot-matrix-surface-chip dot-matrix-surface-chip--${look}`} />
+                            <span className="atlas-style-label">{MAP_SURFACES[look]}</span>
+                            <ChevronDown size={14} aria-hidden="true" />
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-60 max-w-[calc(100vw-2rem)] motion-reduce:!animate-none">
-                            <DropdownMenuLabel className="text-xs text-muted-foreground">Map appearance</DropdownMenuLabel>
-                            <DropdownMenuRadioGroup value={look} onValueChange={chooseLook}>
+                        <DropdownMenuContent align="start" side="top" className="w-72 max-w-[calc(100vw-2rem)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
+                            <DropdownMenuLabel>Map style</DropdownMenuLabel>
+                            <DropdownMenuRadioGroup value={look} onValueChange={chooseLook} className="grid grid-cols-2 gap-1">
                                 {Object.entries(MAP_SURFACES).map(([value, label]) => (
-                                    <DropdownMenuRadioItem key={value} value={value} className="dot-matrix-surface-option gap-2">
+                                    <DropdownMenuRadioItem key={value} value={value} className="flex-col gap-1 px-1 py-2 text-xs data-[state=checked]:bg-secondary">
                                         <span aria-hidden="true" className={`dot-matrix-surface-chip dot-matrix-surface-chip--${value}`} />
                                         {label}
                                     </DropdownMenuRadioItem>
@@ -2048,87 +2041,18 @@ export function DotMatrixGlobe({
                             </DropdownMenuRadioGroup>
                         </DropdownMenuContent>
                     </DropdownMenu>
-                    {surface && (() => {
-                        const colorKey = surfaceColorLegend(surface.look);
-                        return colorKey ? (
-                            <div className="dot-matrix-surface-key dot-matrix-floating-pill" role="group" aria-label={`${MAP_SURFACES[surface.look]} colour scale`}>
-                                {colorKey.map((item) => (
-                                    <span key={item.label} className="dot-matrix-surface-key-item">
-                                        <i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: item.color }} />
-                                        {item.label}
-                                    </span>
-                                ))}
-                            </div>
-                        ) : null;
-                    })()}
-                    {surface && (
-                        <a
-                            className="dot-matrix-surface-source pointer-events-auto"
-                            href={surface.look === 'classic' || surface.look === 'street'
-                                ? 'https://www.openstreetmap.org/copyright'
-                                : surface.look === 'military' || surface.look === 'recon'
-                                    ? 'https://opentopomap.org/about'
-                                    : surface.look === 'bathymetry'
-                                        ? 'https://registry.opendata.aws/terrain-tiles/'
-                                        : surface.look === 'night'
-                                            ? 'https://earthobservatory.nasa.gov/features/NightLights'
-                                        : surface.look === 'topographic' && shownRes >= 6
-                                            ? 'https://registry.opendata.aws/terrain-tiles/'
-                                            : shownRes >= 6
-                                                ? 'https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9'
-                                                : surface.look === 'satellite' || surface.look === 'tabletop'
-                                                    ? 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/'
-                                                    : 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/topography-bathymetry-maps/'}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            {surface.look === 'classic' || surface.look === 'street'
-                                ? 'OpenStreetMap'
-                                : surface.look === 'military'
-                                    ? 'OpenTopoMap / OSM'
-                                    : surface.look === 'bathymetry'
-                                        ? 'AWS Terrarium DEM'
-                                        : surface.look === 'night'
-                                            ? 'NASA Black Marble / OSM'
-                                        : surface.look === 'recon'
-                                            ? 'OpenTopoMap / FLIR Recon'
-                                            : surface.look === 'tabletop'
-                                                ? 'NASA / Biome Tiles'
-                                                : shownRes >= 6
-                                                    ? (surface.look === 'satellite' ? 'Esri World Imagery' : 'AWS Terrarium DEM')
-                                                    : (surface.look === 'satellite' ? 'NASA Blue Marble' : 'NASA / GEBCO')}
-                        </a>
+                    {satelliteGlobe && (
+                        <label className="atlas-daylight">
+                            Live daylight
+                            <Switch aria-label="Live daylight" checked={showDaylight} onCheckedChange={toggleDaylight} />
+                        </label>
                     )}
-                    {loadingSurface && <span role="status" className="dot-matrix-surface-note pointer-events-auto">Loading map colours…</span>}
-                    {(surfaceFailed || detailFailed) && (
-                        <div className="dot-matrix-surface-note pointer-events-auto">
-                            <span role="status">{surfaceFailed ? 'Showing Classic. Map colours unavailable.' : 'Showing regional colours. Local detail unavailable.'}</span>{' '}
-                            <button type="button" onClick={() => void retrySurface()} className="underline">Retry</button>
-                        </div>
-                    )}
-                    </div>
-                </div>
-            )}
-            {/* One bar for both, so on a narrow map the toggle wraps onto a
-                line of its own instead of sliding over the label. */}
-            {activeTier && (
-                <div className="absolute inset-x-3 bottom-3 sm:inset-x-4 sm:bottom-4 z-10 flex flex-wrap items-end justify-between gap-2 pointer-events-none">
-                    {/* Names the projection the flat map is in, and picks another.
-                        Hidden over the globe, which is in no projection at all, so
-                        the label never names something the map is not. Fades over
-                        the 500ms the dots take to roll up into the sphere. Left out
-                        on a phone, where the map has no room to spare. */}
-                    <DropdownMenu modal={false}>
+                    {mode === '2d' && <DropdownMenu modal={false}>
                         <DropdownMenuTrigger
-                            className={`dot-matrix-floating-pill hidden sm:flex min-h-9 items-center gap-2 px-3 py-1 rounded-full bg-background/80 backdrop-blur-md border border-border/50 shadow-sm hover:bg-muted text-xs font-semibold tracking-wider text-muted-foreground whitespace-nowrap transition-[opacity,background-color] duration-500 ${
-                                mode === '3d' ? 'opacity-0 pointer-events-none' : 'opacity-100 pointer-events-auto'
-                            }`}
                             title={projection.note}
                             aria-label={`Projection: ${projection.label}. Choose another`}
-                            aria-hidden={mode === '3d'}
-                            tabIndex={mode === '3d' ? -1 : undefined}
                         >
-                            {projection.label}
+                            <span className="atlas-projection">{projection.label}</span><MapIcon size={16} className="atlas-projection-icon" aria-hidden="true" />
                             <ChevronDown aria-hidden="true" className="w-3.5 h-3.5" />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="start" side="top" className="w-72">
@@ -2141,16 +2065,13 @@ export function DotMatrixGlobe({
                                 ))}
                             </DropdownMenuRadioGroup>
                         </DropdownMenuContent>
-                    </DropdownMenu>
-                    {/* The map's own controls, kept together on the right. */}
-                    <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2">
+                    </DropdownMenu>}
+                    <div className="atlas-tools">
                     <button
                         type="button"
                         onClick={locateUser}
                         disabled={locating}
-                        className={`dot-matrix-floating-pill flex h-9 w-9 items-center justify-center rounded-full bg-background/80 backdrop-blur-md border border-border/50 shadow-sm hover:bg-muted pointer-events-auto ${
-                            userLocation ? 'text-sky-500' : locationDenied ? 'text-destructive' : 'text-muted-foreground'
-                        }`}
+                        className={userLocation ? 'text-sky' : locationDenied ? 'text-destructive' : undefined}
                         aria-label={userLocation ? 'Center on your current location hex' : locationDenied ? 'Location access unavailable. Try again' : 'Find your current location hex'}
                         aria-pressed={userLocation !== null}
                         title={userLocation ? 'Your live location hex (fits all zoom levels)' : locationDenied ? 'Location access was declined or unavailable' : 'Show your current location hex'}
@@ -2163,9 +2084,6 @@ export function DotMatrixGlobe({
                         <button
                             type="button"
                             onClick={toggleSpinLock}
-                            className={`dot-matrix-floating-pill flex h-9 w-9 items-center justify-center rounded-full bg-background/80 backdrop-blur-md border border-border/50 shadow-sm hover:bg-muted pointer-events-auto ${
-                                spinLocked ? 'text-foreground' : 'text-muted-foreground'
-                            }`}
                             aria-label={spinLocked ? 'Globe held still. Let it turn again' : 'Hold the globe still for two minutes'}
                             aria-pressed={spinLocked}
                             title={spinLocked ? 'Held still: turns again after two minutes' : 'Hold still for two minutes'}
@@ -2173,20 +2091,18 @@ export function DotMatrixGlobe({
                             {spinLocked ? <Lock aria-hidden="true" className="w-3.5 h-3.5" /> : <LockOpen aria-hidden="true" className="w-3.5 h-3.5" />}
                         </button>
                     )}
-                    {/* Zoom, and the hex size: what is showing, and a size to hold.
-                        Left out on a phone, where a pinch zooms and the bar has no room. */}
-                    <div className="dot-matrix-floating-pill hidden sm:flex min-h-9 items-center rounded-full bg-background/80 backdrop-blur-md border border-border/50 shadow-sm text-xs font-semibold tracking-wider text-muted-foreground pointer-events-auto">
+                    </div>
+                    <div className="atlas-zoom">
                         <button
                             type="button"
                             onClick={() => zoomBy(1 / ZOOM_BUTTON_STEP)}
-                            className="flex h-9 w-9 items-center justify-center rounded-l-full hover:bg-muted"
                             aria-label="Zoom out"
                         >
                             <Minus aria-hidden="true" className="w-3.5 h-3.5" />
                         </button>
                         {glReady && <DropdownMenu modal={false}>
                             <DropdownMenuTrigger
-                                className="flex h-9 items-center gap-1 px-2 hover:bg-muted whitespace-nowrap"
+                                className="atlas-detail"
                                 title={hexSize === 'auto' ? 'Hex size follows the zoom' : 'Hex size held'}
                                 aria-label={`${sizeReadout}. Choose a size`}
                             >
@@ -2212,7 +2128,6 @@ export function DotMatrixGlobe({
                         <button
                             type="button"
                             onClick={() => zoomBy(ZOOM_BUTTON_STEP)}
-                            className="flex h-9 w-9 items-center justify-center rounded-r-full hover:bg-muted"
                             aria-label="Zoom in"
                         >
                             <Plus aria-hidden="true" className="w-3.5 h-3.5" />
@@ -2220,19 +2135,27 @@ export function DotMatrixGlobe({
                     </div>
                     <button
                         onClick={() => setMode(m => m === '2d' ? '3d' : '2d')}
-                        className="dot-matrix-floating-pill flex min-h-9 items-center gap-2 px-2 sm:px-3 py-1 rounded-full bg-background/80 backdrop-blur-md border border-border/50 shadow-sm hover:bg-muted text-xs font-semibold tracking-wider text-muted-foreground transition-[background-color,color] duration-300 pointer-events-auto"
-                        aria-label="Toggle 3D View"
-                        aria-pressed={mode === '3d'}
+                        aria-label={mode === '2d' ? 'Show 3D globe' : 'Show 2D map'}
+                        title={mode === '2d' ? 'Show globe' : 'Show flat map'}
                     >
                         {mode === '2d' ? <Globe className="w-4 h-4" /> : <MapIcon className="w-4 h-4" />}
-                        {/* Short on a phone, so the legend and the toggle share a line. */}
-                        <span className="sm:hidden">{mode === '2d' ? '3D' : '2D'}</span>
-                        <span className="hidden sm:inline">{mode === '2d' ? '3D Globe' : '2D Map'}</span>
+                        <span>{mode === '2d' ? '3D' : '2D'}</span>
                     </button>
+                </div>
+                <div className="atlas-footer">
+                    {legend}
+                    {surfaceColorLegend(look)?.map(item => (
+                        <span className="atlas-key" key={item.label}>
+                            <i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: item.color }} />
+                            {item.label}
+                        </span>
+                    ))}
+                    <div className="atlas-sources">
+                        <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>
+                        {surface && <a href={source[0]} target="_blank" rel="noopener noreferrer">{source[1]}</a>}
                     </div>
                 </div>
-            )}
-            </div>
+            </>}
         </div>
     );
 }

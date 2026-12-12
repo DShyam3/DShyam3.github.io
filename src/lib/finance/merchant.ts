@@ -20,10 +20,13 @@ import { MERCHANT_DIRECTORY, type MerchantDirectoryEntry } from './merchant-dire
  * Square, SumUp, Zettle and friends all bill as `PAYPAL *SPOTIFY`. The part
  * after the star is the merchant; the part before is plumbing.
  */
-const PROCESSOR_PREFIX = /^(paypal|pp|sq|sqc|sumup|zettle|iz|izettle|stripe|klarna|wpy|worldpay|tsys)\s*\*+\s*/;
+const PROCESSORS = ['paypal', 'pp', 'sq', 'sqc', 'sumup', 'zettle', 'iz', 'izettle', 'stripe', 'klarna', 'wpy', 'worldpay', 'tsys'];
+const PROCESSOR_PREFIX = new RegExp(`^(${PROCESSORS.join('|')})\\s*\\*+\\s*`);
+/** The payment processors above, as words: `PAYPAL PAYMENT X` names X, not PayPal. */
+export const PROCESSOR_WORDS: ReadonlySet<string> = new Set(PROCESSORS);
 
 /** Words that carry no identity, so they neither key nor initial a merchant. */
-const NOISE_WORDS = new Set([
+export const NOISE_WORDS: ReadonlySet<string> = new Set([
   'and', 'the', 'of', 'ltd', 'limited', 'plc', 'inc', 'llc', 'co', 'uk', 'gb',
 ]);
 

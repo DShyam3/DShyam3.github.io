@@ -15,7 +15,7 @@ import {
   type LinkCheck,
 } from '../link-check';
 
-const linkChecksQuery = {
+export const linkChecksQuery = {
   queryKey: ['link_checks'],
   // A tab left open for days must not keep judging old results: refresh on
   // return. Staleness is judged at fetch time, not at render.

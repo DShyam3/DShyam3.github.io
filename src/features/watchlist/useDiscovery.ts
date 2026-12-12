@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { MAX_PERSISTED_AGE_MS } from '@/lib/query-cache-persistence';
 import { useWatchlist } from './useWatchlist';
 import {
   SEEDS_PER_PAGE,
@@ -11,6 +12,7 @@ import {
   discoveryKey,
   discoverySeeds,
   filmGroupsNeeded,
+  previewRecommendations,
   franchiseUpcomingItems,
   interleaveFreshBySeed,
   interleaveUpcoming,
@@ -76,6 +78,7 @@ import {
 import { languageDisplayName } from './language-groups';
 import {
   MIN_CREDIT_VOTES,
+  PEOPLE_PER_ROLE,
   historyPeople,
   lovedPeopleMovieKeys,
   matchPerson,
@@ -204,6 +207,20 @@ function seedSources(seeds: DiscoverySeed[], page: number, media: DiscoveryMedia
   }];
 }
 
+// Seeds depend on the library, not the dismissal history. Start them while
+// answers load, then observe the same raw queries the full page reads.
+function useFirstMatches(sources: Source[], answersSettled: boolean, loadingPage: boolean) {
+  return useQueries({
+    queries: sources.map(({ endpoint, params }) => ({
+      ...discoverySourceOptions(endpoint, params, () => request<TMDBSearchResponse>(endpoint, params)),
+      enabled: !answersSettled,
+    })),
+    combine: (results) => results.flatMap(({ data, dataUpdatedAt }, i) =>
+      loadingPage && data && Array.isArray(data.results) && Date.now() - dataUpdatedAt < MAX_PERSISTED_AGE_MS
+        ? sourceItems(sources[i], data) : []),
+  });
+}
+
 export interface DiscoveryFranchiseGroup {
   key: string;
   name: string;
@@ -229,18 +246,16 @@ export interface DiscoveryFranchiseGroup {
 //   than 16, so a tab's first pages (two of them FOR YOU's wildcards and up
 //   to four Likely seen's) go at once and subsequent clicks borrow unused
 //   walk budget up to 36 a minute.
-// - UPCOMING pages until its grid is full, at most 10 pages (20 calls).
-// - FOR YOU's recommendations and Likely seen page until full, at most 6 and
-//   3 pages automatically per visit (likelySeenStillPaging); Show more is the
-//   owner's own call. A Likely seen page is two calls, up to four for its
-//   first LIKELY_SEEN_LANGUAGE_PAGES (likelySeenPoolSources).
+// - With the nightly collections cache, All fits three recommendation
+//   batches (30 calls), one Likely seen page (up to 4) and four people
+//   (8) inside the 42-call window. Single-media views have room to page on.
 const COLLECTIONS_PER_BATCH = 12;
 const FRANCHISES_PER_STEP = 6;
 const MAX_UPCOMING_PAGES = 4;
 const TARGET_UPCOMING = 12;
 const TARGET_RECOMMENDATIONS = 12;
-const TARGET_LIKELY_SEEN = 12;
-const AUTO_PAGE_CAP = 3;
+const TARGET_LIKELY_SEEN = 4;
+const AUTO_PAGE_CAP = 2;
 const AUTO_EMPTY_ROUNDS = 2;
 const AUTO_LIKELY_SEEN_PAGES = 2;
 /** Titles logged in one visit that FOR YOU asks TMDB about at once; one call each. */
@@ -313,7 +328,8 @@ export function useDiscovery(type: LibraryType, visible: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `week` stands in for `today`.
     [watchlist, favourites, isAdmin, answers, week],
   );
-  const feedsReady = !loading && ratingsStatus !== 'loading' && answersSettled;
+  const libraryReady = !loading && ratingsStatus !== 'loading';
+  const feedsReady = libraryReady && answersSettled;
   const recommendationFeed = (media: DiscoveryMedia, seeds: DiscoverySeed[]) => ({
     queryKey: ['watchlist', 'discovery', 'recommendations', media, week, isAdmin],
     enabled: feedsReady && (visible.recommendations || visible.likelySeen) && (type === 'all' || type === media),
@@ -326,6 +342,11 @@ export function useDiscovery(type: LibraryType, visible: {
   });
   const movieRecommendations = useDiscoveryPages(recommendationFeed('movie', movieSeeds));
   const tvRecommendations = useDiscoveryPages(recommendationFeed('tv', tvSeeds));
+  const preview = libraryReady && visible.recommendations;
+  const firstFilms = useFirstMatches(preview && type !== 'tv' && movieRecommendations.isPending
+    ? seedSources(movieSeeds, 0, 'movie') : [], answersSettled, movieRecommendations.isLoading);
+  const firstShows = useFirstMatches(preview && type !== 'movie' && tvRecommendations.isPending
+    ? seedSources(tvSeeds, 0, 'tv') : [], answersSettled, tvRecommendations.isLoading);
 
   const start = today.toLocaleDateString('en-CA');
   const movieUpcomingGenres = useMemo(() => upcomingGenreParams(liveTaste.movie), [liveTaste.movie]);
@@ -385,8 +406,8 @@ export function useDiscovery(type: LibraryType, visible: {
     [watchlist, favourites, hiddenFromSuggestions],
   );
   // The profiles the shown pages were picked with, in words.
-  const movieTaste = movieRecommendations.data?.pages[0]?.context.taste;
-  const tvTaste = tvRecommendations.data?.pages[0]?.context.taste;
+  const movieTaste = movieRecommendations.data?.pages[0]?.context.taste ?? (feedsReady ? liveTaste.movie : undefined);
+  const tvTaste = tvRecommendations.data?.pages[0]?.context.taste ?? (feedsReady ? liveTaste.tv : undefined);
   const tasteWords = useMemo(() => ({
     movie: movieTaste ? tasteSummary(movieTaste, languageDisplayName) : null,
     tv: tvTaste ? tasteSummary(tvTaste, languageDisplayName) : null,
@@ -477,12 +498,13 @@ export function useDiscovery(type: LibraryType, visible: {
   // This pool rotates weekly. A reload across midnight must reuse the same released-title pages.
   const poolCutoff = new Date(week * 7 * 86_400_000).toISOString().slice(0, 10);
   const likelySeenPool = useDiscoveryPages({
-    queryKey: ['watchlist', 'discovery', 'likely-seen-pool', week, isAdmin],
+    queryKey: ['watchlist', 'discovery', 'likely-seen-pool', week, isAdmin, type],
     enabled: feedsReady && visible.likelySeen,
     staleTime: Infinity,
     limit: LIKELY_SEEN_POOL_PAGES,
     context: likelySeenLanguages,
-    sources: (languages, index) => likelySeenPoolSources(index, week, poolCutoff, languages),
+    sources: (languages, index) => likelySeenPoolSources(index, week, poolCutoff, languages)
+      .filter((source) => type === 'all' || source.media === type),
     read: request<TMDBSearchResponse>,
   });
 
@@ -759,8 +781,9 @@ export function useDiscovery(type: LibraryType, visible: {
     }));
   }, [historyFilms.data, watchlist, favourites]);
   const people = useMemo(
-    () => historyPeople(watchedFilmCredits, week),
-    [watchedFilmCredits, week],
+    () => historyPeople(watchedFilmCredits, week, visible.upcoming ? PEOPLE_PER_ROLE : 2)
+      .filter((person) => !visible.upcoming || person.loved),
+    [watchedFilmCredits, week, visible.upcoming],
   );
   // Two calls a person, on the walk's share: the walk reads its cache and
   // rarely calls TMDB, and these are background work like it. Fresh for a
@@ -814,8 +837,16 @@ export function useDiscovery(type: LibraryType, visible: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `personCreditsVersion` stands in for `personCredits`.
     [type, people, start, personCreditsVersion],
   );
+  const recommendationsOrderByType = useRef<Record<LibraryType, Map<string, number>>>({
+    all: new Map(),
+    movie: new Map(),
+    tv: new Map(),
+  });
+  const previews = useRef<Record<LibraryType, Map<string, number>>>({
+    all: new Map(), movie: new Map(), tv: new Map(),
+  });
   const recommendationItems = useMemo(() => {
-    // Each seed caps its top 4 by the page's fixed taste profile plus
+    // Rank within each seed by the page’s fixed taste profile plus
     // multi-seed consensus, unfamiliar-language nudge, and quality signal;
     // consensus hits (2+ recommending seeds) and loved-people matches rise first.
     const fresh = (page: { items: DiscoveryItem[]; context: { seeds: DiscoverySeed[]; taste: TasteProfile } }) => {
@@ -846,7 +877,7 @@ export function useDiscovery(type: LibraryType, visible: {
           consensusCount,
         );
       };
-      const capped = interleaveFreshBySeed(page.items, knownKeys, score, limitOf).map((item) => {
+      const capped = interleaveFreshBySeed(page.items, knownKeys, score, limitOf, previews.current[type]).map((item) => {
         const key = discoveryKey(item.media, item.id);
         const seeds = seedNamesByKey.get(key);
         if (!item.wildcard && seeds && seeds.length >= 2) {
@@ -871,8 +902,10 @@ export function useDiscovery(type: LibraryType, visible: {
         .sort((a, b) => b.p - a.p || a.idx - b.idx)
         .map(({ item }) => item);
     };
-    const moviePages = movieRecommendations.data?.pages ?? [];
-    const tvPages = tvRecommendations.data?.pages ?? [];
+    const moviePages = movieRecommendations.data?.pages ?? (movieTaste && firstFilms.length
+      ? [{ items: firstFilms, context: { seeds: movieSeeds, taste: movieTaste } }] : []);
+    const tvPages = tvRecommendations.data?.pages ?? (tvTaste && firstShows.length
+      ? [{ items: firstShows, context: { seeds: tvSeeds, taste: tvTaste } }] : []);
     if (type === 'movie') return moviePages.flatMap(fresh);
     if (type === 'tv') return tvPages.flatMap(fresh);
     const pageCount = Math.max(moviePages.length, tvPages.length);
@@ -883,10 +916,10 @@ export function useDiscovery(type: LibraryType, visible: {
       interleaved.push(...interleaveUpcoming([...m, ...t]));
     }
     return interleaved;
-  }, [type, movieRecommendations.data, tvRecommendations.data, knownKeys, lovedPeopleKeys]);
+  }, [type, movieRecommendations.data, tvRecommendations.data, knownKeys, lovedPeopleKeys, movieTaste, tvTaste, firstFilms, firstShows, movieSeeds, tvSeeds]);
   const peopleSettled = type === 'tv' || (!historyFilms.isPending && personCredits.every((q) => !q.isPending));
   // Brief settle gate so rating-weighted people get their first-turn slots in
-  // Likely seen before the pool locks the first 12 tiles, capped at 1.5s.
+  // Likely seen before the pool fills, capped at 1.5s.
   const [peopleWaitDone, setPeopleWaitDone] = useState(false);
   useEffect(() => {
     if (!visible.likelySeen || peopleSettled || peopleWaitDone) return;
@@ -894,11 +927,6 @@ export function useDiscovery(type: LibraryType, visible: {
     return () => clearTimeout(timer);
   }, [visible.likelySeen, peopleSettled, peopleWaitDone]);
 
-  const recommendationsOrderByType = useRef<Record<LibraryType, Map<string, number>>>({
-    all: new Map(),
-    movie: new Map(),
-    tv: new Map(),
-  });
   const upcomingOrderByType = useRef<Record<LibraryType, Map<string, number>>>({
     all: new Map(),
     movie: new Map(),
@@ -1010,13 +1038,18 @@ export function useDiscovery(type: LibraryType, visible: {
   }, [type, libraryCollections, cachedCollections.data, expandedCollectionsData, tvFranchiseSummaries, start]);
 
   const recommendations = useMemo(() => {
-    // Both media's first pages, or the first tiles' order is set by whichever
-    // landed first: a faster film page would put every film before the series.
-    if (!feedsReady || !recommendationsSettled) return [];
+    if (!feedsReady) return [];
     const keyOf = (item: DiscoveryItem) => discoveryKey(item.media, item.id);
     const seen = recommendationsOrderByType.current[type];
     const curated = curateDiscovery([...recommendationItems, ...justLoggedItems], watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys);
-    return keepFirstSeenOrder(admitWildcards(curated, keyOf, seen), keyOf, seen);
+    const candidates = admitWildcards(curated, keyOf, seen);
+    // Only lock the preview positions. The rest can still alternate films and series.
+    if (!recommendationsSettled) {
+      const early = previewRecommendations(candidates, seen);
+      for (const item of early) if (item.seedKey) previews.current[type].set(item.seedKey, item.id);
+      return early;
+    }
+    return keepFirstSeenOrder(candidates, keyOf, seen);
   }, [feedsReady, recommendationsSettled, recommendationItems, justLoggedItems, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
   const upcomingCurated = useMemo(() => {
     if (!answersSettled) return [];
@@ -1061,7 +1094,7 @@ export function useDiscovery(type: LibraryType, visible: {
   } = likelySeenPool;
   // Automatic pages left this visit. Read in render: only the effect below
   // moves the ref, as it asks for a page, and that fetch re-renders.
-  const likelySeenAutoPagesLeft = AUTO_LIKELY_SEEN_PAGES - autoLikelySeenRef.current;
+  const likelySeenAutoPagesLeft = type === 'all' ? 0 : AUTO_LIKELY_SEEN_PAGES - autoLikelySeenRef.current;
   const likelySeenPaging = likelySeenStillPaging({
     ready: likelySeenReady && visible.likelySeen,
     shown: likelySeen.length,
@@ -1111,8 +1144,7 @@ export function useDiscovery(type: LibraryType, visible: {
   // to only a couple of titles; keep paging until a full grid is ready.
   useEffect(() => {
     if (!visible.recommendations || recommendations.length >= TARGET_RECOMMENDATIONS) return;
-    // Not before both first pages: until then the list is empty, and each
-    // page would count as one that added nothing.
+    // A preview is not a finished page and must not trigger more requests.
     if (!feedsReady || !recommendationsSettled || loadingMore || isError || !hasMore) return;
     if (autoRecPagesRef.current >= AUTO_PAGE_CAP) return;
     // Counted in titles ever shown, not tiles now on screen: the walk and
@@ -1203,7 +1235,7 @@ export function useDiscovery(type: LibraryType, visible: {
     },
     retryFranchises,
     loading: !feedsReady || isPending,
-    // Both media's first pages in (or failed): FOR YOU shows from here.
+    // Both media have settled. Earlier matches can already be on screen.
     recommendationsReady: feedsReady && recommendationsSettled,
     upcomingLoading: loading || upcoming.isPending || !answersSettled,
     upcomingLoadingMore: upcoming.isFetchingNextPage,

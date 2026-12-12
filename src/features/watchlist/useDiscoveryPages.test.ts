@@ -32,3 +32,22 @@ it.each(['recommendations', 'likely-seen-pool'])('resumes %s beyond empty pages 
   client.clear();
   prior.clear();
 });
+
+it('restores a complete later page without presenting a partial first page as complete', () => {
+  const client = new QueryClient();
+  const queryKey = ['watchlist', 'discovery', 'recommendations', 'movie'];
+  const read = vi.fn(async () => ({ results: [] }));
+  const sources = (_: null, index: number): DiscoverySource[] => [1, 2].map((offset) => ({
+    endpoint: `movie/${index * 2 + offset}/recommendations`, params: {}, media: 'movie', kind: 'recommendation', reason: 'Match',
+  }));
+  for (const source of [sources(null, 0)[0], ...sources(null, 1)]) {
+    const options = discoverySourceOptions(source.endpoint, source.params, read);
+    client.setQueryData(options.queryKey, { results: [] });
+  }
+  restoreDiscoveryPages(client, { queryKey, enabled: true, staleTime: Infinity, limit: 2, sources, context: null, read });
+  const data = client.getQueryData<InfiniteData<unknown, { index: number }>>(queryKey);
+  expect(data?.pageParams.map((p) => p.index)).toEqual([1]);
+  expect(nextDiscoveryPage(data!.pageParams, 2)).toBe(0);
+  expect(read).not.toHaveBeenCalled();
+  client.clear();
+});

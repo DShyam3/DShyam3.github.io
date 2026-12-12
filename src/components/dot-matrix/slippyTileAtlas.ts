@@ -1,27 +1,17 @@
 import type { MapProjection } from '@/lib/mapProjections';
+import type { MapSurface } from './mapSurface';
 import { mapPointAt, type GlobeView } from './globeProjection';
 
 /**
- * Streams Web Mercator (`z/x/y`) raster tiles into a 4x4 (1024x1024) canvas
- * atlas for the active viewport when zoomed into neighborhood/city scale
- * (`res >= 6`) or when `Street map` is active.
+ * Streams Web Mercator tiles for the visible map region.
  *
  * Uses `new Image()` with `crossOrigin = 'anonymous'` (allowed by `img-src https:`
- * in the site's CSP without opening `connect-src`) and caches up to 256 decoded
+ * in the site's CSP without opening `connect-src`) and caches up to 512 decoded
  * tiles across zoom levels so panning and zooming reuse already-fetched tiles
  * as parent fallbacks while finer child tiles arrive.
  */
 
-export type TileLook =
-    | 'classic'
-    | 'bathymetry'
-    | 'satellite'
-    | 'topographic'
-    | 'street'
-    | 'night'
-    | 'recon'
-    | 'military'
-    | 'tabletop';
+export type TileLook = MapSurface;
 
 const GRID_TILES = 6;
 const TILE_PX = 256;
@@ -30,12 +20,10 @@ const MAX_CACHE = 512;
 const MAX_CONCURRENT = 12;
 
 function maxZoomForLook(look: TileLook): number {
-    if (look === 'satellite') return 19; // Esri World Imagery 30 cm HD in metro/airport areas
+    if (look === 'satellite') return 19;
     if (look === 'street' || look === 'classic') return 18;
-    if (look === 'night') return 17;
-    if (look === 'military' || look === 'recon') return 16;
-    if (look === 'bathymetry') return 15; // AWS Terrarium DEM (full seabed bathymetry + land elevation)
-    return 15; // AWS Terrarium DEM / Tabletop
+    if (look === 'survey') return 16;
+    return 15;
 }
 
 const MERCATOR_MAX_LAT = (85.05112878 * Math.PI) / 180;
@@ -56,28 +44,21 @@ export function latToMercatorY(latRad: number, z: number): number {
 function tileUrl(look: TileLook, z: number, x: number, y: number): string {
     const n = 1 << z;
     const wx = ((x % n) + n) % n;
-    const sub = ['a', 'b', 'c'][(wx + y) % 3];
-    if (look === 'night') {
-        if (z <= 8) {
-            return `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_CityLights_2012/default/GoogleMapsCompatible_Level8/${z}/${y}/${wx}.jpg`;
-        }
-        return `https://tile.openstreetmap.org/${z}/${wx}/${y}.png`;
+    if (look === 'survey') {
+        const sub = ['a', 'b', 'c'][(wx + y) % 3];
+        return `https://${sub}.tile.opentopomap.org/${z}/${wx}/${y}.png`;
     }
     if (look === 'satellite' || look === 'tabletop') {
         return `https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${wx}`;
     }
-    if (look === 'topographic' || look === 'bathymetry') {
-        return `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${wx}/${y}.png`;
-    }
-    if (look === 'military' || look === 'recon') {
-        return `https://${sub}.tile.opentopomap.org/${z}/${wx}/${y}.png`;
-    }
-    return `https://tile.openstreetmap.org/${z}/${wx}/${y}.png`;
+    return look === 'topographic'
+        ? `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${wx}/${y}.png`
+        : `https://tile.openstreetmap.org/${z}/${wx}/${y}.png`;
 }
 
 export interface TileAtlasState {
     canvas: HTMLCanvasElement;
-    /** `[z, x0, y0, gridTiles]` where `gridTiles = 4`, or `[0, 0, 0, 0]` when inactive. */
+    /** `[z, x0, y0, gridTiles]` with up to 6 tiles per side, or `[0, 0, 0, 0]` when inactive. */
     bounds: readonly [number, number, number, number];
     /** Increments whenever a tile finishes loading and is painted into `canvas`. */
     version: number;
@@ -116,9 +97,9 @@ export class SlippyTileAtlas {
     }
 
     /**
-     * Updates the 4x4 tile window around the viewport center for `look` and
+     * Updates the tile window around the viewport center for `look` and
      * `shownRes`, drawing any cached tiles (or parent-zoom fallback tiles) into
-     * the 1024x1024 atlas canvas and queueing missing tiles.
+     * the atlas canvas and queueing missing tiles.
      */
     update(
         view: GlobeView,

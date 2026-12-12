@@ -20,27 +20,28 @@ const names = (code: string) => ({ en: 'English', ja: 'Japanese', fr: 'French' }
 
 describe('titleWeight', () => {
   it('lets a rating speak over the status, at its edges too', () => {
-    expect(titleWeight({ status: 'Watched', rating: 9, favourite: false })).toBe(3);
+    expect(titleWeight({ status: 'Watched', rating: 9, favourite: false })).toBe(4);
     expect(titleWeight({ status: 'Watched', rating: 8, favourite: false })).toBe(3);
     expect(titleWeight({ status: 'Watched', rating: 7.5, favourite: false })).toBe(1.5);
     expect(titleWeight({ status: 'Watched', rating: 6, favourite: false })).toBe(1.5);
     expect(titleWeight({ status: 'Watched', rating: 5.5, favourite: false })).toBe(-2);
+    expect(titleWeight({ status: 'Watched', rating: 5.5, favourite: true })).toBe(-2);
     // The owner's rating of a hidden title still says what they thought of it.
-    expect(titleWeight({ status: 'Hidden', rating: 9, favourite: false })).toBe(3);
+    expect(titleWeight({ status: 'Hidden', rating: 9, favourite: false })).toBe(4);
   });
 
   it('counts a series seen in part as seen, and only an unstarted title as saved', () => {
     for (const status of ['Watched', 'Completed', 'Caught up', 'Watching', 'Between seasons']) {
       expect(titleWeight({ status, favourite: false })).toBe(1);
     }
-    expect(titleWeight({ status: 'To Watch', favourite: false })).toBe(0.25);
+    expect(titleWeight({ status: 'To Watch', favourite: false })).toBe(0.1);
     expect(titleWeight({ status: 'Stopped watching', favourite: false })).toBe(-1);
     expect(titleWeight({ status: 'Hidden', favourite: false })).toBe(0);
   });
 
   it('adds a favourite', () => {
-    expect(titleWeight({ status: null, favourite: true })).toBe(2);
-    expect(titleWeight({ status: 'Watched', favourite: true })).toBe(3);
+    expect(titleWeight({ status: null, favourite: true })).toBe(4);
+    expect(titleWeight({ status: 'Watched', favourite: true })).toBe(5);
   });
 });
 
@@ -207,7 +208,7 @@ describe('libraryTasteTitles', () => {
       true,
       new Date('2026-11-22'),
     );
-    expect(titles.map((title) => title.weight)).toEqual([3, 3, 2]);
+    expect(titles.map((title) => title.weight)).toEqual([5, 4, 4]);
     expect(titles[2]).toMatchObject({ media: 'movie', genreIds: [16], language: 'ja' });
   });
 
@@ -237,7 +238,7 @@ describe('answerTasteTitles', () => {
     ]), new Set(), today);
     expect(titles).toEqual([
       { media: 'movie', genreIds: [27], year: 2015, language: 'en', weight: -1 },
-      { media: 'tv', genreIds: [27], year: 2015, language: 'en', weight: -0.25 },
+      { media: 'tv', genreIds: [27], year: 2015, language: 'en', weight: -0.1 },
     ]);
   });
 

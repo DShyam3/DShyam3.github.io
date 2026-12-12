@@ -63,6 +63,15 @@ export function withRating(rows: readonly RatingRow[], target: RatingTarget, rat
   return [...rest, { movie_id: null, tv_show_id: null, season_id: null, episode_id: null, [column]: id, rating }];
 }
 
+/** A failed write must leave newer scores and edits to other targets alone. */
+export function rollbackRating(rows: RatingRow[], before: readonly RatingRow[], target: RatingTarget, attempted: number | null): RatingRow[] {
+  const column = ratingColumn(target);
+  const id = (target as Record<string, number>)[column];
+  const matches = (row: RatingRow) => row[column] === id;
+  if ((rows.find(matches)?.rating ?? null) !== attempted) return rows;
+  return withRating(rows, target, before.find(matches)?.rating ?? null);
+}
+
 /** The library with the owner's scores laid onto titles, seasons and episodes. */
 export function applyRatings(watchlist: WatchlistItem[], rows: readonly RatingRow[]): WatchlistItem[] {
   if (rows.length === 0) return watchlist;
