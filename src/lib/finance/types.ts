@@ -6,11 +6,13 @@ import type {
 import type {
   BirthdayDate,
   BirthdayLeaveRule,
+  BuyLeaveWindow,
   HalfDay,
+  LeavePolicy,
   LeaveType,
   OptimalLeaveBias,
 } from './holidays';
-export type { BirthdayDate, BirthdayLeaveRule, DebtObservation, HalfDay, LeaveType, OptimalLeaveBias, RatePeriod };
+export type { BirthdayDate, BirthdayLeaveRule, BuyLeaveWindow, DebtObservation, HalfDay, LeavePolicy, LeaveType, OptimalLeaveBias, RatePeriod };
 
 export interface FinanceSettings {
   grossSalary: number;
@@ -37,6 +39,7 @@ export interface FinanceSettings {
   birthdayLeaveRule?: BirthdayLeaveRule;
   birthdayMonth?: number | null;
   birthdayDay?: number | null;
+  leavePolicy?: LeavePolicy;
 }
 
 /**

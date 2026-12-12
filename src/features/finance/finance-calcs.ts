@@ -18,10 +18,12 @@ import {
   epochDay,
   nextPayday,
   normalizeHolidays,
+  normalizeLeavePolicy,
   toISODate,
   ukBasePersonalAllowance,
   ukBenefitInKindTax,
   ukCashAfterTax,
+  type BuyLeaveCostModel,
   type UkPensionMethod,
   type UkTaxInput,
 } from '@/lib/finance';
@@ -309,3 +311,29 @@ export const getNormalizedHolidays = (
     settings.holidaysByUser || holidayDefaults,
     settings.taxYear || new Date().getFullYear(),
   );
+
+/** Cost model for buying extra annual leave days using the UK tax engine.
+ *  Standard UK payroll prices one day at `grossSalary / 260` (52 × 5 working days).
+ *  Under salary sacrifice, net take-home cost reflects income tax, NI, and student loan savings. */
+export const createBuyLeaveCostModel = (settings: FinanceSettings): BuyLeaveCostModel | undefined => {
+  if (!Number.isFinite(settings.grossSalary) || settings.grossSalary <= 0) return undefined;
+  const policy = normalizeLeavePolicy(settings.leavePolicy);
+  const grossPerDay = settings.grossSalary / 260;
+  if (!policy.buyLeaveSalarySacrifice) {
+    return {
+      grossPerDay,
+      netCostForDays: (days: number) => Math.max(0, days) * grossPerDay,
+    };
+  }
+  const baseInput = ukTaxInputFromSettings(settings);
+  const baseTakeHome = calculateUkTax(baseInput).takeHome;
+  return {
+    grossPerDay,
+    netCostForDays: (days: number) => {
+      const gross = Math.max(0, days) * grossPerDay;
+      if (gross <= 0) return 0;
+      const after = calculateUkTax({ ...baseInput, income: Math.max(0, baseInput.income - gross) }).takeHome;
+      return Math.max(0, baseTakeHome - after);
+    },
+  };
+};

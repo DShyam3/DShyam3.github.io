@@ -10,6 +10,7 @@
 
 import defaultPresets from '@/data/presets.json';
 import { exactTaxYearOf } from '@/lib/finance/student-loan';
+import { DEFAULT_LEAVE_POLICY } from '@/lib/finance';
 import { unscopedId } from '@/features/finance/save-safety';
 import type {
   BankAccount,
@@ -66,6 +67,7 @@ export const createDefaultFinanceSettings = (activeSavingsTypes: string[], today
   birthdayMonth: null,
   birthdayDay: null,
   packageBenefits: [],
+  leavePolicy: { ...DEFAULT_LEAVE_POLICY },
 });
 
 /** A zeroed tax-rate timeline, effective from that tax year's 6 April, used

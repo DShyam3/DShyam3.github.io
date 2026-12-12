@@ -1819,6 +1819,7 @@ export type Database = {
           gross_salary: number
           id: string
           is_default: boolean
+          leave_policy: NonNullable<Json>
           package_benefits: NonNullable<Json>
           pay_day_of_month: number | null
           payday_biweekly_anchor: string | null
@@ -1849,6 +1850,7 @@ export type Database = {
           gross_salary?: number
           id?: string
           is_default?: boolean
+          leave_policy?: NonNullable<Json>
           package_benefits?: NonNullable<Json>
           pay_day_of_month?: number | null
           payday_biweekly_anchor?: string | null
@@ -1878,6 +1880,7 @@ export type Database = {
           gross_salary?: number
           id?: string
           is_default?: boolean
+          leave_policy?: NonNullable<Json>
           package_benefits?: NonNullable<Json>
           pay_day_of_month?: number | null
           payday_biweekly_anchor?: string | null
@@ -4101,6 +4104,10 @@ export type Database = {
           p_name: string
         }
         Returns: string[]
+      }
+      get_api_status: {
+        Args: { p_groups: Json }
+        Returns: Omit<Database["public"]["Tables"]["api_usage_events"]["Row"], "error_message" | "trace_id">[]
       }
       get_active_rate_limits: {
         Args: Record<PropertyKey, never>
