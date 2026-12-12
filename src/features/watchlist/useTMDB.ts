@@ -108,9 +108,13 @@ export function useTMDB() {
                     // Extract platform based on UK (GB) region. Same allowlist and
                     // same precedence as the sync path, so an item added by hand and
                     // the same item refreshed by the nightly sync agree.
-                    const platforms = getPlatforms(data['watch/providers']?.results?.GB);
-                    const platform = platforms[0] ?? getPlatform(data['watch/providers']?.results?.GB);
                     const homepageLink = watchLinkFromUrl(data.homepage);
+                    const homeHints = {
+                        homepagePlatform: homepageLink?.[0],
+                        networks: data.networks,
+                    };
+                    const platforms = getPlatforms(data['watch/providers']?.results?.GB, homeHints);
+                    const platform = platforms[0] ?? getPlatform(data['watch/providers']?.results?.GB, homeHints);
                     const watchLinks = homepageLink ? { [homepageLink[0]]: homepageLink[1] } : {};
                     // Missing only if TMDB left the block out; null then, so the
                     // sync's backfill asks again. An empty cast is [], as the sync

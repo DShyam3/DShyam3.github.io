@@ -20,6 +20,7 @@ Finance → Income is switched locally to the Income & tax page at `/finance/inc
 
 ## Watchlist follow-up — local, uncommitted
 - Discover gives initial reads priority, reuses cached collection data and mixes recommendation sources across pages. Upcoming fills one grid with up to 24 titles. Skip these hides only the displayed batch for 90 days.
+- Home-platform ranking (pushed; `sync-logic.ts`, `useTMDB.ts`, `watchlist-cron-sync/sync-helpers.ts`, `index.ts`): `getPlatforms` promotes a title's TMDB `homepage` or originating `networks` platform to index 0 when confirmed in UK `watch/providers` (21 Vitest + 18 Deno tests pass). Open: deploy `watchlist-cron-sync` to hosted and run a sync so multi-platform originals like *Percy Jackson* flip from Netflix to Disney+.
 - Signed-in local Chrome showed favourite and watch reasons, taste chips and answer counts. Show more kept the first 15 of 21 unique suggestions in place. Two subsequent local reloads showed 12 picks in 8.2 s and 2.2 s. Public Upcoming showed 24 cards. Simulated skips, replacements, reload and keyboard focus passed at desktop and 390px. Still open are signed-in writes, hidden-title influence and real phones.
 
 ## Travel
