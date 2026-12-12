@@ -5,7 +5,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { MAX_PERSISTED_AGE_MS } from '@/lib/query-cache-persistence';
 import { useWatchlist } from './useWatchlist';
 import {
-  SEEDS_PER_PAGE,
   admitWildcards,
   curateDiscovery,
   discoveryDate,
@@ -28,7 +27,6 @@ import {
   loggedStates,
   SEED_LIMITS,
   takeTurns,
-  upcomingGenreParams,
   upcomingRelevanceScore,
   weekIndex,
   type DiscoveryItem,
@@ -58,11 +56,11 @@ import {
   type UniverseLibraryFilm,
 } from './franchise';
 import { POSTER_BASE } from './components/franchise/EntryList';
-import { loadSources, sourceItems, useDiscoveryPages } from './useDiscoveryPages';
-import { createCallPacer } from './call-pacer';
+import { sourceItems, useDiscoveryPages } from './useDiscoveryPages';
+import { request, seedSources, sourcesForMediaPage, upcomingQuery, walkSlot } from './discovery-requests';
 import { collectionPartsQuery } from './collection-parts-query';
 import { yearOf, type DismissSource } from './discovery-answers';
-import { detailRetry, detailRetryDelay, isNotFound, useTMDB } from './useTMDB';
+import { isNotFound, useTMDB } from './useTMDB';
 import { useDismissedSuggestions, type AnswerTarget } from './useDismissedSuggestions';
 import { visibleLibraryFor, type LibraryType } from './library-state';
 import { tvSeedIdsOf } from './wikidata-cache-query';
@@ -90,52 +88,10 @@ import {
   type WatchedFilmCredits,
 } from './history-sources';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
-import { wildcardQuery, type WildcardQuery } from './wildcards';
 import type { TMDBCollection, TMDBSearchResponse } from './tmdb-types';
 
 /** TMDB stops paging at 500; the filler never needs to go that far. */
 const MAX_PAGES = 200;
-
-/**
- * Discover's own share of tmdb-proxy's 60 calls a minute. Everything Discover
- * fetches by itself waits its turn here; the rest of the minute stays free for
- * the owner's adds, "Seen it" and searches, which do not.
- */
-const DISCOVER_CALLS_PER_MINUTE = 42;
-/**
- * How those are shared. Each share is a ceiling, so neither can take the
- * other's last places: pages keep at least 16 a minute (the most the first
- * page in All can be, so it goes at once even while the walk is running), and
- * the walk keeps at least 6 a minute. When the walk is cached or idle, pages
- * borrow the rest up to 36 a minute so "Show more" and "Skip these" do not
- * sleep a full minute right after the first load.
- */
-const PAGE_CALLS_PER_MINUTE = 36;
-/** Also carries Likely seen's people lookups: up to 16 calls, two a person. */
-const WALK_CALLS_PER_MINUTE = 26;
-const discoverSlot = createCallPacer(DISCOVER_CALLS_PER_MINUTE, 60_000);
-const pageSlot = () => discoverSlot({ kind: 'page', limit: PAGE_CALLS_PER_MINUTE });
-const walkSlot = () => discoverSlot({ kind: 'walk', limit: WALK_CALLS_PER_MINUTE });
-
-/**
- * One tmdb-proxy call for a section's page, paced by `pageSlot`. A 429 (from
- * calls outside the pacer) waits and tries again: 5s, 20s, 40s, together
- * longer than the proxy's one-minute window.
- */
-async function request<T = TMDBSearchResponse>(
-  endpoint: string,
-  params: Record<string, string>,
-  slot: () => Promise<void> = pageSlot,
-): Promise<T> {
-  const query = new URLSearchParams({ endpoint, language: 'en-GB', page: '1', ...params });
-  for (let failures = 0; ; failures += 1) {
-    await slot();
-    const { data, error } = await supabase.functions.invoke(`tmdb-proxy?${query}`, { method: 'GET' });
-    if (!error) return data as T;
-    if (!detailRetry(failures, error)) throw error;
-    await new Promise((resolve) => setTimeout(resolve, detailRetryDelay(failures)));
-  }
-}
 
 type Source = DiscoverySource;
 
@@ -156,55 +112,6 @@ function loadNext(q: PagedSource) {
   if (q.isFetching) return;
   if (q.isError && !q.data?.pages.length) void q.refetch();
   else if (q.hasNextPage) void q.fetchNextPage();
-}
-
-/**
- * One page of suggestions for one media type (`movie` or `tv`). Pages walk
- * that media type's seed list four at a time; once it runs out, they continue
- * with TMDB's most-voted titles of that media type, page by page. A page
- * also asks for its wildcards while a genre outside the usual has yet to have
- * its turn this visit (`wildcardQuery`).
- */
-function sourcesForMediaPage(seeds: DiscoverySeed[], page: number, media: DiscoveryMedia, wildcard: WildcardQuery | null): Source[] {
-  return [...seedSources(seeds, page, media), ...(wildcard ? [wildcardSource(wildcard, media)] : [])];
-}
-
-function wildcardSource(query: WildcardQuery, media: DiscoveryMedia): Source {
-  return {
-    endpoint: `discover/${media}`,
-    params: query.params,
-    media,
-    reason: `A wildcard: one of the best-loved ${query.name} ${media === 'movie' ? 'films' : 'series'}, outside the genres you usually watch`,
-    shortReason: `Wildcard · ${query.name}`,
-    kind: 'recommendation',
-    seedKey: `wildcard:${media}`,
-    wildcard: true,
-  };
-}
-
-function seedSources(seeds: DiscoverySeed[], page: number, media: DiscoveryMedia): Source[] {
-  const slice = seeds.slice(page * SEEDS_PER_PAGE, (page + 1) * SEEDS_PER_PAGE);
-  if (slice.length > 0) {
-    return slice.map((seed) => ({
-      endpoint: `${seed.media}/${seed.id}/recommendations`,
-      params: {},
-      media: seed.media,
-      reason: seed.reason,
-      shortReason: `Like ${seed.title}`,
-      kind: 'recommendation' as const,
-      seedKey: discoveryKey(seed.media, seed.id),
-    }));
-  }
-  const fillerPage = page - Math.ceil(seeds.length / SEEDS_PER_PAGE) + 1;
-  return [{
-    endpoint: `discover/${media}`,
-    params: { sort_by: 'vote_count.desc', include_adult: 'false', page: String(fillerPage) },
-    media,
-    reason: 'Widely loved on TMDB',
-    shortReason: 'Widely loved',
-    kind: 'recommendation' as const,
-    seedKey: `filler:${media}`,
-  }];
 }
 
 // Seeds depend on the library, not the dismissal history. Start them while
@@ -251,7 +158,6 @@ export interface DiscoveryFranchiseGroup {
 //   (8) inside the 42-call window. Single-media views have room to page on.
 const COLLECTIONS_PER_BATCH = 12;
 const FRANCHISES_PER_STEP = 6;
-const MAX_UPCOMING_PAGES = 4;
 const TARGET_UPCOMING = 12;
 const TARGET_RECOMMENDATIONS = 12;
 const TARGET_LIKELY_SEEN = 4;
@@ -337,7 +243,7 @@ export function useDiscovery(type: LibraryType, visible: {
     limit: MAX_PAGES,
     context: { seeds, taste: liveTaste[media] },
     sources: (context: { seeds: DiscoverySeed[]; taste: TasteProfile }, index: number) =>
-      sourcesForMediaPage(context.seeds, index, media, wildcardQuery(context.taste, media, index, week)),
+      sourcesForMediaPage(context.seeds, index, media, context.taste, week),
     read: request<TMDBSearchResponse>,
   });
   const movieRecommendations = useDiscoveryPages(recommendationFeed('movie', movieSeeds));
@@ -349,53 +255,9 @@ export function useDiscovery(type: LibraryType, visible: {
     ? seedSources(tvSeeds, 0, 'tv') : [], answersSettled, tvRecommendations.isLoading);
 
   const start = today.toLocaleDateString('en-CA');
-  const movieUpcomingGenres = useMemo(() => upcomingGenreParams(liveTaste.movie), [liveTaste.movie]);
-  const tvUpcomingGenres = useMemo(() => upcomingGenreParams(liveTaste.tv), [liveTaste.tv]);
-  const upcomingGenreKey = `${movieUpcomingGenres.with_genres ?? ''}/${movieUpcomingGenres.without_genres ?? ''}|${tvUpcomingGenres.with_genres ?? ''}/${tvUpcomingGenres.without_genres ?? ''}`;
   const upcoming = useInfiniteQuery({
-    queryKey: ['watchlist', 'discovery', 'upcoming', type, start, upcomingGenreKey],
+    ...upcomingQuery(type, start, liveTaste),
     enabled: feedsReady && visible.upcoming,
-    staleTime: 60 * 60 * 1000,
-    retry: false,
-    initialPageParam: 1,
-    queryFn: ({ pageParam }) => {
-      const sources: Source[] = [];
-      if (type !== 'tv') {
-        sources.push({
-          endpoint: 'discover/movie',
-          params: {
-            region: 'GB',
-            'release_date.gte': start,
-            sort_by: 'popularity.desc',
-            include_adult: 'false',
-            page: String(pageParam),
-            ...movieUpcomingGenres,
-          },
-          media: 'movie' as const,
-          reason: 'Upcoming film',
-          kind: 'upcoming' as const,
-        });
-      }
-      if (type !== 'movie') {
-        sources.push({
-          endpoint: 'discover/tv',
-          params: {
-            'first_air_date.gte': start,
-            sort_by: 'popularity.desc',
-            include_adult: 'false',
-            page: String(pageParam),
-            ...tvUpcomingGenres,
-          },
-          media: 'tv' as const,
-          reason: 'Upcoming series',
-          kind: 'upcoming' as const,
-        });
-      }
-      return loadSources(sources, request);
-    },
-    getNextPageParam: (_lastPage, _pages, lastParam) => (
-      lastParam < MAX_UPCOMING_PAGES ? lastParam + 1 : undefined
-    ),
   });
 
   // Known titles leave before each seed is capped at four (see
@@ -550,11 +412,6 @@ export function useDiscovery(type: LibraryType, visible: {
       .sort((a, b) => compareLastTouched(a.touched, b.touched) || a.name.localeCompare(b.name));
   }, [visibleLibrary]);
 
-  const activeCollectionIds = useMemo(
-    () => libraryCollections.slice(0, collectionLimit).map((c) => c.collectionId),
-    [libraryCollections, collectionLimit],
-  );
-
   // The nightly parts cache answers most collections in one read, before the
   // walk starts; a failed read leaves every collection to tmdb-proxy.
   const cachedCollections = useQuery({
@@ -566,21 +423,26 @@ export function useDiscovery(type: LibraryType, visible: {
   // later visit must not send the walk to tmdb-proxy while it is in flight.
   const cachedCollectionsRead =
     cachedCollections.data !== undefined || (cachedCollections.isError && !cachedCollections.isFetching);
+  const activeCollectionIds = useMemo(
+    () => cachedCollectionsRead && type !== 'tv'
+      ? libraryCollections.slice(0, collectionLimit).map((c) => c.collectionId) : [],
+    [cachedCollectionsRead, type, libraryCollections, collectionLimit],
+  );
+  const cachedParts = cachedCollections.data;
+  const missingIds = activeCollectionIds.filter((id) => !cachedParts?.has(id));
 
   // `getCollection` caches under `['watchlist', 'tmdb-collection', id]`;
   // using a distinct outer key avoids React Query's same-key fetchQuery deadlock.
   const collectionQueries = useQueries({
-    queries: activeCollectionIds.map((collectionId) => ({
+    queries: missingIds.map((collectionId) => ({
       queryKey: ['watchlist', 'discovery-collection', collectionId] as const,
-      enabled: !loading && type !== 'tv' && cachedCollectionsRead,
+      enabled: !loading,
       staleTime: 24 * 60 * 60 * 1000,
       retry: false,
       // A failure is thrown, so it is retried on the next visit instead of
       // cached as empty. A collection TMDB no longer has (removed or merged)
       // is not a failure: it has no parts, so it makes no card.
       queryFn: async (): Promise<TMDBCollection> => {
-        const cached = cachedCollections.data?.get(collectionId);
-        if (cached) return cached;
         try {
           // Paced per network attempt, so a collection cached and still
           // fresh costs nothing and a stale one waits its turn.
@@ -593,6 +455,17 @@ export function useDiscovery(type: LibraryType, visible: {
         }
       },
     })),
+    // Keep the walk's original order and batch boundaries without mounting
+    // hundreds of query observers for rows already in the nightly snapshot.
+    combine: (results) => {
+      let next = 0;
+      return activeCollectionIds.map((id) => {
+        const cached = cachedParts?.get(id);
+        if (cached) return { data: cached, isPending: false, isError: false as const };
+        const { data, isPending, isError, isFetching, refetch } = results[next++];
+        return { data, isPending, isError, isFetching, refetch };
+      });
+    },
   });
   const expandedCollectionsData = useMemo(
     () =>
@@ -603,7 +476,7 @@ export function useDiscovery(type: LibraryType, visible: {
       }),
     [activeCollectionIds, collectionQueries, lookup.movies],
   );
-  const collectionsPending = activeCollectionIds.length > 0 && collectionQueries.some((q) => q.isPending);
+  const collectionsPending = libraryCollections.length > 0 && (!cachedCollectionsRead || collectionQueries.some((q) => q.isPending));
 
   // Shared universes (the MCU) span several collections, so the collection
   // lookups above cannot see them. One call, whatever the library holds: the
@@ -970,7 +843,7 @@ export function useDiscovery(type: LibraryType, visible: {
 
   // A tile passes itself, so its genres, language and year go with the answer.
   const dismiss = (target: AnswerTarget, source: DismissSource) => dismissMany([target], 'not_interested', source);
-  // "Skip these" under FOR YOU: no to this page, for now.
+  // "Skip these" applies only to the rendered batch and records its source.
   const skipMany = (items: ReadonlyArray<AnswerTarget>, source: DismissSource = 'you_might_like') => dismissMany(items, 'skip', source);
 
   const activeQueries = useMemo(

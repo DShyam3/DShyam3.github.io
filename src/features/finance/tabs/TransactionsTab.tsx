@@ -109,6 +109,12 @@ interface TransactionsTabProps {
   syncStatus?: React.ReactNode;
 }
 
+// One grid for the header and every row, sized by the list's own width: the
+// inspector pane squeezes the list at window widths a viewport breakpoint
+// thinks are roomy. Category gets a column only when there is room for one.
+const TX_GRID = 'grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 [@container(min-width:34rem)]:grid-cols-[auto_auto_minmax(0,1fr)_9rem_7rem]';
+const TX_CATEGORY_CELL = 'hidden min-w-0 [@container(min-width:34rem)]:flex';
+
 // Reviewing signs off the category on screen, so one a rule or the brand
 // list chose is saved with it and no later rule re-files the row.
 const withReviewed = (tx: MockTransaction, isReviewed: boolean): MockTransaction =>
@@ -1353,24 +1359,22 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           ) : (
             /* The list flows in the card's scroll; its details sit in a sticky
                pane beside it when roomy, or open in a sheet (see `roomy`). */
-            <div ref={listRef} className="space-y-6">
+            <div ref={listRef} className="space-y-6 [container-type:inline-size]">
               {/* Select All Bar */}
-              <div className="flex items-center px-4 min-h-7 py-1 border-b border-border/20 text-xs text-muted-foreground font-semibold">
-                <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-3 cursor-pointer">
-                    <Checkbox
-                      checked={
-                        filteredTransactions.length > 0 &&
-                        filteredTransactions.every(tx => selectedTxIds.has(tx.id))
-                      }
-                      onCheckedChange={(checked) => handleSelectAll(!!checked)}
-                      className="h-3.5 w-3.5 rounded-sm border-primary/30"
-                    />
-                    <span className="uppercase">Select all on page</span>
-                  </label>
+              <div className={cn(TX_GRID, 'min-h-8 border-b border-border/20 px-3 py-1 text-xs font-semibold text-muted-foreground')}>
+                <label className="col-span-3 flex min-w-0 cursor-pointer items-center gap-3">
+                  <Checkbox
+                    checked={
+                      filteredTransactions.length > 0 &&
+                      filteredTransactions.every(tx => selectedTxIds.has(tx.id))
+                    }
+                    onCheckedChange={(checked) => handleSelectAll(!!checked)}
+                    className="h-3.5 w-3.5 rounded-sm border-primary/30"
+                  />
+                  <span className="truncate uppercase">Select all on page</span>
                   {/* The shortcuts are worthless if nobody knows they exist,
                       and a help dialog nobody opens is the same as no help. */}
-                  <span className="hidden lg:flex items-center gap-1 font-normal normal-case tracking-normal">
+                  <span className="ml-auto hidden items-center gap-1 font-normal normal-case tracking-normal [@container(min-width:44rem)]:flex">
                     {[
                       ['J', 'K'],
                       ['R'],
@@ -1390,11 +1394,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       </span>
                     ))}
                   </span>
-                </div>
-                <div className="ml-auto flex gap-4 pr-1">
-                  <span>CATEGORY</span>
-                  <span className="w-16 text-right">AMOUNT</span>
-                </div>
+                </label>
+                <span className={cn(TX_CATEGORY_CELL, 'uppercase')}>Category</span>
+                <span className="text-right uppercase">Amount</span>
               </div>
 
               {groupedTransactions.map(({ date, list }) => (
@@ -1415,6 +1417,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                       // Same precedence the avatar uses, so the cached logo it
                       // is handed belongs to the merchant it actually draws.
                       const logoKey = tx.merchant || tx.name;
+                      const merchantName = canonicalMerchantName(tx.merchant || tx.name);
+                      // An old import's Wants/Needs label is counted as no category, so it reads as one.
+                      const categoryLabel = tx.category ? (isUncategorisedTransaction(tx) ? 'Uncategorised' : tx.category) : '';
+                      const fromBank = tx.id.startsWith('tl_') || tx.id.startsWith('stmt_');
 
                       return (
                         <div
@@ -1431,7 +1437,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openTx(selectedTxId ?? tx.id); }
                           }}
                           className={cn(
-                            "flex items-center p-3 rounded-lg border border-transparent transition-all cursor-pointer select-none font-mono",
+                            TX_GRID,
+                            "p-3 rounded-lg border border-transparent transition-colors cursor-pointer select-none font-mono",
                             isSelected
                               // The cursor doubles as the keyboard position, so
                               // it needs to be findable at a glance from
@@ -1442,23 +1449,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           )}
                           onClick={() => openTx(tx.id)}
                         >
-                          {/* Left Elements */}
-                          <div className="flex items-center gap-3 flex-1 min-w-0">
-                            <div onClick={e => e.stopPropagation()} className="flex items-center">
-                              <Checkbox
-                                aria-label={`Select ${tx.name}`}
-                                checked={isChecked}
-                                onCheckedChange={(checked) => handleSelectRow(tx.id, !!checked)}
-                                className="h-3.5 w-3.5 rounded-sm border-primary/30"
-                              />
-                            </div>
+                          <div onClick={e => e.stopPropagation()} className="flex items-center">
+                            <Checkbox
+                              aria-label={`Select ${tx.name}`}
+                              checked={isChecked}
+                              onCheckedChange={(checked) => handleSelectRow(tx.id, !!checked)}
+                              className="h-3.5 w-3.5 rounded-sm border-primary/30"
+                            />
+                          </div>
 
-                            <div className="w-1.5 flex justify-center shrink-0">
-                              {!tx.isReviewed && (
-                                <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                              )}
-                            </div>
-
+                          <span className="relative">
                             <MerchantAvatar
                               merchant={tx.merchant}
                               fallbackName={tx.name}
@@ -1470,56 +1470,61 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                                   : undefined
                               }
                             />
+                            {!tx.isReviewed && (
+                              <span aria-hidden className="absolute -left-1 -top-1 h-2 w-2 rounded-full bg-primary ring-2 ring-card" />
+                            )}
+                          </span>
 
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-col xl:flex-row xl:items-center gap-1 xl:gap-2">
-                                <span className="text-sm font-sans font-medium text-foreground break-words block">
-                                  {canonicalMerchantName(tx.merchant || tx.name)}
-                                  {reimbursedTransactionIds.has(tx.id) && (
-                                    <span className="mt-1 block text-xs font-normal text-positive">Reimbursed through payroll</span>
-                                  )}
+                          <div className="min-w-0 font-sans">
+                            <p className="truncate text-sm font-medium leading-5 text-foreground" title={merchantName}>
+                              {merchantName}
+                            </p>
+                            {/* Where the row came from, on one quiet line: as chips
+                                beside the name they spilled over the category. */}
+                            <p className="flex min-w-0 items-center gap-2 text-xs leading-5 text-muted-foreground">
+                              {accInfo && (
+                                <span className="min-w-0 truncate">
+                                  <span aria-hidden className="mr-1">{accInfo.emoji || (accInfo.type === 'credit' ? '💳' : '🏦')}</span>
+                                  {accInfo.name}
                                 </span>
-                                {accInfo && (
-                                  <span className="inline-flex items-center gap-1 text-xs leading-5 text-muted-foreground bg-muted/40 border border-border/40 px-2 rounded-md shrink-0 font-sans">
-                                    <span>{accInfo.emoji || (accInfo.type === 'credit' ? '💳' : '🏦')}</span>
-                                    <span className="truncate max-w-[110px]">{accInfo.name}</span>
-                                  </span>
-                                )}
-                                <span className="hidden sm:inline-flex items-center text-xs leading-5 text-muted-foreground/80 bg-muted/25 border border-border/30 px-2 rounded-md shrink-0 font-sans">
-                                  {tx.id.startsWith('tl_') || tx.id.startsWith('stmt_') ? 'Bank' : 'You'}
+                              )}
+                              {accInfo && <span aria-hidden className="shrink-0 text-border">·</span>}
+                              <span className="shrink-0">{fromBank ? 'Synced' : 'Added by you'}</span>
+                              {goalInfo && (
+                                <>
+                                  <span aria-hidden className="shrink-0 text-border">·</span>
+                                  <span className="min-w-0 truncate text-primary">{goalInfo.emoji || '🎯'} {goalInfo.name}</span>
+                                </>
+                              )}
+                              {categoryLabel && (
+                                <span className="flex min-w-0 items-center gap-2 [@container(min-width:34rem)]:hidden">
+                                  <span aria-hidden className="shrink-0 text-border">·</span>
+                                  <span className="truncate">{categoryLabel}</span>
                                 </span>
-                              </div>
-                            </div>
+                              )}
+                            </p>
+                            {reimbursedTransactionIds.has(tx.id) && (
+                              <p className="text-xs leading-5 text-positive">Reimbursed through payroll</p>
+                            )}
                           </div>
 
-                          {/* Right Elements */}
-                          <div className="flex items-center gap-4 shrink-0">
-                            {goalInfo && (
-                              <div className="hidden md:flex items-center gap-1 text-xs leading-5 bg-primary/5 text-primary border border-primary/15 px-2 rounded-full font-medium">
-                                <span className="text-xs">{goalInfo.emoji || '🎯'}</span>
-                                <span className="truncate max-w-[80px]">{goalInfo.name}</span>
-                              </div>
-                            )}
-
-                            {tx.category && (
+                          <div className={TX_CATEGORY_CELL}>
+                            {categoryLabel && (
                               <Badge
                                 variant="outline"
-                                className={cn(
-                                  "hidden md:inline-flex text-xs font-medium tracking-wide uppercase font-mono",
-                                  getCategoryColor(tx.category)
-                                )}
+                                title={categoryLabel}
+                                className={cn('max-w-full font-sans font-medium', getCategoryColor(tx.category))}
                               >
-                                {/* An old import's Wants/Needs label is counted as no category, so it reads as one. */}
-                                {isUncategorisedTransaction(tx) ? 'Uncategorised' : tx.category}
+                                <span className="truncate">{categoryLabel}</span>
                               </Badge>
                             )}
+                          </div>
 
-                            <div className={cn(
-                              "text-xs font-mono font-semibold tabular-nums text-right min-w-[90px]",
-                              isIncome ? "text-positive" : "text-destructive"
-                            )}>
-                              {isIncome ? '+' : '-'}{formatGBP(Math.abs(tx.amount))}
-                            </div>
+                          <div className={cn(
+                            "text-sm font-mono font-semibold tabular-nums text-right whitespace-nowrap",
+                            isIncome ? "text-positive" : "text-destructive"
+                          )}>
+                            {isIncome ? '+' : '-'}{formatGBP(Math.abs(tx.amount))}
                           </div>
                         </div>
                       );

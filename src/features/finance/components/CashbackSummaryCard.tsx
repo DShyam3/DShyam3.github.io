@@ -17,10 +17,11 @@ function formatMonthTick(key: string) {
 }
 
 export function CashbackSummaryCard() {
-  const { mockTransactions, bankAccounts } = useFinanceData();
+  const { mockTransactions, bankAccounts, transferExcludedIds } = useFinanceData();
   const [selectedYear, setSelectedYear] = useState<'all' | number>('all');
 
-  const summary = useMemo(() => summarizeCashback(mockTransactions), [mockTransactions]);
+  const summary = useMemo(() => summarizeCashback(mockTransactions, { accounts: bankAccounts, excludedIds: transferExcludedIds }),
+    [mockTransactions, bankAccounts, transferExcludedIds],);
 
   const accountsById = useMemo(
     () => new Map(bankAccounts.map(a => [a.id, a])),

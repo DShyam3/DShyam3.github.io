@@ -32,6 +32,7 @@ describe('classifySupabaseRequest', () => {
   it('skips telemetry endpoints and unrelated origins to avoid feedback loops', () => {
     expect(classifySupabaseRequest(`${BASE}/rest/v1/api_usage_events`, BASE)).toBeNull();
     expect(classifySupabaseRequest(`${BASE}/rest/v1/rpc/get_active_rate_limits`, BASE)).toBeNull();
+    expect(classifySupabaseRequest(`${BASE}/rest/v1/rpc/get_api_status`, BASE)).toBeNull();
     expect(classifySupabaseRequest('https://api.themoviedb.org/3/movie/105', BASE)).toBeNull();
   });
 });

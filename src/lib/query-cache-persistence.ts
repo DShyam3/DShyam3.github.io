@@ -284,15 +284,37 @@ export function flushPublicQueryPersistence(
   return flush ? waitForStorage(flush(options?.force)) : Promise.resolve();
 }
 
+// Only replaceable recommendation pages compete for this budget. Removing
+// them through the cache also retires the matching IndexedDB entries.
+const discoveryPage = ([root, kind]: QueryKey) =>
+  root === 'watchlist' && (kind === 'discovery-source' || kind === 'discovery-person');
+
+export function trimDiscoveryPages(client: QueryClient) {
+  const cache = client.getQueryCache();
+  const pages = cache.getAll().filter(q => discoveryPage(q.queryKey)
+    && q.getObserversCount() === 0 && q.state.fetchStatus === 'idle');
+  if (pages.length <= 60) return;
+  pages.sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt);
+  for (const page of pages.slice(60)) cache.remove(page);
+}
+
 /**
  * Hydrates public queries from IndexedDB on startup and batches subsequent
  * public cache updates back to IndexedDB. Safe no-op when IndexedDB is absent
  * or blocked (e.g. private browsing, tests).
  */
 export function attachPublicQueryPersistence(queryClient: QueryClient): () => void {
-  if (typeof indexedDB === 'undefined') return () => {};
+  if (typeof indexedDB === 'undefined') {
+    return queryClient.getQueryCache().subscribe(event => {
+      if ((event.type === 'updated' || event.type === 'observerRemoved') && discoveryPage(event.query.queryKey)) {
+        trimDiscoveryPages(queryClient);
+      }
+    });
+  }
 
   let disposed = false;
+  let signedOut = false;
+  let trim = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   // What changed since the last save, by queryHash: only these are written.
   const dirty = new Set<string>();
@@ -302,8 +324,9 @@ export function attachPublicQueryPersistence(queryClient: QueryClient): () => vo
   };
 
   const read = readSnapshot().then((snapshot) => {
-    if (disposed) return;
+    if (disposed || signedOut) return;
     hydratePublicSnapshot(queryClient, snapshot);
+    trimDiscoveryPages(queryClient);
     const expired = expiredQueryHashes(snapshot, Date.now());
     for (const hash of expired) removed.add(hash);
     if (expired.length > 0) schedule();
@@ -326,6 +349,7 @@ export function attachPublicQueryPersistence(queryClient: QueryClient): () => vo
       clearTimeout(timer);
       timer = null;
     }
+    signedOut ||= requested;
     queuedForce ||= requested;
     if (queued) return writes;
     queued = true;
@@ -334,6 +358,10 @@ export function attachPublicQueryPersistence(queryClient: QueryClient): () => vo
       queued = false;
       queuedForce = false;
       if (disposed) return;
+      if (trim) {
+        trim = false;
+        trimDiscoveryPages(queryClient);
+      }
       const changed = new Set(dirty);
       const deleted = new Set(removed);
       dirty.clear();
@@ -356,6 +384,10 @@ export function attachPublicQueryPersistence(queryClient: QueryClient): () => vo
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   const unsubscribe = queryClient.getQueryCache().subscribe((event) => {
+    if ((event.type === 'updated' || event.type === 'observerRemoved') && discoveryPage(event.query.queryKey)) {
+      trim = true;
+      schedule();
+    }
     if (event.type !== 'updated' && event.type !== 'removed') return;
     if (!isPersistablePublicQueryKey(event.query.queryKey)) return;
     if (event.type === 'updated' && event.query.state.status !== 'success') return;

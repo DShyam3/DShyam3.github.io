@@ -49,6 +49,7 @@ const cspPlugin = (supabaseUrl: string | undefined, umamiScriptUrl: string | nul
       "https://www.gov.uk",
       // Travel journal stop picker (stations, ports, bus stops) via OpenStreetMap Nominatim.
       "https://nominatim.openstreetmap.org",
+      "https://vector.openstreetmap.org",
     ].join(" "),
     "object-src 'none'",
     // Watchlist trailers only (TrailerButton). The privacy-enhanced YouTube

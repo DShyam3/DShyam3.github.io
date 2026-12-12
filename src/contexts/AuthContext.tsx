@@ -4,10 +4,13 @@ import { setClientTelemetryAuth } from '@/integrations/supabase/api-usage-fetch'
 import { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { flushPublicQueryPersistence } from '@/lib/query-cache-persistence';
+import { endReadSession } from '@/integrations/supabase/write-tracking-fetch';
+import { resetLoads } from '@/lib/load-metrics';
 import { mfaStepRequired } from '@/lib/auth-aal';
 
 interface AuthContextType {
     isAdmin: boolean;
+    confirmedAdmin: boolean;
     isAuthLoading: boolean;
     ownerId: string | null;
     /** True while a password-only session waits for its authenticator code. */
@@ -72,6 +75,7 @@ const offlineAdmin = (userId?: string) => {
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const queryClient = useQueryClient();
     const [verifiedOwner, setVerifiedOwner] = useState<string | null>(() => offlineAdmin() ? storedAdmin() : null);
+    const [confirmedAdmin, setConfirmedAdmin] = useState(false);
     const [isAuthLoading, setIsAuthLoading] = useState(true);
     const [session, setSession] = useState<Session | null>(null);
     const ownerId = session && session.user.id !== verifiedOwner ? null : verifiedOwner;
@@ -109,6 +113,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 console.error('Could not resolve admin status:', error.message);
                 return { current, admin: lastAnswer?.userId === userId ? lastAnswer.admin : offlineAdmin(userId) };
             }
+            if (current !== generation) return { current, admin: false };
             lastAnswer = { userId, admin: data === true };
             storeAdmin(lastAnswer.admin ? userId : null);
             return { current, admin: lastAnswer.admin };
@@ -124,6 +129,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             // read as admin would otherwise outlast the session that could
             // read them. Covers expiry as well as the sign-out button.
             if (event === 'SIGNED_OUT') {
+                setVerifiedOwner(null);
+                setConfirmedAdmin(false);
+                endReadSession();
+                resetLoads();
                 queryClient.clear();
                 storeAdmin(null);
                 // Immediately overwrite IndexedDB so rating-derived Discover
@@ -139,6 +148,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 // flight must win. Without this the resolved older answer
                 // could restore admin state after the session had gone.
                 if (current !== generation) return;
+                setConfirmedAdmin(!!session && lastAnswer?.userId === session.user.id && lastAnswer.admin);
                 setVerifiedOwner(admin ? session?.user.id ?? storedAdmin() : null);
                 setIsAuthLoading(false);
             });
@@ -231,8 +241,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }, [isAdmin, isAuthLoading, session?.access_token]);
 
     const value = useMemo(
-        () => ({ isAdmin, isAuthLoading, ownerId, mfaRequired, login, verifyCode, logout, session }),
-        [isAdmin, isAuthLoading, ownerId, mfaRequired, login, verifyCode, logout, session],
+        () => ({ isAdmin, confirmedAdmin, isAuthLoading, ownerId, mfaRequired, login, verifyCode, logout, session }),
+        [isAdmin, confirmedAdmin, isAuthLoading, ownerId, mfaRequired, login, verifyCode, logout, session],
     );
 
     return (

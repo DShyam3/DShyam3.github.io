@@ -12,7 +12,19 @@ const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CASHBACK_RES = [/\bcash\s?-?back\b/i, /\brebate\b/i, /^from rewards$/i];
 const EXCLUDE_RE = /refund|reversal/i;
 
-export type CashbackInput = Pick<MockTransaction, 'name' | 'amount' | 'date' | 'bankAccountId' | 'accountId'>;
+const COUNTRY_TOKENS = new Set(['gb', 'gbr', 'uk']);
+/** Largest money-in a nameless card credit may be and still read as cashback; bigger ones are repayments. */
+const NAMELESS_MAX_PENCE = 5000;
+
+export type CashbackInput = Pick<MockTransaction, 'id' | 'name' | 'amount' | 'date' | 'bankAccountId' | 'accountId'>;
+
+export interface CashbackContext {
+  accounts?: readonly { id: string; issuer?: string | null; type?: string }[];
+  /** Transfer-linked row ids; blocks only the nameless-credit path. */
+  excludedIds?: ReadonlySet<string>;
+}
+
+type CashbackAccount = NonNullable<CashbackContext['accounts']>[number];
 
 export interface CashbackSummary {
   /** Positive GBP, rounded to pence. */
@@ -28,11 +40,47 @@ export interface CashbackSummary {
   byMonth: { key: string; total: number; count: number }[];
 }
 
-export function isCashbackTransaction(tx: { name: string; amount: number }): boolean {
+// Santander's TrueLayer feed gives cashback credits no description, only a country code.
+function isNamelessName(name: string) {
+  return name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .every(t => !t || COUNTRY_TOKENS.has(t));
+}
+
+function isNamelessSantanderCredit(
+  tx: { id?: string; name: string; amount: number; bankAccountId?: string | null; accountId?: string | null },
+  accountById: ReadonlyMap<string, CashbackAccount>,
+  excludedIds: ReadonlySet<string> | undefined,
+) {
+  if (!isNamelessName(tx.name)) return false;
+  if (tx.id !== undefined && excludedIds?.has(tx.id)) return false;
+  if (Math.round(-tx.amount * 100) > NAMELESS_MAX_PENCE) return false;
+  const acc = accountById.get(tx.bankAccountId ?? tx.accountId ?? '');
+  return acc?.type === 'credit' && /santander/i.test(acc.issuer ?? '');
+}
+
+function matches(
+  tx: { id?: string; name: string; amount: number; bankAccountId?: string | null; accountId?: string | null },
+  accountById: ReadonlyMap<string, CashbackAccount>,
+  excludedIds: ReadonlySet<string> | undefined,
+): boolean {
   if (!Number.isFinite(tx.amount) || tx.amount >= 0) return false;
   const name = tx.name.trim();
   if (EXCLUDE_RE.test(name)) return false;
-  return CASHBACK_RES.some(re => re.test(name));
+  if (CASHBACK_RES.some(re => re.test(name))) return true;
+  return isNamelessSantanderCredit(tx, accountById, excludedIds);
+}
+
+const indexAccounts = (context?: CashbackContext) =>
+  new Map((context?.accounts ?? []).map(a => [a.id, a] as const));
+
+export function isCashbackTransaction(
+  tx: { id?: string; name: string; amount: number; bankAccountId?: string | null; accountId?: string | null },
+  context?: CashbackContext,
+): boolean {
+  return matches(tx, indexAccounts(context), context?.excludedIds);
 }
 
 function parseIso(raw: string | null | undefined) {
@@ -48,7 +96,8 @@ function parseIso(raw: string | null | undefined) {
 
 const fromPence = (pence: number) => Math.round(pence) / 100;
 
-export function summarizeCashback(transactions: readonly CashbackInput[]): CashbackSummary {
+export function summarizeCashback(transactions: readonly CashbackInput[], context?: CashbackContext): CashbackSummary {
+  const accountById = indexAccounts(context);
   let totalPence = 0;
   let count = 0;
   let firstDate: string | null = null;
@@ -60,7 +109,7 @@ export function summarizeCashback(transactions: readonly CashbackInput[]): Cashb
   const months = new Map<string, { pence: number; count: number }>();
 
   for (const tx of transactions) {
-    if (!isCashbackTransaction(tx)) continue;
+    if (!matches(tx, accountById, context?.excludedIds)) continue;
     const d = parseIso(tx.date);
     if (!d) continue;
     const pence = Math.round(-tx.amount * 100);

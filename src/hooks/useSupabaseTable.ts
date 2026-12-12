@@ -1,4 +1,4 @@
-import { type QueryClient, type QueryKey, queryOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, type QueryKey, hashKey, queryOptions, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
@@ -42,11 +42,12 @@ export function supabaseTableQuery<T>(tableName: string, options?: TableReadOpti
     queryKey: [tableName, columns, options?.filter, options?.orderBy, options?.limit, options?.collection],
     queryFn: async () => {
       if (options?.collection && !options.limit && !options.filter) {
-        const { data, error } = await selectAllPages(
+        const { data, error } = await selectAllPages<CollectionRecord>(
           (from, to) => db.from(tableName).select(columns, { count: 'exact' })
             .order(options.orderBy?.column ?? 'created_at', { ascending: options.orderBy?.ascending ?? false })
-            .order('id').range(from, to),
-          row => (row as unknown as { id: string }).id,
+            .order('id').range(from, to)
+            .overrideTypes<CollectionRecord[], { merge: false }>(),
+          row => row.id,
         );
         if (error) throw error;
         return data as T[];
@@ -84,7 +85,8 @@ type CollectionRecord = { id: string; created_at: string };
 /** Only complete, newest-first lists can be patched without guessing membership or rank. */
 export async function patchCollection(client: QueryClient, queryKey: QueryKey, id: string, saved?: CollectionRecord) {
   const exact = { queryKey, exact: true };
-  if (!client.getQueryData(queryKey)) return client.invalidateQueries(exact);
+  const table = { queryKey: [queryKey[0]] };
+  if (!client.getQueryData(queryKey)) return client.invalidateQueries(table);
   await client.cancelQueries(exact);
   const updatedAt = client.getQueryState(queryKey)?.dataUpdatedAt;
   client.setQueryData<CollectionRecord[]>(queryKey, current => {
@@ -97,6 +99,8 @@ export async function patchCollection(client: QueryClient, queryKey: QueryKey, i
     }
     return rows;
   }, { updatedAt });
+  const patched = hashKey(queryKey);
+  await client.invalidateQueries({ ...table, predicate: query => query.queryHash !== patched });
 }
 
 export function useSupabaseTable<T>(
@@ -182,7 +186,7 @@ export function useSupabaseTable<T>(
 
   return {
     data: query.data || [],
-    loading: query.isLoading,
+    loading: query.isPending,
     error: query.error,
     addItem: addMutation.mutateAsync,
     updateItem: updateMutation.mutateAsync,

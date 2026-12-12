@@ -280,7 +280,7 @@ interface ShowRow {
   tmdb_votes: number | null
   scores_checked_at: string | null
   tmdb_episode_group_id?: string | null
-  tv_show_seasons: SeasonRow[] | null
+  tv_show_seasons?: SeasonRow[] | null
 }
 
 /** One season of an item as this function holds it in memory. */
@@ -515,10 +515,12 @@ serve(async (req) => {
     // A whole-library read pages through the table: one plain select stops at
     // the Data API's 1,000-row max_rows without saying so, and the rest of the
     // library would go unsynced under a green log row. Paging is on the
-    // top-level rows; seasons and episodes stay embedded. A single-title
+    // top-level rows; episodes stay embedded under seasons. A single-title
     // resync reads only that title's row and skips the other table outright.
     const MOVIE_COLUMNS = 'id, title, announced, cinema_facts, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, release_year, release_date, platform, platforms, watch_links, trailer_key, runtime, collection_id, collection_name, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at'
-    const SHOW_COLUMNS = 'id, title, announced, cinema_facts, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, watch_links, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tmdb_episode_group_id, tv_show_seasons (id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes))'
+    const SHOW_FIELDS = 'id, title, announced, cinema_facts, tmdb_id, poster, backdrop, overview, genre, genre_ids, original_language, origin_country, status, tmdb_status, release_date, platform, platforms, watch_links, trailer_key, library_state, top_cast, imdb_id, tmdb_rating, tmdb_votes, scores_checked_at, tmdb_episode_group_id'
+    const SEASON_FIELDS = 'id, season_number, release_date, trailer_key, trailer_checked_at, episodes_checked_at, scores_checked_at, tv_show_episodes (id, episode_number, title, runtime, release_date, watched, imdb_id, imdb_rating, tmdb_rating, tmdb_votes)'
+    const SHOW_COLUMNS = `${SHOW_FIELDS}, tv_show_seasons (${SEASON_FIELDS})`
     const none = { data: [], error: null }
     const [moviesResult, showsResult] = await Promise.all([
       !target
@@ -531,7 +533,9 @@ serve(async (req) => {
           : none,
       !target
         ? selectAllPages<ShowRow>(
-          (from, to) => supabaseAdmin.from('tv_shows').select(SHOW_COLUMNS, { count: 'exact' }).order('id').range(from, to),
+          (from, to) => shard
+            ? supabaseAdmin.from('tv_shows').select(SHOW_FIELDS, { count: 'exact' }).order('id').range(from, to)
+            : supabaseAdmin.from('tv_shows').select(SHOW_COLUMNS, { count: 'exact' }).order('id').range(from, to),
           (row) => String(row.id),
         )
         : target.category === 'TV Shows'
@@ -541,6 +545,26 @@ serve(async (req) => {
     // Read errors are plain objects; as an Error their message reaches sync_log.
     if (moviesResult.error) throw new Error(moviesResult.error.message)
     if (showsResult.error) throw new Error(showsResult.error.message)
+
+    // Wikidata and collection cleanup need the full library. Only this
+    // shard's shows need season and episode data, including OMDb gap fills.
+    const showRows = (showsResult.data || []) as ShowRow[]
+    if (shard) {
+      const assigned = new Map(showRows.filter((show) => show.id % shard.count === shard.index).map((show) => [show.id, show]))
+      const ids = [...assigned.keys()]
+      for (let i = 0; i < ids.length; i += 100) {
+        const seasons = await selectAllPages<SeasonRow & { tv_show_id: number }>(
+          (from, to) => supabaseAdmin.from('tv_show_seasons').select(`tv_show_id, ${SEASON_FIELDS}`, { count: 'exact' })
+            .in('tv_show_id', ids.slice(i, i + 100)).order('id').range(from, to),
+          (row) => String(row.id),
+        )
+        if (seasons.error) throw new Error(seasons.error.message)
+        for (const season of seasons.data) {
+          const show = assigned.get(season.tv_show_id)
+          if (show) (show.tv_show_seasons ??= []).push(season)
+        }
+      }
+    }
 
     const movies: SyncItem[] = ((moviesResult.data || []) as MovieRow[]).map((m) => ({
       id: String(m.id),
@@ -573,7 +597,7 @@ serve(async (req) => {
       scores_checked_at: m.scores_checked_at || undefined,
     }))
 
-    const shows: SyncItem[] = ((showsResult.data || []) as ShowRow[]).map((s) => ({
+    const shows: SyncItem[] = showRows.map((s) => ({
       id: String(s.id),
       title: s.title,
       category: 'TV Shows' as const,

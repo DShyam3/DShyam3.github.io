@@ -156,32 +156,37 @@ export function useTravelJournal() {
   }, [mutateAsync, userId]);
 
   const enrichItinerary = useCallback(async (updates: { id: string; updated_at: string; patch: Partial<TravelItinerary> }[]) => {
-    if (!updates.length || updates.length > 2000) return;
+    if (updates.length > 2000) throw new Error('Too many journeys.');
+    const confirmedIds = new Set<string>();
     await mutateAsync(async () => {
       if (!userId) throw new Error('Sign in as the owner to edit travel.');
-      // Run metadata updates with bounded concurrency instead of 1-by-1 sequentially.
       let cursor = 0;
-      let firstError: Error | null = null;
-      const workers = Math.min(8, updates.length);
+      let stopped = false;
       await Promise.all(
-        Array.from({ length: workers }, async () => {
-          while (cursor < updates.length && !firstError) {
+        Array.from({ length: Math.min(8, updates.length) }, async () => {
+          while (cursor < updates.length && !stopped) {
             const { id, updated_at, patch } = updates[cursor++];
-            const { error } = await supabase
+            const { data, error } = await supabase
               .from('travel_itinerary')
               .update(patch)
               .eq('id', id)
               .eq('owner_id', userId)
-              .eq('updated_at', updated_at);
-            if (error && !firstError) {
-              firstError = new Error('Could not update metadata on all saved flights. Refresh and try again.');
-            }
+              .eq('updated_at', updated_at)
+              .select('id').maybeSingle();
+            if (error) stopped = true;
+            else if (data) confirmedIds.add(data.id);
           }
         }),
       );
-      if (firstError) throw firstError;
+      // Recompute the preview from fresh timestamps before enabling a retry.
+      await refresh();
+      return false;
     });
-  }, [mutateAsync, userId]);
+    return {
+      confirmedIds: [...confirmedIds],
+      failedIds: updates.map(row => row.id).filter(id => !confirmedIds.has(id)),
+    };
+  }, [mutateAsync, userId, refresh]);
 
   const saveTrack = useCallback(async (row: TravelItinerary, trackPoints: [number, number][] | null, distanceKm?: number | null) => {
     await mutateAsync(async () => {

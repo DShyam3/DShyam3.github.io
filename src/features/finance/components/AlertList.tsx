@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import type { AlertSeverity, FinanceAlert } from '@/lib/finance';
 import { pathForTab } from '../surfaces';
+import { pathForIncome } from '../next/income/paths';
 
 /**
  * The phrasing layer for `deriveAlerts`, rendered as a collapsible Notification Stack
@@ -51,6 +52,10 @@ function phrase(alert: FinanceAlert): string {
       return `${plural(alert.count, 'uncategorised transaction', 'uncategorised transactions')} to sort.`;
     case 'credit_scores_due':
       return `Credit scores not logged this month: ${listOf(alert.bureauNames)}.`;
+    case 'people_paid_back':
+      return `${plural(alert.count, 'payment', 'payments')} from people to match, ${formatGBP(alert.total)}.`;
+    case 'people_share_open':
+      return `${formatGBP(alert.total)} of shared costs still out.`;
   }
 }
 
@@ -58,6 +63,8 @@ function phrase(alert: FinanceAlert): string {
 const actionOf = (alert: FinanceAlert): { to: string; label: string } | null => {
   if (alert.code === 'credit_scores_due') return { to: pathForTab('accounts'), label: 'Log scores' };
   if (alert.code === 'unreviewed_transactions') return { to: pathForTab('transactions'), label: 'Categorise' };
+  if (alert.code === 'people_paid_back') return { to: pathForIncome('people'), label: 'Match' };
+  if (alert.code === 'people_share_open') return { to: pathForIncome('people'), label: 'See people' };
   return null;
 };
 

@@ -181,6 +181,8 @@ const TravelContent = () => {
     const [replaying, setReplaying] = useState(false);
     const [replayFollow, setReplayFollow] = useState(true);
     const [replaySpeed, setReplaySpeed] = useState<1 | 2>(1);
+    const speedRef = useRef(replaySpeed);
+    speedRef.current = replaySpeed;
     const [replayCursor, setReplayCursor] = useState<{ legIndex: number; legProgress: number } | null>(null);
 
     // Stop replay cleanly if routes are turned off or period/mode changes.
@@ -195,44 +197,36 @@ const TravelContent = () => {
         const legs = activeRouteData.chronological;
         if (!legs.length) { setReplaying(false); return; }
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const pauseMs = 350 / replaySpeed;
-        const legDurations = legs.map(leg => {
-            const base = Math.max(2200, Math.min(4400, 2200 + leg.distanceKm * 0.22));
-            return base / replaySpeed;
-        });
-        // Build cumulative timeline slots: [flightDuration, pauseDuration] per leg.
-        const slots: { start: number; flightEnd: number; slotEnd: number }[] = [];
-        let acc = 0;
-        for (const dur of legDurations) {
-            slots.push({ start: acc, flightEnd: acc + dur, slotEnd: acc + dur + pauseMs });
-            acc += dur + pauseMs;
-        }
-        const totalMs = acc;
-
+        const pauseMs = 350;
+        const durations = legs.map(leg => Math.min(4400, 2200 + leg.distanceKm * 0.22));
+        let legIndex = 0;
+        let elapsed = 0;
+        let previous = 0;
         let rafId = 0;
-        let startTime: number | null = null;
         const step = (now: number) => {
-            if (startTime === null) startTime = now;
-            const elapsed = now - startTime;
-            if (elapsed >= totalMs) {
-                setReplaying(false);
-                setReplayCursor(null);
-                return;
+            // Keep the current leg when switching speed or returning from a background tab.
+            if (previous) elapsed += Math.min(100, now - previous) * speedRef.current;
+            previous = now;
+            const duration = durations[legIndex];
+            if (elapsed >= duration + pauseMs) {
+                elapsed -= duration + pauseMs;
+                legIndex++;
+                if (legIndex >= legs.length) {
+                    setReplaying(false);
+                    setReplayCursor(null);
+                    return;
+                }
             }
-            let legIndex = slots.length - 1;
-            for (let i = 0; i < slots.length; i++) {
-                if (elapsed < slots[i].slotEnd) { legIndex = i; break; }
-            }
-            const slot = slots[legIndex];
-            const raw = Math.max(0, Math.min(1, (elapsed - slot.start) / Math.max(1, slot.flightEnd - slot.start)));
-            // Gentle takeoff -> cruise -> landing easing.
-            const eased = reducedMotion ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * raw);
-            setReplayCursor({ legIndex, legProgress: eased });
+            const raw = Math.min(1, elapsed / durations[legIndex]);
+            const legProgress = reducedMotion ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * raw);
+            const cursor = { legIndex, legProgress };
+            setReplayCursor(prev => prev?.legIndex === cursor.legIndex && prev.legProgress === legProgress
+                ? prev : cursor);
             rafId = requestAnimationFrame(step);
         };
         rafId = requestAnimationFrame(step);
         return () => cancelAnimationFrame(rafId);
-    }, [replaying, replaySpeed, activeRouteData.chronological]);
+    }, [replaying, activeRouteData.chronological]);
 
     const activeReplayState = useMemo<MapReplayState | null>(() => {
         if (!replaying || !replayCursor || !activeRouteData.chronological.length) return null;
@@ -957,30 +951,30 @@ const TravelContent = () => {
                                     <div className="travel-dot-tooltip">
                                         <Compass className="shrink-0 text-brass" size={18} aria-hidden="true" />
                                         <span className="travel-tooltip-label" title={tooltipText}>{tooltipText}</span>
-                                    {hovered && (
-                                        <img
-                                            src={hovered.flagUrl}
-                                            alt={hovered.name}
-                                            className="travel-tooltip-flag"
-                                            onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
-                                        />
-                                    )}
-                                    {hovered && !canHover && (
-                                        <button
-                                            type="button"
-                                            className="travel-tooltip-open t-press"
-                                            onClick={() => {
-                                                const countryName = allCountries.find(c => c.code === hovered.code)?.name
-                                                    ?? visitedCountries.find(c => c.country_code === hovered.code)?.country_name
-                                                    ?? hovered.name;
-                                                handleCountryClick(hovered.code, countryName);
-                                            }}
-                                            aria-label={`Open ${hovered.name}`}
-                                        >
-                                            Open
-                                        </button>
-                                    )}
-                                </div>
+                                        {hovered && (
+                                            <img
+                                                src={hovered.flagUrl}
+                                                alt={hovered.name}
+                                                className="travel-tooltip-flag"
+                                                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                                            />
+                                        )}
+                                        {hovered && !canHover && (
+                                            <button
+                                                type="button"
+                                                className="travel-tooltip-open t-press"
+                                                onClick={() => {
+                                                    const countryName = allCountries.find(c => c.code === hovered.code)?.name
+                                                        ?? visitedCountries.find(c => c.country_code === hovered.code)?.country_name
+                                                        ?? hovered.name;
+                                                    handleCountryClick(hovered.code, countryName);
+                                                }}
+                                                aria-label={`Open ${hovered.name}`}
+                                            >
+                                                Open
+                                            </button>
+                                        )}
+                                    </div>
 
                                     <DropdownMenu modal={false}>
                                         <DropdownMenuTrigger className="travel-layer-menu" aria-label="Map layers">
@@ -1072,7 +1066,7 @@ const TravelContent = () => {
                                                                 aria-pressed={replayFollow}
                                                                 onClick={() => setReplayFollow(v => !v)}
                                                                 className="h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
-                                                                title={replayFollow ? 'Following plane — click to switch to free camera' : 'Free camera — click to zoom in and follow plane'}
+                                                                title={replayFollow ? 'Following journey — switch to free camera' : 'Free camera — follow journey'}
                                                             >
                                                                 <Crosshair className="mr-1 h-3 w-3" aria-hidden="true" />
                                                                 Follow
@@ -1082,7 +1076,7 @@ const TravelContent = () => {
                                                                 size="sm"
                                                                 variant="outline"
                                                                 onClick={() => setReplaySpeed(s => (s === 1 ? 2 : 1))}
-                                                                className="h-7 px-2 text-xs tabular-nums [@media(pointer:coarse)]:min-h-11"
+                                                                className="h-7 min-w-11 px-2 text-xs tabular-nums [@media(pointer:coarse)]:min-h-11"
                                                                 aria-label={`Playback speed ${replaySpeed}x. Switch speed`}
                                                             >
                                                                 {replaySpeed}×
@@ -1134,10 +1128,10 @@ const TravelContent = () => {
                                         return (
                                             <div
                                                 aria-live="polite"
-                                                className="pointer-events-none absolute left-3 bottom-32 sm:left-4 sm:bottom-24 z-20 w-[min(19rem,calc(100%-1.5rem))] rounded-2xl border border-border/60 bg-background/85 backdrop-blur-md p-3 shadow-lg space-y-2"
+                                                className="travel-replay pointer-events-none absolute left-2 top-2 z-20 w-[min(19rem,calc(100%-1rem))] rounded-lg border border-border/60 bg-background/95 p-2 shadow-sm space-y-1"
                                             >
                                                 <div className="flex items-center justify-between gap-2">
-                                                    <span className="flex items-center gap-2 font-mono text-sm font-bold tracking-wide text-foreground min-w-0">
+                                                    <span className="flex items-center gap-1 font-mono text-sm font-bold tracking-wide text-foreground min-w-0 overflow-hidden">
                                                         {leg.a.country && (
                                                             <img
                                                                 src={`https://flagcdn.com/w40/${leg.a.country.toLowerCase()}.png`}
@@ -1145,7 +1139,7 @@ const TravelContent = () => {
                                                                 className="h-3.5 w-5 rounded-[2px] object-cover shrink-0 shadow-sm"
                                                             />
                                                         )}
-                                                        <span>{leg.a.code}</span>
+                                                        <span className="truncate">{leg.a.code}</span>
                                                         <span className="text-muted-foreground">→</span>
                                                         {leg.b.country && (
                                                             <img
@@ -1154,7 +1148,7 @@ const TravelContent = () => {
                                                                 className="h-3.5 w-5 rounded-[2px] object-cover shrink-0 shadow-sm"
                                                             />
                                                         )}
-                                                        <span>{leg.b.code}</span>
+                                                        <span className="truncate">{leg.b.code}</span>
                                                     </span>
                                                     <span className="font-mono text-[11px] tabular-nums text-muted-foreground shrink-0">
                                                         {replayCursor.legIndex + 1} / {activeRouteData.chronological.length}
@@ -1174,8 +1168,8 @@ const TravelContent = () => {
                                                 <div className="flex items-center gap-2 pt-1">
                                                     <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
                                                         <div
-                                                            className="h-full rounded-full bg-rose-500"
-                                                            style={{ width: `${Math.round(replayCursor.legProgress * 100)}%` }}
+                                                            className="h-full origin-left rounded-full bg-chart-1"
+                                                            style={{ transform: `scaleX(${replayCursor.legProgress})` }}
                                                         />
                                                     </div>
                                                     <span className="font-mono text-[10px] tabular-nums text-muted-foreground shrink-0">

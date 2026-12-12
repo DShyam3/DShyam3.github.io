@@ -22,6 +22,19 @@ describe('portable travel archive', () => {
     expect(() => parseTravelArchive(JSON.stringify(archive))).toThrow('manifest');
     expect(() => parseTravelArchive(JSON.stringify({ version: 1, ...EMPTY_JOURNAL }))).toThrow('complete');
   });
+  it('stops scheduling transfers when a photo exceeds its encoded limit', async () => {
+    const memories = Array.from({ length: 9 }, (_, index) => ({
+      ...photo, id: photo.id.slice(0, -1) + index, photo_path: path.replace('1.jpg', index + '.jpg'),
+    }));
+    const oversized = new Uint8Array(9 * 1024 * 1024 + 1);
+    oversized.set([255, 216, 255]);
+    let downloads = 0;
+    await expect(buildTravelArchive({ ...EMPTY_JOURNAL, memories }, async () => {
+      downloads++;
+      return downloads === 1 ? oversized : new Uint8Array([255, 216, 255, 217]);
+    })).rejects.toThrow('Invalid photo');
+    expect(downloads).toBe(4);
+  });
   it('does not produce a partial export when a photo cannot be downloaded', async () => {
     await expect(buildTravelArchive({ ...EMPTY_JOURNAL, memories: [photo] }, async () => { throw new Error('unavailable'); })).rejects.toThrow('unavailable');
   });

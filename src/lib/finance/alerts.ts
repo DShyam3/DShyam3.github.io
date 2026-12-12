@@ -58,7 +58,11 @@ export type FinanceAlert =
       highestCardPercent: number;
     }
   /** Bureaus logged recently but not yet this calendar month. */
-  | { code: 'credit_scores_due'; severity: 'info'; bureauNames: string[] };
+  | { code: 'credit_scores_due'; severity: 'info'; bureauNames: string[] }
+  /** Payments from people that look like paying back a spend, waiting on a yes. Counts only: no names reach a model. */
+  | { code: 'people_paid_back'; severity: 'info'; count: number; total: number }
+  /** Shares of confirmed shared spends nobody has paid back yet. */
+  | { code: 'people_share_open'; severity: 'info'; count: number; total: number };
 
 export interface AlertBill {
   id: string;
@@ -119,6 +123,8 @@ export interface AlertInput {
   debts: AlertDebt[];
   creditCards: AlertCreditCard[];
   creditBureaus: AlertCreditBureau[];
+  /** From the People matcher; absent where it is not run. */
+  people?: { paidBackCount: number; paidBackTotal: number; openCount: number; openTotal: number };
 }
 
 /** A bill falling due within this many days counts as imminent. */
@@ -346,6 +352,14 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
     .map(b => b.name);
   if (dueBureaus.length > 0) {
     alerts.push({ code: 'credit_scores_due', severity: 'info', bureauNames: dueBureaus });
+  }
+
+  const people = input.people;
+  if (people && people.paidBackCount > 0) {
+    alerts.push({ code: 'people_paid_back', severity: 'info', count: people.paidBackCount, total: round2(people.paidBackTotal) });
+  }
+  if (people && people.openCount > 0) {
+    alerts.push({ code: 'people_share_open', severity: 'info', count: people.openCount, total: round2(people.openTotal) });
   }
 
   return alerts.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);

@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils';
 import { formatDate } from '@/lib/format-date';
 import { toISODate } from '@/lib/finance/dates';
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Eye, EyeOff, FileText, Link2, Paperclip, Pencil, Plus, RefreshCw, Trash2, Upload, X } from 'lucide-react';
-import { deleteFinanceDocument, signedDocumentUrl, uploadFinanceDocument } from '../finance-storage';
+import { signedDocumentUrl, uploadFinanceDocument } from '../finance-storage';
 import { extractPayslipFromPdf } from '../payslip-pdf';
 import { useGlobalFiguresHidden } from '../useHiddenFigures';
 import { PayslipImportDialog } from './PayslipImportDialog';
@@ -114,6 +114,7 @@ export function PayslipsSection() {
     mockTransactions,
     savePayslip,
     deletePayslip,
+    removeUnusedDocument,
     savePayslipReconciliation,
     savePayslipReconciliations,
     deletePayslipReconciliation,
@@ -367,12 +368,12 @@ export function PayslipsSection() {
         // file the row cannot point at is not left behind -- but a save that
         // timed out may still commit, and a row pointing at a deleted file
         // loses the document, where an orphaned file only costs storage.
-        if (uploadedPath && outcome === 'failed') await deleteFinanceDocument(uploadedPath);
+        if (uploadedPath && outcome === 'failed') await removeUnusedDocument(uploadedPath);
         return;
       }
       // Only once the row points at the new file, as the import does.
       if (uploadedPath && editing?.storagePath && editing.storagePath !== uploadedPath) {
-        await deleteFinanceDocument(editing.storagePath);
+        await removeUnusedDocument(editing.storagePath);
       }
       setIsOpen(false);
     } catch (err) {
@@ -463,7 +464,7 @@ export function PayslipsSection() {
       onConfirm: async () => {
         // The file only once the row is gone, so a failed delete leaves the
         // payslip with its document rather than pointing at nothing.
-        if (await deletePayslip(p.id) && p.storagePath) await deleteFinanceDocument(p.storagePath);
+        if (await deletePayslip(p.id) && p.storagePath) await removeUnusedDocument(p.storagePath);
       },
     });
   };

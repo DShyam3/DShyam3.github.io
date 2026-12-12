@@ -3866,3 +3866,36 @@ Cost: The hold-out now gives 92 auto-fills at 79% and 45 suggestions at 96%, far
 Boundary: The learner stays rules over rows, not generated output. It lives in `src/lib/finance/tx-classifier.ts`, is covered by `tx-classifier.test.ts`, and runs in the browser, so no row leaves it.
 
 Closure: On the tree, uncommitted, 2026-12-11; not pushed. Checked by lint, typecheck, build and the finance Vitest suites.
+
+### Discover shares Upcoming rows across months — 2026-12-12
+
+Grouping twelve releases by month left a single January card in its own row
+while the next suggestions were ready. Upcoming keeps the release date on
+each card and fills one grid with up to 24 titles. The displayed batch also
+defines the scope of Skip these, so a larger cache cannot cause a click to
+skip releases the owner has yet to see.
+
+Discover gives the first library, answer and suggestion requests priority
+over speculative background reads. On a slow connection the browser can be
+idle while those requests are still waiting for data.
+
+### Travel keeps daylight separate from the map style — 2026-12-12
+
+The owner wanted fewer looks while keeping both full satellite imagery and a view of where the sun is up. Live daylight is a remembered switch on the Satellite globe. Classic follows the site theme independently. Survey combines the two contour styles, so saved Military Staff and Tactical Recon choices both reopen on the same map. Saved Night lights opens Satellite. Ocean floor falls back to Classic.
+
+### Background loading and private file review — 2026-12-12
+
+A visit to Watchlist often leads to Finance, Travel or Inventory. The signed-in
+owner can prepare those pages during idle time. Public visitors trigger
+preparation by pointing to or focusing a destination. The existing Finance
+session owns the ledger so an early click shares the same load and sign-out
+drops the private rows. Only replaceable Discover pages compete for the
+recommendation cache limit, preserving offline Watchlist data.
+
+A missing reference can mean an interrupted restore or a retained backup.
+Dev lists older unmatched documents and photos for review after seven days.
+A scan alone never authorises deletion.
+
+### Shared tax tables are read-only on the new Income page — 2026-12-12
+
+The tax engine is fixed to the 2026/27 rules and does not read the stored tax configuration (`finance-calcs.ts` says so). An editable table on the new page would change no figure, so its "Tax rates" view reads the engine's own bands, National Insurance and student loan plans instead, and editing the shared tables stays in the full settings dialog.

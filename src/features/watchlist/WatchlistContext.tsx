@@ -32,6 +32,7 @@ import { missingCategoryColumns } from './category-schema';
 import { isSameTitle, isScheduleFor, isShowWithId, titleKey, type TitleRef } from './title-ref';
 import { scheduleQuery } from './useSchedule';
 import { prefersSavedData, whenIdle } from '@/lib/idle';
+import { discoveryLoading } from './discovery-idle';
 import { inChunks } from '@/lib/in-chunks';
 import { applyRatings, rollbackRating, saveRating, watchlistRatingsQuery, withRating, type RatingTarget } from './ratings-query';
 import {
@@ -371,7 +372,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   const loadedShowsRef = useRef<Set<string>>(new Set());
   /** Same, for plot summaries. */
   const loadedDescriptionsRef = useRef<Set<string>>(new Set());
-  const { isAdmin, isAuthLoading, session, ownerId: userId } = useAuth();
+  const { isAdmin, confirmedAdmin, isAuthLoading, session, ownerId: userId } = useAuth();
   const queueSnapshot = useSyncExternalStore(subscribeToOfflineEdits, () => offlineEditSnapshot(userId));
   const edits = useMemo(() => readOfflineEdits(userId, Date.now(), queueSnapshot), [userId, queueSnapshot]);
   const displayedWatchlist = useMemo(() => withOfflineEdits(watchlist, edits), [watchlist, edits]);
@@ -475,24 +476,30 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   // The owner's only: it is what reopens offline, and a visitor's detail view
   // loads its one title (about 2.4 MB of JSON for the whole library).
   useEffect(() => {
-    if (loading || !isAdmin || prefersSavedData()) return;
+    if (loading || !confirmedAdmin || !isAdmin || prefersSavedData()) return;
     let cancelled = false;
+    let cancelIdle: (() => void) | undefined;
+    const schedule = () => window.setTimeout(() => { cancelIdle = whenIdle(run); }, 1500);
     const run = () => {
+      if (cancelled || prefersSavedData()) return;
+      if (document.hidden || !navigator.onLine || discoveryLoading(queryClient, window.location.pathname)) {
+        timer = schedule();
+        return;
+      }
       const before = queryClient.getQueryState(titleDetailsQuery.queryKey)?.dataUpdatedAt;
-      void queryClient.fetchQuery(titleDetailsQuery).then((details) => {
+      void queryClient.fetchQuery({ ...titleDetailsQuery, meta: { warm: true } }).then((details) => {
         if (cancelled) return;
         const fresh = queryClient.getQueryState(titleDetailsQuery.queryKey)?.dataUpdatedAt !== before;
         setDetails((prev) => mergeTitleDetails(prev, details, fresh));
       }).catch(() => { /* Offline or failed: each detail view loads its own. */ });
     };
-    let cancelIdle: (() => void) | undefined;
-    const timer = window.setTimeout(() => { cancelIdle = whenIdle(run); }, 1500);
+    let timer = schedule();
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
       cancelIdle?.();
     };
-  }, [queryClient, loading, isAdmin, setDetails]);
+  }, [queryClient, loading, confirmedAdmin, isAdmin, setDetails]);
 
   // Watched marks and ratings made offline (offline-edits.ts) are sent once a
   // signed-in session and a connection are both back. `online` can fire before
@@ -1469,8 +1476,12 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   // title, season or episode. The library itself never carries them; they
   // are laid on at render (applyRatings) from their own query, so they are
   // never in the public library cache.
+  const pendingRatings = useRef(new Map<string, RatingTarget>());
+  const ratingWrites = useRef(0);
+  const reconcileRatings = useRef(false);
   const setPersonalRating = async (item: WatchlistItem, personal_rating: number | null, seasonNumber?: number, episodeNumber?: number) => {
     let restoreRatings: (() => void) | undefined;
+    let finish: (() => void) | undefined;
     try {
       if (!isAdmin || !isValidPersonalRating(personal_rating)) throw new Error('Invalid rating');
       if (episodeNumber !== undefined && seasonNumber === undefined) throw new Error('Season required');
@@ -1487,19 +1498,36 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
           ? { season_id: targetId }
           : item.category === 'Movies' ? { movie_id: targetId } : { tv_show_id: targetId };
       if (!userId) throw new Error('Missing rating owner');
+      // A later edit can repeat the same value, including a second clear.
+      const key = JSON.stringify(target);
+      ratingWrites.current++;
+      if (pendingRatings.current.has(key)) reconcileRatings.current = true;
+      pendingRatings.current.set(key, target);
+      const isLatest = () => pendingRatings.current.get(key) === target;
+      finish = () => {
+        if (isLatest()) pendingRatings.current.delete(key);
+        if (--ratingWrites.current === 0 && reconcileRatings.current) {
+          reconcileRatings.current = false;
+          const filter = { queryKey: watchlistRatingsQuery.queryKey };
+          void queryClient.cancelQueries(filter).then(() => queryClient.invalidateQueries(filter));
+        }
+      };
       const editedAt = Date.now();
-      if (navigator.onLine) {
-        // Cancel any in-flight read so it cannot overwrite the optimistic score.
+      const before = queryClient.getQueryData(watchlistRatingsQuery.queryKey);
+      if (navigator.onLine && !before) reconcileRatings.current = true;
+      if (navigator.onLine && before) {
+        // Never turn a single rating into a complete cached library.
         void queryClient.cancelQueries({ queryKey: watchlistRatingsQuery.queryKey });
-        const before = queryClient.getQueryData(watchlistRatingsQuery.queryKey) ?? [];
         queryClient.setQueryData(watchlistRatingsQuery.queryKey, withRating(before, target, personal_rating));
         restoreRatings = () => {
+          if (!isLatest()) return;
           queryClient.setQueryData(watchlistRatingsQuery.queryKey, (rows) =>
             rows && rollbackRating(rows, before, target, personal_rating),
           );
         };
       }
       const write = navigator.onLine ? await saveRating(userId, target, personal_rating, editedAt) : null;
+      if (!isLatest()) return;
       if (!write || isNetworkFailure(write.error)) {
         restoreRatings?.();
         queueRating(target, personal_rating, userId, editedAt);
@@ -1508,12 +1536,12 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       }
       if (write.error) throw write.error;
       forgetQueued(userId, null, target, editedAt);
-      if (write.data === 0) {
-        void queryClient.invalidateQueries({ queryKey: watchlistRatingsQuery.queryKey });
-      }
+      if (write.data === 0) reconcileRatings.current = true;
     } catch (error) {
       restoreRatings?.();
       reportPersonalUpdateError(error);
+    } finally {
+      finish?.();
     }
   };
 

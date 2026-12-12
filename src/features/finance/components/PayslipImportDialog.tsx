@@ -14,7 +14,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { useRef, useState } from 'react';
 import { useFinanceData } from '../FinanceDataContext';
 import { extractPayslipFromPdf } from '../payslip-pdf';
-import { deleteFinanceDocument, uploadFinanceDocument } from '../finance-storage';
+import { uploadFinanceDocument } from '../finance-storage';
 import { matchEmployerOrg } from '../employer-logo';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -39,6 +39,8 @@ interface Row {
   dateFromName: boolean;
   include: boolean;
   error?: string;
+  retry?: string;
+  stagedPath?: string;
 }
 
 const rowFrom = async (file: File, orgs: readonly OrgRef[]): Promise<Row> => {
@@ -91,7 +93,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
   onOpenChange: (open: boolean) => void;
   orgs?: readonly OrgRef[];
 }) {
-  const { payslips, savePayslip, profileId } = useFinanceData();
+  const { payslips, savePayslip, fetchPayslips, removeUnusedDocument, profileId } = useFinanceData();
   const [rows, setRows] = useState<Row[]>([]);
   const [isReading, setIsReading] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -142,42 +144,44 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
     if (!profileId || chosen.length === 0) return;
     setIsImporting(true);
     setProgress({ done: 0, total: chosen.length });
-    let done = 0;
-    for (const row of chosen) {
-      // Re-importing a payslip replaces its row, because the natural key is
-      // (profile, pay date). The file needs the same treatment: every upload
-      // gets a fresh name, so without this a second import would leave the
-      // first PDF orphaned in the bucket with nothing pointing at it.
-      const existing = payslips.find(p => p.payDate === row.slip.payDate && (p.employer ?? '') === (row.slip.employer ?? ''));
-      // An archive-only row carries zeroes. If a payslip is already held for
-      // that date with real figures, importing the PDF must attach it, not
-      // wipe them -- otherwise storing the document costs you the numbers,
-      // which is the opposite of the point.
-      const readAnything = row.found > 0;
-      const figures = !readAnything && existing ? existing : row.slip;
-      try {
-        const uploaded = await uploadFinanceDocument(row.file, profileId);
-        const outcome = await savePayslip({ ...figures, id: existing?.id ?? row.slip.id, payDate: row.slip.payDate, employer: row.slip.employer, storagePath: uploaded.path });
-        // Only once the row points at the new file, so a failed save leaves
-        // the old document reachable rather than deleted. A save that timed
-        // out may still commit, so neither file is removed then.
-        if (outcome === 'saved' && existing?.storagePath && existing.storagePath !== uploaded.path) {
-          await deleteFinanceDocument(existing.storagePath);
-        } else if (outcome === 'failed') {
-          await deleteFinanceDocument(uploaded.path);
+    const unresolved: Row[] = [];
+    // A second file in the batch can refer to the first file's pay date.
+    const savedSlips = [...payslips];
+    try {
+      for (const [index, row] of chosen.entries()) {
+        const existing = savedSlips.find(p => p.payDate === row.slip.payDate && (p.employer ?? '') === (row.slip.employer ?? ''));
+        const figures = row.found === 0 && existing ? existing : row.slip;
+        let path = row.stagedPath?.startsWith(`${profileId}/`) ? row.stagedPath : undefined;
+        try {
+          path ??= (await uploadFinanceDocument(row.file, profileId)).path;
+        } catch {
+          // Keep the figures if possible, but never replace an existing PDF with null.
+          if (!row.found) {
+            unresolved.push({ ...row, retry: 'PDF upload failed. Retry to archive.' });
+            setProgress({ done: index + 1, total: chosen.length });
+            continue;
+          }
         }
-      } catch {
-        // The figures matter more than the archive. If the upload fails the
-        // row still goes in -- keeping whatever document it already had.
-        await savePayslip({ ...figures, id: existing?.id ?? row.slip.id, payDate: row.slip.payDate, employer: row.slip.employer, storagePath: existing?.storagePath });
+        const slip = { ...figures, id: existing?.id ?? row.slip.id, payDate: row.slip.payDate, employer: row.slip.employer, storagePath: path ?? existing?.storagePath };
+        const outcome = await savePayslip(slip, false).catch(() => 'unknown');
+        if (outcome !== 'saved') {
+          unresolved.push({ ...row, stagedPath: path, retry: outcome === 'unknown' ? 'Save unconfirmed. Check before retrying.' : 'Save failed. Retry this file.' });
+        } else {
+          savedSlips.unshift(slip);
+          if (!path) unresolved.push({ ...row, retry: 'Figures saved. Retry to attach the PDF.' });
+          if (path && existing?.storagePath && existing.storagePath !== path) {
+            await removeUnusedDocument(existing.storagePath);
+          }
+        }
+        setProgress({ done: index + 1, total: chosen.length });
       }
-      done += 1;
-      setProgress({ done, total: chosen.length });
+      await fetchPayslips(profileId);
+      setRows(unresolved);
+      if (!unresolved.length) onOpenChange(false);
+    } finally {
+      setIsImporting(false);
+      setProgress(null);
     }
-    setIsImporting(false);
-    setProgress(null);
-    setRows([]);
-    onOpenChange(false);
   };
 
   const toggle = (index: number) =>
@@ -263,6 +267,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
                   <button
                     key={label}
                     type="button"
+                    disabled={isImporting}
                     onClick={apply}
                     className="inline-flex items-center rounded-md border border-border/40 px-2 leading-5 text-muted-foreground hover:text-foreground hover:border-border/80 transition-colors"
                   >
@@ -299,7 +304,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
                 const usable = !row.error && !!row.slip.payDate;
                 return (
                   <div
-                    key={row.file.name}
+                    key={row.slip.id}
                     className={cn(
                       'flex items-center gap-3 rounded-lg border px-3 py-2',
                       usable ? 'border-border/40 bg-card/40' : 'border-destructive/30 bg-destructive/10',
@@ -307,7 +312,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
                   >
                     <Checkbox
                       checked={row.include}
-                      disabled={!usable}
+                      disabled={isImporting || !usable}
                       onCheckedChange={() => toggle(i)}
                       className="h-3.5 w-3.5 rounded border-primary/30 shrink-0"
                       aria-label={`Import ${row.file.name}`}
@@ -317,6 +322,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
                         {formatDate(row.slip.payDate) || 'No date found'}
                         {row.slip.employer ? ` · ${row.slip.employer}` : ''}
                       </div>
+                      {row.retry && <p className="text-xs text-destructive break-words" role="status">{row.file.name} · {row.retry}</p>}
                       <div className="text-xs text-muted-foreground truncate">
                         {row.error
                           ? row.error

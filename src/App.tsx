@@ -9,6 +9,7 @@ import { OpeningSequence } from '@/components/layout/OpeningSequence';
 import { useTimeBasedTheme } from '@/hooks/useTimeBasedTheme';
 import { useRouteMeta } from '@/hooks/useRouteMeta';
 import { attachPublicQueryPersistence, waitForPublicQueryRestore } from '@/lib/query-cache-persistence';
+import { observeLoads } from '@/lib/load-metrics';
 import { PageLoader } from '@/components/layout/PageLoader';
 import { RouteErrorBoundary } from '@/components/layout/RouteErrorBoundary';
 import { FinanceSession } from '@/features/finance/FinanceSession';
@@ -39,13 +40,14 @@ const queryClient = new QueryClient({
 });
 
 attachPublicQueryPersistence(queryClient);
+observeLoads(queryClient);
 
 // A stalled storage driver must not delay live reads on a cold visit.
 function RestoringQueries({ children }: { children: React.ReactNode }) {
   const [restoring, setRestoring] = useState(true);
   useEffect(() => {
     const done = () => setRestoring(false);
-    const timer = setTimeout(done, 100);
+    const timer = setTimeout(done, 300);
     void waitForPublicQueryRestore(queryClient).then(() => {
       clearTimeout(timer);
       done();

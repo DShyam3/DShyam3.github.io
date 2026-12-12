@@ -1,12 +1,12 @@
 # LGTM Observability Setup (Grafana Cloud Free Tier)
 
-Every Supabase Edge Function that uses `supabase/functions/_shared/api-usage.ts` automatically exports standard **OpenTelemetry (OTLP/HTTP JSON)** telemetry when configured:
+Supabase Edge Functions and scheduled jobs using `supabase/functions/_shared/api-usage.ts` can send OpenTelemetry over HTTP to Grafana. Browser calls in `/dev` go directly to Postgres. A browser trace ID alone cannot locate an Edge span.
 
-- **Tempo (`/v1/traces`)**: Client spans for every upstream API call (`TMDB`, `TrueLayer`, `OpenRouter`, `LMArena`, `RSS`, etc.) carrying `api.provider`, `api.endpoint`, `http.response.status_code`, and `error.message`.
-- **Loki (`/v1/logs`)**: Structured `WARN` (429 rate-limit) and `ERROR` logs linked by W3C `traceId` so you can jump from a log line straight to its trace (and match any `trace_id` shown in `/dev`).
-- **Mimir (`/v1/metrics`)**: `api_calls_total` (counter by `provider`, `outcome`, `source`) and `api_call_duration_ms` (latency gauge).
+- **Tempo (`/v1/traces`)** receives one span per reported usage row. In a batch each row groups calls by provider, endpoint, source, outcome and status. Its duration represents the average reported latency and its end time is the export time. Check `api.request_count` when diagnosing a slow job.
+- **Loki (`/v1/logs`)** receives warnings for rate limits and errors for other failures. The trace ID links each record to its Edge trace when both reach Grafana.
+- **Mimir (`/v1/metrics`)** receives one counter delta per provider, outcome and source per export. The latency gauge for that series averages the timed rows, weighted by call count. Untimed rows count toward volume only. Individual request percentiles cannot be recovered from the gauge.
 
-When the secrets below are unset, the exporter is a silent no-op.
+The exporter stays off until the endpoint is set. Supabase Edge Runtime uses `waitUntil` for delivery. Other runtimes wait for the export alongside the database write. Each signal has a three-second timeout. Delivery is best effort and failures do not trigger retries or fail the business request. Verify receipt in Grafana independently of the rows in `/dev`.
 
 ## 1. Create a Grafana Cloud Free Tier stack
 
@@ -45,7 +45,7 @@ Then set `OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318` in `supa
   ```promql
   sum by (provider) (increase(api_calls_total{outcome="error"}[24h]))
   ```
-- **PromQL (Mimir — p95 / max latency by provider):**
+- **PromQL (Mimir — highest latest batch mean across series for each provider):**
   ```promql
   max by (provider) (api_call_duration_ms)
   ```

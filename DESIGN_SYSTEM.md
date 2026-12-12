@@ -382,7 +382,7 @@ uppercase-label question that `REHAUL_PLAN.md` carried until 11 September
 | Name picker | A field that offers names already used and takes a new one: a searchable popover list with an Add “name” row, never a `<datalist>`, whose popup is the browser's | `FranchisePicker` |
 | Travel | Map framed as the main visual, separate readable list | `travel-map-col`, `travel-sidebar` |
 | Travel map marks | Outline visited countries along their borders and coastlines. Reserve marked hexes for cities so country interiors retain their terrain in every appearance. | `DotMatrixGlobe` |
-| Travel map appearance | Match the projection and hex-size pickers with a pill trigger and the shared radio menu. Each look has a labelled hex swatch so its colours are visible before selection. | `DotMatrixGlobe`, `DropdownMenuRadioGroup` |
+| Travel map appearance | Keep the star field behind the globe. Classic pairs parchment by day with bronze and teal at night. Keep the appearance menu short with labelled hex swatches. On the Satellite globe, give live daylight its own switch so the same imagery works with or without sun tracking. | `DotMatrixGlobe`, `DropdownMenuRadioGroup` |
 | Gradient metric tile | Soft two-stop radial mesh, dot-grid halftone fade, oversized light `NumberFlow` figure | `.gradient-metric-tile` in `src/theme/motion.css`, used by `SurfaceHero` and `FactCards` |
 | Instrument panel *(planned)* | Dark card, hairline rule, corner brackets, tabular readout rail | Not built — extend `ambient-card`, do not fork `Card` |
 | Readout rail *(planned)* | Label above figure, tabular numerals, unit always shown | Not built — compose from `MetricProgress` and existing figure styles |
@@ -445,6 +445,25 @@ Supported palettes are `sage`, `sky`, `lavender`, `peach` and `rose`. Ordinary
 panels inherit the route accent. Choose explicit accents by subject, not by
 an item's position in a list, so colours do not change whenever it is sorted.
 
+### Charts
+
+- **A label touches the mark it names.** A step's value sits on or just above
+  that step, centred on it; a line's name sits at its end; a band's value sits
+  inside it. Never place a label in open plot space, in a corner, or at an
+  offset that leaves it between two marks. Example: the kept-per-£1 chart in
+  `src/features/finance/next/income/KeptChart.tsx` places each label at the
+  band's centre, `4px` above the line. Why, in the owner's words (December
+  2026): "the labels are not super clear where they belong".
+- **A chart of a figure that changes shows why it changes.** Either split the
+  figure into its causes, stacked in a fixed colour per cause, or list each
+  change beside the chart: one row per change, naming the cause and the before
+  and after values, and highlighting that point on the chart. A step, drop or
+  rise with no visible cause is not finished. Example: `KeptChart` stacks
+  kept, pension, tax, NI, loan and child benefit charge, then lists each change
+  under "Why it steps". The £10k table repeats the split as a bar on each row.
+  Why, in the owner's words: "it is not clear why the values step down" and
+  "why each step up you keep less not very clear".
+
 ## Responsive layout contract
 
 Implemented in `src/theme/responsive.css`, `src/index.css`, `CardGrid` and
@@ -458,6 +477,10 @@ brands, in portrait and landscape.
   into the viewport height. Watchlist overrides the minimum to `11rem`,
   `9.5rem` in short tablet/desktop windows, and `12.5rem` on large tall screens.
   Narrow card bodies adapt through a container query.
+- Keep Discover suggestions in one continuous grid per tab. A month with
+  one release should share its row with other ready titles. Show dates on
+  the cards. Below 640px, Discover uses a `9.5rem` minimum and a `.75rem` gap
+  so two posters fit on a 390px phone at standard text size.
 - The slim header and footer stay pinned. Each route's content sits in one
   middle card (`main#main`, `app-frame`) that is its only vertical scroller:
   framed from 768px, with a `clamp(1rem, 1.5vw, 1.5rem)` inset; frameless
@@ -509,9 +532,9 @@ brands, in portrait and landscape.
   input padding), not absolutely positioned over a title; card admin actions
   sit below the card text rather than over the artwork.
 - Travel is a workspace (`AppShell layout="workspace"`): from 1024px wide and
-  600px tall the card stops scrolling, the map and list fill it, and the list
+  720px tall the map and country list fill the card, and the list
   scrolls on its own. Narrower or shorter, it stacks in the card's scroll with
-  the map in a `min(80vw, 55vh)` slot. `Index.css` and `responsive.css` share
+  the map in a `clamp(28rem, 115vw, 36rem)` slot. `Index.css` and `responsive.css` share
   that query. Wide data tables retain local horizontal scroll.
 - Standard/Larger display is an explicit persisted menu preference. Larger uses
   `125%` root type and a `12rem` card minimum, with visible card actions and

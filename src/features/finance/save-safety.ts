@@ -213,7 +213,7 @@ export const rowAsOf = (known: StoredRow, generation: number): Record<string, un
   [...known.seen].reverse().find(entry => entry.generation <= generation)?.row;
 
 /** Columns a write never changes: identity and ownership. */
-const FIXED_COLUMNS = new Set(['id', 'profile_id', 'is_default']);
+const FIXED_COLUMNS = new Set(['id', 'profile_id', 'is_default', 'is_template']);
 
 /** The columns of `next` whose values differ from `stored`. */
 export const changedColumns = (

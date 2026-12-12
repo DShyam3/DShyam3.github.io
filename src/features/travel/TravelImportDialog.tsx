@@ -15,7 +15,7 @@ interface TravelImportDialogProps {
   existing: TravelItinerary[];
   trips: TravelTrip[];
   onImport: (rows: JournalDraft<TravelItinerary>[]) => Promise<void>;
-  onEnrich?: (updates: { id: string; updated_at: string; patch: Partial<TravelItinerary> }[]) => Promise<void>;
+  onEnrich?: (updates: { id: string; updated_at: string; patch: Partial<TravelItinerary> }[]) => Promise<{ confirmedIds: string[]; failedIds: string[] }>;
 }
 const NONE = '__none';
 const fields: [TravelColumn, string][] = [
@@ -34,6 +34,7 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, onImpo
   const [mapping, setMapping] = useState<TravelColumnMapping>({});
   const [excluded, setExcluded] = useState<Set<number>>(new Set());
   const [statuses, setStatuses] = useState<Record<number, TravelItinerary['status']>>({});
+  const [retryIds, setRetryIds] = useState<Set<string> | null>(null);
   const [showSaved, setShowSaved] = useState(false);
   const [tripId, setTripId] = useState('');
   const [reading, setReading] = useState(false);
@@ -56,21 +57,21 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, onImpo
     const patches: { id: string; updated_at: string; patch: Partial<TravelItinerary> }[] = [];
     for (const { row } of ordered) {
       const previous = bySource.get(row.source_key);
-      if (!previous) continue;
+      if (!previous || (retryIds && !retryIds.has(previous.id))) continue;
       const patch = enrichmentPatch(previous, row);
       if (patch) patches.push({ id: previous.id, updated_at: previous.updated_at, patch });
     }
     return patches;
-  }, [ordered, bySource]);
+  }, [ordered, bySource, retryIds]);
   const changedCount = rows.length - available.length - unchanged.size;
   const shown = showSaved ? ordered : ordered.filter(({ index }) => !unchanged.has(index));
   const busy = reading || saving;
-  const reset = () => { readGeneration.current++; setText(''); setMapping({}); setExcluded(new Set()); setStatuses({}); setShowSaved(false); setTripId(''); setError(null); setReading(false); };
+  const reset = () => { readGeneration.current++; setText(''); setMapping({}); setExcluded(new Set()); setStatuses({}); setRetryIds(null); setShowSaved(false); setTripId(''); setError(null); setReading(false); };
   const changeOpen = (next: boolean) => { if (saving) return; if (!next) reset(); onOpenChange(next); };
   const readFile = async (file: File | undefined) => {
     if (!file) return;
     const generation = ++readGeneration.current;
-    setError(null); setText(''); setMapping({}); setExcluded(new Set()); setStatuses({}); setShowSaved(false);
+    setError(null); setText(''); setMapping({}); setExcluded(new Set()); setStatuses({}); setRetryIds(null); setShowSaved(false);
     if (file.size > TRAVEL_IMPORT_MAX_BYTES) { setError('Choose a file smaller than 5 MB.'); return; }
     setReading(true);
     try {
@@ -94,7 +95,12 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, onImpo
     if (!enrichable.length || !onEnrich || busy) return;
     setSaving(true); setError(null);
     try {
-      await onEnrich(enrichable);
+      const { confirmedIds, failedIds } = await onEnrich(enrichable);
+      setRetryIds(new Set(failedIds));
+      if (failedIds.length) {
+        setError(`Updated ${confirmedIds.length} of ${enrichable.length} flights. Review the remaining changes and retry.`);
+        return;
+      }
       if (chosen.length === 0) { reset(); onOpenChange(false); }
     } catch { setError('Could not update metadata on saved flights. Refresh and try again.'); }
     finally { setSaving(false); }
@@ -121,7 +127,7 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, onImpo
             <div className="grid gap-3 sm:grid-cols-2 mt-3">
               {fields.map(([field, label]) => <div key={field} className="space-y-1">
                 <Label htmlFor={`${id}-${field}`}>{label}</Label>
-                <Select value={(mapping[field] ?? autoMapping[field]) || NONE} onValueChange={value => { setMapping(current => ({ ...current, [field]: value === NONE ? '' : value })); setExcluded(new Set()); setStatuses({}); }}>
+                <Select value={(mapping[field] ?? autoMapping[field]) || NONE} onValueChange={value => { setMapping(current => ({ ...current, [field]: value === NONE ? '' : value })); setExcluded(new Set()); setStatuses({}); setRetryIds(null); }}>
                   <SelectTrigger id={`${id}-${field}`} className="[@media(pointer:coarse)]:min-h-11"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value={NONE}>Not provided</SelectItem>

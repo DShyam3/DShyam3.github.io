@@ -49,7 +49,8 @@ export function surfaceOceanColors(look: MapSurface, isDark = false): { ocean: s
                 ? { ocean: '#234844', oceanEdge: '#102a2b' }
                 : { ocean: '#6b8e88', oceanEdge: '#486863' };
         case 'survey':
-            return { ocean: '#b9d3df', oceanEdge: '#96b8c8' };
+            // Fixed print colours in both themes. Mix the light sky pigment into card stock.
+            return { ocean: 'rgb(172 185 194)', oceanEdge: 'rgb(142 161 180)' };
         case 'tabletop':
             return { ocean: '#1d5c82', oceanEdge: '#113c57' };
         default:
@@ -64,7 +65,7 @@ export function surfaceAccentColor(look: MapSurface | undefined, isDark: boolean
 } {
     switch (look) {
         case 'survey':
-            return { rgb: [214 / 255, 34 / 255, 34 / 255], css: '#d62222' };
+            return { rgb: [154 / 255, 29 / 255, 40 / 255], css: 'hsl(355 68% 36%)' };
         case 'tabletop':
             return { rgb: [1, 196 / 255, 46 / 255], css: '#ffc42e' };
         case 'topographic':

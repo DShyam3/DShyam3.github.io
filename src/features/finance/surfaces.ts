@@ -59,6 +59,8 @@ export const pathForTab = (tab: TabKey): string => {
   const surface = surfaceFor(tab);
   // Home is the only single-section surface, so it needs no section segment.
   if (surface.key === 'home') return '/finance';
+  // The Income & tax page's own sub pages use the segments below /finance/income.
+  if (tab === 'tax-income') return '/finance/income';
   return `/finance/${surface.key}/${tab}`;
 };
 

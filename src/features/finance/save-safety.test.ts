@@ -188,7 +188,8 @@ describe('saveKeysBlockedBy', () => {
     expect(saveKeysBlockedBy(['budget_categories'])).toEqual(new Set(['budget']));
   });
 
-  it('blocks every save that prunes a failed table', () => {
+  it('blocks every save that could remove rows from a failed table', () => {
+    expect(saveKeysBlockedBy(['investment_holdings'])).toEqual(new Set(['investments']));
     expect(saveKeysBlockedBy(['recurring_bills'])).toEqual(new Set(['recurrings']));
     // The accounts save also writes debts, memberships and credit scores.
     expect(saveKeysBlockedBy(['debts'])).toEqual(new Set(['accounts']));
@@ -456,8 +457,8 @@ describe('scopeToProfile', () => {
 describe('changedColumns', () => {
   it('ignores identity and ownership, and compares arrays by value', () => {
     expect(changedColumns(
-      { id: 'a', profile_id: 'x', is_default: false, tags: ['one'], amount: 1 },
-      { id: 'b', profile_id: 'y', is_default: true, tags: ['one'], amount: 2 },
+      { id: 'a', profile_id: 'x', is_default: false, is_template: false, tags: ['one'], amount: 1 },
+      { id: 'b', profile_id: 'y', is_default: true, is_template: true, tags: ['one'], amount: 2 },
     )).toEqual({ amount: 2 });
   });
 });

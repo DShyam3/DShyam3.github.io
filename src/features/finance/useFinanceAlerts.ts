@@ -12,12 +12,14 @@ import { useRecurringEvidence } from './useRecurringEvidence';
 import { countTransactionExceptions, deriveAlerts, rateInForce, type FinanceAlert } from '@/lib/finance';
 import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { isDueThisMonth } from './finance-defaults';
+import { usePeople } from './next/income/usePeople';
 
 export function useFinanceAlerts(today: string): FinanceAlert[] {
   const { recurrings, spendingLedger, goals, bankAccounts, debts, creditBureaus, creditScores } =
     useFinanceData();
   const { hasBudget, totalBudget, totalSpent, currentMonth } = useFinanceTotals();
   const recurringEvidence = useRecurringEvidence(true);
+  const { suggestions, openShares } = usePeople(today);
 
   const bankSettledBillIds = useMemo(() => {
     const evidenceDates = new Map<string, string>();
@@ -75,6 +77,12 @@ export function useFinanceAlerts(today: string): FinanceAlert[] {
         name: b.label,
         scoreDates: (creditScores[b.key] ?? []).map(s => s.date),
       })),
+      people: {
+        paidBackCount: suggestions.length,
+        paidBackTotal: suggestions.reduce((n, m) => n + m.inflowAmount, 0),
+        openCount: openShares.length,
+        openTotal: openShares.reduce((n, o) => n + o.shareAmount * (o.split - 1 - o.paidShares), 0),
+      },
     },
     today,
   );

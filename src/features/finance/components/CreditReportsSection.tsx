@@ -13,7 +13,7 @@ import { CreditScoreEntry } from '@/features/finance/finance-types';
 import { BUREAU_BANDS, BureauBand, CreditTier, describeArc, polarToCartesian } from '@/lib/finance';
 import { cn } from '@/lib/utils';
 import { Paperclip, Plus, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react';
-import { deleteFinanceDocument, signedDocumentUrl, uploadFinanceDocument } from '../finance-storage';
+import { signedDocumentUrl, uploadFinanceDocument } from '../finance-storage';
 
 const CREDIT_TIER_COLORS: Record<CreditTier, string> = {
   1: 'hsl(var(--destructive))',
@@ -82,10 +82,12 @@ export default function CreditReportsSection() {
   const { toast } = useToast();
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const {
-    bankAccounts,
+    removeUnusedDocument,
+    fetchSupabaseData,
+    currentLoadGenerations,
     creditBureaus,
     creditScores,
-    memberships,
+    deleteFinanceRows,
     profileId,
     saveDataToSupabase,
     setCreditScores,
@@ -106,6 +108,7 @@ export default function CreditReportsSection() {
 
   const [logDate, setLogDate] = useState(() => toISODate(new Date()));
   const [reportFile, setReportFile] = useState<File | null>(null);
+  const stagedReport = React.useRef<{ file: File; profileId: string; path: string } | null>(null);
   const [isSavingScores, setIsSavingScores] = useState(false);
   const [bureauDrafts, setBureauDrafts] = useState<Record<'experian' | 'transunion' | 'equifax', BureauScoreDraft>>({
     experian: { included: true, score: '', originalScore: null },
@@ -133,6 +136,7 @@ export default function CreditReportsSection() {
 
     setBureauDrafts(drafts);
     setLogDate(toISODate(new Date()));
+    stagedReport.current = null;
     setReportFile(null);
     setIsAddCreditScoreOpen(true);
   }, [creditBureaus, creditScores]);
@@ -174,6 +178,8 @@ export default function CreditReportsSection() {
       }
     }
 
+    if (isSavingScores) return;
+    const builtAt = currentLoadGenerations();
     let storagePath: string | undefined;
     if (reportFile) {
       if (!profileId) {
@@ -186,7 +192,11 @@ export default function CreditReportsSection() {
       }
       setIsSavingScores(true);
       try {
-        storagePath = (await uploadFinanceDocument(reportFile, profileId)).path;
+        const staged = stagedReport.current;
+        storagePath = staged?.file === reportFile && staged.profileId === profileId
+          ? staged.path
+          : (await uploadFinanceDocument(reportFile, profileId)).path;
+        stagedReport.current = { file: reportFile, profileId, path: storagePath };
       } catch (error) {
         toast({
           title: 'Could not archive report',
@@ -244,14 +254,20 @@ export default function CreditReportsSection() {
       }
     }
 
-    setCreditScores(updated);
-    await saveDataToSupabase('accounts', { bankAccounts, memberships, creditScores: updated });
-    for (const oldPath of replacedPaths) {
-      const stillReferenced = Object.values(updated).some(entries =>
-        entries.some(entry => entry.storagePath === oldPath),
-      );
-      if (!stillReferenced) await deleteFinanceDocument(oldPath);
+    setIsSavingScores(true);
+    const saved = await saveDataToSupabase('accounts', { creditScores: updated }, builtAt);
+    if (!saved || currentLoadGenerations().finance_credit_scores !== builtAt.finance_credit_scores) {
+      await fetchSupabaseData({ skipStaticReference: true });
+    } else {
+      setCreditScores(current => current === creditScores ? updated : current);
     }
+    if (!saved) {
+      setIsSavingScores(false);
+      toast({ title: 'Could not confirm scores', description: 'Check the refreshed scores and retry. No reports were removed.', variant: 'destructive' });
+      return;
+    }
+    stagedReport.current = null;
+    for (const path of replacedPaths) await removeUnusedDocument(path);
     setIsSavingScores(false);
     setIsAddCreditScoreOpen(false);
     toast({
@@ -279,16 +295,16 @@ export default function CreditReportsSection() {
       ...creditScores,
       [bureau]: creditScores[bureau].filter(e => e.id !== entryId),
     };
-    setCreditScores(updated);
-    await saveDataToSupabase('accounts', { bankAccounts, memberships, creditScores: updated });
-    // A single report can substantiate scores from more than one bureau. Only
-    // remove its private object after the last local reference is gone.
-    if (removed?.storagePath) {
-      const stillReferenced = Object.values(updated).some(entries =>
-        entries.some(entry => entry.storagePath === removed.storagePath),
-      );
-      if (!stillReferenced) await deleteFinanceDocument(removed.storagePath);
+    if (!removed || isSavingScores) return;
+    setIsSavingScores(true);
+    if (!(await deleteFinanceRows('finance_credit_scores', [entryId]))) {
+      await fetchSupabaseData({ skipStaticReference: true });
+      setIsSavingScores(false);
+      return;
     }
+    setCreditScores(current => current === creditScores ? updated : current);
+    if (removed.storagePath) await removeUnusedDocument(removed.storagePath);
+    setIsSavingScores(false);
     toast({ title: 'Score Entry Deleted', description: 'Credit score entry removed.' });
   };
 

@@ -388,3 +388,7 @@ export const recurringRow = (r: RecurringBill, profileId: string) => ({
   last_paid_date: r.lastPaidDate || null,
   paid_for_due_date: r.paidForDueDate || null,
 }) satisfies TablesInsert<'finance_recurring_bills'>;
+
+/** Imports can append backdated entries, so the shared ledger's order is not guaranteed. */
+export const newestTransactions = (transactions: readonly MockTransaction[]) =>
+  [...transactions].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0, 7);

@@ -33,6 +33,15 @@ describe('what each answer hides', () => {
   it('keeps skips out of suggestions only until they are SKIP_DAYS old', () => {
     expect(hiddenFromSuggestionKeys(answers, NOW)).toEqual(new Set(['movie:1', 'movie:2']));
   });
+
+  it('preserves an Upcoming skip across reloads and releases it at 90 days', () => {
+    const answer = { ...skip(daysAgo(0)), source: 'coming_soon' };
+    const restored = parseStoredAnswers([['tv:7', answer]], null, daysAgo(0));
+    expect(restored.get('tv:7')).toEqual(answer);
+    expect(hiddenFromSuggestionKeys(restored, NOW)).toEqual(new Set(['tv:7']));
+    expect(hiddenFromSuggestionKeys(restored, NOW + 90 * DAY)).toEqual(new Set());
+    expect(notInterestedKeys(restored)).toEqual(new Set());
+  });
 });
 
 describe('outranks', () => {

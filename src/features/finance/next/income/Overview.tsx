@@ -5,21 +5,25 @@ import { cn } from '@/lib/utils';
 import { toISODate } from '@/lib/finance/dates';
 import { inTaxYear, sumPayslips, taxYearOf } from '@/lib/finance/payslip';
 import { summarizeLeaveYear } from '@/lib/finance/leave-insights';
+import { leaveYearOfDate, normalizeLeavePolicy } from '@/lib/finance';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useFinanceTotals } from '../../useFinanceTotals';
 import { getNextPaydayDetails, getNormalizedHolidays } from '../../finance-calcs';
+import { getPlanName } from '../../finance-defaults';
+import { fmtDays } from './leave-model';
 import { formatGBP } from '../../utils/calculations';
 import { formatGBPNoPence, PENSION_TYPE_LABEL } from '../../surfaces/tax-income-helpers';
 import { pathForIncome } from './paths';
+import { EmployerMark, useEmployerOrgs } from './EmployerMark';
+import { taxYearLabel } from './payslips-model';
 import {
-  barHeights, daysUntilText, employerInitials, formatLeaveDays, monthlyPay, paydayMoveNote, payShare, percentOf,
+  axisMoney, barHeights, daysUntilText, moneyTicks, sharePercent, monthlyPay, paydayMoveNote, payShare, percentOf,
 } from './overview-model';
 
 const CARD = 'rounded-2xl border border-border bg-card shadow-sm';
 const LINK = 'inline-flex min-h-11 items-center rounded-lg text-sm font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const SHARE_COLOUR = { net: 'bg-positive', tax: 'bg-chart-5', ni: 'bg-chart-4', pension: 'bg-chart-2', loan: 'bg-muted-foreground' } as const;
-const LOAN_PLAN: Record<string, string> = { none: 'None', plan1: 'Plan 1', plan2: 'Plan 2', plan4: 'Plan 4', plan5: 'Plan 5', postgrad: 'Postgraduate' };
-const REGION: Record<string, string> = { 'england-and-wales': 'England', scotland: 'Scotland', 'northern-ireland': 'Northern Ireland' };
+const SHARE_COLOUR = { net: 'bg-positive', tax: 'bg-chart-5', ni: 'bg-chart-4', pension: 'bg-chart-2', loan: 'bg-muted-foreground', other: 'bg-chart-3' } as const;
+const REGION: Record<string, string> = { 'england-and-wales': 'England & Wales', scotland: 'Scotland', 'northern-ireland': 'Northern Ireland' };
 
 const paydayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
 const slipFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
@@ -48,7 +52,7 @@ export function Overview({ onEditSetup }: { onEditSetup: () => void }) {
   const today = useMemo(() => new Date(), []);
   const todayIso = toISODate(today);
   const taxYear = taxYearOf(todayIso);
-  const yearLabel = `${taxYear}/${String(taxYear + 1).slice(2)}`;
+  const yearLabel = taxYearLabel(taxYear);
   const hasSalary = settings.grossSalary > 0;
 
   const yearSlips = useMemo(() => inTaxYear(payslips, taxYear), [payslips, taxYear]);
@@ -56,8 +60,11 @@ export function Overview({ onEditSetup }: { onEditSetup: () => void }) {
   const hasPay = yearSlips.length > 0;
   const expectedMonthly = hasSalary ? results.netTakeHome / 12 : 0;
   const bars = useMemo(() => monthlyPay(payslips, taxYear, expectedMonthly, todayIso), [payslips, taxYear, expectedMonthly, todayIso]);
-  const heights = useMemo(() => barHeights(bars), [bars]);
+  const ticks = useMemo(() => moneyTicks(Math.max(0, ...bars.map(b => b.value))), [bars]);
+  const axisTop = ticks[ticks.length - 1] ?? 0;
+  const heights = useMemo(() => barHeights(bars, axisTop || undefined), [bars, axisTop]);
   const shares = useMemo(() => payShare(totals), [totals]);
+  const orgs = useEmployerOrgs();
   const recent = useMemo(
     () => [...payslips].sort((a, b) => b.payDate.localeCompare(a.payDate)).slice(0, 3),
     [payslips],
@@ -67,14 +74,21 @@ export function Overview({ onEditSetup }: { onEditSetup: () => void }) {
     if (!(settings.workHolidays > 0)) return null;
     const asOf = toISODate(today);
     const holidays = getNormalizedHolidays(settings, holidayDefaults);
-    const year = settings.taxYear || today.getFullYear();
-    return summarizeLeaveYear({
-      year, asOf, allowance: settings.workHolidays, holidays, region: settings.ukRegion,
-      fetchedBankHolidays, fetchedBankHolidaysMap, birthdayLeaveEnabled: settings.birthdayLeaveEnabled,
+    // Same leave year and carry-in as the Leave tab, so the two never disagree.
+    const policy = normalizeLeavePolicy(settings.leavePolicy);
+    const year = leaveYearOfDate(asOf, policy.leaveYearStartMonth) ?? today.getFullYear();
+    const base = {
+      asOf, allowance: settings.workHolidays, holidays, region: settings.ukRegion || 'england-and-wales',
+      fetchedBankHolidays, fetchedBankHolidaysMap, birthdayLeaveEnabled: !!settings.birthdayLeaveEnabled,
       birthdayLeaveRule: settings.birthdayLeaveRule,
       birthday: settings.birthdayMonth && settings.birthdayDay ? { month: settings.birthdayMonth, day: settings.birthdayDay } : null,
-      policy: settings.leavePolicy,
-    });
+      policy,
+    };
+    const last = summarizeLeaveYear({ ...base, year: year - 1 });
+    const carriedInDays = policy.maxCarryOverDays > 0 && last.allowanceUsed > 0
+      ? Math.min(policy.maxCarryOverDays, Math.max(0, last.remaining))
+      : 0;
+    return summarizeLeaveYear({ ...base, year, carriedInDays });
   }, [settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap, today]);
 
   const taxNi = totals.incomeTax + totals.nationalInsurance;
@@ -123,16 +137,29 @@ export function Overview({ onEditSetup }: { onEditSetup: () => void }) {
           <h2 className="text-base font-bold">Monthly pay</h2>
           {bars.some(b => b.kind !== 'none') ? (
             <>
-              <div role="img" aria-label={chartLabel} className="grid h-48 grid-cols-12 items-end gap-2">
-                {bars.map((b, i) => (
-                  <div
-                    key={b.label}
-                    style={{ height: `${Math.max(heights[i], b.kind === 'none' ? 0 : 2)}%` }}
-                    className={cn('rounded-md', b.kind === 'actual' ? 'bg-positive' : 'bg-positive/30')}
-                  />
-                ))}
+              <div role="img" aria-label={chartLabel} className="flex gap-2">
+                <div aria-hidden="true" className="relative h-48 w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                  {ticks.map(t => (
+                    <span key={t} className="absolute right-0 translate-y-1/2" style={{ bottom: `${(t / axisTop) * 100}%` }}>{axisMoney(t)}</span>
+                  ))}
+                </div>
+                <div className="relative h-48 min-w-0 flex-1">
+                  {ticks.map(t => (
+                    <div key={t} aria-hidden="true" className="absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${(t / axisTop) * 100}%` }} />
+                  ))}
+                  <div className="relative grid h-full grid-cols-12 items-end gap-2">
+                    {bars.map((b, i) => (
+                      <div
+                        key={b.label}
+                        style={{ height: `${Math.max(heights[i], b.kind === 'none' ? 0 : 2)}%` }}
+                        className={cn('rounded-t-md', b.kind === 'actual' ? 'bg-positive' : 'bg-positive/30')}
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
-              <div aria-hidden="true" className="grid grid-cols-12 gap-2 text-center text-xs text-muted-foreground">
+              {/* ml-14 = the axis column (w-12) plus its gap, so labels sit under their bars. */}
+              <div aria-hidden="true" className="ml-14 grid grid-cols-12 gap-2 text-center text-xs text-muted-foreground">
                 {bars.map(b => <span key={b.label} className="min-w-0 truncate">{b.label}</span>)}
               </div>
               <span className="text-xs text-muted-foreground">
@@ -156,7 +183,10 @@ export function Overview({ onEditSetup }: { onEditSetup: () => void }) {
                 <li key={row.key} className="flex flex-col gap-2">
                   <div className="flex justify-between gap-2">
                     <span className="min-w-0 truncate">{row.label}</span>
-                    <b className="shrink-0">{formatGBPNoPence(row.amount)}</b>
+                    <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
+                      <span className="text-xs text-muted-foreground">{sharePercent(row.pct)}</span>
+                      <b>{formatGBPNoPence(row.amount)}</b>
+                    </span>
                   </div>
                   <div aria-hidden="true" className="h-2 rounded-full bg-muted">
                     <div className={cn('h-full rounded-full', SHARE_COLOUR[row.key])} style={{ width: `${row.pct}%` }} />
@@ -199,10 +229,10 @@ export function Overview({ onEditSetup }: { onEditSetup: () => void }) {
             <table className="w-full table-fixed text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
-                  <th scope="col" className="w-1/2 py-2 font-normal">Payslip</th>
-                  <th scope="col" className="py-2 text-right font-normal">Gross</th>
-                  <th scope="col" className="py-2 text-right font-normal">Take-home</th>
-                  <th scope="col" className="hidden py-2 text-right font-normal sm:table-cell">PDF</th>
+                  <th scope="col" className="w-2/5 py-2 font-normal">Payslip</th>
+                  <th scope="col" className="py-2 pl-4 text-right font-normal">Gross</th>
+                  <th scope="col" className="py-2 pl-4 text-right font-normal">Take-home</th>
+                  <th scope="col" className="hidden w-24 py-2 pl-4 text-right font-normal sm:table-cell">PDF</th>
                 </tr>
               </thead>
               <tbody>
@@ -213,9 +243,7 @@ export function Overview({ onEditSetup }: { onEditSetup: () => void }) {
                     <tr key={p.id} className="border-t border-border">
                       <th scope="row" className="py-3 text-left font-bold">
                         <div className="flex min-w-0 items-center gap-3">
-                          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-xs font-bold text-primary">
-                            {employerInitials(p.employer)}
-                          </span>
+                          <EmployerMark employer={p.employer} orgs={orgs} />
                           <span className="flex min-w-0 flex-col">
                             <span className="truncate">{valid ? monthFormat.format(when) : p.payDate}</span>
                             <span className="truncate text-xs font-normal text-muted-foreground">
@@ -224,9 +252,9 @@ export function Overview({ onEditSetup }: { onEditSetup: () => void }) {
                           </span>
                         </div>
                       </th>
-                      <td className="py-3 text-right">{formatGBP(p.gross)}</td>
-                      <td className="py-3 text-right font-bold">{formatGBP(p.net)}</td>
-                      <td className="hidden py-3 text-right sm:table-cell">
+                      <td className="py-3 pl-4 text-right tabular-nums text-muted-foreground">{formatGBP(p.gross)}</td>
+                      <td className="py-3 pl-4 text-right font-bold tabular-nums">{formatGBP(p.net)}</td>
+                      <td className="hidden py-3 pl-4 text-right sm:table-cell">
                         <span className={cn('rounded-full px-2 py-1 text-xs font-bold', p.storagePath ? 'bg-positive/10 text-positive' : 'bg-chart-4/10 text-chart-4')}>
                           {p.storagePath ? 'Saved' : 'No PDF'}
                         </span>
@@ -246,18 +274,19 @@ export function Overview({ onEditSetup }: { onEditSetup: () => void }) {
           <h2 className="mb-1 text-base font-bold">Your setup</h2>
           {!hasSalary && <p className="text-muted-foreground">No salary set yet. Edit your setup to add one.</p>}
           <SetupRow label="Salary" value={hasSalary ? formatGBPNoPence(settings.grossSalary) : 'Not set'} />
-          <SetupRow label="Tax code" value={`${settings.taxCode || 'Not set'} · ${REGION[settings.ukRegion] ?? 'England'}`} />
+          <SetupRow label="Tax code" value={settings.taxCode || 'Not set'} />
+          <SetupRow label="Region" value={REGION[settings.ukRegion] ?? 'England & Wales'} />
           <SetupRow
             label="Pension"
             value={settings.personalPensionPercent > 0 ? `${settings.personalPensionPercent}% ${PENSION_TYPE_LABEL[settings.pensionType].toLowerCase()}` : 'None'}
           />
-          <SetupRow label="Student loan" value={LOAN_PLAN[settings.studentLoanPlan] ?? 'None'} />
+          <SetupRow label="Student loan" value={getPlanName(settings.studentLoanPlan) ?? 'None'} />
           <SetupRow
             label="Leave left"
             last
             value={
               <Link to={pathForIncome('leave')} className="inline-flex min-h-11 items-center font-bold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                {leave ? `${formatLeaveDays(leave.remaining)} of ${formatLeaveDays(leave.allowance)} days` : 'Open leave'}
+                {leave ? `${fmtDays(leave.remaining)} of ${fmtDays(leave.allowance)} days` : 'Open leave'}
               </Link>
             }
           />

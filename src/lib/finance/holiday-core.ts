@@ -60,6 +60,10 @@ const clampOptionalMonth = (v: unknown): number | null => {
 };
 
 /** Normalises a stored or partial leave policy into valid defaults. */
+/** Most unused days a leave year may carry into the next, and most days that may be bought in one. */
+export const MAX_CARRY_OVER_DAYS = 60;
+export const MAX_BUY_DAYS = 30;
+
 export const normalizeLeavePolicy = (
   raw?: Partial<LeavePolicy> | Record<string, unknown> | null,
 ): LeavePolicy => {
@@ -68,10 +72,10 @@ export const normalizeLeavePolicy = (
   const buyLeaveWindow: BuyLeaveWindow = r.buyLeaveWindow === 'window' ? 'window' : 'anytime';
   return {
     leaveYearStartMonth: clampInt(r.leaveYearStartMonth, 1, 12, DEFAULT_LEAVE_POLICY.leaveYearStartMonth),
-    maxCarryOverDays: clampInt(r.maxCarryOverDays, 0, 60, DEFAULT_LEAVE_POLICY.maxCarryOverDays),
+    maxCarryOverDays: clampInt(r.maxCarryOverDays, 0, MAX_CARRY_OVER_DAYS, DEFAULT_LEAVE_POLICY.maxCarryOverDays),
     carryOverExpiryMonth: clampOptionalMonth(r.carryOverExpiryMonth),
     canBuyLeave: Boolean(r.canBuyLeave),
-    maxBuyDays: clampInt(r.maxBuyDays, 0, 30, DEFAULT_LEAVE_POLICY.maxBuyDays),
+    maxBuyDays: clampInt(r.maxBuyDays, 0, MAX_BUY_DAYS, DEFAULT_LEAVE_POLICY.maxBuyDays),
     buyLeaveWindow,
     buyLeaveWindowMonth: buyLeaveWindow === 'window' ? clampOptionalMonth(r.buyLeaveWindowMonth) : null,
     buyLeaveSalarySacrifice: r.buyLeaveSalarySacrifice === undefined ? true : Boolean(r.buyLeaveSalarySacrifice),

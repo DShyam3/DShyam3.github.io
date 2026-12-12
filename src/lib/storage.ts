@@ -4,33 +4,50 @@ import { asTypedBlob, readFileSignature } from '@/lib/file-signature';
 const PHOTOS_BUCKET = 'photos';
 const DOCUMENTS_BUCKET = 'documents';
 
-/**
- * Upload an image to Supabase Storage and return the public URL.
- *
- * The type comes from the file's own first bytes, not its name or the
- * browser's guess, and sets both the stored content type and the extension.
- * The name is a random UUID, so it neither collides nor carries anything from
- * the uploader's file name.
- */
-export async function uploadPhoto(file: File): Promise<string> {
+// A failed original upload can reuse the preview while this file remains staged.
+const galleryPreviews = new WeakMap<File, { id: string; ext: string }>();
+
+export function photoPreviewUrl(source: string): string {
+  return source.replace(/\/photos\/gallery\/(webp|png)\/([a-f0-9-]{36})\.[a-z]+$/, '/photos/previews/$2.$1');
+}
+
+export async function uploadPhoto(file: File, keepOriginal = false): Promise<string> {
+  if (file.size > 50 * 1024 * 1024) throw new Error('Choose an image smaller than 50 MB.');
   const signature = await readFileSignature(file, ['jpeg', 'png', 'gif', 'webp', 'heic']);
   if (!signature) throw new Error('That file is not a JPEG, PNG, GIF, WebP or HEIC image.');
-  const fileName = `${crypto.randomUUID()}.${signature.ext}`;
-
-  const { error } = await supabase.storage
-    .from(PHOTOS_BUCKET)
-    .upload(fileName, asTypedBlob(file, signature), {
-      cacheControl: '3600',
-      upsert: false,
+  const original = asTypedBlob(file, signature);
+  const bucket = supabase.storage.from(PHOTOS_BUCKET);
+  const options = { cacheControl: '31536000', upsert: false };
+  let preview = keepOriginal ? galleryPreviews.get(file) : undefined;
+  if (!preview) {
+    const { cleanImage } = await import('@/lib/images/raster');
+    const cleaned = await cleanImage(original, { keepBackground: true }).catch(error => {
+      // A browser without a HEIC decoder can still archive a verified original.
+      if (keepOriginal && signature.ext === 'heic') return null;
+      throw error;
     });
+    if (!cleaned) {
+      const path = crypto.randomUUID() + '.' + signature.ext;
+      const { error } = await bucket.upload(path, original, options);
+      if (error) throw error;
+      return bucket.getPublicUrl(path).data.publicUrl;
+    }
+    const { blob, ext } = cleaned;
+    const id = crypto.randomUUID();
+    const path = `${keepOriginal ? 'previews/' : ''}${id}.${ext}`;
+    const { error } = await bucket.upload(path, blob, options);
+    if (error) throw error;
+    if (!keepOriginal) return bucket.getPublicUrl(path).data.publicUrl;
+    preview = { id, ext };
+    galleryPreviews.set(file, preview);
+  }
 
+  // Photos alone offers downloads. Its original URL also identifies the grid preview.
+  const path = `gallery/${preview.ext}/${preview.id}.${signature.ext}`;
+  const { error } = await bucket.upload(path, original, options);
   if (error) throw error;
-
-  const { data: urlData } = supabase.storage
-    .from(PHOTOS_BUCKET)
-    .getPublicUrl(fileName);
-
-  return urlData.publicUrl;
+  galleryPreviews.delete(file);
+  return bucket.getPublicUrl(path).data.publicUrl;
 }
 
 /**

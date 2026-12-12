@@ -47,7 +47,7 @@ export function useFinanceTarget(): HTMLElement | null {
  * loaded, and signing out unmounts it, which drops the rows with it.
  */
 export function FinanceSession({ children }: { children: ReactNode }) {
-  const { isAdmin } = useAuth();
+  const { isAdmin, ownerId } = useAuth();
   const [target, setTarget] = useState<HTMLElement | null>(null);
   // Sticky once set: leaving /finance must not unmount the provider, even
   // when the page was opened before the idle warm-up got round to it.
@@ -93,7 +93,7 @@ export function FinanceSession({ children }: { children: ReactNode }) {
       {children}
       {hosted && (
         <FinanceTargetContext.Provider value={target}>
-          <FinanceHostBoundary key={attempt} target={target} waiting={waiting} onRetry={retry}>
+          <FinanceHostBoundary key={ownerId + '/' + attempt} target={target} waiting={waiting} onRetry={retry}>
             <Suspense fallback={target ? createPortal(<PageLoader />, target) : null}>
               <FinanceHost />
             </Suspense>

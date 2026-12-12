@@ -86,9 +86,9 @@ const SORT_OPTIONS: readonly { key: FranchiseSort; label: string }[] = [
 const collectionSearchText = (c: { name: string; films: { title: string }[] }) =>
   [c.name, ...c.films.map((f) => f.title)].join(' ').toLowerCase();
 
-/** Franchises: viewing orders for film series and cinematic universes. */
 const collectionSlot = createCallPacer(4, 1000);
 
+/** Franchises: viewing orders for film series and cinematic universes. */
 export default function WatchlistFranchises() {
   const { watchlist, loading: libraryLoading, getAutoStatus, isEpisodeWatched, isSeasonWatched, toggleEpisodeWatched } = useWatchlist();
   const { isAdmin } = useAuth();
@@ -186,7 +186,7 @@ export default function WatchlistFranchises() {
     () => searchedCollections.slice(0, collectionLimit),
     [searchedCollections, collectionLimit],
   );
-  const parts = useQuery({ ...collectionPartsQuery, enabled: !libraryLoading && activeCollections.length > 0 });
+  const parts = useQuery({ ...collectionPartsQuery, retry: false, enabled: !libraryLoading && activeCollections.length > 0 });
   const partsReady = parts.data !== undefined || (parts.isError && !parts.isFetching);
   const collectionQueries = useQueries({
     queries: activeCollections.map((c) => ({

@@ -175,27 +175,49 @@ export function buildOtlpMetricsPayload(
   environment = 'production',
 ) {
   const timeNs = (BigInt(nowMs) * 1_000_000n).toString();
-  const countPoints = events.map((ev) => ({
-    attributes: [
-      strAttr('provider', ev.provider),
-      strAttr('outcome', ev.outcome),
-      strAttr('source', ev.source),
-    ],
+  // Different endpoint and status buckets can share one metric series.
+  const series = new Map<string, {
+    attributes: ReturnType<typeof strAttr>[];
+    calls: number;
+    timed: number;
+    totalMs: number;
+  }>();
+  for (const ev of events) {
+    const key = JSON.stringify([ev.provider, ev.outcome, ev.source]);
+    let point = series.get(key);
+    if (!point) {
+      point = {
+        attributes: [
+          strAttr('provider', ev.provider),
+          strAttr('outcome', ev.outcome),
+          strAttr('source', ev.source),
+        ],
+        calls: 0, timed: 0, totalMs: 0,
+      };
+      series.set(key, point);
+    }
+    const count = Math.max(1, ev.request_count);
+    point.calls += count;
+    if (ev.duration_ms != null) {
+      point.timed += count;
+      point.totalMs += ev.duration_ms * count;
+    }
+  }
+
+  const points = [...series.values()];
+  const countPoints = points.map(({ attributes, calls }) => ({
+    attributes,
     startTimeUnixNano: timeNs,
     timeUnixNano: timeNs,
-    asInt: String(Math.max(1, ev.request_count)),
+    asInt: String(calls),
   }));
 
-  const durationPoints = events
-    .filter((ev) => ev.duration_ms != null)
-    .map((ev) => ({
-      attributes: [
-        strAttr('provider', ev.provider),
-        strAttr('outcome', ev.outcome),
-        strAttr('source', ev.source),
-      ],
+  const durationPoints = points
+    .filter(point => point.timed > 0)
+    .map(({ attributes, totalMs, timed }) => ({
+      attributes,
       timeUnixNano: timeNs,
-      asDouble: ev.duration_ms as number,
+      asDouble: totalMs / timed,
     }));
 
   const metrics: unknown[] = [

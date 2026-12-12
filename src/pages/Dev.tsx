@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertTriangle, CheckCircle2, CircleDashed, Filter, History, RefreshCw, XCircle } from 'lucide-react';
+import { LoadingPanel } from '@/features/dev/LoadingPanel';
 import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { CategoryBar } from '@/components/ui/bar-list';
@@ -213,10 +214,23 @@ export default function Dev() {
     return () => clearInterval(id);
   }, [isAdmin]);
 
-  const statusQueries = useQueries({
+  const combined = useQuery({
+    queryKey: ['dev', 'api-status'],
+    enabled: isAdmin,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('get_api_status', { p_groups: SERVICES.map(s => s.providers) });
+      // Keep the existing per-service reads working until the migration lands.
+      if (error?.code === 'PGRST202') return null;
+      if (error) throw error;
+      return data;
+    },
+  });
+  const legacy = useQueries({
     queries: SERVICES.map((svc) => ({
       queryKey: ['dev', 'api-status', svc.id],
-      enabled: isAdmin,
+      enabled: isAdmin && combined.data === null,
       staleTime: 30_000,
       refetchInterval: 60_000,
       queryFn: async (): Promise<UsageRow[]> => {
@@ -232,6 +246,12 @@ export default function Dev() {
       },
     })),
   });
+
+  const statusQueries = combined.data === null ? legacy : SERVICES.map(svc => ({
+    data: combined.data?.filter(row => svc.providers.includes(row.provider)),
+    isPending: combined.isPending,
+    isError: combined.isError,
+  }));
 
   const rateLimitsQuery = useQuery({
     queryKey: ['dev', 'active-rate-limits'],
@@ -691,6 +711,8 @@ export default function Dev() {
           error={errorLogQuery.isError}
           nowMs={nowMs}
         />
+
+        <LoadingPanel />
 
         {/* Service Health Grid */}
         <div className="space-y-4">

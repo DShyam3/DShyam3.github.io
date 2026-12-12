@@ -440,3 +440,16 @@ describe('credit scores', () => {
     expect(a).toEqual([]);
   });
 });
+
+describe('people alerts', () => {
+  it('says how many payments from people wait to be matched, and what is still out', () => {
+    const a = deriveAlerts({ ...base, people: { paidBackCount: 2, paidBackTotal: 1242.014, openCount: 1, openTotal: 86 } }, '2026-12-12');
+    expect(a).toEqual([
+      { code: 'people_paid_back', severity: 'info', count: 2, total: 1242.01 },
+      { code: 'people_share_open', severity: 'info', count: 1, total: 86 },
+    ]);
+  });
+  it('stays quiet with nothing to match', () => {
+    expect(deriveAlerts({ ...base, people: { paidBackCount: 0, paidBackTotal: 0, openCount: 0, openTotal: 0 } }, '2026-12-12')).toEqual([]);
+  });
+});

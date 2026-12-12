@@ -133,7 +133,7 @@
     cursor: pointer;
 }
 
-.atlas-controls button:not([role="switch"]), .atlas-sources a, .dot-matrix-surface-note button {
+.atlas-controls button:where(:not([role="switch"])), .atlas-sources a, .dot-matrix-surface-note button {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -186,7 +186,7 @@
 .dot-matrix-surface-chip--topographic { background: linear-gradient(145deg, #9eae83 35%, #e7ca8e 35% 64%, #b58c6a 64%); }
 .dot-matrix-surface-chip--satellite { background: linear-gradient(145deg, #38431c 35%, #786746 35% 64%, #254e67 64%); }
 .dot-matrix-surface-chip--street { background: linear-gradient(145deg, #a7d49b 34%, #f4efe6 34% 66%, #e8b878 66%); }
-.dot-matrix-surface-chip--survey { background: linear-gradient(145deg, #265544 35%, #ceb785 35% 65%, #b9d3df 65%); }
+.dot-matrix-surface-chip--survey { background: linear-gradient(145deg, rgb(152 160 136) 35%, hsl(41 33% 88%) 35% 65%, rgb(172 185 194) 65%); }
 .dot-matrix-surface-chip--tabletop { background: linear-gradient(145deg, #3b8a44 34%, #e5c165 34% 67%, #8f9499 67%); }
 
 .dot-matrix-surface-note {
@@ -204,11 +204,11 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-    .atlas-controls button:not([role="switch"]):hover, .atlas-sources a:hover { background: hsl(var(--muted)); }
+    .atlas-controls button:where(:not([role="switch"])):hover, .atlas-sources a:hover { background: hsl(var(--muted)); }
 }
 
 @media (any-pointer: coarse), (hover: none) {
-    .atlas-controls button:not([role="switch"]), .atlas-sources a, .dot-matrix-surface-note button {
+    .atlas-controls button:where(:not([role="switch"])), .atlas-sources a, .dot-matrix-surface-note button {
         min-height: 2.75rem;
         min-width: 2.75rem;
     }
@@ -224,12 +224,13 @@
     .atlas-controls:has(.atlas-daylight) .atlas-tools { margin-left: 0; }
     .atlas-projection { display: none; }
     .atlas-projection-icon { display: block; }
-    .atlas-controls button:not([role="switch"]) { padding-inline: 0.25rem; }
+    .atlas-controls button:where(:not([role="switch"])) { padding-inline: 0.25rem; }
 }
 
 @container (max-width: 29rem) {
     .atlas-controls { justify-content: space-between; gap: 0; }
     .atlas-tools { margin: 0; }
+    .atlas-daylight { flex-basis: calc(100% - 4rem); }
     .atlas-controls .atlas-detail, .atlas-style-label, .atlas-controls > button:last-child svg { display: none; }
     .atlas-footer { justify-content: center; row-gap: 0; margin-top: 0.5rem; }
     .atlas-sources { margin: auto; }

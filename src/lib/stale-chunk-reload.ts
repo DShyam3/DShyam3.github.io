@@ -5,7 +5,7 @@
  * it still asks for the old names (`Dev-Bh8fq8UC.js` after the build that
  * made `Dev-2ZNEztG4.js`), gets a 404, and the page fails to load. Vite
  * reports every failed lazy import as `vite:preloadError`, background
- * warm-ups (`warmChunk`) included, and those also fail on a network blip or
+ * background warm-ups included, and those also fail on a network blip or
  * offline. So a failure reloads only once the site's index names a different
  * entry script from the one this page runs: a newer build is live, and the
  * reload fetches it. Offline, a blip, or the same build: no reload, and the
