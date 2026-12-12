@@ -114,6 +114,7 @@ interface TMDBDetails extends CinemaSource {
   runtime?: number | null
   episode_run_time?: number[]
   genres?: { id?: number; name: string }[]
+  homepage?: string | null
   status?: string
   seasons?: TMDBSeasonSummary[]
   'watch/providers'?: { results?: Record<string, TMDBRegionProviders | undefined> }
@@ -760,10 +761,14 @@ serve(async (req) => {
                 ? data.origin_country
                 : data.production_countries?.map((country) => country.iso_3166_1)
             }
-            const matchedPlatforms = getPlatforms(data['watch/providers']?.results?.GB)
-            commonUpdates.platform = matchedPlatforms[0] ?? getPlatform(data['watch/providers']?.results?.GB)
+            const homepageLink = watchLinkFromUrl(data.homepage)
+            const homeHints = {
+              homepagePlatform: homepageLink?.[0],
+              networks: data.networks,
+            }
+            const matchedPlatforms = getPlatforms(data['watch/providers']?.results?.GB, homeHints)
+            commonUpdates.platform = matchedPlatforms[0] ?? getPlatform(data['watch/providers']?.results?.GB, homeHints)
             commonUpdates.platforms = matchedPlatforms
-            const homepageLink = watchLinkFromUrl((data as { homepage?: string | null }).homepage)
             if (homepageLink) {
               const existingLinks = item.watch_links ?? {}
               if (existingLinks[homepageLink[0]] !== homepageLink[1]) {

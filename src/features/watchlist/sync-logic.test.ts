@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildDisplaySyncLog, formatSyncPart, getPlatform } from './sync-logic';
+import { buildDisplaySyncLog, formatSyncPart, getPlatform, getPlatforms } from './sync-logic';
 
 describe('getPlatform', () => {
   it('falls back to Online when the region has no providers', () => {
@@ -42,6 +42,40 @@ describe('getPlatform', () => {
       flatrate: [{ provider_name: 'ITVX' }, { provider_name: 'Netflix' }],
     };
     expect(getPlatform(providers)).toBe('Netflix');
+  });
+
+  it('promotes the homepage or originating network ahead of Netflix when present in UK providers', () => {
+    const providers = {
+      flatrate: [{ provider_name: 'Netflix' }, { provider_name: 'Disney Plus' }],
+    };
+    expect(getPlatforms(providers, { homepagePlatform: 'Disney+' })).toEqual([
+      'Disney+',
+      'Netflix',
+    ]);
+    expect(getPlatform(providers, { networks: [{ name: 'Disney+' }] })).toBe('Disney+');
+  });
+
+  it('maps broadcast network names like BBC One and Sky Atlantic to their UK streaming service', () => {
+    const providers = {
+      flatrate: [{ provider_name: 'Netflix' }],
+      free: [{ provider_name: 'BBC iPlayer' }],
+    };
+    expect(getPlatforms(providers, { networks: [{ name: 'BBC One' }] })).toEqual([
+      'BBC iPlayer',
+      'Netflix',
+    ]);
+  });
+
+  it('never adds or promotes a home platform that is not in UK providers', () => {
+    const providers = {
+      flatrate: [{ provider_name: 'Netflix' }],
+    };
+    expect(
+      getPlatforms(providers, {
+        homepagePlatform: 'Disney+',
+        networks: [{ name: 'BBC One' }],
+      }),
+    ).toEqual(['Netflix']);
   });
 });
 

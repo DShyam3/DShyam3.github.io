@@ -130,6 +130,35 @@ Deno.test('getPlatforms returns all matched allowlisted platforms in priority or
   )
 })
 
+Deno.test('getPlatforms promotes homepage or originating network ahead of Netflix when available in UK', () => {
+  const providers = {
+    flatrate: [{ provider_name: 'Netflix' }, { provider_name: 'Disney Plus' }],
+  }
+  assertJsonEquals(
+    getPlatforms(providers, { homepagePlatform: 'Disney+' }),
+    ['Disney+', 'Netflix'],
+  )
+  assertEquals(
+    getPlatform(providers, { networks: [{ name: 'Disney+' }] }),
+    'Disney+',
+  )
+  assertJsonEquals(
+    getPlatforms(
+      { flatrate: [{ provider_name: 'Netflix' }], free: [{ provider_name: 'BBC iPlayer' }] },
+      { networks: [{ name: 'BBC One' }] },
+    ),
+    ['BBC iPlayer', 'Netflix'],
+  )
+  // Never promotes a home platform absent from UK providers.
+  assertJsonEquals(
+    getPlatforms(
+      { flatrate: [{ provider_name: 'Netflix' }] },
+      { homepagePlatform: 'Disney+', networks: [{ name: 'Disney+' }] },
+    ),
+    ['Netflix'],
+  )
+})
+
 Deno.test('parseStreamingAvailabilityLinks extracts UK sub/free/addon deep links and ignores rent/buy', () => {
   assertJsonEquals(parseStreamingAvailabilityLinks(null), {})
   assertJsonEquals(

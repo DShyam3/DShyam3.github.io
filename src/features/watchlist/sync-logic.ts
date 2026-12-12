@@ -13,25 +13,76 @@ import type { TMDBRegionProviders } from './tmdb-types';
  * function, since Deno cannot import from src/. Change both together.
  */
 
+export interface PlatformHomeHints {
+  homepagePlatform?: string | null;
+  networks?: { name?: string | null }[] | null;
+}
+
 /**
  * Streaming services worth surfacing, and the various names TMDB uses for
  * each. Anything not on this list falls back to 'Online'.
  */
-export const PLATFORM_ALLOWLIST: { tmdbNames: string[]; displayName: string }[] = [
+export const PLATFORM_ALLOWLIST: {
+  tmdbNames: string[];
+  networkNames?: string[];
+  displayName: string;
+}[] = [
   { tmdbNames: ['Netflix'], displayName: 'Netflix' },
   { tmdbNames: ['Disney Plus', 'Disney+'], displayName: 'Disney+' },
-  { tmdbNames: ['Amazon Prime Video'], displayName: 'Prime Video' },
+  {
+    tmdbNames: ['Amazon Prime Video'],
+    networkNames: ['Prime Video', 'Amazon'],
+    displayName: 'Prime Video',
+  },
   { tmdbNames: ['Apple TV Plus', 'Apple TV+', 'Apple TV'], displayName: 'Apple TV+' },
-  { tmdbNames: ['BBC iPlayer'], displayName: 'BBC iPlayer' },
-  { tmdbNames: ['ITVX'], displayName: 'ITVX' },
-  { tmdbNames: ['NOW', 'Now TV', 'Sky Go'], displayName: 'NOW' },
+  {
+    tmdbNames: ['BBC iPlayer'],
+    networkNames: ['BBC One', 'BBC Two', 'BBC Three', 'BBC Four'],
+    displayName: 'BBC iPlayer',
+  },
+  { tmdbNames: ['ITVX'], networkNames: ['ITV1', 'ITV'], displayName: 'ITVX' },
+  {
+    tmdbNames: ['NOW', 'Now TV', 'Sky Go'],
+    networkNames: ['Sky Atlantic', 'Sky One', 'Sky Max', 'Sky Showcase'],
+    displayName: 'NOW',
+  },
   { tmdbNames: ['Paramount Plus', 'Paramount+', 'Paramount Plus Apple TV Channel', 'Paramount+ Amazon Channel'], displayName: 'Paramount+' },
-  { tmdbNames: ['Channel 4', 'All 4'], displayName: 'Channel 4' },
+  { tmdbNames: ['Channel 4', 'All 4'], networkNames: ['E4'], displayName: 'Channel 4' },
   { tmdbNames: ['Crunchyroll', 'Crunchyroll Amazon Channel'], displayName: 'Crunchyroll' },
 ];
 
-/** Return every allowlisted display platform matched in a TMDB region block. */
-export function getPlatforms(providers: TMDBRegionProviders | undefined): string[] {
+function resolveHomePlatform(
+  homeHints: PlatformHomeHints,
+  matched: string[],
+): string | null {
+  if (homeHints.homepagePlatform && matched.includes(homeHints.homepagePlatform)) {
+    return homeHints.homepagePlatform;
+  }
+  for (const network of homeHints.networks ?? []) {
+    const lower = network.name?.trim().toLowerCase();
+    if (!lower) continue;
+    const entry = PLATFORM_ALLOWLIST.find(
+      (a) =>
+        a.tmdbNames.some((n) => n.toLowerCase() === lower) ||
+        a.networkNames?.some((n) => n.toLowerCase() === lower),
+    );
+    if (entry && matched.includes(entry.displayName)) {
+      return entry.displayName;
+    }
+  }
+  return null;
+}
+
+/**
+ * Return every allowlisted display platform matched in a TMDB region block.
+ * When a title's own homepage or originating network is among the matched UK
+ * providers, promote it to index 0 so originals lead with their home service
+ * instead of losing a tie-breaker to Netflix.
+ */
+export function getPlatforms(
+  providers: TMDBRegionProviders | undefined,
+  homeHints?: PlatformHomeHints,
+): string[] {
   if (!providers) return [];
 
   const available = [
@@ -50,12 +101,22 @@ export function getPlatforms(providers: TMDBRegionProviders | undefined): string
     if (match) matched.push(entry.displayName);
   }
 
+  if (matched.length > 1 && homeHints) {
+    const preferred = resolveHomePlatform(homeHints, matched);
+    if (preferred) {
+      return [preferred, ...matched.filter((p) => p !== preferred)];
+    }
+  }
+
   return matched;
 }
 
 /** Pick a display platform from a TMDB `watch/providers` region block. */
-export function getPlatform(providers: TMDBRegionProviders | undefined): string {
-  return getPlatforms(providers)[0] ?? 'Online';
+export function getPlatform(
+  providers: TMDBRegionProviders | undefined,
+  homeHints?: PlatformHomeHints,
+): string {
+  return getPlatforms(providers, homeHints)[0] ?? 'Online';
 }
 
 export interface DisplaySyncLogEntry {

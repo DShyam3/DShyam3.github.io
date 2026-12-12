@@ -79,38 +79,94 @@ export function parseShard(body: unknown): { index: number; count: number } | nu
   return { index: shard as number, count: shards as number }
 }
 
+export interface PlatformHomeHints {
+  homepagePlatform?: string | null
+  networks?: { name?: string | null }[] | null
+}
+
 // Mirror of src/features/watchlist/sync-logic.ts. Deno cannot import from
 // src/, so this is a hand-maintained copy -- change both together.
-export function getPlatforms(providers: TMDBRegionProviders | undefined): string[] {
+const PLATFORM_ALLOWLIST: {
+  tmdbNames: string[]
+  networkNames?: string[]
+  displayName: string
+}[] = [
+  { tmdbNames: ['Netflix'], displayName: 'Netflix' },
+  { tmdbNames: ['Disney Plus', 'Disney+'], displayName: 'Disney+' },
+  {
+    tmdbNames: ['Amazon Prime Video'],
+    networkNames: ['Prime Video', 'Amazon'],
+    displayName: 'Prime Video',
+  },
+  { tmdbNames: ['Apple TV Plus', 'Apple TV+', 'Apple TV'], displayName: 'Apple TV+' },
+  {
+    tmdbNames: ['BBC iPlayer'],
+    networkNames: ['BBC One', 'BBC Two', 'BBC Three', 'BBC Four'],
+    displayName: 'BBC iPlayer',
+  },
+  { tmdbNames: ['ITVX'], networkNames: ['ITV1', 'ITV'], displayName: 'ITVX' },
+  {
+    tmdbNames: ['NOW', 'Now TV', 'Sky Go'],
+    networkNames: ['Sky Atlantic', 'Sky One', 'Sky Max', 'Sky Showcase'],
+    displayName: 'NOW',
+  },
+  { tmdbNames: ['Paramount Plus', 'Paramount+', 'Paramount Plus Apple TV Channel', 'Paramount+ Amazon Channel'], displayName: 'Paramount+' },
+  { tmdbNames: ['Channel 4', 'All 4'], networkNames: ['E4'], displayName: 'Channel 4' },
+  { tmdbNames: ['Crunchyroll', 'Crunchyroll Amazon Channel'], displayName: 'Crunchyroll' },
+]
+
+function resolveHomePlatform(
+  homeHints: PlatformHomeHints,
+  matched: string[],
+): string | null {
+  if (homeHints.homepagePlatform && matched.includes(homeHints.homepagePlatform)) {
+    return homeHints.homepagePlatform
+  }
+  for (const network of homeHints.networks ?? []) {
+    const lower = network.name?.trim().toLowerCase()
+    if (!lower) continue
+    const entry = PLATFORM_ALLOWLIST.find(
+      (a) =>
+        a.tmdbNames.some((n) => n.toLowerCase() === lower) ||
+        a.networkNames?.some((n) => n.toLowerCase() === lower),
+    )
+    if (entry && matched.includes(entry.displayName)) {
+      return entry.displayName
+    }
+  }
+  return null
+}
+
+export function getPlatforms(
+  providers: TMDBRegionProviders | undefined,
+  homeHints?: PlatformHomeHints,
+): string[] {
   if (!providers) return []
   const available = [
     ...(providers.flatrate || []),
     ...(providers.free || []),
     ...(providers.ads || []),
   ]
-  const allowed = [
-    { tmdbNames: ['Netflix'], displayName: 'Netflix' },
-    { tmdbNames: ['Disney Plus', 'Disney+'], displayName: 'Disney+' },
-    { tmdbNames: ['Amazon Prime Video'], displayName: 'Prime Video' },
-    { tmdbNames: ['Apple TV Plus', 'Apple TV+', 'Apple TV'], displayName: 'Apple TV+' },
-    { tmdbNames: ['BBC iPlayer'], displayName: 'BBC iPlayer' },
-    { tmdbNames: ['ITVX'], displayName: 'ITVX' },
-    { tmdbNames: ['NOW', 'Now TV', 'Sky Go'], displayName: 'NOW' },
-    { tmdbNames: ['Paramount Plus', 'Paramount+', 'Paramount Plus Apple TV Channel', 'Paramount+ Amazon Channel'], displayName: 'Paramount+' },
-    { tmdbNames: ['Channel 4', 'All 4'], displayName: 'Channel 4' },
-    { tmdbNames: ['Crunchyroll', 'Crunchyroll Amazon Channel'], displayName: 'Crunchyroll' },
-  ]
   const matched: string[] = []
-  for (const a of allowed) {
+  for (const a of PLATFORM_ALLOWLIST) {
     if (available.some((p) => a.tmdbNames.some((name) => p.provider_name?.toLowerCase() === name.toLowerCase()))) {
       matched.push(a.displayName)
+    }
+  }
+  if (matched.length > 1 && homeHints) {
+    const preferred = resolveHomePlatform(homeHints, matched)
+    if (preferred) {
+      return [preferred, ...matched.filter((p) => p !== preferred)]
     }
   }
   return matched
 }
 
-export function getPlatform(providers: TMDBRegionProviders | undefined): string {
-  return getPlatforms(providers)[0] ?? 'Online'
+export function getPlatform(
+  providers: TMDBRegionProviders | undefined,
+  homeHints?: PlatformHomeHints,
+): string {
+  return getPlatforms(providers, homeHints)[0] ?? 'Online'
 }
 
 const STREAMING_AVAILABILITY_SERVICE_MAP: Record<string, string> = {
