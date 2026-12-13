@@ -40,6 +40,7 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
   formatGBP,
   onSave,
 }) => {
+  const openCards = bankAccounts.filter(a => a.type === 'credit' && !a.closedOn);
   const handleTemplateSelect = (val: string) => {
     setAddRecTemplate(val);
     if (val !== 'scratch') {
@@ -59,6 +60,7 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
           // under its own scoped id.
           linkedBudgetItemId: resolveBudgetItemLink(template.linkedBudgetItemId, budgetCategories) || '',
           linkedAccountId: '',
+          paysAccountId: '',
           isPaid: false,
           provider: newRecurring.provider,
           status: newRecurring.status,
@@ -308,6 +310,27 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
               </SelectContent>
             </Select>
           </div>
+
+          {openCards.length > 0 && (
+            <div className="space-y-1">
+              <Label htmlFor="rec-pays-card" className="text-xs font-mono text-muted-foreground">Pays off a card</Label>
+              <Select
+                value={newRecurring.paysAccountId || 'none'}
+                onValueChange={(val) => setNewRecurring({ ...newRecurring, paysAccountId: val === 'none' ? '' : val })}
+              >
+                <SelectTrigger id="rec-pays-card" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+                  <SelectValue placeholder="None" />
+                </SelectTrigger>
+                <SelectContent className="rounded-lg border-border/40 font-mono">
+                  <SelectItem value="none" className="text-xs">None</SelectItem>
+                  {openCards.map(acc => (
+                    <SelectItem key={acc.id} value={acc.id} className="text-xs">{acc.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Counted once in safe to spend: it comes off this card's balance.</p>
+            </div>
+          )}
 
           <DialogFooter className="pt-3 gap-2 sm:gap-0">
             <Button variant="outline" type="button" disabled={busy} onClick={() => onOpenChange(false)} className="rounded-lg h-8 px-3 text-xs font-mono">Cancel</Button>

@@ -45,6 +45,7 @@ const BRAND_CATEGORY: Record<string, DirectoryCategory> = {
   screwfix: 'Shopping', 'b-q': 'Shopping', currys: 'Shopping', zara: 'Shopping', 'h-m': 'Shopping',
   uniqlo: 'Shopping', 'b-m': 'Shopping', 'home-bargains': 'Shopping', wilko: 'Shopping',
   primark: 'Shopping', 'tk-maxx': 'Shopping', 'sports-direct': 'Shopping',
+  whsmith: 'Shopping',
   'charles-tyrwhitt': 'Shopping',
 
   uber: 'Transportation', bolt: 'Transportation', tfl: 'Transportation', trainline: 'Transportation',

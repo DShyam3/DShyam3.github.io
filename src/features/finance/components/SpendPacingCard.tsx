@@ -78,7 +78,7 @@ export function SpendPacingCard({ balance }: { balance: BalanceForecastState }) 
                 The lowest your current accounts reach before payday, after the bills the forecast places before then,
                 less what your credit cards owe. An overdraft counts against it; day-to-day spending is not included.
               </p>
-              <p>A card repayment set up as a bill is counted twice: once as a bill and again in the card balance.</p>
+              <p>A bill marked as paying off a card is counted once: its amount comes off that card's balance.</p>
             </InfoTip>
           </div>
 
@@ -96,7 +96,8 @@ export function SpendPacingCard({ balance }: { balance: BalanceForecastState }) 
               <span className="font-mono text-foreground">{formatGBP(safeToSpend.billsBeforePayday)}</span>{' '}
               bills before payday
               {' − '}
-              <span className="font-mono text-foreground">{formatGBP(safeToSpend.liveCreditCardDebt)}</span> cards
+              <span className="font-mono text-foreground">{formatGBP(safeToSpend.cardDebtCounted)}</span> cards
+              {safeToSpend.cardDebtInBills > 0 && ` (${formatGBP(safeToSpend.cardDebtInBills)} of card balances already in bills)`}
             </p>
           )}
           {leftOut.length > 0 && (

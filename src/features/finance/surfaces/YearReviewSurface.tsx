@@ -9,6 +9,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { financeYearReview } from '@/lib/finance/finance-year-review';
 import { spendYears } from '@/lib/finance/merchant-spend';
+import { cardAccountIdsOf } from '@/lib/finance/people';
+import { pathForIncome } from '../next/income/paths';
 import { holdingsMarketValue } from '@/lib/finance/net-worth';
 import { reconstructNetWorthHistory } from '@/lib/finance/net-worth-history';
 import { describeMilestone, type NetWorthMilestone } from '@/lib/finance/net-worth-milestones';
@@ -32,7 +34,7 @@ const monthYear = (key: string) => `${monthName(key)} ${key.slice(0, 4)}`;
 const milestoneText = (m: NetWorthMilestone) => describeMilestone(m, formatGBP);
 
 export default function YearReviewSurface() {
-  const { bankAccounts, mockTransactions, spendingLedger, investmentHoldings, debts, netWorthHistory, hasLoaded, unloaded } = useFinanceData();
+  const { bankAccounts, mockTransactions, spendingLedger, investmentHoldings, debts, netWorthHistory, hasLoaded, unloaded, dismissedSuggestions } = useFinanceData();
   const ledger = spendingLedger;
   const today = toISODate(new Date());
   const years = useMemo(() => spendYears(ledger, today), [ledger, today]);
@@ -57,9 +59,10 @@ export default function YearReviewSurface() {
     () => new Set(detectSubscriptionLifecycles(spendingLedger, today).subscriptions.map(s => s.slug)),
     [spendingLedger, today],
   );
+  const cardAccountIds = useMemo(() => cardAccountIdsOf(bankAccounts), [bankAccounts]);
   const review = useMemo(
-    () => (year === undefined ? null : financeYearReview({ year, today, ledger, netWorthSeries: series, subscriptionSlugs })),
-    [year, today, ledger, series, subscriptionSlugs],
+    () => (year === undefined ? null : financeYearReview({ year, today, ledger, netWorthSeries: series, subscriptionSlugs, cardAccountIds, dismissed: dismissedSuggestions })),
+    [year, today, ledger, series, subscriptionSlugs, cardAccountIds, dismissedSuggestions],
   );
 
   if (!review || year === undefined) {
@@ -142,35 +145,45 @@ export default function YearReviewSurface() {
             </section>
           )}
 
-          {review.topMerchants.length > 0 && (
+          {(review.topMerchants.length > 0 || review.peopleSpend > 0) && (
             <section aria-label="Top merchants" className="flex flex-col gap-1">
               <h3 className="font-sans text-sm font-semibold">Top merchants</h3>
-              <table className="w-full table-fixed text-sm tabular-nums">
-                <thead>
-                  <tr className="text-right text-xs text-muted-foreground">
-                    <th scope="col" className={cn(th, 'text-left')}>Merchant</th>
-                    <th scope="col" className={cn(th, 'hidden w-14 pl-3 sm:table-cell')}>Visits</th>
-                    <th scope="col" className={cn(th, 'w-28 pl-3')}>Spent</th>
-                    <th scope="col" className={cn(th, 'w-24 pl-3')}>of spending</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {review.topMerchants.map(m => (
-                    <tr key={m.slug} className="border-t border-border text-right">
-                      <th scope="row" className="truncate py-2 text-left font-normal" title={m.label}>{m.label}</th>
-                      <td className="hidden py-2 pl-3 text-muted-foreground sm:table-cell">{m.visits}</td>
-                      <td className="py-2 pl-3 font-bold">{formatGBP(m.spend)}</td>
-                      <td className="py-2 pl-3 text-muted-foreground">{m.sharePercent}%</td>
+              {review.topMerchants.length > 0 && (
+                <table className="w-full table-fixed text-sm tabular-nums">
+                  <thead>
+                    <tr className="text-right text-xs text-muted-foreground">
+                      <th scope="col" className={cn(th, 'text-left')}>Merchant</th>
+                      <th scope="col" className={cn(th, 'hidden w-14 pl-3 sm:table-cell')}>Visits</th>
+                      <th scope="col" className={cn(th, 'w-28 pl-3')}>Spent</th>
+                      <th scope="col" className={cn(th, 'w-24 pl-3')}>of spending</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              <Link
-                to={pathForTab('merchants')}
-                className={cn('inline-flex min-h-11 items-center self-start rounded-md font-sans text-sm font-bold text-primary', focus)}
-              >
-                All {review.merchantCount} merchants
-              </Link>
+                  </thead>
+                  <tbody>
+                    {review.topMerchants.map(m => (
+                      <tr key={m.slug} className="border-t border-border text-right">
+                        <th scope="row" className="truncate py-2 text-left font-normal" title={m.label}>{m.label}</th>
+                        <td className="hidden py-2 pl-3 text-muted-foreground sm:table-cell">{m.visits}</td>
+                        <td className="py-2 pl-3 font-bold">{formatGBP(m.spend)}</td>
+                        <td className="py-2 pl-3 text-muted-foreground">{m.sharePercent}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {review.peopleSpend > 0 && (
+                <p className="font-sans text-xs text-muted-foreground">
+                  Payments to people ({formatGBP(review.peopleSpend)}) are not in this list.{' '}
+                  <Link to={pathForIncome('people')} className={cn('inline-flex min-h-11 items-center rounded-sm underline underline-offset-2', focus)}>See People.</Link>
+                </p>
+              )}
+              {review.topMerchants.length > 0 && (
+                <Link
+                  to={pathForTab('merchants')}
+                  className={cn('inline-flex min-h-11 items-center self-start rounded-md font-sans text-sm font-bold text-primary', focus)}
+                >
+                  All {review.merchantCount} merchants
+                </Link>
+              )}
             </section>
           )}
 

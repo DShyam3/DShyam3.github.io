@@ -78,7 +78,7 @@ describe('computeLiquidCash', () => {
 describe('safeToSpendUntilPayday', () => {
   const mk = (
     balances: [string, number][],
-    events: { date: string; kind: 'pay' | 'bill'; amount: number }[],
+    events: { date: string; kind: 'pay' | 'bill'; amount: number; paysAccountId?: string }[],
     extra: Record<string, unknown> = {},
   ): BalanceForecast => ({
     available: true,
@@ -95,7 +95,7 @@ describe('safeToSpendUntilPayday', () => {
     excluded: [],
     ...extra,
   } as BalanceForecast);
-  const acc: { type: string; balance: number; closedOn?: string }[] = [{ type: 'checking', balance: 100 }];
+  const acc: { id?: string; type: string; balance: number; closedOn?: string }[] = [{ type: 'checking', balance: 100 }];
   const run = (forecast: BalanceForecast, accounts = acc) => {
     const r = safeToSpendUntilPayday({ forecast, accounts, today: '2026-12-10' });
     if (r === null) throw new Error('unavailable');
@@ -164,7 +164,72 @@ describe('safeToSpendUntilPayday', () => {
       [{ date: '2026-12-11', kind: 'bill', amount: 200.05 }, { date: '2026-12-12', kind: 'pay', amount: 1000 }],
     );
     const r = run(f, [{ type: 'checking', balance: 500.1 }, { type: 'credit', balance: -0.2 }]);
-    expect(r.safeToSpend).toBe(Math.round((r.startBalance - r.billsBeforePayday - r.liveCreditCardDebt) * 100) / 100);
+    expect(r.safeToSpend).toBe(Math.round((r.startBalance - r.billsBeforePayday - r.cardDebtCounted) * 100) / 100);
     expect(r.safeToSpend).toBe(299.85);
+  });
+
+  describe('card repayment bills', () => {
+    const cards = (extra: { id: string; type: string; balance: number; closedOn?: string }[] = []) => [
+      { id: 'chk', type: 'checking', balance: 1000 },
+      { id: 'c1', type: 'credit', balance: -300 },
+      ...extra,
+    ];
+    const cardRun = (bills: { date: string; amount: number; paysAccountId?: string }[], accounts = cards()) =>
+      run(mk([['2026-12-10', 1000]], [...bills.map(b => ({ ...b, kind: 'bill' as const })), { date: '2026-12-20', kind: 'pay', amount: 0 }]), accounts);
+
+    it('bill less than the debt counts only the remainder', () => {
+      const r = cardRun([{ date: '2026-12-15', amount: 100, paysAccountId: 'c1' }]);
+      expect([r.liveCreditCardDebt, r.cardDebtInBills, r.cardDebtCounted, r.billsBeforePayday]).toEqual([300, 100, 200, 100]);
+      expect(r.safeToSpend).toBe(700);
+    });
+
+    it('bill equal to the debt counts the card once', () => {
+      const r = cardRun([{ date: '2026-12-15', amount: 300, paysAccountId: 'c1' }]);
+      expect([r.cardDebtInBills, r.cardDebtCounted]).toEqual([300, 0]);
+      expect(r.safeToSpend).toBe(700);
+    });
+
+    it('bill more than the debt never adds back', () => {
+      const r = cardRun([{ date: '2026-12-15', amount: 450, paysAccountId: 'c1' }]);
+      expect([r.cardDebtInBills, r.cardDebtCounted]).toEqual([300, 0]);
+      expect(r.safeToSpend).toBe(550);
+    });
+
+    it('handles two cards independently', () => {
+      const r = cardRun(
+        [{ date: '2026-12-15', amount: 50, paysAccountId: 'c1' }, { date: '2026-12-16', amount: 500, paysAccountId: 'c2' }],
+        cards([{ id: 'c2', type: 'credit', balance: -80.1 }]),
+      );
+      expect([r.liveCreditCardDebt, r.cardDebtInBills, r.cardDebtCounted]).toEqual([380.1, 130.1, 250]);
+      expect(r.safeToSpend).toBe(200);
+    });
+
+    it('a bill pointing at a savings, closed or missing account reduces nothing', () => {
+      const r = cardRun(
+        [
+          { date: '2026-12-15', amount: 10, paysAccountId: 'sv' },
+          { date: '2026-12-15', amount: 20, paysAccountId: 'c3' },
+          { date: '2026-12-15', amount: 30, paysAccountId: 'nope' },
+        ],
+        cards([{ id: 'sv', type: 'savings', balance: 5 }, { id: 'c3', type: 'credit', balance: -90, closedOn: '2026-01-01' }]),
+      );
+      expect([r.cardDebtInBills, r.cardDebtCounted]).toEqual([0, 300]);
+      expect(r.safeToSpend).toBe(1000 - 60 - 300);
+    });
+
+    it('a bill paying a card in credit counts as a bill and frees nothing', () => {
+      const r = cardRun([{ date: '2026-12-15', amount: 40, paysAccountId: 'c1' }], [
+        { id: 'chk', type: 'checking', balance: 1000 },
+        { id: 'c1', type: 'credit', balance: 25 },
+      ]);
+      expect([r.liveCreditCardDebt, r.cardDebtInBills, r.cardDebtCounted, r.billsBeforePayday]).toEqual([0, 0, 0, 40]);
+      expect(r.safeToSpend).toBe(960);
+    });
+
+    it('a card bill dated on or after payday reduces nothing', () => {
+      const r = cardRun([{ date: '2026-12-20', amount: 300, paysAccountId: 'c1' }, { date: '2026-12-25', amount: 300, paysAccountId: 'c1' }]);
+      expect([r.billsBeforePayday, r.cardDebtInBills, r.cardDebtCounted]).toEqual([0, 0, 300]);
+      expect(r.safeToSpend).toBe(700);
+    });
   });
 });

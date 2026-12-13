@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { hideFingerprint } from './people';
 import { merchantSpendByYear, spendYears, type MerchantSpendRow } from './merchant-spend';
 
 let n = 0;
@@ -9,8 +10,33 @@ const row = (date: string, amount: number, merchant: string, category = 'Groceri
 describe('merchantSpendByYear', () => {
   it('returns zeros for empty input', () => {
     expect(merchantSpendByYear([], 2026)).toEqual({
-      year: 2026, merchants: [], total: 0, previousTotal: 0, merchantCount: 0,
+      year: 2026, merchants: [], total: 0, previousTotal: 0, merchantCount: 0, peopleSpend: 0, peopleCount: 0,
     });
+  });
+
+  it('leaves person payments out of merchants and counts them as people spend', () => {
+    const person = (date: string, amount: number, name: string, accountId?: string): MerchantSpendRow =>
+      ({ id: `p${++n}`, date, amount, name, category: 'Transfers', ...(accountId ? { accountId } : {}) });
+    const r = merchantSpendByYear([
+      person('2026-02-01', 20, 'To Jane Smith'), person('2026-03-01', 5.5, 'To Jane Smith - lunch'),
+      person('2026-04-01', 10, 'To Jo Park'), person('2025-04-01', 99, 'To Jane Smith'),
+      row('2026-05-01', 40, 'Tesco Stores 2891'),
+    ], 2026);
+    expect(r.peopleSpend).toBe(35.5);
+    expect(r.peopleCount).toBe(2);
+    expect(r.merchants.map(m => m.spend)).toEqual([40]);
+    expect(r.total).toBe(40);
+    expect(r.merchants[0].previousSpend).toBe(0);
+    expect(r.previousTotal).toBe(0);
+  });
+
+  it('follows the card rule: bank-format names do not parse as people on a card account', () => {
+    const cardRow: MerchantSpendRow = { id: 'c1', date: '2026-01-05', amount: 12, name: 'PARK J Flights', category: 'Travel', accountId: 'card1' };
+    const cards = new Set(['card1']);
+    expect(merchantSpendByYear([cardRow], 2026, cards).peopleSpend).toBe(0);
+    expect(merchantSpendByYear([cardRow], 2026, cards).merchantCount).toBe(1);
+    expect(merchantSpendByYear([cardRow], 2026).peopleSpend).toBe(12);
+    expect(merchantSpendByYear([{ ...cardRow, accountId: undefined, bankAccountId: 'card1' }], 2026, cards).peopleSpend).toBe(0);
   });
 
   it('handles a single row', () => {
@@ -105,6 +131,27 @@ describe('merchantSpendByYear', () => {
   it('computes shares of the total', () => {
     const r = merchantSpendByYear([row('2026-01-01', 75, 'A'), row('2026-01-01', 25, 'B')], 2026);
     expect(r.merchants.map(m => m.sharePercent)).toEqual([75, 25]);
+  });
+
+  it('shares are of all spending: merchants plus people', () => {
+    const r = merchantSpendByYear([
+      row('2026-01-01', 60, 'A'), row('2026-01-01', 20, 'B'),
+      { id: 'pp1', date: '2026-02-01', amount: 20, name: 'To Jane Smith', category: 'Transfers' },
+    ], 2026);
+    expect(r.total + r.peopleSpend).toBe(100);
+    expect(r.merchants.map(m => m.sharePercent)).toEqual([60, 20]);
+  });
+
+  it('a payee hidden on the People page stays a merchant', () => {
+    const rows: MerchantSpendRow[] = [
+      { id: 'h1', date: '2026-02-01', amount: 20, name: 'To Jane Smith', category: 'Transfers' },
+      { id: 'h2', date: '2026-03-01', amount: 10, name: 'To Jo Park', category: 'Transfers' },
+    ];
+    const r = merchantSpendByYear(rows, 2026, undefined, new Set([hideFingerprint('SMITH J')]));
+    expect(r.peopleSpend).toBe(10);
+    expect(r.peopleCount).toBe(1);
+    expect(r.total).toBe(20);
+    expect(r.merchantCount).toBe(1);
   });
 });
 

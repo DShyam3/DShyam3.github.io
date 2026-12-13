@@ -230,6 +230,8 @@ CREATE TABLE IF NOT EXISTS "public"."finance_recurring_bills" (
     "detection_key" "text",
     "last_paid_date" date,
     "paid_for_due_date" date,
+    -- Id of the credit card account this bill pays off; NULL when it pays no card.
+    "pays_account_id" "text",
     CONSTRAINT "finance_recurring_bills_status_check" CHECK ("status" IN ('active', 'inactive', 'dismissed'))
 );
 
@@ -249,6 +251,9 @@ COMMENT ON COLUMN "public"."finance_recurring_bills"."last_paid_date" IS
 
 COMMENT ON COLUMN "public"."finance_recurring_bills"."paid_for_due_date" IS
     'Scheduled due date of the period the confirmed payment covers; decides Paid for monthly, quarterly and annual bills. Null for rows confirmed before this column existed.';
+
+COMMENT ON COLUMN "public"."finance_recurring_bills"."pays_account_id" IS
+    'The id of the credit card account this bill pays off. NULL when it pays no card.';
 
 CREATE TABLE IF NOT EXISTS "public"."finance_recurring_templates" (
     "id" "text" DEFAULT ("gen_random_uuid"())::"text" NOT NULL,
@@ -316,8 +321,7 @@ COMMENT ON COLUMN "public"."finance_settings"."birthday_day" IS
 COMMENT ON COLUMN "public"."finance_settings"."package_benefits" IS
     'Contractual employer package benefits (JSON array of benefit items) tracked for total package valuation and comparison.';
 
--- Global reference data, versioned by the date it takes effect -- same idea
--- as finance_tax_configs. Not scoped to a profile: the Student Loans
+-- Global reference data, versioned by the date it takes effect. Not scoped to a profile: the Student Loans
 -- Company publishes one set of parameters a year, not one per person.
 CREATE TABLE IF NOT EXISTS "public"."finance_student_loan_rates" (
     "id" "text" DEFAULT ("gen_random_uuid"())::"text" NOT NULL,
@@ -337,19 +341,6 @@ ALTER TABLE "public"."finance_student_loan_rates" OWNER TO "postgres";
 
 COMMENT ON COLUMN "public"."finance_student_loan_rates"."plan2_lower_threshold" IS
     'Plan 2 income at or below which interest is RPI only (the Plan 2 repayment threshold for that tax year).';
-
-CREATE TABLE IF NOT EXISTS "public"."finance_tax_configs" (
-    "id" "text" DEFAULT ("gen_random_uuid"())::"text" NOT NULL,
-    "is_default" boolean DEFAULT false NOT NULL,
-    "student_loan_thresholds" "jsonb" NOT NULL,
-    "student_loan_rates" "jsonb" NOT NULL,
-    "income_tax_bands" "jsonb" NOT NULL,
-    "national_insurance_bands" "jsonb" NOT NULL,
-    "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
-);
-
-ALTER TABLE "public"."finance_tax_configs" OWNER TO "postgres";
 
 CREATE TABLE IF NOT EXISTS "public"."finance_transactions" (
     "id" "text" NOT NULL,
@@ -636,7 +627,7 @@ ALTER TABLE ONLY "public"."finance_student_loan_rates"
     ADD CONSTRAINT "finance_student_loan_rates_pkey" PRIMARY KEY ("id");
 
 -- Defaults and any future per-profile override are separate timelines, one
--- row per scope and effective date -- same shape as finance_tax_configs.
+-- row per scope and effective date.
 ALTER TABLE ONLY "public"."finance_student_loan_rates"
     ADD CONSTRAINT "finance_student_loan_rates_scope_effective_from_key" UNIQUE ("is_default", "effective_from");
 
@@ -655,15 +646,6 @@ ALTER TABLE ONLY "public"."finance_student_loan_rates"
 ALTER TABLE ONLY "public"."finance_student_loan_rates"
     ADD CONSTRAINT "finance_student_loan_rates_plan2_lower_threshold_check"
     CHECK (("plan2_lower_threshold" IS NULL) OR ("plan2_lower_threshold" > (0)::numeric));
-
-ALTER TABLE ONLY "public"."finance_tax_configs"
-    ADD CONSTRAINT "finance_tax_configs_pkey" PRIMARY KEY ("id");
-
-CREATE UNIQUE INDEX IF NOT EXISTS "finance_tax_configs_scope_effective_from_key"
-    ON "public"."finance_tax_configs" ("is_default", "effective_from");
-
-CREATE INDEX IF NOT EXISTS "finance_tax_configs_scope_effective_from_desc_idx"
-    ON "public"."finance_tax_configs" ("is_default", "effective_from" DESC);
 
 ALTER TABLE ONLY "public"."finance_transactions"
     ADD CONSTRAINT "finance_transactions_pkey" PRIMARY KEY ("id");
@@ -757,8 +739,6 @@ CREATE POLICY "Admin Only" ON "public"."finance_settings" TO "authenticated" USI
 
 CREATE POLICY "Admin Only" ON "public"."finance_student_loan_rates" TO "authenticated" USING ((SELECT "public"."is_admin"())) WITH CHECK ((SELECT "public"."is_admin"()));
 
-CREATE POLICY "Admin Only" ON "public"."finance_tax_configs" TO "authenticated" USING ((SELECT "public"."is_admin"())) WITH CHECK ((SELECT "public"."is_admin"()));
-
 CREATE POLICY "Admin Only" ON "public"."finance_transactions" TO "authenticated" USING ((SELECT "public"."is_admin"())) WITH CHECK ((SELECT "public"."is_admin"()));
 
 CREATE POLICY "Admin Only" ON "public"."finance_user_holidays" TO "authenticated" USING ((SELECT "public"."is_admin"())) WITH CHECK ((SELECT "public"."is_admin"()));
@@ -792,8 +772,6 @@ ALTER TABLE "public"."finance_recurring_templates" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."finance_settings" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "public"."finance_student_loan_rates" ENABLE ROW LEVEL SECURITY;
-
-ALTER TABLE "public"."finance_tax_configs" ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE "public"."finance_transactions" ENABLE ROW LEVEL SECURITY;
 
@@ -927,14 +905,6 @@ REVOKE ALL ON TABLE "public"."finance_student_loan_rates" FROM "authenticated";
 GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE "public"."finance_student_loan_rates" TO "authenticated";
 
 GRANT ALL ON TABLE "public"."finance_student_loan_rates" TO "service_role";
-
-REVOKE ALL ON TABLE "public"."finance_tax_configs" FROM "anon";
-
-REVOKE ALL ON TABLE "public"."finance_tax_configs" FROM "authenticated";
-
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."finance_tax_configs" TO "authenticated";
-
-GRANT ALL ON TABLE "public"."finance_tax_configs" TO "service_role";
 
 REVOKE ALL ON TABLE "public"."finance_transactions" FROM "anon";
 

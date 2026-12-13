@@ -25,9 +25,9 @@ export interface MerchantDirectoryEntry {
 /** `[canonicalSlug, label, ...aliasSlugs]`, expanded below. */
 const ROWS: [string, string, ...string[]][] = [
   ['tesco', 'Tesco', 'tesco-stores', 'tesco-express', 'tesco-metro', 'tesco-superstore'],
-  ['sainsburys', "Sainsbury's", 'sainsbury-s', 'sainsburys-s-mkt', 'sainsburys-local'],
+  ['sainsburys', "Sainsbury's", 'sainsbury-s', 'sainsburys-s-mkt', 'sainsburys-local', 'j-sainsbury', 'j-sainsbury-plc', 'j-sainsburys'],
   ['asda', 'Asda', 'asda-stores', 'asda-superstore'],
-  ['morrisons', 'Morrisons', 'wm-morrisons', 'morrisons-daily'],
+  ['morrisons', 'Morrisons', 'wm-morrisons', 'morrisons-daily', 'wm-morrison', 'w-m-morrison', 'w-m-morrisons'],
   ['aldi', 'Aldi', 'aldi-stores'],
   ['lidl', 'Lidl', 'lidl-gb'],
   ['waitrose', 'Waitrose', 'waitrose-partners'],
@@ -38,6 +38,7 @@ const ROWS: [string, string, ...string[]][] = [
   ['amazon', 'Amazon', 'amazon-co-uk', 'amznmktplace', 'amazon-mktplace', 'amazon-marketplace', 'amzn-mktp'],
   ['ebay', 'eBay'],
   ['argos', 'Argos'],
+  ['whsmith', 'WHSmith', 'w-h-smith', 'wh-smith', 'whsmiths'],
   ['john-lewis', 'John Lewis', 'johnlewis'],
   ['ikea', 'IKEA'],
   ['boots', 'Boots', 'boots-uk'],
@@ -146,6 +147,7 @@ const ROWS: [string, string, ...string[]][] = [
   ['airbus', 'Airbus'],
   ['capgemini', 'Capgemini'],
   ['mytutor', 'MyTutor', 'mytutorweb'],
+  ['hmrc', 'HMRC', 'hmrc-self-assessment', 'hmrc-paye', 'hmrc-vat', 'hmrc-gov-uk'],
 ];
 
 export const MERCHANT_DIRECTORY: Record<string, MerchantDirectoryEntry> =

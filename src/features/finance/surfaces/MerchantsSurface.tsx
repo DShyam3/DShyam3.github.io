@@ -9,6 +9,9 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { merchantSpendByYear, spendYears } from '@/lib/finance/merchant-spend';
 import { toISODate } from '@/lib/finance/dates';
+import { cardAccountIdsOf } from '@/lib/finance/people';
+import { Link } from 'react-router-dom';
+import { pathForIncome } from '../next/income/paths';
 import { useFinanceData } from '../FinanceDataContext';
 import { useSpendingLedger } from '../useSpendingLedger';
 import { useMerchantLogos } from '../useMerchantLogos';
@@ -24,7 +27,7 @@ const WIDE = 'hidden sm:table-cell';
 const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 export default function MerchantsSurface() {
-  const { mockTransactions, bankAccounts, hasLoaded, unloaded } = useFinanceData();
+  const { mockTransactions, bankAccounts, hasLoaded, unloaded, dismissedSuggestions } = useFinanceData();
   const { ledger } = useSpendingLedger();
   const today = toISODate(new Date());
   const merchantLogos = useMerchantLogos();
@@ -33,7 +36,8 @@ export default function MerchantsSurface() {
   const [showAll, setShowAll] = useState(false);
   const [dossier, setDossier] = useState<string | null>(null);
   const year = picked !== null && years.includes(picked) ? picked : years[0];
-  const data = useMemo(() => (year === undefined ? null : merchantSpendByYear(ledger, year)), [ledger, year]);
+  const cardIds = useMemo(() => cardAccountIdsOf(bankAccounts), [bankAccounts]);
+  const data = useMemo(() => (year === undefined ? null : merchantSpendByYear(ledger, year, cardIds, dismissedSuggestions)), [ledger, year, cardIds, dismissedSuggestions]);
 
   if (!data || year === undefined) {
     if (!hasLoaded) {
@@ -83,7 +87,7 @@ export default function MerchantsSurface() {
             <th scope="col" className={cn('w-28 py-2 pl-3 text-left font-normal', WIDE)}>Category</th>
             <th scope="col" className={cn('w-14 py-2 pl-3 font-normal', WIDE)}>Visits</th>
             <th scope="col" className={cn('w-20 py-2 pl-3 font-normal', WIDE)}>Average</th>
-            <th scope="col" className="w-28 py-2 pl-3 font-normal">Spent</th>
+            <th scope="col" className="w-28 py-2 pl-3 font-normal">Spent <span className="block">% of spending</span></th>
             <th scope="col" className="w-20 whitespace-nowrap py-2 pl-3 font-normal">vs {year - 1}</th>
           </tr>
         </thead>
@@ -127,6 +131,13 @@ export default function MerchantsSurface() {
           ))}
         </tbody>
       </table>
+
+      {data.peopleSpend > 0 && (
+        <p className="font-sans text-xs text-muted-foreground">
+          Payments to people ({formatGBP(data.peopleSpend)}, {data.peopleCount} {data.peopleCount === 1 ? 'person' : 'people'}) are left out.{' '}
+          <Link to={pathForIncome('people')} className={cn('inline-flex min-h-11 items-center rounded-sm underline underline-offset-2', focus)}>See People.</Link>
+        </p>
+      )}
 
       {data.merchants.length > ROW_LIMIT && (
         <Button variant="ghost" className="min-h-11 self-start" onClick={() => setShowAll(v => !v)}>

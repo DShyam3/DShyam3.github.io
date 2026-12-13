@@ -384,6 +384,7 @@ export const recurringRow = (r: RecurringBill, profileId: string) => ({
   tag: r.tag || null,
   linked_budget_item_id: r.linkedBudgetItemId || null,
   linked_account_id: r.linkedAccountId || null,
+  pays_account_id: r.paysAccountId || null,
   provider: r.provider?.trim() || null,
   status: r.status || 'active',
   detection_key: r.detectionKey || null,

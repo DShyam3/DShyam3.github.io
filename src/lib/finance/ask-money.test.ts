@@ -3,12 +3,13 @@ import { answerFinanceQuestion } from './ask-money';
 import { detectSubscriptionLifecycles } from './subscription-lifecycle';
 import { computeUkTaxWrappers, reconstructNetWorthHistory } from './net-worth-history';
 import { safeToSpendUntilPayday } from './pacing';
+import { hideFingerprint } from './people';
 
 describe('answerFinanceQuestion', () => {
   const ledger = [
-    { name: 'Tesco Express', category: 'Groceries', amount: 45, date: '2025-05-10' },
-    { name: 'Tesco Express', category: 'Groceries', amount: 55, date: '2026-06-10' },
-    { name: 'Uber', category: 'Transport', amount: 20, date: '2026-07-01' },
+    { id: 'l1', name: 'Tesco Express', category: 'Groceries', amount: 45, date: '2025-05-10' },
+    { id: 'l2', name: 'Tesco Express', category: 'Groceries', amount: 55, date: '2026-06-10' },
+    { id: 'l3', name: 'Uber', category: 'Transport', amount: 20, date: '2026-07-01' },
   ];
   const ctx = {
     spendingLedger: ledger,
@@ -40,5 +41,30 @@ describe('answerFinanceQuestion', () => {
     const nw = answerFinanceQuestion('What is my net worth?', ctx);
     expect(nw.headline).toContain('£5,000.00');
     expect(nw.headline).toContain('Safe to spend is not available yet.');
+  });
+
+  describe('top merchants', () => {
+    const withPeople = [
+      ...ledger,
+      { id: 'p1', name: 'To Jane Smith', category: 'Transfers', amount: 500, date: '2026-08-01' },
+    ];
+
+    it('ranks like the Merchants tab: one year, people left out', () => {
+      const a = answerFinanceQuestion('Top merchants 2026', { ...ctx, spendingLedger: withPeople });
+      expect(a.headline).toContain('Tesco');
+      expect(a.headline).toContain('£55.00');
+      expect(a.rows?.map(r => r.value)).toEqual(['£55.00', '£20.00']);
+    });
+
+    it('a payee hidden on the People page ranks as a merchant', () => {
+      const a = answerFinanceQuestion('Top merchants 2026', {
+        ...ctx, spendingLedger: withPeople, dismissed: new Set([hideFingerprint('SMITH J')]),
+      });
+      expect(a.rows?.[0]?.value).toBe('£500.00');
+    });
+
+    it('says so when the year has no spending', () => {
+      expect(answerFinanceQuestion('Top merchants 2019', ctx).headline).toBe('No spending found in 2019');
+    });
   });
 });

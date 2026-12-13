@@ -14,10 +14,6 @@
 --      person's and cannot be shared with a test run.
 --   2. The administrator grant for it, without which it signs in and is denied
 --      by every policy.
---   3. A tax configuration, because nothing else inserts one. With the table
---      empty the app falls back to EMPTY_TAX_CONFIG and reports take-home as
---      gross -- a wrong number rather than an error, which is the worst kind
---      to smoke-test against.
 
 BEGIN;
 
@@ -107,32 +103,6 @@ VALUES (
     '00000000-0000-4000-a000-000000000001',
     'agent@localhost.test',
     'Local test fixture. Created by supabase/seed.sql; never present on a database with real accounts.'
-);
-
--- ---------------------------------------------------------------------------
--- Tax configuration
---
--- The published 2026/27 England and Wales figures, so the seeded take-home is
--- checkable by hand. `is_default` marks it as the shipped rate set rather than
--- an override the user has edited.
--- ---------------------------------------------------------------------------
-INSERT INTO public.finance_tax_configs (
-    id, is_default, effective_from,
-    student_loan_thresholds, student_loan_rates,
-    income_tax_bands, national_insurance_bands
-) VALUES (
-    'seed_tax_2026_27',
-    true,
-    DATE '2026-04-06',
-    '{"none":0,"plan1":26065,"plan2":28470,"plan4":32745,"plan5":25000,"postgrad":21000}'::jsonb,
-    -- Fractions, not percentages. finance-calcs.ts multiplies this rate
-    -- directly (`(gross - threshold) * rate`), unlike every band beside it,
-    -- which carries a `...Percent` name and is divided by 100 at the point of
-    -- use. Seeding 9 here deducts nine times the salary above the threshold
-    -- and reports take-home as a large negative number.
-    '{"none":0,"plan1":0.09,"plan2":0.09,"plan4":0.09,"plan5":0.09,"postgrad":0.06}'::jsonb,
-    '{"basicRateLimit":50270,"higherRateLimit":125140,"basicRatePercent":20,"higherRatePercent":40,"additionalRatePercent":45}'::jsonb,
-    '{"lowerThreshold":12570,"upperThreshold":50270,"mainRatePercent":8,"upperRatePercent":2}'::jsonb
 );
 
 -- ---------------------------------------------------------------------------

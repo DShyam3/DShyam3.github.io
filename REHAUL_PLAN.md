@@ -243,7 +243,7 @@ extract in the browser.
 
 ### Database follow-ups found in the 2026-10-24 schema repair
 
-All previously missing composite keys (`finance_bank_accounts_id_profile_id_key`, `idx_finance_transactions_profile_id_id`) and `finance_tax_configs` effective-from indexes are now declared in `supabase/schemas/40_finance.sql`. Full empty-DB rebuild against `supabase/schemas/` has not been executed locally yet.
+All previously missing composite keys (`finance_bank_accounts_id_profile_id_key`, `idx_finance_transactions_profile_id_id`) are now declared in `supabase/schemas/40_finance.sql`. Full empty-DB rebuild against `supabase/schemas/` has not been executed locally yet.
 
 ### Security audit and scan, 2026-10-24 — what is left
 
@@ -717,8 +717,6 @@ accounts rather than per account.
   engine.
   *Decide:* whether multi-year rules come back as rows, or the engine stays
   single-year and says so.
-- **`finance_tax_configs`.** Nothing in the app reads or writes this table any
-  more. Dropping it is a destructive migration that waits for the owner's OK.
 
 ### 8.I Still to build (the order)
 

@@ -1931,7 +1931,7 @@ function useProvideFinanceData() {
             .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_budget_items').select('id, is_default, is_template, category_id, name, budgeted, spent, linked_account_id, emoji, provider', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_recurring_bills').select('id, is_default, name, amount, due_date, is_paid, frequency, due_month, emoji, category, tag, linked_budget_item_id, linked_account_id, provider, status, detection_key, last_paid_date, paid_for_due_date', { count: 'exact' }))
+          selectAllPages((from, to) => scoped(supabase.from('finance_recurring_bills').select('id, is_default, name, amount, due_date, is_paid, frequency, due_month, emoji, category, tag, linked_budget_item_id, linked_account_id, pays_account_id, provider, status, detection_key, last_paid_date, paid_for_due_date', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
           // The ledger outgrows one response (max_rows), so it is read in pages.
           // Ledger rows are never templates (a check constraint forces is_default rows to a null profile), and the is_default OR defeats the profile_id index.
@@ -2310,6 +2310,7 @@ function useProvideFinanceData() {
           tag: r.tag || undefined,
           linkedBudgetItemId: r.linked_budget_item_id || undefined,
           linkedAccountId: r.linked_account_id || undefined,
+          paysAccountId: r.pays_account_id || undefined,
           provider: r.provider || undefined,
           status: r.status === 'inactive' || r.status === 'dismissed' ? r.status : 'active',
           detectionKey: r.detection_key || undefined,

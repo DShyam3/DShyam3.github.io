@@ -186,6 +186,8 @@ export interface RecurringBill {
   tag?: string; // e.g. RENT, SPOTIFY
   linkedBudgetItemId?: string;
   linkedAccountId?: string;
+  /** The credit card account this bill pays off. */
+  paysAccountId?: string;
   provider?: string;
 }
 
