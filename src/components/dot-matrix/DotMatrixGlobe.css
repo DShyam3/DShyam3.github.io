@@ -23,18 +23,6 @@
     container-type: size;
 }
 
-/* Fixed graduations frame the overview and disappear behind the globe as it grows. */
-.atlas-dial {
-    position: absolute;
-    inset: 0;
-    margin: auto;
-    width: 97cqmin;
-    height: 97cqmin;
-    border-radius: 50%;
-    background: repeating-conic-gradient(hsl(var(--brass) / 0.6) 0deg 0.3deg, transparent 0.3deg 3deg);
-    mask-image: radial-gradient(closest-side, transparent 97%, black 97%);
-}
-
 /* The WebGL layer: cells and borders, under the canvas that takes the pointer. */
 .dot-matrix-map-gl {
     position: absolute;

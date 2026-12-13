@@ -18,9 +18,10 @@ it('projects a location at its coordinates on both maps, hiding the far hemisphe
 });
 
 it('requests only visible label tiles and wraps at the date line', () => {
-    expect(placeTiles(view, projection)).toBe('511/511,511/512,512/511,512/512');
-    expect(placeTiles({ ...view, cosRot: -1 }, projection)).toBe('1023/511,1023/512,0/511,0/512');
-    expect(placeTiles({ ...view, progress: 0.5 }, projection)).toBe('');
+    expect(placeTiles(view, projection, 12)).toBe('10/511/511,10/511/512,10/512/511,10/512/512');
+    expect(placeTiles(view, projection, 6.2)).toBe('7/63/63,7/63/64,7/64/63,7/64/64');
+    expect(placeTiles({ ...view, cosRot: -1 }, projection, 10)).toBe('10/1023/511,10/1023/512,10/0/511,10/0/512');
+    expect(placeTiles({ ...view, progress: 0.5 }, projection, 10)).toBe('');
 });
 
 it('uses the closest place within 1.5 km and falls back outside that range', () => {

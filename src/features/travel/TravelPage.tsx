@@ -1,7 +1,7 @@
 import { AppShell } from '@/components/layout/AppShell';
 import { buildMemberships, countMembers, assertTotals, countPlaces } from '@/features/travel/memberships';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu';
-import { DotMatrixGlobe } from '@/components/dot-matrix/DotMatrixGlobe';
+import { JourneyMap, type JourneyLeg } from './JourneyMap';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { useAuth } from '@/contexts/AuthContext';
 import { useVisitedCountries } from '@/features/travel/useVisitedCountries';
@@ -13,7 +13,7 @@ import { useContinentMap, loadCountriesJson } from '@/features/travel/useContine
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { FlagStrip } from '@/components/shared/FlagStrip';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
-import { MapPin, Search, X, Loader2, ChevronDown, Plane, Play, Square, Crosshair, Compass, Layers, Map as MapIcon, ChartColumn, BookOpen, Upload, Archive, ChevronRight } from 'lucide-react';
+import { MapPin, Search, X, Loader2, ChevronDown, Plane, Compass, Layers, Map as MapIcon, ChartColumn, BookOpen, Upload, Archive, ChevronRight } from 'lucide-react';
 import { CountryCityPanel, type City } from '@/features/travel/CountryCityPanel';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -27,7 +27,7 @@ import { TravelBackupDialog } from './TravelBackupDialog';
 import { CountryFlagsDialog } from './CountryFlagsDialog';
 import { TravelItineraryDetail } from './TravelItineraryDetail';
 import { TravelWrappedView } from './TravelWrappedView';
-import { countryFlightRows, countryFlightSummary, countryName, useAirportCountries } from './journal-flights';
+import { countryFlightRows, countryFlightSummary, useAirportCountries } from './journal-flights';
 import {
     aggregateRoutes,
     availableModes,
@@ -40,10 +40,9 @@ import {
     type AggregatedStop,
     type TravelPeriod,
 } from './travel-routes';
-import type { MapReplayLeg, MapReplayState, MapWorldHub, RouteHit } from '@/components/dot-matrix/routeOverlay';
+import type { MapWorldHub, RouteHit } from '@/components/dot-matrix/routeOverlay';
 import { useWorldPorts } from './world-hubs';
 import { cityIdentity, cityKeyPoint, type CityIdentity, type TravelItinerary, type TravelTransportKind } from './journal-types';
-import { formatDate } from '@/lib/format-date';
 import '@/pages/Index.css';
 
 /** The slice of restcountries.com's shape that `public/countries.json` is read for. */
@@ -131,15 +130,7 @@ const TravelContent = () => {
             return {
                 routes: [] as AggregatedRoute[],
                 stops: [] as AggregatedStop[],
-                chronological: [] as (MapReplayLeg & {
-                    date: string | null;
-                    startTime: string | null;
-                    endTime: string | null;
-                    carrier: string | null;
-                    serviceNumber: string | null;
-                    durationMinutes: number | null;
-                    durationEstimated: boolean;
-                })[],
+                chronological: [] as JourneyLeg[],
             };
         }
         const period: TravelPeriod = routePeriodValue.startsWith('year:')
@@ -177,66 +168,6 @@ const TravelContent = () => {
         () => (showRoutes ? activeRouteData.stops.map(s => ({ ...s.stop, count: s.count, modes: s.modes })) : undefined),
         [showRoutes, activeRouteData.stops],
     );
-    const cancelReplayFollow = useCallback(() => setReplayFollow(false), []);
-    const [replaying, setReplaying] = useState(false);
-    const [replayFollow, setReplayFollow] = useState(true);
-    const [replaySpeed, setReplaySpeed] = useState<1 | 2>(1);
-    const speedRef = useRef(replaySpeed);
-    speedRef.current = replaySpeed;
-    const [replayCursor, setReplayCursor] = useState<{ legIndex: number; legProgress: number } | null>(null);
-
-    // Stop replay cleanly if routes are turned off or period/mode changes.
-    useEffect(() => {
-        setReplaying(false);
-        setReplayCursor(null);
-    }, [showRoutes, routePeriodValue, routeMode]);
-
-    // Chronological journey replay animation (cinematic distance-scaled pacing, zero CPU when stopped).
-    useEffect(() => {
-        if (!replaying) return;
-        const legs = activeRouteData.chronological;
-        if (!legs.length) { setReplaying(false); return; }
-        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const pauseMs = 350;
-        const durations = legs.map(leg => Math.min(4400, 2200 + leg.distanceKm * 0.22));
-        let legIndex = 0;
-        let elapsed = 0;
-        let previous = 0;
-        let rafId = 0;
-        const step = (now: number) => {
-            // Keep the current leg when switching speed or returning from a background tab.
-            if (previous) elapsed += Math.min(100, now - previous) * speedRef.current;
-            previous = now;
-            const duration = durations[legIndex];
-            if (elapsed >= duration + pauseMs) {
-                elapsed -= duration + pauseMs;
-                legIndex++;
-                if (legIndex >= legs.length) {
-                    setReplaying(false);
-                    setReplayCursor(null);
-                    return;
-                }
-            }
-            const raw = Math.min(1, elapsed / durations[legIndex]);
-            const legProgress = reducedMotion ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * raw);
-            const cursor = { legIndex, legProgress };
-            setReplayCursor(prev => prev?.legIndex === cursor.legIndex && prev.legProgress === legProgress
-                ? prev : cursor);
-            rafId = requestAnimationFrame(step);
-        };
-        rafId = requestAnimationFrame(step);
-        return () => cancelAnimationFrame(rafId);
-    }, [replaying, activeRouteData.chronological]);
-
-    const activeReplayState = useMemo<MapReplayState | null>(() => {
-        if (!replaying || !replayCursor || !activeRouteData.chronological.length) return null;
-        return {
-            legs: activeRouteData.chronological,
-            legIndex: replayCursor.legIndex,
-            legProgress: replayCursor.legProgress,
-            follow: replayFollow,
-        };
-    }, [replaying, replayCursor, replayFollow, activeRouteData.chronological]);
     const routeByKey = useMemo(() => new Map(activeRouteData.routes.map(r => [r.key, r])), [activeRouteData.routes]);
     const stopByKey = useMemo(() => new Map(activeRouteData.stops.map(s => [s.stop.key, s])), [activeRouteData.stops]);
     const [selectedCity, setSelectedCity] = useState<CityIdentity | null>(null);
@@ -476,14 +407,6 @@ const TravelContent = () => {
     );
 
     const tooltipText = useMemo(() => {
-        if (replaying) {
-            const periodTag = routePeriodValue.startsWith('year:')
-                ? routePeriodValue.slice(5)
-                : routePeriodValue.startsWith('decade:')
-                    ? `${routePeriodValue.slice(7)}S`
-                    : 'ALL TIME';
-            return `REPLAYING · ${periodTag}`;
-        }
         if (showRoutes && hoveredRoute) {
             if (hoveredRoute.type === 'route') {
                 const route = routeByKey.get(hoveredRoute.key);
@@ -495,7 +418,7 @@ const TravelContent = () => {
         }
         if (!hovered) return selectedCountry ? `${selectedCountry.name.toUpperCase()} · SELECTED` : 'My atlas';
         return hovered.name.toUpperCase();
-    }, [replaying, routePeriodValue, showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, selectedCountry]);
+    }, [showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, selectedCountry]);
 
     const handleRouteClick = useCallback((hit: RouteHit) => {
         setSelectedRoute(hit);
@@ -947,7 +870,29 @@ const TravelContent = () => {
                             </div>
 
                             <div className="travel-map-col">
-                                <div className="travel-atlas-header">
+                                <JourneyMap
+                                    className="flex-1 min-h-0"
+                                    visitedCountryCodes={visitedCodes}
+                                    visitedCities={visitedCitiesForMap}
+                                    focusedCountryCode={selectedCountry?.code}
+                                    focusTrigger={focusTrigger}
+                                    focusedCity={focusedCity}
+                                    focusedCountryPoint={focusedCountryPoint}
+                                    onCountryHover={handleCountryHover}
+                                    onCountryClick={onGlobeCountryClick}
+                                    routes={showRoutes ? activeRouteData.routes : undefined}
+                                    routeStops={routeStops}
+                                    worldHubs={activeWorldHubs}
+                                    selectedRouteKey={selectedRoute?.type === 'route' ? selectedRoute.key : null}
+                                    selectedStopKey={selectedRoute?.type === 'stop' ? selectedRoute.key : null}
+                                    onRouteHover={setHoveredRoute}
+                                    onRouteClick={handleRouteClick}
+                                    legs={activeRouteData.chronological}
+                                    onReplayStart={() => {
+                                        setSelectedRoute(null);
+                                        setHoveredRoute(null);
+                                    }}
+                                >
                                     <div className="travel-dot-tooltip">
                                         <Compass className="shrink-0 text-brass" size={18} aria-hidden="true" />
                                         <span className="travel-tooltip-label" title={tooltipText}>{tooltipText}</span>
@@ -1034,153 +979,9 @@ const TravelContent = () => {
                                                     </SelectContent>
                                                 </Select>
                                             )}
-                                            {showRoutes && activeRouteData.chronological.length > 0 && (
-                                                <>
-                                                    <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        variant={replaying ? 'default' : 'outline'}
-                                                        onClick={() => {
-                                                            if (replaying) {
-                                                                setReplaying(false);
-                                                                setReplayCursor(null);
-                                                            } else {
-                                                                setSelectedRoute(null);
-                                                                setHoveredRoute(null);
-                                                                setReplayFollow(true);
-                                                                setReplaying(true);
-                                                            }
-                                                        }}
-                                                        className="h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
-                                                        aria-label={replaying ? 'Stop journey replay' : 'Replay journeys in chronological order'}
-                                                    >
-                                                        {replaying ? <Square className="mr-1 h-3 w-3" aria-hidden="true" /> : <Play className="mr-1 h-3 w-3" aria-hidden="true" />}
-                                                        {replaying ? 'Stop' : 'Replay'}
-                                                    </Button>
-                                                    {replaying && (
-                                                        <>
-                                                            <Button
-                                                                type="button"
-                                                                size="sm"
-                                                                variant={replayFollow ? 'secondary' : 'outline'}
-                                                                aria-pressed={replayFollow}
-                                                                onClick={() => setReplayFollow(v => !v)}
-                                                                className="h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
-                                                                title={replayFollow ? 'Following journey — switch to free camera' : 'Free camera — follow journey'}
-                                                            >
-                                                                <Crosshair className="mr-1 h-3 w-3" aria-hidden="true" />
-                                                                Follow
-                                                            </Button>
-                                                            <Button
-                                                                type="button"
-                                                                size="sm"
-                                                                variant="outline"
-                                                                onClick={() => setReplaySpeed(s => (s === 1 ? 2 : 1))}
-                                                                className="h-7 min-w-11 px-2 text-xs tabular-nums [@media(pointer:coarse)]:min-h-11"
-                                                                aria-label={`Playback speed ${replaySpeed}x. Switch speed`}
-                                                            >
-                                                                {replaySpeed}×
-                                                            </Button>
-                                                        </>
-                                                    )}
-                                                </>
-                                            )}
                                         </div>
                                     )}
-                                </div>
-
-                                {/* Map + live Replay Flight HUD */}
-                                <div className="relative flex-1 min-h-0 flex flex-col">
-                                    <DotMatrixGlobe
-                                        className="flex-1 min-h-0"
-                                        visitedCountryCodes={visitedCodes}
-                                        visitedCities={visitedCitiesForMap}
-                                        focusedCountryCode={selectedCountry?.code}
-                                        focusTrigger={focusTrigger}
-                                        focusedCity={focusedCity}
-                                        focusedCountryPoint={focusedCountryPoint}
-                                        onCountryHover={handleCountryHover}
-                                        onCountryClick={onGlobeCountryClick}
-                                        routes={showRoutes ? activeRouteData.routes : undefined}
-                                        routeStops={routeStops}
-                                        worldHubs={activeWorldHubs}
-                                        routeReplay={activeReplayState}
-                                        onReplayFollowCancel={cancelReplayFollow}
-                                        selectedRouteKey={selectedRoute?.type === 'route' ? selectedRoute.key : null}
-                                        selectedStopKey={selectedRoute?.type === 'stop' ? selectedRoute.key : null}
-                                        onRouteHover={setHoveredRoute}
-                                        onRouteClick={handleRouteClick}
-                                    />
-                                    {replaying && replayCursor && (() => {
-                                        const leg = activeRouteData.chronological[replayCursor.legIndex];
-                                        if (!leg) return null;
-                                        const dateLabel = leg.date ? (formatDate(leg.date) || leg.date) : null;
-                                        const timeLabel = leg.startTime && leg.endTime
-                                            ? `${leg.startTime} → ${leg.endTime}`
-                                            : leg.startTime ?? null;
-                                        const durLabel = leg.durationMinutes
-                                            ? `${Math.floor(leg.durationMinutes / 60)}h ${leg.durationMinutes % 60}m${leg.durationEstimated ? ' est.' : ''}`
-                                            : null;
-                                        const flightTag = leg.serviceNumber && leg.carrier && leg.serviceNumber.toLowerCase().startsWith(leg.carrier.toLowerCase())
-                                            ? leg.serviceNumber
-                                            : [leg.carrier, leg.serviceNumber].filter(Boolean).join(' ');
-                                        const metaLine = [flightTag, leg.vehicleType].filter(Boolean).join(' · ');
-                                        return (
-                                            <div
-                                                aria-live="polite"
-                                                className="travel-replay pointer-events-none absolute left-2 top-2 z-20 w-[min(19rem,calc(100%-1rem))] rounded-lg border border-border/60 bg-background/95 p-2 shadow-sm space-y-1"
-                                            >
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <span className="flex items-center gap-1 font-mono text-sm font-bold tracking-wide text-foreground min-w-0 overflow-hidden">
-                                                        {leg.a.country && (
-                                                            <img
-                                                                src={`https://flagcdn.com/w40/${leg.a.country.toLowerCase()}.png`}
-                                                                alt={countryName(leg.a.country)}
-                                                                className="h-3.5 w-5 rounded-[2px] object-cover shrink-0 shadow-sm"
-                                                            />
-                                                        )}
-                                                        <span className="truncate">{leg.a.code}</span>
-                                                        <span className="text-muted-foreground">→</span>
-                                                        {leg.b.country && (
-                                                            <img
-                                                                src={`https://flagcdn.com/w40/${leg.b.country.toLowerCase()}.png`}
-                                                                alt={countryName(leg.b.country)}
-                                                                className="h-3.5 w-5 rounded-[2px] object-cover shrink-0 shadow-sm"
-                                                            />
-                                                        )}
-                                                        <span className="truncate">{leg.b.code}</span>
-                                                    </span>
-                                                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground shrink-0">
-                                                        {replayCursor.legIndex + 1} / {activeRouteData.chronological.length}
-                                                    </span>
-                                                </div>
-                                                <p className="text-xs text-foreground/90 truncate">
-                                                    {leg.a.label.replace(/\s*\([A-Z]{3}\)$/, '').split(',')[0].trim()} → {leg.b.label.replace(/\s*\([A-Z]{3}\)$/, '').split(',')[0].trim()}
-                                                </p>
-                                                <p className="text-[11px] text-muted-foreground truncate tabular-nums">
-                                                    {[dateLabel, timeLabel, durLabel].filter(Boolean).join(' · ')}
-                                                </p>
-                                                {metaLine && (
-                                                    <p className="text-[11px] font-medium text-muted-foreground truncate">
-                                                        {metaLine}
-                                                    </p>
-                                                )}
-                                                <div className="flex items-center gap-2 pt-1">
-                                                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-                                                        <div
-                                                            className="h-full origin-left rounded-full bg-chart-1"
-                                                            style={{ transform: `scaleX(${replayCursor.legProgress})` }}
-                                                        />
-                                                    </div>
-                                                    <span className="font-mono text-[10px] tabular-nums text-muted-foreground shrink-0">
-                                                        {Math.round(leg.distanceKm).toLocaleString('en-GB')} km
-                                                    </span>
-                                                </div>
-                                            </div>
-                                        );
-                                    })()}
-                                </div>
-
+                                </JourneyMap>
                             </div>
 
                         </div>

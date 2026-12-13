@@ -29,6 +29,7 @@ import {
     type HexCell,
     type HexTierData,
 } from './hexMapData';
+import { atlasZoom, drawAtlasLabels, tileBlend, useAtlasLabels } from './atlasLabels';
 import { shadeGlobe } from './daylight';
 import { drawLocalPlaces, mapPosition, nearbyPlace, placeTiles, useLocalPlaces } from './localPlaces';
 import { globeZoomAnchor, zoomFrame, mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
@@ -212,6 +213,9 @@ export function DotMatrixGlobe({
     const hoveredRouteRef = useRef<RouteHit | null>(null);
     const routeReplayRef = useRef(routeReplay);
     routeReplayRef.current = routeReplay;
+    const cancelFollow = useCallback(() => {
+        if (routeReplayRef.current?.follow) onReplayFollowCancel?.();
+    }, [onReplayFollowCancel]);
     const selectedRouteKeyRef = useRef(selectedRouteKey);
     selectedRouteKeyRef.current = selectedRouteKey;
     const selectedStopKeyRef = useRef(selectedStopKey);
@@ -253,6 +257,7 @@ export function DotMatrixGlobe({
     // The size on screen, for the control's readout; set from the frame when it changes.
     const [placeKeys, setPlaceKeys] = useState('');
     const places = useLocalPlaces(placeKeys);
+    const atlasLabels = useAtlasLabels();
     const [shownRes, setShownRes] = useState<ShownRes>(3);
     const shownResRef = useRef<ShownRes>(3);
     // Whether the WebGL renderer is up: the finer sizes, and so the size menu, need it.
@@ -375,7 +380,7 @@ export function DotMatrixGlobe({
         radius,
         stars: Array.from({ length: [180, 85, 35][i] }, () => ({ x: Math.random(), y: Math.random() })),
     })), []);
-    const cityPoints = useMemo(() => (visitedCities ?? []).map(c => ({ ...degToUnit(c.lat, c.lon).unit, name: c.name })), [visitedCities]);
+    const cityPoints = useMemo(() => (visitedCities ?? []).map(c => degToUnit(c.lat, c.lon).unit), [visitedCities]);
     useEffect(() => {
         if (!daylight) return;
         const timer = window.setInterval(() => {
@@ -452,6 +457,7 @@ export function DotMatrixGlobe({
             return;
         }
         const flyTo = (latDeg: number, lonDeg: number) => {
+            cancelFollow();
             const lon = (lonDeg * Math.PI) / 180;
             const lat = (latDeg * Math.PI) / 180;
             const drag = dragRef.current;
@@ -486,7 +492,7 @@ export function DotMatrixGlobe({
             },
             { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
         );
-    }, [requestDraw, userLocation]);
+    }, [cancelFollow, requestDraw, userLocation]);
 
     // Unlocks the button once its two minutes are up.
     useEffect(() => {
@@ -501,6 +507,7 @@ export function DotMatrixGlobe({
 
     /** Zooms in or out by a step, about the middle of the view. */
     const zoomBy = useCallback((factor: number) => {
+        cancelFollow();
         const drag = dragRef.current;
         const minZ = mode === '2d' ? 1.0 : 0.98;
         drag.targetZoom = Math.max(minZ, Math.min(MAX_ZOOM, drag.targetZoom * factor));
@@ -508,7 +515,7 @@ export function DotMatrixGlobe({
         drag.zoomCursorY = 0;
         drag.lastInteractionTime = performance.now();
         requestDraw();
-    }, [mode, requestDraw]);
+    }, [cancelFollow, mode, requestDraw]);
 
     /**
      * 45 km, 17 km and 6 km hexes only show once large enough on screen: zooms
@@ -547,6 +554,7 @@ export function DotMatrixGlobe({
     /** Holds a hex size, or lets the zoom choose again. */
     const chooseHexSize = useCallback((value: string) => {
         const next: HexSizeChoice = value === 'auto' ? 'auto' : (Number(value) as ShownRes);
+        cancelFollow();
         setHexSize(next);
         try {
             window.localStorage.setItem(HEX_SIZE_STORAGE_KEY, String(next));
@@ -555,7 +563,7 @@ export function DotMatrixGlobe({
         }
         if (next !== 'auto' && next !== 3) zoomToFineLevel(next);
         requestDraw();
-    }, [requestDraw, zoomToFineLevel]);
+    }, [cancelFollow, requestDraw, zoomToFineLevel]);
 
     // Holding a fine size and switching between globe and flat map: the flat
     // map is smaller at the same zoom, so it zooms in again to keep them showing.
@@ -763,6 +771,9 @@ export function DotMatrixGlobe({
         const drag = dragRef.current;
         const anim = animRef.current;
 
+        const W = canvas.offsetWidth;
+        const H = canvas.offsetHeight;
+
         // Waking from sleep, the gap is not a step. A slow frame (the canvas 2D
         // path) still is, capped so a stall cannot jump the morph to its end.
         const dt = anim.lastTime < 0 ? 1000 / 60 : Math.min(Math.max(0, time - anim.lastTime), 100);
@@ -780,7 +791,7 @@ export function DotMatrixGlobe({
         }
 
         // With reduced motion every easing lands in one step.
-        const step = reduced ? 1 : easeOver(0.08, dt);
+        const step = reduced ? 1 : easeOver(routeReplayRef.current?.follow ? 0.17 : 0.08, dt);
         const gl = glRef.current;
         let spinning = false;
 
@@ -794,14 +805,15 @@ export function DotMatrixGlobe({
                 anim.rotation += diff * step;
                 drag.offsetLat += (drag.targetOffsetLat - drag.offsetLat) * step;
 
-                if (Math.abs(diff) < 0.001 && Math.abs(drag.targetOffsetLat - drag.offsetLat) < 0.001) {
+                const tolerance = Math.min(0.001, 1 / (Math.min(W, H) * drag.zoom));
+                if (Math.abs(diff) < tolerance && Math.abs(drag.targetOffsetLat - drag.offsetLat) < tolerance) {
                     drag.targetRotation = null;
                     drag.targetOffsetLat = null;
                 }
             } else if (Math.abs(drag.velocityX) > 0.0001) {
                 anim.rotation += drag.velocityX;
                 drag.velocityX *= 0.95; // friction
-            } else if (gl && !reduced && !drag.holding && performance.now() >= spinLockUntilRef.current && time - drag.lastInteractionTime > IDLE_SPIN_DELAY_MS) {
+            } else if (gl && !reduced && !drag.holding && !routeReplayRef.current && performance.now() >= spinLockUntilRef.current && time - drag.lastInteractionTime > IDLE_SPIN_DELAY_MS) {
                 // WebGL only: on the canvas 2D path every frame of a spin
                 // that never ends is the 40ms path rebuild, for ever.
                 spinning = true;
@@ -833,8 +845,6 @@ export function DotMatrixGlobe({
         // never traps a phone's scroll; zoomed in, every direction pans it.
         const touchAction = drag.targetZoom > 1.05 ? 'none' : 'pan-y';
         if (canvas.style.touchAction !== touchAction) canvas.style.touchAction = touchAction;
-        const W = canvas.offsetWidth;
-        const H = canvas.offsetHeight;
         // Setting a canvas's size reallocates it, so only when the box or the
         // screen actually changed -- not every frame, as it used to.
         const pixelW = Math.round(W * dpr);
@@ -1058,7 +1068,10 @@ export function DotMatrixGlobe({
 
         let levelsFading = false;
         const tileLook: TileLook | null = surface ? surface.look : null;
-        const activeTileAtlas = gl && tileAtlas.update(view, projection, tileLook, levels.requestedRes);
+        const zoom = atlasZoom(view);
+        const blend = tileLook ? tileBlend(tileLook, zoom) : 0;
+        const nativeType = tileLook && isPerPixelTileSurface(tileLook);
+        const activeTileAtlas = gl && tileAtlas.update(view, projection, nativeType && !blend ? null : tileLook, levels.requestedRes);
         const frameSurface = surface && {
             ...surface,
             zoom: curZoom,
@@ -1068,7 +1081,8 @@ export function DotMatrixGlobe({
                     canvas: activeTileAtlas.canvas,
                     bounds: activeTileAtlas.bounds,
                     version: activeTileAtlas.version,
-                    streetMode: isPerPixelTileSurface(surface.look),
+                    streetMode: !!nativeType,
+                    blend,
                 }
                 : undefined,
         };
@@ -1120,7 +1134,7 @@ export function DotMatrixGlobe({
         }
 
         if (daylight && progress > 0 && R > 0) {
-            shadeGlobe(ctx, view, cityPoints, !preparedRoutes && !preparedWorldHubs && (!places.length || levels.shownRes < 8));
+            shadeGlobe(ctx, view, cityPoints);
         }
 
         const traceHexIntoPath = (cx: number, cy: number, vertsX: number[], vertsY: number[], scale: number) => {
@@ -1205,10 +1219,15 @@ export function DotMatrixGlobe({
         }
 
         const locationPoint = userLocation && mapPosition(userLocation, view, projection);
-        const localDetail = gl && levels.shownRes >= 8;
-        // Street, Classic and Survey already carry text in their raster tiles.
-        if (localDetail && places.length && (!activeTileAtlas || !tileLook || !isPerPixelTileSurface(tileLook))) {
+        const localDetail = gl && (levels.shownRes >= 8 || zoom >= 9);
+        const regionalDetail = gl && zoom >= 6 && !nativeType && !preparedRoutes && !preparedWorldHubs;
+        // Street's z2 tiles have no names. Clear our type before printed labels become legible.
+        const printed = activeTileAtlas && nativeType && !(tileLook === 'street' && activeTileAtlas.bounds[0] === 2);
+        const labelAlpha = printed ? Math.max(0, 1 - 3 * blend) : 1;
+        if (localDetail && places.length && labelAlpha === 1) {
             drawLocalPlaces(ctx, places, view, projection, locationPoint);
+        } else if (tileLook && labelAlpha && !preparedRoutes && !preparedWorldHubs) {
+            drawAtlasLabels(ctx, view, projection, atlasLabels, countryNames, visitedCities, regionalDetail ? places : [], tileLook, isDark, labelAlpha, locationPoint);
         }
 
         // The hex under the pointer, outlined, so a name on hover is plainly
@@ -1331,7 +1350,7 @@ export function DotMatrixGlobe({
 
         // Only request names for a settled view, never for tiles passed during a zoom.
         if (visibleRef.current && !moving && !drag.isDragging) {
-            const keys = localDetail ? placeTiles(view, projection) : '';
+            const keys = localDetail || regionalDetail ? placeTiles(view, projection, localDetail ? 10 : zoom) : '';
             if (keys !== placeKeys) setPlaceKeys(keys);
         }
 
@@ -1349,7 +1368,7 @@ export function DotMatrixGlobe({
             return;
         }
         anim.lastTime = -1;
-        if (gl && anim.progress > 0 && !reduced && !drag.holding) {
+        if (gl && anim.progress > 0 && !reduced && !drag.holding && !routeReplayRef.current) {
             // At rest on the globe: wake when the idle spin is due to start,
             // or when the lock runs out, whichever is later.
             const wait = Math.max(
@@ -1358,7 +1377,7 @@ export function DotMatrixGlobe({
             );
             spinTimerRef.current = window.setTimeout(requestDraw, Math.max(0, wait) + 16);
         }
-    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, sky, daylight, cityPoints, focusedDotKey, selectedKey, markerCell, userLocation, placeKeys, places, requestDraw, surface, preparedWorldHubs, preparedRoutes]);
+    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, sky, daylight, cityPoints, atlasLabels, countryNames, visitedCities, focusedDotKey, selectedKey, markerCell, userLocation, placeKeys, places, requestDraw, surface, preparedWorldHubs, preparedRoutes]);
 
     drawRef.current = draw;
 
@@ -1383,7 +1402,7 @@ export function DotMatrixGlobe({
         const pos = sampleLegPathAt(leg, routeReplay.legProgress);
         const lon = (pos.lon * Math.PI) / 180;
         const lat = (pos.lat * Math.PI) / 180;
-        drag.holding = true;
+        drag.velocityX = 0;
         drag.lastInteractionTime = performance.now();
         drag.zoomCursorX = 0;
         drag.zoomCursorY = 0;
@@ -1391,14 +1410,14 @@ export function DotMatrixGlobe({
         drag.targetOffsetLat = -lat;
         // Give short crossings enough room for the marker to travel between the ports.
         drag.targetZoom = leg.distanceKm < 1500
-            ? Math.min(40, 4800 / Math.max(1, leg.distanceKm))
+            ? Math.min(120, 4800 / Math.max(1, leg.distanceKm))
             : leg.distanceKm < 4500 ? 2.4 : 1.85;
         const flat = projectionRef.current;
         const flatCentre = lat >= flat.minLat && lat <= flat.maxLat ? flat.project(lon, lat) : null;
         drag.targetPanXNorm = flatCentre?.nx ?? null;
         drag.targetPanYNorm = flatCentre?.ny ?? null;
         requestDraw();
-    }, [routeReplay, requestDraw]);
+    }, [routeReplay, mode, projection, requestDraw]);
 
     // The palette is read from the page's theme class each frame, so a sleeping
     // loop has to be woken to repaint in the new one.
@@ -1667,6 +1686,7 @@ export function DotMatrixGlobe({
             dragRef.current.lastInteractionTime = performance.now();
             dragRef.current.velocityX = 0;
             releaseTargets(dragRef.current);
+            cancelFollow();
 
             // Lines (Firefox) and pages arrive as counts, not pixels.
             const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 800 : 1;
@@ -1709,6 +1729,7 @@ export function DotMatrixGlobe({
                 // Two fingers are a pinch, which a held selection would fight.
                 dragRef.current.touchGesture = 'drag';
                 releaseTargets(dragRef.current);
+                cancelFollow();
                 const dx = e.touches[0].clientX - e.touches[1].clientX;
                 const dy = e.touches[0].clientY - e.touches[1].clientY;
                 dragRef.current.pinchDist = Math.sqrt(dx * dx + dy * dy);
@@ -1731,7 +1752,10 @@ export function DotMatrixGlobe({
 
             if (e.touches.length === 1 && dragRef.current.isDragging) {
                 dragRef.current.lastInteractionTime = performance.now();
-                if (movedPastThreshold(dragRef.current, e.touches[0].clientX, e.touches[0].clientY)) releaseTargets(dragRef.current);
+                if (movedPastThreshold(dragRef.current, e.touches[0].clientX, e.touches[0].clientY)) {
+                    releaseTargets(dragRef.current);
+                    cancelFollow();
+                }
                 const dx = e.touches[0].clientX - dragRef.current.lastX;
                 const dy = e.touches[0].clientY - dragRef.current.lastY;
                 dragRef.current.lastX = e.touches[0].clientX;
@@ -1814,7 +1838,7 @@ export function DotMatrixGlobe({
                 canvas.removeEventListener('touchcancel', handleTouchEnd);
             }
         };
-    }, [activeTier, mode, touchAtPoint, requestDraw]);
+    }, [activeTier, mode, touchAtPoint, requestDraw, cancelFollow]);
 
     const handleMouseDown = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
         if (!activeTier) return;
@@ -1850,7 +1874,7 @@ export function DotMatrixGlobe({
             const moved = movedPastThreshold(drag, e.clientX, e.clientY);
             if (moved) {
                 releaseTargets(drag);
-                if (routeReplay?.follow) onReplayFollowCancel?.();
+                cancelFollow();
             }
             const dx = e.clientX - drag.lastX;
             const dy = e.clientY - drag.lastY;
@@ -1892,7 +1916,7 @@ export function DotMatrixGlobe({
         const { code, dotKey } = countryAtPoint(e.clientX, e.clientY);
         if (code === hoveredCountryRef.current && dotKey === drag.hoveredDotKey) return;
         setHover(code, dotKey);
-    }, [activeTier, mode, routeReplay?.follow, onReplayFollowCancel, routeAtClientPoint, onRouteHover, countryAtPoint, setHover, requestDraw]);
+    }, [activeTier, mode, cancelFollow, routeAtClientPoint, onRouteHover, countryAtPoint, setHover, requestDraw]);
 
     const handleMouseLeave = useCallback(() => {
         dragRef.current.isDragging = false;
@@ -1946,7 +1970,7 @@ export function DotMatrixGlobe({
         : shownRes >= 6
             ? ['https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9', 'Esri World Imagery']
             : ['https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/', 'NASA Blue Marble'];
-    const locationName = userLocation && shownRes >= 8 && nearbyPlace(places, userLocation);
+    const locationName = userLocation && placeKeys.startsWith('10/') && nearbyPlace(places, userLocation);
     const legend = (
         <div className="dot-matrix-legend" role="group" aria-label="Visited places">
             <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: surface ? legendAccent : legendPalette.city }} />{visitedCities?.length ?? 0} {visitedCities?.length === 1 ? 'city' : 'cities'}</span>
@@ -1980,7 +2004,6 @@ export function DotMatrixGlobe({
         // slot, flat or globe, and never resizes underneath the drawing.
         <div className={`dot-matrix-map-slot ${className}`}>
             <div className="dot-matrix-map-container">
-            {mode === '3d' && <div className="atlas-dial" aria-hidden="true" />}
             {!activeTier && (
                 <div className="dot-matrix-loading">
                     <div className="dot-matrix-loading-dots">
@@ -2026,7 +2049,7 @@ export function DotMatrixGlobe({
                                 {Object.entries(MAP_SURFACES).map(([value, label]) => (
                                     <DropdownMenuRadioItem key={value} value={value} className="flex-col gap-1 px-1 py-2 text-xs data-[state=checked]:bg-secondary">
                                         <span aria-hidden="true" className={`dot-matrix-surface-chip dot-matrix-surface-chip--${value}`} />
-                                        {label}
+                                        {value === 'survey' ? 'Military survey' : label}
                                     </DropdownMenuRadioItem>
                                 ))}
                             </DropdownMenuRadioGroup>
@@ -2143,7 +2166,7 @@ export function DotMatrixGlobe({
                     ))}
                     <div className="atlas-sources">
                         <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>
-                        {shownRes >= 8 && look !== 'classic' && look !== 'street' && <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>}
+                        {placeKeys && look !== 'classic' && look !== 'street' && <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>}
                         {surface && <a href={source[0]} target="_blank" rel="noopener noreferrer">{source[1]}</a>}
                     </div>
                 </div>
