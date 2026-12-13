@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { OptimalHolidayBridge, UserHoliday } from '@/lib/finance';
+import { normalizeLeavePolicy, type OptimalHolidayBridge, type UserHoliday } from '@/lib/finance';
+import { DEFAULT_PLAN_PREFS } from './plan-prefs';
 import type { LeaveBreak } from '@/lib/finance/leave-insights';
 import {
   bookingPreview,
@@ -17,8 +18,11 @@ import {
   describeRange,
   fmtDays,
   lastYearLine,
+  neighbourBreaks,
   planHeadline,
+  planLeaveYear,
   type BookingContext,
+  type LeavePlanInputs,
   type BookingDraft,
 } from './leave-model';
 
@@ -300,5 +304,37 @@ describe('carryInFrom', () => {
     expect(carryInFrom({ allowanceUsed: 20, remaining: 3 }, 0)).toBe(0);
     expect(carryInFrom(null, 5)).toBe(0);
     expect(carryInFrom({ allowanceUsed: 0, remaining: 25 }, 5)).toBe(0);
+  });
+});
+
+describe('neighbouring leave years', () => {
+  const inputs = (over: Partial<LeavePlanInputs> = {}): LeavePlanInputs => ({
+    asOf: '2027-02-01', thisLeaveYear: 2027, allowance: 25, holidays: [], region: 'england-and-wales',
+    fetchedBankHolidays: [], fetchedBankHolidaysMap: {}, birthdayLeaveEnabled: false, birthday: null,
+    policy: normalizeLeavePolicy({ maxCarryOverDays: 5 }), optimizeFor: 'best_value',
+    prefsFor: () => DEFAULT_PLAN_PREFS, ...over,
+  });
+
+  it("draws the next year's breaks exactly as that year's own page plans them", () => {
+    const own = planLeaveYear(2028, inputs()).bridges.filter(b => b.recommended);
+    expect(own.length).toBeGreaterThan(0);
+    expect(neighbourBreaks(2027, inputs())).toEqual(own);
+  });
+
+  it('plans the next year with the days this one carries over', () => {
+    const used = inputs({ holidays: [hol('march', '2027-03-01', '2027-03-05', { count: 5 })] });
+    expect(planLeaveYear(2028, used).carriedInDays).toBe(5);
+    // Nothing used this year, so nothing is carried, as on that year's page.
+    expect(planLeaveYear(2028, inputs()).carriedInDays).toBe(0);
+  });
+
+  it('asks each neighbouring year for its own preferences, and skips years already past', () => {
+    const asked: number[] = [];
+    const prefsFor = (y: number) => { asked.push(y); return DEFAULT_PLAN_PREFS; };
+    neighbourBreaks(2028, inputs({ prefsFor }));
+    expect([...asked].sort()).toEqual([2027, 2029]);
+    asked.length = 0;
+    neighbourBreaks(2027, inputs({ prefsFor }));
+    expect(asked).toEqual([2028]);
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEmptyTaxConfig, currentTaxYear, isPetsCategory } from './finance-defaults';
+import { currentTaxYear, isPetsCategory } from './finance-defaults';
 import type { BudgetCategory } from './finance-types';
 
 const cat = (name: string): BudgetCategory => ({
@@ -35,12 +35,5 @@ describe('currentTaxYear', () => {
 
   it('is the year itself from 6 April', () => {
     expect(currentTaxYear(new Date(2027, 3, 6))).toBe(2027);
-  });
-});
-
-describe('createEmptyTaxConfig', () => {
-  it('is effective from that tax year\'s 6 April', () => {
-    expect(createEmptyTaxConfig(new Date(2027, 3, 5)).effectiveFrom).toBe('2026-04-06');
-    expect(createEmptyTaxConfig(new Date(2027, 3, 6)).effectiveFrom).toBe('2027-04-06');
   });
 });

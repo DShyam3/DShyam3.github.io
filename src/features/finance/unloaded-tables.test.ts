@@ -12,7 +12,7 @@ const plan = (overrides: Partial<FailedLoadInput>) => planFailedLoad({
   rowsOnScreenFor: 'self',
   loadingFor: 'self',
   previous: [],
-  sharedLoaded: new Set(['tax_configs', 'recurring_templates', 'credit_bureaus', 'holiday_defaults', 'budget_presets']),
+  sharedLoaded: new Set(['recurring_templates', 'credit_bureaus', 'holiday_defaults', 'budget_presets']),
   ...overrides,
 });
 
@@ -36,10 +36,10 @@ describe('planFailedLoad after a switch', () => {
   });
 
   it('keeps a shared table that has loaded, since every profile is shown the same', () => {
-    expect(plan({ failed: ['tax_configs', 'debts'], rowsOnScreenFor: 'self', loadingFor: 'partner' })).toEqual({
+    expect(plan({ failed: ['credit_bureaus', 'debts'], rowsOnScreenFor: 'self', loadingFor: 'partner' })).toEqual({
       clear: ['debts'],
       unloaded: ['debts'],
-      kept: ['tax_configs'],
+      kept: ['credit_bureaus'],
     });
   });
 
@@ -71,8 +71,8 @@ describe('planFailedLoad on a refresh of the same profile', () => {
 
 describe('planFailedLoad for shared tables never loaded', () => {
   it('reports them, since the page holds empty fallbacks', () => {
-    const result = plan({ failed: ['tax_configs'], rowsOnScreenFor: null, sharedLoaded: new Set() });
-    expect(result).toEqual({ clear: [], unloaded: ['tax_configs'], kept: [] });
+    const result = plan({ failed: ['credit_bureaus'], rowsOnScreenFor: null, sharedLoaded: new Set() });
+    expect(result).toEqual({ clear: [], unloaded: ['credit_bureaus'], kept: [] });
   });
 });
 
@@ -85,7 +85,7 @@ describe('coversAllProfileData', () => {
 
 describe('describeTables', () => {
   it('names each collection once, in order', () => {
-    expect(describeTables(['budget_categories', 'budget_items', 'transactions', 'tax_configs'])).toBe('budget, transactions, tax rates');
+    expect(describeTables(['budget_categories', 'budget_items', 'transactions', 'credit_bureaus'])).toBe('budget, transactions, credit bureau settings');
   });
 
   it('names the lists loaded on their own', () => {

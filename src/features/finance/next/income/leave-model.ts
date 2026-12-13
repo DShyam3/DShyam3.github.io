@@ -17,6 +17,8 @@ import {
   isCountableLeaveRange,
   isHalfDay,
   isoOfEpochDay,
+  normalizeLeavePolicy,
+  planOptimalHolidays,
   removeHolidayWithBirthdayRestoration,
   resolveBankHolidaysForRange,
   resolveBankHolidaysForYear,
@@ -31,7 +33,9 @@ import {
   type UkHolidayRegion,
   type UserHoliday,
 } from '@/lib/finance';
-import type { LeaveBreak, LeaveIssue } from '@/lib/finance/leave-insights';
+import { summarizeLeaveYear, type LeaveBreak, type LeaveInsightOptions, type LeaveIssue } from '@/lib/finance/leave-insights';
+import type { BuyLeaveCostModel, OptimalHolidayPlan, OptimalLeaveObjective } from '@/lib/finance/holiday-planner';
+import { plannerPrefs, type PlanPrefs } from './plan-prefs';
 
 // --- Display ---------------------------------------------------------------
 
@@ -514,6 +518,65 @@ const fail = (title: string, description: string): BookingResult => ({ ok: false
  */
 export const carryInFrom = (before: { allowanceUsed: number; remaining: number } | null, maxCarryOverDays: number): number =>
   !before || maxCarryOverDays <= 0 || before.allowanceUsed <= 0 ? 0 : Math.min(maxCarryOverDays, Math.max(0, before.remaining));
+
+/** Bank holidays a leave year's page uses: the years it spans and one either side. */
+export function bankHolidaysAround(
+  year: number,
+  endYear: number,
+  region: UkHolidayRegion,
+  fetchedDates?: string[],
+  fetchedMap?: Record<string, string>,
+): { dates: string[]; map: Record<string, string> } {
+  const map: Record<string, string> = {};
+  const dates: string[] = [];
+  for (const y of new Set([year - 1, year, endYear, endYear + 1])) {
+    const resolved = resolveBankHolidaysForYear(y, region, fetchedDates, fetchedMap);
+    for (const d of resolved.dates) {
+      if (!map[d]) dates.push(d);
+      map[d] = resolved.map[d] || 'Bank Holiday';
+    }
+  }
+  dates.sort();
+  return { dates, map };
+}
+
+/** Everything a leave year's plan depends on apart from the year itself. */
+export interface LeavePlanInputs extends Omit<LeaveInsightOptions, 'year' | 'carriedInDays' | 'bankHolidays' | 'bankHolidaysMap' | 'region' | 'holidays'> {
+  region: UkHolidayRegion;
+  holidays: UserHoliday[];
+  /** The leave year holding today: it plans from today, and years before it are not planned. */
+  thisLeaveYear: number;
+  optimizeFor: OptimalLeaveObjective;
+  buyLeaveCost?: BuyLeaveCostModel;
+  prefsFor: (year: number) => PlanPrefs;
+}
+
+/**
+ * A leave year's plan, as its own page draws it: that year's preferences, the
+ * days carried in from the year before and its bank holidays. The months shown
+ * either side of a year come from this same call, so they always agree with
+ * the neighbouring year's page.
+ */
+export function planLeaveYear(year: number, inputs: LeavePlanInputs): OptimalHolidayPlan {
+  const { thisLeaveYear, optimizeFor, buyLeaveCost, prefsFor, ...summaryOptions } = inputs;
+  const policy = normalizeLeavePolicy(inputs.policy);
+  const { endYear } = getLeaveYearBounds(year, policy.leaveYearStartMonth);
+  const bank = bankHolidaysAround(year, endYear, inputs.region, inputs.fetchedBankHolidays, inputs.fetchedBankHolidaysMap);
+  return planOptimalHolidays({
+    year, region: inputs.region, annualAllowance: inputs.allowance, bankHolidays: bank.dates, bankHolidaysMap: bank.map,
+    existingHolidays: inputs.holidays, birthdayLeaveEnabled: inputs.birthdayLeaveEnabled,
+    birthdayLeaveRule: inputs.birthdayLeaveRule, birthday: inputs.birthday,
+    asOfDate: year === thisLeaveYear ? inputs.asOf : undefined,
+    policy, carriedInDays: carryInFrom(summarizeLeaveYear({ ...summaryOptions, year: year - 1 }), policy.maxCarryOverDays),
+    buyLeaveCost, optimizeFor, ...plannerPrefs(prefsFor(year)),
+  });
+}
+
+/** The recommended breaks of the leave years either side of `year`, for drawing their dates near its edges. */
+export function neighbourBreaks(year: number, inputs: LeavePlanInputs): OptimalHolidayBridge[] {
+  const recommended = (y: number) => planLeaveYear(y, inputs).bridges.filter(b => b.recommended);
+  return [...(year - 1 >= inputs.thisLeaveYear ? recommended(year - 1) : []), ...recommended(year + 1)];
+}
 
 /**
  * Whether the booking form can change this entry without losing anything. It

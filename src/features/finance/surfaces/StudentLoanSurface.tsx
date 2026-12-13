@@ -55,6 +55,7 @@ import {
 } from '@/lib/finance';
 import { useFinanceData } from '../FinanceDataContext';
 import { isBorrowing } from '@/lib/finance/student-loan';
+import { UK_TAX_YEAR_LABEL } from '@/lib/finance/uk-tax-core';
 import { isStudentLoanDebt, useDebtMutations } from '../useDebtMutations';
 import { useStudentLoanRules } from '../useStudentLoanRules';
 import { SurfaceHero } from '../components/SurfaceHero';
@@ -731,7 +732,7 @@ export default function StudentLoanSurface() {
               {numberField('sl-lag', 'Income-linked interest lands', confirmLag, setConfirmLag, 'months after April')}
             </div>
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>Repayment threshold {formatGBP(planRules(plan).threshold)} at {planRules(plan).repaymentRate}%, from your tax settings.</span>
+              <span>Repayment threshold {formatGBP(planRules(plan).threshold)} at {planRules(plan).repaymentRate}%, {UK_TAX_YEAR_LABEL} rules.</span>
               <InfoTip title="How interest is worked out">
                 <ul className="list-disc space-y-1 pl-4">
                   <li>

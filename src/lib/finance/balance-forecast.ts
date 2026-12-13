@@ -134,7 +134,7 @@ export const forecastBalance = (input: BalanceForecastInput): BalanceForecast =>
   const lastDay = todayDay + days - 1;
   const lastDate = isoOfEpochDay(lastDay);
 
-  const cashAccounts = input.accounts.filter(account => account.type === 'checking');
+  const cashAccounts = input.accounts.filter(account => account.type === 'checking' && !account.closedOn);
   if (cashAccounts.length === 0) return unavailable('no_cash_account');
   let startPence = 0;
   for (const account of cashAccounts) {

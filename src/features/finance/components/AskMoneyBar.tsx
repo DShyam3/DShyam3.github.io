@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { Search, Sparkles, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { useFinanceData } from '../FinanceDataContext';
-import { useFinanceTotals } from '../useFinanceTotals';
+import type { BalanceForecastState } from '../useBalanceForecast';
 import { toISODate } from '@/lib/finance/dates';
 import { detectSubscriptionLifecycles } from '@/lib/finance/subscription-lifecycle';
 import { computeUkTaxWrappers, reconstructNetWorthHistory } from '@/lib/finance/net-worth-history';
-import { computeSafeToSpend } from '@/lib/finance/pacing';
+import { safeToSpendUntilPayday } from '@/lib/finance/pacing';
+import { holdingsMarketValue } from '@/lib/finance/net-worth';
 import { answerFinanceQuestion } from '@/lib/finance/ask-money';
 
 const QUICK_PROMPTS = [
@@ -16,7 +17,7 @@ const QUICK_PROMPTS = [
   'ISA & Pension',
 ] as const;
 
-export function AskMoneyBar() {
+export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
   const {
     mockTransactions,
     spendingLedger,
@@ -26,7 +27,7 @@ export function AskMoneyBar() {
     netWorthHistory,
     payslips,
   } = useFinanceData();
-  const { unpaidRecurrings } = useFinanceTotals();
+  const { forecast, ready } = balance;
   const [query, setQuery] = useState('');
   const [submitted, setSubmitted] = useState('');
   const [focused, setFocused] = useState(false);
@@ -36,10 +37,7 @@ export function AskMoneyBar() {
   // Only compute full answer context once the user submits a question
   const answer = useMemo(() => {
     if (!submitted.trim()) return null;
-    const holdingsValue = investmentHoldings.reduce(
-      (sum, h) => sum + (h.currentPriceKnown === false ? 0 : h.shares * h.currentPrice),
-      0,
-    );
+    const holdingsValue = holdingsMarketValue(investmentHoldings);
     const subscriptions = detectSubscriptionLifecycles(spendingLedger, today);
     const netWorth = reconstructNetWorthHistory({
       accounts: bankAccounts,
@@ -57,10 +55,8 @@ export function AskMoneyBar() {
       payslips,
       today,
     });
-    const safeToSpend = computeSafeToSpend({
-      accounts: bankAccounts,
-      unpaidBillsAmount: unpaidRecurrings,
-    });
+    // Same gate as the card: before the bills load the forecast would leave them out.
+    const safeToSpend = ready ? safeToSpendUntilPayday({ forecast, accounts: bankAccounts, today }) : null;
     return answerFinanceQuestion(submitted, {
       spendingLedger,
       subscriptions,
@@ -69,7 +65,7 @@ export function AskMoneyBar() {
       safeToSpend,
       today,
     });
-  }, [submitted, mockTransactions, spendingLedger, bankAccounts, debts, investmentHoldings, netWorthHistory, payslips, unpaidRecurrings, today]);
+  }, [submitted, mockTransactions, spendingLedger, bankAccounts, debts, investmentHoldings, netWorthHistory, payslips, forecast, ready, today]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

@@ -7,6 +7,7 @@
  * cumulative spend curve from previous cycles.
  */
 
+import type { BalanceForecast } from './balance-forecast';
 import { epochDay, isoOfEpochDay } from './dates';
 
 export type SpendCycleMode = 'payday' | 'calendar';
@@ -43,13 +44,6 @@ export interface LiquidCashBreakdown {
   cashAndSavings: number;
   liveCreditCardDebt: number;
   netLiquidCash: number;
-}
-
-export interface SafeToSpendBreakdown {
-  checkingCash: number;
-  unpaidBills: number;
-  liveCreditCardDebt: number;
-  safeToSpend: number;
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -275,20 +269,52 @@ export function computeLiquidCash(
   };
 }
 
+export interface SafeToSpendUntilPayday {
+  /** startBalance - billsBeforePayday - liveCreditCardDebt, exactly; may be negative. */
+  safeToSpend: number;
+  startBalance: number;
+  billsBeforePayday: number;
+  liveCreditCardDebt: number;
+  nextPayday: string | null;
+  /** The payday (exclusive), or the last day of the month (inclusive) when none is known. */
+  until: string;
+  overdueCount: number;
+  overdueTotal: number;
+  unplacedCount: number;
+  /** Bills left out of the cash forecast (not paid from a current account) dated inside the window. */
+  excludedCount: number;
+}
+
 /**
- * True disposable cash: Checking cash minus unpaid bills and live credit card
- * balances so you never accidentally spend money already owed on cards.
+ * Safe to spend until the next payday: the current accounts' balance now, less
+ * the bills the forecast places before pay lands, less card balances owed.
+ * Null when the forecast is unavailable: no figure is better than a guessed one.
  */
-export function computeSafeToSpend(params: {
+export function safeToSpendUntilPayday(params: {
+  forecast: BalanceForecast;
   accounts: readonly { type: string; balance: number; closedOn?: string | null }[];
-  unpaidBillsAmount: number;
-}): SafeToSpendBreakdown {
-  const { checkingCash, liveCreditCardDebt } = computeLiquidCash(params.accounts);
-  const unpaidBills = round2(Math.max(0, params.unpaidBillsAmount));
+  today: string;
+}): SafeToSpendUntilPayday | null {
+  const { forecast, accounts, today } = params;
+  if (forecast.available !== true) return null;
+  const { liveCreditCardDebt } = computeLiquidCash(accounts);
+  const nextPayday = forecast.events.find(e => e.kind === 'pay' && e.date >= today)?.date ?? null;
+  const [y, m] = today.split('-').map(Number);
+  const monthEnd = isoOfEpochDay(Math.floor(Date.UTC(y, m, 0) / 86_400_000));
+  const until = nextPayday ?? monthEnd;
+  const inWindow = (d: string): boolean => d >= today && (nextPayday ? d < until : d <= until);
+
+  const billsBeforePayday = round2(forecast.events.filter(e => e.kind === 'bill' && inWindow(e.date)).reduce((s, e) => s + e.amount, 0));
   return {
-    checkingCash,
-    unpaidBills,
+    safeToSpend: round2(forecast.startBalance - billsBeforePayday - liveCreditCardDebt),
+    startBalance: forecast.startBalance,
+    billsBeforePayday,
     liveCreditCardDebt,
-    safeToSpend: round2(checkingCash - unpaidBills - liveCreditCardDebt),
+    nextPayday,
+    until,
+    overdueCount: forecast.overdue.length,
+    overdueTotal: round2(forecast.overdue.reduce((s, o) => s + o.amount, 0)),
+    unplacedCount: forecast.unplaced.length,
+    excludedCount: forecast.excluded.filter(o => inWindow(o.date)).length,
   };
 }

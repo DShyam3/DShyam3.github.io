@@ -3,15 +3,16 @@ import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip 
 import { InfoTip } from '@/components/ui/info-tip';
 import { useFinanceData } from '../FinanceDataContext';
 import { useFinanceTotals } from '../useFinanceTotals';
+import type { BalanceForecastState } from '../useBalanceForecast';
 import { formatGBP } from '../utils/calculations';
 import { formatDate } from '@/lib/format-date';
 import { toISODate } from '@/lib/finance/dates';
-import { computeSafeToSpend, computeSpendPacing, inferPaydayFromRecords, type SpendCycleMode } from '@/lib/finance/pacing';
+import { computeSpendPacing, inferPaydayFromRecords, safeToSpendUntilPayday, type SpendCycleMode } from '@/lib/finance/pacing';
 import { cn } from '@/lib/utils';
 
-export function SpendPacingCard() {
+export function SpendPacingCard({ balance }: { balance: BalanceForecastState }) {
   const { spendingLedger, bankAccounts, payslips, settings } = useFinanceData();
-  const { totalBudget, unpaidRecurrings } = useFinanceTotals();
+  const { totalBudget } = useFinanceTotals();
   const [cycleMode, setCycleMode] = useState<SpendCycleMode>('payday');
 
   const today = toISODate(new Date());
@@ -25,23 +26,36 @@ export function SpendPacingCard() {
     [payslips, spendingLedger, settings.payDayOfMonth],
   );
 
-  const hasPayday = inferredPayday.dayOfMonth !== null;
+  // A payday set in Tax & Income is the one the forecast uses, so it sets the cycle too; payslips only fill in when none is set.
+  const payDayOfMonth = (settings.paydaySchedule ?? 'monthly_date') === 'monthly_date' && settings.payDayOfMonth
+    ? settings.payDayOfMonth
+    : inferredPayday.dayOfMonth;
+  const hasPayday = payDayOfMonth !== null;
 
   const pacing = useMemo(
     () => computeSpendPacing({
       transactions: spendingLedger,
       today,
       cycleMode: hasPayday ? cycleMode : 'calendar',
-      payDayOfMonth: inferredPayday.dayOfMonth,
+      payDayOfMonth,
       monthlyBudget: totalBudget > 0 ? totalBudget : null,
     }),
-    [spendingLedger, today, cycleMode, hasPayday, inferredPayday.dayOfMonth, totalBudget],
+    [spendingLedger, today, cycleMode, hasPayday, payDayOfMonth, totalBudget],
   );
 
+  const { forecast, ready } = balance;
+  // Until the bills have loaded the forecast would leave them out, so no figure is shown.
   const safeToSpend = useMemo(
-    () => computeSafeToSpend({ accounts: bankAccounts, unpaidBillsAmount: unpaidRecurrings }),
-    [bankAccounts, unpaidRecurrings],
+    () => (ready ? safeToSpendUntilPayday({ forecast, accounts: bankAccounts, today }) : null),
+    [ready, forecast, bankAccounts, today],
   );
+  const leftOut = safeToSpend
+    ? [
+        safeToSpend.overdueCount > 0 && `${safeToSpend.overdueCount} overdue bill${safeToSpend.overdueCount === 1 ? '' : 's'} (${formatGBP(safeToSpend.overdueTotal)})`,
+        safeToSpend.unplacedCount > 0 && `${safeToSpend.unplacedCount} bill${safeToSpend.unplacedCount === 1 ? '' : 's'} with no date or amount`,
+        safeToSpend.excludedCount > 0 && `${safeToSpend.excludedCount} paid from other accounts`,
+      ].filter(Boolean)
+    : [];
 
   const paceDelta = pacing.deltaVsHistorical ?? pacing.deltaVsBudget;
   const paceLabel = pacing.deltaVsHistorical !== null ? 'your usual pace' : 'budget pace';
@@ -57,29 +71,37 @@ export function SpendPacingCard() {
         <div className="lg:col-span-5 space-y-3 min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-xs font-sans font-medium text-muted-foreground">
-              Safe to spend until {pacing.cycleMode === 'payday' ? `payday (${formatDate(pacing.cycleEnd)})` : formatDate(pacing.cycleEnd)}
+              Safe to spend until {safeToSpend?.nextPayday ? `payday (${formatDate(safeToSpend.nextPayday)})` : formatDate(safeToSpend?.until ?? pacing.cycleEnd)}
             </span>
             <InfoTip title="Safe to spend">
-              <p>Active checking cash minus live credit card balances and unpaid bills due this month. Closed accounts are excluded.</p>
+              <p>
+                The lowest your current accounts reach before payday, after the bills the forecast places before then,
+                less what your credit cards owe. An overdraft counts against it; day-to-day spending is not included.
+              </p>
+              <p>A card repayment set up as a bill is counted twice: once as a bill and again in the card balance.</p>
             </InfoTip>
           </div>
 
           <div className={cn(
             'text-3xl sm:text-4xl font-bold font-mono tabular-nums tracking-tight',
-            safeToSpend.safeToSpend < 0 ? 'text-destructive' : 'text-foreground',
+            safeToSpend && safeToSpend.safeToSpend < 0 ? 'text-destructive' : 'text-foreground',
           )}>
-            {safeToSpend.safeToSpend < 0
-              ? `-${formatGBP(Math.abs(safeToSpend.safeToSpend))}`
-              : formatGBP(safeToSpend.safeToSpend)}
+            {safeToSpend ? formatGBP(safeToSpend.safeToSpend) : '—'}
           </div>
 
-          <p className="text-xs font-sans text-muted-foreground leading-relaxed">
-            <span className="font-mono text-foreground">{formatGBP(safeToSpend.checkingCash)}</span> checking
-            {' − '}
-            <span className="font-mono text-foreground">{formatGBP(safeToSpend.liveCreditCardDebt)}</span> cards
-            {' − '}
-            <span className="font-mono text-foreground">{formatGBP(safeToSpend.unpaidBills)}</span> unpaid bills
-          </p>
+          {safeToSpend && (
+            <p className="text-xs font-sans text-muted-foreground leading-relaxed">
+              <span className="font-mono text-foreground">{formatGBP(safeToSpend.startBalance)}</span> in current accounts
+              {' − '}
+              <span className="font-mono text-foreground">{formatGBP(safeToSpend.billsBeforePayday)}</span>{' '}
+              bills before payday
+              {' − '}
+              <span className="font-mono text-foreground">{formatGBP(safeToSpend.liveCreditCardDebt)}</span> cards
+            </p>
+          )}
+          {leftOut.length > 0 && (
+            <p className="text-xs font-sans text-muted-foreground">Not counted: {leftOut.join(', ')}.</p>
+          )}
 
           <div className="pt-2 border-t border-border/25 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-sans">
             <span className="text-muted-foreground">

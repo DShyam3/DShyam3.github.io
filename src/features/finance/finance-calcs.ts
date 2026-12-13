@@ -2,8 +2,8 @@
  * The two big derivations the finance views share: the pay breakdown, and when
  * the next payday actually lands.
  *
- * Both were closures inside FinancePage over `settings`, `taxConfig` and the
- * bank-holiday list, which is why Home and Income could not be pulled apart
+ * Both were closures inside FinancePage over `settings` and the bank-holiday
+ * list, which is why Home and Income could not be pulled apart
  * (REHAUL_PLAN.md 7.2c-i). Taking their inputs as arguments makes them
  * ordinary functions any surface can call.
  *
@@ -31,40 +31,8 @@ import type {
   CashBenefitAfterTax,
   FinanceSettings,
   PackageBenefit,
-  TaxConfig,
   UserHoliday,
 } from '@/features/finance/finance-types';
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-
-/**
- * Picks the rate set that was in force on a given UK calendar date.
- *
- * Falling back to a future configuration would silently rewrite history, so a
- * caller must add the missing historical rates instead.
- *
- * `calculateFinance` no longer reads the result: income tax, NI and student
- * loans come from the same engine as the Tax Calculator. The rows stay for the
- * admin rate editor and anything else that wants the timeline.
- */
-export const selectTaxConfigForDate = (
-  taxConfigs: readonly TaxConfig[],
-  asOfDate: string,
-): TaxConfig => {
-  if (!ISO_DATE.test(asOfDate)) {
-    throw new TypeError('Tax configuration selection requires a YYYY-MM-DD date.');
-  }
-
-  const config = taxConfigs
-    .filter(candidate => ISO_DATE.test(candidate.effectiveFrom) && candidate.effectiveFrom <= asOfDate)
-    .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
-
-  if (!config) {
-    throw new RangeError(`No tax configuration is available for ${asOfDate}.`);
-  }
-
-  return config;
-};
 
 const PENSION_METHOD: Record<FinanceSettings['pensionType'], UkPensionMethod> = {
   net_pay: 'net-pay',
@@ -84,9 +52,8 @@ export const benefitValueOf = (benefit: PackageBenefit, grossSalary: number): nu
  * Income tax, National Insurance and student loans come from
  * `calculateUkTax` in lib/finance/uk-tax-calculator.ts, the engine the Tax
  * Calculator runs, so the two pages agree for Scottish and relief-at-source
- * profiles. That engine describes one tax year (2026/27): `_taxConfigs` and
- * `_asOfDate` are accepted so callers need not change, but neither affects a
- * figure, and no tax configuration needs to exist.
+ * profiles. That engine describes one tax year (2026/27), so no tax
+ * configuration is read.
  *
  * The pension percentage is the gross contribution. What leaves pay for it is
  * `personalPensionRate` (80% of it under relief at source), and

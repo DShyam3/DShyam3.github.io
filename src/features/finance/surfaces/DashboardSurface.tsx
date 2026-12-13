@@ -21,7 +21,7 @@ import { useFinanceAlerts } from '../useFinanceAlerts';
 import { newestTransactions } from '../finance-rows';
 import { useTrueLayer } from '../useTrueLayer';
 import { useMerchantLogos } from '../useMerchantLogos';
-import { useRecurringEvidence } from '../useRecurringEvidence';
+import { useBalanceForecast } from '../useBalanceForecast';
 import { getDueDateText, isDueThisMonth } from '../finance-defaults';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { formatDate } from '@/lib/format-date';
@@ -67,7 +67,9 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
   const alerts = useFinanceAlerts(todayIso);
   const { trueLayerStatus, isSyncingTrueLayer, syncAvailableAt, syncTrueLayer } = useTrueLayer(refreshAfterBankSync);
   const merchantLogos = useMerchantLogos();
-  const paymentEvidence = useRecurringEvidence(true);
+  // One forecast for the page: the card, the Ask bar and the bill list below share its bank matches.
+  const balance = useBalanceForecast();
+  const paymentEvidence = balance.payments;
   const setActiveTab = (tab: TabKey) => navigate(pathForTab(tab));
 
   const { breakdownRates, nextPayday, currentMonth } = useFinanceTotals();
@@ -125,16 +127,16 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
   return (
     <div className="space-y-6">
       {/* 1. Calm Command Bar */}
-      {hasLoaded ? <AskMoneyBar /> : null}
+      {hasLoaded ? <AskMoneyBar balance={balance} /> : null}
 
       {exclusionsUnreliable && (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-xs font-sans text-destructive">
-          Transfers could not load — totals and pacing may be overstated until they reload.
+          Transfers could not load — totals, pacing and safe to spend may be off until they reload.
         </div>
       )}
 
       {/* 2. One Hero: Safe to spend until payday + Spend pacing curve */}
-      <SpendPacingCard />
+      <SpendPacingCard balance={balance} />
 
       {/* 3. Inline Copilot-style Assistant Stack (exceptions only) */}
       {hasLoaded && (

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   academicYearDraws,
   assumptionsFor,
+  engineStudentLoanPlanRules,
   balanceOnMonth,
   firstRepaymentDue,
   incomeByTaxYear,
@@ -26,6 +27,7 @@ import {
   type StudentLoanRateRow,
   type StudentLoanSimInput,
 } from './student-loan';
+import { ukStudentLoanRules } from './uk-tax-core';
 
 describe('studentLoanMonthlyRepayment', () => {
   it('is 9% of income above the threshold, per month, rounded to pence', () => {
@@ -45,6 +47,16 @@ describe('studentLoanMonthlyRepayment', () => {
   it('is zero for a zero or negative rate', () => {
     expect(studentLoanMonthlyRepayment(40000, 29385, 0)).toBe(0);
     expect(studentLoanMonthlyRepayment(40000, 29385, -9)).toBe(0);
+  });
+});
+
+describe('engineStudentLoanPlanRules', () => {
+  it('reads every plan from the tax engine', () => {
+    const r = ukStudentLoanRules();
+    for (const plan of ['plan1', 'plan2', 'plan4', 'plan5'] as const) {
+      expect(engineStudentLoanPlanRules(plan)).toEqual({ threshold: r.undergradThreshold[plan], ratePercent: 9 });
+    }
+    expect(engineStudentLoanPlanRules('postgrad')).toEqual({ threshold: r.postgradThreshold, ratePercent: 6 });
   });
 });
 

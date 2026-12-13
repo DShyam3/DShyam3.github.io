@@ -6,6 +6,7 @@
  */
 
 import type { StudentLoanPlanKey } from './debt';
+import { ukStudentLoanRules } from './uk-tax-core';
 
 /** @internal Shared with `./student-loan-simulation` and `./student-loan-ledger`. */
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -401,3 +402,10 @@ export interface StudentLoanSimResult {
    */
   anchorCheck?: { date: string; slcBalance: number; rebuiltBalance: number; gap: number };
 }
+
+/** A plan's repayment threshold (£/yr) and rate (percent) from the tax engine. */
+export const engineStudentLoanPlanRules = (plan: StudentLoanPlanKey): { threshold: number; ratePercent: number } => {
+  const r = ukStudentLoanRules();
+  if (plan === 'postgrad') return { threshold: r.postgradThreshold, ratePercent: r.postgradRate * 100 };
+  return { threshold: r.undergradThreshold[plan], ratePercent: r.undergradRate * 100 };
+};

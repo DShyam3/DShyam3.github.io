@@ -10,7 +10,7 @@
 import { canonicalMerchantName, resolveMerchant } from './merchant';
 import type { SubscriptionRadarSummary } from './subscription-lifecycle';
 import type { HistoricalNetWorthResult, UkTaxWrapperProgress } from './net-worth-history';
-import type { SafeToSpendBreakdown } from './pacing';
+import type { SafeToSpendUntilPayday } from './pacing';
 
 export interface AskMoneyAnswer {
   headline: string;
@@ -23,7 +23,7 @@ export interface AskMoneyContext {
   subscriptions: SubscriptionRadarSummary;
   netWorth: HistoricalNetWorthResult;
   taxWrappers: UkTaxWrapperProgress;
-  safeToSpend: SafeToSpendBreakdown;
+  safeToSpend: SafeToSpendUntilPayday | null;
   today: string;
 }
 
@@ -72,14 +72,19 @@ export function answerFinanceQuestion(rawQuery: string, ctx: AskMoneyContext): A
   if (/\b(net worth|wealth|safe to spend|disposable|where do i stand)\b/.test(lower)) {
     const nw = ctx.netWorth;
     const sts = ctx.safeToSpend;
+    const netWorthText = `Net worth: ${nw.currentNetWorth < 0 ? '-' : ''}${gbp(nw.currentNetWorth)}`;
+    const assetsText = `Assets ${gbp(nw.currentAssets)} minus liabilities ${gbp(nw.currentLiabilities)}.`;
+    const rows = [
+      { label: 'Total assets', value: gbp(nw.currentAssets) },
+      { label: 'Total liabilities', value: gbp(nw.currentLiabilities) },
+    ];
+    if (sts === null) {
+      return { headline: `${netWorthText} · Safe to spend is not available yet.`, detail: assetsText, rows };
+    }
     return {
-      headline: `Net worth: ${nw.currentNetWorth < 0 ? '-' : ''}${gbp(nw.currentNetWorth)} · Safe to spend: ${sts.safeToSpend < 0 ? '-' : ''}${gbp(sts.safeToSpend)}`,
-      detail: `Assets ${gbp(nw.currentAssets)} minus liabilities ${gbp(nw.currentLiabilities)}. Checking ${gbp(sts.checkingCash)} minus ${gbp(sts.unpaidBills)} unpaid bills and ${gbp(sts.liveCreditCardDebt)} card balances.`,
-      rows: [
-        { label: 'Total assets', value: gbp(nw.currentAssets) },
-        { label: 'Total liabilities', value: gbp(nw.currentLiabilities) },
-        { label: 'Safe to spend', value: `${sts.safeToSpend < 0 ? '-' : ''}${gbp(sts.safeToSpend)}` },
-      ],
+      headline: `${netWorthText} · Safe to spend: ${sts.safeToSpend < 0 ? '-' : ''}${gbp(sts.safeToSpend)}`,
+      detail: `${assetsText} Current accounts ${sts.startBalance < 0 ? '-' : ''}${gbp(sts.startBalance)} minus ${gbp(sts.billsBeforePayday)} bills before payday and ${gbp(sts.liveCreditCardDebt)} card balances.`,
+      rows: [...rows, { label: 'Safe to spend', value: `${sts.safeToSpend < 0 ? '-' : ''}${gbp(sts.safeToSpend)}` }],
     };
   }
 

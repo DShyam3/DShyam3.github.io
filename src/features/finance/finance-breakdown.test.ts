@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calculateFinance, selectTaxConfigForDate } from './finance-calcs';
-import type { FinanceSettings, TaxConfig } from './finance-types';
+import { calculateFinance } from './finance-calcs';
+import type { FinanceSettings } from './finance-types';
 
 const sampleSettings: FinanceSettings = {
   grossSalary: 55000,
@@ -16,25 +16,6 @@ const sampleSettings: FinanceSettings = {
   workingHoursPerDay: 8,
   taxYear: 2026,
   ukRegion: 'england-and-wales',
-};
-
-const sampleTaxConfig: TaxConfig = {
-  effectiveFrom: '2026-04-06',
-  studentLoanThresholds: { none: Infinity, plan1: 24990, plan2: 27295, plan4: 31395, plan5: 25000, postgrad: 21000 },
-  studentLoanRates: { none: 0, plan1: 0.09, plan2: 0.09, plan4: 0.09, plan5: 0.09, postgrad: 0.06 },
-  incomeTaxBands: {
-    basicRateLimit: 37700,
-    higherRateLimit: 125140,
-    basicRatePercent: 20,
-    higherRatePercent: 40,
-    additionalRatePercent: 45,
-  },
-  nationalInsuranceBands: {
-    lowerThreshold: 12570,
-    upperThreshold: 50270,
-    mainRatePercent: 8,
-    upperRatePercent: 2,
-  },
 };
 
 describe('calculateFinance breakdown modes', () => {
@@ -84,29 +65,6 @@ describe('calculateFinance breakdown modes', () => {
     // Verify daily is weekly / 5
     expect(standard.postTax.daily).toBeCloseTo(standard.postTax.weekly / 5, 4);
     expect(standard.postTax.hourly).toBeCloseTo(standard.postTax.daily / 8, 4);
-  });
-});
-
-describe('effective-dated tax configuration', () => {
-  const previousConfig: TaxConfig = {
-    ...sampleTaxConfig,
-    effectiveFrom: '2025-04-06',
-    nationalInsuranceBands: {
-      ...sampleTaxConfig.nationalInsuranceBands,
-      mainRatePercent: 12,
-    },
-  };
-
-  it('uses the most recent rate set at or before the requested date', () => {
-    expect(selectTaxConfigForDate([previousConfig, sampleTaxConfig], '2026-03-31'))
-      .toBe(previousConfig);
-    expect(selectTaxConfigForDate([previousConfig, sampleTaxConfig], '2026-04-06'))
-      .toBe(sampleTaxConfig);
-  });
-
-  it('does not apply a future configuration to an earlier figure', () => {
-    expect(() => selectTaxConfigForDate([sampleTaxConfig], '2026-04-05'))
-      .toThrow('No tax configuration is available for 2026-04-05.');
   });
 });
 

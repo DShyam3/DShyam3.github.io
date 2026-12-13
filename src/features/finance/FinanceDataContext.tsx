@@ -108,7 +108,6 @@ import type {
   MockTransaction,
   RecurringBill,
   RecurringTemplate,
-  TaxConfig,
   UserHoliday,
 } from '@/features/finance/finance-types';
 import {
@@ -116,7 +115,6 @@ import {
   ALL_SAVINGS_IDS,
   createDefaultBudgetCategories,
   createDefaultFinanceSettings,
-  createEmptyTaxConfig,
   currentTaxYear,
   DEFAULT_BIWEEKLY_ANCHOR,
   DEFAULT_BUDGET_CATEGORIES,
@@ -125,7 +123,6 @@ import {
   mergeMissingDefaultCategories,
   presetsToDefaultCategories,
 } from './finance-defaults';
-import { selectTaxConfigForDate } from './finance-calcs';
 import {
   ALL_GUARDED_SAVE_KEYS,
   changedColumns,
@@ -184,7 +181,6 @@ import {
   readCreditBureaus,
   readHolidayDefaults,
   readRecurringTemplates,
-  readTaxConfigs,
   todayInLocalTimezone,
   toFinanceProfile,
   type BreakdownRateMode,
@@ -305,30 +301,6 @@ function useProvideFinanceData() {
     categoryRulesRef.current = categoryRules;
   }, [categoryRules]);
 
-  // Tax rates are historical reference data. The active timeline is the
-  // admin override when present, otherwise the built-in default timeline.
-  const [taxConfigs, setTaxConfigs] = useState<TaxConfig[]>(() => [createEmptyTaxConfig()]);
-  const taxConfig = (() => {
-    try {
-      return selectTaxConfigForDate(taxConfigs, todayInLocalTimezone());
-    } catch {
-      // This only covers the loading/empty state. Pay figures no longer read
-      // these rows: calculateFinance uses the Tax Calculator's engine, which
-      // carries one tax year's rules (REHAUL_PLAN.md 8.H).
-      return taxConfigs[0] ?? createEmptyTaxConfig();
-    }
-  })();
-  const setTaxConfig = useCallback((config: TaxConfig) => {
-    setTaxConfigs(previous => {
-      const index = previous.findIndex(item => item.effectiveFrom === config.effectiveFrom);
-      return index === -1
-        ? [...previous, config]
-        : previous.map((item, itemIndex) => itemIndex === index ? config : item);
-    });
-  }, []);
-  const resetTaxConfigs = useCallback((config: TaxConfig) => {
-    setTaxConfigs([config]);
-  }, []);
   const [recurringTemplates, setRecurringTemplates] = useState<RecurringTemplate[]>(() => {
     return DEFAULT_RECURRING_TEMPLATES;
   });
@@ -455,7 +427,7 @@ function useProvideFinanceData() {
   // Avoids immediately re-reading `finance_profiles` inside fetchSupabaseData
   // right after loadProfiles() already fetched them.
   const profilesLoadedAtRef = useRef(0);
-  // Static shared reference tables (tax configs, recurring templates, credit
+  // Static shared reference tables (recurring templates, credit
   // bureaus, holiday defaults, budget presets) cached for the session so
   // background refreshIfStale calls don't re-fetch them every time.
   const referenceTablesCacheRef = useRef<ReferenceTablesCache | null>(null);
@@ -1922,7 +1894,6 @@ function useProvideFinanceData() {
           budgetItemsRes,
           recurringBillsRes,
           transactionsRes,
-          taxConfigsRes,
           recurringTemplatesRes,
           creditBureausRes,
           holidayDefaultsRes,
@@ -1965,7 +1936,6 @@ function useProvideFinanceData() {
           // The ledger outgrows one response (max_rows), so it is read in pages.
           // Ledger rows are never templates (a check constraint forces is_default rows to a null profile), and the is_default OR defeats the profile_id index.
           readTransactions(),
-          cachedRef ? Promise.resolve(cachedRef.taxConfigsRes) : readTaxConfigs(),
           cachedRef ? Promise.resolve(cachedRef.recurringTemplatesRes) : readRecurringTemplates(),
           cachedRef ? Promise.resolve(cachedRef.creditBureausRes) : readCreditBureaus(),
           cachedRef ? Promise.resolve(cachedRef.holidayDefaultsRes) : readHolidayDefaults(),
@@ -1992,14 +1962,12 @@ function useProvideFinanceData() {
 
         if (
           !cachedRef
-          && !taxConfigsRes.error
           && !recurringTemplatesRes.error
           && !creditBureausRes.error
           && !holidayDefaultsRes.error
           && !budgetPresetsRes.error
         ) {
           referenceTablesCacheRef.current = {
-            taxConfigsRes,
             recurringTemplatesRes,
             creditBureausRes,
             holidayDefaultsRes,
@@ -2029,7 +1997,6 @@ function useProvideFinanceData() {
           ['budget_items', budgetItemsRes],
           ['recurring_bills', recurringBillsRes],
           ['transactions', transactionsRes],
-          ['tax_configs', taxConfigsRes],
           ['recurring_templates', recurringTemplatesRes],
           ['credit_bureaus', creditBureausRes],
           ['holiday_defaults', holidayDefaultsRes],
@@ -2399,24 +2366,6 @@ function useProvideFinanceData() {
         // rebuilding them from the last load would undo every review, delete
         // and addition since.
 
-        const mapTaxConfig = (row: NonNullable<typeof taxConfigsRes.data>[number]): TaxConfig => ({
-          effectiveFrom: row.effective_from,
-          studentLoanThresholds: fromJsonb(row.student_loan_thresholds, {} as never),
-          studentLoanRates: fromJsonb(row.student_loan_rates, {} as never),
-          incomeTaxBands: fromJsonb(row.income_tax_bands, {} as never),
-          nationalInsuranceBands: fromJsonb(
-            row.national_insurance_bands,
-            {} as TaxConfig['nationalInsuranceBands'],
-          ),
-        });
-        const userTaxConfigs = (taxConfigsRes.data ?? []).filter(row => !row.is_default).map(mapTaxConfig);
-        const defaultTaxConfigs = (taxConfigsRes.data ?? []).filter(row => row.is_default).map(mapTaxConfig);
-        const activeTaxConfigs = userTaxConfigs.length > 0 ? userTaxConfigs : defaultTaxConfigs;
-
-        if (activeTaxConfigs.length > 0) {
-          setTaxConfigs(activeTaxConfigs);
-        }
-
         const userTemplates = recurringTemplatesRes.data?.filter(d => !d.is_default) || [];
         const defaultTemplates = recurringTemplatesRes.data?.filter(d => d.is_default) || [];
         const activeTemplates = userTemplates.length > 0 ? userTemplates : defaultTemplates;
@@ -2560,13 +2509,6 @@ function useProvideFinanceData() {
             holidaysByUser: scopeToProfile(defaultHolidaysList.map(h => holidayFromRow(h)), false, profileId),
           };
         }
-        if (defaultTaxConfigs.length > 0) {
-          try {
-            defaultsMap['tax_config'] = selectTaxConfigForDate(defaultTaxConfigs, todayInLocalTimezone());
-          } catch {
-            defaultsMap['tax_config'] = defaultTaxConfigs[0];
-          }
-        }
         defaultsMap['recurring_templates'] = defaultTemplates.map(t => ({
           name: t.name,
           category: t.category,
@@ -2608,7 +2550,6 @@ function useProvideFinanceData() {
 
         recordUnloadedTables(profileId, unloaded);
         for (const [name, res] of [
-          ['tax_configs', taxConfigsRes],
           ['recurring_templates', recurringTemplatesRes],
           ['credit_bureaus', creditBureausRes],
           ['holiday_defaults', holidayDefaultsRes],
@@ -3146,7 +3087,7 @@ function useProvideFinanceData() {
     // delete-then-insert save half applied, so refuse up front.
     //
     // The reference tables are the exception and must not be caught by this.
-    // `tax_config`, `recurring_templates`, `credit_bureaus`, `holiday_defaults`
+    // `recurring_templates`, `credit_bureaus`, `holiday_defaults`
     // and `budget_presets` are shared rate sets and pick-lists with no
     // profile_id column at all (7.E-pre2), so requiring a profile to write one
     // refused a write that was never going to need it. That is not theoretical:
@@ -3315,35 +3256,6 @@ function useProvideFinanceData() {
         await writeEditedRows('finance_transactions', contentData as MockTransaction[], t => transactionRow(t, owner), requestedAt.finance_transactions, {
           asLoaded: saved => transactionRow(transactionFromRow(saved as never), owner),
         });
-      } else if (key === 'tax_config') {
-        const tcObj = contentData as TaxConfig;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(tcObj.effectiveFrom)) {
-          throw new Error('Tax rates need an effective date in YYYY-MM-DD format.');
-        }
-        const { data: existingTc, error: lookupError } = await supabase
-          .from('finance_tax_configs')
-          .select('id')
-          .eq('is_default', false)
-          .eq('effective_from', tcObj.effectiveFrom)
-          .maybeSingle();
-        // A failed lookup is not "no row": inserting then would add a second
-        // config for the same date.
-        if (lookupError) throw lookupError;
-
-        const tcRow = {
-          is_default: false,
-          effective_from: tcObj.effectiveFrom,
-          student_loan_thresholds: tcObj.studentLoanThresholds as never,
-          student_loan_rates: tcObj.studentLoanRates as never,
-          income_tax_bands: tcObj.incomeTaxBands as never,
-          national_insurance_bands: tcObj.nationalInsuranceBands as never,
-          updated_at: new Date().toISOString()
-        };
-
-        const { error: tcError } = existingTc?.id
-          ? await supabase.from('finance_tax_configs').update(tcRow).eq('id', existingTc.id)
-          : await supabase.from('finance_tax_configs').insert(tcRow);
-        if (tcError) throw tcError;
       } else if (key === 'recurring_templates') {
         const templatesList = contentData as RecurringTemplate[];
         const { data: existingRows, error: fetchError } = await supabase
@@ -3716,11 +3628,7 @@ function useProvideFinanceData() {
     setSavingDb,
     setSelectedGoalId,
     setSettings,
-    setTaxConfig,
-    resetTaxConfigs,
     settings,
-    taxConfig,
-    taxConfigs,
   };
 
   return value;

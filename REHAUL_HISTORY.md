@@ -3961,3 +3961,25 @@ Reason: the 10% APR bound stood in for cash rates that were not stored. With acc
 Boundary: the best stated rate among current and savings accounts holding money is used, so the saving is a lower bound. The rule applies only when every such account states a rate, because an unstated account could hold most of the cash at any rate; otherwise the 10% APR rule with gross interest stays. `cashRateOf` and the alert in `src/lib/finance/alerts.ts`.
 
 Closure: migration 20261213170000 applied to the hosted project with `supabase db push --linked`, 2026-12-13; the client change committed on `main` the same day.
+
+### Four finance decisions close with the Merchants, safe-to-spend and subscription work — 2026-12-13
+
+Decision 1: student-loan thresholds have one home, the tax engine (`uk-tax-core` and `student-loan-assumptions`), for one tax year at a time. Settings no longer edits a copy in `finance_tax_configs`.
+
+Reason: the Student Loan section read that second copy while every other figure read the engine. Both hosted rows matched the engine, so removing the copy changed no figure. The dated Plan 2 override in `finance_student_loan_rates` stays, because it records an announced change rather than a second copy.
+
+Decision 2: safe to spend is the lowest current-account balance the balance forecast reaches before the next pay event, minus credit-card debt. It shows no figure when the forecast cannot be made or bills have not loaded.
+
+Reason: the old rule (current-account cash minus this calendar month's unticked bills) counted bills paid from savings or cards, ignored bills due after month end but before payday, and showed a figure that left every bill out while bills were loading. Known gap: a card repayment set up as a bill is counted twice, because a bill records only the account it is paid from. The info tip says so.
+
+Decision 3: there is no subscription price-rise alert. Today's price-hike insight already reports rises.
+
+Reason: a second alert with different thresholds reported the same rise twice, could fire on a later price cut, and put a payee's name into alerts that the model tools can read.
+
+Decision 4: merchant figures are gross spend (positive rows), the same convention as Cash flow's Out. Money in from a merchant, such as a refund, counts as income on Cash flow.
+
+Reason: netting negative rows per merchant let pay from an employer that is also a shop brand push the shop below zero and hide it.
+
+Boundary: `src/features/finance/surfaces/MerchantsSurface.tsx`, `src/features/finance/components/SpendPacingCard.tsx`, `src/lib/finance/uk-tax-core.ts`.
+
+Closure: uncommitted in the working tree on `main`, 2026-12-13. Not yet committed or shipped.

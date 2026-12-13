@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateNetWorth } from './net-worth';
+import { calculateNetWorth, holdingsMarketValue } from './net-worth';
 
 describe('current net worth', () => {
   it('counts broker cash and positions once alongside bank assets and liabilities', () => {
@@ -28,5 +28,20 @@ describe('current net worth', () => {
   it('rounds fractional units at the total and handles empty profiles', () => {
     expect(calculateNetWorth([], [], [{ shares: 0.3, currentPrice: 1.11 }]).netWorth).toBe(0.33);
     expect(calculateNetWorth([], [], [])).toEqual({ totalAssets: 0, totalLoanBalance: 0, totalDebt: 0, netWorth: 0 });
+  });
+});
+
+describe('holdingsMarketValue', () => {
+  it('is 0 for no holdings', () => expect(holdingsMarketValue([])).toBe(0));
+  it('values a single holding, pence-rounded', () => {
+    expect(holdingsMarketValue([{ shares: 3, currentPrice: 0.1 }])).toBe(0.3);
+    expect(holdingsMarketValue([{ shares: 1.005, currentPrice: 1, currentPriceKnown: true }])).toBe(1);
+  });
+  it('counts unknown prices as 0 and keeps a negative position', () => {
+    expect(holdingsMarketValue([
+      { shares: 2, currentPrice: 100, currentPriceKnown: false },
+      { shares: 2, currentPrice: 12.5 },
+      { shares: -1, currentPrice: 5 },
+    ])).toBe(20);
   });
 });

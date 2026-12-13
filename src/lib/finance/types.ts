@@ -230,26 +230,6 @@ export interface MockTransaction {
   storedCategory?: string;
 }
 
-export interface TaxConfig {
-  /** First UK date for which this rate set applies (YYYY-MM-DD). */
-  effectiveFrom: string;
-  studentLoanThresholds: Record<'none' | 'plan1' | 'plan2' | 'plan4' | 'plan5' | 'postgrad', number>;
-  studentLoanRates: Record<'none' | 'plan1' | 'plan2' | 'plan4' | 'plan5' | 'postgrad', number>;
-  incomeTaxBands: {
-    basicRateLimit: number;
-    higherRateLimit: number;
-    basicRatePercent: number;
-    higherRatePercent: number;
-    additionalRatePercent: number;
-  };
-  nationalInsuranceBands: {
-    lowerThreshold: number;
-    upperThreshold: number;
-    mainRatePercent: number;
-    upperRatePercent: number;
-  };
-}
-
 export interface RecurringTemplate {
   name: string;
   category: string;
@@ -392,7 +372,6 @@ export interface FinanceProfile {
  */
 export interface DatabaseDefaults {
   settings?: FinanceSettings;
-  tax_config?: TaxConfig;
   recurring_templates?: RecurringTemplate[];
   credit_bureaus?: CreditBureauConfig[];
   default_budget_categories?: BudgetCategory[];

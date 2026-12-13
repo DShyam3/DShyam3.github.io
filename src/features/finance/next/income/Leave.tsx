@@ -5,8 +5,6 @@ import {
   getLeaveYearBounds,
   leaveYearOfDate,
   normalizeLeavePolicy,
-  planOptimalHolidays,
-  resolveBankHolidaysForYear,
   toISODate,
 } from '@/lib/finance';
 import { summarizeLeaveYear } from '@/lib/finance/leave-insights';
@@ -29,6 +27,7 @@ import {
   buildCalendar,
   checksLine,
   compareBars,
+  bankHolidaysAround,
   canEditEntry,
   carryInFrom,
   daysLabel,
@@ -39,6 +38,9 @@ import {
   shortDate,
   type BookingDraft,
   type BreakRow,
+  neighbourBreaks,
+  planLeaveYear,
+  type LeavePlanInputs,
 } from './leave-model';
 
 const CARD = 'rounded-2xl border border-border bg-card shadow-sm';
@@ -108,20 +110,10 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
     [settings.birthdayMonth, settings.birthdayDay],
   );
   const holidays = useMemo(() => getNormalizedHolidays(settings, holidayDefaults), [settings, holidayDefaults]);
-  const bank = useMemo(() => {
-    const years = [...new Set([year - 1, year, bounds.endYear, bounds.endYear + 1])];
-    const map: Record<string, string> = {};
-    const dates: string[] = [];
-    for (const y of years) {
-      const resolved = resolveBankHolidaysForYear(y, region, fetchedBankHolidays, fetchedBankHolidaysMap);
-      for (const d of resolved.dates) {
-        if (!map[d]) dates.push(d);
-        map[d] = resolved.map[d] || 'Bank Holiday';
-      }
-    }
-    dates.sort();
-    return { dates, map };
-  }, [year, bounds.endYear, region, fetchedBankHolidays, fetchedBankHolidaysMap]);
+  const bank = useMemo(
+    () => bankHolidaysAround(year, bounds.endYear, region, fetchedBankHolidays, fetchedBankHolidaysMap),
+    [year, bounds.endYear, region, fetchedBankHolidays, fetchedBankHolidaysMap],
+  );
   const hasAllowance = allowance > 0;
 
   const lastYear = useMemo(
@@ -156,38 +148,22 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
     [editing, hasAllowance, insight, year, today, allowance, holidays, region, fetchedBankHolidays, fetchedBankHolidaysMap, birthdayEnabled, birthdayRule, birthday, policy, carriedInDays],
   );
   const buyLeaveCost = useMemo(() => createBuyLeaveCostModel(settings), [settings]);
-  const plan = useMemo(
-    () => (hasAllowance && year >= thisLeaveYear
-      ? planOptimalHolidays({
-          year, region, annualAllowance: allowance, bankHolidays: bank.dates, bankHolidaysMap: bank.map, existingHolidays: holidays,
-          birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday,
-          asOfDate: year === thisLeaveYear ? today : undefined,
-          policy, carriedInDays, buyLeaveCost, optimizeFor, ...plannerPrefs(prefs),
-        })
+  const planInputs = useMemo(
+    (): LeavePlanInputs | null => (hasAllowance
+      ? {
+          asOf: today, thisLeaveYear, region, allowance, holidays, fetchedBankHolidays, fetchedBankHolidaysMap,
+          birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday, policy, buyLeaveCost, optimizeFor,
+          prefsFor: y => prefsByYear[y] ?? loadPrefs(y),
+        }
       : null),
-    [hasAllowance, year, thisLeaveYear, today, region, allowance, bank, holidays, birthdayEnabled, birthdayRule, birthday, policy, carriedInDays, buyLeaveCost, optimizeFor, prefs],
+    [hasAllowance, today, thisLeaveYear, region, allowance, holidays, fetchedBankHolidays, fetchedBankHolidaysMap, birthdayEnabled, birthdayRule, birthday, policy, buyLeaveCost, optimizeFor, prefsByYear],
   );
+  const plan = useMemo(() => (planInputs && year >= thisLeaveYear ? planLeaveYear(year, planInputs) : null), [planInputs, year, thisLeaveYear]);
 
   const open = useMemo(() => plan?.bridges.filter(b => b.recommended) ?? [], [plan]);
-  // The years either side are planned in full, but only their dates near the
-  // boundary are shown (never charged to `year`). They take the inputs their own
-  // page gives the planner (preferences, carry-in, bank holidays), so those
-  // months agree with that page. Bought leave prices a suggestion, not the dates.
-  const adjacentOpen = useMemo(() => {
-    if (!hasAllowance || year < thisLeaveYear) return [];
-    const summary = (y: number) => summarizeLeaveYear({
-      year: y, asOf: today, allowance, holidays, region, fetchedBankHolidays, fetchedBankHolidaysMap,
-      birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday, policy,
-    });
-    const planFor = (y: number) => planOptimalHolidays({
-      year: y, region, annualAllowance: allowance, bankHolidays: bank.dates, bankHolidaysMap: bank.map, existingHolidays: holidays,
-      birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday,
-      asOfDate: y === thisLeaveYear ? today : undefined,
-      policy, carriedInDays: carryInFrom(summary(y - 1), policy.maxCarryOverDays), optimizeFor,
-      ...plannerPrefs(prefsByYear[y] ?? loadPrefs(y)),
-    }).bridges.filter(b => b.recommended);
-    return [...(year - 1 >= thisLeaveYear ? planFor(year - 1) : []), ...planFor(year + 1)];
-  }, [hasAllowance, year, thisLeaveYear, region, allowance, bank, holidays, fetchedBankHolidays, fetchedBankHolidaysMap, birthdayEnabled, birthdayRule, birthday, today, policy, optimizeFor, prefsByYear]);
+  // The years either side are planned in full by the same call as their own
+  // pages; only their dates near the boundary are drawn, never charged to `year`.
+  const adjacentOpen = useMemo(() => (planInputs && year >= thisLeaveYear ? neighbourBreaks(year, planInputs) : []), [planInputs, year, thisLeaveYear]);
 
   const calendar = useMemo(() => {
     const planned = new Set<string>(open.flatMap(b => b.datesToBook));
