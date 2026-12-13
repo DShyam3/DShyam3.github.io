@@ -195,7 +195,8 @@ export function WorkspaceInspector() {
       {/* Tablet & desktop: centered pop-up card that hugs its content height
           (no 3rd column reflow, no dead vertical space on compact records).
           A detail with `stableSize` is pinned to the top instead, so it grows
-          only downward. */}
+          only downward. It closes at once, as the shared dialogs do: a fade
+          out left focus on a live control that Enter could press. */}
       <DialogPrimitive.Root
         open={dialogOpen}
         onOpenChange={(open) => {
@@ -212,7 +213,7 @@ export function WorkspaceInspector() {
               if (commandOpen) event.preventDefault();
             }}
             className={cn(
-              'fixed left-1/2 z-50 flex max-h-[88dvh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border/75 bg-popover shadow-2xl duration-150 focus:outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95',
+              'fixed left-1/2 z-50 flex max-h-[88dvh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-border/75 bg-popover shadow-2xl duration-150 focus:outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95',
               dockedDetail?.stableSize ? 'top-[6dvh] h-[88dvh] origin-top' : 'top-1/2 -translate-y-1/2',
             )}
           >
