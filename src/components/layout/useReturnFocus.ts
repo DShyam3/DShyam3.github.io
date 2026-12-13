@@ -1,18 +1,28 @@
 import { useMemo, useRef } from 'react';
 
-/** Each shared sheet or dialog's content element, to what opened it. */
-const openers = new WeakMap<Element, HTMLElement>();
+/**
+ * Shared sheets and dialogs not yet closed, content element to opener. An
+ * entry outlives its content by a tick, until the close handler runs.
+ */
+const openers = new Map<Element, HTMLElement>();
+
+/**
+ * A sheet that hands off to a dialog, as "Other finance settings" does, has
+ * gone (and taken the focused button with it) by the time the dialog opens,
+ * since a Radix portal mounts a render late. That dialog returns to the
+ * sheet's own opener. Only for a dialog opened in the same update: one that
+ * mounts a task later (lazy, after an await) finds the entry gone.
+ */
+function handedOff(): HTMLElement | null {
+  for (const [content, opener] of openers) if (!content.isConnected && opener.isConnected) return opener;
+  return null;
+}
 
 /**
  * A menu item unmounts with its menu, so a dialog opened from one returns
  * focus to the button that opened the menu (Radix labels the menu by it).
- * Likewise a button in a sheet that is closing as it hands off to a dialog,
- * as "More settings" does: that dialog returns to the sheet's own opener.
  */
 function lasting(element: HTMLElement): HTMLElement {
-  const closing = element.closest('[role="dialog"][data-state="closed"]');
-  const handedOff = closing ? openers.get(closing) : undefined;
-  if (handedOff) return handedOff;
   const menu = element.closest<HTMLElement>('[role="menu"]');
   const triggerId = menu?.getAttribute('aria-labelledby');
   const trigger = triggerId ? document.getElementById(triggerId) : null;
@@ -97,11 +107,12 @@ export function useOpenerFocus(
         ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(content.id)}"]`)
         : null;
       if (trigger) returnFocus.forget();
-      const opener = trigger ?? returnFocus.remember();
+      const opener = trigger ?? returnFocus.remember(handedOff);
       if (opener) openers.set(content, opener);
       onOpenAutoFocus?.(event);
     },
     onCloseAutoFocus: (event: Event) => {
+      openers.delete(event.target as Element);
       onCloseAutoFocus?.(event);
       if (event.defaultPrevented) {
         returnFocus.forget();
