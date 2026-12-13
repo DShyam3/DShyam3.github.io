@@ -3951,3 +3951,13 @@ Reason: the booking checks (birthday attachment, sick and birthday overlap, the 
 Boundary: `src/features/finance/next/income/Leave.tsx`, `BookLeaveSheet.tsx`, and `canEditEntry` in `leave-model.ts`.
 
 Closure: committed on `main`, 2026-12-13 (`feat(finance): edit booked leave, Calculator watch notes, drop dead tax code`).
+
+### The costly-debt alert compares debt against what the cash earns — 2026-12-13
+
+Decision: the costly-debt alert compares debt against what the cash earns.
+
+Reason: the 10% APR bound stood in for cash rates that were not stored. With account interest rates (AER) stored, the honest comparison is the debt's APR against the cash's own AER, and the honest figure is the net saving after the interest that cash stops earning.
+
+Boundary: the best stated rate among current and savings accounts holding money is used, so the saving is a lower bound. The rule applies only when every such account states a rate, because an unstated account could hold most of the cash at any rate; otherwise the 10% APR rule with gross interest stays. `cashRateOf` and the alert in `src/lib/finance/alerts.ts`.
+
+Closure: migration 20261213170000 applied to the hosted project with `supabase db push --linked`, 2026-12-13; the client change committed on `main` the same day.

@@ -41,10 +41,15 @@ export type FinanceAlert =
       spareCash: number;
       costlyDebtTotal: number;
       coverable: number;
+      /** Net of what the cash would have earned when `cashRatePercent` is known;
+       *  gross interest otherwise. */
       annualInterestCovered: number;
       highestAprDebtName: string;
       highestAprPercent: number;
       aprThresholdPercent: number;
+      /** The stated cash AER the debts were compared with; null when the
+       *  fallback threshold applied. */
+      cashRatePercent: number | null;
     }
   /** Share of known card limits in use is above the level scoring bands step at. */
   | {
@@ -111,6 +116,23 @@ export interface AlertCreditBureau {
   scoreDates: string[];
 }
 
+/**
+ * What the cash beside a debt earns, as AER percent: the best rate among the
+ * current and savings accounts holding money, so clearing debt with that cash
+ * gives up at most this. Known only when every one of them states its rate; one
+ * unstated account could hold most of the cash at any rate, so then it is null
+ * and the costly-debt rule falls back to its fixed bound.
+ */
+export const cashRateOf = (
+  accounts: readonly { type: string; balance: number; interestRate?: number | null }[],
+): number | null => {
+  const holding = accounts.filter(a => (a.type === 'checking' || a.type === 'savings') && a.balance > 0);
+  if (holding.length === 0) return null;
+  const rates = holding.map(a => a.interestRate);
+  if (!rates.every((r): r is number => typeof r === 'number' && Number.isFinite(r) && r >= 0)) return null;
+  return Math.max(...rates);
+};
+
 export interface AlertInput {
   hasBudget: boolean;
   totalBudget: number;
@@ -123,6 +145,8 @@ export interface AlertInput {
   debts: AlertDebt[];
   creditCards: AlertCreditCard[];
   creditBureaus: AlertCreditBureau[];
+  /** What the spare cash earns, from `cashRateOf`; null when that is not known. */
+  cashRatePercent: number | null;
   /** From the People matcher; absent where it is not run. */
   people?: { paidBackCount: number; paidBackTotal: number; openCount: number; openTotal: number };
 }
@@ -130,10 +154,10 @@ export interface AlertInput {
 /** A bill falling due within this many days counts as imminent. */
 const DUE_SOON_DAYS = 7;
 
-// Comfortably above what easy-access cash has paid in the UK in recent years
-// (Bank Rate peaked at 5.25% in 2023), so a debt at or above it costs more
-// than the cash beside it can earn. No account interest rates are stored, so
-// this bound stands in for them.
+// Fallback only, for when no account states its rate. It sits comfortably above
+// what easy-access cash has paid in the UK in recent years (Bank Rate peaked at
+// 5.25% in 2023), so a debt at or above it costs more than the cash beside it
+// can earn. When a cash rate is known, debts are compared with that instead.
 export const COSTLY_DEBT_APR_PERCENT = 10;
 
 /** GBP/year. Below this, a year's saved interest is noise, not guidance. */
@@ -244,6 +268,12 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
       // whatever their APR: a student loan is income-contingent and may be
       // written off, so cash paid in can be cash that was never owed; a
       // mortgage carries early-repayment charges and overpayment caps.
+      const cashRate =
+        input.cashRatePercent !== null &&
+        Number.isFinite(input.cashRatePercent) &&
+        input.cashRatePercent >= 0
+          ? input.cashRatePercent
+          : null;
       const eligible = input.debts
         .filter(
           d =>
@@ -252,7 +282,10 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
             d.type !== 'mortgage' &&
             d.balance > 0 &&
             Number.isFinite(d.aprPercent) &&
-            d.aprPercent >= COSTLY_DEBT_APR_PERCENT,
+            // Equal rates save nothing, so a known cash rate needs a strict excess.
+            (cashRate === null
+              ? d.aprPercent >= COSTLY_DEBT_APR_PERCENT
+              : d.aprPercent > cashRate),
         )
         .sort(
           (a, b) =>
@@ -269,7 +302,8 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
           const allocated = Math.min(remaining, debt.balance);
           // One year's simple interest at today's balance and rate -- an
           // approximation, not a schedule.
-          annualInterestCovered += (allocated * debt.aprPercent) / 100;
+          // With a known cash rate, less what that cash would have earned.
+          annualInterestCovered += (allocated * (debt.aprPercent - (cashRate ?? 0))) / 100;
           remaining -= allocated;
         }
         annualInterestCovered = round2(annualInterestCovered);
@@ -285,7 +319,8 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
             annualInterestCovered,
             highestAprDebtName: eligible[0].name,
             highestAprPercent: eligible[0].aprPercent,
-            aprThresholdPercent: COSTLY_DEBT_APR_PERCENT,
+            aprThresholdPercent: cashRate ?? COSTLY_DEBT_APR_PERCENT,
+            cashRatePercent: cashRate,
           });
         }
       }

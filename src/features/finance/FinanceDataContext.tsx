@@ -1821,7 +1821,7 @@ function useProvideFinanceData() {
     void fetchNetWorthHistory(profileId);
   }, [fetchNetWorthHistory, profileId]);
 
-  const readBankAccounts = () => selectAllPages((from, to) => scoped(supabase.from('finance_bank_accounts').select('id, is_default, name, type, issuer, balance, annual_fee, credit_limit, opened_on, closed_on, sort_code, account_number_last4, use_case, emoji, color', { count: 'exact' }))
+  const readBankAccounts = () => selectAllPages((from, to) => scoped(supabase.from('finance_bank_accounts').select('id, is_default, name, type, issuer, balance, annual_fee, credit_limit, opened_on, closed_on, sort_code, account_number_last4, interest_rate, use_case, emoji, color', { count: 'exact' }))
     .order('id').range(from, to), row => row.id);
 
   const readTransactions = () => selectAllPages((from, to) => scopedByProfile(supabase.from('finance_transactions').select('id, name, merchant, provider_category, category, amount, date, is_reviewed, account_id, bank_account_id, goal_id, notes, tags, is_recurring', { count: 'exact' }))

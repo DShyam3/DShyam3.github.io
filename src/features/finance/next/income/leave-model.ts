@@ -508,6 +508,14 @@ export type BookingResult =
 const fail = (title: string, description: string): BookingResult => ({ ok: false, title, description });
 
 /**
+ * Days carried into a leave year from the one before, as that year's own page
+ * counts them: up to the policy's cap, and only once the year before used some
+ * of its allowance.
+ */
+export const carryInFrom = (before: { allowanceUsed: number; remaining: number } | null, maxCarryOverDays: number): number =>
+  !before || maxCarryOverDays <= 0 || before.allowanceUsed <= 0 ? 0 : Math.min(maxCarryOverDays, Math.max(0, before.remaining));
+
+/**
  * Whether the booking form can change this entry without losing anything. It
  * books a half day only as annual leave, so a half-day sick or birthday entry
  * would come back as a full day: those are removed and booked again instead.

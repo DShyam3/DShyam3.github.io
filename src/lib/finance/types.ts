@@ -126,6 +126,8 @@ export interface BankAccount {
   /** Last four digits of the account (or card) number -- never the full
    *  number. Null when unknown. Never sent to a model. */
   accountNumberLast4?: string | null;
+  /** Interest rate as AER, percent a year (4.5 = 4.5%). Null when not stated. */
+  interestRate?: number | null;
   useCase?: string;
   emoji?: string;
   color?: string;

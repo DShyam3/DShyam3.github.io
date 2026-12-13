@@ -5,6 +5,7 @@ import {
   bookingPreview,
   buildBooking,
   canEditEntry,
+  carryInFrom,
   contextWithout,
   draftFromHoliday,
   rebuildBooking,
@@ -286,5 +287,18 @@ describe('buildBreakRows', () => {
     expect(months[13].days.find(d => d.iso === '2031-01-02')?.kind).toBe('planned');
     expect(months[13].days.find(d => d.iso === '2031-01-03')?.kind).toBe('planned');
     expect(months[13].days.find(d => d.iso === '2031-01-04')?.around).toBe(true);
+  });
+});
+
+describe('carryInFrom', () => {
+  it('carries what is left, up to the cap, once the year before used some allowance', () => {
+    expect(carryInFrom({ allowanceUsed: 20, remaining: 3 }, 5)).toBe(3);
+    expect(carryInFrom({ allowanceUsed: 20, remaining: 8 }, 5)).toBe(5);
+    expect(carryInFrom({ allowanceUsed: 30, remaining: -2 }, 5)).toBe(0);
+  });
+  it('carries nothing without a cap, a year before, or any use of it', () => {
+    expect(carryInFrom({ allowanceUsed: 20, remaining: 3 }, 0)).toBe(0);
+    expect(carryInFrom(null, 5)).toBe(0);
+    expect(carryInFrom({ allowanceUsed: 0, remaining: 25 }, 5)).toBe(0);
   });
 });

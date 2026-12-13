@@ -10,14 +10,14 @@ import { useEffect, useState } from 'react';
 import { useFinanceData } from '../FinanceDataContext';
 import { signedDocumentUrl } from '../finance-storage';
 import { extractPayslipFromPdf } from '../payslip-pdf';
-import { useGlobalFiguresHidden } from '../useHiddenFigures';
+import { ShowFiguresButton } from './ShowFiguresButton';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { checkPayslip, type Payslip } from '@/lib/finance';
 import { formatDate } from '@/lib/format-date';
-import { Check, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { Check, RefreshCw } from 'lucide-react';
 
 interface RescanRow {
   existing: Payslip;
@@ -97,7 +97,6 @@ export function PayslipRescanDialog({ open, onOpenChange }: {
   const [totalCount, setTotalCount] = useState(0);
   const [hasScanned, setHasScanned] = useState(false);
   const [revealFigures, setRevealFigures] = useState(false);
-  const globalFiguresHidden = useGlobalFiguresHidden();
 
   useEffect(() => {
     if (!open) {
@@ -171,18 +170,7 @@ export function PayslipRescanDialog({ open, onOpenChange }: {
             <DialogTitle className="text-sm uppercase tracking-wider font-semibold text-foreground">
               Re-scan stored PDFs
             </DialogTitle>
-            {globalFiguresHidden && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setRevealFigures(v => !v)}
-                className="h-7 px-2 text-xs gap-2 text-muted-foreground hover:text-foreground shrink-0"
-              >
-                {revealFigures ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
-                {revealFigures ? 'Hide figures' : 'Show figures'}
-              </Button>
-            )}
+            <ShowFiguresButton shown={revealFigures} onToggle={() => setRevealFigures(v => !v)} className="text-xs" />
           </div>
           <DialogDescription className="text-xs text-muted-foreground">
             Reads archived payslip PDFs in this tab and lists new figures.
