@@ -1,45 +1,16 @@
-import { MONTH_NAMES } from '../finance-defaults';
 import type { BreakdownRateMode } from '../FinanceDataContext';
-import type { FinanceSettings, HalfDay, PackageBenefitKind, UserHoliday } from '@/features/finance/finance-types';
+import type { FinanceSettings, PackageBenefitKind, UserHoliday } from '@/features/finance/finance-types';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import {
   calculateWorkingDaysInRange,
-  calendarParts,
   isCountableLeaveRange,
   resolveBankHolidaysForRange,
   type OptimalHolidayBridge,
 } from '@/lib/finance';
 
-export const HALF_DAY_LABEL: Record<HalfDay, string> = { am: 'morning', pm: 'afternoon' };
-export const HALF_DAY_BUTTON: Record<HalfDay, string> = { am: 'Morning', pm: 'Afternoon' };
-
-/** A stored day as a local-midnight `Date`, for the booking calendar. */
-export const isoToLocalDate = (iso: string): Date | undefined => {
-  const parts = calendarParts(iso);
-  return parts ? new Date(parts.year, parts.month - 1, parts.day) : undefined;
-};
-
-/** `25 Dec`: a day the reader already knows the year of. */
-export const shortUkDate = (iso: string): string => {
-  const parts = calendarParts(iso);
-  return parts ? `${parts.day} ${MONTH_NAMES[parts.month - 1].slice(0, 3)}` : iso;
-};
-
-export const countOf = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-
 // £-formatted with no pence: NI thresholds are round pounds, so the ".00"
 // formatGBP always adds is only noise here.
 export const formatGBPNoPence = (n: number) => formatGBP(n).replace(/\.00$/, '');
-
-export type Period = 'annual' | 'monthly' | 'weekly' | 'daily' | 'hourly';
-
-export const PERIODS: { key: Period; label: string }[] = [
-  { key: 'annual', label: 'Annual' },
-  { key: 'monthly', label: 'Monthly' },
-  { key: 'weekly', label: 'Weekly' },
-  { key: 'daily', label: 'Daily' },
-  { key: 'hourly', label: 'Hourly' },
-];
 
 export const RATE_MODES: { key: BreakdownRateMode; label: string }[] = [
   { key: 'normal', label: 'Normal' },
@@ -70,18 +41,6 @@ export const BENEFIT_KINDS = [
   { key: 'benefit-in-kind', label: 'Benefit in kind' },
 ] as const satisfies readonly { key: PackageBenefitKind; label: string }[];
 
-/** One line of the breakdown table. A `total` is ruled off above; the
- *  `result` is the take-home figure the table ends on. */
-export interface BreakdownRow {
-  key: string;
-  label: string;
-  note?: string;
-  rates: Record<Period, number>;
-  sign?: '+' | '-';
-  tone?: string;
-  kind?: 'total' | 'result';
-}
-
 export const bankHolidaysForLeave = (
   start: string,
   end: string,
@@ -100,27 +59,6 @@ export const workingDaysIn = (
 ): number => {
   const bankHolidays = bankHolidaysForLeave(start, end, ukRegion, fetchedBankHolidays);
   return bankHolidays ? calculateWorkingDaysInRange(start, end, bankHolidays) : 0;
-};
-
-export const getBirthdayEntryInsideRange = (
-  normalizedHolidaysAll: UserHoliday[],
-  startDate: string,
-  endDate: string,
-): UserHoliday | undefined => {
-  if (!startDate || !endDate) return undefined;
-  return normalizedHolidaysAll.find(
-    h => h.type === 'birthday' && h.startDate >= startDate && h.startDate <= endDate,
-  );
-};
-
-export const countRemainingBankHolidays = (bankHolidaysList: string[]): number => {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return bankHolidaysList.filter(dateStr => {
-    const bhDate = new Date(dateStr);
-    bhDate.setHours(0, 0, 0, 0);
-    return bhDate.getTime() >= today.getTime();
-  }).length;
 };
 
 export const buildHolidayEntriesForBridge = (

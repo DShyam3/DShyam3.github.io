@@ -3899,3 +3899,25 @@ A scan alone never authorises deletion.
 ### Shared tax tables are read-only on the new Income page — 2026-12-12
 
 The tax engine is fixed to the 2026/27 rules and does not read the stored tax configuration (`finance-calcs.ts` says so). An editable table on the new page would change no figure, so its "Tax rates" view reads the engine's own bands, National Insurance and student loan plans instead, and editing the shared tables stays in the full settings dialog.
+
+### Money Hub moves to Thoughts as a public page with no personal data — 2026-12-12
+
+Decision: Money Hub is a public page at `/thoughts/money-hub`, pinned on Thoughts. It reads no finance, auth or Supabase data, and its inputs are not saved.
+
+Reason: the owner's ruling was "Thoughts, public, no personal data". A public calculator must not read the owner's finances. The "Copy my Tax & Income & Budget" button, which filled the comparison from the active profile, was dropped rather than kept behind sign-in, and the hidden-figures handling that went with it went too.
+
+Boundary: `src/features/thoughts/MoneyHub.tsx` imports the pure `src/lib/finance/money-hub*` modules and the two tax calculators, and nothing that reads rows. Optional scenario persistence stays open; it needs a schema and privacy decision first.
+
+Closure: on the tree, uncommitted, 2026-12-12; not pushed.
+
+### The old Income page is deleted, not kept at /old — 2026-12-12
+
+Decision: the Tax & Pay page at `/finance/income/old`, with its Tax Calculator and Money Hub tabs, is deleted. Income is one section at `/finance/income` with Overview, Payslips, Calculator, Leave and People, and Pay breakdown at `/finance/income/breakdown`. `/finance/income/tax-calculator` opens the Calculator, and `/finance/income/money-hub` redirects to `/thoughts/money-hub`.
+
+Reason: the owner ruled "I dont want the old page at all now". The `/old` route existed only to compare the two pages before deleting the old one. The owner judged that the new page now covers what the old one was for: payslip add and edit, bank matching, job history, PDFs on a payslip, and package editing. Once that holds, a second copy of the same figures costs more than it returns.
+
+Boundary: removed with the page were TaxIncomeSurface, TaxCalculatorSurface, PayslipsSection, LeaveSuggestions, LeaveInsights, TakeHomeSlices, MarginalSteps, TaxCurveChart, PayslipDetailDialog, IncomeEntry and MoneyHubSurface. Not decided, and left in `REHAUL_PLAN.md`: whether the leave planner's plan preferences come back on the new Leave page.
+
+Closure: on the tree, uncommitted, 2026-12-12; not pushed.
+
+Leave plan preferences: the owner chose to port them to the new Leave page, not drop them (2026-12-13); built on the tree, uncommitted, not pushed.

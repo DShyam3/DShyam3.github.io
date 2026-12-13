@@ -1,4 +1,5 @@
 import { calendarYearOf, sumPayslips, taxYearOf, type Payslip } from '@/lib/finance/payslip';
+import type { ParsedPayslip } from '@/lib/finance/payslip-parse';
 
 export type Grouping = 'tax' | 'calendar' | 'employer';
 
@@ -140,13 +141,22 @@ export const draftOf = (p: Payslip | null, today: string): PayslipDraft => {
   return { payDate: p?.payDate ?? today, employer: p?.employer ?? '', ...money };
 };
 
-/** Blank is zero; commas and a pound sign are allowed. Undefined when it is not a sum of money. */
+/**
+ * Blank is zero; commas, a pound sign and a minus are allowed. Undefined when
+ * it is not a sum of money. Decimals are kept as typed: an older form stored
+ * whatever parseFloat read, and editing must not refuse its own value.
+ */
 export const parseMoney = (raw: string): number | undefined => {
   const v = raw.replace(/[£,\s]/g, '');
   if (v === '') return 0;
-  if (!/^\d*\.?\d{0,2}$/.test(v) || v === '.') return undefined;
+  if (!/^-?(\d+\.?\d*|\.\d+)$/.test(v)) return undefined;
   return Number(v);
 };
+
+/** The database allows a refund or adjustment to run negative everywhere except these. */
+const NEVER_NEGATIVE: ReadonlySet<PayslipMoneyKey> = new Set(['gross', 'pensionEmployee', 'pensionEmployer']);
+/** A refund or correction can make this figure negative. */
+export const canBeNegative = (key: PayslipMoneyKey): boolean => !NEVER_NEGATIVE.has(key);
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -164,6 +174,7 @@ export const payslipFromDraft = (
   for (const { key } of PAYSLIP_MONEY) {
     const n = parseMoney(d[key]);
     if (n === undefined) errors[key] = 'Type an amount, like 1,234.56';
+    else if (n < 0 && NEVER_NEGATIVE.has(key)) errors[key] = 'Cannot be below zero';
     else money[key] = n;
   }
   if (!errors.gross && !errors.net && money.gross === 0 && money.net === 0) errors.gross = 'Type the gross pay or the take-home';
@@ -177,3 +188,53 @@ export const payslipFromDraft = (
     },
   };
 };
+
+/** What a document read offers the form: the PDF's figures, its date and employer (or the filename's). */
+export type PayslipRead = Partial<Pick<ParsedPayslip, PayslipMoneyKey | 'payDate' | 'employer'>>;
+
+/** What a PDF read did to the draft. */
+export interface DraftFill {
+  draft: PayslipDraft;
+  /** Fields the read filled in. */
+  filled: number;
+  /** Kept fields whose value the PDF gives differently, with the PDF's value. */
+  differ: Partial<PayslipDraft>;
+}
+
+/**
+ * The draft with what a PDF read filled in. A field the person typed is kept,
+ * and on an edit so is any value already stored: a parser does not overwrite
+ * a correction, but where the two disagree the PDF's value is offered. On a
+ * new payslip (`blank` given) an untyped field the read did not find returns
+ * to blank, so a second PDF does not keep the first one's date or figures.
+ */
+export function fillDraftFromRead(
+  draft: PayslipDraft,
+  read: PayslipRead,
+  typed: ReadonlySet<keyof PayslipDraft>,
+  blank: PayslipDraft | null,
+): DraftFill {
+  const next = { ...draft };
+  const differ: Partial<PayslipDraft> = {};
+  let filled = 0;
+  const offer = (key: keyof PayslipDraft, value: string | undefined, same: (a: string, b: string) => boolean) => {
+    if (value === undefined) {
+      if (blank && !typed.has(key)) next[key] = blank[key];
+    } else if (!typed.has(key) && (blank || draft[key].trim() === '')) {
+      next[key] = value;
+      filled += 1;
+    } else if (!same(draft[key], value)) differ[key] = value;
+  };
+  const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  const sameMoney = (a: string, b: string) => (parseMoney(a) ?? 0) === (parseMoney(b) ?? 0);
+  offer('payDate', read.payDate || undefined, sameText);
+  offer('employer', read.employer || undefined, sameText);
+  for (const { key } of PAYSLIP_MONEY) {
+    const value = read[key];
+    offer(key, value === undefined ? undefined : value === 0 ? '' : String(value), sameMoney);
+  }
+  return { draft: next, filled, differ };
+}
+
+/** A sum taken off pay, with its sign: a negative one, such as a tax refund, adds to pay. */
+export const takenOff = (n: number, format: (n: number) => string): string => (n < 0 ? `+${format(-n)}` : `−${format(n)}`);

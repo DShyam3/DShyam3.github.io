@@ -19,7 +19,7 @@ export const SURFACES = [
   { key: 'spending', label: 'Spending', tabs: ['transactions', 'recurrings', 'budget', 'cash-flow', 'transfers'] },
   { key: 'wealth', label: 'Wealth', tabs: ['accounts', 'investments', 'debts', 'student-loan'] },
   { key: 'plan', label: 'Plan', tabs: ['forecast', 'goals', 'scenarios', 'retirement'] },
-  { key: 'income', label: 'Income', tabs: ['tax-income', 'tax-calculator', 'money-hub'] },
+  { key: 'income', label: 'Income', tabs: ['tax-income'] },
 ] as const;
 
 export type SurfaceKey = (typeof SURFACES)[number]['key'];
@@ -41,9 +41,7 @@ export const TAB_LABELS: Record<TabKey, string> = {
   'student-loan': 'Student Loan',
   investments: 'Investments',
   retirement: 'Retirement',
-  'tax-income': 'Tax & Pay',
-  'tax-calculator': 'Tax Calculator',
-  'money-hub': 'Money Hub',
+  'tax-income': 'Income & tax',
 };
 
 export const DEFAULT_TAB: TabKey = 'dashboard';
@@ -53,14 +51,13 @@ const surfaceFor = (tab: TabKey) =>
 
 /**
  * The URL for a section. A surface with one section has no section segment,
- * so Home is `/finance` rather than `/finance/home/dashboard`.
+ * so Home is `/finance` rather than `/finance/home/dashboard`, and Income is
+ * `/finance/income`, whose page owns the segments below it for its sub pages.
  */
 export const pathForTab = (tab: TabKey): string => {
   const surface = surfaceFor(tab);
-  // Home is the only single-section surface, so it needs no section segment.
   if (surface.key === 'home') return '/finance';
-  // The Income & tax page's own sub pages use the segments below /finance/income.
-  if (tab === 'tax-income') return '/finance/income';
+  if (surface.tabs.length === 1) return `/finance/${surface.key}`;
   return `/finance/${surface.key}/${tab}`;
 };
 
@@ -96,12 +93,10 @@ export const surfaceForTab = (tab: TabKey): SurfaceKey => surfaceFor(tab).key;
  * a section wants above it too. Retirement does not: it opens on a projected
  * pot, and stacking net worth on top of it puts two large unrelated figures in
  * the same eyeline and makes the reader choose which one matters. Debts and
- * Student Loan open on what is owed, for the same reason. The Tax Calculator
- * opens on the take-home of whatever salary you type, not the one you earn,
- * and Money Hub on a comparison of scenarios, where a figure about your own
- * finances would answer a question nobody on that screen asked.
+ * Student Loan open on what is owed, for the same reason. Income & tax draws
+ * its own header, overview and sub nav.
  */
-export const SECTIONS_WITH_OWN_HERO: readonly TabKey[] = ['dashboard', 'retirement', 'transfers', 'debts', 'student-loan', 'tax-calculator', 'money-hub'];
+export const SECTIONS_WITH_OWN_HERO: readonly TabKey[] = ['dashboard', 'retirement', 'transfers', 'debts', 'student-loan', 'tax-income'];
 
 export const showsSurfaceHero = (tab: TabKey): boolean =>
   !SECTIONS_WITH_OWN_HERO.includes(tab);

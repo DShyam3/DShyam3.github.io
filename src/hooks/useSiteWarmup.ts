@@ -64,6 +64,7 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
       '/watchlist/franchises': [() => import('@/pages/WatchlistFranchises')],
       '/watchlist/facts': [() => import('@/pages/WatchlistFacts')],
       '/thoughts/year-in-hours': [() => import('@/pages/YearInHours'), () => import('@/features/thoughts/YearInHours')],
+      '/thoughts/money-hub': [() => import('@/pages/MoneyHub'), () => import('@/features/thoughts/MoneyHub')],
     };
     const library = [read(watchlistLibraryQuery), read(watchlistRatingsQuery)];
     const parts = read(collectionPartsQuery);

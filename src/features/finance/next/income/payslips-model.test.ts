@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Payslip } from '@/lib/finance/payslip';
 import {
+  fillDraftFromRead, takenOff,
   draftOf, groupPayslips, headlineScope, loanVerdict, parseMoney, payslipFromDraft, shareOf, studentLoanRepaid, summarise,
 } from './payslips-model';
 
@@ -106,10 +107,12 @@ describe('payslip drafts', () => {
     expect(parseMoney('')).toBe(0);
     expect(parseMoney(' £1,234.56 ')).toBe(1234.56);
     expect(parseMoney('.5')).toBe(0.5);
-    expect(parseMoney('12.345')).toBeUndefined();
-    expect(parseMoney('-5')).toBeUndefined();
+    expect(parseMoney('12.345')).toBe(12.345);
+    expect(parseMoney('-50')).toBe(-50);
     expect(parseMoney('1e3')).toBeUndefined();
     expect(parseMoney('.')).toBeUndefined();
+    expect(parseMoney('-')).toBeUndefined();
+    expect(parseMoney('1-2')).toBeUndefined();
   });
 
   it('round-trips a stored payslip, keeping what the form does not show', () => {
@@ -118,13 +121,20 @@ describe('payslip drafts', () => {
     expect(out.payslip).toEqual(p);
   });
 
+  it('keeps a refund: negative tax round-trips, negative gross or pension does not save', () => {
+    const p = { ...slip('p1', '2026-03-28', 'Ellery', 1000, 900), ...base, incomeTax: -50 };
+    expect(payslipFromDraft(draftOf(p, '2026-12-12'), base).payslip).toEqual(p);
+    const d = { ...draftOf(p, '2026-12-12'), gross: '-1', pensionEmployer: '-2' };
+    expect(payslipFromDraft(d, base).errors).toEqual({ gross: 'Cannot be below zero', pensionEmployer: 'Cannot be below zero' });
+  });
+
   it('blanks a cleared employer rather than storing an empty name', () => {
     const d = { ...draftOf(null, '2026-12-12'), gross: '100', net: '90', employer: '  ' };
     expect(payslipFromDraft(d, base).payslip?.employer).toBeUndefined();
   });
 
   it('names each field that stops a save', () => {
-    const d = { ...draftOf(null, '2026-02-30'), payDate: '2026-13-01', gross: 'abc', net: '', incomeTax: '1.234' };
+    const d = { ...draftOf(null, '2026-02-30'), payDate: '2026-13-01', gross: 'abc', net: '', incomeTax: '1.2.3' };
     expect(payslipFromDraft(d, base).errors).toEqual({
       payDate: 'Pick the day you were paid',
       gross: 'Type an amount, like 1,234.56',
@@ -134,5 +144,41 @@ describe('payslip drafts', () => {
 
   it('needs gross pay or take-home', () => {
     expect(payslipFromDraft(draftOf(null, '2026-12-12'), base).errors).toEqual({ gross: 'Type the gross pay or the take-home' });
+  });
+});
+
+describe('fillDraftFromRead', () => {
+  const blank = draftOf(null, '2026-12-12');
+  const read = { payDate: '2026-11-28', employer: 'Sample Co', gross: 3000, incomeTax: 400, net: 2200 };
+
+  it('fills a new payslip from the read, keeping what was typed', () => {
+    const typed = { ...blank, employer: 'Typed Ltd' };
+    const out = fillDraftFromRead(typed, read, new Set(['employer']), blank);
+    expect(out.draft).toMatchObject({ payDate: '2026-11-28', employer: 'Typed Ltd', gross: '3000', incomeTax: '400', net: '2200' });
+    expect(out.filled).toBe(4);
+    expect(out.differ).toEqual({ employer: 'Sample Co' });
+  });
+
+  it('returns untyped fields a second PDF did not find to blank, date and employer included', () => {
+    const first = fillDraftFromRead(blank, { ...read, studentLoan: 90 }, new Set(), blank).draft;
+    expect(first.studentLoan).toBe('90');
+    const second = fillDraftFromRead(first, { gross: 3100 }, new Set(), blank).draft;
+    expect(second).toMatchObject({ studentLoan: '', payDate: '2026-12-12', employer: '', gross: '3100' });
+  });
+
+  it('only fills blanks on an edit, and offers the PDF value where a stored one differs', () => {
+    const stored = { ...blank, payDate: '2026-10-28', employer: 'sample co', gross: '3,000.00', incomeTax: '410', net: '' };
+    const out = fillDraftFromRead(stored, read, new Set(), null);
+    expect(out.draft).toMatchObject({ payDate: '2026-10-28', gross: '3,000.00', incomeTax: '410', net: '2200' });
+    expect(out.filled).toBe(1);
+    expect(out.differ).toEqual({ payDate: '2026-11-28', incomeTax: '400' });
+  });
+});
+
+describe('takenOff', () => {
+  const fmt = (n: number) => `£${n.toFixed(2)}`;
+  it('writes a deduction with a minus and a refund with a plus', () => {
+    expect(takenOff(50, fmt)).toBe('−£50.00');
+    expect(takenOff(-50, fmt)).toBe('+£50.00');
   });
 });

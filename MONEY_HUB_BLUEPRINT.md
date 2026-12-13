@@ -3,8 +3,8 @@
 Status: remaining scope after the jurisdiction-neutral implementation ·
 Working name: Money Hub. Committed; not deployed.
 
-The user has requested a global comparison hub and confirmed private placement
-within Finance. England is the first calculated tax adapter, not the scope
+The user has requested a global comparison hub and confirmed public placement on
+Thoughts (`/thoughts/money-hub`) with no personal data. England is the first calculated tax adapter, not the scope
 boundary. The built comparison covers 41 cities in 22 countries and is described
 in [FEATURES.md](FEATURES.md). Pay is calculated for England, Scotland, Wales,
 Northern Ireland, Germany and the Netherlands. German results match the BMF
@@ -14,7 +14,7 @@ Benefits, services and protections cover the six calculated jurisdictions where
 their sources apply, and housing sensitivity and upfront relocation cash are
 built; [FEATURES.md](FEATURES.md) describes them. Every other city takes a
 user-supplied net figure and states that benefits, services and protections are
-not yet assessed. Remaining public access, data purchases, persistence and
+not yet assessed. Public access is decided (a Thoughts page with no personal data). Remaining data purchases, persistence and
 validated international tax coverage below are proposals, not deployment
 authorisation. Sourcing and maintenance decisions remain open.
 
@@ -98,11 +98,10 @@ make that distinction visible.
 4. Review results, edit assumptions and inspect sources.
 5. Save or export a scenario once storage and sharing are deliberately designed.
 
-### Apply it to personal finances
+### Apply it to personal finances (rejected)
 
-A later optional action can copy selected income and spending into a scenario.
-Scenario edits must never alter actual income settings, budgets or ledger rows.
-Users can inspect which values came from their records and replace them.
+Rejected by the no-personal-data ruling (`REHAUL_HISTORY.md`): the public page
+reads no income or spending, so nothing is copied from records into a scenario.
 
 ## 5. Comparison modes
 
@@ -361,7 +360,7 @@ place private records or identifiers in share URLs.
 
 ### Phase 0 — remaining product and data decisions
 
-- [ ] Decide whether and how to offer public access beyond private Finance.
+- [x] Decide whether and how to offer public access beyond private Finance. Decided: a public page on Thoughts, no personal data (`REHAUL_HISTORY.md`).
 - [ ] Define source requirements for a comparable one-adult rental basket.
 - [ ] Decide reference-data storage, licensing, maintenance ownership and budget.
 - [ ] Resolve tax-year versioning beyond the initial fixed 2026/27 comparison.
@@ -424,17 +423,16 @@ regimes remain outside the first release.
 
 ## 15. Decisions still open
 
-1. Final name; any future standalone entry beyond the confirmed Finance surface?
-2. Whether to add public reference browsing beyond the confirmed private audience?
-3. Which housing/basket definitions make cross-country comparisons meaningful?
-4. Which licensed or official datasets can be maintained within the budget?
-5. Which occupations and industries should salary benchmarks cover first?
-6. Which tax years, household types and employment cases are initially supported?
-7. Where should versioned reference data and saved scenarios live?
-8. Who reviews changes, and what freshness limits apply to each dataset?
+1. Final name?
+2. Which housing/basket definitions make cross-country comparisons meaningful?
+3. Which licensed or official datasets can be maintained within the budget?
+4. Which occupations and industries should salary benchmarks cover first?
+5. Which tax years, household types and employment cases are initially supported?
+6. Where should versioned reference data and saved scenarios live?
+7. Who reviews changes, and what freshness limits apply to each dataset?
 
-Recommended next task: run dark-theme, keyboard/screen-reader and signed-in
-production checks once the work is committed by the agreed committer. Sourced
+Recommended next task: run dark-theme, keyboard/screen-reader and signed-out
+production checks of the public page at `/thoughts/money-hub`, once the work is committed by the agreed committer. Sourced
 comparable city budgets and benefits, services and protections for the 25
 user-supplied jurisdictions follow. Broader global coverage is central to the
 hub, not dependent on first completing every UK feature.

@@ -1,14 +1,19 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { useToast } from '@/hooks/use-toast';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
+import { useEducation, useExperience } from '@/hooks/useResume';
 import { formatDate } from '@/lib/format-date';
 import {
   compareToModel, studentLoanExpectedInTaxYear, studentLoanPaidInTaxYear, taxYearOf, type Payslip,
 } from '@/lib/finance/payslip';
+import { findPayslipTransactionCandidates, unambiguousPayslipMatches } from '@/lib/finance/payslip-reconciliation';
 import { cn } from '@/lib/utils';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
+import { CareerGapRow, JobDialog, useCareer } from '../../components/EmploymentHistory';
 import { PayslipImportDialog } from '../../components/PayslipImportDialog';
+import { PayslipRescanDialog } from '../../components/PayslipRescanDialog';
+import { benefitValueOf } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { signedDocumentUrl } from '../../finance-storage';
 import { useStudentLoanRules } from '../../useStudentLoanRules';
@@ -17,7 +22,7 @@ import { PayslipPanel } from './PayslipPanel';
 import { PayslipSheet, type PayslipTarget } from './PayslipSheet';
 import { EmployerMark, useEmployerOrgs } from './EmployerMark';
 import {
-  groupPayslips, headlineScope, loanVerdict, studentLoanRepaid, taxYearLabel, type Grouping, type PayslipGroup,
+  groupPayslips, headlineScope, loanVerdict, studentLoanRepaid, takenOff, taxYearLabel, type Grouping, type PayslipGroup,
 } from './payslips-model';
 import { getPlanName } from '../../finance-defaults';
 
@@ -38,7 +43,13 @@ const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 const tag = 'rounded-full px-2 py-1 text-xs';
 
 export function Payslips() {
-  const { payslips, deletePayslip, removeUnusedDocument, payslipReconciliations, settings } = useFinanceData();
+  const {
+    payslips, deletePayslip, removeUnusedDocument, payslipReconciliations, settings,
+    mockTransactions, savePayslipReconciliation, savePayslipReconciliations, deletePayslipReconciliation,
+    unloaded, retryUnloaded,
+  } = useFinanceData();
+  // Adding while the list is missing could land on a stored row nobody can see.
+  const notLoaded = unloaded.includes('payslips');
   const { planRules, repaymentThreshold } = useStudentLoanRules();
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const { toast } = useToast();
@@ -49,11 +60,41 @@ export function Payslips() {
   const [showAll, setShowAll] = useState<ReadonlySet<string>>(new Set());
   const [detail, setDetail] = useState<Payslip | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [rescanOpen, setRescanOpen] = useState(false);
   const [sheet, setSheet] = useState<PayslipTarget | null>(null);
+  // The row whose detail panel opened the edit sheet: the panel's Edit button is gone by the time the sheet closes.
+  const returnRow = useRef<string | null>(null);
+  const focusReturnRow = (event: Event) => {
+    const row = returnRow.current && document.querySelector<HTMLElement>(`[data-payslip-row="${CSS.escape(returnRow.current)}"]`);
+    returnRow.current = null;
+    if (!row) return;
+    event.preventDefault();
+    row.focus();
+  };
 
   const groups = useMemo(() => groupPayslips(payslips, grouping), [payslips, grouping]);
+  // Grouped by employer, each group opens its job, and the gaps between jobs show.
+  const { experience } = useExperience();
+  const { education } = useEducation();
+  const career = useCareer(payslips, experience, education);
+  const [jobKey, setJobKey] = useState<string | null>(null);
   const scope = useMemo(() => headlineScope(groups, grouping), [groups, grouping]);
-  const inBank = useMemo(() => new Set(payslipReconciliations.map(r => r.payslipId)), [payslipReconciliations]);
+  const matchOf = useMemo(() => new Map(payslipReconciliations.map(r => [r.payslipId, r.transactionId])), [payslipReconciliations]);
+  // Deposits of exactly each take-home near its pay date, from those not already matched to a payslip.
+  const candidatesByPayslip = useMemo(() => {
+    const taken = new Set(matchOf.values());
+    const open = mockTransactions.filter(t => !taken.has(t.id));
+    return new Map(payslips.map(p => [p.id, findPayslipTransactionCandidates(p, open)]));
+  }, [payslips, mockTransactions, matchOf]);
+  const clearMatches = useMemo(
+    () => unambiguousPayslipMatches(candidatesByPayslip, new Set(matchOf.keys())),
+    [candidatesByPayslip, matchOf],
+  );
+  const [confirming, setConfirming] = useState(false);
+  const confirmClear = async () => {
+    setConfirming(true);
+    try { await savePayslipReconciliations(clearMatches); } finally { setConfirming(false); }
+  };
 
   const currentTaxYear = taxYearOf(new Date().toLocaleDateString('en-CA'));
   const loan = useMemo(() => {
@@ -107,17 +148,30 @@ export function Payslips() {
     <div className="flex min-w-0 flex-col gap-6 [container-type:inline-size]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">Payslips</h2>
-        <div className="flex flex-wrap items-center gap-2">
+        {!notLoaded && <div className="flex flex-wrap items-center gap-2">
+          {payslips.some(p => p.storagePath?.toLowerCase().endsWith('.pdf')) && (
+            <button type="button" onClick={() => setRescanOpen(true)} className={cn('inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
+              Re-read PDFs
+            </button>
+          )}
           <button type="button" onClick={() => setSheet('new')} className={cn('inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
             Type one in
           </button>
           <button type="button" onClick={() => setImportOpen(true)} className={cn('inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground', focus)}>
             + Add payslip
           </button>
-        </div>
+        </div>}
       </div>
 
-      {payslips.length === 0 ? (
+      {notLoaded ? (
+        <div role="alert" className={cn(card, 'flex flex-col items-start gap-3 p-6')}>
+          <b>Payslips did not load</b>
+          <p className="max-w-prose text-sm text-muted-foreground">Adding one now could overwrite a payslip that is stored but not shown, so try again first.</p>
+          <button type="button" onClick={retryUnloaded} className={cn('inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm', focus)}>
+            Try again
+          </button>
+        </div>
+      ) : payslips.length === 0 ? (
         <div className={cn(card, 'flex flex-col items-start gap-3 p-6')}>
           <b>No payslips yet</b>
           <p className="max-w-prose text-sm text-muted-foreground">
@@ -134,6 +188,19 @@ export function Payslips() {
         </div>
       ) : (
         <>
+          {clearMatches.length > 0 && (
+            <div role="status" className={cn(card, 'flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm')}>
+              <span className="min-w-0">
+                {clearMatches.length === 1
+                  ? 'One payslip has exactly one deposit of its take-home on its pay date.'
+                  : `${clearMatches.length} payslips each have exactly one deposit of their take-home on their pay date.`}
+              </span>
+              <button type="button" disabled={confirming} onClick={() => void confirmClear()} className={cn('inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50', focus)}>
+                {clearMatches.length === 1 ? 'Match it' : `Match all ${clearMatches.length}`}
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3">
             <SegmentedControl label="Group by" options={GROUPINGS} value={grouping} onChange={setGrouping} />
             <span className="text-xs text-muted-foreground">
@@ -207,21 +274,39 @@ export function Payslips() {
               const expanded = showAll.has(gKey);
               const rows = expanded ? g.slips : g.slips.slice(0, ROW_LIMIT);
               const count = `${g.summary.count} payslip${g.summary.count === 1 ? '' : 's'}`;
+              const job = grouping === 'employer' ? career.jobFor(g.title) : null;
+              // Gaps between this job's first payslip and the next older job's last.
+              const firstMonth = g.slips[g.slips.length - 1].payDate.slice(0, 7);
+              const olderLast = groups[i + 1]?.slips[0].payDate.slice(0, 7) ?? '';
+              const gapsAfter = grouping === 'employer' ? career.gaps.filter(gap => gap.to < firstMonth && gap.from > olderLast) : [];
               return (
-                <section key={gKey} className={cn(card, 'overflow-hidden')}>
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    onClick={() => flip(toggled, setToggled, gKey)}
-                    className={cn('flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left', focus)}
-                  >
-                    {grouping === 'employer' && <EmployerMark employer={g.title} orgs={orgs} small />}
-                    <b className="min-w-0 max-w-[50%] truncate text-sm" title={g.title}>{g.title}</b>
-                    <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                      {open ? count : `${count} · earned ${formatGBP(g.summary.gross)} · took home ${formatGBP(g.summary.net)}`}
-                    </span>
-                    <span aria-hidden="true" className="text-muted-foreground">{open ? '−' : '+'}</span>
-                  </button>
+                <Fragment key={gKey}>
+                <section className={cn(card, 'overflow-hidden')}>
+                  <div className="flex items-center">
+                    <button
+                      type="button"
+                      aria-expanded={open}
+                      onClick={() => flip(toggled, setToggled, gKey)}
+                      className={cn('flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-3 text-left', focus)}
+                    >
+                      {grouping === 'employer' && <EmployerMark employer={g.title} orgs={orgs} small />}
+                      <b className="min-w-0 max-w-[50%] truncate text-sm" title={g.title}>{g.title}</b>
+                      <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                        {open ? count : `${count} · earned ${formatGBP(g.summary.gross)} · took home ${formatGBP(g.summary.net)}`}
+                      </span>
+                      <span aria-hidden="true" className="text-muted-foreground">{open ? '−' : '+'}</span>
+                    </button>
+                    {job && (
+                      <button
+                        type="button"
+                        aria-haspopup="dialog"
+                        onClick={() => setJobKey(g.title)}
+                        className={cn('mr-2 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted', focus)}
+                      >
+                        Job<span className="sr-only">: {g.title}</span>
+                      </button>
+                    )}
+                  </div>
                   {open && (
                     <table className="w-full table-fixed text-sm">
                       <thead>
@@ -238,7 +323,7 @@ export function Payslips() {
                         {rows.map(p => (
                           <tr key={p.id} className="border-t border-border">
                             <th scope="row" className="px-4 py-1 text-left font-bold">
-                              <button type="button" onClick={() => setDetail(p)} className={cn('min-h-11 max-w-full truncate rounded-md text-left', focus)}>
+                              <button type="button" data-payslip-row={p.id} onClick={() => setDetail(p)} className={cn('min-h-11 max-w-full truncate rounded-md text-left', focus)}>
                                 {formatDate(p.payDate)}
                               </button>
                             </th>
@@ -254,14 +339,14 @@ export function Payslips() {
                             </td>
                             <td className={cn('py-2', WIDE)}>
                               <span className="inline-flex flex-wrap gap-1">
-                                {inBank.has(p.id) && <span className={cn(tag, 'bg-positive/10 text-positive')}>In bank</span>}
+                                {matchOf.has(p.id) && <span className={cn(tag, 'bg-positive/10 text-positive')}>In bank</span>}
                                 {p.storagePath
                                   ? <span className={cn(tag, 'bg-muted text-muted-foreground')}>PDF</span>
                                   : <span className={cn(tag, 'bg-chart-4/10')}>No PDF</span>}
                               </span>
                             </td>
                             <td className="truncate py-2 text-right text-muted-foreground">{formatGBP(p.gross)}</td>
-                            <td className={cn('truncate py-2 text-right text-muted-foreground', WIDE)}>−{formatGBP(p.gross - p.net)}</td>
+                            <td className={cn('truncate py-2 text-right text-muted-foreground', WIDE)}>{takenOff(p.gross - p.net, formatGBP)}</td>
                             <td className="truncate px-4 py-2 text-right font-bold">{formatGBP(p.net)}</td>
                           </tr>
                         ))}
@@ -282,22 +367,38 @@ export function Payslips() {
                           <td className={WIDE} />
                           <td className={WIDE} />
                           <td className="truncate py-2 text-right">{formatGBP(g.summary.gross)}</td>
-                          <td className={cn('truncate py-2 text-right', WIDE)}>−{formatGBP(g.summary.deductions)}</td>
+                          <td className={cn('truncate py-2 text-right', WIDE)}>{takenOff(g.summary.deductions, formatGBP)}</td>
                           <td className="truncate px-4 py-2 text-right font-bold text-positive">{formatGBP(g.summary.net)}</td>
                         </tr>
                       </tfoot>
                     </table>
                   )}
                 </section>
+                {gapsAfter.map(gap => <CareerGapRow key={gap.from} gap={gap} />)}
+                </Fragment>
               );
             })}
           </div>
         </>
       )}
 
-      <PayslipPanel orgs={orgs} payslip={detail} inBank={detail ? inBank.has(detail.id) : false} onClose={() => setDetail(null)} onOpenPdf={p => void openPdf(p)} onDelete={remove} onEdit={p => { setDetail(null); setSheet(p); }} />
-      <PayslipSheet target={sheet} onOpenChange={open => { if (!open) setSheet(null); }} onSwitch={setSheet} onDelete={remove} />
+      <PayslipPanel orgs={orgs} payslip={detail} inBank={detail ? matchOf.has(detail.id) : false} onClose={() => setDetail(null)} onOpenPdf={p => void openPdf(p)} onDelete={remove} onEdit={p => { returnRow.current = p.id; setDetail(null); setSheet(p); }}
+        deposit={detail ? mockTransactions.find(t => t.id === matchOf.get(detail.id)) : undefined}
+        candidates={detail ? candidatesByPayslip.get(detail.id) ?? [] : []}
+        onMatch={transactionId => (detail ? savePayslipReconciliation(detail.id, transactionId) : Promise.resolve(false))}
+        onUnmatch={() => (detail ? deletePayslipReconciliation(detail.id) : Promise.resolve(false))}
+      />
+      <PayslipSheet target={sheet} onOpenChange={open => { if (!open) setSheet(null); }} onSwitch={setSheet} onDelete={remove} onOpenPdf={p => void openPdf(p)} onCloseAutoFocus={focusReturnRow} />
       <PayslipImportDialog open={importOpen} onOpenChange={setImportOpen} orgs={orgs} />
+      <PayslipRescanDialog open={rescanOpen} onOpenChange={setRescanOpen} />
+      <JobDialog
+        job={jobKey === null ? null : career.jobFor(jobKey)}
+        orgs={orgs}
+        thisMonth={career.thisMonth}
+        salarySacrifice={settings.pensionType === 'salary_sacrifice'}
+        benefitsAnnual={(settings.packageBenefits ?? []).reduce((sum, b) => sum + benefitValueOf(b, settings.grossSalary), 0)}
+        onOpenChange={o => { if (!o) setJobKey(null); }}
+      />
       {deleteDialog}
     </div>
   );

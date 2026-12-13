@@ -90,7 +90,7 @@ export const Group = ({ title, children }: { title: string; children: ReactNode 
   </fieldset>
 );
 
-function Segmented<T extends string>({ label, value, options, onChange }: {
+export function Segmented<T extends string>({ label, value, options, onChange }: {
   label: string;
   value: T;
   options: { key: T; label: string }[];
@@ -118,7 +118,7 @@ const inRange = (n: number, min: number, max: number) => Number.isFinite(n) && n
 const isWhole = (n: number, min: number, max: number) => Number.isInteger(n) && n >= min && n <= max;
 
 /** The site's own select, never the native popup. */
-function Pick({ a, value, options, onChange, label }: {
+export function Pick({ a, value, options, onChange, label }: {
   a?: { id: string; 'aria-describedby'?: string; 'aria-invalid': boolean };
   label?: string;
   value: string;

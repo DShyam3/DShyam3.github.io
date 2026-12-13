@@ -1,3 +1,4 @@
+import { MoneyHubCard } from '@/features/thoughts/MoneyHubCard';
 import { YearInHoursCard } from '@/features/thoughts/YearInHoursCard';
 import { PenLine } from 'lucide-react';
 import { DetailSection } from '@/components/cards/CardDetailDialog';
@@ -51,8 +52,13 @@ export const thoughtsCollection: CollectionConfig<ThoughtRow> = {
 
   uploadFile: uploadPhoto,
 
-  // The one thought that is something to use rather than something to read.
-  pinnedCards: () => <YearInHoursCard key="year-in-hours" />,
+  // Thoughts that are something to use rather than something to read.
+  pinnedCards: () => (
+    <>
+      <YearInHoursCard key="year-in-hours" />
+      <MoneyHubCard key="money-hub" />
+    </>
+  ),
 
   fields: [
     { name: 'title', label: 'Title', type: 'text', required: true },

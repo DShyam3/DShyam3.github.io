@@ -42,7 +42,7 @@ const PREVIEW_SLICES = (() => {
 })();
 
 /**
- * The card for the one thought that is a page rather than a stored row. It
+ * The card for a thought that is a page rather than a stored row. It
  * wears the same face as the cards beside it so the wall keeps its rhythm,
  * with a miniature SVG preview of its 8,760-hour donut chart.
  */

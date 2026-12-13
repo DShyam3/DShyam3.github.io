@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -16,6 +16,9 @@ import { pathForIncome } from './paths';
 import { taxYearLabel } from './payslips-model';
 import { sliceRows, type SliceRow } from './calculator-model';
 import { compareToMinimums, UK_MINIMUMS, type MinimumRow } from './minimums-model';
+import { PackageSheet, type PackageTarget } from './PackageSheet';
+import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
+import type { PackageBenefit } from '@/lib/finance/types';
 
 const CARD = 'rounded-2xl border border-border bg-card shadow-sm';
 const PERIODS = ['annual', 'monthly', 'weekly', 'daily', 'hourly'] as const;
@@ -168,7 +171,19 @@ function MinimumsTable({ rows }: { rows: MinimumRow[] }) {
 }
 
 export function PayBreakdown() {
-  const { settings, breakdownRateMode, setBreakdownRateMode } = useFinanceData();
+  const { settings, setSettings, saveDataToSupabase, breakdownRateMode, setBreakdownRateMode } = useFinanceData();
+  const { askDelete, deleteDialog } = useDeleteConfirm();
+  const [pkg, setPkg] = useState<PackageTarget | null>(null);
+  const removeItem = (b: PackageBenefit) => {
+    setPkg(null);
+    askDelete({
+      name: b.name,
+      onConfirm: async () => {
+        const updated = { ...settings, packageBenefits: (settings.packageBenefits ?? []).filter(x => x.id !== b.id) };
+        if (await saveDataToSupabase('settings', updated)) setSettings(current => (current === settings ? updated : current));
+      },
+    });
+  };
   const { results, breakdownRates: r, breakdownWorkingDays } = useFinanceTotals();
   const taxYear = taxYearOf(toISODate(new Date()));
   const items = useMemo(() => settings.packageBenefits ?? [], [settings.packageBenefits]);
@@ -262,36 +277,52 @@ export function PayBreakdown() {
           </div>
         </section>
 
-        {items.length > 0 && (
-          <aside aria-label="Package items" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-3 p-6 text-sm')}>
+        <aside aria-label="Package items" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-3 p-6 text-sm')}>
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold">Package items</h2>
+            <button type="button" onClick={() => setPkg('new')} className="inline-flex min-h-11 items-center rounded-lg px-2 font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              + Add
+            </button>
+          </div>
+          {items.length === 0 ? (
+            <p className="text-muted-foreground">None yet. Add a bonus, allowance or benefit in kind and it counts in the figures here.</p>
+          ) : (
             <ul className="flex flex-col">
               {items.map(b => {
                 const cash = b.kind === 'cash';
                 const after = cashAfterTax.get(b.id);
                 return (
-                  <li key={b.id} className="flex flex-col gap-1 border-b border-border py-3 last:border-b-0">
-                    <div className="flex justify-between gap-2">
-                      <b className="min-w-0 break-words">{b.name}{b.type === 'percentage' ? ` ${b.amount}%` : ''}</b>
-                      <span className="shrink-0">{formatGBPNoPence(benefitValueOf(b, settings.grossSalary))}</span>
-                    </div>
-                    <div className="flex justify-between gap-2 text-xs text-muted-foreground">
-                      <span><span className={cn('font-bold', cash && 'text-positive')}>{cash ? 'Cash' : 'Benefit in kind'}</span>{cash ? ' · paid through payroll' : ''}</span>
-                      {cash && after !== undefined && <span className="shrink-0">{formatGBPNoPence(after)} after tax</span>}
-                    </div>
+                  <li key={b.id} className="border-b border-border last:border-b-0">
+                    <button
+                      type="button"
+                      onClick={() => setPkg(b)}
+                      aria-label={`Edit ${b.name}`}
+                      className="flex w-full flex-col gap-1 rounded-md py-3 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span className="flex w-full justify-between gap-2">
+                        <b className="min-w-0 break-words">{b.name}{b.type === 'percentage' ? ` ${b.amount}%` : ''}</b>
+                        <span className="shrink-0">{formatGBPNoPence(benefitValueOf(b, settings.grossSalary))}</span>
+                      </span>
+                      <span className="flex w-full justify-between gap-2 text-xs text-muted-foreground">
+                        <span><span className={cn('font-bold', cash && 'text-positive')}>{cash ? 'Cash' : 'Benefit in kind'}</span>{cash ? ' · paid through payroll' : ''}</span>
+                        {cash && after !== undefined && <span className="shrink-0">{formatGBPNoPence(after)} after tax</span>}
+                      </span>
+                    </button>
                   </li>
                 );
               })}
             </ul>
-            <span className="text-xs text-muted-foreground">
-              Cash items stay out of salary take-home. A benefit in kind adds a &quot;Benefit-in-kind tax&quot; deduction.
-            </span>
-          </aside>
-        )}
+          )}
+          <span className="text-xs text-muted-foreground">
+            Cash items stay out of salary take-home. A benefit in kind adds a &quot;Benefit-in-kind tax&quot; deduction.
+          </span>
+        </aside>
       </div>
 
       {slices.length > 0 && <SliceTable rows={slices} salary={settings.grossSalary} />}
       <MinimumsTable rows={minimums} />
+      <PackageSheet target={pkg} onOpenChange={open => { if (!open) setPkg(null); }} onDelete={removeItem} />
+      {deleteDialog}
     </div>
   );
 }

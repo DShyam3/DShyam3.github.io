@@ -30,7 +30,7 @@ import type { Education, Experience } from '@/hooks/useResume';
 import { formatGBP, formatWholeGBP } from '@/features/finance/utils/calculations';
 import { employerLogo, matchEmployerOrg } from '../employer-logo';
 
-type Org = { name: string; aliases?: string[]; logoUrl?: string | null };
+type Org = { name: string; aliases?: readonly string[]; logoUrl?: string | null };
 
 /** The About page, opened on the CV. */
 const EXPERIENCE_HREF = '/?view=experience';

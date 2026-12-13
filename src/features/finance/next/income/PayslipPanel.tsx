@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
 import { formatDate } from '@/lib/format-date';
-import type { Payslip } from '@/lib/finance/payslip';
+import { formatPayslipLineLabel, groupPayslipLines, type Payslip } from '@/lib/finance/payslip';
+import type { PayslipTransactionCandidate, ReconciliationTransaction } from '@/lib/finance/payslip-reconciliation';
 import { formatGBP } from '../../utils/calculations';
-import { shareOf } from './payslips-model';
+import { shareOf, takenOff } from './payslips-model';
 import { EmployerMark, type EmployerOrg } from './EmployerMark';
 
 const chip = 'rounded-full px-2 py-1 text-xs';
@@ -17,9 +19,55 @@ interface Props {
   onOpenPdf: (path: string) => void;
   onDelete: (p: Payslip) => void;
   onEdit: (p: Payslip) => void;
+  /** The deposit this payslip is matched to, if the transaction is loaded. */
+  deposit?: ReconciliationTransaction;
+  /** Deposits of exactly this take-home near the pay date, when not yet matched. */
+  candidates: readonly PayslipTransactionCandidate[];
+  onMatch: (transactionId: string) => Promise<boolean>;
+  onUnmatch: () => Promise<boolean>;
 }
 
-export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onDelete, onEdit }: Props) {
+const LINE_GROUPS = [
+  ['payments', 'Payments', ''],
+  ['benefits', 'Sacrificed from pay', '−'],
+  ['deductions', 'Deductions', '−'],
+  ['biks', 'Benefits in kind, taxed through pay', ''],
+] as const;
+
+/** The payslip's own line items, read from its PDF: what each total above is made of. */
+function Lines({ payslip }: { payslip: Payslip }) {
+  const groups = groupPayslipLines(payslip.lines);
+  return (
+    <details className="border-t border-border pt-4">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        As the payslip lists it
+      </summary>
+      <div className="flex flex-col gap-3">
+        {LINE_GROUPS.filter(([key]) => groups[key].length > 0).map(([key, title, sign]) => (
+          <table key={key} className="w-full table-fixed text-sm">
+            <caption className="py-1 text-left text-xs text-muted-foreground">{title}</caption>
+            <tbody>
+              {groups[key].map((l, i) => (
+                <tr key={`${l.label}-${i}`} className="border-t border-border">
+                  <th scope="row" className="break-words py-2 pr-4 text-left font-normal">{formatPayslipLineLabel(l.label)}</th>
+                  <td className="w-1/3 py-2 text-right tabular-nums">{sign}{formatGBP(l.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onDelete, onEdit, deposit, candidates, onMatch, onUnmatch }: Props) {
+  const [busy, setBusy] = useState(false);
+  const run = async (task: () => Promise<boolean>) => {
+    if (busy) return;
+    setBusy(true);
+    try { await task(); } finally { setBusy(false); }
+  };
   const rows = p
     ? [
         { label: 'Pension', amount: p.pensionEmployee, bar: 'bg-chart-2' },
@@ -76,7 +124,7 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
                     <tr key={r.label} className="border-t border-border">
                       <th scope="row" className="py-3 pr-4 text-left font-normal">{r.label}</th>
                       <td className="py-3"><Bar pct={shareOf(r.amount, p.gross)} className={r.bar} /></td>
-                      <td className="py-3 pl-4 text-right tabular-nums">−{formatGBP(r.amount)}</td>
+                      <td className="py-3 pl-4 text-right tabular-nums">{takenOff(r.amount, formatGBP)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -89,6 +137,42 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
                 </tfoot>
               </table>
 
+              {p.lines && p.lines.length > 0 && <Lines payslip={p} />}
+
+              <section aria-label="In your bank" className="flex flex-col gap-2 border-t border-border pt-4">
+                <h3 className="text-sm font-bold">In your bank</h3>
+                {inBank ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="min-w-0 text-muted-foreground">
+                      {deposit ? `${formatDate(deposit.date)} · ${deposit.name} · ${formatGBP(Math.abs(deposit.amount))}` : 'Matched to a deposit that is not loaded here.'}
+                    </span>
+                    <button type="button" disabled={busy} onClick={() => void run(onUnmatch)} className={`${action} px-2 text-muted-foreground hover:bg-muted`}>
+                      Unmatch
+                    </button>
+                  </div>
+                ) : candidates.length > 0 ? (
+                  <>
+                    <p className="text-muted-foreground">
+                      {candidates.length === 1 ? 'One deposit of exactly this take-home. Is it this payslip?' : 'These deposits are exactly this take-home. Which one is this payslip?'}
+                    </p>
+                    <ul className="flex flex-col">
+                      {candidates.map(c => (
+                        <li key={c.transactionId} className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-1 first:border-t-0">
+                          <span className="min-w-0">
+                            {formatDate(c.date)} · {c.name}
+                            <span className="text-muted-foreground">{c.daysApart > 0 ? ` · ${c.daysApart} day${c.daysApart === 1 ? '' : 's'} from pay day` : ' · on pay day'}</span>
+                          </span>
+                          <button type="button" disabled={busy} onClick={() => void run(() => onMatch(c.transactionId))} className={`${action} px-2 font-bold text-primary hover:bg-muted`}>
+                            That's it
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="text-muted-foreground">No deposit of exactly {formatGBP(p.net)} near the pay date.</p>
+                )}
+              </section>
             </div>
 
             <div className="mt-auto flex flex-wrap gap-2 border-t border-border p-5">

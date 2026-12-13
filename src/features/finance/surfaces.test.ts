@@ -14,17 +14,17 @@ const allTabs = SURFACES.flatMap(s => s.tabs) as TabKey[];
 
 describe('SURFACES', () => {
   it('covers every section exactly once', () => {
-    expect(allTabs).toHaveLength(17);
-    expect(new Set(allTabs).size).toBe(17);
+    expect(allTabs).toHaveLength(15);
+    expect(new Set(allTabs).size).toBe(15);
   });
 
   it('labels every section', () => {
     for (const tab of allTabs) expect(TAB_LABELS[tab]).toBeTruthy();
   });
 
-  it('keeps Home as the only single-section surface', () => {
+  it('keeps Home and Income as the single-section surfaces', () => {
     const single = SURFACES.filter(s => s.tabs.length === 1);
-    expect(single.map(s => s.key)).toEqual(['home']);
+    expect(single.map(s => s.key)).toEqual(['home', 'income']);
   });
 });
 
@@ -36,14 +36,12 @@ describe('pathForTab', () => {
   it('includes the section for a multi-section surface', () => {
     expect(pathForTab('budget')).toBe('/finance/spending/budget');
     expect(pathForTab('goals')).toBe('/finance/plan/goals');
-    expect(pathForTab('tax-calculator')).toBe('/finance/income/tax-calculator');
-    expect(pathForTab('money-hub')).toBe('/finance/income/money-hub');
   });
 
   it('opens Income on its own page, whose sub pages own the segments below it', () => {
     expect(pathForTab('tax-income')).toBe('/finance/income');
     expect(tabFromPath('income', 'payslips')).toBe('tax-income');
-    expect(tabFromPath('income', 'old')).toBe('tax-income');
+    expect(tabFromPath('income', 'tax-calculator')).toBe('tax-income');
   });
 });
 
