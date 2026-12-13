@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { MapProjection } from '@/lib/mapProjections';
 import type { GlobeView } from './globeProjection';
-import { mapPosition } from './localPlaces';
+import { mapPosition, type Place } from './localPlaces';
 import type { MapSurface } from './mapSurface';
 
 type Kind = 'continent' | 'ocean' | 'range' | 'country' | 'city' | 'peak' | 'visited';
@@ -13,8 +13,8 @@ const areas: Label[] = [
     ['continent', 'Europe', 54, 23, 0], ['continent', 'North America', 47, -105, 0],
     ['continent', 'South America', -13, -57, 0], ['continent', 'Australia', -25, 134, 0],
     ['continent', 'Antarctica', -83, 0, 0],
-    ['ocean', 'North Atlantic', 30, -41, 0], ['ocean', 'South Atlantic', -23, -14, 0],
-    ['ocean', 'Indian Ocean', -18, 78, 0], ['ocean', 'Arctic Ocean', 83, 135, 0],
+    ['ocean', 'North Atlantic', 30, -41, 0], ['ocean', 'South Atlantic', -17, -10, 0],
+    ['ocean', 'Indian Ocean', -18, 78, 0], ['ocean', 'Arctic Ocean', 84, 45, 0],
     ['ocean', 'North Pacific', 25, -158, 0], ['ocean', 'South Pacific', -27, -137, 0],
     ['ocean', 'Southern Ocean', -61, 35, 0],
     ['range', 'Himalayas', 29, 84, 1], ['range', 'Andes', -17, -69, 1],
@@ -44,11 +44,18 @@ export function useAtlasLabels() {
 
 // Screen scale is continuous even when the user holds one hex size.
 export function atlasZoom(view: GlobeView) {
-    const radius = view.progress === 1 ? view.radius : view.flatW / (2 * Math.PI);
+    const radius = view.progress >= 0.5 ? view.radius : view.flatW / (2 * Math.PI);
     return Math.log2(radius / 160);
 }
 
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
+// Satellite retains the mosaic longer. Street always uses the original map type.
+export function tileBlend(look: MapSurface, zoom: number) {
+    if (look === 'street') return 1;
+    const t = look === 'satellite' ? clamp((zoom - 5) / 2.5) : clamp((zoom - 2) / 1.5);
+    return t * t * (3 - 2 * t);
+}
+
 export function labelOpacity(kind: Kind, zoom: number, min: number) {
     if (kind === 'continent') return clamp((1.15 - zoom) * 3);
     if (kind === 'visited') return 1;
@@ -61,7 +68,7 @@ export function drawAtlasLabels(
     ctx: CanvasRenderingContext2D, view: GlobeView, projection: MapProjection,
     labels: Label[] | undefined, countries: Record<string, string>,
     visited: { lat: number; lon: number; name?: string }[] | undefined,
-    look: MapSurface, dark: boolean, ink: number, location: { x: number; y: number } | null,
+    towns: Place[], look: MapSurface, dark: boolean, ink: number, location: { x: number; y: number } | null,
 ) {
     const zoom = atlasZoom(view);
     const fade = Math.abs(view.progress * 2 - 1) * ink;
@@ -88,7 +95,7 @@ export function drawAtlasLabels(
         const sea = kind === 'ocean';
         const point = kind === 'city' || kind === 'peak' || kind === 'visited';
         const small = view.width < 480;
-        const size = kind === 'continent' && !small ? 15 : area || kind === 'visited' ? 12 : 11;
+        const size = kind === 'continent' && !small ? 15 : 12;
         ctx.font = sea || kind === 'range' ? 'italic 600 12px Georgia, serif'
             : `${area || kind === 'visited' ? 700 : 600} ${size}px system-ui`;
         ctx.letterSpacing = area ? (small ? '1px' : '1.6px') : '0px';
@@ -99,8 +106,9 @@ export function drawAtlasLabels(
         const rim = view.progress === 1
             ? view.radius - Math.hypot(Math.abs(x - view.width / 2) + half, Math.abs(y - view.height / 2) + 8)
             : Infinity;
-        const alpha = opacity * fade * clamp(Math.min(edge, rim) / 14);
-        if (alpha < 0.05 || boxes.some(b => Math.abs(b.y - y) < 28 && Math.abs(b.x - x) < half + b.half)) return;
+        const alpha = opacity * fade * clamp((Math.min(edge, rim) - 2) / 6);
+        const spacing = zoom < 1 && kind === 'visited' ? 38 : 28;
+        if (alpha < 0.05 || boxes.some(b => Math.abs(b.y - y) < spacing && Math.abs(b.x - x) < half + b.half)) return;
         boxes.push({ x, y, half });
         names.add(name);
         ctx.globalAlpha = alpha;
@@ -110,14 +118,20 @@ export function drawAtlasLabels(
         ctx.lineWidth = 3;
         ctx.strokeText(text, x, y);
         ctx.fillText(text, x, y);
-        if (kind === 'city' || kind === 'peak') {
+        if (point) {
             ctx.beginPath();
             if (kind === 'peak') {
                 ctx.moveTo(x, p.y - 4);
                 ctx.lineTo(x + 4, p.y + 3);
                 ctx.lineTo(x - 4, p.y + 3);
                 ctx.closePath();
-            } else ctx.arc(x, p.y, 2, 0, Math.PI * 2);
+            } else {
+                if (kind === 'visited') {
+                    ctx.strokeStyle = '#22202a';
+                    ctx.fillStyle = '#ffdf9a';
+                }
+                ctx.arc(x, p.y, kind === 'visited' ? 2.4 : 2, 0, Math.PI * 2);
+            }
             ctx.stroke();
             ctx.fill();
         }
@@ -131,9 +145,15 @@ export function drawAtlasLabels(
         if (boxes.length >= max) break;
         if (city.name) place('visited', city.name, city.lat, city.lon, 0);
     }
-    for (const label of labels ?? []) {
-        if (boxes.length >= max || label[4] > zoom + 2) break;
-        place(...label);
+    if (zoom < 9) {
+        for (const label of labels ?? []) {
+            if (boxes.length >= max || label[4] > zoom + 2) break;
+            place(...label);
+        }
+    }
+    for (const town of towns) {
+        if (boxes.length >= max) break;
+        place('city', town.name, town.lat, town.lon, 6.5);
     }
     ctx.restore();
 }

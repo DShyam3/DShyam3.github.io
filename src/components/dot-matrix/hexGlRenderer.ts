@@ -45,6 +45,7 @@ export interface HexGlPalette {
             bounds: readonly [number, number, number, number];
             version: number;
             streetMode?: boolean;
+            blend: number;
         };
         styleMode?: number;
         raster: ImageData;
@@ -163,10 +164,13 @@ vec2 mercatorTileUv(vec3 u, vec4 bounds) {
     float tx = (lon / (2.0 * PI) + 0.5) * n;
     float s = sin(lat);
     float ty = (0.5 - log((1.0 + s) / (1.0 - s)) / (4.0 * PI)) * n;
-    float dx = bounds.w >= n - 0.01 ? clamp(tx, 0.0, bounds.w) : mod(tx - bounds.y + n * 4.0, n);
-    if (bounds.w < n - 0.01 && dx > n * 0.5) dx -= n;
+    float dx = tx - bounds.y;
+    // Wrap only at the date line. Adding several world widths costs street-scale precision.
+    if (bounds.w < n) {
+        if (dx > (n + bounds.w) * 0.5) dx -= n;
+        if (dx < (bounds.w - n) * 0.5) dx += n;
+    }
     float dy = ty - bounds.z;
-    if (dx < 0.0 || dx > bounds.w || dy < 0.0 || dy > bounds.w) return vec2(-1.0);
     return vec2(dx / ATLAS_TILES, dy / ATLAS_TILES);
 }
 
@@ -328,6 +332,8 @@ uniform float u_surfaceZoom;
 uniform float u_dpr;
 out vec4 o_color;
 
+uniform float u_tileBlend;
+
 vec3 gradeFragmentTile(vec3 raw, int mode, vec2 fragCoord) {
     float l = dot(raw, vec3(0.299, 0.587, 0.114));
     if (mode == 6) {
@@ -372,7 +378,7 @@ void main() {
         vec3 graded = gradeFragmentTile(tile.rgb, u_styleMode, gl_FragCoord.xy / max(u_dpr, 1.0));
         if (v_hasTile > 1.5) graded = mix(graded, vec3(1.0), 0.25);
         // At city scale show the actual imagery even when automatic detail keeps hexes small.
-        float detailMix = u_styleMode == 2 ? max(smoothstep(4.5, 11.0, apothem), smoothstep(7.0, 10.0, u_tileBounds.x)) : 1.0;
+        float detailMix = u_styleMode == 2 ? max(smoothstep(4.5, 11.0, apothem), u_tileBlend) : u_tileBlend;
         vec2 edgeDist = min(v_tileUv, maxUv - v_tileUv);
         float feather = smoothstep(0.0, 0.04 * maxUv, min(edgeDist.x, edgeDist.y));
         o_color.rgb = mix(o_color.rgb, graded * v_color.a, tile.a * detailMix * feather);
@@ -387,7 +393,7 @@ void main() {
     }
     float seamStrength = u_styleMode == 8 ? 0.12 : (u_styleMode == 9 ? 0.52 : (u_styleMode == 2 ? 0.26 : (v_hasTile > 0.5 ? 0.18 : 0.24)));
     float seam = (1.0 - smoothstep(0.0, u_styleMode == 9 ? 1.05 : 0.60, edge)) * smoothstep(1.0, 4.0, apothem);
-    if (v_hasTile > 0.5) seamStrength *= 1.0 - 0.85 * smoothstep(7.0, 10.0, u_tileBounds.x);
+    if (v_hasTile > 0.5) seamStrength *= 1.0 - 0.85 * u_tileBlend;
     o_color.rgb *= 1.0 - seamStrength * seam;
     if (v_mark != 0) {
         vec3 accent = u_styleMode == 8
@@ -639,7 +645,7 @@ export function createHexGlRenderer(
     if (!gl || gl.isContextLost()) return null;
 
     const hexProgram = link(gl, hexVertex(styleCount), HEX_FRAGMENT, HEX_LAYOUT, [
-        'u_style', 'u_colors', 'u_scales', 'u_base', 'u_land', 'u_surface', 'u_surfaceEast', 'u_surfaceWest', 'u_tileAtlas', 'u_tileBounds', 'u_streetMode', 'u_styleMode', 'u_detailTiles', 'u_surfaceRows', 'u_surfaceZoom', 'u_morph', 'u_dpr',
+        'u_style', 'u_colors', 'u_scales', 'u_base', 'u_land', 'u_surface', 'u_surfaceEast', 'u_surfaceWest', 'u_tileAtlas', 'u_tileBounds', 'u_tileBlend', 'u_streetMode', 'u_styleMode', 'u_detailTiles', 'u_surfaceRows', 'u_surfaceZoom', 'u_morph', 'u_dpr',
     ]);
     const borderProgram = link(gl, BORDER_VERTEX, BORDER_FRAGMENT, BORDER_LAYOUT, [
         'u_halfWidths', 'u_neutral', 'u_accent', 'u_visitedCountries',
@@ -846,10 +852,10 @@ export function createHexGlRenderer(
                 const minHalf = 0.5 / view.dpr;
                 const halfWidth = Math.max(borders.halfWidth, minHalf);
                 const u = borderProgram.uniforms;
-                gl.uniform2f(u.get('u_halfWidths') ?? null, halfWidth, Math.max(0.75, borders.halfWidth + 0.4));
+                gl.uniform2f(u.get('u_halfWidths') ?? null, halfWidth, Math.max(0.55, borders.halfWidth + 0.25));
                 const neutralAlpha = borders.alpha * borders.halfWidth / halfWidth;
                 gl.uniform4f(u.get('u_neutral') ?? null, borders.shade, borders.shade, borders.shade, neutralAlpha);
-                gl.uniform4f(u.get('u_accent') ?? null, ...borders.accent, Math.min(1, borders.alpha * 3));
+                gl.uniform4f(u.get('u_accent') ?? null, ...borders.accent, Math.min(1, borders.alpha * 2.5));
                 gl.activeTexture(gl.TEXTURE0);
                 gl.bindTexture(gl.TEXTURE_2D, countryLookup);
                 gl.uniform1i(u.get('u_visitedCountries') ?? null, 0);
@@ -895,6 +901,7 @@ export function createHexGlRenderer(
             const tileAtlas = surface?.tileAtlas;
             if (tileAtlas && tileAtlas.bounds[3] > 0) {
                 bindTileAtlas(tileAtlas);
+                gl.uniform1f(hexProgram.uniforms.get('u_tileBlend') ?? null, tileAtlas.blend);
                 gl.uniform1i(hexProgram.uniforms.get('u_tileAtlas') ?? null, 5);
                 gl.uniform4f(
                     hexProgram.uniforms.get('u_tileBounds') ?? null,

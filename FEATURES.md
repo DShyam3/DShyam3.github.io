@@ -471,7 +471,7 @@ In a film's or show's Library details, the owner can keep its main Franchise and
 
 Stars surround the globe. Outlines trace visited countries and hexes mark visited cities. **Layers** lets you add capitals, airports and ports. The legend, sources and map controls sit below the map.
 
-**Map appearance** offers six looks with colour previews. Classic uses parchment and teal by day and bronze and deep teal at night. Topographic shows elevation bands. Satellite combines NASA Blue Marble with Esri World Imagery at close range. Street uses OpenStreetMap. Survey combines the former Tactical Recon and Military Staff looks into a contour map with woodland shading. Tabletop uses painted terrain and bevelled hexes. The browser remembers the choice.
+**Map appearance** offers six looks with colour previews. Classic uses parchment and teal by day and bronze and deep teal at night. Topographic shows elevation bands. Satellite combines NASA Blue Marble with Esri World Imagery at close range. Street uses OpenStreetMap. **Military survey** combines Tactical Recon and Military Staff in one contour map with woodland shading. Tabletop uses painted terrain and bevelled hexes. The browser remembers the choice.
 
 On the Satellite globe, **Live daylight** shades the night side of Earth, with a soft twilight band and lights at visited cities. It follows the sun, updating every minute. It starts on and remembers your choice independently of the site theme. Switch it off to see the full imagery.
 
@@ -479,11 +479,15 @@ Switch to the flat map to choose Equal Earth, Winkel Tripel, Robinson or Mercato
 
 With WebGL2, Auto brings in finer hexes as you zoom, from about 120 km down to 130 m. Where space allows, choose a size to hold it and zoom to that level. Zooming out temporarily uses coarser cells. The Canvas fallback keeps 120 km cells.
 
-At 1 km and finer, OpenStreetMap supplies names for nearby neighbourhoods, suburbs and towns. Satellite, Topographic and Tabletop draw these over the terrain. Classic, Street and Survey carry labels in the map imagery. Hovering a hex shows visited cities first, then a nearby place within 1.5 km when available. GeoNames supplies town and region names where local detail is missing. The location button requests browser permission, centres the map on the reported coordinates and shows a blue dot, the device’s accuracy estimate and a nearby name when available.
+On both the globe and the flat map, continent and ocean names give way to countries, mountain ranges, peaks and cities as you zoom in. Visited cities take priority over other city labels. Classic and Military survey fade into detailed maps with their own labels. Street shows atlas names at world scale and uses the names on its map tiles as you zoom in. Satellite, Topographic and Tabletop add OpenStreetMap town names at regional scales and neighbourhoods and suburbs at 1 km and finer. Cached imagery fills gaps while new tiles load.
+
+Hovering a hex shows visited cities first, then a nearby place within 1.5 km when available. GeoNames supplies town and region names where local detail is missing. The location button requests browser permission, centres the map on the reported coordinates and shows a blue dot, the device’s accuracy estimate and a nearby name when available.
 
 **Routes** shows completed journeys by period and transport mode. Hovering a stop highlights its connections. A journey follows its recorded track when available, otherwise it follows a great circle. The owner can attach KML, GPX or CSV tracks in the journey details. The browser reads the file locally.
 
-**Replay** follows journeys in chronological order. Aircraft silhouettes vary by type, and ferries, trains and road journeys have distinct markers. Each marker turns along the route and advances by distance. Switch between 1× and 2× without restarting, or turn off Follow to move the camera freely.
+**Replay** follows journeys in chronological order, with the current journey’s details above the map. Aircraft silhouettes vary by type, and ferries, trains and road journeys have distinct markers. Each marker turns along the route and advances by distance. A solid line shows the path travelled and a dashed line shows what lies ahead. Only the current journey’s stops are marked.
+
+Pause and resume, skip to the previous or next journey, or switch between 1× and 2×. Moving the progress slider pauses playback at the chosen point. **Follow** moves closer for short crossings. Dragging or zooming the map turns Follow off. **Stop** brings back the route filters. With reduced motion, replay shows one still per journey.
 
 **Wrapped** summarises completed journeys by year, decade or all time, with a transport filter when several modes are present. Total distance appears beside a diagram of the longest journey. Select a month or year in the chart to see the journey count and distance. The summary covers unique routes, travel time, stops, countries, first visits, extremes, delays and leading routes, airports, airlines and aircraft. Estimated flight time is marked. Play Wrapped opens a slide deck you can navigate by touch or keyboard. The owner can publish or unpublish all completed flights together.
 
