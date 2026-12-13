@@ -19,7 +19,6 @@ import type {
   FinanceSettings,
   RecurringBill,
   RecurringTemplate,
-  TaxConfig,
 } from '@/features/finance/finance-types';
 
 /**
@@ -68,16 +67,6 @@ export const createDefaultFinanceSettings = (activeSavingsTypes: string[], today
   birthdayDay: null,
   packageBenefits: [],
   leavePolicy: { ...DEFAULT_LEAVE_POLICY },
-});
-
-/** A zeroed tax-rate timeline, effective from that tax year's 6 April, used
- *  until real rates are loaded or set. */
-export const createEmptyTaxConfig = (today: Date = new Date()): TaxConfig => ({
-  effectiveFrom: `${currentTaxYear(today)}-04-06`,
-  studentLoanThresholds: { none: Infinity, plan1: 0, plan2: 0, plan4: 0, plan5: 0, postgrad: 0 },
-  studentLoanRates: { none: 0, plan1: 0, plan2: 0, plan4: 0, plan5: 0, postgrad: 0 },
-  incomeTaxBands: { basicRateLimit: 0, higherRateLimit: 0, basicRatePercent: 0, higherRatePercent: 0, additionalRatePercent: 0 },
-  nationalInsuranceBands: { lowerThreshold: 0, upperThreshold: 0, mainRatePercent: 0, upperRatePercent: 0 },
 });
 
 export const MONTH_NAMES = [

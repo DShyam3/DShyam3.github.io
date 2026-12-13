@@ -16,11 +16,9 @@
  * Read with no profile scope: every profile is shown the same rows, so after
  * a switch what is on screen is still right, and a failed read keeps it --
  * once it has loaded at all. Before that the page holds code fallbacks, which
- * for tax rates are empty: student loan rules read a repayment threshold of
- * £0, and the rate editor has nothing to show.
+ * for these tables are empty.
  */
 const SHARED_TABLES: ReadonlySet<string> = new Set([
-  'tax_configs',
   'recurring_templates',
   'credit_bureaus',
   'holiday_defaults',
@@ -77,7 +75,6 @@ const LABELS: Readonly<Record<string, string>> = {
   recurring_bills: 'bills',
   transactions: 'transactions',
   category_rules: 'category rules',
-  tax_configs: 'tax rates',
   recurring_templates: 'bill templates',
   credit_bureaus: 'credit bureau settings',
   holiday_defaults: 'holiday defaults',

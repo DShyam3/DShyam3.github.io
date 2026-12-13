@@ -38,7 +38,6 @@ import {
 import {
   ALL_SAVINGS_IDS,
   createDefaultFinanceSettings,
-  createEmptyTaxConfig,
   currentTaxYear,
   DEFAULT_BIWEEKLY_ANCHOR,
   DEFAULT_RECURRING_TEMPLATES,
@@ -56,7 +55,7 @@ import {
   type BuyLeaveWindow,
   type LeavePolicy,
 } from '@/lib/finance';
-import type { FinanceSettings, TaxConfig, RecurringTemplate, CreditBureauConfig } from '../finance-types';
+import type { FinanceSettings, RecurringTemplate, CreditBureauConfig } from '../finance-types';
 import { supabase } from '@/integrations/supabase/client';
 
 interface TaxIncomeSettingsDialogProps {
@@ -71,9 +70,6 @@ export function TaxIncomeSettingsDialog({
   const {
     settings,
     setSettings,
-    taxConfig,
-    setTaxConfig,
-    resetTaxConfigs,
     recurringTemplates,
     setRecurringTemplates,
     creditBureaus,
@@ -101,11 +97,10 @@ export function TaxIncomeSettingsDialog({
   }, [settings.taxYear]);
 
   // Form Draft States for Configuration Editor
-  const [draftTaxConfig, setDraftTaxConfig] = useState<TaxConfig>(taxConfig);
   const [draftRecurringTemplates, setDraftRecurringTemplates] = useState<RecurringTemplate[]>(recurringTemplates);
   const [draftCreditBureaus, setDraftCreditBureaus] = useState<CreditBureauConfig[]>(creditBureaus);
   const [draftActiveSavingsTypes, setDraftActiveSavingsTypes] = useState<string[]>([]);
-  const [expandedSection, setExpandedSection] = useState<'none' | 'tax' | 'recurring' | 'bureaus' | 'savings'>('none');
+  const [expandedSection, setExpandedSection] = useState<'none' | 'recurring' | 'bureaus' | 'savings'>('none');
 
   // Config settings form inputs
   const [grossInput, setGrossInput] = useState(formatNumberInput(settings.grossSalary));
@@ -129,7 +124,6 @@ export function TaxIncomeSettingsDialog({
 
   useEffect(() => {
     if (isOpen) {
-      setDraftTaxConfig(taxConfig);
       setDraftRecurringTemplates(recurringTemplates);
       setDraftCreditBureaus(creditBureaus);
       setDraftActiveSavingsTypes(settings.activeSavingsTypes || ALL_SAVINGS_IDS);
@@ -153,7 +147,7 @@ export function TaxIncomeSettingsDialog({
       setBirthdayMonthInput(settings.birthdayMonth ? String(settings.birthdayMonth) : 'none');
       setLeavePolicy(normalizeLeavePolicy(settings.leavePolicy));
     }
-  }, [isOpen, taxConfig, recurringTemplates, creditBureaus, settings]);
+  }, [isOpen, recurringTemplates, creditBureaus, settings]);
 
   const handleTaxCodeChange = (code: string) => {
     setTaxCodeInput(code);
@@ -196,10 +190,6 @@ export function TaxIncomeSettingsDialog({
     }
     if (isNaN(newHours) || newHours <= 0 || newHours > 24) {
       toast({ title: 'Invalid Hours', description: 'Working hours must be 0.1 - 24 hours/day.', variant: 'destructive' });
-      return;
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(draftTaxConfig.effectiveFrom)) {
-      toast({ title: 'Invalid rate date', description: 'Choose the first date these tax rates apply.', variant: 'destructive' });
       return;
     }
 
@@ -264,7 +254,6 @@ export function TaxIncomeSettingsDialog({
     };
 
     setSettings(updatedSettings);
-    setTaxConfig(draftTaxConfig);
     setRecurringTemplates(draftRecurringTemplates);
     setCreditBureaus(draftCreditBureaus);
 
@@ -272,7 +261,6 @@ export function TaxIncomeSettingsDialog({
     try {
       await Promise.all([
         saveDataToSupabase('settings', updatedSettings),
-        saveDataToSupabase('tax_config', draftTaxConfig),
         saveDataToSupabase('recurring_templates', draftRecurringTemplates),
         saveDataToSupabase('credit_bureaus', draftCreditBureaus)
       ]);
@@ -289,14 +277,13 @@ export function TaxIncomeSettingsDialog({
 
   const handleResetDefaults = () => askDelete({
     title: 'Reset settings to defaults?',
-    description: 'Tax and income settings and holidays for this profile, plus the shared tax rates, recurring templates, credit bureaus, holiday defaults and budget presets, go back to their defaults. Accounts, transactions, budget, bills and goals are not touched.',
+    description: 'Tax and income settings and holidays for this profile, plus the shared recurring templates, credit bureaus, holiday defaults and budget presets, go back to their defaults. Accounts, transactions, budget, bills and goals are not touched.',
     confirmLabel: 'Reset',
     onConfirm: performResetDefaults,
   });
 
   const performResetDefaults = async () => {
     const defaultSettings: FinanceSettings = databaseDefaults.settings || createDefaultFinanceSettings(ALL_SAVINGS_IDS);
-    const defaultTaxConfig: TaxConfig = databaseDefaults.tax_config || createEmptyTaxConfig();
     const defaultRecurringTemplates = databaseDefaults.recurring_templates?.length
       ? databaseDefaults.recurring_templates
       : DEFAULT_RECURRING_TEMPLATES;
@@ -306,8 +293,6 @@ export function TaxIncomeSettingsDialog({
       : DEFAULT_CATEGORY_TEMPLATES;
 
     setSettings(defaultSettings);
-    resetTaxConfigs(defaultTaxConfig);
-    setDraftTaxConfig(defaultTaxConfig);
     setDraftRecurringTemplates(defaultRecurringTemplates);
     setDraftCreditBureaus(defaultCreditBureaus);
     setDraftActiveSavingsTypes(defaultSettings.activeSavingsTypes || ALL_SAVINGS_IDS);
@@ -341,7 +326,7 @@ export function TaxIncomeSettingsDialog({
         // cleared from here: it used to be, for every profile, in one click.
         const profileTables = ['finance_settings', 'finance_user_holidays'];
         const referenceTables = [
-          'finance_tax_configs', 'finance_recurring_templates',
+          'finance_recurring_templates',
           'finance_credit_bureaus', 'finance_holiday_defaults', 'finance_budget_presets'
         ];
         const deleteResults = await Promise.all([
@@ -970,221 +955,7 @@ export function TaxIncomeSettingsDialog({
               </div>
 
               <div className="space-y-3">
-                {/* Item 1: Tax Bands */}
-                <div className="rounded-lg border border-border/30 overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setExpandedSection(expandedSection === 'tax' ? 'none' : 'tax')}
-                    className="w-full flex items-center justify-between p-3 bg-muted/10 text-xs font-semibold hover:bg-muted/20 transition-colors text-left font-mono"
-                  >
-                    <span className="flex items-center gap-2"><DollarSign className="w-3.5 h-3.5 text-primary" /> Income Tax & NI Bands</span>
-                    <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${expandedSection === 'tax' ? 'rotate-180' : ''}`} />
-                  </button>
-                  {expandedSection === 'tax' && (
-                    <div className="p-4 bg-background/30 border-t border-border/20 space-y-4 text-xs">
-                      <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 space-y-2">
-                        <Label htmlFor="tax-effective-from" className="text-xs text-muted-foreground">Rates effective from</Label>
-                        <Input
-                          id="tax-effective-from"
-                          type="date"
-                          value={draftTaxConfig.effectiveFrom}
-                          onChange={(event) => setDraftTaxConfig({
-                            ...draftTaxConfig,
-                            effectiveFrom: event.target.value,
-                          })}
-                          className="h-9 rounded-lg font-mono text-xs border-border/40"
-                          required
-                        />
-                        <p className="text-xs leading-relaxed text-muted-foreground">
-                          Take-home on Income &amp; tax and its Calculator uses the built-in 2026/27 rules, not these bands. The student loan thresholds still drive the Student Loan section; saving a new date creates a new rate set for it.
-                        </p>
-                      </div>
-                      <div className="space-y-3">
-                        <h4 className="font-semibold text-muted-foreground text-xs uppercase tracking-wider font-mono">Income Tax Bands (£)</h4>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <Label className="text-xs text-muted-foreground">Basic Rate Limit</Label>
-                            <Input
-                              type="text"
-                              inputMode="decimal"
-                              value={formatNumberInput(draftTaxConfig.incomeTaxBands.basicRateLimit)}
-                              onChange={(e) => setDraftTaxConfig({
-                                ...draftTaxConfig,
-                                incomeTaxBands: {
-                                  ...draftTaxConfig.incomeTaxBands,
-                                  basicRateLimit: parseFormattedFloat(e.target.value) || 0
-                                }
-                              })}
-                              className="h-9 rounded-lg font-mono text-xs border-border/40"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-xs text-muted-foreground">Higher Rate Limit</Label>
-                            <Input
-                              type="text"
-                              inputMode="decimal"
-                              value={formatNumberInput(draftTaxConfig.incomeTaxBands.higherRateLimit)}
-                              onChange={(e) => setDraftTaxConfig({
-                                ...draftTaxConfig,
-                                incomeTaxBands: {
-                                  ...draftTaxConfig.incomeTaxBands,
-                                  higherRateLimit: parseFormattedFloat(e.target.value) || 0
-                                }
-                              })}
-                              className="h-9 rounded-lg font-mono text-xs border-border/40"
-                            />
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-3 gap-3">
-                          <div className="space-y-1">
-                            <Label className="text-xs text-muted-foreground">Basic Rate %</Label>
-                            <Input
-                              type="number"
-                              value={draftTaxConfig.incomeTaxBands.basicRatePercent}
-                              onChange={(e) => setDraftTaxConfig({
-                                ...draftTaxConfig,
-                                incomeTaxBands: {
-                                  ...draftTaxConfig.incomeTaxBands,
-                                  basicRatePercent: parseFloat(e.target.value) || 0
-                                }
-                              })}
-                              className="h-9 rounded-lg font-mono text-xs border-border/40"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-xs text-muted-foreground">Higher Rate %</Label>
-                            <Input
-                              type="number"
-                              value={draftTaxConfig.incomeTaxBands.higherRatePercent}
-                              onChange={(e) => setDraftTaxConfig({
-                                ...draftTaxConfig,
-                                incomeTaxBands: {
-                                  ...draftTaxConfig.incomeTaxBands,
-                                  higherRatePercent: parseFloat(e.target.value) || 0
-                                }
-                              })}
-                              className="h-9 rounded-lg font-mono text-xs border-border/40"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-xs text-muted-foreground">Additional Rate %</Label>
-                            <Input
-                              type="number"
-                              value={draftTaxConfig.incomeTaxBands.additionalRatePercent}
-                              onChange={(e) => setDraftTaxConfig({
-                                ...draftTaxConfig,
-                                incomeTaxBands: {
-                                  ...draftTaxConfig.incomeTaxBands,
-                                  additionalRatePercent: parseFloat(e.target.value) || 0
-                                }
-                              })}
-                              className="h-9 rounded-lg font-mono text-xs border-border/40"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="space-y-3 pt-3 border-t border-border/20">
-                        <h4 className="font-semibold text-muted-foreground text-xs uppercase tracking-wider font-mono">National Insurance Bands (£)</h4>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <Label className="text-xs text-muted-foreground">Lower Threshold</Label>
-                            <Input
-                              type="text"
-                              inputMode="decimal"
-                              value={formatNumberInput(draftTaxConfig.nationalInsuranceBands.lowerThreshold)}
-                              onChange={(e) => setDraftTaxConfig({
-                                ...draftTaxConfig,
-                                nationalInsuranceBands: {
-                                  ...draftTaxConfig.nationalInsuranceBands,
-                                  lowerThreshold: parseFormattedFloat(e.target.value) || 0
-                                }
-                              })}
-                              className="h-9 rounded-lg font-mono text-xs border-border/40"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-xs text-muted-foreground">Upper Threshold</Label>
-                            <Input
-                              type="text"
-                              inputMode="decimal"
-                              value={formatNumberInput(draftTaxConfig.nationalInsuranceBands.upperThreshold)}
-                              onChange={(e) => setDraftTaxConfig({
-                                ...draftTaxConfig,
-                                nationalInsuranceBands: {
-                                  ...draftTaxConfig.nationalInsuranceBands,
-                                  upperThreshold: parseFormattedFloat(e.target.value) || 0
-                                }
-                              })}
-                              className="h-9 rounded-lg font-mono text-xs border-border/40"
-                            />
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-1">
-                            <Label className="text-xs text-muted-foreground">Main Rate %</Label>
-                            <Input
-                              type="number"
-                              value={draftTaxConfig.nationalInsuranceBands.mainRatePercent}
-                              onChange={(e) => setDraftTaxConfig({
-                                ...draftTaxConfig,
-                                nationalInsuranceBands: {
-                                  ...draftTaxConfig.nationalInsuranceBands,
-                                  mainRatePercent: parseFloat(e.target.value) || 0
-                                }
-                              })}
-                              className="h-9 rounded-lg font-mono text-xs border-border/40"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-xs text-muted-foreground">Upper Rate %</Label>
-                            <Input
-                              type="number"
-                              value={draftTaxConfig.nationalInsuranceBands.upperRatePercent}
-                              onChange={(e) => setDraftTaxConfig({
-                                ...draftTaxConfig,
-                                nationalInsuranceBands: {
-                                  ...draftTaxConfig.nationalInsuranceBands,
-                                  upperRatePercent: parseFloat(e.target.value) || 0
-                                }
-                              })}
-                              className="h-9 rounded-lg font-mono text-xs border-border/40"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="space-y-3 pt-3 border-t border-border/20">
-                        <h4 className="font-semibold text-muted-foreground text-xs uppercase tracking-wider font-mono">Student Loan Thresholds (£)</h4>
-                        <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-                          {(Object.keys(draftTaxConfig.studentLoanThresholds) as Array<keyof typeof draftTaxConfig.studentLoanThresholds>).map((plan) => {
-                            if (plan === 'none') return null;
-                            return (
-                              <div key={String(plan)} className="space-y-1">
-                                <Label className="text-xs text-muted-foreground uppercase">{String(plan)}</Label>
-                                <Input
-                                  type="text"
-                                  inputMode="decimal"
-                                  value={formatNumberInput(draftTaxConfig.studentLoanThresholds[plan])}
-                                  onChange={(e) => setDraftTaxConfig({
-                                    ...draftTaxConfig,
-                                    studentLoanThresholds: {
-                                      ...draftTaxConfig.studentLoanThresholds,
-                                      [plan]: parseFormattedFloat(e.target.value) || 0
-                                    }
-                                  })}
-                                  className="h-9 rounded-lg font-mono text-xs border-border/40"
-                                />
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Item 2: Recurring Bill Templates */}
+                {/* Item 1: Recurring Bill Templates */}
                 <div className="rounded-lg border border-border/30 overflow-hidden">
                   <button
                     type="button"

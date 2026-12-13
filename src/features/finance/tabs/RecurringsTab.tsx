@@ -11,6 +11,7 @@ import { earlyPaymentTarget, type RecurringCandidate } from '@/lib/finance/recur
 import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { BillsCalendar } from '@/features/finance/components/BillsCalendar';
 import { SubscriptionRadarSection } from '@/features/finance/components/SubscriptionRadarSection';
+import { SubscriptionAuditSection } from '@/features/finance/components/SubscriptionAuditSection';
 import { isDueThisMonth } from '../finance-defaults';
 
 interface RecurringsTabProps {
@@ -161,6 +162,7 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
       </div>
 
       <SubscriptionRadarSection />
+      <SubscriptionAuditSection />
 
       {(detectionUnavailable || candidates.length > 0) && (
       <section className="surface-card bg-card/70 border border-border/40 rounded-2xl p-5 space-y-3">

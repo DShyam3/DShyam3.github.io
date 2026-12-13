@@ -8,6 +8,7 @@
 export {
   STUDENT_LOAN_DEFAULT_ASSUMPTIONS,
   assumptionsFor,
+  engineStudentLoanPlanRules,
   exactTaxYearOf,
   incomeByTaxYear,
   normaliseRatePercent,

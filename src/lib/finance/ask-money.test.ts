@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { answerFinanceQuestion } from './ask-money';
 import { detectSubscriptionLifecycles } from './subscription-lifecycle';
 import { computeUkTaxWrappers, reconstructNetWorthHistory } from './net-worth-history';
-import { computeSafeToSpend } from './pacing';
+import { safeToSpendUntilPayday } from './pacing';
 
 describe('answerFinanceQuestion', () => {
   const ledger = [
@@ -23,7 +23,10 @@ describe('answerFinanceQuestion', () => {
       today: '2026-12-09',
     }),
     taxWrappers: computeUkTaxWrappers({ accounts: [], allTransactions: [], payslips: [], today: '2026-12-09' }),
-    safeToSpend: computeSafeToSpend({ accounts: [{ type: 'checking', balance: 5000 }], unpaidBillsAmount: 500 }),
+    safeToSpend: safeToSpendUntilPayday({
+      forecast: { available: false, reason: 'no_cash_account', points: [], events: [], overdue: [], unplaced: [], excluded: [] },
+      accounts: [{ type: 'checking', balance: 5000 }], today: '2026-06-15',
+    }),
     today: '2026-12-09',
   };
 
@@ -36,5 +39,6 @@ describe('answerFinanceQuestion', () => {
 
     const nw = answerFinanceQuestion('What is my net worth?', ctx);
     expect(nw.headline).toContain('£5,000.00');
+    expect(nw.headline).toContain('Safe to spend is not available yet.');
   });
 });

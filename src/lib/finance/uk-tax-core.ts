@@ -137,6 +137,9 @@ export type UkIncomeTaxBandName =
 /** The tax year the rule set below describes. */
 export const UK_TAX_YEAR_LABEL = '2026/27';
 
+/** First day of that tax year. */
+export const UK_TAX_YEAR_START = `${UK_TAX_YEAR_LABEL.slice(0, 4)}-04-06`;
+
 /** Class 1 employee National Insurance for 2026/27, annual thresholds. */
 export const UK_EMPLOYEE_NI = {
   lowerThreshold: 12_570,

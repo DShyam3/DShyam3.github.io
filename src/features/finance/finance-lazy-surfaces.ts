@@ -43,6 +43,8 @@ export {
 };
 
 export const CashFlowSurface = lazy(sectionChunks['cash-flow']);
+export const MerchantsSurface = lazy(sectionChunks.merchants);
+export const YearReviewSurface = lazy(sectionChunks['year-review']);
 export const ForecastSurface = lazy(sectionChunks.forecast);
 export const GoalsSurface = lazy(sectionChunks.goals);
 export const ScenariosSurface = lazy(sectionChunks.scenarios);

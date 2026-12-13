@@ -26,8 +26,6 @@ export type StoredStudentLoanRate = StudentLoanRateRow & { id: string; isDefault
  * adding a column the client reads must land before the client does; the
  * failure is a loud toast, not an empty switcher.
  */
-export const readTaxConfigs = () =>
-  supabase.from('finance_tax_configs').select('id, is_default, effective_from, student_loan_thresholds, student_loan_rates, income_tax_bands, national_insurance_bands');
 export const readRecurringTemplates = () =>
   supabase.from('finance_recurring_templates').select('id, is_default, name, category, emoji, tag, default_amount, frequency, linked_budget_item_id, budget_category_name');
 export const readCreditBureaus = () =>
@@ -38,7 +36,6 @@ export const readBudgetPresets = () =>
   supabase.from('finance_budget_presets').select('id, is_default, preset_type, name, emoji, group_type');
 
 export interface ReferenceTablesCache {
-  taxConfigsRes: Awaited<ReturnType<typeof readTaxConfigs>>;
   recurringTemplatesRes: Awaited<ReturnType<typeof readRecurringTemplates>>;
   creditBureausRes: Awaited<ReturnType<typeof readCreditBureaus>>;
   holidayDefaultsRes: Awaited<ReturnType<typeof readHolidayDefaults>>;
@@ -78,7 +75,7 @@ export const toFinanceProfile = (row: {
  * Listed rather than inferred, and as an allowlist rather than a list of
  * exceptions: a key added here without a profile_id column fails loudly on the
  * first save, whereas a denylist would silently let a new ledger table be
- * written unscoped. The rest -- tax_config, recurring_templates,
+ * written unscoped. The rest -- recurring_templates,
  * credit_bureaus, holiday_defaults, budget_presets -- are the shared reference
  * tables from 7.E-pre2 and have no profile_id at all.
  */

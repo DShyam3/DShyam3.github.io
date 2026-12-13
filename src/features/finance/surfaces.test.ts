@@ -14,8 +14,8 @@ const allTabs = SURFACES.flatMap(s => s.tabs) as TabKey[];
 
 describe('SURFACES', () => {
   it('covers every section exactly once', () => {
-    expect(allTabs).toHaveLength(15);
-    expect(new Set(allTabs).size).toBe(15);
+    expect(allTabs).toHaveLength(17);
+    expect(new Set(allTabs).size).toBe(17);
   });
 
   it('labels every section', () => {

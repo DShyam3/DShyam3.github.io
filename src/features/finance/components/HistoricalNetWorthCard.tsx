@@ -4,6 +4,9 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { useFinanceData } from '../FinanceDataContext';
 import { formatGBP } from '../utils/calculations';
 import { toISODate } from '@/lib/finance/dates';
+import { describeMilestone, netWorthMilestones } from '@/lib/finance/net-worth-milestones';
+import { holdingsMarketValue } from '@/lib/finance/net-worth';
+import { MONTH_NAMES } from '../finance-defaults';
 import { computeUkTaxWrappers, reconstructNetWorthHistory } from '@/lib/finance/net-worth-history';
 import { cn } from '@/lib/utils';
 
@@ -22,10 +25,7 @@ export function HistoricalNetWorthCard() {
 
   const today = toISODate(new Date());
 
-  const holdingsValue = useMemo(
-    () => investmentHoldings.reduce((sum, h) => sum + (h.currentPriceKnown === false ? 0 : h.shares * h.currentPrice), 0),
-    [investmentHoldings],
-  );
+  const holdingsValue = useMemo(() => holdingsMarketValue(investmentHoldings), [investmentHoldings]);
 
   const nw = useMemo(
     () => reconstructNetWorthHistory({
@@ -53,6 +53,8 @@ export function HistoricalNetWorthCard() {
 
   const isaPct = Math.min(100, (taxWrappers.isaUsed / taxWrappers.isaLimit) * 100);
   const pensionPct = Math.min(100, (taxWrappers.pensionUsed / taxWrappers.pensionLimit) * 100);
+
+  const recentMilestones = useMemo(() => netWorthMilestones(nw.series).slice(-5).reverse(), [nw.series]);
 
   const visibleSeries = useMemo(() => {
     if (range === '1m') return nw.series.slice(-2);
@@ -156,6 +158,20 @@ export function HistoricalNetWorthCard() {
               />
             </AreaChart>
           </ResponsiveContainer>
+        </div>
+      )}
+
+      {recentMilestones.length > 0 && (
+        <div className="space-y-1 text-xs font-sans">
+          <div className="text-muted-foreground">Milestones</div>
+          <ul className="space-y-1">
+            {recentMilestones.map(m => (
+              <li key={`${m.month}-${m.kind}-${m.level}`} className="text-foreground">
+                <span className="font-mono text-muted-foreground">{MONTH_NAMES[Number(m.month.slice(5, 7)) - 1]} {m.month.slice(0, 4)}</span>{' '}
+                {describeMilestone(m, formatGBP)}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

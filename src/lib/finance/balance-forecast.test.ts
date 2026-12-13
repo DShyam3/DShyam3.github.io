@@ -37,6 +37,11 @@ describe('forecastBalance availability', () => {
       });
     }
   });
+  it('leaves a closed current account out of the start balance', () => {
+    const f = ready({ accounts: [account(), account({ id: 'old', balance: 5000, closedOn: '2025-01-01' })] });
+    expect(f.startBalance).toBe(1000);
+    expect(run({ accounts: [account({ closedOn: '2025-01-01' })] })).toMatchObject({ available: false, reason: 'no_cash_account' });
+  });
   it('is unavailable when a current account balance is not a usable figure, rather than counting it as zero', () => {
     for (const balance of [NaN, Infinity, Number.MAX_VALUE]) {
       expect(run({ accounts: [account(), account({ id: 'b', balance })] })).toMatchObject({ available: false, reason: 'unknown_balance' });

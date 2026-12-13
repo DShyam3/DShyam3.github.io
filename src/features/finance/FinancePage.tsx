@@ -21,6 +21,8 @@ import {
   DebtsSurface,
   draftFromCandidate,
   ForecastSurface,
+  MerchantsSurface,
+  YearReviewSurface,
   GoalsSurface,
   INITIAL_NEW_RECURRING,
   InvestmentsTab,
@@ -95,11 +97,11 @@ type FinanceNavItem = {
 
 const FINANCE_NAV: readonly FinanceNavItem[] = [
   { id: 'today', label: 'Today', icon: LayoutDashboard, tabs: ['dashboard'] },
-  { id: 'transactions', label: 'Transactions', icon: Receipt, tabs: ['transactions', 'transfers'] },
+  { id: 'transactions', label: 'Transactions', icon: Receipt, tabs: ['transactions', 'transfers', 'merchants'] },
   { id: 'net-worth', label: 'Net worth', icon: Landmark, tabs: ['accounts', 'investments', 'debts', 'student-loan'] },
   { id: 'recurring', label: 'Recurring', icon: Repeat, tabs: ['recurrings'] },
   { id: 'budget', label: 'Budget', icon: PieChart, tabs: ['budget'] },
-  { id: 'cash-flow', label: 'Cash flow', icon: ArrowLeftRight, tabs: ['cash-flow'] },
+  { id: 'cash-flow', label: 'Cash flow', icon: ArrowLeftRight, tabs: ['cash-flow', 'year-review'] },
   { id: 'goals', label: 'Goals & plan', icon: Target, tabs: ['goals', 'forecast', 'scenarios', 'retirement'] },
   { id: 'income', label: 'Income & tax', icon: Briefcase, tabs: ['tax-income'] },
 ];
@@ -952,6 +954,8 @@ function FinanceView() {
               {activeTab === 'cash-flow' && (
                 <CashFlowSurface breakdownRates={breakdownRates} todayDateObj={todayDateObj} />
               )}
+              {activeTab === 'merchants' && <MerchantsSurface />}
+              {activeTab === 'year-review' && <YearReviewSurface />}
               {activeTab === 'forecast' && <ForecastSurface />}
               {activeTab === 'goals' && <GoalsSurface />}
               {activeTab === 'scenarios' && <ScenariosSurface />}

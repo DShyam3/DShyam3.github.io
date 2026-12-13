@@ -668,10 +668,8 @@ statistics remain deferred.
 Phase 7 covered the ledger. These are presentation and review, and each is
 arithmetic over rows already held.
 
-- **Subscription audit** — price risen, or unused for N months
-- **Merchant drilldown** — spend per merchant per year, off the existing
-  merchant resolution
-- **Safe to spend**, **net worth milestones**, **year in review** via 8.D
+- **Subscription audit: unused for N months** — needs a usage signal the rows
+  do not hold. Price rises and yearly cost are built.
 
 **Gaps against Copilot and Treasury.** Three more, from comparing the two
 products' feature sets. Unlike the list above, not all are arithmetic over rows
@@ -719,14 +717,8 @@ accounts rather than per account.
   engine.
   *Decide:* whether multi-year rules come back as rows, or the engine stays
   single-year and says so.
-- **`finance_tax_configs`.** No Income & tax figure reads it. Its
-  income tax bands feed nothing. Its NI bands feed nothing now: the Tax rates
-  view reads the engine's own bands (`REHAUL_HISTORY.md`, 2026-12-12). Settings still edits all of it under Advanced Configurations. Its
-  student-loan thresholds and rates still set the Student Loan section's
-  repayment threshold and the debt form's monthly figure, while the engine holds
-  its own student-loan thresholds. *Decide:* where the student-loan thresholds
-  live, and whether the band fields leave Settings. The table can go only after
-  the first is answered.
+- **`finance_tax_configs`.** Nothing in the app reads or writes this table any
+  more. Dropping it is a destructive migration that waits for the owner's OK.
 
 ### 8.I Still to build (the order)
 
