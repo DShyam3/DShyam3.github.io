@@ -1,24 +1,34 @@
 import { useMemo, useRef } from 'react';
 
-/**
- * Remembers what had focus when a Radix dialog opened and gives focus back to
- * it on close.
- *
- * Radix does this itself only for a dialog opened by its own `Trigger`. The
- * palette and the inspector sheet are opened from several places and from the
- * keyboard, so there is no trigger and focus would otherwise fall to `<body>`.
- */
+/** Each shared sheet or dialog's content element, to what opened it. */
+const openers = new WeakMap<Element, HTMLElement>();
+
 /**
  * A menu item unmounts with its menu, so a dialog opened from one returns
  * focus to the button that opened the menu (Radix labels the menu by it).
+ * Likewise a button in a sheet that is closing as it hands off to a dialog,
+ * as "More settings" does: that dialog returns to the sheet's own opener.
  */
 function lasting(element: HTMLElement): HTMLElement {
+  const closing = element.closest('[role="dialog"][data-state="closed"]');
+  const handedOff = closing ? openers.get(closing) : undefined;
+  if (handedOff) return handedOff;
   const menu = element.closest<HTMLElement>('[role="menu"]');
   const triggerId = menu?.getAttribute('aria-labelledby');
   const trigger = triggerId ? document.getElementById(triggerId) : null;
   return trigger ?? element;
 }
 
+/**
+ * Remembers what had focus when a Radix dialog opened and gives focus back to
+ * it on close.
+ *
+ * Radix does this itself only for a dialog opened by its own `Trigger`: a
+ * modal dialog cancels the default return and focuses `triggerRef`, which is
+ * null for a dialog opened from state, so focus falls to `<body>`. The palette
+ * and the inspector sheet are opened from several places and from the
+ * keyboard, so they have no trigger; nor does a controlled `Sheet`.
+ */
 export function useReturnFocus() {
   const openerRef = useRef<HTMLElement | null>(null);
   const ifGoneRef = useRef<(() => HTMLElement | null) | null>(null);
@@ -39,6 +49,7 @@ export function useReturnFocus() {
         ? lasting(active)
         : fallback?.() ?? null;
       ifGoneRef.current = ifGone ?? null;
+      return openerRef.current;
     },
     /**
      * Drop the opener, for a close that moves the visitor somewhere else:
@@ -63,4 +74,45 @@ export function useReturnFocus() {
       target.focus({ preventScroll: true });
     },
   }), []);
+}
+
+/**
+ * The shared `SheetContent` and `DialogContent` wrap their autofocus handlers
+ * with this, so every one of them returns focus to its opener on close, Radix
+ * `Trigger` or not. A caller's own handlers run first; one that calls
+ * `preventDefault` on close has placed focus itself and wins.
+ */
+export function useOpenerFocus(
+  onOpenAutoFocus?: (event: Event) => void,
+  onCloseAutoFocus?: (event: Event) => void,
+) {
+  const returnFocus = useReturnFocus();
+  return {
+    onOpenAutoFocus: (event: Event) => {
+      const content = event.target as HTMLElement;
+      // A Radix Trigger names its content in aria-controls and gets focus
+      // back from Radix. Leave it to Radix: a click in Safari does not focus
+      // the button, so the active element can be an older control.
+      const trigger = content.id
+        ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(content.id)}"]`)
+        : null;
+      if (trigger) returnFocus.forget();
+      const opener = trigger ?? returnFocus.remember();
+      if (opener) openers.set(content, opener);
+      onOpenAutoFocus?.(event);
+    },
+    onCloseAutoFocus: (event: Event) => {
+      onCloseAutoFocus?.(event);
+      if (event.defaultPrevented) {
+        returnFocus.forget();
+      } else if (document.activeElement && document.activeElement !== document.body) {
+        // Focus that did not leave with the content was placed since the
+        // close, by the surface this one handed off to. It stays there.
+        event.preventDefault();
+        returnFocus.forget();
+      } else {
+        returnFocus.restore(event);
+      }
+    },
+  };
 }

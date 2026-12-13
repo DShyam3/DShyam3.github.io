@@ -1080,6 +1080,8 @@ Shared content widths and gutters keep large monitors readable across phones,
 tablets and desktops. Card actions remain visible on touch devices,
 with larger touch targets. Checkboxes and switches keep their drawn size on touch screens and in Larger mode, each with an invisible 2.75rem tap area around it; a table row holding one is then as tall as that area, so neighbouring rows do not overlap. "Skip to content" lands after a section's own controls.
 
+Closing a side sheet or dialog returns keyboard focus to the control that opened it.
+
 The footer's copyright mark opens a dialog with Privacy and Credits tabs, focus
 trap and Escape to close. The Privacy tab lists Cookies, Personal Data, Analytics,
 Admin Sign-in and Copyright (the current year, the owner, and that all rights
