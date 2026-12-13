@@ -5,13 +5,13 @@ import { mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
 import { degToUnit } from './hexMapData';
 import { latToMercatorY, lonToMercatorX } from './slippyTileAtlas';
 
-// Shortbread includes neighbourhoods from z10. Reuse that level at street scale.
-const Z = 10;
-const N = 1 << Z;
 const ranks = ['capital', 'state_capital', 'city', 'town', 'suburb', 'village', 'quarter', 'neighbourhood', 'hamlet', 'locality'];
-interface Place extends GeoPoint { name: string; rank: number }
+export interface Place extends GeoPoint { name: string; rank: number }
 
-export function placeTiles(view: GlobeView, projection: MapProjection) {
+// Shortbread adds neighbourhoods at z10. Reuse that level at street scale.
+export function placeTiles(view: GlobeView, projection: MapProjection, zoom: number) {
+    const Z = Math.max(7, Math.min(10, Math.floor(zoom) + 1));
+    const N = 1 << Z;
     const center = mapPointAt(view, view.width / 2, view.height / 2, projection);
     if (!center || Math.abs(center.lat) > 85 * Math.PI / 180) return '';
     const cx = lonToMercatorX(center.lon, Z);
@@ -34,16 +34,16 @@ export function placeTiles(view: GlobeView, projection: MapProjection) {
     const keys = [];
     for (let x = Math.floor(Math.max(left, cx - 1.5)); x <= Math.min(right, cx + 1.5); x++) {
         for (let y = Math.floor(Math.max(top, cy - 1)); y <= Math.min(bottom, cy + 1); y++) {
-            keys.push(`${(x + N) % N}/${y}`);
+            keys.push(`${Z}/${(x + N) % N}/${y}`);
         }
     }
     return keys.join(',');
 }
 
 async function loadPlaces(key: string, signal: AbortSignal): Promise<Place[]> {
-    const [x, y] = key.split('/').map(Number);
+    const [Z, x, y] = key.split('/').map(Number);
     const [response, { VectorTile }, { PbfReader }] = await Promise.all([
-        fetch(`https://vector.openstreetmap.org/shortbread_v1/${Z}/${key}.mvt`, { signal }),
+        fetch(`https://vector.openstreetmap.org/shortbread_v1/${key}.mvt`, { signal }),
         import('@mapbox/vector-tile'), import('pbf'),
     ]);
     if (!response.ok) throw new Error('Local place names unavailable');
