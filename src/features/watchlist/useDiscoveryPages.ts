@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { flushPublicQueryPersistence, MAX_PERSISTED_AGE_MS, waitForPublicQueryRestore } from '@/lib/query-cache-persistence';
-import { discoverySourceOptions } from './discovery-source-cache';
+import { discoverySourceOptions, readDiscoverySource } from './discovery-source-cache';
 import type { DiscoveryItem, DiscoverySource } from './discovery';
 import type { TMDBSearchResponse } from './tmdb-types';
 
@@ -54,7 +54,7 @@ export function restoreDiscoveryPages<C>(client: QueryClient, feed: Feed<C>) {
     for (const source of feed.sources(feed.context, index)) {
       const options = discoverySourceOptions(source.endpoint, source.params, () => feed.read(source.endpoint, source.params));
       const cached = client.getQueryState(options.queryKey);
-      if (!cached?.data || Date.now() - cached.dataUpdatedAt >= MAX_PERSISTED_AGE_MS) {
+      if (!cached?.data || (index > 0 && cached.data.prepared) || Date.now() - cached.dataUpdatedAt >= MAX_PERSISTED_AGE_MS) {
         continue completed;
       }
       try {
@@ -100,7 +100,7 @@ export function useDiscoveryPages<C>(feed: Feed<C>) {
     queryFn: async ({ pageParam }) => {
       const context = pageParam.context ?? feed.context;
       const loaded = await loadSources(feed.sources(context, pageParam.index), (endpoint, params) =>
-        client.fetchQuery(discoverySourceOptions(endpoint, params, () => feed.read(endpoint, params))));
+        readDiscoverySource(client, discoverySourceOptions(endpoint, params, () => feed.read(endpoint, params))));
       // Start saving immediately without holding the grid behind IndexedDB.
       void flushPublicQueryPersistence(client);
       return { ...loaded, context };

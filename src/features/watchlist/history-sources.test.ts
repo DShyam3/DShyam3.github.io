@@ -135,6 +135,22 @@ describe('takeTurns', () => {
 });
 
 describe('rating-weighted historyPeople and lovedPeopleMovieKeys', () => {
+  it('retains a favourite connection each week, with low ratings overriding favourite status', () => {
+    const films = [
+      ...times(4, () => ({ directors: ['Favourite'], top_cast: ['Lead'], favourite: true })),
+      ...times(6, () => ({ directors: ['Poor'], top_cast: ['Poor lead'], favourite: true, rating: 3 })),
+      ...Array.from({ length: 9 }, (_, i) => times(5, () => film(['Director ' + i], ['Actor ' + i]))).flat(),
+    ];
+    const all = new Set<string>();
+    for (let week = 0; week < 10; week++) {
+      const people = historyPeople(films, week, 2);
+      expect(people.filter(p => p.loved).map(p => p.name)).toEqual(['Favourite', 'Lead']);
+      expect(new Set(people.map(p => p.name)).size).toBe(4);
+      for (const person of people) all.add(person.name);
+    }
+    expect(all.size).toBe(22);
+  });
+
   it('ranks a highly-rated favourite director ahead of a more-watched low-rated one and flags loved', () => {
     const films: WatchedFilmCredits[] = [
       ...times(4, () => ({ directors: ['Low Rated'], top_cast: [], rating: 4 })),
