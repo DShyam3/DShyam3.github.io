@@ -2,6 +2,13 @@
 
 Updated 2026-12-12. Branch `main`, pushing leave-policy + Income & tax redesign + concurrent Travel, Watchlist, and Dev work to `origin/main` after green lint, typecheck, and build.
 
+## Sheet and dialog focus return (branch `claude/modest-greider-10120d`, not pushed, not merged)
+- Closing a sheet or dialog opened from state (no Trigger) returns focus to its opener: `useOpenerFocus` in `src/components/layout/useReturnFocus.ts`, used by `SheetContent` and `DialogContent`. A caller's `onCloseAutoFocus` calling `preventDefault` still wins; a Trigger-opened dialog is left to Radix; a sheet handing off to a dialog ("Other finance settings") passes its opener on and does not pull focus back. Vaul Drawer not changed.
+- Browser-verified on localhost:8083 (keyboard and mouse): Book leave, Type one in, Edit setup, Import payslips, Edit setup → Other finance settings hand-off, footer Privacy (Trigger). Not verified: PayslipPanel → Edit hand-off and People sheets (no seed rows), iOS Safari.
+- Open, design call: sheets keep focus on a live control in the closing sheet for the 300 ms slide-out (Enter right after Escape can press Save), against `DESIGN_SYSTEM.md` "dismissal does not wait". Predates this fix.
+- Open, after merge to main: delete the local `PlanPrefsSheet` `onCloseAutoFocus` in `src/features/finance/next/income/Leave.tsx` (main checkout only).
+- Checks 2026-12-13: lint 0/0, typecheck clean, build green, Vitest (components, hooks, income) 217 passed, impeccable 0 anti-patterns.
+
 ## Leave optimiser & policy (pushed)
 - Leave policy and cross-year bridging: `leave_policy` on `finance_settings` (migration `20261212130000`, applied to hosted via `db push --linked`), planner and insights upgrades, buy-leave costing (`createBuyLeaveCostModel`), `suggestBetterNearbyDates` (±7-day shift tips in `BookLeaveSheet.tsx` with 1-click "Use dates" and on upcoming booked rows in `Leave.tsx`), `optimizeFor: 'best_value' | 'max_days'` toggle (defaulting to Best value so 3.3× beats 2.1× and 2030 cross-year `21 Dec–5 Jan` recommends `5 + 2 next yr → 16 off`, with clickable `Book instead` on `Or` alternatives), prev/next year boundary peek months on `LeaveCalendar.tsx` showing adjacent booked & planned holidays, and 4px spacing-grid fixes. Checks 2026-12-12: lint 0/0, typecheck 0, build green; leave + spacing suite 232 pass. Open: signed-in live check of Settings policy controls and Leave tab.
 
@@ -40,12 +47,12 @@ Finance → Income is switched locally to the Income & tax page at `/finance/inc
 ## Last checks
 | Check | Date | Result |
 |---|---|---|
-| `npm run lint` | 2026-12-12 | 0 errors, 0 warnings |
+| `npm run lint` | 2026-12-13 | 0 errors, 0 warnings |
 | Both typechecks and production build | 2026-12-12 | passed, large chunk warning |
 | Vitest, `src/features/finance`, `src/lib/finance`, `src/theme` (local, income task) | 2026-12-12 | 79 files, 2,521 tests passed |
 | Full Vitest and Deno | 2026-12-12 | 3,812 frontend and 181 Edge tests passed |
 | Rendered scans | 2026-12-12 | Home flags blinking cursor and nested cards. Travel also flags cream background. Discover has 28 poster card, palette, typography and cursor findings |
-| `impeccable detect src/` | 2026-12-12 | 0 anti-patterns, 3 advisories |
+| `impeccable detect src/` | 2026-12-13 | 0 anti-patterns, 3 advisories |
 | Graphify and Floorplan | 2026-12-12 | refreshed and rebuilt |
 | `npm run ship-check` | 2026-12-12 | 90/100, beta only, 7 high and 0 blockers. Semgrep skipped |
 
