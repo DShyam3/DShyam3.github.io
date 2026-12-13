@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import {
@@ -86,7 +86,6 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
   // Memoised: the planner below reruns whenever this object changes.
   const prefs = useMemo(() => prefsByYear[year] ?? loadPrefs(year), [prefsByYear, year]);
   const [prefsOpen, setPrefsOpen] = useState(false);
-  const prefsButton = useRef<HTMLButtonElement>(null);
   const setPrefs = (next: PlanPrefs) => {
     setPrefsByYear(all => ({ ...all, [year]: next }));
     try { window.localStorage.setItem(planPrefsKey(year), JSON.stringify(next)); } catch { /* private mode: kept for this visit only */ }
@@ -368,7 +367,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
               ))}
             </div>
             {plan && (
-              <button ref={prefsButton} type="button" aria-haspopup="dialog" onClick={() => setPrefsOpen(true)} className={GHOST}>
+              <button type="button" aria-haspopup="dialog" onClick={() => setPrefsOpen(true)} className={GHOST}>
                 Preferences{prefsLine && <span className="sr-only"> (some set)</span>}
                 {prefsLine && <span aria-hidden="true" className="ml-2 size-2 rounded-full bg-primary" />}
               </button>
@@ -542,12 +541,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
           remaining={insight.remaining}
         />
       )}
-      <PlanPrefsSheet
-        open={prefsOpen}
-        onOpenChange={setPrefsOpen}
-        // Radix lands on the page body here, so focus goes back to the button by hand.
-        onCloseAutoFocus={e => { e.preventDefault(); prefsButton.current?.focus(); }}
-        prefs={prefs} onChange={setPrefs} yearLabel={plan?.leaveYearLabel ?? String(year)} />
+      <PlanPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} prefs={prefs} onChange={setPrefs} yearLabel={plan?.leaveYearLabel ?? String(year)} />
       {deleteDialog}
     </div>
   );
