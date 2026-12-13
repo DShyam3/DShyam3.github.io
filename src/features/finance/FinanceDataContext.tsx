@@ -144,6 +144,7 @@ import {
   type StoredRow,
 } from './save-safety';
 import { PROFILE_COLLECTIONS, describeTables, planFailedLoad } from './unloaded-tables';
+import { resolvePayslipWrite } from '@/lib/finance/payslip-save';
 import {
   bankAccountFromRow,
   bankAccountRow,
@@ -1138,7 +1139,7 @@ function useProvideFinanceData() {
     // the primary key a confirmed bank-payment link refers to.
     const { data: existing, error: existingError } = await supabase
       .from('finance_payslips')
-      .select('id')
+      .select('id, storage_path, notes, lines')
       .eq('profile_id', profileId)
       .eq('employer', slip.employer ?? '')
       .eq('pay_date', slip.payDate)
@@ -1151,9 +1152,18 @@ function useProvideFinanceData() {
       });
       return 'failed';
     }
+    const write = resolvePayslipWrite(slip, existing, new Set(payslips.map(p => p.id)));
+    if (write.kind === 'conflict') {
+      toast({
+        title: 'Another payslip has that date and employer',
+        description: 'Reload to see it, then edit that one instead.',
+        variant: 'destructive',
+      });
+      return 'failed';
+    }
 
     const { error } = await supabase.from('finance_payslips').upsert({
-      id: existing?.id ?? slip.id,
+      id: write.id,
       profile_id: profileId,
       pay_date: slip.payDate,
       employer: slip.employer ?? '',
@@ -1165,9 +1175,9 @@ function useProvideFinanceData() {
       student_loan: slip.studentLoan,
       other_deductions: slip.otherDeductions,
       net: slip.net,
-      storage_path: slip.storagePath ?? null,
-      notes: slip.notes ?? null,
-      lines: (slip.lines ?? []) as unknown as never,
+      storage_path: write.storagePath,
+      notes: write.notes,
+      lines: write.lines as unknown as never,
       updated_at: new Date().toISOString(),
     // An ID is immutable once persisted; the natural-key lookup above chooses
     // it and the primary-key upsert updates the row safely.

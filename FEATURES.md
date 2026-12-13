@@ -212,10 +212,12 @@ when the project has a link.
 
 ## Thoughts
 
-Thoughts holds written pieces, filtered by category, and one piece that is
-something to use rather than read. **A year in hours** has its own page, opened
-from a card marked Interactive that sits first on Thoughts while nothing is
-being searched or filtered. It splits the year into needs and free time.
+Thoughts holds written pieces, filtered by category, and two pages to use rather
+than read, both pinned as cards marked Interactive that sit first on Thoughts while
+nothing is being searched or filtered. **Money Hub** opens at `/thoughts/money-hub`:
+a public comparison of a salary across 41 cities, with no personal data and nothing
+saved. **A year in hours** has its own page, opened from its card. It splits the
+year into needs and free time.
 Needs are sleep / time in bed, personal care, eating, housework and errands,
 caring for others, work and the commute. The working year sets working days a
 week (weekends included), bank holidays, leave and time at work a day, which
@@ -794,7 +796,7 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
   inferred and carries the write-off boundary. Assumptions panel: inflation, RPI,
   income-linked landing lag, Plan 2 full-rate income threshold growth
 
-  Repayments are worked out from current pay, from the current tax year onward, so a low-paid month earlier in the year does not lower the deductions after it. The year's income still sets that year's Plan 2 interest rate. Loan pay is gross less salary sacrifice when your pay settings say salary sacrifice, both in the projection and for payslip income. A note appears when the latest payslip's deduction shows a different pay basis from the pension type in Tax & Income.
+  Repayments are worked out from current pay, from the current tax year onward, so a low-paid month earlier in the year does not lower the deductions after it. The year's income still sets that year's Plan 2 interest rate. Loan pay is gross less salary sacrifice when your pay settings say salary sacrifice, both in the projection and for payslip income. A note appears when the latest payslip's deduction shows a different pay basis from the pension type in Setup.
 
   A Repaid and interest card shows, by month and by tax year, what was repaid, the interest added (including income-linked interest still to come), the net change in what is owed, and the balance. Estimated months and years carry an est. tag, and a lead sentence says what this month did.
 
@@ -811,7 +813,7 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
 
 ### Income
 
-- **Money Hub** — a private comparison under Finance → Income → Old page covering 41 cities
+- **Money Hub** — a public comparison at `/thoughts/money-hub`, pinned on Thoughts, covering 41 cities
   in 22 countries, grouped by country. A collapsible coverage list shows every
   tax jurisdiction with its cities, currency, tax period and whether pay is
   calculated. Choose a baseline and a destination city (initially London and
@@ -926,68 +928,24 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
   The remaining 25 user-supplied jurisdictions state that they are not yet
   assessed.
 
-  A one-click `Copy my Tax & Income & Budget` button, available for a UK
-  baseline only, copies the active profile's Tax & Income settings (salary or
-  baseline offer, pension percentage, method and basis, student loan plan,
-  postgraduate loan and tax-code personal allowance). It maps active non-savings
-  Budget items into the baseline city's eight monthly cost categories, with
-  provenance badges (`Copied from Budget`, `0 from Budget` for unmatched
-  categories, `Manual` once edited). Each category copies the total the Budget
-  screen shows for it. `Reset to defaults` returns to the £50,000 London and
-  Berlin starting point. The button
-  is disabled while Hide Figures is on, and hiding figures after copying clears
-  the whole scenario back to its defaults. Hide Figures masks inputs and
-  outputs. Costs and exchange rates have no built-in market estimates. Inputs
-  clear when you leave the screen or switch profiles; they do not change your
-  saved finance records.
+  Costs and exchange rates have no built-in market estimates. The page reads no finance, account or database records, and its inputs are not saved: leaving the page clears them.
 
-- **Income & tax** — Finance → Income opens this page at `/finance/income`. It has five sub tabs and a pay breakdown, and its figures are masked while figures are hidden. Its header has an "Old page" link to the earlier Tax & Pay page at `/finance/income/old`, which keeps its own hero and tabs, including the Tax Calculator and Money Hub.
+- **Income & tax** — Finance → Income opens this page at `/finance/income`. It has five sub tabs: Overview, Payslips, Calculator, Leave and People. Pay breakdown opens from Overview at `/finance/income/breakdown`. Its figures are masked while figures are hidden.
   - **Overview**: year tiles and monthly take-home bars. A past month with no payslip shows as a gap, and extra pay appears only where a payslip line names it as bonus, overtime, commission or back pay. Also shows where pay goes, pay per period, recent payslips (with each employer's logo) and your setup.
-  - **Payslips**: a dense table grouped by tax year, calendar year or employer, with each employer's logo beside its name. Choosing a payslip opens a panel from gross pay to take-home, with Open PDF and Delete. Add payslip uses the existing import dialog. A student loan card shows the total repaid to date with the payslip count and the month it starts, a table of repayments by employer (payslips, average each, total), and this tax year's amount taken against what the pay owes, with a verdict of whether they match or differ.
+  - **Payslips**: a dense table grouped by tax year, calendar year or employer, with each employer's logo beside its name. Choosing a payslip opens a panel from gross pay to take-home, with Open PDF and Delete. **Type one in** opens a sheet to add or edit a payslip, with a duplicate warning and an Edit that one action. A PDF attached there is read in the browser; a PNG or JPEG is kept, not read, so the figures are typed in. A new payslip takes the date, employer and figures from the PDF, and a second PDF resets untyped fields it does not find. On an edit only blank fields are filled; where a saved or typed value differs from the PDF, a note names the fields and **Use the PDF's values** applies them. When the newest payslip's PDF lists benefits taxed through pay that are not in the package, a note offers **Add to package**. **Match all** matches each payslip that has exactly one deposit of its take-home on its pay date. The payslip panel shows the matched deposit with Unmatch, or candidate deposits to confirm with That's it. **Re-read PDFs** opens the rescan dialog. A student loan card shows the total repaid to date with the payslip count and the month it starts, a table of repayments by employer (payslips, average each, total), and this tax year's amount taken against what the pay owes, with a verdict of whether they match or differ.
   - **Calculator**: Standard or Yours, for any salary. Shows a one-line sentence of what each extra £1 keeps, where the pound goes, the effect of a £1,000 raise, and a try-a-change control. The card "What each extra £10k is worth" draws a stacked chart of where each extra £1 goes as salary rises: take-home at the bottom, then pension, income tax, National Insurance, student loan and child benefit charge. The best and least steps are labelled, with a You line at your salary, and hovering or tapping a step gives its breakdown. Under the chart, "Why it steps" lists what changes at each step, and a table of £10k steps gives take-home, pence kept per £1 and a split bar.
+    Inputs: employed or self-employed; England, Wales & NI or Scotland; the pension method (relief at source, net pay or salary sacrifice) and its percentage; a student loan (No loan, Plan 1, Plan 2, Plan 4, Plan 5 or Postgraduate); children on child benefit; childcare support a year; and whether a marriage allowance applies. A **Try a change** list offers preset what-ifs such as Pension at 10%. It does not model savings, dividends, rent or gains, the pension annual allowance, employer National Insurance, Universal Credit or other benefits, or a partner's income, and it does not check childcare eligibility.
   - **Leave**: a 12-month calendar, leave tiles and plan rows. Suggested breaks book through the existing bridge builder. The setup sheet's leave field is entered without bank holidays, shows "+ 8 bank holidays" beside it, and notes the legal minimum of 20 only when the figure is below it.
+  - **Plan preferences**: the **Preferences** button in the plan header opens a sheet for the leave year on screen. Focus is Balanced, Long Christmas, Long Easter or Summer focus, each with a one-line description. Break style is Max days, Longer trips or Frequent breaks. Shortest break is any, 4+, 7+ or 9+ days off, and longest break is no cap, up to 5, 9 or 12 days; choosing a shortest above the longest clears the longest to no cap, and a longest below the shortest clears the shortest to any. Tap a month to prefer it, again to avoid it, and again to clear it. Keep back sets 0 to 30 leave days the plan leaves unbooked. Build onto booked leave is on by default; off leaves booked leave exactly as it is. Changes apply to the plan as they are made and are kept in this browser per leave year. Any set preference shows as a summary line under the plan headline, for example "Longer trips · avoids Dec". Reset returns every setting to its default. Plans cover the current and future leave years only.
   - **People**: "Who paid you, and what for". Lists the people who send you money, by name as the bank records it, with money in, money out, and median days to pay back, and a total still waiting. It suggests which spend a repayment was for, from a split bill (two to six ways), several people sending about the same amount within three days, or an amount that is a share of a recent spend, within the last 60 days. Each suggestion is a notice at the top to confirm with a tick or dismiss with a cross; a confirmed split shows what is still owed on it, with a Settled action. Picking a person opens a panel with their confirmed links (which can be unlinked), their unmatched payments (each can be linked to a candidate spend), and a Hide action.
   - **Pay breakdown** (`/finance/income/breakdown`): salary to take-home by year, month, week, day and hour; a band table of how many pence of each £1 you keep in each slice of salary; and a table of your pay, days off and pension against the 2026/27 UK legal minimums.
   - **Setup**: Edit setup opens a sheet with one row per setting, its label on the left (above it on phones). It covers salary, tax code (with the tax-free amount), region, pension, student loan, payday, hours a day, leave and bank holidays, leave year, carry-over and buying leave, and birthday day off, with a live take-home line. A tax code that cannot be read leaves the allowance as it was, and the sheet says so. A "Tax rates 2026/27" view, read-only, lists the income tax bands for the region, National Insurance and each student loan plan, with the user's plan marked. "Other finance settings" opens the full settings dialog for budget templates, credit bureaus and savings types.
-- **Tax and income** — income tax, National Insurance and student loan repayments
-  use the 2026/27 rules built into the site, the same rules the Tax Calculator
-  uses. A Scottish profile gets Scotland's six bands. The personal allowance is
-  the one set in Settings. Typing a tax code fills it from the code's number: plain,
-  S or C prefixed, and L, M, N or T codes all do, including the X, M1 and W1 emergency
-  markers, which add a note that each month is taxed on its own. 0T is £0. K, BR, D0,
-  D1 and NT codes leave the allowance as typed, so it can be 0 for a BR code. Under relief at
-  source, 80% of the pension contribution comes out of pay and every band from
-  the basic rate up is widened by the whole contribution. The income tax and National
-  Insurance figures do not use the bands saved in Settings, though the National
-  Insurance row's note still shows the saved NI bands. The Student Loan section's
-  repayment threshold and rate come from the tax rates saved in Settings.
-  Contractual package items persist on the salary profile. Each is Cash or
-  Benefit in kind. A preset dropdown (Annual Bonus defaulting to 10%, Private
-  Medical Insurance, Dental Cover, Travel Insurance, Equity/RSUs, Car Allowance,
-  Gym & Wellness, Tech/WFH Allowance, or Custom) pre-fills the form, kind
-  included, for editing before confirming. Items can be edited or removed after
-  adding; an item saved before the kind existed reads as Benefit in kind. A Cash
-  item is paid through payroll, so its income tax, National Insurance and student
-  loan come off it. It shows its own after-tax value and stays out of salary
-  take-home. A Benefit in kind is not paid: the tax on its value is the extra
-  income tax that value causes, taken from take-home as a `Benefit-in-kind tax`
-  deduction row. When the tax code's allowance is below £12,570, that tax is shown
-  as collected through the code and is not taken from take-home again. Tax on a
-  benefit is never typed in. The summary shows the year's take-home, described as modelled from salary settings, with the next payday beside it: date, days left, schedule, and a "brought forward" note when the usual day is a weekend or bank holiday. The Total Compensation card carries the tax region and the Benefits and Settings buttons. The Breakdown Rates table shows how gross salary becomes take-home,
-  organised into three groups: package (base salary, employer pension contributions,
-  benefits and perks), deductions (personal pension, income tax, National Insurance,
-  student loan repayments, and benefit-in-kind tax when it applies), and net pay. Totals separate the groups; only additions,
-  total deductions and take-home carry colour. A toggle sets the days-counted method
-  (Normal, Include Paid Leave, Exclude Paid Leave); another selects the period shown
-  (Annual, Monthly, Weekly, Daily, Hourly). On narrower screens, the table shows one
-  period at a time via the switch, so it never scrolls sideways. Pension contributions
-  show their type: Net pay arrangement, Salary sacrifice, or Relief at source.
-  A Take-home by tax band card under Breakdown Rates shows the same figures
-  sliced by tax band (see Tax calculator).
+- **Package items** — on Pay breakdown, the package list always shows, with **+ Add**. Each item opens a sheet to edit its name, its amount as £ a year or % of salary, and how it is taxed. Remove asks first. A Cash item is paid through payroll, so income tax, National Insurance and student loan come off it, and it stays out of salary take-home. A Benefit in kind is not paid; the tax on its value is taken from take-home as a `Benefit-in-kind tax` row. The breakdown shows pay per year, month, week, day and hour, and a **Take-home by income slice** card splits each slice of gross pay between income tax, National Insurance, student loan and pension.
 - **Payslips** — stored with optional line items and viewable natively, with summary
-  figures extracted from PDF in the browser. A PDF attached in the add or edit form is read and parsed before
-  saving; the date, employer and any blank or zero fields are filled from the PDF
-  and employer logos matched from experience rows. Payslips can be deleted from the
+  figures extracted from PDF in the browser. A PDF attached in the add or edit form is read in the browser when it is
+  chosen, before saving; a PNG or JPEG is kept, not read. A new payslip takes the
+  date, employer and figures from the PDF; an edit fills only blank fields and
+  offers the rest. Employer logos are matched from experience rows. Payslips can be deleted from the
   detail or edit dialog. Totals group by tax year (the default), calendar year or employer, each group with
   its own sums. The four headline figures cover the newest tax year, the newest
   calendar year, or all time when grouped by employer, and are labelled with that
@@ -1000,129 +958,23 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
   showing the date, employer, gross and take-home without clipping the gross.
   In tax-year and calendar-year groups, a matched employer logo appears beside
   the employer name; employer groups show it in their heading. Rows label bank
-  matches and archived PDFs beside the figures.
+  matches and archived PDFs beside the figures. Refunds (negative tax, National Insurance, student loan or other deductions) show with a + sign. If payslips fail to load, the page says "Payslips did not load" with **Try again** and hides the add buttons.
 - **Jobs** — with the Payslips page grouped by employer, each employer's row opens a job window. It shows the dates the job ran (part-month pay gives the day a job started or ended), and the About-page roles at that employer as a progression, with the salary runs under each. Where pay rose or fell 3% or more in a month that no About-page role starts, it asks whether that was a promotion and links to Experience & CV. The window then shows monthly base, your and the employer's pension, earned and take-home, recurring and one-off payroll items with pay above base, and a package breakdown. For the current job the package adds the benefits list, and on salary sacrifice its employer pension leaves out the sacrificed amount the payslip prints inside it. Months with no payslips show between employers, labelled with any degree on the About page that overlaps them, and About-page roles with no payslips are listed as such.
-- **Tax calculator** — a what-if calculator for 2026/27 UK rules. Type any salary
-  or self-employed profit in the box, or drag the slider up to £250,000, and it
-  shows take-home, effective rate, marginal rate and how many pence of the next
-  pound you keep as cash, with the pence that go into a pension shown beneath it.
-  A **Start from** switch opens on **Standard**: an ordinary
-  employee with no salary filled in, on the standard tax code (1257L), the
-  auto-enrolment minimum pension, no student loan, and no benefits in kind,
-  children or marriage allowance. Standard shows only the salary, where you live,
-  how the pension is paid (relief at source to begin with, or salary sacrifice or
-  net pay) and the student loan fields. **Yours** fills every field from your Tax & Income
-  settings (salary, region, pension type and percentage, student loan plan,
-  benefits and the tax-code allowance), and every field stays editable.
-  Changing them here never changes those settings. Each view keeps its own edits;
-  **Reset** (Standard) or **My settings** (Yours) returns that view to its starting
-  point. While finance figures are hidden, Yours starts with no salary, pension or
-  benefits, since the chart marker and slider would otherwise show your salary;
-  showing figures fills them in. The **You** marker and the step badge appear only
-  once a salary is entered.
-
-  The inputs are employed or self-employed; England, Wales & NI or Scotland, with
-  Scotland's six rate bands; a pension contribution, entered as a gross percentage
-  of pay and worked out afresh at each income, paid by salary sacrifice, net
-  pay or relief at source (a self-employed profit has relief at source only); an
-  undergraduate loan on Plan 1, 2, 4 or 5, and a postgraduate loan; benefits in
-  kind for employees; the number of children claiming child benefit; childcare
-  support a year, up to £20,000, which is lost once adjusted net income passes
-  £100,000; and whether you receive a marriage allowance from a partner.
-
-  The breakdown has a year and a month column for income tax with its personal
-  allowance, National Insurance (Class 1 for employees, Class 4 for the
-  self-employed), student and postgraduate loans, child benefit and any High
-  Income Child Benefit Charge, the pension, take-home, and take-home with
-  childcare support. Pointers appear only when they apply: how far adjusted net
-  income is into the £100,000 personal allowance taper, and the pension
-  contribution that would restore the allowance; the headroom before the taper,
-  when within £10,000 of it; with children entered, where child benefit stands
-  against its £60,000–£80,000 clawback (how far before it starts, how much the
-  charge takes and the fall in adjusted net income that would clear it, or that
-  it has all gone); and the two cliffs, childcare support at £100,000 and
-  marriage allowance eligibility, each with what one more pound costs. A note
-  under the children field states the clawback and the childcare cliff.
-
-  A **Take-home by income slice** card, also on Tax & Income, shows how each slice
-  of gross pay is split between income tax, National Insurance, student loans,
-  pension and, where children are entered and the charge applies, the child
-  benefit charge; and how much of it you keep. Slices break wherever a rate
-  changes: the personal allowance, each tax band (Scotland's six included), the
-  £100,000–£125,140 allowance taper, the NI thresholds, each student loan
-  threshold and, with children entered, £60,000 and £80,000 of adjusted net
-  income, where the child benefit charge starts and ends. A pension contribution
-  or benefit in kind that spans a threshold is split there too, so no row shows
-  an averaged rate for income tax, National Insurance, student loans or pension.
-  The child benefit charge rises in £200 steps of adjusted net income, so a
-  slice's charge rate is the average across it. The charge is paid through Self
-  Assessment rather than from the payslip. Child benefit itself and childcare
-  support are not pay and are left out; when there are children, the card names
-  the child benefit amount beneath the table. A toggle switches
-  between **After pension & benefits** and **Salary only**. The headline gives
-  take-home as a share of cash pay, with a coloured bar and legend for each
-  deduction's share. Pension and benefit-in-kind rows show the change they make
-  to cash take-home, which is negative when they cost cash; benefit-in-kind
-  rows are labelled as tax from cash pay. When the tax code already collects
-  benefit-in-kind tax, the card says so.
-
-  One chart, **What each salary keeps**, plots two lines across incomes from £0 to
-  £200,000 (wider for higher incomes) on one percentage axis, with your income
-  marked: the share of salary kept as cash after the pension, tax, National
-  Insurance and loans (green), and the **marginal rate**, what the next pound loses
-  to tax, National Insurance, loans and the child benefit charge (stepped, in ink). Each line is
-  named at its right-hand end. Hovering any income shows take-home in pounds a
-  year and a month, the share kept with what takes the rest (pension, income tax,
-  National Insurance, student loan and child benefit charge), and the marginal
-  rate; with childcare support entered it also shows take-home with that
-  support. A legend gives both lines' figures at the salary entered, and a note
-  under it splits the rest at that salary.
-
-  **Compare with** adds one dashed line of the share kept: No student loan, No
-  pension, a pension five points higher at every income (named by the share it
-  comes to, such as Pension at 10%) or Pension by salary sacrifice. Each option
-  appears only when it changes something, and its share at your income is in the
-  legend. With children entered, the chart shades the child benefit clawback, and
-  cliffs are drawn as dashed lines; the legend names the shading and each cliff
-  line ("Child benefit clawback", "Childcare lost", "Marriage allowance lost"). A
-  note says the child benefit charge is paid through Self Assessment, not the
-  payslip.
-
-  Under the chart, a list gives each stretch of income where the marginal rate
-  holds still: its income range, the total rate, the rate each deduction takes
-  there (income tax, National Insurance, student loan, postgraduate loan and child
-  benefit charge), a sentence on what changed to make that step, and a "You" tag on
-  the step your income falls in. Hovering or focusing a step shades its range on the
-  chart. Notes under the list say how a pension (net pay, salary sacrifice or relief
-  at source) or benefits in kind move the steps away from the headline thresholds.
-
-  It does not model savings, dividends, rent or gains, the pension annual
-  allowance, employer National Insurance, Universal Credit or other benefits, or a
-  partner's income, and it does not check childcare eligibility. In Yours, the
-  personal allowance field starts from the tax-code allowance in Settings (left empty, it
-  is the standard £12,570), so with the same inputs it agrees with Tax & Income.
-  Standard pays the auto-enrolment minimum (5% of pay between £6,240 and £50,270,
-  by relief at source) at every income, including below the £10,000 earnings
-  trigger, as if you had opted in; employer contributions are on top and not
-  shown. Child benefit
-  counts the 53 benefit weeks in 2026/27. Its rules follow the Tax Policy
-  Associates UK tax calculator. Its £ figures sit under the Show figures toggle
-  like the rest of Finance.
 - **Holiday tracker** — Books full and half days of annual leave, sick leave, and a paid Birthday Day Off (+1 day that does not deduct from standard annual leave). When booking a single day, a Length toggle offers Full day, Morning, or Afternoon. Morning and Afternoon are disabled for weekends and bank holidays. Calendar cells fill only the half they take — left half for mornings, right half for afternoons — with a dashed border, and the legend shows "Half Day (AM left, PM right)". Entry lists and tooltips show "morning" or "afternoon". Month badges and allowance left reflect half-day deductions.
 
-  Booking and editing open a dialog. Its calendar takes the first click as the first day and the second as the last; a click before the first day starts again. The First day and Last day fields sit under it, and a last day before the first is refused with a message. Bank holidays are marked and underlined, weekends are muted, and screen readers hear ", bank holiday" or ", weekend". A range that crosses New Year skips the bank holidays of every year it touches, so 21 Dec 2026 – 1 Jan 2027 counts 7 working days. A line under Days counted explains the count, for example "7 working days, skipping 2 weekend days and 3 bank holidays (25 Dec, 28 Dec, 1 Jan)". When the count differs from what the dates give, that line says "Saved as 8; these dates count 7." or "These dates count 7." and offers a Use 7 button. Changing a date recounts the Days counted field, so a typed count stays only while the dates do.
+  Booking opens a dialog. Its calendar takes the first click as the first day and the second as the last; a click before the first day starts again. The First day and Last day fields sit under it, and a last day before the first is refused with a message. Bank holidays are marked and underlined, weekends are muted, and screen readers hear ", bank holiday" or ", weekend". A range that crosses New Year skips the bank holidays of every year it touches, so 21 Dec 2026 – 1 Jan 2027 counts 7 working days. A line under Days counted explains the count, for example "7 working days, skipping 2 weekend days and 3 bank holidays (25 Dec, 28 Dec, 1 Jan)". When the count differs from what the dates give, that line says "Saved as 8; these dates count 7." or "These dates count 7." and offers a Use 7 button. Changing a date recounts the Days counted field, so a typed count stays only while the dates do.
 
-  Multi-day holiday bookings offer a one-click toggle to cover one eligible working day of the trip with the Birthday Day Off, saving one day of annual leave. A Birthday Day Off booked on a day inside an existing holiday is attached to it, taking that day (or half day) off the holiday's count; a holiday booked over an existing Birthday Day Off keeps the birthday and charges one less day; moving the birthday out of a holiday gives the day back. Attaching or detaching birthday leave preserves a custom holiday count, adjusting it by the birthday’s full or half day, and an invalid or insufficient count is refused. Deleting an attached birthday restores that amount to the first regular holiday covering its date. A holiday of a single working day cannot share its day with the birthday and is refused with a message. Sickness and birthday leave cannot cover the same half day, preventing double-counted leave. Changing a holiday's dates keeps its attached Birthday Day Off while the new range still allows one.
+  Multi-day holiday bookings offer a one-click toggle to cover one eligible working day of the trip with the Birthday Day Off, saving one day of annual leave. A Birthday Day Off booked on a day inside an existing holiday is attached to it, taking that day (or half day) off the holiday's count; a holiday booked over an existing Birthday Day Off keeps the birthday and charges one less day; moving the birthday out of a holiday gives the day back. Attaching or detaching birthday leave preserves a custom holiday count, adjusting it by the birthday’s full or half day, and an invalid or insufficient count is refused. Deleting an attached birthday restores that amount to the first regular holiday covering its date. A holiday of a single working day cannot share its day with the birthday and is refused with a message. Sickness and birthday leave cannot cover the same half day, preventing double-counted leave.
 
-  The header's Book leave button starts on today in the current year, or on 1 January in other years. On an expanded month, a click on a day edits the entry there, with a birthday or sick entry taking precedence over the holiday around it, or starts a new booking from that day. Collapsed months still expand on click, and an open month still has its Book Leave and Record Sick Day buttons. The header and the four leave tiles (Allowance, Left, Bank, Sick) follow the card's width: four tiles across when they fit, otherwise two by two. On touch screens calendar days fill their column, so they do not overlap.
+  The Leave page has **Book leave** and **Record sick day** buttons. Calendar days are not clickable, and a booking is not edited in place: remove it under Booked entries and book it again.
 
   Configurable birthday leave usage rules: on the day (or nearest working day if it falls on a weekend or bank holiday), within ±1 week, within the birthday calendar month, within ±30 days, or floating anytime in the year, using day and month only (in UK `DD / MM` order, never storing a full date of birth) and highlighting the birthday and eligible booking window on the calendar.
 
-  A year switcher allows viewing and planning any current or future leave year with UK bank holidays (including deterministic future-year calculation and weekend substitute bank holidays) and UK (`en-GB`, day-first, Monday–Sunday) date formatting throughout. The tracker always opens on the current calendar year. The year chevrons and the Plan Full Year shortcut change only the year on screen. The tax year saved in Settings, which also sets the weekend and bank holiday counts behind the pay rates, changes only in Settings. Bank holidays for the year on screen follow the profile's region: UK bank holidays are stored in Supabase and refreshed quarterly from gov.uk, so the saved year reads from that table (falling back to deterministic calculation), and any other year is calculated for that region. Future years carry a note that these dates follow the usual rules and may change for one-off holidays or new rules.
+  A year switcher allows viewing and planning any current or future leave year with UK bank holidays (including deterministic future-year calculation and weekend substitute bank holidays) and UK (`en-GB`, day-first, Monday–Sunday) date formatting throughout. The tracker opens on the leave year that today falls in, whose start is set under Leave year in Setup. The Previous year and Next year chevrons change only the year on screen. The tax year saved in Settings, which also sets the weekend and bank holiday counts behind the pay rates, changes only in Settings. Bank holidays for the year on screen follow the profile's region: UK bank holidays are stored in Supabase and refreshed quarterly from gov.uk, so the saved year reads from that table (falling back to deterministic calculation), and any other year is calculated for that region. Future years carry a note that these dates follow the usual rules and may change for one-off holidays or new rules.
 
-  The leave planner is expanded by default in January and collapsed otherwise. Its headline gives the best plan for the year, with its leave, the days off it buys, and what is left after, and a **Book all** button that books every recommended break. Each recommended break is a card with its dates, the leave it needs, the days off it gives, its efficiency, the dates to book and its return-to-work date, and a strip of its days: to book, booked or planned, bank holiday, or weekend. Breaks whose days overlap a recommended break are shown under it as "Or" rows, each with its own Book button. A break that needs more leave than is left cannot be booked, and says how many days it needs. Once the year's allowance is used, the planner says so and offers to plan the next year. Sick days are not counted against the plan. Strategy, break style, reserve, extending booked trips, the planning window (remaining or full year), preferred and avoided months, and minimum and maximum break length sit under **Plan preferences**, which shows a one-line summary of the current settings.
+  The leave planner's headline gives the best plan for the year, with its leave, the days off it buys, and what is left after, and a **Book all** button that books every recommended break. Each recommended break is a card with its dates, the leave it needs, the days off it gives, its efficiency, the dates to book and its return-to-work date, and a strip of its days: to book, booked or planned, bank holiday, or weekend. Breaks whose days overlap a recommended break are shown under it as "Or" rows, each with its own Book button. A break that needs more leave than is left cannot be booked, and says how many days it needs. Once the year's allowance is used, the planner says it is fully booked. Sick days are not counted against the plan.
 
-- **Leave insights** — a section under the holiday tracker, shown once a year has leave booked. It covers each year with bookings, plus this year and next, and for each: allowance used and sick days, then leave booked into days off with efficiency (days off per leave day). A bar compares the booked figure with the best plan the planner finds for the same number of days, and a line says what the remaining allowance adds with the planner's default settings. Each year lists its breaks with their efficiency, and names the best-value break. Warnings flag bookings that count twice against the allowance, and entries whose end date falls before their start. Where one booking can safely go, a Delete button removes it after confirmation; partly overlapping bookings get no button.
+- **Leave insights** — a section under the holiday tracker, shown once a year has leave booked. It covers each year with bookings, plus this year and next, and for each: allowance used and sick days, then leave booked into days off with efficiency (days off per leave day). A bar compares the booked figure with the best plan the planner finds for the same number of days, and a line says what the remaining allowance adds with the planner's default settings. Each year lists its breaks with their efficiency, and names the best-value break. Warnings flag bookings that count twice against the allowance, and entries whose end date falls before their start. **Booked entries** lists the bookings in the leave year on screen under the breaks, each with its dates, days and a Remove button that asks first. Removing a birthday day off gives the day back to the leave it sat in.
 
 ### Getting data in
 
@@ -1215,9 +1067,7 @@ wrap long labels and values. The Watchlist search field keeps its placeholder
 readable on narrow screens.
 Long lists show in full and scroll with the card rather than in boxes of their
 own: payslip history, published student-loan rates (the table keeps its sideways
-scroll), a goal's contribution ledger, and the benefits and payslip dialogs. The
-holiday tracker scrolls on its own from 1024px, where it sits beside the pay
-breakdown. The 404 page uses the site frame, with the navigation menu.
+scroll), a goal's contribution ledger. The 404 page uses the site frame, with the navigation menu.
 
 Footer labels and the clock use larger, matching text, with extra vertical
 spacing and a responsive size for phones and wider screens.

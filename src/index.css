@@ -353,25 +353,6 @@
     display: none;
   }
 
-  .holiday-scrollbar {
-    scrollbar-gutter: stable;
-    scrollbar-width: thin;
-    scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent;
-  }
-
-  .holiday-scrollbar::-webkit-scrollbar {
-    width: 2px;
-  }
-
-  .holiday-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .holiday-scrollbar::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--muted-foreground) / 0.35);
-    border-radius: 999px;
-  }
-
   .readout-label {
     font-family: var(--font-matrix, 'Doto', monospace);
     font-feature-settings: "RNDM" 0;
@@ -606,12 +587,12 @@
   text-shadow: 0 0 0.45em hsl(var(--foreground) / 0.75);
 }
 
-[data-finance-figures="hidden"] input:is([type="number"], [inputmode="decimal"], [inputmode="numeric"]):not(:focus, :placeholder-shown) {
+[data-finance-figures="hidden"] input:is([type="number"], [inputmode="decimal"], [inputmode="numeric"], [data-figure]):not(:focus, :placeholder-shown) {
   color: transparent;
   text-shadow: 0 0 0.45em hsl(var(--foreground) / 0.75);
 }
 
-[data-finance-figures="hidden"] [data-reveal-figures="true"] input:is([type="number"], [inputmode="decimal"], [inputmode="numeric"]) {
+[data-finance-figures="hidden"] [data-reveal-figures="true"] input:is([type="number"], [inputmode="decimal"], [inputmode="numeric"], [data-figure]) {
   color: inherit;
   text-shadow: none;
 }

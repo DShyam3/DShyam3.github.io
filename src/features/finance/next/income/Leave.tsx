@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import {
@@ -14,11 +14,15 @@ import { formatGBP } from '@/features/finance/utils/calculations';
 import { cn } from '@/lib/utils';
 import type { OptimalHolidayBridge, OptimalLeaveObjective } from '@/lib/finance/holiday-planner';
 import { useToast } from '@/hooks/use-toast';
+import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
+import { removeHolidayWithBirthdayRestoration } from '@/lib/finance/holiday-core';
 import { createBuyLeaveCostModel, getNormalizedHolidays } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { buildHolidayEntriesForBridge, workingDaysIn } from '../../surfaces/tax-income-helpers';
 import { BookLeaveSheet } from './BookLeaveSheet';
 import { LeaveCalendar } from './LeaveCalendar';
+import { PlanPrefsSheet } from './PlanPrefsSheet';
+import { parsePlanPrefs, planPrefsKey, planPrefsSummary, plannerPrefs, type PlanPrefs } from './plan-prefs';
 import {
   bestValueLine,
   buildBreakRows,
@@ -38,6 +42,16 @@ const CARD = 'rounded-2xl border border-border bg-card shadow-sm';
 const GHOST = 'inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const PRIMARY = 'inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const STEP = 'inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+// Kept in this browser per leave year, as the old page did, so they carry over.
+const loadPrefs = (year: number): PlanPrefs => {
+  try {
+    const raw = window.localStorage.getItem(planPrefsKey(year));
+    return parsePlanPrefs(raw ? JSON.parse(raw) : null);
+  } catch {
+    return parsePlanPrefs(null);
+  }
+};
 
 const STRIP_CLASS: Record<BreakRow['strip'][number], string> = {
   leave: 'bg-primary',
@@ -62,11 +76,22 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
   const { settings, setSettings, saveDataToSupabase, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap } = useFinanceData();
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
+  const { askDelete, deleteDialog } = useDeleteConfirm();
   const today = toISODate(new Date());
   const policy = useMemo(() => normalizeLeavePolicy(settings.leavePolicy), [settings.leavePolicy]);
   const thisLeaveYear = leaveYearOfDate(today, policy.leaveYearStartMonth) ?? Number(today.slice(0, 4));
   const [year, setYear] = useState(thisLeaveYear);
   const [optimizeFor, setOptimizeFor] = useState<OptimalLeaveObjective>('best_value');
+  const [prefsByYear, setPrefsByYear] = useState<Record<number, PlanPrefs>>({});
+  // Memoised: the planner below reruns whenever this object changes.
+  const prefs = useMemo(() => prefsByYear[year] ?? loadPrefs(year), [prefsByYear, year]);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const prefsButton = useRef<HTMLButtonElement>(null);
+  const setPrefs = (next: PlanPrefs) => {
+    setPrefsByYear(all => ({ ...all, [year]: next }));
+    try { window.localStorage.setItem(planPrefsKey(year), JSON.stringify(next)); } catch { /* private mode: kept for this visit only */ }
+  };
+  const prefsLine = planPrefsSummary(prefs);
   const [sheet, setSheet] = useState<{ key: number; open: boolean; initial: Partial<BookingDraft> } | null>(null);
   const openSheet = (initial: Partial<BookingDraft>) => setSheet(s => ({ key: (s?.key ?? 0) + 1, open: true, initial }));
 
@@ -126,10 +151,10 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
           year, region, annualAllowance: allowance, bankHolidays: bank.dates, bankHolidaysMap: bank.map, existingHolidays: holidays,
           birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday,
           asOfDate: year === thisLeaveYear ? today : undefined,
-          policy, carriedInDays, buyLeaveCost, optimizeFor,
+          policy, carriedInDays, buyLeaveCost, optimizeFor, ...plannerPrefs(prefs),
         })
       : null),
-    [hasAllowance, year, thisLeaveYear, today, region, allowance, bank, holidays, birthdayEnabled, birthdayRule, birthday, policy, carriedInDays, buyLeaveCost, optimizeFor],
+    [hasAllowance, year, thisLeaveYear, today, region, allowance, bank, holidays, birthdayEnabled, birthdayRule, birthday, policy, carriedInDays, buyLeaveCost, optimizeFor, prefs],
   );
 
   const open = useMemo(() => plan?.bridges.filter(b => b.recommended) ?? [], [plan]);
@@ -221,6 +246,23 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
     const off = bridges.reduce((n, b) => n + b.totalDaysOff, 0);
     toast({ title: bridges.length === 1 ? `Booked ${bridges[0].label}` : `Booked ${bridges.length} breaks`, description: `${off} days off.` });
   };
+  // Every entry booked in this leave year, so a wrong booking can be taken back out.
+  const entries = holidays
+    .filter(h => h.endDate >= bounds.startIso && h.startDate <= bounds.endIso)
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const removeEntry = (id: string) => {
+    const target = holidays.find(h => h.id === id);
+    if (!target) return;
+    askDelete({
+      name: `${target.occasion || 'leave'} on ${shortDate(target.startDate)}`,
+      onConfirm: async () => {
+        // A birthday day off inside other leave gives that day back to the leave it sat in.
+        const updated = { ...settings, holidaysByUser: removeHolidayWithBirthdayRestoration(holidays, id) };
+        if (!await saveDataToSupabase('settings', updated)) return;
+        setSettings(current => current === settings ? updated : current);
+      },
+    });
+  };
   const openLeave = open.reduce((n, b) => n + b.leaveDaysRequired, 0);
   const openNextYearLeave = open.reduce((n, b) => n + (b.nextYearLeaveDays ?? 0), 0);
   const openOff = open.reduce((n, b) => n + b.totalDaysOff, 0);
@@ -295,7 +337,8 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
             </h2>
             <span className="text-xs text-muted-foreground">
               {optimizeFor === 'best_value' ? 'Highest-efficiency deals first' : 'Most days off for your allowance'}
-              {year === thisLeaveYear ? ' · rest of the year' : ''} ·{' '}
+              {year === thisLeaveYear ? ' · rest of the year' : ''}
+              {prefsLine && ` · ${prefsLine}`} ·{' '}
               <button type="button" onClick={onEditSetup} className="inline-flex min-h-11 items-center font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 Change leave policy, allowance or birthday rule
               </button>
@@ -324,6 +367,12 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
                 </button>
               ))}
             </div>
+            {plan && (
+              <button ref={prefsButton} type="button" aria-haspopup="dialog" onClick={() => setPrefsOpen(true)} className={GHOST}>
+                Preferences{prefsLine && <span className="sr-only"> (some set)</span>}
+                {prefsLine && <span aria-hidden="true" className="ml-2 size-2 rounded-full bg-primary" />}
+              </button>
+            )}
             {open.length > 0 && (
               <button
                 type="button"
@@ -447,6 +496,36 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
           </ul>
         )}
 
+        {entries.length > 0 && (
+          <details className="border-t border-border pt-4">
+            <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              Booked entries ({entries.length})
+            </summary>
+            <ul className="flex flex-col">
+              {entries.map(h => (
+                <li key={h.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border py-2 text-sm first:border-t-0">
+                  <span className="min-w-0 flex-1 basis-40 break-words">
+                    {h.occasion || 'Leave'}
+                    {h.type && h.type !== 'holiday' && <span className="text-muted-foreground"> · {h.type === 'sick' ? 'sick' : 'birthday'}</span>}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {h.startDate === h.endDate ? shortDate(h.startDate) : `${shortDate(h.startDate)} – ${shortDate(h.endDate)}`}
+                    {h.halfDay ? ` · ${h.halfDay === 'am' ? 'morning' : 'afternoon'}` : ''} · {daysLabel(h.count)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => removeEntry(h.id)}
+                    className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Remove<span className="sr-only"> {h.occasion || 'leave'} on {shortDate(h.startDate)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
         <div className="flex flex-col gap-2 rounded-xl bg-muted p-4 text-xs leading-relaxed">
           <span>{lastYearLine(lastYear)}</span>
           {bestValue && <span>{bestValue}</span>}
@@ -463,6 +542,13 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
           remaining={insight.remaining}
         />
       )}
+      <PlanPrefsSheet
+        open={prefsOpen}
+        onOpenChange={setPrefsOpen}
+        // Radix lands on the page body here, so focus goes back to the button by hand.
+        onCloseAutoFocus={e => { e.preventDefault(); prefsButton.current?.focus(); }}
+        prefs={prefs} onChange={setPrefs} yearLabel={plan?.leaveYearLabel ?? String(year)} />
+      {deleteDialog}
     </div>
   );
 }

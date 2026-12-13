@@ -297,17 +297,24 @@ The code no longer names the owner outside `src/config/site.json`
 [MONEY_HUB_BLUEPRINT.md](MONEY_HUB_BLUEPRINT.md) holds the supporting
 specification. What is left:
 
-- Optional scenario persistence (waiting on a schema and privacy decision) and
-  public access.
+- Optional scenario persistence (waiting on a schema and privacy decision).
 - Calculators for additional tax jurisdictions beyond the UK, Germany and the
   Netherlands, each with official reference cases, plus benefits, services and
   protections for the 25 user-supplied jurisdictions.
 - Sourced comparable city budgets, with licensing and maintenance ownership.
 - Household and multi-year rules, which need supported rules and reference cases (8.H).
 
-Browser checks not yet run: keyboard, screen reader, dark theme and signed-in
-production. Private Finance placement is confirmed. Existing correctness and
-verification work retains its priority.
+Browser checks not yet run: keyboard, screen reader, dark theme and the live
+public page signed out. Existing correctness and verification work retains its
+priority.
+
+### Income & tax — what the old page had that the new one lacks
+
+The old Tax & Pay page is deleted (`REHAUL_HISTORY.md`, 2026-12-12). Still open:
+
+- **Editing a booked leave entry in place** is gone; the way is Remove, then book again. *Decide:* whether that is enough.
+- **Calculator parity.** Whether the Calculator matches the deleted Tax Calculator feature for feature is unverified. Check before the old code is forgotten.
+- **Library functions used only by tests:** `mapPersonalBudgetToMoneyHub`, the `uk-tax-curves` slice helpers, `leaveInsightYears`, `getBookedDaysForMonth`, `expectedLeaveCount`, `formatDatesToBookUk`, `formatUkDate`, `inCalendarYear` and `formatShare`. *Decide:* delete or reuse each.
 
 ### CI runtime
 
@@ -710,19 +717,18 @@ wants a `reviewer` pass before it lands.
 are not stored, so "below zero" is the warning; the forecast totals all current
 accounts rather than per account.
 
-**Tax engine — what is left.** Tax & Income and the Tax Calculator both run
+**Tax engine — what is left.** The Income & tax Calculator and Pay breakdown both run
 `src/lib/finance/uk-tax-calculator.ts` (decided in `REHAUL_HISTORY.md`,
 2026-10-27). Still open:
 
-- **One tax year.** The engine carries 2026/27 rules only, and no Tax & Income
+- **One tax year.** The engine carries 2026/27 rules only, and no Income & tax
   figure reads a rule set by date any more. A new tax year means editing the
   engine.
   *Decide:* whether multi-year rules come back as rows, or the engine stays
   single-year and says so.
-- **`finance_tax_configs`.** Tax & Income no longer reads it for any figure. Its
-  income tax bands feed nothing. Its NI bands feed only the note on the National
-  Insurance row (`TaxIncomeSurface.tsx`), so an edit changes the label and not
-  the amount. Settings still edits all of it under Advanced Configurations. Its
+- **`finance_tax_configs`.** No Income & tax figure reads it. Its
+  income tax bands feed nothing. Its NI bands feed nothing now: the Tax rates
+  view reads the engine's own bands (`REHAUL_HISTORY.md`, 2026-12-12). Settings still edits all of it under Advanced Configurations. Its
   student-loan thresholds and rates still set the Student Loan section's
   repayment threshold and the debt form's monthly figure, while the engine holds
   its own student-loan thresholds. *Decide:* where the student-loan thresholds

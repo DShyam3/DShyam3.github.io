@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { incomeSubFromPath, isOldIncomePath, pathForIncome } from './paths';
+import { incomeSubFromPath, pathForIncome } from './paths';
 
 describe('income paths', () => {
   it('reads the sub page from the URL', () => {
@@ -12,12 +12,10 @@ describe('income paths', () => {
   it('opens the overview for an old bookmark or unknown segment', () => {
     expect(incomeSubFromPath('/finance/income/tax-income')).toBe('');
     expect(incomeSubFromPath('/finance/income/nonsense')).toBe('');
+    expect(incomeSubFromPath('/finance/income/old')).toBe('');
   });
 
-  it('keeps the old page only under /old', () => {
-    expect(isOldIncomePath('/finance/income/old')).toBe(true);
-    expect(isOldIncomePath('/finance/income/old/')).toBe(true);
-    expect(isOldIncomePath('/finance/income')).toBe(false);
-    expect(isOldIncomePath('/finance/income/older')).toBe(false);
+  it('sends the old Tax Calculator address to the calculator', () => {
+    expect(incomeSubFromPath('/finance/income/tax-calculator')).toBe('calculator');
   });
 });

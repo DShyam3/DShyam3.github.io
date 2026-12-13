@@ -166,6 +166,11 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
         title: 'A Year in Hours · Thoughts',
         description: 'Visualizing how 8,760 hours of a year are spent across sleep, work, and life.',
       },
+      {
+        path: '/thoughts/money-hub',
+        title: 'Money Hub · Thoughts',
+        description: 'Compare take-home pay and living costs between cities in different countries.',
+      },
     ],
   }),
   defineApp({

@@ -25,7 +25,6 @@ import {
   INITIAL_NEW_RECURRING,
   InvestmentsTab,
   mergeImportedHoldingsAndActivities,
-  MoneyHubSurface,
   pathForTab,
   RecurringsTab,
   RetirementSurface,
@@ -36,20 +35,18 @@ import {
   surfaceForTab,
   TAB_LABELS,
   tabFromPath,
-  TaxCalculatorSurface,
-  TaxIncomeSurface,
+  IncomeSurface,
   TransactionsTab,
   TransfersSurface,
   type TabKey,
 } from './finance-lazy-surfaces';
-import { isOldIncomePath } from './next/income/paths';
 import { useTrueLayer } from './useTrueLayer';
 import { announceTrueLayerLink, consumeTrueLayerConnectIntent, consumeTrueLayerOAuthState, TRUE_LAYER_CONNECT_PARAM, trueLayerReconnectId } from './truelayer-oauth';
 import { useSpendingLedger } from './useSpendingLedger';
 import { useRecurringEvidence } from './useRecurringEvidence';
 import { detectRecurringPayments, candidateMatchesBill, isRecurringPaidForPeriod, assignPaidPeriod, tickRecurring, untickRecurring, payRecurringEarly, coverageAfterEdit, type RecurringCandidate } from '@/lib/finance/recurring-detection';
 import { useFinanceTotals } from './useFinanceTotals';
-import { PaydaySummary, paydayCountdown } from './components/PaydaySummary';
+import { paydayCountdown } from './components/PaydaySummary';
 import { SurfaceHero } from './components/SurfaceHero';
 import { ProfileAvatar } from './components/ProfileAvatar';
 import { NetWorthTrend } from './components/NetWorthTrend';
@@ -104,7 +101,7 @@ const FINANCE_NAV: readonly FinanceNavItem[] = [
   { id: 'budget', label: 'Budget', icon: PieChart, tabs: ['budget'] },
   { id: 'cash-flow', label: 'Cash flow', icon: ArrowLeftRight, tabs: ['cash-flow'] },
   { id: 'goals', label: 'Goals & plan', icon: Target, tabs: ['goals', 'forecast', 'scenarios', 'retirement'] },
-  { id: 'income', label: 'Income & tax', icon: Briefcase, tabs: ['tax-income', 'tax-calculator', 'money-hub'] },
+  { id: 'income', label: 'Income & tax', icon: Briefcase, tabs: ['tax-income'] },
 ];
 
 /**
@@ -154,12 +151,8 @@ function FinanceView() {
   // works. `setActiveTab` keeps its old signature so the cross-links further
   // down this file did not have to change.
   const navigate = useNavigate();
-  const { pathname } = useLocation();
-  const [, surfaceSeg, sectionSeg] = pathname.split('/').slice(1);
+  const [, surfaceSeg, sectionSeg] = useLocation().pathname.split('/').slice(1);
   const activeTab = tabFromPath(surfaceSeg, sectionSeg);
-  // The Income & tax page draws its own header and sub nav, so the surface
-  // hero and section pills stay off it; the old page under /old keeps both.
-  const ownIncomePage = activeTab === 'tax-income' && !isOldIncomePath(pathname);
   const activeSurface = surfaceForTab(activeTab);
   const setActiveTab = (tab: TabKey) => navigate(pathForTab(tab));
   const figures = useHiddenFigures();
@@ -235,7 +228,6 @@ function FinanceView() {
   const [isAddRecurringOpen, setIsAddRecurringOpen] = useState(false);
   const [addRecTemplate, setAddRecTemplate] = useState("scratch");
   const [isEditRecurringOpen, setIsEditRecurringOpen] = useState(false);
-  const [isBenefitsDialogOpen, setIsBenefitsDialogOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const [activeRecurring, setActiveRecurring] = useState<RecurringBill | null>(null);
@@ -382,28 +374,6 @@ function FinanceView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin]);
 
-  // Fetch UK Bank Holidays dynamically
-
-  // Scroll to current month in holiday tracker when tax-income tab is selected
-  useEffect(() => {
-    if (activeTab !== 'tax-income') return;
-    const timer = setTimeout(() => {
-      const currentMonthIdx = new Date().getMonth();
-      const container = document.getElementById('holiday-months-container');
-      const element = document.getElementById(`holiday-month-${currentMonthIdx}`);
-      if (container && element) {
-        const containerRect = container.getBoundingClientRect();
-        const elementRect = element.getBoundingClientRect();
-        const relativeTop = elementRect.top - containerRect.top + container.scrollTop;
-        container.scrollTo({
-          top: relativeTop,
-          behavior: 'smooth'
-        });
-      }
-    }, 150);
-    return () => clearTimeout(timer);
-  }, [activeTab]);
-
   // ==========================================
   // GENERAL CLOUD SAVE HELPER
   // ==========================================
@@ -427,11 +397,9 @@ function FinanceView() {
     hasBudget,
     freeToSpend,
     incomeFlowPercent,
-    monthlyIncome,
     netCashFlow,
     netWorth,
     nextPayday,
-    results,
     spendFlowPercent,
     todayDateObj,
     totalAssets,
@@ -757,27 +725,6 @@ function FinanceView() {
         />
       );
     }
-    if (activeSurface === 'income') {
-      return (
-        <SurfaceHero
-          loading={!hasLoaded}
-          label="Take-home this tax year"
-          value={formatGBP(results.netTakeHome)}
-          tone="neutral"
-          detail={
-            <span className="inline-flex items-center gap-1">
-              {formatGBP(monthlyIncome)} a month after deductions.
-              <InfoTip title="Take-home this tax year">
-                <p>Modelled from your salary settings, after tax, pension and student loan.</p>
-              </InfoTip>
-            </span>
-          }
-          // Tax & Income shows the package in full just below, so this slot
-          // carries payday. The other Income sections draw their own hero.
-          aside={<PaydaySummary settings={settings} nextPayday={nextPayday} />}
-        />
-      );
-    }
     return null;
   })();
 
@@ -921,7 +868,7 @@ function FinanceView() {
 
           {/* Main Finance content column */}
           <div className="flex flex-col py-6 sm:py-8 w-full min-w-0">
-            {visibleSubTabs.length > 1 && !ownIncomePage && (
+            {visibleSubTabs.length > 1 && (
               <nav aria-label={`${activeNavItem.label} views`} className="mb-6">
                 <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border/40 bg-muted/30 p-1">
                   {visibleSubTabs.map(tab => {
@@ -995,18 +942,12 @@ function FinanceView() {
           </div>
           {/* After a load that threw on a switch, nothing on screen is this
               profile's: the notice stands alone until a load lands. */}
-          {!nothingLoaded && showsSurfaceHero(activeTab) && !ownIncomePage ? surfaceHero : null}
+          {!nothingLoaded && showsSurfaceHero(activeTab) ? surfaceHero : null}
 
           {!nothingLoaded && <FinanceSectionBoundary>
             <Suspense fallback={<FinanceSectionLoading />}>
               {activeTab === 'dashboard' && <DashboardSurface toggleRecurringPaid={toggleRecurringPaid} />}
-              {activeTab === 'tax-income' && (
-                <TaxIncomeSurface
-                  setIsSettingsOpen={setIsSettingsOpen}
-                  isBenefitsDialogOpen={isBenefitsDialogOpen}
-                  setIsBenefitsDialogOpen={setIsBenefitsDialogOpen}
-                />
-              )}
+              {activeTab === 'tax-income' && <IncomeSurface onMoreSettings={() => setIsSettingsOpen(true)} />}
               {activeTab === 'budget' && <BudgetSurface totalSpent={totalSpent} />}
               {activeTab === 'cash-flow' && (
                 <CashFlowSurface breakdownRates={breakdownRates} todayDateObj={todayDateObj} />
@@ -1080,8 +1021,6 @@ function FinanceView() {
                   bankAccounts={bankAccounts}
                 />
               )}
-              {activeTab === 'tax-calculator' && <TaxCalculatorSurface figuresHidden={figures.hidden} />}
-              {activeTab === 'money-hub' && <MoneyHubSurface key={profileId} figuresHidden={figures.hidden} />}
             </Suspense>
           </FinanceSectionBoundary>}
           </>}
@@ -1097,7 +1036,6 @@ function FinanceView() {
       <TaxIncomeSettingsDialog
         isOpen={isSettingsOpen}
         onOpenChange={setIsSettingsOpen}
-        onOpenBenefits={() => setIsBenefitsDialogOpen(true)}
       />
 
       {/* DIALOG: Add Recurring Bill */}

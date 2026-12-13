@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Calculator } from './Calculator';
 import { Leave } from './Leave';
@@ -8,7 +8,7 @@ import { PayBreakdown } from './PayBreakdown';
 import { Payslips } from './Payslips';
 import { People } from './People';
 import { SetupSheet } from './SetupSheet';
-import { INCOME_SUBTABS, OLD_INCOME_PATH, incomeSubFromPath, pathForIncome } from './paths';
+import { INCOME_SUBTABS, incomeSubFromPath, pathForIncome } from './paths';
 
 const SUBTITLES: Record<ReturnType<typeof incomeSubFromPath>, string> = {
   '': 'What you earn, what comes off, and when it lands',
@@ -21,10 +21,13 @@ const SUBTITLES: Record<ReturnType<typeof incomeSubFromPath>, string> = {
 
 /** The redesigned Income & tax page: one header, five sub tabs. */
 export default function IncomePage({ onMoreSettings }: { onMoreSettings: () => void }) {
-  const sub = incomeSubFromPath(useLocation().pathname);
+  const { pathname } = useLocation();
+  const sub = incomeSubFromPath(pathname);
   const [setupOpen, setSetupOpen] = useState(false);
   const onEditSetup = () => setSetupOpen(true);
   const navSub = sub === 'breakdown' ? '' : sub;
+  // Money Hub moved to Thoughts; an old bookmark follows it.
+  if (pathname.startsWith('/finance/income/money-hub')) return <Navigate to="/thoughts/money-hub" replace />;
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -32,12 +35,6 @@ export default function IncomePage({ onMoreSettings }: { onMoreSettings: () => v
           <h1 className="text-2xl font-bold tracking-tight">Income &amp; tax</h1>
           <p className="text-sm text-muted-foreground">{SUBTITLES[sub]}</p>
         </div>
-        <Link
-          to={OLD_INCOME_PATH}
-          className="inline-flex min-h-11 items-center rounded-lg px-2 text-sm text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Old page
-        </Link>
       </header>
       <nav aria-label="Income and tax" className="-mx-1 flex gap-1 overflow-x-auto border-b border-border">
         {INCOME_SUBTABS.map(tab => {

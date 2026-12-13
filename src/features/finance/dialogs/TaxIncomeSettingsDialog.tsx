@@ -24,19 +24,16 @@ import {
   Undo2,
   Loader2,
   Check,
-  Gift,
   Clock
 } from 'lucide-react';
 import { useFinanceData } from '../FinanceDataContext';
-import { useFinanceTotals } from '../useFinanceTotals';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import {
   formatNumberInput,
   parseFormattedFloat,
-  parseFormattedInt,
-  formatGBP
+  parseFormattedInt
 } from '@/features/finance/utils/calculations';
 import {
   ALL_SAVINGS_IDS,
@@ -65,13 +62,11 @@ import { supabase } from '@/integrations/supabase/client';
 interface TaxIncomeSettingsDialogProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  onOpenBenefits?: () => void;
 }
 
 export function TaxIncomeSettingsDialog({
   isOpen,
   onOpenChange,
-  onOpenBenefits
 }: TaxIncomeSettingsDialogProps) {
   const {
     settings,
@@ -93,7 +88,6 @@ export function TaxIncomeSettingsDialog({
     fetchSupabaseData
   } = useFinanceData();
   const { askDelete, deleteDialog } = useDeleteConfirm();
-  const { results } = useFinanceTotals();
   const { isAdmin } = useAuth();
   const { toast } = useToast();
 
@@ -566,27 +560,6 @@ export function TaxIncomeSettingsDialog({
                   </div>
                 </div>
 
-                <div className="p-3 bg-muted/20 border border-border/30 rounded-lg flex items-center justify-between">
-                  <div>
-                    <p className="text-xs font-semibold text-foreground flex items-center gap-2">
-                      <Gift className="w-3.5 h-3.5 text-primary" /> Benefits & Package Perks
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {settings.packageBenefits?.length ? `${settings.packageBenefits.length} active additions (${formatGBP(results.totalBenefitsValue)}/yr)` : 'No custom benefits added yet'}
-                    </p>
-                  </div>
-                  {onOpenBenefits && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={onOpenBenefits}
-                      className="h-7 rounded-lg text-xs gap-2 border border-border/40 bg-background/60 hover:bg-muted/30 font-mono"
-                    >
-                      <Gift className="w-3 h-3 text-primary" /> Manage Perks
-                    </Button>
-                  )}
-                </div>
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="taxCode" className="text-xs font-medium text-muted-foreground">Tax code</Label>
@@ -1023,7 +996,7 @@ export function TaxIncomeSettingsDialog({
                           required
                         />
                         <p className="text-xs leading-relaxed text-muted-foreground">
-                          Take-home on Tax &amp; Income and the Tax Calculator uses the built-in 2026/27 rules, not these bands. The student loan thresholds still drive the Student Loan section; saving a new date creates a new rate set for it.
+                          Take-home on Income &amp; tax and its Calculator uses the built-in 2026/27 rules, not these bands. The student loan thresholds still drive the Student Loan section; saving a new date creates a new rate set for it.
                         </p>
                       </div>
                       <div className="space-y-3">

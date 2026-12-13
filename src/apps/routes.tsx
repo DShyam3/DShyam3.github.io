@@ -31,6 +31,7 @@ const WatchlistFacts = lazy(() => import('@/pages/WatchlistFacts'));
 /** Heavy feature apps stay code-split and are prefetched on idle by `useSiteWarmup`. */
 const Travel = lazy(() => import('@/features/travel/TravelPage'));
 const YearInHours = lazy(() => import('@/pages/YearInHours'));
+const MoneyHub = lazy(() => import('@/pages/MoneyHub'));
 const Watchlist = lazy(() => import('@/features/watchlist/WatchlistPage'));
 const WatchlistFavourites = lazy(() => import('@/pages/WatchlistFavourites'));
 const WatchlistFinished = lazy(() => import('@/pages/WatchlistFinished'));
@@ -99,6 +100,7 @@ const CORE_ROUTE_BINDINGS: Record<string, AppRouteBinding> = {
     element: <Thoughts />,
     subRouteElements: {
       '/thoughts/year-in-hours': <YearInHours />,
+      '/thoughts/money-hub': <MoneyHub />,
     },
   },
   dev: { id: 'dev', element: <Dev /> },

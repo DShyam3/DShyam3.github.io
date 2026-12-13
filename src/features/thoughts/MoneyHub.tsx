@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,7 +13,7 @@ import {
   MONEY_HUB_PROVISION_KINDS, MONEY_HUB_RELOCATION_ITEMS, calculateMoneyHubCity,
   calculateMoneyHubHousingSensitivity, calculateMoneyHubRelocation, compareMoneyHubCity,
   emptyMoneyHubBudget, emptyMoneyHubRelocation, evaluateMoneyHubBudget,
-  mapPersonalBudgetToMoneyHub, moneyHubProvisionsFor, solveMoneyHubEquivalentSalary,
+  moneyHubProvisionsFor, solveMoneyHubEquivalentSalary,
   type MoneyHubCityResult, type MoneyHubCostId, type MoneyHubEquivalentSalary,
   type MoneyHubRelocationItemId,
 } from '@/lib/finance/money-hub';
@@ -25,11 +25,8 @@ import { convertMoneyHubAmount, moneyHubFxSnapshot } from '@/lib/finance/money-h
 import { MONEY_HUB_PAYROLL_SCOPES, type MoneyHubPayrollOptions } from '@/lib/finance/money-hub-payroll';
 import { DE_AVERAGE_HEALTH_ADDITIONAL_RATE } from '@/lib/finance/de-tax-calculator';
 import { UK_AUTO_ENROLMENT, type UkPensionBasis, type UkPensionMethod, type UkUndergradPlan } from '@/lib/finance/uk-tax-calculator';
-import { PillSwitch } from '../components/PillSwitch';
-import { useFinanceData } from '../FinanceDataContext';
-import { useFinanceTotals } from '../useFinanceTotals';
+import { PillSwitch } from '@/features/finance/components/PillSwitch';
 
-type CostProvenance = 'copied' | 'zero-from-import' | 'manual';
 type SalaryMode = 'converted' | 'local-number' | 'offers';
 
 const SALARY_MODES: readonly { key: SalaryMode; label: string }[] = [
@@ -80,10 +77,8 @@ const formatDeltaLabel = (delta: number): string => {
   const pct = Math.round(delta * 100);
   return pct > 0 ? `+${pct}%` : `${pct}%`;
 };
-const formatMonths = (months: number | null, hidden: boolean): string =>
-  hidden ? '••••' : months === null || !Number.isFinite(months) ? '—' : `${months.toFixed(1)} months`;
-const formatFieldAmount = (amount: number): string => String(Math.round(amount * 100) / 100);
-const formatPercentInput = (share: number): string => share > 0 ? String(Number((share * 100).toPrecision(12))) : '0';
+const formatMonths = (months: number | null): string =>
+  months === null || !Number.isFinite(months) ? '—' : `${months.toFixed(1)} months`;
 const cityById = (id: MoneyHubCityId) => MONEY_HUB_CITIES.find(city => city.id === id)!;
 const costLabel = (id: MoneyHubCostId, jurisdiction: MoneyHubJurisdiction): string =>
   id === 'localCharges' ? jurisdiction.localChargesLabel : MONEY_HUB_COSTS.find(cost => cost.id === id)!.label;
@@ -152,10 +147,7 @@ function CurrencyPicker({ id, label, value, onChange }: {
   );
 }
 
-export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidden?: boolean }) {
-  const { budgetCategories } = useFinanceData();
-  const { results: financeTotals, isItemActive } = useFinanceTotals();
-
+export function MoneyHub() {
   const [mode, setMode] = useState<SalaryMode>('converted');
   const [salary, setSalary] = useState(DEFAULT_SALARY);
   const [salaryCurrency, setSalaryCurrency] = useState<MoneyHubCurrency>('GBP');
@@ -170,7 +162,6 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
   const [manualNet, setManualNet] = useState<Partial<Record<MoneyHubCityId, { gross: string; raw: string }>>>({});
   const [ownNet, setOwnNet] = useState<Partial<Record<MoneyHubCityId, boolean>>>({});
   const [costs, setCosts] = useState<Partial<Record<MoneyHubCityId, Partial<Record<MoneyHubCostId, string>>>>>({});
-  const [provenance, setProvenance] = useState<Partial<Record<MoneyHubCityId, Partial<Record<MoneyHubCostId, CostProvenance>>>>>({});
   const [relocation, setRelocation] = useState<Partial<Record<MoneyHubCityId, Partial<Record<MoneyHubRelocationItemId, string>>>>>({});
   const [pensionPercent, setPensionPercent] = useState('0');
   const [pensionMethod, setPensionMethod] = useState<UkPensionMethod>('salary-sacrifice');
@@ -180,8 +171,6 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
   const [personalAllowance, setPersonalAllowance] = useState('');
   const [deAged23, setDeAged23] = useState(true);
   const [deHealthPercent, setDeHealthPercent] = useState('');
-  const [copiedNote, setCopiedNote] = useState<string | null>(null);
-  const [hasCopiedPersonalData, setHasCopiedPersonalData] = useState(false);
 
   const resetToDefaults = () => {
     setMode('converted');
@@ -197,7 +186,6 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
     setManualNet({});
     setOwnNet({});
     setCosts({});
-    setProvenance({});
     setRelocation({});
     setPensionPercent('0');
     setPensionMethod('salary-sacrifice');
@@ -207,15 +195,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
     setPersonalAllowance('');
     setDeAged23(true);
     setDeHealthPercent('');
-    setCopiedNote(null);
-    setHasCopiedPersonalData(false);
   };
-
-  useEffect(() => {
-    if (figuresHidden && hasCopiedPersonalData) {
-      resetToDefaults();
-    }
-  }, [figuresHidden, hasCopiedPersonalData]);
 
   const payrollOptions: MoneyHubPayrollOptions = {
     uk: {
@@ -291,7 +271,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
   const [baselineShown, destinationShown] = shown;
 
   const money = (value: number | null, currency: MoneyHubCurrency) =>
-    figuresHidden ? '••••' : value === null || !Number.isFinite(value) ? '—' : formatterFor(currency).format(value);
+    value === null || !Number.isFinite(value) ? '—' : formatterFor(currency).format(value);
 
   const equivalentFor = (city: ShownCity): MoneyHubEquivalentSalary | null => {
     // The current gross may sit in an unmodelled band; the solver searches every income and says if the answer does too.
@@ -302,7 +282,6 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
 
   const formatEquivalentSalary = (equivalent: MoneyHubEquivalentSalary | null, city: ShownCity): string => {
     if (equivalent === null) return 'Needs calculated payroll';
-    if (figuresHidden) return '••••';
     switch (equivalent.status) {
       case 'complete': return `${money(equivalent.annualGross, city.currency)} a year`;
       case 'unattainable-below-zero': return `Not needed: ${money(0, city.currency)} still beats the baseline deficit`;
@@ -317,70 +296,6 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
   const shownJurisdictions = [...new Map(shown.map(city => [city.jurisdiction.id, city.jurisdiction])).values()];
   const showsUkOptions = shown.some(city => isUk(city.jurisdiction) && city.jurisdiction.payroll === 'calculated' && !ownNet[city.id]);
   const showsDeOptions = shown.some(city => city.jurisdiction.id === 'DE' && !ownNet[city.id]);
-  const canCopy = !figuresHidden && isUk(baselineJurisdiction);
-
-  const handleCopyPersonalFigures = () => {
-    if (!canCopy) return;
-    setManualNet({});
-    const taxInput = financeTotals.taxInput;
-    const grossText = taxInput.income > 0 ? formatFieldAmount(taxInput.income) : '0';
-    if (mode === 'offers') {
-      setOffers(previous => ({ ...previous, [baseline]: grossText }));
-    } else {
-      setSalary(grossText);
-      setSalaryCurrency('GBP');
-    }
-    setPensionPercent(formatPercentInput(taxInput.pensionShare ?? 0));
-    setPensionMethod(taxInput.pensionMethod);
-    setPensionBasis(taxInput.pensionBasis ?? 'salary');
-    setUndergradPlan(taxInput.undergradPlan);
-    setPostgradLoan(taxInput.postgradLoan);
-    setPersonalAllowance(taxInput.personalAllowance === undefined ? '' : String(taxInput.personalAllowance));
-    // Money Hub models an employee with no other income, so say what Tax & Income has that it leaves out.
-    const notCopied = [
-      taxInput.kind === 'self-employed' && 'self-employment (pay is treated as employment here)',
-      taxInput.pensionContribution > 0 && 'a fixed pension contribution',
-      taxInput.benefitsInKind > 0 && 'benefits in kind',
-      (taxInput.children > 0 || taxInput.childcareSupport > 0) && 'child benefit and childcare support',
-      taxInput.marriageAllowance && 'marriage allowance',
-      (taxInput.region === 'scotland') !== (baselineJurisdiction.id === 'GB-SCT')
-        && `${taxInput.region === 'scotland' ? 'Scottish' : 'England, Wales and NI'} income tax bands (${baselineCity.name} uses its own nation's)`,
-    ].filter((item): item is string => typeof item === 'string');
-    const notCopiedNote = notCopied.length > 0
-      ? ` Not copied: ${notCopied.join('; ')}.`
-      : '';
-
-    const activeCategories = budgetCategories.map(cat => ({
-      name: cat.name,
-      group: cat.group,
-      budgeted: cat.budgeted,
-      items: (cat.items ?? []).filter(item => isItemActive(item, cat)).map(item => ({
-        name: item.name,
-        budgeted: item.budgeted,
-      })),
-    }));
-    const imported = mapPersonalBudgetToMoneyHub(activeCategories);
-    if (imported.copiedCategories.length > 0) {
-      const nextCityCosts: Partial<Record<MoneyHubCostId, string>> = {};
-      const nextCityProvenance: Partial<Record<MoneyHubCostId, CostProvenance>> = {};
-      for (const cost of MONEY_HUB_COSTS) {
-        const val = imported.budget[cost.id];
-        nextCityCosts[cost.id] = val === null ? '' : formatFieldAmount(val);
-        nextCityProvenance[cost.id] = imported.copiedCategories.includes(cost.id) ? 'copied' : 'zero-from-import';
-      }
-      setCosts(previous => ({ ...previous, [baseline]: nextCityCosts }));
-      setProvenance(previous => ({ ...previous, [baseline]: nextCityProvenance }));
-      setCopiedNote(
-        `Copied your Tax & Income settings and ${imported.copiedCategories.length} budget ${imported.copiedCategories.length === 1 ? 'category' : 'categories'} into ${baselineCity.name}. Unmatched categories were set to 0.${notCopiedNote}`,
-      );
-    } else {
-      setCopiedNote(
-        `Copied your Tax & Income settings. No Budget amounts to copy into ${baselineCity.name}.${notCopiedNote}`,
-      );
-    }
-    setHasCopiedPersonalData(true);
-  };
-
   const countryCount = MONEY_HUB_COUNTRIES.length;
   const calculatedCountries = [...new Set(MONEY_HUB_JURISDICTIONS.filter(j => j.payroll === 'calculated').map(j => j.countryName))];
 
@@ -394,30 +309,14 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
             <p>Pay is calculated for {calculatedCountries.join(', ')}; elsewhere you enter the net pay. Costs and exchange rates are your own inputs, not market estimates.</p>
           </InfoTip>
         </div>
-        <p className="font-sans text-xl">How far does your salary go?</p>
+        <p className="font-sans text-xl">How far a salary goes in another city</p>
       </header>
 
       <section className="space-y-4" aria-label="Comparison settings">
         <PillSwitch label="Salary basis" options={SALARY_MODES} value={mode} onChange={setMode} />
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" disabled={!canCopy} onClick={handleCopyPersonalFigures}>
-            Copy my Tax &amp; Income &amp; Budget (to {baselineCity.name})
-          </Button>
           <Button variant="ghost" onClick={resetToDefaults}>Reset to defaults</Button>
         </div>
-        {figuresHidden && (
-          <p className="text-xs text-muted-foreground">
-            Show figures to copy your saved Tax &amp; Income and Budget.
-          </p>
-        )}
-        {!figuresHidden && !isUk(baselineJurisdiction) && (
-          <p className="text-xs text-muted-foreground">
-            Copying works only into a UK baseline city.
-          </p>
-        )}
-        {copiedNote && !figuresHidden && (
-          <p className="text-xs text-muted-foreground" role="status">{copiedNote}</p>
-        )}
 
         {mode !== 'offers' && (
           <div className="grid max-w-xl gap-4 sm:grid-cols-2">
@@ -425,7 +324,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
               <Label htmlFor="money-hub-salary">
                 {mode === 'converted' ? 'Annual gross salary' : 'Annual gross (same number in each local currency)'}
               </Label>
-              <Input id="money-hub-salary" type={figuresHidden ? 'password' : 'text'} inputMode="decimal" value={salary} onChange={event => setSalary(event.target.value)} autoComplete="off" />
+              <Input id="money-hub-salary" type="text" inputMode="decimal" value={salary} onChange={event => setSalary(event.target.value)} autoComplete="off" />
             </div>
             {mode === 'converted' && (
               <CurrencyPicker id="money-hub-salary-currency" label="Salary currency" value={salaryCurrency} onChange={setSalaryCurrency} />
@@ -471,7 +370,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                   <Label htmlFor={`money-hub-rate-${currency}`}>{currency} per 1 {fxAnchor}</Label>
                   <Input
                     id={`money-hub-rate-${currency}`}
-                    type={figuresHidden ? 'password' : 'text'}
+                    type="text"
                     inputMode="decimal"
                     value={rates[rateKey(currency)] ?? ''}
                     onChange={event => {
@@ -508,12 +407,12 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
               UK payroll options (pension, student loan, tax code allowance)
             </summary>
             <p className="pt-3 text-xs text-muted-foreground">
-              Employee pension starts at 0%; the Tax Calculator&apos;s Standard profile assumes {UK_AUTO_ENROLMENT.minimumEmployeeShare * 100}%.
+              Employee pension starts at 0%. Auto-enrolment&apos;s minimum is {UK_AUTO_ENROLMENT.minimumEmployeeShare * 100}% of qualifying earnings.
             </p>
             <div className="grid gap-4 pt-4 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-2">
                 <Label htmlFor="money-hub-pension-percent">Employee pension (%)</Label>
-                <Input id="money-hub-pension-percent" type={figuresHidden ? 'password' : 'text'} inputMode="decimal" value={pensionPercent} onChange={event => setPensionPercent(event.target.value)} placeholder="0" autoComplete="off" />
+                <Input id="money-hub-pension-percent" type="text" inputMode="decimal" value={pensionPercent} onChange={event => setPensionPercent(event.target.value)} placeholder="0" autoComplete="off" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="money-hub-pension-method">Pension method</Label>
@@ -538,7 +437,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
               </div>
               <div className="space-y-2">
                 <Label htmlFor="money-hub-personal-allowance">Base personal allowance (£/yr)</Label>
-                <Input id="money-hub-personal-allowance" type={figuresHidden ? 'password' : 'text'} inputMode="decimal" value={personalAllowance} onChange={event => setPersonalAllowance(event.target.value)} placeholder="12570 (default)" autoComplete="off" />
+                <Input id="money-hub-personal-allowance" type="text" inputMode="decimal" value={personalAllowance} onChange={event => setPersonalAllowance(event.target.value)} placeholder="12570 (default)" autoComplete="off" />
               </div>
               <div className="flex items-center justify-between gap-3 pt-6">
                 <Label htmlFor="money-hub-postgrad-loan">Postgraduate loan</Label>
@@ -560,7 +459,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                 <Label htmlFor="money-hub-de-health">Health fund additional rate (%)</Label>
                 <Input
                   id="money-hub-de-health"
-                  type={figuresHidden ? 'password' : 'text'}
+                  type="text"
                   inputMode="decimal"
                   value={deHealthPercent}
                   onChange={event => setDeHealthPercent(event.target.value)}
@@ -605,7 +504,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                 {mode === 'offers' && (
                   <div className="space-y-2">
                     <Label htmlFor={`money-hub-offer-${city.id}`}>Annual gross offer ({city.currency})</Label>
-                    <Input id={`money-hub-offer-${city.id}`} type={figuresHidden ? 'password' : 'text'} inputMode="decimal" value={offers[city.id] ?? ''} onChange={event => { const next = event.target.value; setOffers(previous => ({ ...previous, [city.id]: next })); }} autoComplete="off" />
+                    <Input id={`money-hub-offer-${city.id}`} type="text" inputMode="decimal" value={offers[city.id] ?? ''} onChange={event => { const next = event.target.value; setOffers(previous => ({ ...previous, [city.id]: next })); }} autoComplete="off" />
                   </div>
                 )}
                 <p className="text-sm text-muted-foreground">Annual local gross: {money(city.gross, city.currency)}</p>
@@ -617,7 +516,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                 )}
                 {city.unsupported && (
                   <p className="text-sm text-muted-foreground" role="status">
-                    {figuresHidden ? 'This gross is outside what the calculator covers.' : city.unsupported} Enter net pay instead.
+                    {city.unsupported} Enter net pay instead.
                   </p>
                 )}
                 {manualInput && (
@@ -626,7 +525,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                     <Label htmlFor={`money-hub-net-${city.id}`}>Monthly net pay ({city.currency})</Label>
                     <Input
                       id={`money-hub-net-${city.id}`}
-                      type={figuresHidden ? 'password' : 'text'}
+                      type="text"
                       inputMode="decimal"
                       value={city.rawNet}
                       disabled={!city.validGross}
@@ -665,14 +564,14 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                     </div>
                   )}
                   <div><dt className="text-muted-foreground">Monthly basket total</dt><dd className="tabular-nums">{money(city.result.monthlyCosts, city.currency)}</dd></div>
-                  <div><dt className="text-muted-foreground">Housing share of take-home</dt><dd className="tabular-nums">{figuresHidden ? '••••' : formatPercent(city.result.housingShareOfTakeHome)}</dd></div>
+                  <div><dt className="text-muted-foreground">Housing share of take-home</dt><dd className="tabular-nums">{formatPercent(city.result.housingShareOfTakeHome)}</dd></div>
                   <div>
                     <dt className="text-muted-foreground">Largest monthly cost</dt>
                     <dd className="tabular-nums">
-                      {figuresHidden ? '••••' : city.result.largestCost ? `${costLabel(city.result.largestCost.id, city.jurisdiction)} (${money(city.result.largestCost.amount, city.currency)})` : '—'}
+                      {city.result.largestCost ? `${costLabel(city.result.largestCost.id, city.jurisdiction)} (${money(city.result.largestCost.amount, city.currency)})` : '—'}
                     </dd>
                   </div>
-                  <div><dt className="text-muted-foreground">Monthly surplus / deficit</dt><dd className={cn('text-xl font-bold tabular-nums', !figuresHidden && city.result.monthlySurplus !== null && city.result.monthlySurplus < 0 && 'text-destructive')}>{money(city.result.monthlySurplus, city.currency)}</dd></div>
+                  <div><dt className="text-muted-foreground">Monthly surplus / deficit</dt><dd className={cn('text-xl font-bold tabular-nums', city.result.monthlySurplus !== null && city.result.monthlySurplus < 0 && 'text-destructive')}>{money(city.result.monthlySurplus, city.currency)}</dd></div>
                   {city.currency !== displayCurrency && (
                     <div><dt className="text-muted-foreground">Monthly surplus in {displayCurrency}</dt><dd className="tabular-nums">{money(commonSurplus, displayCurrency)}</dd></div>
                   )}
@@ -687,9 +586,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                       <div>
                         <dt className="text-muted-foreground">Break-even monthly housing</dt>
                         <dd className="tabular-nums">
-                          {figuresHidden
-                            ? '••••'
-                            : housingSensitivity.breakEvenHousing === null
+                          {housingSensitivity.breakEvenHousing === null
                             ? 'Non-housing costs exceed take-home'
                             : money(housingSensitivity.breakEvenHousing, city.currency)}
                         </dd>
@@ -698,9 +595,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                         <div>
                           <dt className="text-muted-foreground">Housing to match {baselineShown.name}&apos;s surplus</dt>
                           <dd className="tabular-nums">
-                            {figuresHidden
-                              ? '••••'
-                              : targetSurplusInCityCurrency === null
+                            {targetSurplusInCityCurrency === null
                               ? '—'
                               : housingSensitivity.housingToMatchBaselineSurplus === null
                               ? 'Requires negative housing'
@@ -728,8 +623,8 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                           <span className="font-medium">
                             {formatDeltaLabel(point.delta)} ({money(point.housingCost, city.currency)})
                           </span>
-                          <span className={cn('tabular-nums', !figuresHidden && point.monthlySurplus < 0 && 'text-destructive')}>
-                            Surplus {money(point.monthlySurplus, city.currency)} · {figuresHidden ? '••••' : formatPercent(point.housingShareOfTakeHome)} of take-home
+                          <span className={cn('tabular-nums', point.monthlySurplus < 0 && 'text-destructive')}>
+                            Surplus {money(point.monthlySurplus, city.currency)} · {formatPercent(point.housingShareOfTakeHome)} of take-home
                           </span>
                         </li>
                       ))}
@@ -741,23 +636,12 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                   <div className="space-y-3 pt-4">
                     {MONEY_HUB_COSTS.map(cost => {
                       const rawVal = costs[city.id]?.[cost.id] ?? '';
-                      const source = provenance[city.id]?.[cost.id];
-                      const sourceLabel = source === 'copied'
-                        ? 'Copied from Budget'
-                        : source === 'zero-from-import'
-                        ? '0 from Budget'
-                        : rawVal.trim() !== ''
-                        ? 'Manual'
-                        : null;
                       return (
                         <div key={cost.id} className="space-y-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <Label htmlFor={`money-hub-${city.id}-${cost.id}`}>{costLabel(cost.id, city.jurisdiction)}</Label>
-                            {sourceLabel && <Badge variant="secondary">{sourceLabel}</Badge>}
-                          </div>
+                          <Label htmlFor={`money-hub-${city.id}-${cost.id}`}>{costLabel(cost.id, city.jurisdiction)}</Label>
                           <Input
                             id={`money-hub-${city.id}-${cost.id}`}
-                            type={figuresHidden ? 'password' : 'text'}
+                            type="text"
                             inputMode="decimal"
                             value={rawVal}
                             placeholder="Required; 0 if none"
@@ -765,10 +649,6 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                             onChange={event => {
                               const nextValue = event.target.value;
                               setCosts(previous => ({ ...previous, [city.id]: { ...previous[city.id], [cost.id]: nextValue } }));
-                              setProvenance(previous => ({
-                                ...previous,
-                                [city.id]: { ...previous[city.id], [cost.id]: nextValue.trim() === '' ? undefined : 'manual' },
-                              }));
                             }}
                           />
                           {cost.id === 'healthcare' && <p className="text-xs text-muted-foreground">{city.jurisdiction.healthcareNote}</p>}
@@ -788,7 +668,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                         </div>
                         <Input
                           id={`money-hub-reloc-${city.id}-${item.id}`}
-                          type={figuresHidden ? 'password' : 'text'}
+                          type="text"
                           inputMode="decimal"
                           value={relocation[city.id]?.[item.id] ?? ''}
                           placeholder="0 if none"
@@ -820,12 +700,12 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
                       </div>
                       <div className="flex items-baseline justify-between gap-3">
                         <dt className="text-muted-foreground">Months of surplus to recover consumed costs</dt>
-                        <dd className="tabular-nums">{formatMonths(relocationResult.monthsOfSurplusToRecoverConsumed, figuresHidden)}</dd>
+                        <dd className="tabular-nums">{formatMonths(relocationResult.monthsOfSurplusToRecoverConsumed)}</dd>
                       </div>
                       {!isBaseline && (
                         <div className="flex items-baseline justify-between gap-3">
                           <dt className="text-muted-foreground">Months of surplus gain vs {baselineShown.name} to recover consumed costs</dt>
-                          <dd className="tabular-nums">{formatMonths(relocationResult.monthsOfGainToRecoverConsumed, figuresHidden)}</dd>
+                          <dd className="tabular-nums">{formatMonths(relocationResult.monthsOfGainToRecoverConsumed)}</dd>
                         </div>
                       )}
                     </dl>
@@ -942,7 +822,7 @@ export default function MoneyHubSurface({ figuresHidden = false }: { figuresHidd
             <li>The gross needed to match the baseline is solved only where pay is calculated: between 0 and {MONEY_HUB_MAX_EQUIVALENT_SALARY.toLocaleString('en-GB')} in the destination&apos;s currency, converted at your rates and verified within {MONEY_HUB_EQUIVALENT_SALARY_TOLERANCE} a month.</li>
             <li>Use comparable homes and the same lifestyle in each city. Blank costs are unknown; enter 0 where none applies. Break-even housing and the ±10% / ±20% sensitivity hold non-housing costs constant.</li>
             <li>Refundable deposits tie up cash; consumed expenses are one-off moving costs. Recovery months divide only consumed expenses by positive monthly surplus or surplus gain.</li>
-            <li>Copying your Tax &amp; Income settings and Budget fills a UK baseline locally and never changes your saved records. Inputs clear when you leave, hide figures after copying, or switch profiles.</li>
+            <li>Nothing you enter is saved or sent anywhere; inputs clear when you leave the page.</li>
           </ul>
         </InfoTip>
       </section>
