@@ -23,9 +23,10 @@ import {
   changeDelta,
   poundSplit,
   raiseOf,
-  watchNote,
+  watchNotes,
   whereItGoes,
   type ChangeKey,
+  type Watch,
 } from './calculator-model';
 
 type Profile = 'standard' | 'yours';
@@ -50,10 +51,7 @@ const METHODS: [UkPensionMethod, string][] = [
   ['net-pay', 'Net pay'],
   ['salary-sacrifice', 'Salary sacrifice'],
 ];
-const LOANS = [
-  ['none', 'No loan'], ['plan1', 'Plan 1'], ['plan2', 'Plan 2'], ['plan4', 'Plan 4'], ['plan5', 'Plan 5'], ['postgrad', 'Postgraduate'],
-] as const;
-type LoanKey = (typeof LOANS)[number][0];
+const PLANS = [['plan1', 'Plan 1'], ['plan2', 'Plan 2'], ['plan4', 'Plan 4'], ['plan5', 'Plan 5']] as const;
 
 const CHANGES: Record<ChangeKey, { label: string; note: string }> = {
   pension10: { label: 'Pension at 10%', note: 'Put in 10% of your salary' },
@@ -119,6 +117,28 @@ const BAR_TONE: Record<string, string> = {
   takeHome: 'bg-positive', tax: 'bg-chart-5', ni: 'bg-chart-4', loan: 'bg-muted-foreground', pension: 'bg-chart-2',
 };
 
+// Under relief at source the person pays 80% and the provider adds basic-rate relief.
+const intoPension = (gross: number, ras: boolean): string => (ras
+  ? `Paying ${formatWholeGBP(gross * 0.8)} more into your pension (${formatWholeGBP(gross)} with the tax relief added)`
+  : `Putting ${formatWholeGBP(gross)} more into your pension`);
+
+const watchText = (w: Watch): string => {
+  switch (w.kind) {
+    case 'taper':
+      return `You lose ${formatWholeGBP(w.lostAllowance)} of your tax-free allowance. ${intoPension(w.extraPension, w.ras)} would restore it.`;
+    case 'taper-ahead':
+      return `${formatWholeGBP(w.away)} more and your tax-free allowance starts to shrink, by £1 for every £2.`;
+    case 'clawback':
+      return w.full
+        ? `The child benefit charge takes back all ${formatWholeGBP(w.childBenefit)} of your child benefit, through Self Assessment or your tax code.`
+        : `The child benefit charge takes back ${formatWholeGBP(w.charge)} of your ${formatWholeGBP(w.childBenefit)} child benefit, through Self Assessment or your tax code. ${intoPension(w.extraPension, w.ras)} would clear it.`;
+    case 'clawback-ahead':
+      return `${formatWholeGBP(w.away)} more and the child benefit charge starts taking your child benefit back.`;
+    case 'cliff':
+      return `${formatWholeGBP(w.away)} more ${w.cliff.kind === 'childcare' ? 'and your childcare support ends' : 'and the marriage allowance ends'}: that costs ${formatWholeGBP(w.cliff.cost)} a year, all at once.`;
+  }
+};
+
 /** Try any salary against the UK rules. Never writes settings. */
 export function Calculator() {
   const { settings } = useFinanceData();
@@ -159,7 +179,7 @@ export function Calculator() {
   const split = useMemo(() => poundSplit(input), [input]);
   const goes = useMemo(() => whereItGoes(result, salary, period), [result, salary, period]);
   const raise = useMemo(() => raiseOf(input), [input]);
-  const watch = useMemo(() => watchNote(input), [input]);
+  const watch = useMemo(() => watchNotes(input), [input]);
   const changes = useMemo(
     () => availableChanges(baseInput).map(key => ({ key, delta: changeDelta(baseInput, key) })),
     [baseInput],
@@ -167,7 +187,8 @@ export function Calculator() {
   const vsNow = change ? (result.takeHome - calculateUkTax(baseInput).takeHome) / 12 : 0;
 
   const self = start.kind === 'self-employed';
-  const loan: LoanKey = start.postgradLoan ? 'postgrad' : start.undergradPlan;
+  const loanLabel = [PLANS.find(l => l[0] === start.undergradPlan)?.[1], start.postgradLoan && 'Postgraduate']
+    .filter(Boolean).join(' + ') || 'No loan';
   const keptShare = salary > 0 ? result.takeHome / salary : 0;
 
   const sentenceParts = [
@@ -209,16 +230,11 @@ export function Calculator() {
           />
           {!self && METHODS.map(([k, l]) => <Choice key={k} on={start.pensionMethod === k} onClick={() => patch({ pensionMethod: k })}>{l}</Choice>)}
         </Chip>
-        <Chip label={LOANS.find(l => l[0] === loan)?.[1] ?? 'No loan'}>
-          {LOANS.map(([k, l]) => (
-            <Choice
-              key={k}
-              on={loan === k}
-              onClick={() => patch({ undergradPlan: k === 'postgrad' ? 'none' : k, postgradLoan: k === 'postgrad' })}
-            >
-              {l}
-            </Choice>
-          ))}
+        <Chip label={loanLabel}>
+          <Choice on={start.undergradPlan === 'none' && !start.postgradLoan} onClick={() => patch({ undergradPlan: 'none', postgradLoan: false })}>No loan</Choice>
+          {PLANS.map(([k, l]) => <Choice key={k} on={start.undergradPlan === k} onClick={() => patch({ undergradPlan: k })}>{l}</Choice>)}
+          {/* A postgraduate loan is repaid alongside an undergraduate one, so it is a toggle of its own. */}
+          <Choice on={start.postgradLoan} onClick={() => patch({ postgradLoan: !start.postgradLoan })}>Postgraduate loan too</Choice>
         </Chip>
         <Popover>
           <PopoverTrigger className={cn(chipClass, 'border-dashed text-muted-foreground')}>
@@ -368,15 +384,13 @@ export function Calculator() {
         <KeptChart input={input} />
       </Card>
 
-      {watch && (
-        <p className="m-0 flex items-start gap-4 rounded-xl bg-chart-4/10 p-4 text-sm leading-relaxed">
+      {watch.length > 0 && (
+        <div className="flex items-start gap-4 rounded-xl bg-chart-4/10 p-4 text-sm leading-relaxed">
           <b className="text-chart-4">Watch</b>
-          <span>
-            {watch.kind === 'taper'
-              ? `You lose ${formatWholeGBP(watch.lostAllowance)} of your tax-free allowance. Putting ${formatWholeGBP(watch.extraPension)} more into your pension would restore it.`
-              : `${formatWholeGBP(watch.away)} more ${watch.cliff.kind === 'childcare' ? 'and your childcare support ends' : 'and the marriage allowance ends'}: that costs ${formatWholeGBP(watch.cliff.cost)} a year, all at once.`}
-          </span>
-        </p>
+          <ul className="m-0 flex min-w-0 list-none flex-col gap-2 p-0">
+            {watch.map(w => <li key={w.kind === 'cliff' ? w.cliff.kind : w.kind}>{watchText(w)}</li>)}
+          </ul>
+        </div>
       )}
       <p className="m-0 text-xs text-muted-foreground">{UK_TAX_YEAR_LABEL} UK rules. Nothing here changes your setup.</p>
     </div>

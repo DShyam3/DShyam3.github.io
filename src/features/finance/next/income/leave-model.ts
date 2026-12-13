@@ -17,6 +17,7 @@ import {
   isCountableLeaveRange,
   isHalfDay,
   isoOfEpochDay,
+  removeHolidayWithBirthdayRestoration,
   resolveBankHolidaysForRange,
   resolveBankHolidaysForYear,
   suggestBetterNearbyDates,
@@ -505,6 +506,59 @@ export type BookingResult =
   | { ok: false; title: string; description: string };
 
 const fail = (title: string, description: string): BookingResult => ({ ok: false, title, description });
+
+/**
+ * Whether the booking form can change this entry without losing anything. It
+ * books a half day only as annual leave, so a half-day sick or birthday entry
+ * would come back as a full day: those are removed and booked again instead.
+ */
+export const canEditEntry = (h: UserHoliday): boolean => !h.halfDay || (h.type ?? 'holiday') === 'holiday';
+
+/** The form for a booked entry, so editing starts from what is booked. */
+export const draftFromHoliday = (h: UserHoliday): BookingDraft => ({
+  kind: h.type === 'sick' ? 'sick' : h.type === 'birthday' ? 'birthday' : h.halfDay ? 'half' : 'holiday',
+  start: h.startDate,
+  end: h.endDate,
+  halfDay: h.halfDay ?? 'am',
+  occasion: h.occasion,
+  useBirthday: false,
+});
+
+/**
+ * The booking context for editing an entry: the entry is taken out, so it
+ * neither clashes with nor counts against itself, and a birthday day off it
+ * held goes back to its leave as a removal would.
+ */
+export const contextWithout = (ctx: BookingContext, id: string): BookingContext => ({
+  ...ctx,
+  existing: removeHolidayWithBirthdayRestoration([...ctx.existing], id),
+});
+
+/**
+ * buildBooking for an edit, against `contextWithout`: the entry is saved again
+ * under its own id. With its dates and kind unchanged it keeps the count it was
+ * stored with, so renaming an older entry does not recount it. Moving leave off
+ * a birthday day off it held is refused, rather than leaving that day behind.
+ */
+export function rebuildBooking(draft: BookingDraft, ctx: BookingContext, idSeed: number, editing: UserHoliday): BookingResult {
+  const end = draft.kind === 'holiday' || draft.kind === 'sick' ? draft.end : draft.start;
+  // Only annual leave hosts a birthday day off.
+  const stranded = (editing.type ?? 'holiday') === 'holiday' && ctx.existing.find(h =>
+    h.type === 'birthday' && h.id !== editing.id
+    && h.startDate >= editing.startDate && h.startDate <= editing.endDate
+    && !(h.startDate >= draft.start && h.startDate <= end));
+  if (stranded) {
+    return fail('Birthday day off inside this leave', `Your birthday day off on ${shortDate(stranded.startDate)} is inside this leave. Move or remove it first.`);
+  }
+  const result = buildBooking(draft, ctx, idSeed);
+  if (!result.ok) return result;
+  const was = draftFromHoliday(editing);
+  const same = draft.kind === was.kind && draft.start === was.start && end === was.end && (draft.kind !== 'half' || draft.halfDay === was.halfDay);
+  return {
+    ...result,
+    holidays: result.holidays.map(h => (h.id === `hol_${idSeed}` ? { ...h, id: editing.id, ...(same ? { count: editing.count } : {}) } : h)),
+  };
+}
 
 /** The saved list for a new booking: every existing entry kept, the booking
  *  added in the shape the old tracker saves, a birthday attached the same way. */

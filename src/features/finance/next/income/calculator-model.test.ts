@@ -12,7 +12,7 @@ import {
   poundSplit,
   raiseOf,
   sliceRows,
-  watchNote,
+  watchNotes,
   whereItGoes,
 } from './calculator-model';
 
@@ -116,15 +116,33 @@ describe('changes', () => {
   });
 });
 
-describe('watchNote', () => {
-  it('names the pension that restores the allowance', () => {
-    const w = watchNote(at(110_000, plain));
-    expect(w).toMatchObject({ kind: 'taper', extraPension: 10_000 });
+describe('watchNotes', () => {
+  it('names the pension that restores the allowance, saying when relief at source applies', () => {
+    expect(watchNotes(at(110_000, plain))).toEqual([expect.objectContaining({ kind: 'taper', extraPension: 10_000, ras: true })]);
+    expect(watchNotes(at(110_000, { ...plain, pensionMethod: 'salary-sacrifice' }))[0]).toMatchObject({ ras: false });
+  });
+  it('warns of the allowance taper within £10,000 of salary, measured in salary', () => {
+    expect(watchNotes(at(95_000, plain))).toEqual([{ kind: 'taper-ahead', away: expect.closeTo(5_000, 2) }]);
+    // A 10% salary sacrifice: income after pension is 94,500, so 100,000 needs 111,111 of salary.
+    const sacrifice = { pensionShare: 0.1, pensionBasis: 'salary', pensionMethod: 'salary-sacrifice' } as const;
+    expect(watchNotes(at(105_000, sacrifice))).toEqual([{ kind: 'taper-ahead', away: expect.closeTo(6_111.11, 1) }]);
+    expect(watchNotes(at(85_000, plain))).toEqual([]);
+  });
+  it('says how much the child benefit charge takes, whether it takes it all, and what clears it', () => {
+    const [half] = watchNotes(at(70_000, { ...plain, children: 1 }));
+    expect(half).toMatchObject({ kind: 'clawback', full: false, extraPension: 9_801 });
+    if (half.kind !== 'clawback') throw new Error('expected a clawback note');
+    expect(half.charge).toBeCloseTo(half.childBenefit / 2, 0);
+    expect(watchNotes(at(85_000, { ...plain, children: 1 }))[0]).toMatchObject({ kind: 'clawback', full: true });
+  });
+  it('warns of the charge ahead from where it is first taken, £60,200, only with children', () => {
+    expect(watchNotes(at(55_000, { ...plain, children: 2 }))).toEqual([{ kind: 'clawback-ahead', away: expect.closeTo(5_200, 2) }]);
+    expect(watchNotes(at(60_100, { ...plain, children: 1 }))).toEqual([{ kind: 'clawback-ahead', away: expect.closeTo(100, 2) }]);
+    expect(watchNotes(at(55_000, plain))).toEqual([]);
   });
   it('flags a marriage allowance cliff just ahead, and nothing otherwise', () => {
-    const w = watchNote(at(48_000, { ...plain, marriageAllowance: true }));
-    expect(w?.kind).toBe('cliff');
-    expect(watchNote(at(30_000, plain))).toBeNull();
+    expect(watchNotes(at(48_000, { ...plain, marriageAllowance: true })).map(w => w.kind)).toEqual(['cliff']);
+    expect(watchNotes(at(30_000, plain))).toEqual([]);
   });
 });
 

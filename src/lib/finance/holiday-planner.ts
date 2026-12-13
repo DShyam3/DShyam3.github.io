@@ -14,7 +14,6 @@ import {
 import {
   calendarDays,
   countHolidayDaysInBounds,
-  formatHolidayDates,
   getBirthdayLeaveWindow,
   getCarryOverExpiryIso,
   getLeaveYearBounds,
@@ -109,36 +108,6 @@ export const formatUkDate = (iso: string, includeWeekday = false): string => {
       timeZone: 'UTC',
     })
     .replace(/,\s*/g, ' ');
-};
-
-/** Collapses an array of `YYYY-MM-DD` dates to book into UK range segments
- *  (e.g. `21 Dec - 24 Dec 26 + 29 Dec - 31 Dec 26`). */
-export const formatDatesToBookUk = (dates: string[]): string => {
-  const valid = [...new Set(dates.filter(d => Boolean(calendarParts(d))))].sort();
-  if (valid.length === 0) return '';
-
-  const segments: Array<{ start: string; end: string }> = [];
-  let segStart = valid[0];
-  let prevIso = valid[0];
-  let prevEpoch = calendarParts(valid[0])!.epoch;
-
-  for (let i = 1; i < valid.length; i++) {
-    const curIso = valid[i];
-    const curParts = calendarParts(curIso);
-    if (!curParts) continue;
-    if (curParts.epoch === prevEpoch + 1) {
-      prevIso = curIso;
-      prevEpoch = curParts.epoch;
-      continue;
-    }
-    segments.push({ start: segStart, end: prevIso });
-    segStart = curIso;
-    prevIso = curIso;
-    prevEpoch = curParts.epoch;
-  }
-  segments.push({ start: segStart, end: prevIso });
-
-  return segments.map(s => formatHolidayDates(s.start, s.end)).join(' + ');
 };
 
 export interface OptimalHolidayBridge {

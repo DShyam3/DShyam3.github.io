@@ -9,15 +9,12 @@ import {
   calculateWorkingDaysInRange,
   computeUkBankHolidaysForYear,
   countHolidayDaysInBounds,
-  expectedLeaveCount,
   findBirthdayDayForHolidayRange,
   findHolidayCoveringDate,
-  formatDatesToBookUk,
   formatDaysList,
   formatHolidayDates,
   formatUkDate,
   getBirthdayLeaveWindow,
-  getBookedDaysForMonth,
   getCarryOverExpiryIso,
   getLeaveYearBounds,
   isBuyLeaveWindowOpen,
@@ -263,113 +260,6 @@ describe('summariseLeaveRange', () => {
   });
 });
 
-describe('getBookedDaysForMonth', () => {
-  const holiday = {
-    id: 'h1',
-    startDate: '2025-12-22',
-    endDate: '2025-12-28',
-    occasion: 'Christmas',
-    count: 3,
-  };
-
-  it('books only working days inside the month', () => {
-    const booked = getBookedDaysForMonth([holiday], 2025, 11, ['2025-12-25', '2025-12-26']);
-    expect(booked.map(b => b.day)).toEqual([22, 23, 24]);
-    expect(booked.every(b => b.occasion === 'Christmas')).toBe(true);
-    expect(booked.every(b => b.type === 'holiday')).toBe(true);
-  });
-
-  it('attributes type: "sick" for sick days', () => {
-    const sickLeave = {
-      id: 's1',
-      startDate: '2025-12-08',
-      endDate: '2025-12-09',
-      occasion: 'Flu',
-      count: 2,
-      type: 'sick' as const,
-    };
-    const booked = getBookedDaysForMonth([holiday, sickLeave], 2025, 11, ['2025-12-25', '2025-12-26']);
-    const sickDays = booked.filter(b => b.type === 'sick');
-    const holidayDays = booked.filter(b => b.type === 'holiday');
-    expect(sickDays.map(b => b.day)).toEqual([8, 9]);
-    expect(sickDays.every(b => b.occasion === 'Flu')).toBe(true);
-    expect(holidayDays.map(b => b.day)).toEqual([22, 23, 24]);
-  });
-
-  it('ignores days falling in another month', () => {
-    const spanning = { ...holiday, startDate: '2025-11-28', endDate: '2025-12-02' };
-    expect(getBookedDaysForMonth([spanning], 2025, 11, []).map(b => b.day)).toEqual([1, 2]);
-  });
-
-  it('skips a holiday with unparseable dates', () => {
-    expect(getBookedDaysForMonth([{ ...holiday, startDate: 'nope' }], 2025, 11, [])).toEqual([]);
-  });
-
-  it('books a full day as fraction 1', () => {
-    const booked = getBookedDaysForMonth([holiday], 2025, 11, ['2025-12-25', '2025-12-26']);
-    expect(booked.every(b => b.fraction === 1)).toBe(true);
-  });
-
-  it('books a morning off as fraction 0.5 and carries the half', () => {
-    const half = { ...holiday, startDate: '2025-12-19', endDate: '2025-12-19', count: 0.5, halfDay: 'am' as const };
-    expect(getBookedDaysForMonth([half], 2025, 11, [])).toEqual([
-      { day: 19, occasion: 'Christmas', type: 'holiday', fraction: 0.5, halfDay: 'am' },
-    ]);
-  });
-
-  it('books a sick afternoon as fraction 0.5', () => {
-    const halfSick = { ...holiday, startDate: '2025-12-19', endDate: '2025-12-19', count: 0.5, type: 'sick' as const, halfDay: 'pm' as const };
-    const [day] = getBookedDaysForMonth([halfSick], 2025, 11, []);
-    expect(day.type).toBe('sick');
-    expect(day.fraction).toBe(0.5);
-    expect(day.halfDay).toBe('pm');
-  });
-
-  it('books an unmarked single day costing 0.5 as a full calendar day', () => {
-    const unmarked = { ...holiday, startDate: '2025-12-19', endDate: '2025-12-19', count: 0.5 };
-    const [day] = getBookedDaysForMonth([unmarked], 2025, 11, []);
-    expect(day.fraction).toBe(1);
-    expect(day.halfDay).toBeUndefined();
-  });
-
-  it('keeps every day of a range with a fractional total whole', () => {
-    const range = { ...holiday, startDate: '2025-12-15', endDate: '2025-12-17', count: 2.5 };
-    const booked = getBookedDaysForMonth([range], 2025, 11, []);
-    expect(booked.map(b => b.fraction)).toEqual([1, 1, 1]);
-  });
-
-  it('attributes type: "birthday" for a full birthday day off', () => {
-    const birthdayLeave = {
-      id: 'b1',
-      startDate: '2025-12-10',
-      endDate: '2025-12-10',
-      occasion: 'Birthday Day Off',
-      count: 1,
-      type: 'birthday' as const,
-    };
-    const booked = getBookedDaysForMonth([birthdayLeave], 2025, 11, []);
-    expect(booked).toEqual([
-      { day: 10, occasion: 'Birthday Day Off', type: 'birthday', fraction: 1 },
-    ]);
-  });
-
-  it('attributes type: "birthday" for a half-day birthday entry', () => {
-    const halfBirthday = {
-      id: 'b2',
-      startDate: '2025-12-10',
-      endDate: '2025-12-10',
-      occasion: 'Birthday afternoon',
-      count: 0.5,
-      type: 'birthday' as const,
-      halfDay: 'pm' as const,
-    };
-    const booked = getBookedDaysForMonth([halfBirthday], 2025, 11, []);
-    expect(booked).toEqual([
-      { day: 10, occasion: 'Birthday afternoon', type: 'birthday', fraction: 0.5, halfDay: 'pm' },
-    ]);
-  });
-});
-
 describe('formatHolidayDates', () => {
   it('prints the stored calendar day, whatever the machine timezone', () => {
     expect(formatHolidayDates('2025-12-22', '2025-12-22')).toBe('22 Dec 25');
@@ -442,7 +332,6 @@ describe('normalizeHolidays', () => {
     expect(result[0].count).toBe(4);
     // 27 Feb 2026 is a Friday and 28 Feb a Saturday: one working day, booked, not zero.
     expect(calculateWorkingDaysInRange(result[0].startDate, result[0].endDate, [])).toBe(1);
-    expect(getBookedDaysForMonth(result, 2026, 1, []).map(b => b.day)).toEqual([27]);
   });
 
   it('uses the real month length: 29 in a leap February, 30 in April', () => {
@@ -990,7 +879,7 @@ describe('planOptimalHolidays', () => {
   });
 });
 
-describe('formatUkDate & formatDatesToBookUk', () => {
+describe('formatUkDate', () => {
   it('exposes labels for every OptimalLeaveBias', () => {
     for (const b of OPTIMAL_LEAVE_BIASES) {
       expect(OPTIMAL_LEAVE_BIAS_LABELS[b].label.length).toBeGreaterThan(0);
@@ -1003,49 +892,9 @@ describe('formatUkDate & formatDatesToBookUk', () => {
     expect(formatUkDate('2027-01-04', true)).toBe('Mon 4 Jan 27');
     expect(formatUkDate('invalid')).toBe('');
   });
-
-  it('collapses disjoint working-day runs into UK range segments', () => {
-    expect(
-      formatDatesToBookUk([
-        '2026-12-21',
-        '2026-12-22',
-        '2026-12-23',
-        '2026-12-24',
-        '2026-12-29',
-        '2026-12-30',
-        '2026-12-31',
-      ]),
-    ).toBe('21 Dec - 24 Dec 26 + 29 Dec - 31 Dec 26');
-    expect(formatDatesToBookUk([])).toBe('');
-  });
 });
 
 describe('findBirthdayDayForHolidayRange & birthday-in-range deduplication', () => {
-  it('deduplicates a 1-day birthday entry inside a 5-day holiday range in getBookedDaysForMonth', () => {
-    const entries = [
-      {
-        id: 'h-may',
-        startDate: '2026-05-11',
-        endDate: '2026-05-15',
-        occasion: 'May Week',
-        count: 4,
-        type: 'holiday' as const,
-      },
-      {
-        id: 'b-may',
-        startDate: '2026-05-13',
-        endDate: '2026-05-13',
-        occasion: 'Birthday Day Off (May Week)',
-        count: 1,
-        type: 'birthday' as const,
-      },
-    ];
-    const booked = getBookedDaysForMonth(entries, 2026, 4, []);
-    expect(booked).toHaveLength(5);
-    expect(booked.filter(b => b.type === 'holiday').map(b => b.day)).toEqual([11, 12, 14, 15]);
-    expect(booked.filter(b => b.type === 'birthday').map(b => b.day)).toEqual([13]);
-  });
-
   it('finds the exact birthday inside a multi-day range for exact_or_nearest and within_week', () => {
     expect(
       findBirthdayDayForHolidayRange(
@@ -1199,42 +1048,6 @@ describe('adjustHolidayCountForBirthday', () => {
   });
 });
 
-describe('expectedLeaveCount', () => {
-  const plain = { halfDay: false, useBirthday: false, birthdayCount: 1 };
-
-  it('charges the working days of a plain booking', () => {
-    expect(expectedLeaveCount({ ...plain, workingDays: 7 })).toBe(7);
-  });
-
-  it.each([
-    { workingDays: 7, useBirthday: false },
-    { workingDays: 7, useBirthday: true },
-    { workingDays: 1, useBirthday: true },
-    { workingDays: 0, useBirthday: false },
-  ])('charges half a day for a half day regardless of %j', ({ workingDays, useBirthday }) => {
-    expect(expectedLeaveCount({ workingDays, halfDay: true, useBirthday, birthdayCount: 1 })).toBe(0.5);
-  });
-
-  it('takes a Birthday Day Off from the working days', () => {
-    expect(expectedLeaveCount({ workingDays: 7, halfDay: false, useBirthday: true, birthdayCount: 1 })).toBe(6);
-  });
-
-  it('takes a half-day Birthday Day Off from the working days', () => {
-    expect(expectedLeaveCount({ workingDays: 7, halfDay: false, useBirthday: true, birthdayCount: 0.5 })).toBe(6.5);
-  });
-
-  it('never goes below 0 once a birthday is taken off', () => {
-    expect(expectedLeaveCount({ workingDays: 1, halfDay: false, useBirthday: true, birthdayCount: 1 })).toBe(0);
-    expect(expectedLeaveCount({ workingDays: 0, halfDay: false, useBirthday: true, birthdayCount: 1 })).toBe(0);
-    expect(expectedLeaveCount({ workingDays: 0, halfDay: false, useBirthday: true, birthdayCount: 0.5 })).toBe(0);
-  });
-
-  it('ignores birthdayCount when no birthday is used', () => {
-    expect(expectedLeaveCount({ workingDays: 7, halfDay: false, useBirthday: false, birthdayCount: 1 })).toBe(7);
-    expect(expectedLeaveCount({ workingDays: 7, halfDay: false, useBirthday: false, birthdayCount: 0.5 })).toBe(7);
-  });
-});
-
 describe('removeHolidayWithBirthdayRestoration', () => {
   const host: UserHoliday = {
     id: 'trip', startDate: '2026-05-28', endDate: '2026-06-03',
@@ -1341,25 +1154,6 @@ describe('birthday host counts and overlapping leave', () => {
     expect(hasBirthdaySickOverlap([{ ...sick, halfDay: 'am' }], { ...birthday, halfDay: 'pm' })).toBe(false);
     expect(hasBirthdaySickOverlap([{ ...sick, halfDay: 'am' }], { ...birthday, halfDay: 'am' })).toBe(true);
     expect(hasBirthdaySickOverlap([sick], { ...birthday, startDate: '2026-07-10', endDate: '2026-07-10' })).toBe(false);
-  });
-
-  it('deduplicates legacy full sick and birthday days without changing sick rows', () => {
-    const sick = { ...birthday, id: 'sick', type: 'sick' as const };
-    expect(getBookedDaysForMonth([sick, birthday], 2026, 5, [])).toEqual([
-      { day: 10, occasion: 'Birthday', type: 'birthday', fraction: 1 },
-    ]);
-    expect(sick.count).toBe(1);
-  });
-
-  it('keeps the remaining half of full sick or holiday days beside a half birthday', () => {
-    for (const type of ['holiday', 'sick'] as const) {
-      const other = { ...birthday, id: 'other', occasion: 'Other', type };
-      const booked = getBookedDaysForMonth([other, { ...birthday, halfDay: 'am' }], 2026, 5, []);
-      expect(booked).toContainEqual({ day: 10, occasion: 'Other', type, fraction: 0.5, halfDay: 'pm' });
-      expect(booked.reduce((sum, day) => sum + day.fraction, 0)).toBe(1);
-      expect(getBookedDaysForMonth([{ ...other, halfDay: 'am' }, { ...birthday, halfDay: 'am' }], 2026, 5, [])).toHaveLength(1);
-      expect(getBookedDaysForMonth([{ ...other, halfDay: 'pm' }, { ...birthday, halfDay: 'am' }], 2026, 5, [])).toHaveLength(2);
-    }
   });
 });
 

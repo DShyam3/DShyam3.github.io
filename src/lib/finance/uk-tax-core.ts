@@ -120,7 +120,7 @@ export interface UkMarginalRates {
   studentLoan: number;
   postgradLoan: number;
   childBenefitCharge: number;
-  /** All of the above; the same number `ukMarginalRate` returns. */
+  /** All of the above; the same number `ukMarginalRates` returns. */
   total: number;
 }
 
@@ -133,12 +133,6 @@ export type UkIncomeTaxBandName =
   | 'advanced'
   | 'top'
   | 'additional';
-
-/** A range of `income`, in £/yr, for shading a chart: `from` up to `to`. */
-export interface UkIncomeBand {
-  from: number;
-  to: number;
-}
 
 /** The tax year the rule set below describes. */
 export const UK_TAX_YEAR_LABEL = '2026/27';
@@ -212,7 +206,6 @@ export const UK_STANDARD_TAX_INPUT: UkTaxInput = {
   marriageAllowance: false,
 };
 
-/** What `ukWhatIfs` adds to the pension share for `more-pension`. */
 interface Band {
   name: UkIncomeTaxBandName;
   /** Cumulative upper limit on taxable income. */
@@ -495,7 +488,7 @@ interface Mode {
 
 interface Computed {
   breakdown: UkTaxBreakdown;
-  /** Whether marriage allowance applied at this income, for `ukMarginalRate` to pin. */
+  /** Whether marriage allowance applied at this income, for `ukMarginalRates` to pin. */
   marriageAllowanceEligible: boolean;
 }
 
@@ -659,8 +652,8 @@ export const ukCashAfterTax = (input: UkTaxInput, cash: number): UkCashAfterTax 
 };
 
 /**
- * The fraction of the next £1 of `income` that goes in tax, NI, student loans
- * and the child benefit charge: D(income + 1) - D(income).
+ * What each deduction takes of the next £1 of `income` (D(income + 1) -
+ * D(income) for each), and all of them together as `total`.
  *
  * Measured in smooth mode so the personal allowance taper reads as its true
  * 1.5x slope (60% inside £100,000-£125,140) and the child benefit charge as a
@@ -672,33 +665,16 @@ export const ukCashAfterTax = (input: UkTaxInput, cash: number): UkCashAfterTax 
  * A fixed pension contribution is held at its sanitised pounds for both
  * evaluations; a pension share is taken of the extra pound as well, so under
  * salary sacrifice or net pay the next pound is taxed only on what the
- * pension leaves of it. Never NaN.
- *
- * This is the total of `ukMarginalRates`, which splits the same difference by
- * deduction; the one function computes both so the headline rate and its parts
- * can never disagree.
- */
-export const ukMarginalRate = (input: UkTaxInput): number => ukMarginalRates(input).total;
-
-/**
- * What each deduction takes of the next £1 of `income`, and all of them
- * together. The method is `ukMarginalRate`'s, once: two smooth-mode
- * calculations a pound apart, with marriage allowance eligibility pinned at the
- * base income and the pension taken as `ukMarginalRate` takes it, and every rate the
- * difference of that deduction between the two. So the allowance taper reads as
- * 60% of tax inside £100,000-£125,140 and the child benefit charge as a steady
- * slope across £60,000-£80,000, in `incomeTax` and `childBenefitCharge`
- * respectively, rather than flickering with floors and £200 steps.
+ * pension leaves of it.
  *
  * `total` is the difference of the summed deductions rather than the sum of the
- * five rates, exactly as `ukMarginalRate` has always taken it, so the two agree
- * to the bit. A rate that is not a finite number is 0. Never NaN.
+ * five rates. A rate that is not a finite number is 0. Never NaN.
  */
 export const ukMarginalRates = (input: UkTaxInput): UkMarginalRates => readMarginal(input).rates;
 
 /** What `ukNextPound` reports, each a fraction of the next £1 of `income`. */
 export interface UkNextPound {
-  /** Left as cash: the pound less `ukMarginalRate` and less `pension`. May be negative. */
+  /** Left as cash: the pound less the total marginal rate and less `pension`. May be negative. */
   kept: number;
   /** Paid from pay into the pension: a pension share's cut of the pound, 80% of it under relief at source. */
   pension: number;
@@ -707,7 +683,7 @@ export interface UkNextPound {
 /**
  * Where the next £1 of `income` goes, as cash: what is kept, and what leaves
  * pay for the pension. Read from the same one-pound difference as
- * `ukMarginalRates`, so `kept + pension + ukMarginalRate` is 1 to the bit
+ * `ukMarginalRates`, so `kept + pension + total` is 1 to the bit
  * (save for rounding). A fixed pension contribution is held, so it takes
  * nothing of the next pound; a pension share takes its share. Never NaN.
  */
@@ -772,7 +748,7 @@ const readMarginal = (input: UkTaxInput): MarginalReading => {
 };
 
 /**
- * The step changes that a smooth curve hides: where a benefit is lost outright.
+ * The step changes that the smooth rates of `ukMarginalRates` hide: where a benefit is lost outright.
  *
  * `atIncome` is the last `income` at which the benefit is still held, solved
  * with every other input fixed. The pension is taken as entered at the income
@@ -829,45 +805,10 @@ export const ukTaxCliffs = (input: UkTaxInput): UkTaxCliff[] => {
     .sort((a, b) => a.atIncome - b.atIncome);
 };
 
-/**
- * The range of `income`, every other input fixed, over which adjusted net
- * income runs from £60,000 to £80,000: where the High Income Child Benefit
- * Charge climbs from nothing to all of it. For shading a chart of `ukTaxCurve`.
- *
- * Adjusted net income as a function of income is flat at the benefits in kind
- * while a fixed pension contribution still takes all of income (pay is nil
- * under salary sacrifice or net pay, and relief at source is capped at
- * income), then rises by what the pension leaves of each pound. So each end is
- * where income less the pension reaches the threshold less the benefits in
- * kind, or 0 where the benefits alone already reach the threshold. As with
- * `ukTaxCliffs` the pension is taken as entered at the income solved for,
- * because the curve recomputes each point and the cap at the current income
- * does not bind where the band sits; the result therefore ignores `income`
- * altogether.
- *
- * `null` when no child benefit is claimed (the children count is sanitised as
- * in `calculateUkTax`), when benefits in kind alone reach £80,000 so that the
- * charge is total at every income and there is no band to shade, or when the
- * pension takes the whole of every pound so that no income reaches £80,000.
- */
-export const ukChildBenefitBand = (input: UkTaxInput): UkIncomeBand | null => {
-  const r = resolve(input);
-  if (r.children === 0) return null;
-
-  const incomeAt = (adjustedNetIncome: number): number =>
-    r.bik >= adjustedNetIncome ? 0 : incomeLeaving(adjustedNetIncome - r.bik, r);
-
-  const to = incomeAt(RULES.hicbcFullAt);
-  if (!Number.isFinite(to) || to <= 0) return null;
-  return { from: incomeAt(RULES.hicbcStart), to };
-};
-
-
 /** @internal Shared with `./uk-tax-curves`. */
 export type {
   Band as _UkTaxBand,
   MarginalReading as _UkTaxMarginalReading,
-  Mode as _UkTaxMode,
   Resolved as _UkTaxResolved,
 };
 
@@ -883,15 +824,21 @@ export const ukStudentLoanRules = () => ({
 });
 
 /** @internal Shared with `./uk-tax-curves`. */
+/**
+ * The income at which adjusted net income reaches `adjustedNetIncome`, every
+ * other input fixed: where a threshold on it, such as the allowance taper or
+ * the child benefit charge, falls on the salary. Infinity when no income does.
+ */
+export const ukIncomeAtAdjustedNet = (input: UkTaxInput, adjustedNetIncome: number): number => {
+  const r = resolve(input);
+  return incomeLeaving(adjustedNetIncome - r.bik, r);
+};
+
 export const _ukTaxInternals = {
   RULES,
-  clamp,
-  nonNegative,
   bandsFor,
   resolve,
   compute,
-  preTaxDeductionOf,
-  rasGrossOf,
   RATE_TOLERANCE,
   readMarginal,
   incomeLeaving,

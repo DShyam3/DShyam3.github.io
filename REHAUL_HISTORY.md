@@ -3921,3 +3921,33 @@ Boundary: removed with the page were TaxIncomeSurface, TaxCalculatorSurface, Pay
 Closure: on the tree, uncommitted, 2026-12-12; not pushed.
 
 Leave plan preferences: the owner chose to port them to the new Leave page, not drop them (2026-12-13); built on the tree, uncommitted, not pushed.
+
+### Test-only library code is deleted, not kept for later — 2026-12-13
+
+Decision: the tax curves, `ukChildBenefitBand`, `ukMarginalRate`, the personal-budget mapper, and the unused leave and payslip helpers are deleted with their tests. What the app does not call is not kept. The Calculator reads thresholds through one engine helper, `ukIncomeAtAdjustedNet`, rather than a third copy of the search.
+
+Reason: a function only the tests call proves nothing about the app, and it drifts from the code that does the work. The threshold search had been copied, and the Calculator now reads it from one place. `ukMarginalRates` (plural) stays as the engine's margin function. `ukMarginalRate` survives only as a local helper inside the engine test file.
+
+Boundary: `src/lib/finance/uk-tax-core.ts` and `uk-tax-curves.ts`, and `src/features/finance/next/income/calculator-model.ts`. `formatUkDate` stays because the holiday planner calls it.
+
+Closure: committed on `main`, 2026-12-13 (`feat(finance): edit booked leave, Calculator watch notes, drop dead tax code`).
+
+### Calculator parity: the loan combination and watch notes were ported; three things were dropped on purpose — 2026-12-13
+
+Decision: the Calculator takes from the old Tax Calculator the undergraduate plan with a postgraduate loan together, and the watch notes. The salary slider, the old charts and the editable allowance field were dropped on purpose. The child benefit charge is warned of from £60,200 because it is taken per complete £200,
+
+Reason: the owner ruled the three drops. The grounds for each are not written in the record and are not reconstructed here; do not reinstate them from this entry alone. The £60,200 threshold follows from how the charge is taken.
+
+Boundary: `src/features/finance/next/income/Calculator.tsx` and `calculator-model.ts`, with the thresholds from `ukIncomeAtAdjustedNet` in `src/lib/finance/uk-tax-core.ts`.
+
+Closure: committed on `main`, 2026-12-13 (`feat(finance): edit booked leave, Calculator watch notes, drop dead tax code`).
+
+### Editing a booking removes the entry and books it again under the same id — 2026-12-13
+
+Decision: Edit on a booked leave entry removes the entry and books it again under the same id, rather than changing its fields in place, so every booking rule still applies. If only the name changes, the entry keeps its stored day count. Half-day sick and half-day birthday entries have no Edit, because the form books a half day only as annual leave.
+
+Reason: the booking checks (birthday attachment, sick and birthday overlap, the allowance) run when an entry is booked. An in-place edit would have to repeat them field by field, and a missed one would let an edited entry break a rule the form enforces.
+
+Boundary: `src/features/finance/next/income/Leave.tsx`, `BookLeaveSheet.tsx`, and `canEditEntry` in `leave-model.ts`.
+
+Closure: committed on `main`, 2026-12-13 (`feat(finance): edit booked leave, Calculator watch notes, drop dead tax code`).

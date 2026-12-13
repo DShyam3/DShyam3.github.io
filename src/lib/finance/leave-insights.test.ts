@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UserHoliday } from './holiday-core';
-import { leaveInsightYears, summarizeLeaveYear } from './leave-insights';
+import { summarizeLeaveYear } from './leave-insights';
 
 const hol = (id: string, startDate: string, endDate: string, count: number, extra: Partial<UserHoliday> = {}): UserHoliday => ({
   id,
@@ -190,17 +190,5 @@ describe('summarizeLeaveYear', () => {
     expect(fetched.breaks[0].leaveDays).toBe(4);
     const legacy = summarizeLeaveYear({ ...base, holidays, bankHolidays: ['2026-06-01'] });
     expect(legacy.breaks[0].leaveDays).toBe(4);
-  });
-});
-
-describe('leaveInsightYears', () => {
-  it('lists booking years and the asOf years, newest first', () => {
-    expect(leaveInsightYears([hol('a', '2025-06-02', '2025-06-06', 5)], '2026-12-09')).toEqual([2027, 2026, 2025]);
-  });
-
-  it('ignores sick and invalid bookings, and handles none', () => {
-    const holidays = [hol('s', '2020-03-02', '2020-03-03', 2, { type: 'sick' }), hol('x', '2021-03-05', '2021-03-01', 3)];
-    expect(leaveInsightYears(holidays, '2026-12-09')).toEqual([2027, 2026]);
-    expect(leaveInsightYears([], '2026-12-09')).toEqual([2027, 2026]);
   });
 });

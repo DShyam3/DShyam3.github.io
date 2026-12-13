@@ -86,7 +86,6 @@ export interface LeaveInsightOptions {
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 const num = (n: number): number => (Number.isFinite(n) ? n : 0);
-const yearOf = (iso: string): number | undefined => calendarParts(iso)?.year;
 const typeOf = (h: UserHoliday) => h.type ?? 'holiday';
 
 /** An unparseable or inverted range is invalid. */
@@ -95,20 +94,6 @@ const isValid = (h: UserHoliday): boolean => {
   const e = calendarParts(h.endDate);
   return !!s && !!e && e.epoch >= s.epoch;
 };
-
-export function leaveInsightYears(holidays: readonly UserHoliday[], asOf: string): number[] {
-  const asOfYear = yearOf(asOf);
-  const years = new Set<number>();
-  if (asOfYear !== undefined) {
-    years.add(asOfYear);
-    years.add(asOfYear + 1);
-  }
-  for (const h of holidays) {
-    const y = yearOf(h.startDate);
-    if (y !== undefined && isValid(h) && typeOf(h) !== 'sick') years.add(y);
-  }
-  return [...years].sort((a, b) => b - a);
-}
 
 export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsight {
   const { year, asOf, allowance, region } = options;
