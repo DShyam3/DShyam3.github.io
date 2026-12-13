@@ -197,8 +197,23 @@ export class SlippyTileAtlas {
                     continue;
                 }
 
-                // Prefer cached z+1 child quadrants when zooming out so sharp tiles never flash blurry.
-                let paintedFallback = false;
+                // Cover the whole tile first, then sharpen any cached child quadrants.
+                for (let pz = z - 1; pz >= Math.max(2, z - 5); pz--) {
+                    const shift = z - pz;
+                    const pwx = wx >> shift;
+                    const pty = ty >> shift;
+                    const pKey = `${look}|${pz}|${pwx}|${pty}`;
+                    const parent = this.cache.get(pKey);
+                    if (parent) {
+                        const sub = 1 << shift;
+                        const subPx = TILE_PX / sub;
+                        const sx = (wx & (sub - 1)) * subPx;
+                        const sy = (ty & (sub - 1)) * subPx;
+                        ctx.drawImage(parent, sx, sy, subPx, subPx, dx * TILE_PX, dy * TILE_PX, TILE_PX, TILE_PX);
+                        anyPainted = true;
+                        break;
+                    }
+                }
                 const cz = z + 1;
                 if (cz <= maxZoomForLook(look)) {
                     const half = TILE_PX / 2;
@@ -207,29 +222,8 @@ export class SlippyTileAtlas {
                             const child = this.cache.get(`${look}|${cz}|${wx * 2 + cx}|${ty * 2 + cy}`);
                             if (child) {
                                 ctx.drawImage(child, dx * TILE_PX + cx * half, dy * TILE_PX + cy * half, half, half);
-                                paintedFallback = true;
                                 anyPainted = true;
                             }
-                        }
-                    }
-                }
-
-                // Otherwise draw best available ancestor tile slice while the exact tile loads.
-                if (!paintedFallback) {
-                    for (let pz = z - 1; pz >= Math.max(2, z - 5); pz--) {
-                        const shift = z - pz;
-                        const pwx = wx >> shift;
-                        const pty = ty >> shift;
-                        const pKey = `${look}|${pz}|${pwx}|${pty}`;
-                        const parent = this.cache.get(pKey);
-                        if (parent) {
-                            const sub = 1 << shift;
-                            const subPx = TILE_PX / sub;
-                            const sx = (wx & (sub - 1)) * subPx;
-                            const sy = (ty & (sub - 1)) * subPx;
-                            ctx.drawImage(parent, sx, sy, subPx, subPx, dx * TILE_PX, dy * TILE_PX, TILE_PX, TILE_PX);
-                            anyPainted = true;
-                            break;
                         }
                     }
                 }

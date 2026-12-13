@@ -130,6 +130,11 @@ function drawVehicleGlyph(
   ctx.stroke(path);
   ctx.fillStyle = leg.kind === 'flight' ? '#ffcc32' : leg.kind === 'ferry' ? '#41e2cc' : accentColor;
   ctx.fill(path);
+  if (leg.kind === 'ferry') {
+    ctx.fillStyle = '#10202c';
+    ctx.fillRect(8.5, 9, 7, 2);
+    ctx.fillRect(10, 12, 4, 5);
+  }
   ctx.restore();
 }
 
@@ -521,7 +526,9 @@ export function drawRoutesOverlay(
   const stopCenterByKey = new Map<string, { x: number; y: number }>();
   const fallbackStops: PreparedStop[] = [];
 
+  const activeReplayLeg = replay?.legs[replay.legIndex];
   for (const item of prepared.stops) {
+    if (activeReplayLeg && item.stop.key !== activeReplayLeg.a.key && item.stop.key !== activeReplayLeg.b.key) continue;
     const isHighlighted =
       (hovered?.type === 'stop' && hovered.key === item.stop.key) ||
       selectedStopKey === item.stop.key;
@@ -560,7 +567,6 @@ export function drawRoutesOverlay(
   ctx.lineJoin = 'round';
 
   // 2. Draw great-circle arcs (or chronological replay trails + animated airplane when replaying).
-  const activeReplayLeg = replay && replay.legs[replay.legIndex] ? replay.legs[replay.legIndex] : null;
   const completedReplayKeys = completedReplayKeySet(replay);
 
   for (const { arc, chunks } of prepared.routes) {
@@ -622,39 +628,52 @@ export function drawRoutesOverlay(
   if (activeReplayLeg) {
     const activeStyle = styleForMode(activeReplayLeg.kind, isDark);
     const peak = routePeakLift(activeReplayLeg.kind, activeReplayLeg.distanceKm);
-    ctx.setLineDash(activeStyle.dash);
-    const polys: [number, number][][] = [];
+    const travelled = new Path2D();
+    const remaining = new Path2D();
+    const drawSegment = (path: Path2D, points: { proj: ProjectedPt | null }[]) => {
+      for (const poly of clipPolylineToGlobe(points, view)) {
+        path.moveTo(poly[0][0], poly[0][1]);
+        for (let i = 1; i < poly.length; i++) path.lineTo(poly[i][0], poly[i][1]);
+      }
+    };
+    // Split at the exact marker position, never across a date-line break.
     for (const chunk of legPath(activeReplayLeg)) {
-      if (chunk[0].t > t) break;
-      const projected = [];
+      const before = [], after = [];
       for (const point of chunk) {
-        const end = point.t >= t;
-        const pos = end ? sampleLegPathAt(activeReplayLeg, t) : point;
-        const alt = 1 + Math.sin(Math.PI * (end ? t : point.t)) * peak;
-        projected.push({ proj: projectPoint({ ...toUnit(pos.lat, pos.lon), alt }, view, projection) });
-        if (end) break;
+        const alt = 1 + Math.sin(Math.PI * point.t) * peak;
+        const projected = { proj: projectPoint({ ...toUnit(point.lat, point.lon), alt }, view, projection) };
+        if (point.t <= t) before.push(projected);
+        if (point.t >= t) after.push(projected);
       }
-      polys.push(...clipPolylineToGlobe(projected, view));
-      if (chunk[chunk.length - 1].t >= t) break;
+      if (before.length && after.length && before.at(-1) !== after[0]) {
+        const pos = sampleLegPathAt(activeReplayLeg, t);
+        const alt = 1 + Math.sin(Math.PI * t) * peak;
+        const split = { proj: projectPoint({ ...toUnit(pos.lat, pos.lon), alt }, view, projection) };
+        before.push(split);
+        after.unshift(split);
+      }
+      drawSegment(travelled, before);
+      drawSegment(remaining, after);
     }
 
-    if (polys.length) {
-      ctx.strokeStyle = activeStyle.casing;
-      ctx.globalAlpha = morphAlpha * 0.9;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      for (const poly of polys) {
-        ctx.moveTo(poly[0][0], poly[0][1]);
-        for (let i = 1; i < poly.length; i++) ctx.lineTo(poly[i][0], poly[i][1]);
-      }
-      ctx.stroke();
+    ctx.setLineDash([4, 5]);
+    ctx.strokeStyle = activeStyle.casing;
+    ctx.globalAlpha = morphAlpha * 0.7;
+    ctx.lineWidth = 3;
+    ctx.stroke(remaining);
+    ctx.strokeStyle = activeStyle.stroke;
+    ctx.lineWidth = 1.5;
+    ctx.stroke(remaining);
 
-      ctx.strokeStyle = activeStyle.stroke;
-      ctx.globalAlpha = morphAlpha;
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-    }
-
+    ctx.setLineDash([]);
+    ctx.strokeStyle = activeStyle.casing;
+    ctx.globalAlpha = morphAlpha * 0.9;
+    ctx.lineWidth = 4;
+    ctx.stroke(travelled);
+    ctx.strokeStyle = activeStyle.stroke;
+    ctx.globalAlpha = morphAlpha;
+    ctx.lineWidth = 2.4;
+    ctx.stroke(travelled);
   }
 
   ctx.setLineDash([]);

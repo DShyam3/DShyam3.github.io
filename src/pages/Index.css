@@ -414,9 +414,34 @@
   .travel-layer-menu span, .travel-layer-menu svg:last-child { display: none; }
 }
 
-@container (max-width: 36rem) {
-  .travel-replay > p { display: none; }
-  .travel-replay { max-width: 15rem; }
+.travel-replay {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  column-gap: 0.5rem;
+  align-items: center;
+}
+
+.travel-replay-controls {
+  display: flex;
+  justify-content: space-between;
+}
+
+.travel-replay-short { display: none; }
+
+.travel-seek {
+  background: transparent;
+  touch-action: pan-y;
+}
+
+@container (max-width: 34rem) {
+  .travel-replay { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0.25rem; }
+  .travel-replay-stop { grid-area: 1 / 2; }
+  .travel-replay-controls { grid-column: 1 / -1; }
+}
+
+@container (max-width: 25rem) {
+  .travel-replay-full { display: none; }
+  .travel-replay-short { display: inline; }
 }
 
 @container (max-width: 16rem) {

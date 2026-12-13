@@ -16,7 +16,7 @@ export function sunDirection(time: number): UnitVector {
     return { ux: cos(lat) * sin(lon), uy: -sin(lat), uz: cos(lat) * cos(lon) };
 }
 
-export function shadeGlobe(ctx: CanvasRenderingContext2D, view: GlobeView, cities: (UnitVector & { name?: string })[], showNames: boolean) {
+export function shadeGlobe(ctx: CanvasRenderingContext2D, view: GlobeView, cities: UnitVector[]) {
     const sun = sunDirection(Date.now());
     const { x, y, z } = projectToGlobe(view, sun);
     const { width, height, radius: r } = view;
@@ -41,11 +41,8 @@ export function shadeGlobe(ctx: CanvasRenderingContext2D, view: GlobeView, citie
     ctx.restore();
 
     ctx.save();
-    ctx.font = 'bold 12px system-ui';
-    ctx.lineJoin = 'round';
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#101624';
-    const labels: { left: number; right: number; y: number; name: string; color: string; alpha: number }[] = [];
     for (const city of cities) {
         const point = projectToGlobe(view, city);
         if (point.z <= 0 || point.x < 0 || point.x > width || point.y < 0 || point.y > height) continue;
@@ -56,21 +53,6 @@ export function shadeGlobe(ctx: CanvasRenderingContext2D, view: GlobeView, citie
         ctx.arc(point.x, point.y, 1.9, 0, Math.PI * 2);
         ctx.stroke();
         ctx.fill();
-        if (!showNames || !city.name || labels.length >= 8 || point.z < 0.25) continue;
-        const y = point.y - 8;
-        const half = ctx.measureText(city.name).width / 2;
-        const left = point.x - half;
-        const right = point.x + half;
-        if (left < 4 || right > width - 4 || y < 14) continue;
-        if (labels.some(l => Math.abs(l.y - y) < 28 && left < l.right + 12 && right > l.left - 12)) continue;
-        labels.push({ left, right, y, name: city.name, color: ctx.fillStyle, alpha: ctx.globalAlpha });
-    }
-    // A nearby city's marker must never obscure an earlier label.
-    for (const { left, y, name, color, alpha } of labels) {
-        ctx.globalAlpha = alpha;
-        ctx.fillStyle = color;
-        ctx.strokeText(name, left, y);
-        ctx.fillText(name, left, y);
     }
     ctx.restore();
 }

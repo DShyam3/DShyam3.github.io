@@ -5,6 +5,22 @@ import { isPerPixelTileSurface, MAP_SURFACES, readSurface, surfaceColorLegend, s
 import { SlippyTileAtlas, latToMercatorY, lonToMercatorX } from './slippyTileAtlas';
 
 describe('SlippyTileAtlas viewport coverage', () => {
+    it('keeps parent imagery behind partially cached child tiles while zooming out', () => {
+        const atlas = new SlippyTileAtlas(() => {});
+        const drawImage = vi.fn();
+        const parent = { src: 'parent' } as HTMLImageElement;
+        const child = { src: 'child' } as HTMLImageElement;
+        atlas['cache'].set('street|2|0|0', parent);
+        atlas['cache'].set('street|4|0|0', child);
+        atlas['ctx'] = { clearRect: vi.fn(), drawImage } as unknown as CanvasRenderingContext2D;
+        atlas['loading'].add('street|3|0|0');
+        atlas['compose']('street', 3, 0, 0, 1);
+        expect(drawImage.mock.calls).toEqual([
+            [parent, 0, 0, 128, 128, 0, 0, 256, 256],
+            [child, 0, 0, 128, 128],
+        ]);
+    });
+
     it('centers the 6x6 tile window across high-latitude viewports without cutting off the right edge', () => {
         const atlas = new SlippyTileAtlas(() => {});
         const projection = getMapProjection(DEFAULT_MAP_PROJECTION);
