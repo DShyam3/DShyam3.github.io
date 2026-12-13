@@ -596,6 +596,10 @@ Owner correction: detail views resized after opening, and the synopsis changed s
 - Use brief, local transitions. Existing card hover movement is disabled under
   reduced motion. Future animations must respect that preference too.
 - A field that fills other fields (`fillFrom`, handled in `EntityFormDialog`) carries one status line under it. Its hint and status share one grid cell, so the line keeps its height while a read runs and the fields below do not move. Only the status is `role="status"`; the hint is linked by `aria-describedby` while no fill is running.
+- A sheet or dialog that asks for figures to be checked or typed offers its own
+  **Show figures** toggle while Finance hides figures (`data-reveal-figures` on its
+  body; kept when it switches record, reset when it closes). The page's toggle sits behind the modal, and a
+  form of blurred values cannot be checked.
 - No continuous gradient animation, scroll hijacking or parallax dependency.
 - No idling telemetry. A figure that ticks, sweeps or scrolls on a timer with no
   underlying change is animation pretending to be data, and it never stops

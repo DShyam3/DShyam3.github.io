@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useToast } from '@/hooks/use-toast';
@@ -10,6 +11,7 @@ import { useFinanceData } from '../../FinanceDataContext';
 import { uploadFinanceDocument } from '../../finance-storage';
 import { extractPayslipFromPdf } from '../../payslip-pdf';
 import { formatGBP } from '../../utils/calculations';
+import { useGlobalFiguresHidden } from '../../useHiddenFigures';
 import {
   PAYSLIP_MONEY, canBeNegative, draftOf, fillDraftFromRead, parseMoney, payslipFromDraft, type PayslipDraft, type PayslipMoneyKey,
 } from './payslips-model';
@@ -24,8 +26,11 @@ const LABEL = Object.fromEntries(PAYSLIP_MONEY.map(f => [f.key, f.label])) as Re
 /** What the sheet edits: a stored payslip, or a new one typed in. */
 export type PayslipTarget = Payslip | 'new';
 
-function PayslipBody({ target, onClose, onSwitch, onDelete, onOpenPdf }: {
+function PayslipBody({ target, reveal, onReveal, onClose, onSwitch, onDelete, onOpenPdf }: {
   target: PayslipTarget;
+  /** Figures shown in this sheet while Finance hides them; kept across Edit that one, reset on close. */
+  reveal: boolean;
+  onReveal: (reveal: boolean) => void;
   onClose: () => void;
   onSwitch: (p: Payslip) => void;
   onDelete: (p: Payslip) => void;
@@ -36,6 +41,7 @@ function PayslipBody({ target, onClose, onSwitch, onDelete, onOpenPdf }: {
     settings, setSettings, saveDataToSupabase,
   } = useFinanceData();
   const { toast } = useToast();
+  const figuresHidden = useGlobalFiguresHidden();
   const editing = target === 'new' ? null : target;
   const [blank] = useState(() => draftOf(null, new Date().toLocaleDateString('en-CA')));
   const [draft, setDraft] = useState<PayslipDraft>(() => (editing ? draftOf(editing, blank.payDate) : blank));
@@ -209,13 +215,22 @@ function PayslipBody({ target, onClose, onSwitch, onDelete, onOpenPdf }: {
   return (
     <>
       <SheetHeader className="pr-10 text-left">
-        <SheetTitle>{editing ? 'Edit payslip' : 'Add a payslip'}</SheetTitle>
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <SheetTitle>{editing ? 'Edit payslip' : 'Add a payslip'}</SheetTitle>
+          {figuresHidden && (
+            // The sheet asks for the figures to be checked, so they can be shown here without leaving it.
+            <button type="button" onClick={() => onReveal(!reveal)} className={cn(BUTTON, '-ml-3 shrink-0 gap-2 px-3 text-muted-foreground hover:text-foreground')}>
+              {reveal ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
+              {reveal ? 'Hide figures' : 'Show figures'}
+            </button>
+          )}
+        </div>
         <SheetDescription>
           {editing ? 'Correct any figure to match the payslip.' : 'Type the figures as the payslip shows them.'}
         </SheetDescription>
       </SheetHeader>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto [container-type:inline-size]">
+      <div data-reveal-figures={reveal ? 'true' : undefined} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto [container-type:inline-size]">
         <Group title="DOCUMENT">
           <Row label="PDF" htmlFor="payslip-file" msg={reading ? 'Reading the figures' : readNote ?? (file ? `${file.name}, kept when you save` : 'Optional. A PDF fills the figures below; nothing leaves this device until you save.')}>
             <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
@@ -341,14 +356,19 @@ export function PayslipSheet({ target, onOpenChange, onSwitch, onDelete, onOpenP
   // A new key per opening or payslip remounts the body, so its draft starts from
   // what is stored. The last target stays on screen while the sheet slides out.
   const [seen, setSeen] = useState<{ target: PayslipTarget | null; last: PayslipTarget | null; key: number }>({ target: null, last: null, key: 0 });
-  if (target !== seen.target) setSeen({ target, last: target ?? seen.last, key: seen.key + (target === null ? 0 : 1) });
+  // Shown figures stay shown when Edit that one switches payslip, and hide again once the sheet closes.
+  const [reveal, setReveal] = useState(false);
+  if (target !== seen.target) {
+    setSeen({ target, last: target ?? seen.last, key: seen.key + (target === null ? 0 : 1) });
+    if (target === null) setReveal(false);
+  }
   const shown = target ?? seen.last;
 
   return (
     <Sheet open={target !== null} onOpenChange={onOpenChange}>
       <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus} className="flex w-full flex-col gap-4 sm:max-w-lg">
         {shown !== null && (
-          <PayslipBody key={seen.key} target={shown} onClose={() => onOpenChange(false)} onSwitch={onSwitch} onDelete={onDelete} onOpenPdf={onOpenPdf} />
+          <PayslipBody key={seen.key} target={shown} reveal={reveal} onReveal={setReveal} onClose={() => onOpenChange(false)} onSwitch={onSwitch} onDelete={onDelete} onOpenPdf={onOpenPdf} />
         )}
       </SheetContent>
     </Sheet>
