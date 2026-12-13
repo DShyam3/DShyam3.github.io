@@ -24,11 +24,9 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
  * months to favour or avoid, and what to hold back. Changes apply as they are
  * made, so the plan behind the sheet is already the one described.
  */
-export function PlanPrefsSheet({ open, onOpenChange, onCloseAutoFocus, prefs, onChange, yearLabel }: {
+export function PlanPrefsSheet({ open, onOpenChange, prefs, onChange, yearLabel }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Where focus goes on close: the button that opened it. */
-  onCloseAutoFocus: (event: Event) => void;
   prefs: PlanPrefs;
   onChange: (next: PlanPrefs) => void;
   yearLabel: string;
@@ -38,7 +36,7 @@ export function PlanPrefsSheet({ open, onOpenChange, onCloseAutoFocus, prefs, on
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus} className="flex w-full flex-col gap-4 sm:max-w-lg">
+      <SheetContent side="right" className="flex w-full flex-col gap-4 sm:max-w-lg">
         <SheetHeader className="pr-10 text-left">
           <SheetTitle>Plan preferences</SheetTitle>
           <SheetDescription>For {yearLabel}, kept in this browser. The plan changes as you set them.</SheetDescription>
