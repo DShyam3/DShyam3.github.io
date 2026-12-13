@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateUkTax, ukBenefitInKindTax, ukCashAfterTax, ukTakeHomeBySlice, type UkTaxInput } from '@/lib/finance';
+import { calculateUkTax, ukBenefitInKindTax, ukCashAfterTax, type UkTaxInput } from '@/lib/finance';
 import { calculateFinance } from './finance-calcs';
 import { asPackageBenefits } from './finance-narrow';
 import type { FinanceSettings, PackageBenefit } from './finance-types';
@@ -372,7 +372,7 @@ describe('calculateFinance: benefits in kind', () => {
     });
   });
 
-  describe('results.taxInput reproduces the Tax & Income figures in calculateUkTax and ukTakeHomeBySlice', () => {
+  describe('results.taxInput reproduces the Tax & Income figures in calculateUkTax', () => {
     it('reproduces netTakeHome, pension, NI, loan and total tax when benefitTaxCollectedByCode is false', () => {
       const results = run(
         settings({
@@ -392,13 +392,6 @@ describe('calculateFinance: benefits in kind', () => {
       expect(engine.nationalInsurance).toBeCloseTo(results.nationalInsurance, cents);
       expect(engine.studentLoan + engine.postgradLoan).toBeCloseTo(results.studentLoan, cents);
       expect(engine.incomeTax).toBeCloseTo(results.incomeTax + results.benefitTaxDeduction, cents);
-
-      const sliced = ukTakeHomeBySlice(results.taxInput);
-      expect(sliced.rawTakeHome).toBeCloseTo(results.netTakeHome, cents);
-      expect(sliced.pensionFromPay).toBeCloseTo(results.personalPensionRate, cents);
-      expect(sliced.nationalInsurance).toBeCloseTo(results.nationalInsurance, cents);
-      expect(sliced.studentLoan).toBeCloseTo(results.studentLoan, cents);
-      expect(sliced.incomeTax).toBeCloseTo(results.incomeTax + results.benefitTaxDeduction, cents);
     });
 
     it('reproduces netTakeHome, pension, NI, loan and total tax when benefitTaxCollectedByCode is true', () => {
@@ -421,13 +414,6 @@ describe('calculateFinance: benefits in kind', () => {
       expect(engine.nationalInsurance).toBeCloseTo(results.nationalInsurance, cents);
       expect(engine.studentLoan + engine.postgradLoan).toBeCloseTo(results.studentLoan, cents);
       expect(engine.incomeTax).toBeCloseTo(results.incomeTax + results.benefitTaxDeduction, cents);
-
-      const sliced = ukTakeHomeBySlice(results.taxInput);
-      expect(sliced.rawTakeHome).toBeCloseTo(results.netTakeHome, cents);
-      expect(sliced.pensionFromPay).toBeCloseTo(results.personalPensionRate, cents);
-      expect(sliced.nationalInsurance).toBeCloseTo(results.nationalInsurance, cents);
-      expect(sliced.studentLoan).toBeCloseTo(results.studentLoan, cents);
-      expect(sliced.incomeTax).toBeCloseTo(results.incomeTax + results.benefitTaxDeduction, cents);
     });
   });
 });

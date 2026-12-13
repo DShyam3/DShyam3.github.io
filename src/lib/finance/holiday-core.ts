@@ -416,66 +416,6 @@ export const calculateWorkingDaysInRange = (
   bankHolidays: string[],
 ): number => summariseLeaveRange(startStr, endStr, bankHolidays).workingDays;
 
-export interface BookedDay {
-  day: number;
-  occasion: string;
-  type: LeaveType;
-  /** How much of the day is taken: 1, or `HALF_DAY` for a half day. */
-  fraction: number;
-  /** Which half, for a half day. */
-  halfDay?: HalfDay;
-}
-
-/** Which days of one month a set of holidays actually books off. Weekends and
- *  bank holidays inside a holiday range do not consume leave. When a single-day
- *  birthday leave entry falls inside a multi-day holiday range, that day is
- *  attributed to `'birthday'` rather than duplicated as holiday or sick leave.
- *  Half-day birthday entries replace only the matching half. */
-export const getBookedDaysForMonth = (
-  holidays: UserHoliday[],
-  year: number,
-  monthIdx: number,
-  bankHolidays: string[],
-): BookedDay[] => {
-  const booked: BookedDay[] = [];
-  const birthdayHalves = new Map<string, Set<HalfDay>>();
-
-  for (const hol of holidays) {
-    if (hol.type !== 'birthday') continue;
-    for (const current of calendarDays(hol.startDate, hol.endDate)) {
-      const inMonth = current.year === year && current.monthIdx === monthIdx;
-      if (inMonth && !current.weekend && !bankHolidays.includes(current.iso)) {
-        const halves = birthdayHalves.get(current.iso) ?? new Set<HalfDay>();
-        for (const half of isHalfDay(hol) ? [hol.halfDay!] : ['am', 'pm'] as const) halves.add(half);
-        birthdayHalves.set(current.iso, halves);
-      }
-    }
-  }
-
-  for (const hol of holidays) {
-    const leaveType: LeaveType = hol.type || 'holiday';
-    const halfDay = isHalfDay(hol) ? hol.halfDay : undefined;
-    const fraction = halfDay ? HALF_DAY : 1;
-    for (const current of calendarDays(hol.startDate, hol.endDate)) {
-      const inMonth = current.year === year && current.monthIdx === monthIdx;
-      if (inMonth && !current.weekend && !bankHolidays.includes(current.iso)) {
-        const birthdayCoverage = birthdayHalves.get(current.iso);
-        if (leaveType !== 'birthday' && birthdayCoverage) {
-          const remaining = (halfDay ? [halfDay] : ['am', 'pm'] as const)
-            .filter(half => !birthdayCoverage.has(half));
-          if (remaining.length === 0) continue;
-          if (remaining.length === 1) {
-            booked.push({ day: current.day, occasion: hol.occasion, type: leaveType, fraction: HALF_DAY, halfDay: remaining[0] });
-            continue;
-          }
-        }
-        booked.push({ day: current.day, occasion: hol.occasion, type: leaveType, fraction, ...(halfDay ? { halfDay } : {}) });
-      }
-    }
-  }
-  return booked;
-};
-
 /** Formats a holiday range for display, dropping the year where it is implied. */
 export const formatHolidayDates = (startStr: string, endStr: string): string => {
   const first = calendarParts(startStr);
@@ -838,25 +778,6 @@ export const adjustHolidayCountForBirthday = (
   }
   if (attach && count < birthdayCount) return null;
   return attach ? count - birthdayCount : count + birthdayCount;
-};
-
-/** The leave a booking's dates charge before any typed override: half a day
- *  for a half day, otherwise its working days less a Birthday Day Off it
- *  carries, never below 0. */
-export const expectedLeaveCount = ({
-  workingDays,
-  halfDay,
-  useBirthday,
-  birthdayCount,
-}: {
-  workingDays: number;
-  halfDay: boolean;
-  useBirthday: boolean;
-  birthdayCount: number;
-}): number => {
-  if (halfDay) return HALF_DAY;
-  if (useBirthday) return Math.max(0, workingDays - birthdayCount);
-  return workingDays;
 };
 
 /** Removing a birthday restores its charge to the first regular holiday host. */

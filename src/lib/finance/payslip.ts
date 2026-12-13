@@ -221,9 +221,6 @@ export const calendarYearOf = (date: string): number =>
 export const inTaxYear = (slips: readonly Payslip[], taxYear: number): Payslip[] =>
   slips.filter(p => taxYearOf(p.payDate) === taxYear);
 
-export const inCalendarYear = (slips: readonly Payslip[], year: number): Payslip[] =>
-  slips.filter(p => calendarYearOf(p.payDate) === year);
-
 /**
  * Student loan actually repaid in a tax year.
  *

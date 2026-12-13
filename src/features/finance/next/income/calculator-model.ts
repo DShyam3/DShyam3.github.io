@@ -5,6 +5,7 @@
  */
 import {
   calculateUkTax,
+  ukIncomeAtAdjustedNet,
   ukMarginalRates,
   ukNextPound,
   ukTaxCliffs,
@@ -13,7 +14,10 @@ import {
   type UkTaxBreakdown,
   type UkTaxCliff,
   type UkTaxInput,
+  UK_ALLOWANCE_TAPER_START,
   UK_AUTO_ENROLMENT,
+  UK_CHILD_BENEFIT_CHARGE_START,
+  UK_CHILD_BENEFIT_CHARGE_STEP,
 } from '@/lib/finance/uk-tax-calculator';
 import { ukMarginalBands } from '@/lib/finance/uk-tax-curves';
 
@@ -201,21 +205,49 @@ export const changeDelta = (input: UkTaxInput, change: ChangeKey): number =>
   (calculateUkTax(applyChange(input, change)).takeHome - calculateUkTax(input).takeHome) / 12;
 
 export type Watch =
-  | { kind: 'taper'; lostAllowance: number; extraPension: number }
+  | { kind: 'taper'; lostAllowance: number; extraPension: number; ras: boolean }
+  | { kind: 'taper-ahead'; away: number }
+  | { kind: 'clawback'; charge: number; childBenefit: number; full: boolean; extraPension: number; ras: boolean }
+  | { kind: 'clawback-ahead'; away: number }
   | { kind: 'cliff'; cliff: UkTaxCliff; away: number };
 
-/** How near a lost-in-full benefit has to be to be worth a note. */
-const CLIFF_REACH = 10_000;
+/** How near a threshold has to be, in salary, to be worth a note. */
+const REACH = 10_000;
 
-/** The one thing to look out for at this salary, from the engine's own allowance and cliffs; null when nothing. */
-export const watchNote = (input: UkTaxInput): Watch | null => {
+/** Salary still to go before `adjustedNetIncome` is reached, if within REACH. */
+const awayFrom = (input: UkTaxInput, adjustedNetIncome: number): number | null => {
+  const away = ukIncomeAtAdjustedNet(input, adjustedNetIncome) - input.income;
+  return away > 0 && away <= REACH ? away : null;
+};
+
+/** What to look out for at this salary, from the engine's own allowance, child benefit charge and cliffs. */
+export const watchNotes = (input: UkTaxInput): Watch[] => {
   const b = calculateUkTax(input);
+  // Relief at source: the person pays 80% of a contribution and the provider adds the rest.
+  const ras = input.kind === 'self-employed' || input.pensionMethod === 'relief-at-source';
+  const out: Watch[] = [];
   if (b.aboveTaperStart > 0 && b.personalAllowance > 0) {
     const whole = calculateUkTax({ ...input, income: 0 }).personalAllowance;
-    return { kind: 'taper', lostAllowance: Math.max(whole - b.personalAllowance, 0), extraPension: b.aboveTaperStart };
+    out.push({ kind: 'taper', lostAllowance: Math.max(whole - b.personalAllowance, 0), extraPension: b.aboveTaperStart, ras });
+  } else if (b.aboveTaperStart <= 0) {
+    const away = awayFrom(input, UK_ALLOWANCE_TAPER_START);
+    if (away !== null) out.push({ kind: 'taper-ahead', away });
   }
-  const cliff = ukTaxCliffs(input).find(c => c.atIncome >= input.income && c.atIncome - input.income <= CLIFF_REACH);
-  return cliff ? { kind: 'cliff', cliff, away: cliff.atIncome - input.income } : null;
+  if (b.childBenefit > 0 && b.childBenefitCharge > 0) {
+    // The charge is taken per complete £200, so it is cleared just below the first step.
+    out.push({
+      kind: 'clawback', charge: b.childBenefitCharge, childBenefit: b.childBenefit,
+      full: b.childBenefitCharge >= b.childBenefit - 0.005,
+      extraPension: b.aboveChildBenefitStart - UK_CHILD_BENEFIT_CHARGE_STEP + 1, ras,
+    });
+  } else if (b.childBenefit > 0) {
+    const away = awayFrom(input, UK_CHILD_BENEFIT_CHARGE_START + UK_CHILD_BENEFIT_CHARGE_STEP);
+    if (away !== null) out.push({ kind: 'clawback-ahead', away });
+  }
+  for (const cliff of ukTaxCliffs(input)) {
+    if (cliff.atIncome >= input.income && cliff.atIncome - input.income <= REACH) out.push({ kind: 'cliff', cliff, away: cliff.atIncome - input.income });
+  }
+  return out;
 };
 
 /** Everything the engine takes off a salary; take-home and pension both count as kept. */

@@ -3,7 +3,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
-import { suggestBetterNearbyDates } from '@/lib/finance';
+import { suggestBetterNearbyDates, type UserHoliday } from '@/lib/finance';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { getNormalizedHolidays } from '../../finance-calcs';
@@ -11,8 +11,10 @@ import { useFinanceData } from '../../FinanceDataContext';
 import {
   bookingPreview,
   buildBooking,
+  contextWithout,
   daysLabel,
   describeRange,
+  rebuildBooking,
   shortDate,
   type BookingContext,
   type BookingDraft,
@@ -35,10 +37,12 @@ interface Props {
   initial: Partial<BookingDraft>;
   /** Allowance not yet booked, before this booking. */
   remaining: number;
+  /** A booked entry being changed; saving replaces it. */
+  editing?: UserHoliday;
 }
 
 /** Books leave, a half day, sick leave or the birthday day off. Mount it with a new `key` per opening so the form starts from `initial`. */
-export function BookLeaveSheet({ open, onOpenChange, initial, remaining }: Props) {
+export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing }: Props) {
   const { toast } = useToast();
   const [saving, setSaving] = useState(false);
   const { settings, setSettings, saveDataToSupabase, holidayDefaults, fetchedBankHolidays } = useFinanceData();
@@ -47,14 +51,17 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining }: Props
   });
   const patch = (p: Partial<BookingDraft>) => setDraft(d => ({ ...d, ...p }));
 
-  const ctx = useMemo<BookingContext>(() => ({
-    existing: getNormalizedHolidays(settings, holidayDefaults),
+  const ctx = useMemo<BookingContext>(() => {
+    const all: BookingContext = {
+      existing: getNormalizedHolidays(settings, holidayDefaults),
     region: settings.ukRegion || 'england-and-wales',
     fetchedBankHolidays,
     birthdayEnabled: !!settings.birthdayLeaveEnabled,
     birthdayRule: settings.birthdayLeaveRule || 'within_week',
     birthday: settings.birthdayMonth && settings.birthdayDay ? { month: settings.birthdayMonth, day: settings.birthdayDay } : null,
-  }), [settings, holidayDefaults, fetchedBankHolidays]);
+    };
+    return editing ? contextWithout(all, editing.id) : all;
+  }, [settings, holidayDefaults, fetchedBankHolidays, editing]);
   const preview = useMemo(() => bookingPreview(draft, ctx), [draft, ctx]);
   const nearbyTip = useMemo(() => {
     if (draft.kind !== 'holiday' || !preview.valid || preview.workingDays === 0) return null;
@@ -74,7 +81,8 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining }: Props
 
   const save = async () => {
     if (saving) return;
-    const result = buildBooking(draft, ctx, Date.now());
+    const seed = Date.now();
+    const result = editing ? rebuildBooking(draft, ctx, seed, editing) : buildBooking(draft, ctx, seed);
     if ('title' in result) {
       toast({ title: result.title, description: result.description, variant: 'destructive' });
       return;
@@ -85,7 +93,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining }: Props
     setSaving(false);
     if (!saved) return;
     setSettings(current => current === settings ? updated : current);
-    toast({ title: draft.kind === 'sick' ? 'Sick day recorded' : draft.kind === 'birthday' ? 'Birthday day off booked' : 'Leave booked', description: `Recorded "${result.occasion}".${result.note}` });
+    toast({ title: editing ? 'Booking updated' : draft.kind === 'sick' ? 'Sick day recorded' : draft.kind === 'birthday' ? 'Birthday day off booked' : 'Leave booked', description: `Recorded "${result.occasion}".${result.note}` });
     onOpenChange(false);
   };
 
@@ -97,8 +105,8 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining }: Props
     <Sheet open={open} onOpenChange={next => { if (!saving) onOpenChange(next); }}>
       <SheetContent className="flex w-full flex-col gap-4 sm:max-w-md">
         <SheetHeader>
-          <SheetTitle>Book leave</SheetTitle>
-          <SheetDescription>Pick the dates and Save. Nothing is booked until you do.</SheetDescription>
+          <SheetTitle>{editing ? 'Edit booking' : 'Book leave'}</SheetTitle>
+          <SheetDescription>{editing ? 'Change it and Save. Nothing changes until you do.' : 'Pick the dates and Save. Nothing is booked until you do.'}</SheetDescription>
         </SheetHeader>
 
         <div role="radiogroup" aria-label="Kind" className="flex gap-1 rounded-xl bg-muted p-1">

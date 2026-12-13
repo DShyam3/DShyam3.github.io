@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  calendarYearOf, checkPayslip, compareToModel, deductionRate, effectiveTaxRate, findDuplicatePayslip, findMissingPayslipMonths, formatPayslipLineLabel, inCalendarYear, inTaxYear,
+  calendarYearOf, checkPayslip, compareToModel, deductionRate, effectiveTaxRate, findDuplicatePayslip, findMissingPayslipMonths, formatPayslipLineLabel, inTaxYear,
   studentLoanExpectedInTaxYear, studentLoanPaidInTaxYear, sumPayslips, taxYearOf, totalDeductions, type Payslip,
 } from './payslip';
 
@@ -144,18 +144,6 @@ describe('calendarYearOf', () => {
   it('is NaN for something that is not a date, rather than a plausible year', () => {
     expect(calendarYearOf('')).toBeNaN();
     expect(calendarYearOf('not a date')).toBeNaN();
-  });
-});
-
-describe('calendar-year selection', () => {
-  it('selects January to December, across the 6 April boundary', () => {
-    const slips = [
-      slip({ id: 'a', payDate: '2025-12-28' }),
-      slip({ id: 'b', payDate: '2026-01-28' }), // 2025/26 tax year
-      slip({ id: 'c', payDate: '2026-04-28' }), // 2026/27 tax year
-    ];
-    expect(inCalendarYear(slips, 2026).map(p => p.id)).toEqual(['b', 'c']);
-    expect(inCalendarYear(slips, 2025).map(p => p.id)).toEqual(['a']);
   });
 });
 

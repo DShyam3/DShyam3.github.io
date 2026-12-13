@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import type { OptimalHolidayBridge, OptimalLeaveObjective } from '@/lib/finance/holiday-planner';
 import { useToast } from '@/hooks/use-toast';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
-import { removeHolidayWithBirthdayRestoration } from '@/lib/finance/holiday-core';
+import { removeHolidayWithBirthdayRestoration, type UserHoliday } from '@/lib/finance/holiday-core';
 import { createBuyLeaveCostModel, getNormalizedHolidays } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { buildHolidayEntriesForBridge, workingDaysIn } from '../../surfaces/tax-income-helpers';
@@ -29,7 +29,9 @@ import {
   buildCalendar,
   checksLine,
   compareBars,
+  canEditEntry,
   daysLabel,
+  draftFromHoliday,
   fmtDays,
   lastYearLine,
   planHeadline,
@@ -91,8 +93,9 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
     try { window.localStorage.setItem(planPrefsKey(year), JSON.stringify(next)); } catch { /* private mode: kept for this visit only */ }
   };
   const prefsLine = planPrefsSummary(prefs);
-  const [sheet, setSheet] = useState<{ key: number; open: boolean; initial: Partial<BookingDraft> } | null>(null);
-  const openSheet = (initial: Partial<BookingDraft>) => setSheet(s => ({ key: (s?.key ?? 0) + 1, open: true, initial }));
+  const [sheet, setSheet] = useState<{ key: number; open: boolean; initial: Partial<BookingDraft>; editing?: UserHoliday } | null>(null);
+  const openSheet = (initial: Partial<BookingDraft>, editing?: UserHoliday) =>
+    setSheet(s => ({ key: (s?.key ?? 0) + 1, open: true, initial, editing }));
 
   const bounds = useMemo(() => getLeaveYearBounds(year, policy.leaveYearStartMonth), [year, policy.leaveYearStartMonth]);
   const allowance = settings.workHolidays;
@@ -143,6 +146,17 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
       : null),
     [hasAllowance, year, today, allowance, holidays, region, fetchedBankHolidays, fetchedBankHolidaysMap, birthdayEnabled, birthdayRule, birthday, policy, carriedInDays],
   );
+  // Left before an edit: the same summary with the entry taken out, as the sheet will take it out.
+  const editing = sheet?.editing;
+  const remainingBefore = useMemo(
+    () => (editing && hasAllowance
+      ? summarizeLeaveYear({
+          year, asOf: today, allowance, holidays: removeHolidayWithBirthdayRestoration(holidays, editing.id), region, fetchedBankHolidays,
+          fetchedBankHolidaysMap, birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday, policy, carriedInDays,
+        }).remaining
+      : insight?.remaining ?? 0),
+    [editing, hasAllowance, insight, year, today, allowance, holidays, region, fetchedBankHolidays, fetchedBankHolidaysMap, birthdayEnabled, birthdayRule, birthday, policy, carriedInDays],
+  );
   const buyLeaveCost = useMemo(() => createBuyLeaveCostModel(settings), [settings]);
   const plan = useMemo(
     () => (hasAllowance && year >= thisLeaveYear
@@ -167,18 +181,19 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
         year: year - 1, region, annualAllowance: allowance, existingHolidays: holidays,
         birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday,
         asOfDate: year - 1 === thisLeaveYear ? today : undefined,
-        policy, optimizeFor,
+        policy, optimizeFor, ...plannerPrefs(prefsByYear[year - 1] ?? loadPrefs(year - 1)),
       });
       out.push(...prevPlan.bridges.filter(b => b.recommended));
     }
     const nextPlan = planOptimalHolidays({
       year: year + 1, region, annualAllowance: allowance, existingHolidays: holidays,
       birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday,
-      policy, optimizeFor,
+      // Each year plans with its own saved preferences.
+      policy, optimizeFor, ...plannerPrefs(prefsByYear[year + 1] ?? loadPrefs(year + 1)),
     });
     out.push(...nextPlan.bridges.filter(b => b.recommended));
     return out;
-  }, [hasAllowance, year, thisLeaveYear, region, allowance, holidays, birthdayEnabled, birthdayRule, birthday, today, policy, optimizeFor]);
+  }, [hasAllowance, year, thisLeaveYear, region, allowance, holidays, birthdayEnabled, birthdayRule, birthday, today, policy, optimizeFor, prefsByYear]);
 
   const calendar = useMemo(() => {
     const planned = new Set<string>(open.flatMap(b => b.datesToBook));
@@ -511,6 +526,15 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
                     {h.startDate === h.endDate ? shortDate(h.startDate) : `${shortDate(h.startDate)} – ${shortDate(h.endDate)}`}
                     {h.halfDay ? ` · ${h.halfDay === 'am' ? 'morning' : 'afternoon'}` : ''} · {daysLabel(h.count)}
                   </span>
+                  {canEditEntry(h) && <button
+                    type="button"
+                    disabled={saving}
+                    aria-haspopup="dialog"
+                    onClick={() => openSheet(draftFromHoliday(h), h)}
+                    className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    Edit<span className="sr-only"> {h.occasion || 'leave'} on {shortDate(h.startDate)}</span>
+                  </button>}
                   <button
                     type="button"
                     disabled={saving}
@@ -538,7 +562,8 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
           open={sheet.open}
           onOpenChange={o => setSheet(s => s && { ...s, open: o })}
           initial={sheet.initial}
-          remaining={insight.remaining}
+          editing={sheet.editing}
+          remaining={remainingBefore}
         />
       )}
       <PlanPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} prefs={prefs} onChange={setPrefs} yearLabel={plan?.leaveYearLabel ?? String(year)} />

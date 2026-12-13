@@ -312,9 +312,7 @@ priority.
 
 The old Tax & Pay page is deleted (`REHAUL_HISTORY.md`, 2026-12-12). Still open:
 
-- **Editing a booked leave entry in place** is gone; the way is Remove, then book again. *Decide:* whether that is enough.
-- **Calculator parity.** Whether the Calculator matches the deleted Tax Calculator feature for feature is unverified. Check before the old code is forgotten.
-- **Library functions used only by tests:** `mapPersonalBudgetToMoneyHub`, the `uk-tax-curves` slice helpers, `leaveInsightYears`, `getBookedDaysForMonth`, `expectedLeaveCount`, `formatDatesToBookUk`, `formatUkDate`, `inCalendarYear` and `formatShare`. *Decide:* delete or reuse each.
+- **Boundary plans in the neighbouring years** still leave out that year's carry-over, bought leave and bank-holiday overrides, so with those set the boundary months can differ from that year's own page.
 
 ### CI runtime
 

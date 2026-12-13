@@ -4,6 +4,10 @@ import type { LeaveBreak } from '@/lib/finance/leave-insights';
 import {
   bookingPreview,
   buildBooking,
+  canEditEntry,
+  contextWithout,
+  draftFromHoliday,
+  rebuildBooking,
   buildBreakRows,
   buildCalendar,
   checksLine,
@@ -165,6 +169,54 @@ describe('buildBooking', () => {
   it('refuses an inverted range and an all-weekend range', () => {
     expect(buildBooking(draft({ end: '2027-05-01' }), ctx(), 1).ok).toBe(false);
     expect(buildBooking(draft({ start: '2027-05-29', end: '2027-05-30' }), ctx(), 1).ok).toBe(false);
+  });
+});
+
+describe('editing a booking', () => {
+  it('starts the form from the entry', () => {
+    expect(draftFromHoliday(hol('h', '2027-06-01', '2027-06-01', { halfDay: 'pm', count: 0.5, occasion: 'Dentist' })))
+      .toMatchObject({ kind: 'half', start: '2027-06-01', end: '2027-06-01', halfDay: 'pm', occasion: 'Dentist' });
+    expect(draftFromHoliday(hol('s', '2027-03-01', '2027-03-02', { type: 'sick' })).kind).toBe('sick');
+  });
+
+  it('moves an entry onto dates it overlaps, keeping its id and every other booking', () => {
+    const other = hol('other', '2027-02-01', '2027-02-02', { count: 2 });
+    const editing = hol('lakes', '2027-05-27', '2027-06-04', { count: 6, occasion: 'Lakes' });
+    const c = contextWithout(ctx({ existing: [other, editing] }), 'lakes');
+    const r = rebuildBooking(draft({ start: '2027-05-31', end: '2027-06-04', occasion: 'Lakes' }), c, 9, editing);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.holidays.map(h => h.id)).toEqual(['other', 'lakes']);
+    expect(r.holidays[1]).toMatchObject({ startDate: '2027-05-31', endDate: '2027-06-04', occasion: 'Lakes' });
+  });
+
+  it('keeps the stored count when only the name changes', () => {
+    const editing = hol('old', '2027-05-27', '2027-06-04', { count: 4, occasion: 'Old shorthand' });
+    const c = contextWithout(ctx({ existing: [editing] }), 'old');
+    const r = rebuildBooking(draft({ occasion: 'Renamed' }), c, 9, editing);
+    expect(r.ok && r.holidays[0]).toMatchObject({ id: 'old', count: 4, occasion: 'Renamed' });
+    const moved = rebuildBooking(draft({ end: '2027-06-03' }), c, 9, editing);
+    expect(moved.ok && moved.holidays[0].count).toBe(5);
+  });
+
+  it('refuses to move leave off a birthday day off it holds, and allows it when the birthday stays inside', () => {
+    const trip = hol('trip', '2027-06-07', '2027-06-11', { count: 4, occasion: 'Trip' });
+    const bday = hol('bday', '2027-06-09', '2027-06-09', { type: 'birthday', count: 1 });
+    const c = contextWithout(ctx({ existing: [trip, bday] }), 'trip');
+    const away = rebuildBooking(draft({ start: '2027-06-14', end: '2027-06-18' }), c, 9, trip);
+    expect(away).toMatchObject({ ok: false, title: 'Birthday day off inside this leave' });
+    const shorter = rebuildBooking(draft({ start: '2027-06-08', end: '2027-06-11', occasion: 'Trip' }), c, 9, trip);
+    expect(shorter.ok).toBe(true);
+    if (!shorter.ok) return;
+    expect(shorter.holidays.find(h => h.id === 'bday')).toBeDefined();
+    expect(shorter.holidays.find(h => h.id === 'trip')).toMatchObject({ startDate: '2027-06-08', count: 3 });
+  });
+
+  it('does not edit half-day sick or birthday entries, which the form would make whole', () => {
+    expect(canEditEntry(hol('h', '2027-06-01', '2027-06-01', { halfDay: 'am', count: 0.5 }))).toBe(true);
+    expect(canEditEntry(hol('s', '2027-06-01', '2027-06-01', { type: 'sick', halfDay: 'am', count: 0.5 }))).toBe(false);
+    expect(canEditEntry(hol('b', '2027-06-01', '2027-06-01', { type: 'birthday', halfDay: 'pm', count: 0.5 }))).toBe(false);
+    expect(canEditEntry(hol('f', '2027-06-01', '2027-06-03', { type: 'sick' }))).toBe(true);
   });
 });
 
