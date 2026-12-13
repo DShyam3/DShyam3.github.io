@@ -52,6 +52,13 @@ export interface TasteSignal {
 /** Seen, or part-seen: a series between seasons or waiting on a return counts. */
 export const SEEN_STATUSES = new Set(['Watched', 'Completed', 'Caught up', 'Watching', 'Between seasons']);
 
+/** Up to one extra watch, fading over 90 days. Never infer a watch from an edit. */
+export function recentWatchWeight(item: WatchlistItem, status: string, today: Date, rating = effectiveRating(item)): number {
+  if (!item.watched_at || !SEEN_STATUSES.has(status) || (rating != null && rating < 8)) return 0;
+  const age = today.getTime() - Date.parse(item.watched_at);
+  return age >= 0 ? Math.max(0, 1 - age / (90 * 86_400_000)) : 0;
+}
+
 /** Ratings override status. Favourites outweigh passive saves and a low score still counts against. */
 export function titleWeight(signal: TasteSignal): number {
   let weight = 0;
@@ -110,12 +117,15 @@ export function libraryTasteTitles(
   const titles = library.map((item): TasteTitle => {
     const key = item.tmdb_id ? discoveryKey(mediaOf(item), item.tmdb_id) : null;
     if (key) libraryKeys.add(key);
+    const status = libraryStatus(item, today);
+    const rating = effectiveRating(item);
+    const recent = isAdmin ? recentWatchWeight(item, status, today, rating) : 0;
     return {
       media: mediaOf(item),
       genreIds: item.genre_ids,
       year: yearOf(item.year ?? item.release_date),
       language: item.original_language,
-      weight: titleWeight({ status: libraryStatus(item, today), rating: effectiveRating(item), favourite: key != null && favouriteKeys.has(key) }),
+      weight: titleWeight({ status, rating, favourite: key != null && favouriteKeys.has(key) }) + recent,
     };
   });
   for (const item of favourites) {
@@ -280,7 +290,7 @@ export function tasteScore(
 /**
  * Enhanced recommendation ranking for Discover's "For you" tab:
  * - Starts from `tasteScore` (genres, decade, language)
- * - Gently penalises languages absent from the viewer's library (-0.18)
+ * - Gently penalises languages with no positive signal (-0.18)
  * - Strongly boosts multi-seed consensus (+0.35 per extra recommending seed, up to 3)
  * - Adds a modest quality confidence signal from TMDB rating + vote count
  */
@@ -297,7 +307,7 @@ export function recommendationFitScore(
 ): number {
   let score = tasteScore(profile, title);
   const lang = title.original_language?.trim().toLowerCase();
-  if (lang && profile.language.size > 0 && !profile.language.has(lang)) {
+  if (lang && profile.language.size > 0 && (profile.language.get(lang) ?? 0) <= 0) {
     score -= 0.18;
   }
   if (consensusCount > 1) {

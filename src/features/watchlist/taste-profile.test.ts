@@ -201,6 +201,19 @@ describe('libraryTasteTitles', () => {
     category: 'Movies', facts: { genre_ids: [16], original_language: 'ja' }, ...over,
   } as FavouriteItem);
 
+  it('fades recent viewing over 90 days and respects low ratings, missing dates and hidden titles', () => {
+    const today = new Date('2026-12-13');
+    const watched_at = '2026-12-13';
+    const films = [
+      film({ watched_at }), film({ watched_at: '2026-10-29' }), film({ watched_at: '2026-09-14' }),
+      film({ watched_at, personal_rating: 3 }), film({ watched_at, personal_rating: 6 }),
+      film({ watched_at, library_state: 'hidden' }), film({ watched_at: '2026-12-14' }),
+      film({ watched_at: 'invalid' }), film({ watched_at: null }),
+    ];
+    expect(libraryTasteTitles(films, [], true, today).map(t => t.weight)).toEqual([2, 1.5, 1, -2, 1.5, 0, 1, 1, 1]);
+    expect(libraryTasteTitles(films, [], false, today)[0].weight).toBe(1);
+  });
+
   it('weights library titles, adds favourites in the library, and keeps the rest of the favourites', () => {
     const titles = libraryTasteTitles(
       [film({ id: '1', tmdb_id: 1 }), film({ id: '2', tmdb_id: 3, personal_rating: 9 })],
@@ -295,6 +308,15 @@ describe('answerTasteTitles', () => {
     } as unknown as WatchlistItem;
     const titles = libraryTasteTitles([show], [], true, today);
     expect(titles[0]?.weight).toBe(3);
+  });
+
+  it('does not promote an unfamiliar language just because it was dismissed', () => {
+    const profile = buildTasteProfile([
+      { media: 'movie', language: 'en', weight: 4 },
+      { media: 'movie', language: 'fr', weight: -1 },
+    ]);
+    expect(recommendationFitScore(profile, { original_language: 'fr' }))
+      .toBeLessThan(recommendationFitScore(profile, { original_language: 'de' }));
   });
 
   it('boosts multi-seed consensus and penalises unfamiliar languages and low quality', () => {

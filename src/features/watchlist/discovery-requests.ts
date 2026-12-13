@@ -1,8 +1,20 @@
-import { infiniteQueryOptions } from '@tanstack/react-query';
+import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query';
 import type { LibraryType } from './library-state';
 import type { TasteProfile, TasteProfiles } from './taste-profile';
 import { loadSources } from './useDiscoveryPages';
 import { supabase } from '@/integrations/supabase/client';
+import { selectAllPages } from '@/integrations/supabase/select-all-pages';
+import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
+import {
+  MIN_CREDIT_VOTES,
+  PEOPLE_PER_ROLE,
+  historyPeople,
+  matchPerson,
+  personCreditDate,
+  type HistoryPerson,
+  type PersonCreditEntry,
+  type PersonSearchResult,
+} from './history-sources';
 import { createCallPacer } from './call-pacer';
 import { discoveryKey, SEEDS_PER_PAGE, upcomingGenreParams, type DiscoveryMedia, type DiscoverySeed, type DiscoverySource as Source } from './discovery';
 import type { TMDBSearchResponse } from './tmdb-types';
@@ -58,8 +70,12 @@ export async function request<T = TMDBSearchResponse>(
  * its turn this visit (`wildcardQuery`).
  */
 export function sourcesForMediaPage(seeds: DiscoverySeed[], page: number, media: DiscoveryMedia, taste: TasteProfile, week: number): Source[] {
+  return [...seedSources(seeds, page, media), ...wildcardSources(taste, media, page, week)];
+}
+
+export function wildcardSources(taste: TasteProfile, media: DiscoveryMedia, page: number, week: number): Source[] {
   const wildcard = wildcardQuery(taste, media, page, week);
-  return [...seedSources(seeds, page, media), ...(wildcard ? [wildcardSource(wildcard, media)] : [])];
+  return wildcard ? [wildcardSource(wildcard, media)] : [];
 }
 
 function wildcardSource(query: WildcardQuery, media: DiscoveryMedia): Source {
@@ -149,5 +165,76 @@ export function upcomingQuery(type: LibraryType, start: string, taste: TasteProf
     getNextPageParam: (_lastPage, _pages, lastParam) => (
       lastParam < MAX_UPCOMING_PAGES ? lastParam + 1 : undefined
     ),
+  });
+}
+
+type HistoryFilm = { id: number; tmdb_id: number | null; directors: string[] | null; top_cast: string[] | null };
+
+export function historyFilmsQuery(isAdmin: boolean) {
+  return queryOptions({
+    queryKey: ['watchlist', 'discovery-history-films', isAdmin],
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+    queryFn: async (): Promise<HistoryFilm[]> => {
+      const { data, error } = await selectAllPages((from, to) => supabase
+        .from('movies')
+        .select('id, tmdb_id, directors, top_cast, library_state', { count: 'exact' })
+        .eq('watched', true)
+        .order('id', { ascending: true })
+        .range(from, to), (row) => String(row.id));
+      if (error) throw new Error(error.message);
+      return data
+        .filter((row) => isAdmin || (row.library_state !== 'hidden' && row.library_state !== 'stopped'))
+        .map((row) => ({ id: row.id, tmdb_id: row.tmdb_id, directors: row.directors, top_cast: row.top_cast }));
+    },
+  });
+}
+
+export function discoveryPeople(
+  rows: HistoryFilm[], watchlist: WatchlistItem[], favourites: FavouriteItem[], week: number, upcoming: boolean,
+) {
+  if (rows.length === 0) return [];
+  const ratingById = new Map<string, number | null>();
+  for (const item of watchlist) {
+    if (item.category === 'Movies') ratingById.set(item.id, item.personal_rating ?? null);
+  }
+  const favMovieIds = new Set(
+    favourites.filter((f) => f.media_type === 'movie' && f.tmdb_id).map((f) => f.tmdb_id!),
+  );
+  const films = rows.map((row) => ({
+    directors: row.directors,
+    top_cast: row.top_cast,
+    rating: ratingById.get(String(row.id)) ?? null,
+    favourite: row.tmdb_id != null && favMovieIds.has(row.tmdb_id),
+  }));
+  return historyPeople(films, week, upcoming ? PEOPLE_PER_ROLE : 2)
+    .filter((person) => !upcoming || person.loved);
+}
+
+// Two calls per person share the walk's budget. Only raw credits go to disk.
+export function personCreditsQuery(person: HistoryPerson, start: string) {
+  return queryOptions({
+    queryKey: ['watchlist', 'discovery-person', 'v3', person.role, person.name],
+    staleTime: 7 * 24 * 60 * 60 * 1000,
+    retry: false,
+    queryFn: async (): Promise<{ cast: PersonCreditEntry[]; crew: PersonCreditEntry[] }> => {
+      const search = await request<{ results?: PersonSearchResult[] }>(
+        'search/person', { query: person.name, include_adult: 'false' }, walkSlot,
+      );
+      const match = matchPerson(search.results ?? [], person);
+      if (!match) return { cast: [], crew: [] };
+      const credits = await request<{ cast?: PersonCreditEntry[]; crew?: PersonCreditEntry[] }>(
+        `person/${match.id}/combined_credits`, {}, walkSlot,
+      );
+      // Keep widely-watched released films (for Likely seen) plus future or
+      // undated announced films (for Upcoming's personalised radar).
+      const keep = (entries?: PersonCreditEntry[]) =>
+        (entries ?? []).filter((entry) => {
+          if ((entry.media_type !== 'movie' && entry.media_type !== 'tv') || entry.adult) return false;
+          const date = personCreditDate(entry);
+          return (entry.media_type === 'movie' && (entry.vote_count ?? 0) >= MIN_CREDIT_VOTES) || !date || date > start;
+        });
+      return { cast: keep(credits.cast), crew: keep(credits.crew) };
+    },
   });
 }
