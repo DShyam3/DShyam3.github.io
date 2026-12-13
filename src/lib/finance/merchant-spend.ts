@@ -8,9 +8,14 @@
  * A merchant's figure is GROSS spend: the sum of its positive rows. Negative
  * rows are ignored here (an employer that is also a brand pays in; matched
  * refunds are already netted in the ledger, and cash-flow.ts counts every
- * negative row as income), so this agrees with Cash flow's "Out".
+ * negative row as income). A merchant's `sharePercent` is of `total +
+ * peopleSpend` ("of spending"). That sum is close to Cash flow's "Out" but not
+ * equal: this counts future-dated rows, which Cash flow skips, and skips rows
+ * with no name, which Cash flow counts.
  *
  * Left out, on purpose:
+ *  - People (parsePayee rows not hidden on the People page): counted in
+ *    `peopleSpend`, never in `merchants` or `total`.
  *  - Rows whose date is not a real YYYY-MM-DD calendar date, and rows with
  *    neither `merchant` nor `name` (nothing to group on). Never defaulted into
  *    an 'Unknown' bucket: a figure is a row that happened or it is absent.
@@ -23,8 +28,12 @@
 
 import type { MockTransaction } from './types';
 import { canonicalMerchantName, resolveMerchant } from './merchant';
+import { hideFingerprint, parsePayee } from './people';
 
-export type MerchantSpendRow = Pick<MockTransaction, 'id' | 'date' | 'amount' | 'merchant' | 'name' | 'category'>;
+export type MerchantSpendRow = Pick<MockTransaction, 'id' | 'date' | 'amount' | 'merchant' | 'name' | 'category'> & {
+  accountId?: string;
+  bankAccountId?: string;
+};
 
 export interface MerchantSpend {
   /** resolveMerchant's slug: spellings of a known brand share one, as in the merchant history and subscriptions. */
@@ -44,7 +53,7 @@ export interface MerchantSpend {
   previousSpend: number;
   /** (spend - previousSpend) / previousSpend * 100, 1dp; null when previousSpend is 0. */
   changePercent: number | null;
-  /** spend / total * 100, 1dp. */
+  /** spend / (total + peopleSpend) * 100, 1dp: a share of all spending, as Year review shows it. */
   sharePercent: number;
 }
 
@@ -57,6 +66,10 @@ export interface MerchantYearSpend {
   /** Sum over all merchants of their year - 1 spend. */
   previousTotal: number;
   merchantCount: number;
+  /** Gross £ out to people (parsePayee rows) in the year; kept out of `merchants` and `total`. */
+  peopleSpend: number;
+  /** Distinct people paid in the year. */
+  peopleCount: number;
 }
 
 const toPence = (amount: number): number => Math.round(amount * 100);
@@ -104,7 +117,15 @@ export function spendYears(rows: readonly MerchantSpendRow[], today: string): nu
   return Array.from(years).sort((a, b) => b - a);
 }
 
-export function merchantSpendByYear(rows: readonly MerchantSpendRow[], year: number): MerchantYearSpend {
+export function merchantSpendByYear(
+  rows: readonly MerchantSpendRow[],
+  year: number,
+  cardAccountIds?: ReadonlySet<string>,
+  /** The People page's hidden fingerprints: a hidden payee stays a merchant. */
+  dismissed?: ReadonlySet<string>,
+): MerchantYearSpend {
+  let peopleP = 0;
+  const peopleKeys = new Set<string>();
   const current = new Map<string, Bucket>();
   const previous = new Map<string, Bucket>();
 
@@ -118,6 +139,13 @@ export function merchantSpendByYear(rows: readonly MerchantSpendRow[], year: num
     if (!slug) continue;
     const pence = toPence(row.amount);
     if (pence <= 0) continue;
+    const isCard = (row.accountId !== undefined && cardAccountIds?.has(row.accountId) === true)
+      || (row.bankAccountId !== undefined && cardAccountIds?.has(row.bankAccountId) === true);
+    const person = parsePayee(row, isCard);
+    if (person && !dismissed?.has(hideFingerprint(person.key))) {
+      if (rowYear === year) { peopleP += pence; peopleKeys.add(person.key); }
+      continue;
+    }
 
     const target = rowYear === year ? current : previous;
     const bucket = target.get(slug) ?? emptyBucket();
@@ -133,6 +161,7 @@ export function merchantSpendByYear(rows: readonly MerchantSpendRow[], year: num
 
   const kept = Array.from(current, ([slug, b]) => ({ slug, b })).filter(({ b }) => b.spendP > 0);
   const totalP = kept.reduce((sum, k) => sum + k.b.spendP, 0);
+  const allSpendP = totalP + peopleP;
 
   const merchants: MerchantSpend[] = kept.map(({ slug, b }) => {
     const latest = b.latest as MerchantSpendRow;
@@ -149,7 +178,7 @@ export function merchantSpendByYear(rows: readonly MerchantSpendRow[], year: num
       topCategory,
       previousSpend: fromPence(prevP),
       changePercent: prevP > 0 ? round1(((b.spendP - prevP) / prevP) * 100) : null,
-      sharePercent: totalP > 0 ? round1((b.spendP / totalP) * 100) : 0,
+      sharePercent: allSpendP > 0 ? round1((b.spendP / allSpendP) * 100) : 0,
     };
   }).sort((a, b) => b.spend - a.spend || a.label.localeCompare(b.label));
 
@@ -162,5 +191,7 @@ export function merchantSpendByYear(rows: readonly MerchantSpendRow[], year: num
     total: fromPence(totalP),
     previousTotal: fromPence(previousTotalP),
     merchantCount: merchants.length,
+    peopleSpend: fromPence(peopleP),
+    peopleCount: peopleKeys.size,
   };
 }

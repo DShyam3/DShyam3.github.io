@@ -1701,6 +1701,7 @@ export type Database = {
           linked_budget_item_id: string | null
           name: string
           paid_for_due_date: string | null
+          pays_account_id: string | null
           profile_id: string | null
           provider: string | null
           status: string
@@ -1725,6 +1726,7 @@ export type Database = {
           linked_budget_item_id?: string | null
           name: string
           paid_for_due_date?: string | null
+          pays_account_id?: string | null
           profile_id?: string | null
           provider?: string | null
           status?: string
@@ -1748,6 +1750,7 @@ export type Database = {
           linked_budget_item_id?: string | null
           name?: string
           paid_for_due_date?: string | null
+          pays_account_id?: string | null
           profile_id?: string | null
           provider?: string | null
           status?: string
@@ -2008,43 +2011,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      finance_tax_configs: {
-        Row: {
-          created_at: string
-          effective_from: string
-          id: string
-          income_tax_bands: NonNullable<Json>
-          is_default: boolean
-          national_insurance_bands: NonNullable<Json>
-          student_loan_rates: NonNullable<Json>
-          student_loan_thresholds: NonNullable<Json>
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          created_at?: string
-          effective_from: string
-          id?: string
-          income_tax_bands: NonNullable<Json>
-          is_default?: boolean
-          national_insurance_bands: NonNullable<Json>
-          student_loan_rates: NonNullable<Json>
-          student_loan_thresholds: NonNullable<Json>
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          effective_from?: string
-          id?: string
-          income_tax_bands?: NonNullable<Json>
-          is_default?: boolean
-          national_insurance_bands?: NonNullable<Json>
-          student_loan_rates?: NonNullable<Json>
-          student_loan_thresholds?: NonNullable<Json>
-          updated_at?: string
-        }
-        Relationships: []
       }
       finance_transactions: {
         Row: {

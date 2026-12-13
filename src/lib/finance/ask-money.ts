@@ -7,7 +7,7 @@
  * computing numbers itself (REHAUL_PLAN.md 7.P).
  */
 
-import { canonicalMerchantName, resolveMerchant } from './merchant';
+import { merchantSpendByYear, type MerchantSpendRow } from './merchant-spend';
 import type { SubscriptionRadarSummary } from './subscription-lifecycle';
 import type { HistoricalNetWorthResult, UkTaxWrapperProgress } from './net-worth-history';
 import type { SafeToSpendUntilPayday } from './pacing';
@@ -19,7 +19,10 @@ export interface AskMoneyAnswer {
 }
 
 export interface AskMoneyContext {
-  spendingLedger: readonly { name: string; merchant?: string | null; category?: string | null; amount: number; date: string }[];
+  spendingLedger: readonly MerchantSpendRow[];
+  /** Card account ids and the People page's hidden fingerprints, so Top merchants agrees with Merchants. */
+  cardAccountIds?: ReadonlySet<string>;
+  dismissed?: ReadonlySet<string>;
   subscriptions: SubscriptionRadarSummary;
   netWorth: HistoricalNetWorthResult;
   taxWrappers: UkTaxWrapperProgress;
@@ -83,7 +86,7 @@ export function answerFinanceQuestion(rawQuery: string, ctx: AskMoneyContext): A
     }
     return {
       headline: `${netWorthText} · Safe to spend: ${sts.safeToSpend < 0 ? '-' : ''}${gbp(sts.safeToSpend)}`,
-      detail: `${assetsText} Current accounts ${sts.startBalance < 0 ? '-' : ''}${gbp(sts.startBalance)} minus ${gbp(sts.billsBeforePayday)} bills before payday and ${gbp(sts.liveCreditCardDebt)} card balances.`,
+      detail: `${assetsText} Current accounts ${sts.startBalance < 0 ? '-' : ''}${gbp(sts.startBalance)} minus ${gbp(sts.billsBeforePayday)} bills before payday and ${gbp(sts.cardDebtCounted)} card balances.`,
       rows: [...rows, { label: 'Safe to spend', value: `${sts.safeToSpend < 0 ? '-' : ''}${gbp(sts.safeToSpend)}` }],
     };
   }
@@ -118,28 +121,15 @@ export function answerFinanceQuestion(rawQuery: string, ctx: AskMoneyContext): A
   // 5. Top merchants (optional year filter)
   const yearFilter = yearsMentioned[0] ?? (/\bthis year\b/.test(lower) ? ctx.today.slice(0, 4) : null);
   if (/\b(top merchants|most spent|biggest merchants|where.*spend)\b/.test(lower)) {
-    const byMerchant = new Map<string, { label: string; spend: number; count: number }>();
-    for (const tx of ctx.spendingLedger) {
-      if (tx.amount <= 0) continue;
-      if (yearFilter && !tx.date.startsWith(`${yearFilter}-`)) continue;
-      const raw = (tx.merchant || tx.name || '').trim();
-      const slug = resolveMerchant(raw).slug;
-      if (!slug) continue;
-      const existing = byMerchant.get(slug);
-      if (existing) {
-        existing.spend += tx.amount;
-        existing.count += 1;
-      } else {
-        byMerchant.set(slug, { label: canonicalMerchantName(raw), spend: tx.amount, count: 1 });
-      }
-    }
-    const top = [...byMerchant.values()].sort((a, b) => b.spend - a.spend).slice(0, 6);
-    const scope = yearFilter ? `in ${yearFilter}` : 'all time';
+    // Same ranking as the Merchants tab (people left out), so the two agree. One calendar year.
+    const year = Number(yearFilter ?? ctx.today.slice(0, 4));
+    const top = merchantSpendByYear(ctx.spendingLedger, year, ctx.cardAccountIds, ctx.dismissed).merchants.slice(0, 6);
+    const scope = `in ${year}`;
     return {
       headline: top.length > 0 ? `Top merchant ${scope}: ${top[0]!.label} (${gbp(top[0]!.spend)})` : `No spending found ${scope}`,
-      detail: `Ranked by transfer-excluded spending ${scope}.`,
+      detail: `Ranked by transfer-excluded spending ${scope}, payments to people left out.`,
       rows: top.map(item => ({
-        label: `${item.label} (${item.count} visits)`,
+        label: `${item.label} (${item.visits} visits)`,
         value: gbp(round2(item.spend)),
       })),
     };

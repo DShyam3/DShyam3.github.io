@@ -3,6 +3,7 @@ import {
   hideFingerprint,
   matchFingerprint,
   parsePayee,
+  cardAccountIdsOf,
   shareTolerance,
   settledFingerprint,
   summarisePeople,
@@ -73,8 +74,26 @@ describe('parsePayee', () => {
   });
 
   it('bank formats never parse on a card', () => {
-    expect(parsePayee({ name: 'PRET A MANGER Hounslow GB', amount: 5 }, true)).toBeNull();
-    expect(parsePayee({ name: 'PRET A MANGER Hounslow GB', amount: 5 }, false)).not.toBeNull();
+    expect(parsePayee({ name: 'RIVERA S Dinner', amount: 5 }, true)).toBeNull();
+    expect(parsePayee({ name: 'RIVERA S Dinner', amount: 5 }, false)).not.toBeNull();
+  });
+
+  it('never reads a shop the merchant directory knows as a person', () => {
+    for (const name of [
+      'PRET A MANGER', 'PRET A MANGER Hounslow GB', 'WAITROSE A',
+      'To British Gas', 'To Octopus Energy', 'To Thames Water', 'To John Lewis', 'Payment to Virgin Media',
+      // Bank-printed initials forms of brands: the same shape as "J SMITH", so only the directory tells them apart.
+      'J SAINSBURY PLC', 'W M MORRISON', 'W H SMITH', 'To HMRC Self Assessment',
+    ]) {
+      expect(parsePayee({ name, amount: 5 }, false), name).toBeNull();
+      expect(parsePayee({ name, amount: 5 }, true), `${name} (card)`).toBeNull();
+    }
+    expect(parsePayee({ name: '', merchant: 'To British Gas', amount: 5 }, false)).toBeNull();
+    // Still a person: not in the directory.
+    expect(parsePayee({ name: 'To Jane Smith', amount: 5 }, false)?.key).toBe('SMITH J');
+    // Still a person: a first name that is also a brand is not the brand.
+    expect(parsePayee({ name: 'To Zara Smith', amount: 5 }, false)?.key).toBe('SMITH Z');
+    expect(parsePayee({ name: 'From Chase Brown', amount: -5 }, false)?.key).toBe('BROWN C');
   });
 
   it('falls back to merchant and collapses spaces', () => {
@@ -355,5 +374,15 @@ describe('summarisePeople: confirmed links and open shares', () => {
     const s = run(rows, { netting: [link('n1', 'p1', 'x'), link('n2', 'gone', 'x')] });
     expect(s.openShares).toEqual([]);
     expect(s.people).toEqual([]);
+  });
+});
+
+describe('cardAccountIdsOf', () => {
+  it('picks credit accounts and tl_card_ ids only', () => {
+    const ids = cardAccountIdsOf([
+      { id: 'a', type: 'credit' }, { id: 'tl_card_1' }, { id: 'b', type: 'checking' }, { id: 'c' },
+    ]);
+    expect([...ids].sort()).toEqual(['a', 'tl_card_1']);
+    expect(cardAccountIdsOf([]).size).toBe(0);
   });
 });

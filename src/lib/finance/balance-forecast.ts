@@ -28,6 +28,8 @@ export interface ForecastEvent {
   amount: number;
   label: string;
   billId?: string;
+  /** The credit card account this bill pays off. */
+  paysAccountId?: string;
 }
 
 export interface BalanceForecastInput {
@@ -175,7 +177,7 @@ export const forecastBalance = (input: BalanceForecastInput): BalanceForecast =>
       continue;
     }
     const pence = toPence(occurrence.amount)!;
-    events.push({ date: occurrence.date, kind: 'bill', amount: toPounds(pence), label: occurrence.name, billId: occurrence.billId });
+    events.push({ date: occurrence.date, kind: 'bill', amount: toPounds(pence), label: occurrence.name, billId: occurrence.billId, ...(occurrence.paysAccountId ? { paysAccountId: occurrence.paysAccountId } : {}) });
     addDelta(occurrence.date, -pence);
   }
 

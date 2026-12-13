@@ -270,11 +270,16 @@ export function computeLiquidCash(
 }
 
 export interface SafeToSpendUntilPayday {
-  /** startBalance - billsBeforePayday - liveCreditCardDebt, exactly; may be negative. */
+  /** startBalance - billsBeforePayday - cardDebtCounted, exactly; may be negative. */
   safeToSpend: number;
   startBalance: number;
   billsBeforePayday: number;
+  /** Total owed on open credit cards. */
   liveCreditCardDebt: number;
+  /** Card debt already inside billsBeforePayday: per card, min(owed, in-window bills that pay it). */
+  cardDebtInBills: number;
+  /** Card debt subtracted on top of the bills: per card, max(0, owed - repaid in window). */
+  cardDebtCounted: number;
   nextPayday: string | null;
   /** The payday (exclusive), or the last day of the month (inclusive) when none is known. */
   until: string;
@@ -292,7 +297,7 @@ export interface SafeToSpendUntilPayday {
  */
 export function safeToSpendUntilPayday(params: {
   forecast: BalanceForecast;
-  accounts: readonly { type: string; balance: number; closedOn?: string | null }[];
+  accounts: readonly { id?: string; type: string; balance: number; closedOn?: string | null }[];
   today: string;
 }): SafeToSpendUntilPayday | null {
   const { forecast, accounts, today } = params;
@@ -305,11 +310,25 @@ export function safeToSpendUntilPayday(params: {
   const inWindow = (d: string): boolean => d >= today && (nextPayday ? d < until : d <= until);
 
   const billsBeforePayday = round2(forecast.events.filter(e => e.kind === 'bill' && inWindow(e.date)).reduce((s, e) => s + e.amount, 0));
+  let inBillsP = 0;
+  let countedP = 0;
+  for (const c of accounts) {
+    if (c.type !== 'credit' || c.closedOn) continue;
+    const owedP = Math.max(0, Math.round(-c.balance * 100));
+    const repaidP = c.id === undefined ? 0 : forecast.events
+      .filter(e => e.kind === 'bill' && inWindow(e.date) && e.paysAccountId === c.id)
+      .reduce((s, e) => s + Math.round(e.amount * 100), 0);
+    inBillsP += Math.min(owedP, repaidP);
+    countedP += Math.max(0, owedP - repaidP);
+  }
+  const cardDebtCounted = countedP / 100;
   return {
-    safeToSpend: round2(forecast.startBalance - billsBeforePayday - liveCreditCardDebt),
+    safeToSpend: round2(forecast.startBalance - billsBeforePayday - cardDebtCounted),
     startBalance: forecast.startBalance,
     billsBeforePayday,
     liveCreditCardDebt,
+    cardDebtInBills: inBillsP / 100,
+    cardDebtCounted,
     nextPayday,
     until,
     overdueCount: forecast.overdue.length,

@@ -11,6 +11,8 @@
  */
 
 import { epochDay } from './dates';
+import { merchantSlug, resolveMerchant } from './merchant';
+import { MERCHANT_DIRECTORY } from './merchant-directory';
 import type { StoredTransactionNetting } from './tx-netting';
 
 export const PEOPLE_LOOKBACK_DAYS = 120;
@@ -159,6 +161,12 @@ const parseInternal = (
   isCard: boolean,
 ): InternalPayee | null => {
   const text = (tx.name || tx.merchant || '').trim().replace(/\s+/g, ' ');
+  // A shop the directory recognises is never a person ("PRET A MANGER" is not "A Pret").
+  const knownShop = (s: string): boolean => s !== '' && resolveMerchant(s).known;
+  // A From/To payee must be a directory key or alias outright: resolveMerchant also matches
+  // on the leading word, which would turn "To Zara Smith" into the shop Zara.
+  const exactShop = (s: string): boolean => MERCHANT_DIRECTORY[merchantSlug(s)] !== undefined;
+  if (knownShop(text) || knownShop((tx.merchant ?? '').trim())) return null;
 
   const m1 = P1.exec(text);
   if (m1) {
@@ -166,7 +174,7 @@ const parseInternal = (
     if ((dir === 'from' && tx.amount < 0) || (dir === 'to' && tx.amount > 0)) {
       // "Benjamin Hooper,benjamin Ryan Hooper": the bank repeats the name after a comma.
       const payee = m1[2].split(',')[0].trim().replace(TITLES, '');
-      if (isNameLike(payee)) {
+      if (!exactShop(payee) && isNameLike(payee)) {
         const words = payee.split(' ');
         let i = words.length;
         while (i > 1 && words[i - 1].length === 1) i--;
@@ -232,6 +240,10 @@ export const parsePayee = (
   const p = parseInternal(tx, isCard);
   return p ? { key: p.key, name: p.name, reference: p.reference } : null;
 };
+
+/** Card account ids: type 'credit', or a TrueLayer card id. Their rows only parse as people by the From/To format. */
+export const cardAccountIdsOf = (accounts: readonly { id: string; type?: string }[]): Set<string> =>
+  new Set(accounts.filter(a => a.type === 'credit' || a.id.startsWith('tl_card_')).map(a => a.id));
 
 export const matchFingerprint = (inflowId: string, parentId: string): string => `people-match:${inflowId}>${parentId}`;
 export const hideFingerprint = (personKey: string): string => `people-hide:${personKey}`;

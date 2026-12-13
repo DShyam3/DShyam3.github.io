@@ -72,6 +72,7 @@ export const INITIAL_NEW_RECURRING: Omit<RecurringBill, 'id' | 'amount'> & { amo
   tag: '',
   linkedBudgetItemId: '',
   linkedAccountId: '',
+  paysAccountId: '',
 };
 
 export const autoCategorizeRecurring = (name: string, recurringTemplates: RecurringTemplate[]) => {
@@ -206,6 +207,7 @@ export function buildAddedRecurringBill(
     tag: resolvedTag,
     linkedBudgetItemId: finalLinkedBudgetItemId || undefined,
     linkedAccountId: newRecurring.linkedAccountId || undefined,
+    paysAccountId: newRecurring.paysAccountId || undefined,
     provider: newRecurring.provider?.trim() || undefined,
   } as RecurringBill;
 

@@ -33,6 +33,10 @@ export interface FinanceYearReviewInput {
   ledger: readonly MockTransaction[];
   netWorthSeries: readonly NetWorthHistoryPoint[];
   subscriptionSlugs: ReadonlySet<string>;
+  /** Card account ids, so card rows follow the people-parsing card rule. */
+  cardAccountIds?: ReadonlySet<string>;
+  /** People-page hidden fingerprints: a hidden payee counts as a merchant, as on Merchants. */
+  dismissed?: ReadonlySet<string>;
 }
 
 export interface YearReviewCategory { name: string; amount: number; sharePercent: number }
@@ -60,7 +64,10 @@ export interface FinanceYearReview {
   topCategories: YearReviewCategory[];
   biggestMonth: YearReviewMonth | null;
   quietestMonth: YearReviewMonth | null;
+  /** Shares are of `spend` (all spending, people included), as in topCategories. */
   topMerchants: MerchantSpend[];
+  /** Gross £ paid to people in the year; not in any merchant. */
+  peopleSpend: number;
   merchantCount: number;
   subscriptionSpend: number;
   /** subscriptionSpend / spend * 100, 1dp; null when spend is 0. */
@@ -96,7 +103,7 @@ export function financeYearReview(input: FinanceYearReviewInput): FinanceYearRev
     if (!quietest || m.spend < quietest.spend) quietest = { key: m.key, spend: m.spend };
   }
 
-  const merchantYear = merchantSpendByYear(ledger, year);
+  const merchantYear = merchantSpendByYear(ledger, year, input.cardAccountIds, input.dismissed);
   const subscriptionPence = merchantYear.merchants
     .filter(m => subscriptionSlugs.has(m.slug))
     .reduce((sum, m) => sum + toPence(m.spend), 0);
@@ -116,7 +123,11 @@ export function financeYearReview(input: FinanceYearReviewInput): FinanceYearRev
     })),
     biggestMonth: biggest,
     quietestMonth: quietest,
-    topMerchants: merchantYear.merchants.slice(0, 5),
+    topMerchants: merchantYear.merchants.slice(0, 5).map(m => ({
+      ...m,
+      sharePercent: summary.spend > 0 ? round1((m.spend / summary.spend) * 100) : 0,
+    })),
+    peopleSpend: merchantYear.peopleSpend,
     merchantCount: merchantYear.merchantCount,
     subscriptionSpend: subscriptionPence / 100,
     subscriptionShareOfSpend: summary.spend > 0 ? round1((subscriptionPence / 100 / summary.spend) * 100) : null,

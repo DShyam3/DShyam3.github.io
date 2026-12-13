@@ -23,6 +23,8 @@ export interface BillOccurrence {
    */
   status: BillOccurrenceStatus;
   linkedAccountId?: string;
+  /** The credit card account this bill pays off. */
+  paysAccountId?: string;
   emoji?: string;
   provider?: string;
   category?: string;
@@ -90,6 +92,7 @@ const isPlaceable = (bill: RecurringBill, from: string, latestPayment?: string):
 const toOccurrence = (bill: RecurringBill, date: string, status: BillOccurrenceStatus): BillOccurrence => {
   const occurrence: BillOccurrence = { billId: bill.id, name: bill.name, amount: bill.amount, date, status };
   if (bill.linkedAccountId) occurrence.linkedAccountId = bill.linkedAccountId;
+  if (bill.paysAccountId) occurrence.paysAccountId = bill.paysAccountId;
   if (bill.emoji) occurrence.emoji = bill.emoji;
   if (bill.provider) occurrence.provider = bill.provider;
   if (bill.category) occurrence.category = bill.category;

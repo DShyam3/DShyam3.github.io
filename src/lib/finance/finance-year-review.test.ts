@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { financeYearReview } from './finance-year-review';
+import { hideFingerprint } from './people';
 import { monthlyCashFlow, summariseCashFlow } from './cash-flow';
 import type { MockTransaction } from './types';
 import type { NetWorthHistoryPoint } from './net-worth-history';
@@ -44,6 +45,32 @@ describe('financeYearReview', () => {
     expect(r.income).toBe(s.income);
     expect(r.spend).toBe(s.spend);
     expect(r.net).toBe(s.net);
+  });
+
+  it('shares merchants and categories over one denominator that includes people', () => {
+    const ledger = [
+      tx('2026-01-01', 60, 'Tesco', 'Groceries'),
+      { ...tx('2026-01-02', 40, 'To Jane Smith', 'Transfers'), name: 'To Jane Smith' },
+    ];
+    const r = financeYearReview({ year: 2026, today: '2026-06-01', ledger, netWorthSeries: [], subscriptionSlugs: none });
+    expect(r.spend).toBe(100);
+    expect(r.peopleSpend).toBe(40);
+    expect(r.topMerchants).toHaveLength(1);
+    expect(r.topMerchants[0].sharePercent).toBe(60);
+    expect(r.topCategories.find(c => c.name === 'Groceries')?.sharePercent).toBe(60);
+  });
+
+  it('passes the hidden people through: a hidden payee is a merchant, not people spend', () => {
+    const ledger = [
+      tx('2026-01-01', 60, 'Tesco', 'Groceries'),
+      { ...tx('2026-01-02', 40, 'To Jane Smith', 'Transfers'), name: 'To Jane Smith' },
+    ];
+    const r = financeYearReview({
+      year: 2026, today: '2026-06-01', ledger, netWorthSeries: [], subscriptionSlugs: none,
+      dismissed: new Set([hideFingerprint('SMITH J')]),
+    });
+    expect(r.peopleSpend).toBe(0);
+    expect(r.topMerchants).toHaveLength(2);
   });
 
   it('limits top categories to five with shares of spend', () => {

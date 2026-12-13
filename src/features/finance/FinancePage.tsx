@@ -526,7 +526,14 @@ function FinanceView() {
     if (!activeRecurring || !activeRecurring.name.trim() || !Number.isFinite(activeRecurring.amount) || activeRecurring.amount <= 0) return;
     if (activeRecurring.lastPaidDate && activeRecurring.lastPaidDate > todayISO) return;
     const previous = recurrings.find(bill => bill.id === activeRecurring.id);
-    const scheduled: RecurringBill = { ...activeRecurring, dueMonth: activeRecurring.dueMonth || 1 };
+    const scheduled: RecurringBill = {
+      ...activeRecurring,
+      dueMonth: activeRecurring.dueMonth || 1,
+      // The dialog shows a link to a closed or missing card as None; saving keeps what it shows.
+      paysAccountId: bankAccounts.some(a => a.id === activeRecurring.paysAccountId && a.type === 'credit' && !a.closedOn)
+        ? activeRecurring.paysAccountId
+        : '',
+    };
     // The covered period is a due date under the old schedule, so an edit maps
     // it onto the new one (see coverageAfterEdit). A bill with no stored
     // original works it out from the date alone, without early credit.

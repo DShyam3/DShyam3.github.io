@@ -9,6 +9,7 @@ import { computeUkTaxWrappers, reconstructNetWorthHistory } from '@/lib/finance/
 import { safeToSpendUntilPayday } from '@/lib/finance/pacing';
 import { holdingsMarketValue } from '@/lib/finance/net-worth';
 import { answerFinanceQuestion } from '@/lib/finance/ask-money';
+import { cardAccountIdsOf } from '@/lib/finance/people';
 
 const QUICK_PROMPTS = [
   'Active subscriptions',
@@ -26,6 +27,7 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
     investmentHoldings,
     netWorthHistory,
     payslips,
+    dismissedSuggestions,
   } = useFinanceData();
   const { forecast, ready } = balance;
   const [query, setQuery] = useState('');
@@ -59,13 +61,16 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
     const safeToSpend = ready ? safeToSpendUntilPayday({ forecast, accounts: bankAccounts, today }) : null;
     return answerFinanceQuestion(submitted, {
       spendingLedger,
+      // Same inputs usePeople gives summarisePeople, so Top merchants matches Merchants.
+      cardAccountIds: cardAccountIdsOf(bankAccounts),
+      dismissed: dismissedSuggestions,
       subscriptions,
       netWorth,
       taxWrappers,
       safeToSpend,
       today,
     });
-  }, [submitted, mockTransactions, spendingLedger, bankAccounts, debts, investmentHoldings, netWorthHistory, payslips, forecast, ready, today]);
+  }, [submitted, mockTransactions, spendingLedger, bankAccounts, dismissedSuggestions, debts, investmentHoldings, netWorthHistory, payslips, forecast, ready, today]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

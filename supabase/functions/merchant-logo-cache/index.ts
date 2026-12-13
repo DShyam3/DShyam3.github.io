@@ -68,9 +68,13 @@ const MERCHANT_ALIASES: Record<string, string> = {
   'tesco-stores': 'tesco', 'tesco-express': 'tesco', 'tesco-metro': 'tesco',
   'tesco-superstore': 'tesco',
   'sainsbury-s': 'sainsburys', 'sainsburys-s-mkt': 'sainsburys',
-  'sainsburys-local': 'sainsburys',
+  'sainsburys-local': 'sainsburys', 'j-sainsbury': 'sainsburys',
+  'j-sainsbury-plc': 'sainsburys', 'j-sainsburys': 'sainsburys',
   'asda-stores': 'asda', 'asda-superstore': 'asda',
   'wm-morrisons': 'morrisons', 'morrisons-daily': 'morrisons',
+  'wm-morrison': 'morrisons', 'w-m-morrison': 'morrisons', 'w-m-morrisons': 'morrisons',
+  'w-h-smith': 'whsmith', 'wh-smith': 'whsmith', 'whsmiths': 'whsmith',
+  'hmrc-self-assessment': 'hmrc', 'hmrc-paye': 'hmrc', 'hmrc-vat': 'hmrc', 'hmrc-gov-uk': 'hmrc',
   'aldi-stores': 'aldi', 'lidl-gb': 'lidl', 'waitrose-partners': 'waitrose',
   'co-op-group': 'co-op', 'coop': 'co-op', 'the-co-operative': 'co-op',
   'co-op-food': 'co-op',
@@ -136,7 +140,7 @@ const MERCHANT_CANONICAL = new Set<string>([
   'revolution-bars', 'papa-johns', 'cineworld', 'vue', 'hostelworld',
   'holiday-extras', 'lloyds', 'barclaycard', 'trading212', 'freetrade',
   'airbus', 'capgemini', 'mytutor', 'hsbc', 'santander', 'revolut', 'kraken',
-  'monzo', 'chase', 'vanguard', 'sei',
+  'monzo', 'chase', 'vanguard', 'sei', 'whsmith', 'hmrc',
 ])
 
 /**

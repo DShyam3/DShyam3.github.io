@@ -3983,3 +3983,33 @@ Reason: netting negative rows per merchant let pay from an employer that is also
 Boundary: `src/features/finance/surfaces/MerchantsSurface.tsx`, `src/features/finance/components/SpendPacingCard.tsx`, `src/lib/finance/uk-tax-core.ts`.
 
 Closure: uncommitted in the working tree on `main`, 2026-12-13. Not yet committed or shipped.
+
+### A name the merchant directory knows is never read as a person — 2026-12-13
+
+Decision: a payee the merchant directory recognises is never read as a person, so it stays in Merchants and out of People.
+
+Reason: bank initials forms such as "J SAINSBURY PLC" have exactly the shape of "J SMITH", and only the directory can tell a shop from a person. Reading by shape alone put shops on People and left them out of the merchant rankings.
+
+Boundary: initials-style shop names the directory does not know, such as a made-up "A B HARDWARE", can still read as people. Hide on People is the fix for each one, and a hidden payee counts as a merchant again. The opposite case also stands: a bank-format row whose surname is a brand, such as "COSTA J", reads as the shop, because "WAITROSE A" has the same shape. Hide cannot fix that one, since the person never reaches People. A "To/From" payee must match a directory name outright, so "To Zara Smith" stays a person. The directory gained bank spellings for Sainsbury's and Morrisons, plus WHSmith and HMRC.
+
+Closure: `src/lib/finance/people.ts` and `src/lib/finance/merchant-directory.ts`, committed and pushed to `main`, 2026-12-13.
+
+### A recurring bill can repay a card, and safe to spend counts the repayment once — 2026-12-13
+
+Decision: a bill may link to the credit card it pays off (`finance_recurring_bills.pays_account_id`). Safe to spend subtracts max(0, card owed − repayments in the window before payday), so a repayment is counted once rather than as both a bill and a card balance.
+
+Reason: a bill records only the account it is paid from, so a card repayment set up as a bill was subtracted twice. The link lets the card's balance absorb the bill that already covers it. Only the part of the balance that is covered is removed; any balance still owed stays in the figure.
+
+Boundary: `src/features/finance/components/SpendPacingCard.tsx` and the Add and Edit bill dialogs. The link is optional; a bill without one behaves as before.
+
+Closure: migration 20261213200000 applied to the hosted project with `supabase db push --linked`, 2026-12-13; the client change is committed and pushed to `main` the same day.
+
+### finance_tax_configs is dropped; its values live in the tax engine — 2026-12-13
+
+Decision: the `finance_tax_configs` table is dropped (migration 20261213200100). Student-loan thresholds are read only from the tax engine.
+
+Reason: the table was a second copy of values the engine already held. Nothing in the app read or wrote it, so keeping it only let the two drift. Its two rows matched the engine before the drop.
+
+Boundary: a JSON backup of the two rows is kept locally in `backups/`, which is git-ignored, so the values can be restored if needed. Stale worktrees that still reference the table are not updated by this entry.
+
+Closure: migration 20261213200100 applied to the hosted project with `supabase db push --linked`, 2026-12-13; the removal is committed and pushed to `main` the same day.

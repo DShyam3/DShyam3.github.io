@@ -32,6 +32,7 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
   onSave,
 }) => {
   if (!activeRecurring) return null;
+  const openCards = bankAccounts.filter(a => a.type === 'credit' && !a.closedOn);
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!busy) onOpenChange(open); }}>
@@ -252,6 +253,27 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
               </SelectContent>
             </Select>
           </div>
+
+          {(openCards.length > 0 || activeRecurring.paysAccountId) && (
+            <div className="space-y-1">
+              <Label htmlFor="edit-rec-pays-card" className="text-xs font-mono text-muted-foreground">Pays off a card</Label>
+              <Select
+                value={openCards.some(c => c.id === activeRecurring.paysAccountId) ? activeRecurring.paysAccountId : 'none'}
+                onValueChange={(val) => setActiveRecurring({ ...activeRecurring, paysAccountId: val === 'none' ? '' : val })}
+              >
+                <SelectTrigger id="edit-rec-pays-card" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+                  <SelectValue placeholder="None" />
+                </SelectTrigger>
+                <SelectContent className="rounded-lg border-border/40 font-mono">
+                  <SelectItem value="none" className="text-xs">None</SelectItem>
+                  {openCards.map(acc => (
+                    <SelectItem key={acc.id} value={acc.id} className="text-xs">{acc.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">Counted once in safe to spend: it comes off this card's balance.</p>
+            </div>
+          )}
 
           <DialogFooter className="pt-3 gap-2 sm:gap-0">
             <Button variant="outline" type="button" disabled={busy} onClick={() => onOpenChange(false)} className="rounded-lg h-8 px-3 text-xs font-mono">Cancel</Button>
