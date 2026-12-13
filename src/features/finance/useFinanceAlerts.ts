@@ -9,7 +9,7 @@ import { useMemo } from 'react';
 import { useFinanceData } from './FinanceDataContext';
 import { useFinanceTotals } from './useFinanceTotals';
 import { useRecurringEvidence } from './useRecurringEvidence';
-import { countTransactionExceptions, deriveAlerts, rateInForce, type FinanceAlert } from '@/lib/finance';
+import { cashRateOf, countTransactionExceptions, deriveAlerts, rateInForce, type FinanceAlert } from '@/lib/finance';
 import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { isDueThisMonth } from './finance-defaults';
 import { usePeople } from './next/income/usePeople';
@@ -42,6 +42,7 @@ export function useFinanceAlerts(today: string): FinanceAlert[] {
       totalBudget,
       totalSpent,
       liquidAssets,
+      cashRatePercent: cashRateOf(bankAccounts),
       emergencyFundTarget: emergency?.targetAmount ?? 0,
       unreviewedCount: countTransactionExceptions(spendingLedger),
       bills: recurrings.map(r => ({

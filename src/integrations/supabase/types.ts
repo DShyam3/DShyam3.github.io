@@ -430,6 +430,7 @@ export type Database = {
           credit_limit: number | null
           emoji: string | null
           id: string
+          interest_rate: number | null
           is_default: boolean
           issuer: string | null
           name: string
@@ -451,6 +452,7 @@ export type Database = {
           credit_limit?: number | null
           emoji?: string | null
           id: string
+          interest_rate?: number | null
           is_default?: boolean
           issuer?: string | null
           name: string
@@ -471,6 +473,7 @@ export type Database = {
           credit_limit?: number | null
           emoji?: string | null
           id?: string
+          interest_rate?: number | null
           is_default?: boolean
           issuer?: string | null
           name?: string

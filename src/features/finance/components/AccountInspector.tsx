@@ -580,6 +580,7 @@ export function AccountInspector({
     account.issuer,
     identifier || null,
     account.type,
+    account.interestRate != null ? `Interest: ${account.interestRate}% AER` : null,
     wrapperLabel,
     account.closedOn ? `Closed ${account.closedOn}` : null,
   ].filter(Boolean);

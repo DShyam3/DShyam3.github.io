@@ -43,7 +43,9 @@ function phrase(alert: FinanceAlert): string {
     case 'goal_off_track':
       return `${alert.goalName} needs ${plural(alert.monthsNeeded, 'month', 'months')} at the current rate but has ${alert.monthsAvailable}.`;
     case 'costly_debt_beside_cash':
-      return `${formatGBP(alert.costlyDebtTotal)} of debt charges ${alert.aprThresholdPercent}% or more (highest: ${alert.highestAprDebtName} at ${alert.highestAprPercent}%), while ${formatGBP(alert.spareCash)} of cash sits above your emergency fund. A year's interest on the ${formatGBP(alert.coverable)} that cash could clear is about ${formatGBP(alert.annualInterestCovered)}.`;
+      return alert.cashRatePercent === null
+        ? `${formatGBP(alert.costlyDebtTotal)} of debt charges ${alert.aprThresholdPercent}% or more (highest: ${alert.highestAprDebtName} at ${alert.highestAprPercent}%), while ${formatGBP(alert.spareCash)} of cash sits above your emergency fund. A year's interest on the ${formatGBP(alert.coverable)} that cash could clear is about ${formatGBP(alert.annualInterestCovered)}.`
+        : `${formatGBP(alert.costlyDebtTotal)} of debt charges more than the ${alert.cashRatePercent}% AER your best cash account pays (highest: ${alert.highestAprDebtName} at ${alert.highestAprPercent}%), while ${formatGBP(alert.spareCash)} of cash sits above your emergency fund. Clearing the ${formatGBP(alert.coverable)} that cash could clear would save about ${formatGBP(alert.annualInterestCovered)} a year, after the interest the cash stops earning.`;
     case 'credit_utilisation_high':
       return `Cards are ${alert.utilisationPercent}% used (${formatGBP(alert.totalOwed)} of ${formatGBP(alert.totalLimit)} in known limits), above ${alert.thresholdPercent}%. Highest: ${alert.highestCardName} at ${alert.highestCardPercent}%.`;
     case 'no_budget':

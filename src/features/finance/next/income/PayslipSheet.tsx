@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, EyeOff } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useToast } from '@/hooks/use-toast';
@@ -11,7 +10,7 @@ import { useFinanceData } from '../../FinanceDataContext';
 import { uploadFinanceDocument } from '../../finance-storage';
 import { extractPayslipFromPdf } from '../../payslip-pdf';
 import { formatGBP } from '../../utils/calculations';
-import { useGlobalFiguresHidden } from '../../useHiddenFigures';
+import { ShowFiguresButton } from '../../components/ShowFiguresButton';
 import {
   PAYSLIP_MONEY, canBeNegative, draftOf, fillDraftFromRead, parseMoney, payslipFromDraft, type PayslipDraft, type PayslipMoneyKey,
 } from './payslips-model';
@@ -41,7 +40,6 @@ function PayslipBody({ target, reveal, onReveal, onClose, onSwitch, onDelete, on
     settings, setSettings, saveDataToSupabase,
   } = useFinanceData();
   const { toast } = useToast();
-  const figuresHidden = useGlobalFiguresHidden();
   const editing = target === 'new' ? null : target;
   const [blank] = useState(() => draftOf(null, new Date().toLocaleDateString('en-CA')));
   const [draft, setDraft] = useState<PayslipDraft>(() => (editing ? draftOf(editing, blank.payDate) : blank));
@@ -217,13 +215,8 @@ function PayslipBody({ target, reveal, onReveal, onClose, onSwitch, onDelete, on
       <SheetHeader className="pr-10 text-left">
         <div className="flex flex-wrap items-center justify-between gap-x-2">
           <SheetTitle>{editing ? 'Edit payslip' : 'Add a payslip'}</SheetTitle>
-          {figuresHidden && (
-            // The sheet asks for the figures to be checked, so they can be shown here without leaving it.
-            <button type="button" onClick={() => onReveal(!reveal)} className={cn(BUTTON, '-ml-3 shrink-0 gap-2 px-3 text-muted-foreground hover:text-foreground')}>
-              {reveal ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
-              {reveal ? 'Hide figures' : 'Show figures'}
-            </button>
-          )}
+          {/* The sheet asks for the figures to be checked, so they can be shown here without leaving it. */}
+          <ShowFiguresButton shown={reveal} onToggle={() => onReveal(!reveal)} className="-ml-3 min-h-11" />
         </div>
         <SheetDescription>
           {editing ? 'Correct any figure to match the payslip.' : 'Type the figures as the payslip shows them.'}

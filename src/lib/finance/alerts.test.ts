@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cashRateOf,
   deriveAlerts,
   COSTLY_DEBT_APR_PERCENT,
   CREDIT_UTILISATION_THRESHOLD_PERCENT,
@@ -23,6 +24,7 @@ const base: AlertInput = {
   debts: [],
   creditCards: [],
   creditBureaus: [],
+  cashRatePercent: null,
 };
 
 const codes = (a: FinanceAlert[]) => a.map(x => x.code);
@@ -151,6 +153,7 @@ describe('costly debt beside idle cash', () => {
       highestAprDebtName: 'Store card',
       highestAprPercent: 24.9,
       aprThresholdPercent: COSTLY_DEBT_APR_PERCENT,
+      cashRatePercent: null,
     });
   });
 
@@ -233,6 +236,56 @@ describe('costly debt beside idle cash', () => {
       '2026-09-15',
     );
     expect(codes(a)).not.toContain('costly_debt_beside_cash');
+  });
+
+  describe('with a stated cash rate', () => {
+    const withRate = (cashRatePercent: number | null, liquidAssets: number, debts: AlertDebt[]) =>
+      deriveAlerts({ ...base, cashRatePercent, liquidAssets, emergencyFundTarget: 8000, debts }, '2026-09-15')
+        .find(x => x.code === 'costly_debt_beside_cash');
+
+    it('fires for a 6% loan that the 10% fallback would ignore', () => {
+      const alert = withRate(4, 11000, [debt({ type: 'personal', aprPercent: 6, balance: 2000 })]);
+      // 2000 * (6 - 4) / 100
+      expect(alert).toMatchObject({ annualInterestCovered: 40, aprThresholdPercent: 4 });
+    });
+
+    it('ignores a loan exactly at the cash rate', () => {
+      expect(withRate(4, 11000, [debt({ type: 'personal', aprPercent: 4, balance: 2000 })])).toBeUndefined();
+    });
+
+    it('counts a 24.9% card at (APR - cash rate) of what spare cash covers', () => {
+      const alert = withRate(4, 11000, [debt({ aprPercent: 24.9, balance: 2400 })]);
+      expect(alert).toMatchObject({ coverable: 2400, annualInterestCovered: 501.6 });
+    });
+
+    it('applies the noise floor to the net figure', () => {
+      // Gross 1000 * 6% = 60, net 1000 * 2% = 20.
+      expect(withRate(4, 9000, [debt({ aprPercent: 6, balance: 2000 })])).toBeUndefined();
+      expect(withRate(null, 9000, [debt({ aprPercent: 6, balance: 2000 })])).toBeUndefined();
+      expect(MIN_ANNUAL_INTEREST_WORTH_NOTING).toBe(25);
+    });
+
+    it('allocates highest APR first and nets each pound', () => {
+      const alert = withRate(4, 11000, [
+        debt({ id: 'd1', name: 'Store card', aprPercent: 24.9, balance: 2400 }),
+        debt({ id: 'd2', name: 'Personal loan', aprPercent: 12, balance: 5000 }),
+      ]);
+      // 2400 * 20.9% + 600 * 8% = 501.6 + 48
+      expect(alert).toMatchObject({ coverable: 3000, annualInterestCovered: 549.6 });
+    });
+
+    it('treats a rate of 0 as every positive-APR debt eligible, net equal to gross', () => {
+      const alert = withRate(0, 11000, [debt({ aprPercent: 3, balance: 2000 })]);
+      expect(alert).toMatchObject({ annualInterestCovered: 60, aprThresholdPercent: 0, cashRatePercent: 0 });
+      expect(withRate(0, 11000, [debt({ aprPercent: 0, balance: 2000 })])).toBeUndefined();
+    });
+
+    it('carries the cash rate, or null on the fallback', () => {
+      const debts = [debt({ aprPercent: 24.9, balance: 2400 })];
+      expect(withRate(4, 11000, debts)).toMatchObject({ cashRatePercent: 4 });
+      expect(withRate(null, 11000, debts)).toMatchObject({ cashRatePercent: null, aprThresholdPercent: 10 });
+      expect(withRate(NaN, 11000, debts)).toMatchObject({ cashRatePercent: null });
+    });
   });
 
   it('breaks ties deterministically by id', () => {
@@ -451,5 +504,23 @@ describe('people alerts', () => {
   });
   it('stays quiet with nothing to match', () => {
     expect(deriveAlerts({ ...base, people: { paidBackCount: 0, paidBackTotal: 0, openCount: 0, openTotal: 0 } }, '2026-12-12')).toEqual([]);
+  });
+});
+
+describe('cashRateOf', () => {
+  const acct = (type: string, balance: number, interestRate?: number | null) => ({ type, balance, interestRate });
+  it('is the best stated rate when every current and savings account holding money states one', () => {
+    expect(cashRateOf([acct('checking', 1_000, 0), acct('savings', 20_000, 4.5)])).toBe(4.5);
+  });
+  it('is unknown when any account holding cash leaves its rate out', () => {
+    expect(cashRateOf([acct('checking', 1_000, 0), acct('savings', 20_000)])).toBeNull();
+    expect(cashRateOf([acct('checking', 1_000, 0), acct('savings', 20_000, null)])).toBeNull();
+  });
+  it('ignores empty accounts and accounts that are not cash', () => {
+    expect(cashRateOf([acct('savings', 5_000, 3), acct('savings', 0), acct('credit', -400), acct('investment', 9_000)])).toBe(3);
+  });
+  it('is unknown with no cash at all, or a rate that is not a number', () => {
+    expect(cashRateOf([])).toBeNull();
+    expect(cashRateOf([acct('savings', 5_000, Number.NaN)])).toBeNull();
   });
 });

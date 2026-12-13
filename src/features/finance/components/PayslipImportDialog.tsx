@@ -25,8 +25,8 @@ import { formatGBP } from '@/features/finance/utils/calculations';
 import { checkPayslip, findDuplicatePayslip, findMissingPayslipMonths, parsePayslipFilename, parsedFieldCount, type Payslip } from '@/lib/finance';
 import { cn } from '@/lib/utils';
 import { formatDate } from '@/lib/format-date';
-import { AlertTriangle, Ban, Check, Eye, EyeOff, FolderOpen, Upload } from 'lucide-react';
-import { useGlobalFiguresHidden } from '../useHiddenFigures';
+import { AlertTriangle, Ban, Check, FolderOpen, Upload } from 'lucide-react';
+import { ShowFiguresButton } from './ShowFiguresButton';
 
 type OrgRef = { name: string; aliases?: readonly string[]; logoUrl?: string | null };
 
@@ -99,7 +99,6 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [isImporting, setIsImporting] = useState(false);
   const [revealFigures, setRevealFigures] = useState(false);
-  const globalFiguresHidden = useGlobalFiguresHidden();
   const folderInputRef = useRef<HTMLInputElement>(null);
 
   const handleFiles = async (files: FileList | null) => {
@@ -196,18 +195,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
         <DialogHeader>
           <div className="flex items-center justify-between gap-2 pr-8">
             <DialogTitle className="text-sm uppercase tracking-wider font-semibold text-foreground">Import payslips</DialogTitle>
-            {globalFiguresHidden && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setRevealFigures(v => !v)}
-                className="h-7 px-2 text-xs gap-2 text-muted-foreground hover:text-foreground shrink-0"
-              >
-                {revealFigures ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
-                {revealFigures ? 'Hide figures' : 'Show figures'}
-              </Button>
-            )}
+            <ShowFiguresButton shown={revealFigures} onToggle={() => setRevealFigures(v => !v)} className="text-xs" />
           </div>
           <DialogDescription className="text-xs text-muted-foreground">
             Files are read in this tab. Check them before importing.

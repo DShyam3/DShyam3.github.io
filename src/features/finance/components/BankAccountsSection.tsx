@@ -75,6 +75,17 @@ export default function BankAccountsSection() {
     return Number.isFinite(parsed) ? Math.max(0, parsed) : null;
   };
 
+  /* Typed as text so "4." survives; blank is unknown (null), anything outside 0-100 is invalid (undefined). */
+  const parseRate = (value: string): number | null | undefined => {
+    if (value.trim() === '') return null;
+    const parsed = Number(value);
+    return Number.isFinite(parsed) && parsed >= 0 && parsed <= 100 ? parsed : undefined;
+  };
+  const hasRate = (type: BankAccount['type']) => type === 'checking' || type === 'savings';
+  const rateError = () => toast({ title: 'Error', description: 'Interest rate must be between 0 and 100.', variant: 'destructive' });
+  const [newRateText, setNewRateText] = useState('');
+  const [editRateText, setEditRateText] = useState('');
+
   const [isAddAccountOpen, setIsAddAccountOpen] = useState(false);
   const [isEditAccountOpen, setIsEditAccountOpen] = useState(false);
   const [isConnectionsOpen, setIsConnectionsOpen] = useState(false);
@@ -99,6 +110,7 @@ export default function BankAccountsSection() {
   const closeAddAccount = () => {
     draftId.current = null;
     setIsAddAccountOpen(false);
+    setNewRateText('');
     setNewAccount({ name: '', type: 'checking', issuer: '', balance: '', annualFee: '', openedOn: null, useCase: '', emoji: '', color: 'hsl(var(--muted-foreground))' });
   };
   const saveAccounts = async (updated: BankAccount[]) => {
@@ -121,8 +133,11 @@ export default function BankAccountsSection() {
       toast({ title: 'Error', description: 'Please fill in name and issuer.', variant: 'destructive' });
       return;
     }
+    const rate = hasRate(newAccount.type) ? parseRate(newRateText) : null;
+    if (rate === undefined) { rateError(); return; }
     const created: BankAccount = {
       ...newAccount,
+      interestRate: rate,
       balance: newAccount.balance === '' ? 0 : newAccount.balance,
       annualFee: newAccount.annualFee === '' ? 0 : newAccount.annualFee,
       emoji: newAccount.emoji || getAccountDefaultEmoji(newAccount.type, newAccount.name),
@@ -142,10 +157,13 @@ export default function BankAccountsSection() {
       toast({ title: 'Account no longer available', variant: 'destructive' });
       return;
     }
+    const rate = hasRate(activeAccount.type) ? parseRate(editRateText) : null;
+    if (rate === undefined) { rateError(); return; }
+    const edited = { ...activeAccount, interestRate: rate };
     // Only the fields changed in the dialog, applied to the account as it is
     // now: the dialog's copy dates from when it opened, and a bank sync since
     // may have moved the balance.
-    const changed = editBase ? editedFields(editBase, activeAccount) : activeAccount;
+    const changed = editBase ? editedFields(editBase, edited) : edited;
     const updated = bankAccounts.map(a => a.id === activeAccount.id ? { ...a, ...changed } : a);
     if (!(await saveAccounts(updated))) return;
     setIsEditAccountOpen(false);
@@ -308,7 +326,7 @@ export default function BankAccountsSection() {
                         spendingTransactions={spendingLedger}
                         exclusionsUnreliable={exclusionsUnreliable}
                         bills={recurrings}
-                        onEdit={() => { setActiveAccount(account); setEditBase(account); setIsEditAccountOpen(true); }}
+                        onEdit={() => { setActiveAccount(account); setEditBase(account); setEditRateText(account.interestRate == null ? '' : String(account.interestRate)); setIsEditAccountOpen(true); }}
                         onToggleClosed={() => handleToggleClosedAccount(account)}
                         onDelete={() => handleDeleteAccount(account.id)}
                       />
@@ -343,7 +361,7 @@ export default function BankAccountsSection() {
                     spendingTransactions={spendingLedger}
                     exclusionsUnreliable={exclusionsUnreliable}
                     bills={recurrings}
-                    onEdit={() => { setActiveAccount(account); setEditBase(account); setIsEditAccountOpen(true); }}
+                    onEdit={() => { setActiveAccount(account); setEditBase(account); setEditRateText(account.interestRate == null ? '' : String(account.interestRate)); setIsEditAccountOpen(true); }}
                     onToggleClosed={() => handleToggleClosedAccount(account)}
                     onDelete={() => handleDeleteAccount(account.id)}
                   />
@@ -592,6 +610,19 @@ export default function BankAccountsSection() {
                 />
               </div>
             )}
+            {hasRate(newAccount.type) && (
+              <div className="space-y-1">
+                <Label htmlFor="acc-rate" className="text-xs font-mono text-muted-foreground">Interest (AER %)</Label>
+                <Input
+                  id="acc-rate"
+                  inputMode="decimal"
+                  placeholder="4.5"
+                  value={newRateText}
+                  onChange={(e) => setNewRateText(e.target.value)}
+                  className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
+                />
+              </div>
+            )}
             <div className="space-y-1">
               <Label htmlFor="acc-opened" className="text-xs font-mono text-muted-foreground">Opened Date (optional)</Label>
               <Input
@@ -739,6 +770,19 @@ export default function BankAccountsSection() {
                     placeholder="Leave blank if unknown"
                     value={activeAccount.creditLimit ?? ''}
                     onChange={(e) => setActiveAccount({ ...activeAccount, creditLimit: parseCreditLimit(e.target.value) })}
+                    className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
+                  />
+                </div>
+              )}
+              {hasRate(activeAccount.type) && (
+                <div className="space-y-1">
+                  <Label htmlFor="edit-acc-rate" className="text-xs font-mono text-muted-foreground">Interest (AER %)</Label>
+                  <Input
+                    id="edit-acc-rate"
+                    inputMode="decimal"
+                    placeholder="4.5"
+                    value={editRateText}
+                    onChange={(e) => setEditRateText(e.target.value)}
                     className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                   />
                 </div>

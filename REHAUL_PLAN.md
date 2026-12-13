@@ -181,10 +181,7 @@ bureau data: a `finance_card_products` table seeded by hand today, fed by a
 provider later, with the recommendation logic written against the table rather
 than against whatever fills it.
 
-**Open:** no account interest rates (AER) are stored; the 10% APR bound in the
-costly-debt alert stands in for what cash earns. Storing AER would let the rule
-compare debt against actual cash rates. Also: `finance_student_loan_rates.bank_rate_percent`
-is NULL in every seeded row.
+**Open:** `finance_student_loan_rates.bank_rate_percent` is NULL in every seeded row.
 
 ### Student loan — pending top-up and refund direction
 
@@ -310,9 +307,7 @@ priority.
 
 ### Income & tax — what the old page had that the new one lacks
 
-The old Tax & Pay page is deleted (`REHAUL_HISTORY.md`, 2026-12-12). Still open:
-
-- **Boundary plans in the neighbouring years** still leave out that year's carry-over, bought leave and bank-holiday overrides, so with those set the boundary months can differ from that year's own page.
+Nothing is left: the old Tax & Pay page is deleted (`REHAUL_HISTORY.md`, 2026-12-12).
 
 ### CI runtime
 

@@ -72,6 +72,15 @@ describe('a stored row compared as the page shows it', () => {
     expect(changedColumns(bankAccountRow(bankAccountFromRow(stored), PROFILE), bankAccountRow(shown, PROFILE))).toEqual({});
   });
 
+  it('a bank account keeps its interest rate, and an unstated one stays null', () => {
+    const stored = { id: 'b1', name: 'Saver', type: 'savings', balance: 1, interest_rate: '4.1' } as never;
+    expect(bankAccountFromRow(stored).interestRate).toBe(4.1);
+    expect(bankAccountRow(bankAccountFromRow(stored), PROFILE).interest_rate).toBe(4.1);
+    const none = { ...(stored as object), interest_rate: null } as never;
+    expect(bankAccountFromRow(none).interestRate).toBeNull();
+    expect(bankAccountRow(bankAccountFromRow(none), PROFILE).interest_rate).toBeNull();
+  });
+
   it('a holiday without a half day stored as NULL reads the same as a full day', () => {
     const stored = { id: 'h1', start_date: '2026-10-01', end_date: '2026-10-01', occasion: null, count: 1, type: 'holiday', half_day: null } as never;
     const shown = holidayFromRow(stored);
