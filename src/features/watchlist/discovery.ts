@@ -1,6 +1,6 @@
 import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
 import { libraryShelf, libraryStatus, nextAirDate, type LibraryType } from './library-state';
-import { avoidedGenres, SEEN_STATUSES, type TasteProfile } from './taste-profile';
+import { avoidedGenres, recentWatchWeight, SEEN_STATUSES, type TasteProfile } from './taste-profile';
 import type { TMDBSearchItem } from './tmdb-types';
 import { languageDisplayName } from './language-groups';
 
@@ -109,10 +109,10 @@ export function discoverySeeds(
     .filter((item) => (type === 'all' || item.media_type === type) && item.tmdb_id && !blocked.has(discoveryKey(item.media_type, item.tmdb_id)))
     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '') || a.title.localeCompare(b.title))
     .map((item): DiscoverySeed => ({ id: item.tmdb_id!, media: item.media_type, title: item.title, reason: `Because you favourited ${item.title}`, limit: SEED_LIMITS.loved, seen: true }));
-  const recent = usable
+  const dated = usable
     .filter((item) => item.watched_at)
-    .sort((a, b) => (b.watched_at ?? '').localeCompare(a.watched_at ?? '') || Number(hasFranchise(b)) - Number(hasFranchise(a)))
-    .map((item) => seed(item, `Because you watched ${item.title}`));
+    .sort((a, b) => (b.watched_at ?? '').localeCompare(a.watched_at ?? '') || Number(hasFranchise(b)) - Number(hasFranchise(a)));
+  const recent = dated.map((item) => seed(item, `Because you watched ${item.title}`));
   const watching = usable
     // Any started show with episodes in play: mid-season, kept up with, or
     // between seasons on To watch.
@@ -141,7 +141,17 @@ export function discoverySeeds(
   const strong = ordered.slice(0, ROTATING_POOL);
   if (strong.length === 0) return ordered;
   const offset = (weekIndex(today) * SEEDS_PER_PAGE) % strong.length;
-  return [...strong.slice(offset), ...strong.slice(0, offset), ...ordered.slice(ROTATING_POOL)];
+  const rotated = [...strong.slice(offset), ...strong.slice(0, offset), ...ordered.slice(ROTATING_POOL)];
+  // Keep one current watch in the first batch even when the weekly rotation passes it.
+  const latest = dated.find(item => recentWatchWeight(item, status.get(item)!, today) > 0);
+  if (latest) {
+    const index = rotated.findIndex(s => s.media === mediaOf(latest) && s.id === latest.tmdb_id);
+    if (index >= SEEDS_PER_PAGE) {
+      const [current] = rotated.splice(index, 1);
+      rotated.splice(SEEDS_PER_PAGE - 1, 0, current);
+    }
+  }
+  return rotated;
 }
 
 /** One from each list in turn, keeping each list's own order. */
@@ -360,8 +370,8 @@ export function interleaveFreshBySeed(
   score?: (item: DiscoveryItem) => number,
   /** Each seed's share (its `limit`); four when not given. */
   limitOf?: (seedKey: string) => number,
-  /** The one preview already shown from each source, before consensus settled. */
-  previewBySeed?: ReadonlyMap<string, number>,
+  /** Titles already shown from each source before all credits arrived. */
+  shownBySeed?: ReadonlyMap<string, ReadonlySet<number>>,
 ): DiscoveryItem[] {
   const fresh = items.filter((item) => !known.has(discoveryKey(item.media, item.id)));
   if (!score) return interleaveBySeed(fresh, limitOf);
@@ -370,7 +380,7 @@ export function interleaveFreshBySeed(
   const ranked = fresh
     .map((item, index) => {
       const key = item.seedKey ?? '';
-      const fit = item.wildcard ? 0 : previewBySeed?.get(key) === item.id ? Infinity : score(item);
+      const fit = item.wildcard ? 0 : shownBySeed?.get(key)?.has(item.id) ? Infinity : score(item);
       return { item, index, seed: seedOrder.get(key)!, fit };
     })
     .sort((a, b) => a.seed - b.seed || b.fit - a.fit || a.index - b.index)

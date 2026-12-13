@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { keepPreviousData, useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
+import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { MAX_PERSISTED_AGE_MS } from '@/lib/query-cache-persistence';
 import { useWatchlist } from './useWatchlist';
@@ -56,8 +55,12 @@ import {
   type UniverseLibraryFilm,
 } from './franchise';
 import { POSTER_BASE } from './components/franchise/EntryList';
-import { sourceItems, useDiscoveryPages } from './useDiscoveryPages';
-import { request, seedSources, sourcesForMediaPage, upcomingQuery, walkSlot } from './discovery-requests';
+import { siteQueue } from '@/hooks/site-queue';
+import { recommendationTasks } from './discovery-warmup';
+import { nextDiscoveryPage, sourceItems, useDiscoveryPages } from './useDiscoveryPages';
+import {
+  discoveryPeople, historyFilmsQuery, personCreditsQuery, request, seedSources, sourcesForMediaPage, upcomingQuery, walkSlot,
+} from './discovery-requests';
 import { collectionPartsQuery } from './collection-parts-query';
 import { yearOf, type DismissSource } from './discovery-answers';
 import { isNotFound, useTMDB } from './useTMDB';
@@ -75,19 +78,11 @@ import {
 } from './taste-profile';
 import { languageDisplayName } from './language-groups';
 import {
-  MIN_CREDIT_VOTES,
-  PEOPLE_PER_ROLE,
-  historyPeople,
+  PEOPLE_AFFINITY_BOOST,
   lovedPeopleMovieKeys,
-  matchPerson,
   personAnnouncedItems,
-  personCreditDate,
   personHistoryItems,
-  type PersonCreditEntry,
-  type PersonSearchResult,
-  type WatchedFilmCredits,
 } from './history-sources';
-import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import type { TMDBCollection, TMDBSearchResponse } from './tmdb-types';
 
 /** TMDB stops paging at 500; the filler never needs to go that far. */
@@ -192,7 +187,8 @@ export function useDiscovery(type: LibraryType, visible: {
 }) {
   const { watchlist, favourites, loading, ratingsStatus } = useWatchlist();
   const { getCollection, getTvSpinoffs, getFilmUniverses } = useTMDB();
-  const { isAdmin } = useAuth();
+  const { isAdmin, confirmedAdmin, session, mfaRequired } = useAuth();
+  const client = useQueryClient();
   const {
     answers,
     answersSettled,
@@ -614,79 +610,19 @@ export function useDiscovery(type: LibraryType, visible: {
   const recommendationsSettled =
     (type === 'tv' || !movieRecommendations.isPending) && (type === 'movie' || !tvRecommendations.isPending);
 
-  // From the whole history: the directors and leads of the films most
-  // watched, and their best-known other films (see history-sources.ts).
-  // Credits are not in the library list, so one read fetches them; a
-  // visitor's read skips hidden and stopped titles, as their seeds do.
+  // Credits load alongside the library. Wait for the ratings before choosing people.
   const historyFilms = useQuery({
-    queryKey: ['watchlist', 'discovery-history-films', isAdmin],
-    enabled: !loading && (type !== 'tv' || visible.upcoming),
-    staleTime: 60 * 60 * 1000,
-    retry: false,
-    queryFn: async (): Promise<{ id: number; tmdb_id: number | null; directors: string[] | null; top_cast: string[] | null }[]> => {
-      const { data, error } = await selectAllPages((from, to) => supabase
-        .from('movies')
-        .select('id, tmdb_id, directors, top_cast, library_state', { count: 'exact' })
-        .eq('watched', true)
-        .order('id', { ascending: true })
-        .range(from, to), (row) => String(row.id));
-      if (error) throw new Error(error.message);
-      return data
-        .filter((row) => isAdmin || (row.library_state !== 'hidden' && row.library_state !== 'stopped'))
-        .map((row) => ({ id: row.id, tmdb_id: row.tmdb_id, directors: row.directors, top_cast: row.top_cast }));
-    },
+    ...historyFilmsQuery(isAdmin),
+    enabled: type !== 'tv' || visible.upcoming,
   });
-  const watchedFilmCredits = useMemo((): WatchedFilmCredits[] => {
-    const rows = historyFilms.data ?? [];
-    if (rows.length === 0) return [];
-    const ratingById = new Map<string, number | null>();
-    for (const item of watchlist) {
-      if (item.category === 'Movies') ratingById.set(item.id, item.personal_rating ?? null);
-    }
-    const favMovieIds = new Set(
-      favourites.filter((f) => f.media_type === 'movie' && f.tmdb_id).map((f) => f.tmdb_id!),
-    );
-    return rows.map((row) => ({
-      directors: row.directors,
-      top_cast: row.top_cast,
-      rating: ratingById.get(String(row.id)) ?? null,
-      favourite: row.tmdb_id != null && favMovieIds.has(row.tmdb_id),
-    }));
-  }, [historyFilms.data, watchlist, favourites]);
   const people = useMemo(
-    () => historyPeople(watchedFilmCredits, week, visible.upcoming ? PEOPLE_PER_ROLE : 2)
-      .filter((person) => !visible.upcoming || person.loved),
-    [watchedFilmCredits, week, visible.upcoming],
+    () => libraryReady ? discoveryPeople(historyFilms.data ?? [], watchlist, favourites, week, visible.upcoming) : [],
+    [libraryReady, historyFilms.data, watchlist, favourites, week, visible.upcoming],
   );
-  // Two calls a person, on the walk's share: the walk reads its cache and
-  // rarely calls TMDB, and these are background work like it. Fresh for a
-  // week in an open tab, since a person's best-known films change slowly;
-  // the browser's saved copy lasts a day (query-cache-persistence.ts).
   const personCredits = useQueries({
     queries: people.map((person) => ({
-      queryKey: ['watchlist', 'discovery-person', 'v3', person.role, person.name],
+      ...personCreditsQuery(person, start),
       enabled: (type !== 'tv' && visible.likelySeen) || visible.upcoming,
-      staleTime: 7 * 24 * 60 * 60 * 1000,
-      retry: false,
-      queryFn: async (): Promise<{ cast: PersonCreditEntry[]; crew: PersonCreditEntry[] }> => {
-        const search = await request<{ results?: PersonSearchResult[] }>(
-          'search/person', { query: person.name, include_adult: 'false' }, walkSlot,
-        );
-        const match = matchPerson(search.results ?? [], person);
-        if (!match) return { cast: [], crew: [] };
-        const credits = await request<{ cast?: PersonCreditEntry[]; crew?: PersonCreditEntry[] }>(
-          `person/${match.id}/combined_credits`, {}, walkSlot,
-        );
-        // Keep widely-watched released films (for Likely seen) plus future or
-        // undated announced films (for Upcoming's personalised radar).
-        const keep = (entries?: PersonCreditEntry[]) =>
-          (entries ?? []).filter((entry) => {
-            if ((entry.media_type !== 'movie' && entry.media_type !== 'tv') || entry.adult) return false;
-            const date = personCreditDate(entry);
-            return (entry.media_type === 'movie' && (entry.vote_count ?? 0) >= MIN_CREDIT_VOTES) || !date || date > start;
-          });
-        return { cast: keep(credits.cast), crew: keep(credits.crew) };
-      },
     })),
   });
   // `personCredits` is a new array every render; this changes only when one
@@ -715,7 +651,7 @@ export function useDiscovery(type: LibraryType, visible: {
     movie: new Map(),
     tv: new Map(),
   });
-  const previews = useRef<Record<LibraryType, Map<string, number>>>({
+  const shownBySeed = useRef<Record<LibraryType, Map<string, Set<number>>>>({
     all: new Map(), movie: new Map(), tv: new Map(),
   });
   const recommendationItems = useMemo(() => {
@@ -748,9 +684,9 @@ export function useDiscovery(type: LibraryType, visible: {
             vote_count: item.vote_count,
           },
           consensusCount,
-        );
+        ) + (lovedPeopleKeys.has(key) ? PEOPLE_AFFINITY_BOOST : 0);
       };
-      const capped = interleaveFreshBySeed(page.items, knownKeys, score, limitOf, previews.current[type]).map((item) => {
+      const capped = interleaveFreshBySeed(page.items, knownKeys, score, limitOf, shownBySeed.current[type]).map((item) => {
         const key = discoveryKey(item.media, item.id);
         const seeds = seedNamesByKey.get(key);
         if (!item.wildcard && seeds && seeds.length >= 2) {
@@ -916,13 +852,14 @@ export function useDiscovery(type: LibraryType, visible: {
     const seen = recommendationsOrderByType.current[type];
     const curated = curateDiscovery([...recommendationItems, ...justLoggedItems], watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys);
     const candidates = admitWildcards(curated, keyOf, seen);
-    // Only lock the preview positions. The rest can still alternate films and series.
-    if (!recommendationsSettled) {
-      const early = previewRecommendations(candidates, seen);
-      for (const item of early) if (item.seedKey) previews.current[type].set(item.seedKey, item.id);
-      return early;
+    const shown = recommendationsSettled ? keepFirstSeenOrder(candidates, keyOf, seen) : previewRecommendations(candidates, seen);
+    for (const item of shown) {
+      if (!item.seedKey || item.wildcard || item.seedKey.startsWith('filler:')) continue;
+      const ids = shownBySeed.current[type].get(item.seedKey) ?? new Set<number>();
+      ids.add(item.id);
+      shownBySeed.current[type].set(item.seedKey, ids);
     }
-    return keepFirstSeenOrder(candidates, keyOf, seen);
+    return shown;
   }, [feedsReady, recommendationsSettled, recommendationItems, justLoggedItems, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
   const upcomingCurated = useMemo(() => {
     if (!answersSettled) return [];
@@ -947,7 +884,13 @@ export function useDiscovery(type: LibraryType, visible: {
   // Automatic pages of suggestions, counted once per visit to Discover and
   // never re-armed (not by a target being met, a type switch or a click).
   const autoLikelySeenRef = useRef(0);
-  const autoRecPagesRef = useRef(0);
+  const autoRecPagesRef = useRef(new Set<string>());
+  const filmData = movieRecommendations.data;
+  const showData = tvRecommendations.data;
+  const filmIndex = type !== 'tv' && filmData ? nextDiscoveryPage(filmData.pageParams, MAX_PAGES) : undefined;
+  const showIndex = type !== 'movie' && showData ? nextDiscoveryPage(showData.pageParams, MAX_PAGES) : undefined;
+  // Preparing and then displaying the same batch costs one automatic round.
+  const batch = `${filmIndex}/${showIndex}`;
   // Rounds in a row that added nothing: with almost everything known, more
   // pages are calls the walk could have had.
   const autoRecEmptyRef = useRef<Record<LibraryType, { rounds: number; seen: number }>>({
@@ -1019,7 +962,7 @@ export function useDiscovery(type: LibraryType, visible: {
     if (!visible.recommendations || recommendations.length >= TARGET_RECOMMENDATIONS) return;
     // A preview is not a finished page and must not trigger more requests.
     if (!feedsReady || !recommendationsSettled || loadingMore || isError || !hasMore) return;
-    if (autoRecPagesRef.current >= AUTO_PAGE_CAP) return;
+    if (!autoRecPagesRef.current.has(batch) && autoRecPagesRef.current.size >= AUTO_PAGE_CAP) return;
     // Counted in titles ever shown, not tiles now on screen: the walk and
     // Likely seen take tiles away without any page having landed.
     const empty = autoRecEmptyRef.current[type];
@@ -1027,9 +970,32 @@ export function useDiscovery(type: LibraryType, visible: {
     if (empty.seen >= 0) empty.rounds = seen > empty.seen ? 0 : empty.rounds + 1;
     empty.seen = seen;
     if (empty.rounds >= AUTO_EMPTY_ROUNDS) return;
-    autoRecPagesRef.current += 1;
+    autoRecPagesRef.current.add(batch);
     for (const q of activeQueries) loadNext(q);
-  }, [visible.recommendations, recommendations.length, feedsReady, recommendationsSettled, loadingMore, isError, hasMore, activeQueries, type]);
+  }, [visible.recommendations, recommendations.length, feedsReady, recommendationsSettled, loadingMore, isError, hasMore, activeQueries, type, batch]);
+
+  // A full grid can prepare one more batch without displaying it or using
+  // extra calls beyond the automatic page budget. Show more joins these reads.
+  const warmNext = !!session && isAdmin && confirmedAdmin && !mfaRequired && visible.recommendations && feedsReady &&
+    recommendationsSettled && !loadingMore && !isError && recommendations.length >= TARGET_RECOMMENDATIONS;
+  useEffect(() => {
+    if (!warmNext || (!autoRecPagesRef.current.has(batch) && autoRecPagesRef.current.size >= AUTO_PAGE_CAP)) return;
+    const sources = (['movie', 'tv'] as const).map(media => {
+      const data = media === 'movie' ? filmData : showData;
+      const index = media === 'movie' ? filmIndex : showIndex;
+      if (!data || index === undefined) return [];
+      const { seeds, taste } = data.pages[data.pages.length - 1].context;
+      return sourcesForMediaPage(seeds, index, media, taste, week);
+    });
+    const tasks = recommendationTasks(client, takeTurns(sources), true);
+    if (!tasks.length) return;
+    const queue = siteQueue();
+    queue.add(tasks.map(task => () => {
+      autoRecPagesRef.current.add(batch);
+      return task();
+    }));
+    return queue.stop;
+  }, [warmNext, filmData, showData, filmIndex, showIndex, batch, client, week]);
 
   const franchisesLoading =
     loading ||

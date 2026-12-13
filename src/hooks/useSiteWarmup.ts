@@ -14,6 +14,7 @@ import { visitedCountriesQuery } from '@/features/travel/useVisitedCountries';
 import { collectionPartsQuery } from '@/features/watchlist/collection-parts-query';
 import { diaryQueryOptions } from '@/features/watchlist/diary-query';
 import { dismissedSuggestionsQuery } from '@/features/watchlist/useDismissedSuggestions';
+import { notSeenQuery } from '@/features/watchlist/useNotSeen';
 import { discoveryLoading } from '@/features/watchlist/discovery-idle';
 import { watchlistLibraryQuery } from '@/features/watchlist/library-query';
 import { watchlistRatingsQuery } from '@/features/watchlist/ratings-query';
@@ -55,6 +56,7 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
   useEffect(() => {
     if (!eligible || restoring || isAuthLoading || mfaRequired || (isAdmin && !owner) || prefersSavedData()) return;
     const queue = siteQueue();
+    let stopped = false;
     const read = (options: FetchQueryOptions): Task => () => client.prefetchQuery({ ...options, meta: { ...options.meta, warm: true } });
     const chunks: Record<string, Task[]> = {
       '/watchlist/library': [() => import('@/features/watchlist/WatchlistPage')],
@@ -113,7 +115,11 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
       tasks['/links'].push(read(linkChecksQuery));
       const answers = read(dismissedSuggestionsQuery);
       tasks['/watchlist/franchises'].push(answers);
-      tasks['/watchlist/discover'].push(answers);
+      tasks['/watchlist/discover'].push(answers, read(notSeenQuery), async () => {
+        const { prepareDiscovery } = await import('@/features/watchlist/discovery-warmup');
+        if (stopped) return;
+        await prepareDiscovery(client, picks => queue.add(picks, location.pathname.startsWith('/watchlist')));
+      });
     }
     const destination = (path: string) => {
       if (owner && path.startsWith('/finance/')) {
@@ -143,9 +149,10 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
           return;
         }
         queue.add([
+          ...(path.startsWith('/watchlist') ? destination('/watchlist/discover') : []),
           ...tasks['/finance'], ...tasks['/travel'], ...tasks['/inventory'],
           ...(path.startsWith('/watchlist/') ? destination(path) : []),
-          ...destination('/watchlist/library'), ...tasks['/watchlist'],
+          ...destination('/watchlist/library'), ...tasks['/watchlist'], ...destination('/watchlist/discover'),
           ...destination('/watchlist/diary'), ...destination('/watchlist/franchises'),
           ...tasks['/'], ...collections.flatMap(c => tasks[c.path] ?? []),
           ...tasks['/news'], ...Object.values(sectionChunks),
@@ -167,6 +174,7 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
       timer = setTimeout(warm, 180);
     }
     return () => {
+      stopped = true;
       clearTimeout(timer);
       queue.stop();
       document.removeEventListener('pointerover', intent);

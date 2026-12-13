@@ -1,9 +1,9 @@
-import { queryOptions } from '@tanstack/react-query';
+import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { MAX_PERSISTED_AGE_MS } from '@/lib/query-cache-persistence';
 import type { TMDBSearchResponse } from './tmdb-types';
 
 /** Store the public TMDB page before adding personal reasons or filtering answered titles. */
-export function discoverySourceOptions(endpoint: string, params: Record<string, string>, fetchPage: () => Promise<TMDBSearchResponse>) {
+export function discoverySourceOptions(endpoint: string, params: Record<string, string>, fetchPage: () => Promise<TMDBSearchResponse & { prepared?: boolean }>) {
   return queryOptions({
     queryKey: ['watchlist', 'discovery-source', endpoint, params] as const,
     queryFn: fetchPage,
@@ -11,4 +11,14 @@ export function discoverySourceOptions(endpoint: string, params: Record<string, 
     gcTime: MAX_PERSISTED_AGE_MS,
     retry: false,
   });
+}
+
+// A prepared batch becomes part of the restored grid only when requested.
+export async function readDiscoverySource(client: QueryClient, options: ReturnType<typeof discoverySourceOptions>) {
+  const page = await client.fetchQuery(options);
+  if (page.prepared) {
+    const updatedAt = client.getQueryState(options.queryKey)?.dataUpdatedAt;
+    client.setQueryData(options.queryKey, { ...page, prepared: false }, { updatedAt });
+  }
+  return page;
 }

@@ -36,8 +36,9 @@ export const TITLES_PER_PERSON = 6;
 const clean = (name: string) => name.trim().replace(/\s+/g, ' ');
 
 const filmPersonWeight = (film: WatchedFilmCredits): number => {
+  if (film.rating != null && film.rating < 6) return 0.5;
   const base = film.rating != null
-    ? (film.rating >= 8 ? 2.5 : film.rating >= 6 ? 1.5 : 0.5)
+    ? (film.rating >= 8 ? 2.5 : 1.5)
     : 1;
   return base + (film.favourite ? 1.5 : 0);
 };
@@ -55,7 +56,7 @@ export function historyPeople(films: readonly WatchedFilmCredits[], week: number
   };
   for (const film of films) {
     const weight = filmPersonWeight(film);
-    const isLoved = Boolean(film.favourite) || (film.rating != null && film.rating >= 8);
+    const isLoved = (film.rating == null || film.rating >= 6) && (Boolean(film.favourite) || (film.rating ?? 0) >= 8);
     for (const [role, names] of [['director', film.directors], ['actor', film.top_cast]] as const) {
       // Once per film, however the names are repeated.
       for (const name of new Set((names ?? []).map(clean).filter(Boolean))) {
@@ -73,14 +74,17 @@ export function historyPeople(films: readonly WatchedFilmCredits[], week: number
   return (['director', 'actor'] as const).flatMap((role) => {
     const candidates = [...stats[role]]
       .filter(([, s]) => s.watched >= MIN_WATCHED[role])
-      .sort(([a, x], [b, y]) => y.score - x.score || y.watched - x.watched || a.localeCompare(b, 'en'))
+      .sort(([a, x], [b, y]) => Number(y.loved) - Number(x.loved) || y.score - x.score || y.watched - x.watched || a.localeCompare(b, 'en'))
       .slice(0, CANDIDATES_PER_ROLE);
-    if (candidates.length <= perRole) {
-      return candidates.map(([name, s]) => ({ name, role, watched: s.watched, ...(s.loved ? { loved: true } : {}) }));
-    }
-    const start = (((week * perRole) % candidates.length) + candidates.length) % candidates.length;
-    return Array.from({ length: perRole }, (_, i) => {
-      const [name, s] = candidates[(start + i) % candidates.length];
+    if (!candidates.length || perRole < 1) return [];
+    // Reserve one favourite only when the rotation could miss every favourite.
+    const reserve = perRole > 1 && candidates[0][1].loved && candidates.filter(([, s]) => !s.loved).length >= perRole;
+    const selected = reserve ? candidates.splice(0, 1) : [];
+    const slots = perRole - selected.length;
+    const start = ((week * slots) % candidates.length + candidates.length) % candidates.length;
+    if (candidates.length <= slots) selected.push(...candidates);
+    else for (let i = 0; i < slots; i++) selected.push(candidates[(start + i) % candidates.length]);
+    return selected.map(([name, s]) => {
       return { name, role, watched: s.watched, ...(s.loved ? { loved: true } : {}) };
     });
   });
