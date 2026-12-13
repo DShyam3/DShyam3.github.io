@@ -37,6 +37,21 @@ const makeDiscoveryItem = (overrides: Partial<DiscoveryItem>): DiscoveryItem => 
 const weekZero = new Date(0);
 
 describe('discoverySeeds', () => {
+  it('keeps one recent watch in each weekly first batch without losing the rotated titles', () => {
+    const favourites = Array.from({ length: 30 }, (_, i) => makeFavourite({ tmdb_id: i + 1 }));
+    const items = [
+      makeWatchlistItem({ tmdb_id: 42, watched: true, watched_at: '2026-11-30' }),
+      makeWatchlistItem({ tmdb_id: 43, watched: true, watched_at: '2026-12-01', personal_rating: 6 }),
+      makeWatchlistItem({ tmdb_id: 44, watched: true, watched_at: '2027-06-01' }),
+    ];
+    for (let i = 0; i < 6; i++) {
+      const seeds = discoverySeeds(items, favourites, new Date(Date.UTC(2026, 11, 2 + i * 7)), 'movie');
+      expect(seeds.slice(0, 4).map(s => s.id)).toContain(42);
+      expect(new Set(seeds.map(s => s.id)).size).toBe(33);
+      expect(seeds).toHaveLength(33);
+    }
+  });
+
   it('takes turns between scores, favourites and recent watches, then upcoming saves, then other saved titles', () => {
     const watchlist: WatchlistItem[] = [
       makeWatchlistItem({ id: '1', title: 'Good Show', category: 'TV Shows', tmdb_id: 20, personal_rating: 8 }),
@@ -564,12 +579,20 @@ describe('interleaveFreshBySeed with a score', () => {
   });
 
   it('reserves a preview only in its original source when a later page overlaps', () => {
-    const preview = new Map([['movie:10', 1]]);
+    const preview = new Map([['movie:10', new Set([1])]]);
     const page = (source: string) => interleaveFreshBySeed(
       [item(source, 1, 1), item(source, 2, 9)], new Set(), fit, () => 1, preview,
     ).map((entry) => entry.id);
     expect(page('movie:10')).toEqual([1]);
     expect(page('movie:20')).toEqual([2]);
+  });
+
+  it('a late credit boost waits for an opening in the displayed source', () => {
+    const shown = new Map([['a', new Set([1, 2])]]);
+    const items = [item('a', 1, 1), item('a', 2, 2), item('a', 3, 9)];
+    const ranked = (known: string[]) => interleaveFreshBySeed(items, new Set(known), fit, () => 2, shown).map(i => i.id);
+    expect(ranked([])).toEqual([1, 2]);
+    expect(ranked(['movie:1'])).toEqual([2, 3]);
   });
 });
 
