@@ -90,14 +90,25 @@ describe('answersHandover', () => {
   });
 
   it('sends what the table lacks, once, with why and where', () => {
-    const local = new Map([['movie:331', notInterested()], ['movie:330', skip()], ['tv:44217', skip(daysAgo(2))]]);
-    const { release, send } = answersHandover(local, new Map(), new Set(['movie:330']));
+    const local = new Map([['movie:331', notInterested()], ['movie:330', skip(daysAgo(0))], ['tv:44217', skip(daysAgo(0.5))]]);
+    const { release, send } = answersHandover(local, new Map(), new Set(['movie:330']), NOW);
     expect(release.size).toBe(0);
     const noFacts = { genre_ids: null, original_language: null, release_year: null };
     expect(send).toEqual([
       { media: 'movie', tmdb_id: 331, reason: 'not_interested', source: 'you_might_like', answered_at: daysAgo(1), ...noFacts },
-      { media: 'tv', tmdb_id: 44217, reason: 'skip', source: 'you_might_like', answered_at: daysAgo(2), ...noFacts },
+      { media: 'tv', tmdb_id: 44217, reason: 'skip', source: 'you_might_like', answered_at: daysAgo(0.5), ...noFacts },
     ]);
+  });
+
+  it('stops retrying missing skips exactly at expiry but still sends old Not interested answers', () => {
+    const local = new Map([['tv:1', skip(daysAgo(1))], ['movie:2', notInterested(daysAgo(400))]]);
+    const pending = new Set<string>();
+    const before = answersHandover(local, new Map(), pending, NOW - 1);
+    expect(before.release.size).toBe(0);
+    expect(before.send.map(row => row.reason)).toEqual(['skip', 'not_interested']);
+    const expired = answersHandover(local, new Map(), pending, NOW);
+    expect(expired.release).toEqual(new Set(['tv:1']));
+    expect(expired.send.map(row => row.reason)).toEqual(['not_interested']);
   });
 
   it('sends a changed answer the table holds an older one for', () => {

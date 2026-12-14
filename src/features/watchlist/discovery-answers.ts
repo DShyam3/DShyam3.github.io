@@ -72,7 +72,7 @@ export interface DismissalRow {
 }
 
 export const SKIP_HOURS = 24;
-const SKIP_MS = SKIP_HOURS * 60 * 60 * 1000;
+export const SKIP_MS = SKIP_HOURS * 60 * 60 * 1000;
 
 const REASONS: readonly DismissReason[] = ['not_interested', 'skip'];
 const SOURCES: readonly DismissSource[] = ['coming_soon', 'you_might_like', 'likely_seen', 'franchise', 'unknown'];
@@ -159,7 +159,7 @@ export function parseKey(key: string): { media: DiscoveryMedia; tmdbId: number }
 
 /**
  * What to do with this browser's answers once the owner's table is reachable.
- * An answer leaves the browser copy only when a read of the table has it, or
+ * An active answer leaves the browser copy only when a read of the table has it, or
  * one that outranks it (`confirmed`), never on a successful write alone: a read already
  * in flight when the write lands finishes after it without the new row, and
  * an answer released on the write would then vanish from both copies and the
@@ -170,11 +170,14 @@ export function answersHandover(
   local: DismissalAnswers,
   confirmed: DismissalAnswers | undefined,
   sending: ReadonlySet<string>,
+  now = Date.now(),
 ): { release: Set<string>; send: DismissalRow[] } {
   const release = new Set<string>();
   const send: DismissalRow[] = [];
   for (const [key, answer] of local) {
     const inTable = confirmed?.get(key);
+    // The read excludes expired skips. Retrying them would never confirm them.
+    if (!inTable && answer.reason === 'skip' && timeOf(answer) <= now - SKIP_MS) { release.add(key); continue; }
     // Released once the table has this answer or a stronger one, and every
     // fact about the title this copy knows.
     if (inTable && !outranks(answer, inTable) && hasFacts(inTable.facts, answer.facts)) { release.add(key); continue; }
