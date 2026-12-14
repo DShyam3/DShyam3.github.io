@@ -5,6 +5,7 @@ import { collections } from '@/collections/registry';
 import { collectionQuery } from '@/collections/useCollection';
 import { favouriteTitlesQuery } from '@/components/home/FactCards';
 import { sectionChunks } from '@/features/finance/section-chunks';
+import { tabFromPath } from '@/features/finance/surfaces';
 import { bankSyncLogQuery } from '@/features/finance/useBankSyncLog';
 import { merchantLogosQuery } from '@/features/finance/useMerchantLogos';
 import { trueLayerConnectionQuery } from '@/features/finance/useTrueLayer';
@@ -41,6 +42,13 @@ import { linkChecksQuery } from '@/collections/components/LinkCheckStatus';
 import { newsQueries } from '@/features/news/useNewsData';
 import { isInEdc } from '@/features/inventory/edc/categories';
 import { siteQueue, type Task } from './site-queue';
+import { frequentPages, recordVisit } from './warm-visits';
+
+const optionalPages = [
+  '/watchlist', '/watchlist/discover', '/watchlist/diary', '/watchlist/franchises',
+  '/watchlist/favourites', '/watchlist/finished', '/watchlist/facts', '/',
+  ...collections.map(c => c.path).filter(path => path !== '/inventory'), '/news',
+];
 
 /** Warm owner destinations once per session. Public visits only signal intent. */
 export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
@@ -50,12 +58,22 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
   const owner = Boolean(userId && isAdmin && confirmedAdmin);
   const restoring = useIsRestoring();
   const app = useActiveApp();
-  const eligible = !!app && (app.wildcard || app.basePath === window.location.pathname.replace(/\/$/, '') ||
-    (app.basePath === '/' && window.location.pathname === '/') || app.subRoutes?.some(route => route.path === window.location.pathname) === true);
+  const path = window.location.pathname.replace(/\/$/, '') || '/';
+  const eligible = !!app && (app.wildcard || app.basePath === path || app.subRoutes?.some(route => route.path === path) === true);
+  const ready = eligible && !restoring && !isAuthLoading && !mfaRequired && (!isAdmin || owner);
 
   useEffect(() => {
-    if (!eligible || restoring || isAuthLoading || mfaRequired || (isAdmin && !owner) || prefersSavedData()) return;
-    const queue = siteQueue();
+    if (!ready || !owner || !userId || !optionalPages.includes(path) || prefersSavedData()) return;
+    const timer = setTimeout(() => {
+      if (!document.hidden) recordVisit(userId, optionalPages, path);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [ready, owner, userId, path]);
+
+  useEffect(() => {
+    if (!ready) return;
+    const queue = siteQueue(() => discoveryLoading(client, location.pathname) ||
+      client.isFetching({ type: 'active', predicate: query => query.state.status === 'pending' }) > 0);
     let stopped = false;
     const read = (options: FetchQueryOptions): Task => () => client.prefetchQuery({ ...options, meta: { ...options.meta, warm: true } });
     const chunks: Record<string, Task[]> = {
@@ -118,13 +136,13 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
       tasks['/watchlist/discover'].push(answers, read(notSeenQuery), async () => {
         const { prepareDiscovery } = await import('@/features/watchlist/discovery-warmup');
         if (stopped) return;
-        await prepareDiscovery(client, picks => queue.add(picks, location.pathname.startsWith('/watchlist')));
+        await prepareDiscovery(client, picks => queue.add(picks, location.pathname.startsWith('/watchlist') ? 'background' : 'idle'));
       });
     }
     const destination = (path: string) => {
       if (owner && path.startsWith('/finance/')) {
-        const section = Object.entries(sectionChunks).find(([key]) => path.endsWith('/' + key));
-        return [...tasks['/finance'], ...(section ? [section[1]] : [])];
+        const [, , surface, section] = path.split('/');
+        return [...tasks['/finance'], sectionChunks[tabFromPath(surface, section)]];
       }
       const data = tasks[path] ?? (path.startsWith('/watchlist/') ? library : []);
       return [...(chunks[path] ?? []), ...data];
@@ -132,31 +150,24 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
     const intent = (event: Event) => {
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
       if (!(link instanceof HTMLAnchorElement) || link.origin !== location.origin || link.hasAttribute('download')) return;
-      if (link.pathname !== location.pathname) queue.add(destination(link.pathname), true);
+      if (link.pathname !== location.pathname && !prefersSavedData()) queue.add(destination(link.pathname), 'intent');
     };
     document.addEventListener('pointerover', intent);
     document.addEventListener('pointerdown', intent);
     document.addEventListener('focusin', intent);
 
     let timer: ReturnType<typeof setTimeout> | undefined;
-    if (owner) {
-      const path = location.pathname;
-      const start = performance.now();
-      const warm = () => {
-        // Discover's first picks can need multiple round trips on a slow connection.
-        if (discoveryLoading(client, location.pathname) || (performance.now() - start < 1200 && client.isFetching({ type: 'active' }))) {
-          timer = setTimeout(warm, 100);
-          return;
-        }
+    if (owner && userId) {
+      timer = setTimeout(() => {
+        const current = location.pathname.replace(/\/$/, '') || '/';
         queue.add([
-          ...(path.startsWith('/watchlist') ? destination('/watchlist/discover') : []),
-          ...tasks['/finance'], ...tasks['/travel'], ...tasks['/inventory'],
-          ...(path.startsWith('/watchlist/') ? destination(path) : []),
-          ...destination('/watchlist/library'), ...tasks['/watchlist'], ...destination('/watchlist/discover'),
-          ...destination('/watchlist/diary'), ...destination('/watchlist/franchises'),
-          ...tasks['/'], ...collections.flatMap(c => tasks[c.path] ?? []),
-          ...tasks['/news'], ...Object.values(sectionChunks),
-          ...Object.entries(chunks).flatMap(([url, imports]) => url.startsWith('/watchlist/') ? imports : []),
+          ...destination(current),
+          ...tasks['/finance'], ...destination('/watchlist/library'), ...tasks['/travel'], ...tasks['/inventory'],
+          ...(current.startsWith('/watchlist') ? destination('/watchlist/discover') : []),
+          ...frequentPages(userId, optionalPages).flatMap(destination),
+        ]);
+        queue.add([
+          ...optionalPages.flatMap(destination), ...Object.values(sectionChunks),
           async () => {
             const rows = client.getQueryData<InventoryRow[]>(inventory.queryKey) ?? [];
             const cache = client.getQueryData<ImageCacheRow[]>(imageCacheQuery.queryKey) ?? [];
@@ -169,9 +180,8 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
               image.src = storedImageUrl(copy);
             }
           },
-        ]);
-      };
-      timer = setTimeout(warm, 180);
+        ], 'idle');
+      }, 180);
     }
     return () => {
       stopped = true;
@@ -181,5 +191,5 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
       document.removeEventListener('pointerdown', intent);
       document.removeEventListener('focusin', intent);
     };
-  }, [client, eligible, userId, owner, isAdmin, restoring, isAuthLoading, mfaRequired, requestFinance]);
+  }, [client, ready, userId, owner, requestFinance]);
 }
