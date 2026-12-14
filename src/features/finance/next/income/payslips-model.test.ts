@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Payslip } from '@/lib/finance/payslip';
 import {
-  fillDraftFromRead, takenOff,
+  fillDraftFromRead, projectHeadlineYear, takenOff,
   draftOf, groupPayslips, headlineScope, loanVerdict, parseMoney, payslipFromDraft, shareOf, studentLoanRepaid, summarise,
 } from './payslips-model';
 
@@ -180,5 +180,57 @@ describe('takenOff', () => {
   it('writes a deduction with a minus and a refund with a plus', () => {
     expect(takenOff(50, fmt)).toBe('−£50.00');
     expect(takenOff(-50, fmt)).toBe('+£50.00');
+  });
+});
+
+describe('projectHeadlineYear', () => {
+  const monthly = { gross: 4000, net: 3000, taxAndNi: 800, pension: 200, studentLoan: 150 };
+  const taxSlips = [
+    { ...slip('apr', '2026-04-28', 'Harbour', 4000, 3000), studentLoan: 120 },
+    { ...slip('nov', '2026-11-28', 'Harbour', 4000, 3000), studentLoan: 120 },
+  ];
+
+  it('projects remaining unpaid months for the current tax year', () => {
+    // 14 Dec 2026 is tax month 8 (Dec..Mar = 4 unpaid months left).
+    const groups = groupPayslips(taxSlips, 'tax');
+    expect(projectHeadlineYear(groups, 'tax', monthly, '2026-12-14')).toEqual({
+      remainingMonths: 4,
+      gross: 24000,
+      net: 18000,
+      taxAndNi: 3500,
+      pension: 840,
+      studentLoan: 840,
+    });
+  });
+
+  it('does not double-count the current tax month once paid', () => {
+    const withDec = [...taxSlips, slip('dec', '2026-12-24', 'Harbour', 4000, 3000)];
+    const groups = groupPayslips(withDec, 'tax');
+    expect(projectHeadlineYear(groups, 'tax', monthly, '2026-12-28')).toMatchObject({
+      remainingMonths: 3,
+      gross: 24000,
+      net: 18000,
+    });
+  });
+
+  it('projects remaining unpaid months for the current calendar year and returns null once December is paid', () => {
+    const groups = groupPayslips(taxSlips, 'calendar');
+    expect(projectHeadlineYear(groups, 'calendar', monthly, '2026-12-14')).toEqual({
+      remainingMonths: 1,
+      gross: 12000,
+      net: 9000,
+      taxAndNi: 1100,
+      pension: 240,
+      studentLoan: 390,
+    });
+    const withDec = groupPayslips([...taxSlips, slip('dec', '2026-12-24', 'Harbour', 4000, 3000)], 'calendar');
+    expect(projectHeadlineYear(withDec, 'calendar', monthly, '2026-12-28')).toBeNull();
+  });
+
+  it('returns null for employer grouping, past years, or missing salary', () => {
+    expect(projectHeadlineYear(groupPayslips(taxSlips, 'employer'), 'employer', monthly, '2026-12-14')).toBeNull();
+    expect(projectHeadlineYear(groupPayslips([slip('old', '2026-03-28', 'Harbour', 4000, 3000)], 'tax'), 'tax', monthly, '2026-12-14')).toBeNull();
+    expect(projectHeadlineYear(groupPayslips(taxSlips, 'tax'), 'tax', null, '2026-12-14')).toBeNull();
+    expect(projectHeadlineYear(groupPayslips(taxSlips, 'tax'), 'tax', { ...monthly, gross: 0 }, '2026-12-14')).toBeNull();
   });
 });

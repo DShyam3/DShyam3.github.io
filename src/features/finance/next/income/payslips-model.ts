@@ -1,5 +1,7 @@
+import { localCalendarDay } from '@/lib/finance/dates';
 import { calendarYearOf, sumPayslips, taxYearOf, type Payslip } from '@/lib/finance/payslip';
 import type { ParsedPayslip } from '@/lib/finance/payslip-parse';
+import { taxMonthIndex } from './overview-model';
 
 export type Grouping = 'tax' | 'calendar' | 'employer';
 
@@ -12,6 +14,7 @@ export interface Summary {
   /** Income tax plus National Insurance. */
   taxAndNi: number;
   pension: number;
+  studentLoan: number;
 }
 
 export interface PayslipGroup {
@@ -33,6 +36,7 @@ export function summarise(slips: readonly Payslip[]): Summary {
     deductions: round2(t.gross - t.net),
     taxAndNi: round2(t.incomeTax + t.nationalInsurance),
     pension: round2(t.pensionEmployee),
+    studentLoan: round2(t.studentLoan),
   };
 }
 
@@ -75,6 +79,77 @@ export function headlineScope(
   const g = groups[0];
   if (!g) return { summary: summarise([]), label: grouping === 'tax' ? 'this tax year' : 'this year' };
   return { summary: g.summary, label: grouping === 'tax' ? `tax year ${g.title}` : `calendar year ${g.title}` };
+}
+
+export interface ExpectedMonthlyPay {
+  gross: number;
+  net: number;
+  taxAndNi: number;
+  pension: number;
+  studentLoan: number;
+}
+
+export interface YearProjection {
+  remainingMonths: number;
+  gross: number;
+  net: number;
+  taxAndNi: number;
+  pension: number;
+  studentLoan: number;
+}
+
+/**
+ * Full-year projection for the headline group when it is the current in-progress
+ * tax or calendar year. Counts unpaid months from `today` through year-end using
+ * the same month rule as Overview's monthly bar chart. Null for Employer, past
+ * years, completed years, or when no salary is set.
+ */
+export function projectHeadlineYear(
+  groups: readonly PayslipGroup[],
+  grouping: Grouping,
+  expectedMonthly: ExpectedMonthlyPay | null,
+  today: string,
+): YearProjection | null {
+  if (grouping === 'employer' || !expectedMonthly || !(expectedMonthly.gross > 0)) return null;
+  const g = groups[0];
+  if (!g || g.key === 'unknown') return null;
+  const d = localCalendarDay(today);
+  if (!d) return null;
+
+  const currentYear = grouping === 'tax' ? taxYearOf(today) : calendarYearOf(today);
+  if (g.key !== String(currentYear)) return null;
+
+  let todayIdx: number;
+  const paidMonths = new Set<number>();
+  if (grouping === 'tax') {
+    todayIdx = taxMonthIndex(today, currentYear);
+    if (todayIdx < 0) return null;
+    for (const p of g.slips) {
+      const idx = taxMonthIndex(p.payDate, currentYear);
+      if (idx >= 0) paidMonths.add(idx);
+    }
+  } else {
+    todayIdx = d.month - 1;
+    for (const p of g.slips) {
+      const pd = localCalendarDay(p.payDate);
+      if (pd && pd.year === currentYear) paidMonths.add(pd.month - 1);
+    }
+  }
+
+  let remainingMonths = 0;
+  for (let i = todayIdx; i < 12; i += 1) {
+    if (!paidMonths.has(i)) remainingMonths += 1;
+  }
+  if (remainingMonths <= 0) return null;
+
+  return {
+    remainingMonths,
+    gross: round2(g.summary.gross + remainingMonths * expectedMonthly.gross),
+    net: round2(g.summary.net + remainingMonths * expectedMonthly.net),
+    taxAndNi: round2(g.summary.taxAndNi + remainingMonths * expectedMonthly.taxAndNi),
+    pension: round2(g.summary.pension + remainingMonths * expectedMonthly.pension),
+    studentLoan: round2(g.summary.studentLoan + remainingMonths * expectedMonthly.studentLoan),
+  };
 }
 
 /** Student loan taken against owed, in words. Null when owed is not known. */

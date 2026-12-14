@@ -4,6 +4,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useEducation, useExperience } from '@/hooks/useResume';
 import { formatDate } from '@/lib/format-date';
+import { toISODate } from '@/lib/finance/dates';
 import {
   compareToModel, studentLoanExpectedInTaxYear, studentLoanPaidInTaxYear, taxYearOf, type Payslip,
 } from '@/lib/finance/payslip';
@@ -15,14 +16,16 @@ import { PayslipImportDialog } from '../../components/PayslipImportDialog';
 import { PayslipRescanDialog } from '../../components/PayslipRescanDialog';
 import { benefitValueOf } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
+import { useFinanceTotals } from '../../useFinanceTotals';
 import { signedDocumentUrl } from '../../finance-storage';
+import { formatGBPNoPence } from '../../surfaces/tax-income-helpers';
 import { useStudentLoanRules } from '../../useStudentLoanRules';
 import { formatGBP } from '../../utils/calculations';
 import { PayslipPanel } from './PayslipPanel';
 import { PayslipSheet, type PayslipTarget } from './PayslipSheet';
 import { EmployerMark, useEmployerOrgs } from './EmployerMark';
 import {
-  groupPayslips, headlineScope, loanVerdict, studentLoanRepaid, takenOff, taxYearLabel, type Grouping, type PayslipGroup,
+  groupPayslips, headlineScope, loanVerdict, projectHeadlineYear, studentLoanRepaid, takenOff, taxYearLabel, type Grouping, type PayslipGroup,
 } from './payslips-model';
 import { getPlanName } from '../../finance-defaults';
 
@@ -48,6 +51,7 @@ export function Payslips() {
     mockTransactions, savePayslipReconciliation, savePayslipReconciliations, deletePayslipReconciliation,
     unloaded, retryUnloaded,
   } = useFinanceData();
+  const { results } = useFinanceTotals();
   // Adding while the list is missing could land on a stored row nobody can see.
   const notLoaded = unloaded.includes('payslips');
   const { planRules, repaymentThreshold } = useStudentLoanRules();
@@ -96,7 +100,24 @@ export function Payslips() {
     try { await savePayslipReconciliations(clearMatches); } finally { setConfirming(false); }
   };
 
-  const currentTaxYear = taxYearOf(new Date().toLocaleDateString('en-CA'));
+  const todayIso = useMemo(() => toISODate(new Date()), []);
+  const currentTaxYear = taxYearOf(todayIso);
+  const expectedMonthly = useMemo(() => (settings.grossSalary > 0 ? {
+    gross: settings.grossSalary / 12,
+    net: results.netTakeHome / 12,
+    taxAndNi: (results.incomeTax + results.nationalInsurance) / 12,
+    pension: results.personalPensionRate / 12,
+    studentLoan: results.studentLoan / 12,
+  } : null), [settings.grossSalary, results.netTakeHome, results.incomeTax, results.nationalInsurance, results.personalPensionRate, results.studentLoan]);
+  const projection = useMemo(
+    () => projectHeadlineYear(groups, grouping, expectedMonthly, todayIso),
+    [groups, grouping, expectedMonthly, todayIso],
+  );
+  // The Student loan card's verdict line always covers the current tax year.
+  const taxProjection = useMemo(
+    () => (grouping === 'tax' ? projection : projectHeadlineYear(groupPayslips(payslips, 'tax'), 'tax', expectedMonthly, todayIso)),
+    [grouping, projection, payslips, expectedMonthly, todayIso],
+  );
   const loan = useMemo(() => {
     const taken = studentLoanPaidInTaxYear(payslips, currentTaxYear);
     const plan = settings.studentLoanPlan;
@@ -137,11 +158,12 @@ export function Payslips() {
   const verdict = loanVerdict(loan.taken, loan.owed, formatGBP);
   const repaid = useMemo(() => studentLoanRepaid(payslips), [payslips]);
   const { summary: s } = scope;
+  const est = (n: number) => `est. ${formatGBPNoPence(n)} full year`;
   const tiles = [
-    { label: 'TAKE-HOME', value: formatGBP(s.net), note: `${s.count} payslip${s.count === 1 ? '' : 's'}`, tone: 'text-positive' },
-    { label: 'EARNED', value: formatGBP(s.gross), note: 'gross, before anything comes off', tone: '' },
-    { label: 'TAX & NI', value: formatGBP(s.taxAndNi), note: s.gross > 0 ? `${((s.taxAndNi / s.gross) * 100).toFixed(1)}% of earned` : 'nothing earned yet', tone: '' },
-    { label: 'PENSION', value: formatGBP(s.pension), note: 'from your pay', tone: '' },
+    { label: 'TAKE-HOME', value: formatGBP(s.net), note: `${s.count} payslip${s.count === 1 ? '' : 's'}${projection ? ` · ${est(projection.net)}` : ''}`, tone: 'text-positive' },
+    { label: 'EARNED', value: formatGBP(s.gross), note: projection ? `gross · ${est(projection.gross)}` : 'gross, before anything comes off', tone: '' },
+    { label: 'TAX & NI', value: formatGBP(s.taxAndNi), note: `${s.gross > 0 ? `${((s.taxAndNi / s.gross) * 100).toFixed(1)}% of earned` : 'nothing earned yet'}${projection ? ` · ${est(projection.taxAndNi)}` : ''}`, tone: '' },
+    { label: 'PENSION', value: formatGBP(s.pension), note: `from your pay${projection && projection.pension > 0 ? ` · ${est(projection.pension)}` : ''}`, tone: '' },
   ];
 
   return (
@@ -262,6 +284,7 @@ export function Payslips() {
                 <p className="border-t border-border pt-4 text-sm text-muted-foreground">
                   {taxYearLabel(currentTaxYear)}: {formatGBP(loan.taken)} taken · {formatGBP(loan.owed ?? 0)} owed by your pay ·{' '}
                   <b className={verdict.endsWith('owed') ? 'text-chart-4' : 'text-foreground'}>{verdict}</b>
+                  {taxProjection && taxProjection.studentLoan > 0 && ` · ${est(taxProjection.studentLoan)}`}
                 </p>
               )}
             </section>
