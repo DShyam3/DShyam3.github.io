@@ -10,8 +10,8 @@ import { watchlistLibraryQuery } from './library-query';
 import { watchlistRatingsQuery } from './ratings-query';
 import { dismissedSuggestionsQuery } from './useDismissedSuggestions';
 
-const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke } } }));
+const { invoke, from } = vi.hoisted(() => ({ invoke: vi.fn(), from: vi.fn() }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke }, from } }));
 
 const client = new QueryClient();
 async function plannedTasks() {
@@ -111,6 +111,33 @@ it('joins a request in progress and leaves a failed background read retryable on
   const retry = vi.fn(async () => ({ results: [] }));
   await client.fetchQuery(discoverySourceOptions(endpoint, {}, retry));
   expect(retry).toHaveBeenCalledTimes(1);
+});
+
+it('uses one 24-hour cutoff across feedback pages and advances it on the next read', async () => {
+  let now = Date.parse('2026-12-14T12:00:00Z');
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+  const query = {
+    select: vi.fn().mockReturnThis(),
+    or: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(),
+    range: async (start: number) => {
+      now += 1000;
+      const reason = start ? 'skip' : 'not_interested';
+      return { data: [{ id: start + 1, media: 'tv', tmdb_id: start + 1, reason }], count: 2, error: null };
+    },
+  };
+  from.mockReturnValue(query);
+  try {
+    const results = await dismissedSuggestionsQuery.queryFn();
+    expect(results.map(([, answer]) => answer.reason)).toEqual(['not_interested', 'skip']);
+    await dismissedSuggestionsQuery.queryFn();
+    const first = 'reason.eq.not_interested,answered_at.gt.2026-12-13T12:00:00.000Z';
+    const next = 'reason.eq.not_interested,answered_at.gt.2026-12-13T12:00:02.000Z';
+    expect(query.or.mock.calls).toEqual([[first], [first], [next], [next]]);
+  } finally {
+    clock.mockRestore();
+    from.mockReset();
+  }
 });
 
 it('starts personalised title matches while the last answer page is pending', async () => {

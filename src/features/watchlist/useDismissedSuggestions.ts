@@ -5,6 +5,7 @@ import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import { useAuth } from '@/contexts/AuthContext';
 import { discoveryKey, type DiscoveryMedia } from './discovery';
 import {
+  SKIP_MS,
   answersHandover,
   hiddenFromSuggestionKeys,
   isDismissReason,
@@ -58,10 +59,12 @@ export const dismissedSuggestionsQuery = {
   staleTime: 5 * 60 * 1000,
   retry: false,
   queryFn: async () => {
-    // Paged: dismissals only grow, and the Data API stops at 1,000 rows.
+    // Keep the same cutoff across pages and retries so expiry cannot shift offsets.
+    const cutoff = new Date(Date.now() - SKIP_MS).toISOString();
     const { data, error } = await selectAllPages((from, to) => supabase
       .from('watchlist_dismissed_suggestions')
       .select('id, media, tmdb_id, reason, source, answered_at, genre_ids, original_language, release_year', { count: 'exact' })
+      .or(`reason.eq.not_interested,answered_at.gt.${cutoff}`)
       .order('id', { ascending: true })
       .range(from, to), (row) => String(row.id));
     if (error) throw new Error(error.message);
@@ -118,8 +121,7 @@ export function useDismissedSuggestions() {
 
   // Once the owner's table is reachable, this browser's own answers move
   // into it, so a reset on one device clears them on every device.
-  // An answer stays in the browser copy, and so keeps hiding its title,
-  // until a read of the table has it; see `answersHandover`.
+  // An answer stays in the browser copy until a read confirms it or its skip expires.
   const sendingRef = useRef(new Set<string>());
   // Writes still in flight, so a reset can wait for them: a write landing
   // after the reset's delete would bring its rows back.
