@@ -113,7 +113,8 @@
 
 .atlas-tools, .atlas-sources { margin-left: auto; }
 
-.atlas-daylight {
+/* Live daylight and projection share a slot so switching views keeps the canvas still. */
+.atlas-controls .atlas-satellite-option {
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -203,22 +204,22 @@
 }
 
 @container (max-width: 42rem) {
-    .atlas-controls:has(.atlas-daylight) .atlas-detail { display: none; }
+    .atlas-controls:has(.atlas-satellite-option) .atlas-detail { display: none; }
 }
 
 @container (max-width: 37rem) {
-    .atlas-controls:has(.atlas-daylight) { justify-content: space-between; }
-    .atlas-daylight { flex: 1 1 calc(100% - 9rem); justify-content: flex-end; }
-    .atlas-controls:has(.atlas-daylight) .atlas-tools { margin-left: 0; }
-    .atlas-projection { display: none; }
-    .atlas-projection-icon { display: block; }
+    .atlas-controls:has(.atlas-satellite-option) { justify-content: space-between; }
+    .atlas-controls .atlas-satellite-option { flex: 1 1 calc(100% - 9rem); justify-content: flex-end; }
+    .atlas-controls:has(.atlas-satellite-option) .atlas-tools { margin-left: 0; }
+    :not(.atlas-satellite-option) > .atlas-projection { display: none; }
+    :not(.atlas-satellite-option) > .atlas-projection-icon { display: block; }
     .atlas-controls button:where(:not([role="switch"])) { padding-inline: 0.25rem; }
 }
 
 @container (max-width: 29rem) {
     .atlas-controls { justify-content: space-between; gap: 0; }
     .atlas-tools { margin: 0; }
-    .atlas-daylight { flex-basis: calc(100% - 4rem); }
+    .atlas-controls .atlas-satellite-option { flex-basis: calc(100% - 4rem); }
     .atlas-controls .atlas-detail, .atlas-style-label, .atlas-controls > button:last-child svg { display: none; }
     .atlas-footer { justify-content: center; row-gap: 0; margin-top: 0.5rem; }
     .atlas-sources { margin: auto; }
@@ -226,6 +227,6 @@
 
 @container (max-width: 17rem) {
     .atlas-controls > button:first-child { flex: 1 1 100%; justify-content: flex-start; }
-    .atlas-controls:has(.atlas-daylight) > button:first-child { flex: none; }
-    .atlas-controls:not(:has(.atlas-daylight)) .atlas-style-label { display: inline; }
+    .atlas-controls:has(.atlas-satellite-option) > button:first-child { flex: none; }
+    .atlas-controls:not(:has(.atlas-satellite-option)) .atlas-style-label { display: inline; }
 }
