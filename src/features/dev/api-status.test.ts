@@ -36,6 +36,18 @@ const row = (overrides: Partial<UsageRow> & { minsAgo?: number }): UsageRow => {
 const service = { timeoutMs: 15_000, slowMs: 2_000 };
 
 describe('isTimeout', () => {
+  it('distinguishes the shorter LMArena page timeout from retries and other boards', () => {
+    const page = row({ provider: 'lmarena', outcome: 'error', status_code: null, duration_ms: 12_002 });
+    expect(describeResult(page, 20_000)).toBe('Timed out after 12 s');
+    expect(explainError(page, 20_000)).toContain('12 s timeout');
+    expect(debugHint(page, 20_000)).toContain('12 s timeout');
+    expect(describeResult({ ...page, duration_ms: 20_002 }, 20_000)).toBe('Timed out after 20 s');
+    const batch = { ...page, request_count: 2, duration_ms: 16_001 };
+    expect(describeResult(batch, 20_000)).toBe('Timed out');
+    expect(explainError(batch, 20_000)).toContain('Individual limits');
+    expect(debugHint(batch, 20_000)).toContain('retries');
+    expect(isTimeout({ ...page, provider: 'epoch' }, 20_000)).toBe(false);
+  });
   it('needs an error with no status that used most of the timeout', () => {
     expect(isTimeout(row({ outcome: 'error', status_code: null, duration_ms: 14_900 }), 15_000)).toBe(true);
     expect(isTimeout(row({ outcome: 'error', status_code: null, duration_ms: 400 }), 15_000)).toBe(false);

@@ -19,6 +19,7 @@ import { isLoadFailure } from '@/components/layout/RouteErrorBoundary';
 import { Button } from '@/components/ui/button';
 import { hasWritesInFlight, writesSettled } from '@/integrations/supabase/write-tracking-fetch';
 import { useSiteWarmup } from '@/hooks/useSiteWarmup';
+import { financeOpened } from '@/lib/load-metrics';
 
 const loadFinanceHost = () => lazy(() => import('./FinancePage'));
 
@@ -83,7 +84,10 @@ export function FinanceSession({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isAdmin) setRequested(false);
-    else if (target) setRequested(true);
+    else if (target) {
+      financeOpened();
+      setRequested(true);
+    }
   }, [isAdmin, target]);
 
   const hosted = isAdmin && (requested || target !== null);

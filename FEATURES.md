@@ -526,6 +526,9 @@ first, up to 60 with "Show more headlines". The info button lists the sources.
 
 **Leaderboard** compares models across four public benchmarks: LMArena Text (style-controlled), LMArena Code (WebDev), LMArena Vision (style-controlled), and the Epoch Capabilities Index (ECI, a composite of 57 objective benchmarks under CC BY 4.0). Overview shows all four scores side by side per model with clickable column sorting and OpenRouter pricing; switching to Text, Code, Vision or ECI shows that benchmark's rank, score with its 95% interval, vote count (for LMArena boards), and OpenRouter price. All, Open and Closed filter the list; 15 rows show at a time.
 
+Each LMArena board refreshes independently. A timed-out page gets one retry per
+board. If the feed is incomplete or repeats a page, the previous scores stay visible.
+
 **Run it yourself** works out what the owner's own computers can run. Each
 computer in Inventory whose specs list RAM is one machine. For each it shows the
 memory available at full speed, the slower system RAM beside it, and the largest
@@ -600,9 +603,18 @@ rights, so a password alone reaches neither.
 
 ## Private API status
 
-**Loading and storage** shows preloads, fresh cache hits, refreshes after
-invalidation, table write results, errors and the main Finance ledger load
-time for this tab. **Review private files** compares documents with payslips
+**Loading and storage** shows how many completed preloads a view uses in this
+tab. It counts each preload once and separates results that were ready when
+needed from requests still in progress. It also shows fresh cache hits,
+refreshes after invalidation, table write results and errors. Finance shows
+how long the ledger took to load and whether it was ready on the first visit.
+
+**Confirmed saves** shows the count, latest time and average time from submit
+to confirmation, including uploads and time spent waiting in a queue. It covers
+manual Leave bookings, Finance Setup, Travel journal entries, Inventory forms
+and online Watchlist ratings. Reloading or signing out clears the tab's counters.
+
+**Review private files** compares documents with payslips
 and credit reports, and photos with Travel memories. It lists missing files
 and unmatched files at least seven days old. It counts newer or undated files
 separately. The review never deletes anything.

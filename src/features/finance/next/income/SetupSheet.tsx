@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { Switch } from '@/components/ui/switch';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { useToast } from '@/hooks/use-toast';
+import { beginSave } from '@/lib/load-metrics';
 import { cn } from '@/lib/utils';
 import { BIRTHDAY_LEAVE_RULES, BIRTHDAY_LEAVE_RULE_LABELS, allowanceFromTaxCode, getDaysInMonth } from '@/lib/finance';
 import { MAX_BUY_DAYS, MAX_CARRY_OVER_DAYS, normalizeLeavePolicy } from '@/lib/finance/holiday-core';
@@ -291,12 +292,14 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
 
   const save = async () => {
     if (!valid || saving) return;
+    const confirmed = beginSave('Finance');
     const updated = { ...settings, ...draft } as FinanceSettings;
     setSaving(true);
     // Resolves false on failure, after the data layer's own error toast; it never rejects.
     const ok = await saveDataToSupabase('settings', updated);
     setSaving(false);
     if (!ok) return;
+    confirmed();
     setSettings(current => current === settings ? updated : current);
     toast({ title: 'Setup saved' });
     onClose();

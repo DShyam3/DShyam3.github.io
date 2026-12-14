@@ -1,4 +1,8 @@
-# LGTM Observability Setup (Grafana Cloud Free Tier)
+# Observability in Dev and Grafana
+
+**Without a Grafana account**, use **Dev → Loading and storage** for the current tab and the Dev service history for recorded API calls. The optional local stack in section 3 can verify the exporter on your computer. Only configure hosted secrets if you have an OTLP destination reachable from Supabase.
+
+The preload figures count completed query fetches. A view can reuse a fresh result or join a preload already in progress. Each counts at most once. Unused results can include data prepared for offline use, expired data and reads outside the tracked views. The first Finance visit is tracked separately because its ledger lives outside the query cache. Confirmed saves measure submission through acknowledgement, including queue time and uploads, for the actions listed on the panel. Reloading or signing out clears these tab-only measurements. They are never sent to Grafana.
 
 Supabase Edge Functions and scheduled jobs using `supabase/functions/_shared/api-usage.ts` can send OpenTelemetry over HTTP to Grafana. Browser calls in `/dev` go directly to Postgres. A browser trace ID alone cannot locate an Edge span.
 
@@ -29,15 +33,31 @@ supabase secrets set \
 
 Re-deploy any Edge Function to pick up the updated `_shared/api-usage.ts` and `_shared/otel.ts`.
 
-## 3. Optional local sandbox (`grafana/otel-lgtm`)
+## 3. Local Grafana without a cloud account
 
-To experiment locally with PromQL, LogQL, and TraceQL without a Grafana Cloud account:
+The [local LGTM image](https://grafana.com/docs/opentelemetry/docker-lgtm/) uses Prometheus for metrics. Enable [delta conversion](https://prometheus.io/docs/guides/opentelemetry/#delta-temporality) so the request counter is retained. Run this from a terminal and leave it open during the check.
 
 ```bash
-docker run -p 3000:3000 -p 4318:4318 --rm -ti grafana/otel-lgtm
+docker run --rm -it -p 127.0.0.1:3000:3000 -p 127.0.0.1:4318:4318 \
+  -e PROMETHEUS_EXTRA_ARGS=--enable-feature=otlp-deltatocumulative grafana/otel-lgtm
 ```
 
-Then set `OTEL_EXPORTER_OTLP_ENDPOINT=http://host.docker.internal:4318` in `supabase/.env.local` and open `http://localhost:3000` (default login `admin` / `admin`).
+Once the stack is ready, run this synthetic check in a second terminal at the repository root. It sends no site records and clears any inherited OTLP credentials for this process.
+
+```bash
+deno eval '
+import { exportOtlpEvents, generateTraceId } from "./supabase/functions/_shared/otel.ts";
+Deno.env.set("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:4318");
+Deno.env.delete("OTEL_EXPORTER_OTLP_HEADERS");
+Deno.env.set("OTEL_SERVICE_NAME", "dshyam-local-check");
+Deno.env.set("OTEL_ENV", "test");
+const trace_id = generateTraceId();
+await exportOtlpEvents([{ source: "edge", provider: "sample", endpoint: "probe", status_code: 503,
+  outcome: "error", duration_ms: 150, request_count: 3, error_message: "Synthetic telemetry check", trace_id }]);
+console.log(trace_id);'
+```
+
+Open [Grafana Explore](http://localhost:3000/explore). Paste the printed ID into Tempo. In Loki, search for `{service_name="dshyam-local-check"}` and check that the log has the same trace ID. In Prometheus, query `{provider="sample"}`. A fresh stack should show a counter of 3 and a duration of 150 ms. The local exporter can append the unit to the gauge name, producing `api_call_duration_ms_milliseconds`. Stop the stack with Ctrl+C when finished. Local storage is temporary. Hosted Supabase cannot send to this loopback address.
 
 ## 4. Starter queries to practice LGTM
 
