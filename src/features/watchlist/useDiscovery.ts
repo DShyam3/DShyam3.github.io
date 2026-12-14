@@ -154,6 +154,7 @@ export interface DiscoveryFranchiseGroup {
 const COLLECTIONS_PER_BATCH = 12;
 const FRANCHISES_PER_STEP = 6;
 const TARGET_UPCOMING = 12;
+const MAX_UPCOMING_TILES = 24;
 const TARGET_RECOMMENDATIONS = 12;
 const TARGET_LIKELY_SEEN = 4;
 const AUTO_PAGE_CAP = 2;
@@ -222,9 +223,7 @@ export function useDiscovery(type: LibraryType, visible: {
   const movieSeeds = useMemo(() => discoverySeeds(watchlist, favourites, today, 'movie'), [watchlist, favourites, week]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `week` stands in for `today`.
   const tvSeeds = useMemo(() => discoverySeeds(watchlist, favourites, today, 'tv'), [watchlist, favourites, week]);
-  // The taste profiles (taste-profile.ts), read when a first page loads and
-  // carried with the pages like the seeds. A visitor's comes from the titles
-  // they can see.
+  // Keep each page's sources stable, but rank unseen matches using current answers.
   const liveTaste = useMemo(
     () => buildTasteProfiles(tasteTitles(watchlist, favourites, answers, isAdmin, today)),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `week` stands in for `today`.
@@ -251,9 +250,18 @@ export function useDiscovery(type: LibraryType, visible: {
     ? seedSources(tvSeeds, 0, 'tv') : [], answersSettled, tvRecommendations.isLoading);
 
   const start = today.toLocaleDateString('en-CA');
+  // Changing the genre filters mid-visit would discard loaded pages. Only
+  // freeze the source query. The grid still scores replacements with liveTaste.
+  const upcomingVisit = feedsReady && visible.upcoming ? `${type}:${start}:${isAdmin}` : null;
+  const [upcomingSource, setUpcomingSource] = useState(() => ({
+    visit: upcomingVisit, query: upcomingQuery(type, start, liveTaste),
+  }));
+  if (upcomingSource.visit !== upcomingVisit) {
+    setUpcomingSource({ visit: upcomingVisit, query: upcomingQuery(type, start, liveTaste) });
+  }
   const upcoming = useInfiniteQuery({
-    ...upcomingQuery(type, start, liveTaste),
-    enabled: feedsReady && visible.upcoming,
+    ...upcomingSource.query,
+    enabled: upcomingVisit !== null && upcomingSource.visit === upcomingVisit,
   });
 
   // Known titles leave before each seed is capped at four (see
@@ -263,13 +271,10 @@ export function useDiscovery(type: LibraryType, visible: {
     () => knownDiscoveryKeys(watchlist, favourites, hiddenFromSuggestions),
     [watchlist, favourites, hiddenFromSuggestions],
   );
-  // The profiles the shown pages were picked with, in words.
-  const movieTaste = movieRecommendations.data?.pages[0]?.context.taste ?? (feedsReady ? liveTaste.movie : undefined);
-  const tvTaste = tvRecommendations.data?.pages[0]?.context.taste ?? (feedsReady ? liveTaste.tv : undefined);
   const tasteWords = useMemo(() => ({
-    movie: movieTaste ? tasteSummary(movieTaste, languageDisplayName) : null,
-    tv: tvTaste ? tasteSummary(tvTaste, languageDisplayName) : null,
-  }), [movieTaste, tvTaste]);
+    movie: feedsReady ? tasteSummary(liveTaste.movie, languageDisplayName) : null,
+    tv: feedsReady ? tasteSummary(liveTaste.tv, languageDisplayName) : null,
+  }), [feedsReady, liveTaste]);
   // Every fresh title the loaded pages' seeds point to, uncapped: a seed's
   // fifth suggestion agrees with another seed as much as its first does.
   // Only seeds you have seen count towards Likely seen (`likelySeenConsensus`).
@@ -297,6 +302,9 @@ export function useDiscovery(type: LibraryType, visible: {
     if (feedsReady && loggedBefore === null) setLoggedBefore(loggedStates(watchlist));
   }, [feedsReady, loggedBefore, watchlist]);
   const justLoggedOrder = useRef(new Map<string, number>());
+  const shownBySeed = useRef<Record<LibraryType, Map<string, Set<number>>>>({
+    all: new Map(), movie: new Map(), tv: new Map(),
+  });
   const justLogged = useMemo(
     () => (loggedBefore
       ? keepFirstSeenOrder(justLoggedSeeds(loggedBefore, watchlist, favourites), (seed) => discoveryKey(seed.media, seed.id), justLoggedOrder.current)
@@ -318,19 +326,17 @@ export function useDiscovery(type: LibraryType, visible: {
     () => justLogged.flatMap((seed, index) => {
       const data = justLoggedPages[index]?.data;
       if (!data) return [];
-      // The shown page's taste, like the pages themselves: an answer must not re-pick them.
-      const taste = (seed.media === 'movie' ? movieTaste : tvTaste) ?? liveTaste[seed.media];
-      const score = (item: DiscoveryItem) => recommendationFitScore(taste, {
+      const score = (item: DiscoveryItem) => recommendationFitScore(liveTaste[seed.media], {
         genre_ids: item.genre_ids,
         year: yearOf(discoveryDate(item)),
         original_language: item.original_language,
         vote_average: item.vote_average,
         vote_count: item.vote_count,
       });
-      return interleaveFreshBySeed(sourceItems(seedSources([seed], 0, seed.media)[0], data), knownKeys, score, () => seed.limit);
+      return interleaveFreshBySeed(sourceItems(seedSources([seed], 0, seed.media)[0], data), knownKeys, score, () => seed.limit, shownBySeed.current[type]);
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `justLoggedVersion` stands in for `justLoggedPages`.
-    [justLogged, justLoggedVersion, knownKeys, movieTaste, tvTaste, liveTaste],
+    [justLogged, justLoggedVersion, knownKeys, liveTaste, type],
   );
 
   const upcomingItems = useMemo(() => {
@@ -651,14 +657,11 @@ export function useDiscovery(type: LibraryType, visible: {
     movie: new Map(),
     tv: new Map(),
   });
-  const shownBySeed = useRef<Record<LibraryType, Map<string, Set<number>>>>({
-    all: new Map(), movie: new Map(), tv: new Map(),
-  });
   const recommendationItems = useMemo(() => {
-    // Rank within each seed by the page’s fixed taste profile plus
+    // Rank within each seed by current taste plus
     // multi-seed consensus, unfamiliar-language nudge, and quality signal;
     // consensus hits (2+ recommending seeds) and loved-people matches rise first.
-    const fresh = (page: { items: DiscoveryItem[]; context: { seeds: DiscoverySeed[]; taste: TasteProfile } }) => {
+    const fresh = (page: { items: DiscoveryItem[]; context: { seeds: DiscoverySeed[] } }) => {
       // Each seed's share: more from a title loved, fewer from one only saved.
       const limits = new Map(page.context.seeds.map((seed) => [discoveryKey(seed.media, seed.id), seed.limit]));
       const limitOf = (seedKey: string) => limits.get(seedKey) ?? SEED_LIMITS.seen;
@@ -675,7 +678,7 @@ export function useDiscovery(type: LibraryType, visible: {
         const key = discoveryKey(item.media, item.id);
         const consensusCount = Math.max(1, seedNamesByKey.get(key)?.length ?? 1);
         return recommendationFitScore(
-          page.context.taste,
+          liveTaste[item.media],
           {
             genre_ids: item.genre_ids,
             year: yearOf(discoveryDate(item)),
@@ -711,10 +714,10 @@ export function useDiscovery(type: LibraryType, visible: {
         .sort((a, b) => b.p - a.p || a.idx - b.idx)
         .map(({ item }) => item);
     };
-    const moviePages = movieRecommendations.data?.pages ?? (movieTaste && firstFilms.length
-      ? [{ items: firstFilms, context: { seeds: movieSeeds, taste: movieTaste } }] : []);
-    const tvPages = tvRecommendations.data?.pages ?? (tvTaste && firstShows.length
-      ? [{ items: firstShows, context: { seeds: tvSeeds, taste: tvTaste } }] : []);
+    const moviePages = movieRecommendations.data?.pages ?? (feedsReady && firstFilms.length
+      ? [{ items: firstFilms, context: { seeds: movieSeeds } }] : []);
+    const tvPages = tvRecommendations.data?.pages ?? (feedsReady && firstShows.length
+      ? [{ items: firstShows, context: { seeds: tvSeeds } }] : []);
     if (type === 'movie') return moviePages.flatMap(fresh);
     if (type === 'tv') return tvPages.flatMap(fresh);
     const pageCount = Math.max(moviePages.length, tvPages.length);
@@ -725,7 +728,7 @@ export function useDiscovery(type: LibraryType, visible: {
       interleaved.push(...interleaveUpcoming([...m, ...t]));
     }
     return interleaved;
-  }, [type, movieRecommendations.data, tvRecommendations.data, knownKeys, lovedPeopleKeys, movieTaste, tvTaste, firstFilms, firstShows, movieSeeds, tvSeeds]);
+  }, [type, movieRecommendations.data, tvRecommendations.data, knownKeys, lovedPeopleKeys, feedsReady, liveTaste, firstFilms, firstShows, movieSeeds, tvSeeds]);
   const peopleSettled = type === 'tv' || (!historyFilms.isPending && personCredits.every((q) => !q.isPending));
   // Brief settle gate so rating-weighted people get their first-turn slots in
   // Likely seen before the pool fills, capped at 1.5s.
@@ -765,8 +768,7 @@ export function useDiscovery(type: LibraryType, visible: {
       likelySeenHidden,
       claimed,
     );
-    const ordered = keepFirstSeenOrder(curated, (item) => discoveryKey(item.media, item.id), likelySeenOrder.current);
-    const shown = ordered.slice(0, TARGET_LIKELY_SEEN);
+    const shown = keepFirstSeenOrder(curated, (item) => discoveryKey(item.media, item.id), likelySeenOrder.current, TARGET_LIKELY_SEEN);
     if (visible.likelySeen) for (const item of shown) shownLikelySeen.current.add(discoveryKey(item.media, item.id));
     return shown;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `week` stands in for `today`.
@@ -862,15 +864,15 @@ export function useDiscovery(type: LibraryType, visible: {
     return shown;
   }, [feedsReady, recommendationsSettled, recommendationItems, justLoggedItems, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
   const upcomingCurated = useMemo(() => {
-    if (!answersSettled) return [];
+    if (!visible.upcoming || !answersSettled) return [];
     const curated = curateDiscovery(
       [...upcomingFranchiseItems, ...announcedPersonItems, ...upcomingItems],
       watchlist,
       favourites,
       hiddenFromSuggestions,
     );
-    return keepFirstSeenOrder(curated, (item) => discoveryKey(item.media, item.id), upcomingOrderByType.current[type]);
-  }, [answersSettled, upcomingFranchiseItems, announcedPersonItems, upcomingItems, watchlist, favourites, hiddenFromSuggestions, type]);
+    return keepFirstSeenOrder(curated, (item) => discoveryKey(item.media, item.id), upcomingOrderByType.current[type], MAX_UPCOMING_TILES);
+  }, [visible.upcoming, answersSettled, upcomingFranchiseItems, announcedPersonItems, upcomingItems, watchlist, favourites, hiddenFromSuggestions, type]);
 
   // The walk stops when the latest batch failed whole, even after waiting out
   // 429s: earlier successes must not let it run on through the library.

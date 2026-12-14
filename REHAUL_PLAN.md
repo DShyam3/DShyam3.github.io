@@ -357,17 +357,6 @@ the 1,679 existing answers filled from TMDB the same day (SQL written by
 order, because each step reads the one before.
 
 Decided, with reasons:
-- **Skip is not a dislike.** "Skip these" (formerly "None of these") says no to
-  a page of suggestions, not to the titles, so it hides each from FOR YOU
-  (Likely seen included) and Coming soon for 90 days, never from franchise
-  cards. Only the per-title Not interested hides a title across Discover, and no later
-  skip undoes it: the client's merge and a trigger on the table both keep the
-  stronger answer, so a stale device cannot weaken one. The 1,679 answers
-  made before the split were guessed from timestamps: one shared by several
-  rows came from one statement, a bulk button or a browser handover, so it is
-  a skip, except the earliest group (44 rows, the first handover when the
-  table went live), which holds per-title clicks. A wrong skip is the costlier
-  guess: the title stays on franchise cards and returns to FOR YOU after 90 days.
 - **Liked / didn't like is the personal rating** (0.5–10, `watchlist_ratings`),
   not a second signal. The library already asks "Watched — rate it?" and seeds
   already read ratings (8 and up lead, under 6 never seed). A thumbs control
@@ -421,7 +410,7 @@ Decided, with reasons:
    Check that the first For you matches respect dismissals on a second device.
    Verify Not interested and Skip these in Upcoming and For you save their source, a skip
    can be upgraded to Not interested, skipped titles can return to Likely seen
-   after 90 days, and Not seen is written to
+   after 24 hours, and Not seen is written to
    `watchlist_not_seen`. Check the taste line from the owner's whole library
    (hidden titles included), Seen it's rating offer on a Discover tile, and the
    Rate what you’ve watched queue (its count per tab, order, number keys, S, 0 as 10,

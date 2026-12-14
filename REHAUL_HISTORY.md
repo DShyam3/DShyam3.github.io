@@ -3984,6 +3984,14 @@ Boundary: `src/features/finance/surfaces/MerchantsSurface.tsx`, `src/features/fi
 
 Closure: uncommitted in the working tree on `main`, 2026-12-13. Not yet committed or shipped.
 
+### Discover learns from individual dismissals — 2026-12-13
+
+Skipping a batch means the owner wants a different selection for now. Treating each skip as a tenth of a dislike let one batch outweigh an explicit answer. This supersedes the 90-day pause and the old weight. All skips now pause suggestions for 24 hours and carry zero weight, including past skips. Franchise cards stay available.
+
+`Not interested` hides a title across Discover until reverted. Both the browser and database keep it over a later skip from a stale device. New answers immediately influence unseen matches, with a stronger effect for repeated dismissals sharing the same genres and language. Keeping the order of displayed titles lets the owner continue browsing undisturbed.
+
+Before the two actions were separated, the 1,679 existing answers were classified by timestamp. Shared timestamps counted as skips except for the first handover of 44 per-title clicks. A misclassified skip can therefore return to suggestions after a day.
+
 ### A name the merchant directory knows is never read as a person — 2026-12-13
 
 Decision: a payee the merchant directory recognises is never read as a person, so it stays in Merchants and out of People.

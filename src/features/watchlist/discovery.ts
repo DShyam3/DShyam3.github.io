@@ -393,12 +393,15 @@ export function interleaveFreshBySeed(
  * keys in `seen` as they turn up. A list that fills in as pages load then only
  * grows at its end: nothing already on screen moves.
  */
-export function keepFirstSeenOrder<T>(items: readonly T[], keyOf: (item: T) => string, seen: Map<string, number>): T[] {
-  for (const item of items) {
+export function keepFirstSeenOrder<T>(items: readonly T[], keyOf: (item: T) => string, seen: Map<string, number>, limit = items.length): T[] {
+  // Unseen items retain their latest ranking until a place opens on screen.
+  const ordered = [...items].sort((a, b) => (seen.get(keyOf(a)) ?? seen.size) - (seen.get(keyOf(b)) ?? seen.size));
+  const shown = limit < ordered.length ? ordered.slice(0, limit) : ordered;
+  for (const item of shown) {
     const key = keyOf(item);
     if (!seen.has(key)) seen.set(key, seen.size);
   }
-  return [...items].sort((a, b) => (seen.get(keyOf(a)) ?? 0) - (seen.get(keyOf(b)) ?? 0));
+  return shown;
 }
 
 /** One match per source while the rest load, keeping places for other films and series. */

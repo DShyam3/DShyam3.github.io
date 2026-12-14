@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  SKIP_DAYS,
+  SKIP_HOURS,
   answersHandover,
   hiddenFromSuggestionKeys,
   keySetHandover,
   titleFacts,
   mergeAnswers,
+  nextSkipExpiry,
   yearOf,
   notInterestedKeys,
   outranks,
@@ -22,24 +23,33 @@ const skip = (answeredAt = daysAgo(1)): DismissalAnswer => ({ reason: 'skip', so
 describe('what each answer hides', () => {
   const answers = new Map([
     ['movie:1', notInterested(daysAgo(400))],
-    ['movie:2', skip(daysAgo(10))],
-    ['movie:3', skip(daysAgo(SKIP_DAYS + 1))],
+    ['movie:2', skip(daysAgo(0.5))],
+    ['movie:3', skip(daysAgo(1))],
   ]);
 
   it('hides Not interested everywhere, and never a skip', () => {
     expect(notInterestedKeys(answers)).toEqual(new Set(['movie:1']));
   });
 
-  it('keeps skips out of suggestions only until they are SKIP_DAYS old', () => {
+  it('keeps skips out of suggestions for 24 hours', () => {
+    expect(SKIP_HOURS).toBe(24);
     expect(hiddenFromSuggestionKeys(answers, NOW)).toEqual(new Set(['movie:1', 'movie:2']));
   });
 
-  it('preserves an Upcoming skip across reloads and releases it at 90 days', () => {
+  it('finds successive deadlines and stops scheduling once only permanent answers and old skips remain', () => {
+    const batch = new Map(answers).set('tv:7', skip(daysAgo(0)));
+    expect(nextSkipExpiry(batch, NOW)).toBe(NOW + DAY / 2);
+    expect(nextSkipExpiry(batch, NOW + DAY / 2)).toBe(NOW + DAY);
+    expect(nextSkipExpiry(batch, NOW + DAY)).toBe(Infinity);
+  });
+
+  it('preserves an Upcoming skip across reloads and releases it at exactly 24 hours', () => {
     const answer = { ...skip(daysAgo(0)), source: 'coming_soon' };
     const restored = parseStoredAnswers([['tv:7', answer]], null, daysAgo(0));
     expect(restored.get('tv:7')).toEqual(answer);
     expect(hiddenFromSuggestionKeys(restored, NOW)).toEqual(new Set(['tv:7']));
-    expect(hiddenFromSuggestionKeys(restored, NOW + 90 * DAY)).toEqual(new Set());
+    expect(hiddenFromSuggestionKeys(restored, NOW + DAY - 1)).toEqual(new Set(['tv:7']));
+    expect(hiddenFromSuggestionKeys(restored, NOW + DAY)).toEqual(new Set());
     expect(notInterestedKeys(restored)).toEqual(new Set());
   });
 });

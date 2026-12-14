@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { DismissalAnswer } from './discovery-answers';
 import {
   DISLIKE_PRIOR,
   DISLIKE_WEIGHT,
@@ -242,7 +243,7 @@ describe('answerTasteTitles', () => {
   const facts = { genreIds: [27], language: 'en', year: 2015 };
   const today = new Date('2026-11-22');
 
-  it('counts Not interested and skips against, only where the title’s facts are known', () => {
+  it('learns only from explicit Not interested answers with known facts', () => {
     const titles = answerTasteTitles(new Map([
       ['movie:1', { reason: 'not_interested' as const, source: 'you_might_like' as const, answeredAt: at, facts }],
       ['tv:2', { reason: 'skip' as const, source: 'you_might_like' as const, answeredAt: at, facts }],
@@ -250,9 +251,39 @@ describe('answerTasteTitles', () => {
       ['film:4', { reason: 'not_interested' as const, source: 'unknown' as const, answeredAt: at, facts }],
     ]), new Set(), today);
     expect(titles).toEqual([
-      { media: 'movie', genreIds: [27], year: 2015, language: 'en', weight: -1 },
-      { media: 'tv', genreIds: [27], year: 2015, language: 'en', weight: -0.1 },
+      { media: 'movie', genreIds: [27], year: 2015, language: 'en', weight: -1, dismissed: true },
     ]);
+  });
+
+  it('skipped batches never affect preferences, including before expiry and after reload', () => {
+    const skipped = new Map(Array.from({ length: 100 }, (_, index) => [`movie:${index + 1}`, {
+      reason: 'skip' as const, source: 'coming_soon' as const, answeredAt: index % 2 ? at : today.toISOString(), facts,
+    }] as const));
+    expect(answerTasteTitles(skipped, new Set(), today)).toEqual([]);
+  });
+
+  it('demotes similar unseen films cumulatively, independently of series and reversibly', () => {
+    const answers = new Map<string, DismissalAnswer>();
+    const profile = () => buildTasteProfiles([
+      { media: 'movie', genreIds: [27, 35], language: 'en', weight: 4 },
+      ...answerTasteTitles(answers, new Set(), today),
+    ]);
+    const candidate = { genre_ids: [35, 27], original_language: 'en' };
+    const initial = profile();
+    const reject = (id: number) => answers.set(`movie:${id}`, {
+      reason: 'not_interested', source: 'you_might_like', answeredAt: at, facts: { ...facts, genreIds: [27, 35] },
+    });
+    reject(1);
+    const once = profile();
+    expect(once.tv).toEqual(initial.tv);
+    expect(recommendationFitScore(once.movie, candidate)).toBeLessThan(recommendationFitScore(initial.movie, candidate));
+    expect(tasteScore(once.movie, candidate)).toBeLessThan(tasteScore(once.movie, { ...candidate, genre_ids: [35] }));
+    reject(2);
+    expect(tasteScore(profile().movie, candidate)).toBeLessThan(tasteScore(once.movie, candidate));
+    answers.delete('movie:2');
+    expect(profile()).toEqual(once);
+    answers.clear();
+    expect(profile()).toEqual(initial);
   });
 
   it('leaves out titles in the library, and the decade of this year’s titles', () => {

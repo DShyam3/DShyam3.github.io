@@ -15,7 +15,7 @@ import type { TMDBResult } from '../useTMDB';
 import { newItemFromDetails } from '../new-item';
 import { findExistingTitle } from '../existing-title';
 import { discoveryDate, discoveryKey, forYouTiles, keepHeldInPlace, type DiscoveryItem, type HeldTile } from '../discovery';
-import { SKIP_DAYS } from '../discovery-answers';
+import { SKIP_HOURS } from '../discovery-answers';
 import { useDiscovery, type DiscoveryFranchiseGroup } from '../useDiscovery';
 import { discoveryAddPayload } from '../discovery-add';
 import type { OrderEntryView } from '../franchise';
@@ -164,7 +164,7 @@ function SuggestionActions({ item, onDismiss, onSeen, onNotSeen, actions, layout
             <X className="h-4 w-4" />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Not interested</TooltipContent>
+        <TooltipContent>Not interested · Show fewer like this</TooltipContent>
       </Tooltip>
     </div>
   );
@@ -703,8 +703,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
   );
   const likelySeenKeys = useMemo(() => new Set(discovery.likelySeen.map(tileKey)), [discovery.likelySeen]);
   const forYouLoading = forYou.length === 0 && (!discovery.recommendationsReady || discovery.likelySeenLoading);
-  // Keep bulk skips bounded even after several pages have been fetched.
-  const comingSoon = discovery.upcoming.slice(0, 24);
+  const comingSoon = discovery.upcoming;
   const tasteChips = [
     ...new Set(
       ([['movie'], ['tv']] as const)
@@ -729,6 +728,8 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
     setResetFailed(false);
     try { await discovery.resetDismissed(); } catch { setResetFailed(true); }
   };
+  const skipHelp = `“Skip these” hides this batch for ${SKIP_HOURS} hours without changing your preferences.`;
+  const dismissHelp = '“Not interested” (×) hides this title and helps Discover suggest fewer like it.';
   const answerSummary = [
     discovery.answerCounts.notInterested > 0 && `${discovery.answerCounts.notInterested.toLocaleString('en-GB')} Not interested`,
     discovery.answerCounts.skip > 0 && `${discovery.answerCounts.skip.toLocaleString('en-GB')} skipped`,
@@ -771,7 +772,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
           info={
             <InfoTip title="Upcoming">
               <p>Future films and series matched to your taste that aren’t in your library yet, with sequels from your franchises first and sooner releases prioritised.</p>
-              <p>Skip these hides this batch for {SKIP_DAYS} days. Use × on a title to mark it as Not interested.</p>
+              <p>{dismissHelp} {skipHelp}</p>
               <p>Dates can change, and a cinema release isn’t streaming.</p>
             </InfoTip>
           }
@@ -816,6 +817,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
             <InfoTip title="For you">
               <p>Missing entries from franchises and spin-offs you’ve started, then films and series matched to your taste, mixed with well-known ones you’ve likely seen already.</p>
               <p>Log anything you’ve watched with the tick button. On a likely-seen title, the eye button says you haven’t seen it.</p>
+              <p>{dismissHelp} {skipHelp}</p>
               {tasteLines.length > 0 && <p>In your library, {tasteLines.join('; ')}.</p>}
             </InfoTip>
           }
@@ -919,6 +921,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
             {forYou.length > 0 && (
               <Button
                 variant="ghost"
+                className="min-h-11"
                 onClick={() => {
                   discovery.skipMany(forYou.filter((item) => !likelySeenKeys.has(tileKey(item))));
                   discovery.skipMany(forYou.filter((item) => likelySeenKeys.has(tileKey(item))), 'likely_seen');
@@ -926,7 +929,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
                   if (discovery.hasMore && !discovery.loadingMore) discovery.loadMore();
                 }}
               >
-                <X className="h-4 w-4" />
+                <X aria-hidden="true" className="h-4 w-4" />
                 Skip these
               </Button>
             )}
@@ -945,8 +948,8 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
           Suggestions from TMDB
           <InfoTip title="Your Discover answers">
             <ul className="list-disc space-y-1 pl-4">
-              <li>“Not interested” hides a title everywhere in Discover.</li>
-              <li>“Skip these” hides skipped titles across Discover for {SKIP_DAYS} days.</li>
+              <li>{dismissHelp}</li>
+              <li>{skipHelp}</li>
               <li>“Haven’t seen it” stops a title being offered as one you’ve likely seen.</li>
             </ul>
             {answerSummary && <p>{answerSummary}.</p>}
