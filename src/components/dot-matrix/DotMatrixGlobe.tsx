@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, useCallback, useMemo } from 'react';
+import { useRef, useEffect, useLayoutEffect, useState, useCallback, useMemo } from 'react';
 import { ChevronDown, Globe, LocateFixed, Lock, LockOpen, Map as MapIcon, Minus, Plus } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { useTheme } from 'next-themes';
@@ -32,7 +32,7 @@ import {
 import { atlasZoom, drawAtlasLabels, tileBlend, useAtlasLabels } from './atlasLabels';
 import { shadeGlobe } from './daylight';
 import { drawLocalPlaces, mapPosition, nearbyPlace, placeTiles, useLocalPlaces } from './localPlaces';
-import { globeZoomAnchor, zoomFrame, mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
+import { flatPanAt, switchMapCamera, globeZoomAnchor, zoomFrame, mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
 import { createHexGlRenderer, type HexGlRenderer } from './hexGlRenderer';
 import {
     MAP_SURFACES,
@@ -197,6 +197,7 @@ export function DotMatrixGlobe({
     const countryPointLat = focusedCountryPoint?.lat;
     const countryPointLon = focusedCountryPoint?.lon;
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const snapshotRef = useRef<HTMLCanvasElement>(null);
     const glCanvasRef = useRef<HTMLCanvasElement>(null);
     // Under the hexes: the sea.
     const oceanCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -299,6 +300,7 @@ export function DotMatrixGlobe({
         lastInteractionTime: 0,
         panX: 0,
         panY: 0,
+        flatEntry: null as { x: number; y: number; zoom: number } | null,
         zoom: 1,
         targetZoom: 1,
         pinchDist: 0,
@@ -322,7 +324,6 @@ export function DotMatrixGlobe({
         boundY: 0,
     });
     const animRef = useRef({
-        progress: 0,
         rotation: 0.36,
         // The last frame's time, or -1 while the loop sleeps: a frame after a
         // nap must not count the nap as one long step.
@@ -339,7 +340,7 @@ export function DotMatrixGlobe({
 
     /**
      * Asks for one frame. The loop runs only while something moves -- a drag,
-     * momentum, an ease, the morph, the idle spin -- and each frame asks for
+     * momentum, an ease, the idle spin -- and each frame asks for
      * the next only if it still is. At rest the globe costs nothing.
      */
     const requestDraw = useCallback(() => {
@@ -703,6 +704,7 @@ export function DotMatrixGlobe({
     // Read by the focus effect without being one of its triggers: re-running
     // the focus on a switch would reset a zoom the user chose. A switch moves
     // the held pan target itself, in `chooseProjection`.
+    const modeRef = useRef(mode);
     const projectionRef = useRef(projection);
     useEffect(() => {
         projectionRef.current = projection;
@@ -715,11 +717,11 @@ export function DotMatrixGlobe({
         if (focusLat !== undefined && focusLon !== undefined) {
             lon = (focusLon * Math.PI) / 180;
             lat = (focusLat * Math.PI) / 180;
-            zoom = FOCUS_ZOOM.city[mode];
+            zoom = FOCUS_ZOOM.city[modeRef.current];
         } else if (countryLon !== undefined && countryLat !== undefined) {
             lon = countryLon;
             lat = countryLat;
-            zoom = FOCUS_ZOOM.country[mode];
+            zoom = FOCUS_ZOOM.country[modeRef.current];
         } else if (focusedCountryCode) {
             // Selected, but with nowhere to turn to: hold still. The frame
             // lets a running spin see the hold; deselecting, below, wakes it.
@@ -758,7 +760,7 @@ export function DotMatrixGlobe({
             drag.targetPanYNorm = null;
         }
         requestDraw();
-    }, [focusTrigger, focusLat, focusLon, countryLon, countryLat, focusedCountryCode, loadedTier, mode, requestDraw]);
+    }, [focusTrigger, focusLat, focusLon, countryLon, countryLat, focusedCountryCode, loadedTier, requestDraw]);
 
     // Draw the map
     const draw = useCallback((time: number) => {
@@ -774,20 +776,35 @@ export function DotMatrixGlobe({
         const W = canvas.offsetWidth;
         const H = canvas.offsetHeight;
 
-        // Waking from sleep, the gap is not a step. A slow frame (the canvas 2D
-        // path) still is, capped so a stall cannot jump the morph to its end.
+        // Waking from sleep, the gap is not a step.
         const dt = anim.lastTime < 0 ? 1000 / 60 : Math.min(Math.max(0, time - anim.lastTime), 100);
         anim.lastTime = time;
-
-        const target = mode === '3d' ? 1 : 0;
+        const progress = mode === '3d' ? 1 : 0;
         const reduced = reducedMotionRef.current;
-        const speed = 1 / 280;
-        if (reduced) {
-            anim.progress = target;
-        } else if (anim.progress < target) {
-            anim.progress = Math.min(target, anim.progress + dt * speed);
-        } else if (anim.progress > target) {
-            anim.progress = Math.max(target, anim.progress - dt * speed);
+        const { mapW, mapH } = fitFlatMap(W, H, projection.aspect);
+        const baseRadius = Math.min(W, H) * 0.45;
+        const previous = viewRef.current;
+        if (previous && previous.progress !== progress) {
+            const base = progress ? baseRadius : mapW / (2 * Math.PI);
+            const { centre, convert } = switchMapCamera(previous, projection, drag.zoom, base, MAX_ZOOM);
+            const entry = drag.flatEntry;
+            const unchanged = entry && entry.x === drag.panX && entry.y === drag.panY && entry.zoom === drag.zoom;
+            drag.zoom = convert(drag.zoom);
+            drag.targetZoom = convert(drag.targetZoom);
+            drag.velocityX = drag.zoomCursorX = drag.zoomCursorY = 0;
+            drag.lastInteractionTime = time;
+            if (mode === '2d') {
+                const flat = centre && (drag.zoom > 1.05 || drag.holding || mapW > W)
+                    ? projection.project(centre.lon, centre.lat) : null;
+                drag.panX = flatPanAt(flat?.nx ?? 0.5, mapW * drag.zoom, W, drag.targetPanXNorm !== null);
+                drag.panY = flatPanAt(flat?.ny ?? 0.5, mapH * drag.zoom, H, drag.targetPanYNorm !== null);
+                drag.lastMapW = mapW;
+                // The fitted map may clamp one axis. Keep the original globe tilt on an immediate return.
+                drag.flatEntry = { x: drag.panX, y: drag.panY, zoom: drag.zoom };
+            } else if (centre && !unchanged && (drag.zoom > 1.05 || previous.flatW > previous.width || drag.holding)) {
+                anim.rotation = centre.lon;
+                drag.offsetLat = -centre.lat;
+            }
         }
 
         // With reduced motion every easing lands in one step.
@@ -796,7 +813,7 @@ export function DotMatrixGlobe({
         let spinning = false;
 
         // Apply momentum / velocity if not dragging
-        if (anim.progress > 0 && !drag.isDragging) {
+        if (progress > 0 && !drag.isDragging) {
             if (drag.targetRotation !== null && drag.targetOffsetLat !== null) {
                 let diff = drag.targetRotation - anim.rotation;
                 while (diff > Math.PI) diff -= Math.PI * 2;
@@ -822,7 +839,7 @@ export function DotMatrixGlobe({
                 const ramp = Math.min(1, (time - drag.lastInteractionTime - IDLE_SPIN_DELAY_MS) / IDLE_SPIN_RAMP_MS);
                 const ease = ramp * ramp * (3 - 2 * ramp);
                 // Slower as it zooms in, so the spin crosses the screen at the same pace.
-                anim.rotation += (dt * 0.00008 * anim.progress * ease) / drag.zoom;
+                anim.rotation += (dt * 0.00008 * ease) / drag.zoom;
 
                 // Spring back latitude offset towards 0 and zoom out towards 1.0 gently, on the same ramp
                 if (Math.abs(drag.offsetLat) > 0.001) {
@@ -857,9 +874,6 @@ export function DotMatrixGlobe({
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        // Fitted inside the canvas, so the 2D/3D morph has nothing to keep step with.
-        const { mapW, mapH } = fitFlatMap(W, H, projection.aspect);
-
         // Opening the inspector beside the map narrows the canvas. Pan is in
         // pixels, so it scales with the map or the view slides off its place.
         // A frame with no size (a hidden parent, mid-layout) is skipped, or
@@ -879,7 +893,6 @@ export function DotMatrixGlobe({
         const prevZoom = drag.zoom;
         drag.zoom = reduced || drag.pinchDist ? drag.targetZoom : zoomFrame(prevZoom, drag.targetZoom, dt);
         const curZoom = drag.zoom;
-        const baseRadius = Math.min(W, H) * 0.45;
         if (mode === '3d' && prevZoom !== curZoom && !spinning) {
             const anchor = globeZoomAnchor(drag.zoomCursorX, drag.zoomCursorY, baseRadius * prevZoom, baseRadius * curZoom, drag.offsetLat);
             if (anchor) {
@@ -936,7 +949,7 @@ export function DotMatrixGlobe({
         }
 
         const { panX, panY } = drag;
-        const { progress, rotation } = anim;
+        const { rotation } = anim;
         const R = baseRadius * curZoom;
         const W_zoom = mapW * curZoom;
         const H_zoom = mapH * curZoom;
@@ -960,7 +973,7 @@ export function DotMatrixGlobe({
         viewRef.current = view;
 
         // The sea, under the hexes: the globe's disc, shaded as a sphere, and
-        // the flat map's outline, crossing over as the morph goes.
+        // the flat map's outline.
         const ocean = oceanCanvasRef.current;
         const oceanCtx = ocean?.getContext('2d');
         if (ocean && oceanCtx) {
@@ -1034,26 +1047,9 @@ export function DotMatrixGlobe({
             stylesDirtyRef.current = false;
         }
 
-        // Border strength. On the flat map it firms up as you zoom in; through
-        // the morph it fades out and back, so it never smears across the move.
-        let borderAlpha: number;
-        let drawHemisphere = false;
-        if (progress === 0) {
-            borderAlpha = Math.min(BORDER_ALPHA_ZOOMED, BORDER_ALPHA + Math.max(0, curZoom - 1.0) * 0.1);
-        } else {
-            borderAlpha = BORDER_ALPHA;
-            const threshold = 0.15;
-            if (progress === 1) {
-                drawHemisphere = true;
-            } else if (progress > 1 - threshold) {
-                drawHemisphere = true;
-                borderAlpha = BORDER_ALPHA * ((progress - (1 - threshold)) / threshold);
-            } else if (progress < threshold) {
-                borderAlpha = BORDER_ALPHA * (1 - (progress / threshold));
-            } else {
-                borderAlpha = 0;
-            }
-        }
+        const drawHemisphere = mode === '3d';
+        const borderAlpha = drawHemisphere ? BORDER_ALPHA
+            : Math.min(BORDER_ALPHA_ZOOMED, BORDER_ALPHA + Math.max(0, curZoom - 1) * 0.1);
         const borderWidthCss = Math.min(2.6, (isMobile ? 0.6 : 0.9) * Math.pow(curZoom, 0.45));
 
         if (drawHemisphere && borderAlpha > 0.015) {
@@ -1342,8 +1338,7 @@ export function DotMatrixGlobe({
         // Ask for another frame only while something is still moving.
         const moving =
             levelsFading ||
-            anim.progress !== target ||
-            (anim.progress > 0 && !drag.isDragging && (drag.targetRotation !== null || Math.abs(drag.velocityX) > 0.0001)) ||
+            (progress > 0 && !drag.isDragging && (drag.targetRotation !== null || Math.abs(drag.velocityX) > 0.0001)) ||
             drag.zoom !== drag.targetZoom ||
             (mode === '2d' && !panSettled) ||
             spinning;
@@ -1368,7 +1363,7 @@ export function DotMatrixGlobe({
             return;
         }
         anim.lastTime = -1;
-        if (gl && anim.progress > 0 && !reduced && !drag.holding && !routeReplayRef.current) {
+        if (gl && progress > 0 && !reduced && !drag.holding && !routeReplayRef.current) {
             // At rest on the globe: wake when the idle spin is due to start,
             // or when the lock runs out, whichever is later.
             const wait = Math.max(
@@ -1380,6 +1375,42 @@ export function DotMatrixGlobe({
     }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, sky, daylight, cityPoints, atlasLabels, countryNames, visitedCities, focusedDotKey, selectedKey, markerCell, userLocation, placeKeys, places, requestDraw, surface, preparedWorldHubs, preparedRoutes]);
 
     drawRef.current = draw;
+
+    function switchMode() {
+        const snapshot = snapshotRef.current;
+        const canvas = canvasRef.current;
+        if (snapshot && canvas && !reducedMotionRef.current) {
+            // WebGL discards its buffer after compositing. Copy all three layers in this frame.
+            drawRef.current(performance.now());
+            snapshot.width = canvas.width;
+            snapshot.height = canvas.height;
+            const ctx = snapshot.getContext('2d');
+            if (oceanCanvasRef.current) ctx?.drawImage(oceanCanvasRef.current, 0, 0);
+            if (glRef.current && glCanvasRef.current) ctx?.drawImage(glCanvasRef.current, 0, 0);
+            ctx?.drawImage(canvas, 0, 0);
+        }
+        setMode(mode === '2d' ? '3d' : '2d');
+    }
+
+    useLayoutEffect(() => {
+        if (modeRef.current === mode) return;
+        modeRef.current = mode;
+        drawRef.current(performance.now());
+        const snapshot = snapshotRef.current;
+        const live = canvasRef.current?.parentElement;
+        if (!snapshot || !live) return;
+        // On a quick reversal the new snapshot is the partially visible live view.
+        const opacity = Number(getComputedStyle(live).opacity);
+        for (const animation of [...live.getAnimations(), ...snapshot.getAnimations()]) animation.cancel();
+        if (reducedMotionRef.current || !snapshot.width) {
+            snapshot.width = 0;
+            return;
+        }
+        const timing = { duration: 260 * opacity, easing: 'cubic-bezier(.4, 0, .2, 1)' };
+        live.animate({ opacity: [1 - opacity, 1] }, timing);
+        const fade = snapshot.animate({ opacity: [opacity, 0] }, timing);
+        fade.onfinish = () => { if (!snapshot.getAnimations().length) snapshot.width = 0; };
+    }, [mode]);
 
     // Anything `draw` depends on changed what is drawn: restyle and redraw.
     useEffect(() => {
@@ -1996,14 +2027,8 @@ export function DotMatrixGlobe({
     if (mapError) return <div role="status" className="flex min-h-64 items-center justify-center rounded-xl border border-border p-6 text-center text-sm text-muted-foreground">The map is unavailable. You can still explore countries and city journals from the list.</div>;
 
     return (
-        // The box used to be sized to the grid's ratio so the flat map would
-        // not stretch. It does not have to be any more: the draw loop fits the
-        // projection inside whatever canvas it is given, which is the only way
-        // two projections of different shapes can morph without the box and
-        // the dots easing on separate clocks. So the canvas simply takes the
-        // slot, flat or globe, and never resizes underneath the drawing.
         <div className={`dot-matrix-map-slot ${className}`}>
-            <div className="dot-matrix-map-container">
+            <div className="dot-matrix-map-container isolate">
             {!activeTier && (
                 <div className="dot-matrix-loading">
                     <div className="dot-matrix-loading-dots">
@@ -2013,20 +2038,23 @@ export function DotMatrixGlobe({
             )}
             {/* Cells and borders, drawn by WebGL. The canvas over it carries
                 the solar shading, the selection's glow and every pointer event. */}
-            <canvas ref={oceanCanvasRef} className="dot-matrix-map-gl" aria-hidden="true" />
-            <canvas ref={glCanvasRef} className="dot-matrix-map-gl" aria-hidden="true" />
-            <canvas
-                ref={canvasRef}
-                className="dot-matrix-map-canvas"
-                role="img"
-                aria-label={`${MAP_SURFACES[look]} ${mode === '3d' ? 'globe' : 'map'} of visited places${daylight ? ' with live daylight' : ''}`}
-                style={{ width: '100%', height: '100%', cursor: 'grab' }}
-                onMouseDown={handleMouseDown}
-                onMouseUp={handleMouseUp}
-                onMouseMove={handleMouseMove}
-                onMouseLeave={handleMouseLeave}
-                onClick={handleClick}
-            />
+            <div className="relative h-full">
+                <canvas ref={oceanCanvasRef} className="dot-matrix-map-gl" aria-hidden="true" />
+                <canvas ref={glCanvasRef} className="dot-matrix-map-gl" aria-hidden="true" />
+                <canvas
+                    ref={canvasRef}
+                    className="dot-matrix-map-canvas"
+                    role="img"
+                    aria-label={`${MAP_SURFACES[look]} ${mode === '3d' ? 'globe' : 'map'} of visited places${daylight ? ' with live daylight' : ''}`}
+                    style={{ width: '100%', height: '100%', cursor: 'grab' }}
+                    onMouseDown={handleMouseDown}
+                    onMouseUp={handleMouseUp}
+                    onMouseMove={handleMouseMove}
+                    onMouseLeave={handleMouseLeave}
+                    onClick={handleClick}
+                />
+            </div>
+            <canvas ref={snapshotRef} width={0} className="dot-matrix-map-gl opacity-0 mix-blend-plus-lighter" aria-hidden="true" />
             {loadingSurface && <span role="status" className="dot-matrix-surface-note">Loading map colours…</span>}
             {(surfaceFailed || detailFailed) && (
                 <div className="dot-matrix-surface-note">
@@ -2056,13 +2084,14 @@ export function DotMatrixGlobe({
                         </DropdownMenuContent>
                     </DropdownMenu>
                     {satelliteGlobe && (
-                        <label className="atlas-daylight">
+                        <label className="atlas-satellite-option">
                             Live daylight
                             <Switch aria-label="Live daylight" checked={showDaylight} onCheckedChange={toggleDaylight} />
                         </label>
                     )}
                     {mode === '2d' && <DropdownMenu modal={false}>
                         <DropdownMenuTrigger
+                            className={look === 'satellite' ? 'atlas-satellite-option' : undefined}
                             title={projection.note}
                             aria-label={`Projection: ${projection.label}. Choose another`}
                         >
@@ -2148,7 +2177,7 @@ export function DotMatrixGlobe({
                         </button>
                     </div>
                     <button
-                        onClick={() => setMode(m => m === '2d' ? '3d' : '2d')}
+                        onClick={switchMode}
                         aria-label={mode === '2d' ? 'Show 3D globe' : 'Show 2D map'}
                         title={mode === '2d' ? 'Show globe' : 'Show flat map'}
                     >

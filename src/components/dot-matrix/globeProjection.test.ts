@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { projectEqualEarth } from '@/lib/equalEarth';
 import { getMapProjection } from '@/lib/mapProjections';
-import { globeZoomAnchor, zoomFrame, globePointAt, mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
+import { flatPanAt, switchMapCamera, globeZoomAnchor, zoomFrame, globePointAt, mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
@@ -68,6 +68,34 @@ describe('mapPointAt', () => {
 
     it('names nowhere mid-morph', () => {
         expect(mapPointAt(view({ progress: 0.5 }), 400, 300, getMapProjection('equal-earth'))).toBeNull();
+    });
+});
+
+describe('switchMapCamera', () => {
+    it('respects the available pan on a narrow screen unless a selection is held', () => {
+        expect(flatPanAt(0.2, 400, 400, false)).toBe(0);
+        expect(flatPanAt(0.9, 800, 360, false)).toBe(-220);
+        expect(flatPanAt(0.2, 400, 400, true)).toBe(120);
+    });
+
+    it.each(['equal-earth', 'mercator', 'winkel-tripel', 'robinson'] as const)('round trips a zoomed location through %s', id => {
+        const projection = getMapProjection(id);
+        const globe = view({ radius: 270 * 800 });
+        const flatBase = 760 / (2 * Math.PI);
+        const flat = switchMapCamera(globe, projection, 800, flatBase, 16000);
+        expect(flat.convert(1)).toBe(1);
+        const { nx, ny } = projection.project(flat.centre!.lon, flat.centre!.lat);
+        const flatW = 760 * flat.convert(800);
+        const flatH = flatW / projection.aspect;
+        const back = switchMapCamera(view({
+            progress: 0, flatW, flatH, flatX: 400 - nx * flatW, flatY: 300 - ny * flatH,
+        }), projection, flat.convert(800), 270, 16000);
+        expect(back.centre!.lon).toBeCloseTo(0.7, 6);
+        expect(back.centre!.lat).toBeCloseTo(0.4, 6);
+        for (const zoom of [1, 800, 6800, 15999, 16000]) {
+            expect(flat.convert(zoom)).toBeLessThanOrEqual(16000);
+            expect(back.convert(flat.convert(zoom))).toBeCloseTo(zoom);
+        }
     });
 });
 

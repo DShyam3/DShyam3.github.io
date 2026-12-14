@@ -83,6 +83,27 @@ export function mapPointAt(
     return null;
 }
 
+/** Keep both world views fitted at 1× and match pixels per radian at street scale. */
+export function switchMapCamera(view: GlobeView, projection: MapProjection, zoom: number, nextBase: number, maxZoom: number) {
+    const centre = mapPointAt(view, view.width / 2, view.height / 2, projection);
+    const scale = view.progress === 1 ? view.radius : view.flatW / (2 * Math.PI);
+    const ratio = nextBase > 0 && scale > 0 ? scale / (zoom * nextBase) : 1;
+    // Scale up to half the larger zoom, then interpolate to the shared limit so reversal is lossless.
+    const pivot = 1 + (maxZoom - 1) / (2 * Math.max(1, ratio));
+    const mappedPivot = 1 + (pivot - 1) * ratio;
+    const convert = (value: number) => value <= pivot
+        ? 1 + Math.max(0, value - 1) * ratio
+        : maxZoom - (maxZoom - value) * (maxZoom - mappedPivot) / (maxZoom - pivot);
+    return { centre, convert };
+}
+
+/** At world scale a phone can pan horizontally while the full map height already fits. */
+export function flatPanAt(position: number, size: number, viewport: number, held: boolean) {
+    const pan = size * (0.5 - position);
+    const limit = Math.max(0, (size - viewport) / 2);
+    return held ? pan : Math.max(-limit, Math.min(limit, pan));
+}
+
 /** Ease in ratios so equal steps feel the same at city and world scale. */
 export function zoomFrame(current: number, target: number, dt: number): number {
     const gap = Math.log(target / current);
