@@ -1143,20 +1143,28 @@ both typechecks, tests and a clean build.
 
 A tab left open across a deploy reloads itself when a page it opens has been replaced: the page's file is gone, and the site now serves a newer build. It reloads once per build, and not at all when the file failed for another reason, such as being offline. A page that still fails, offline, partway through a deploy, or from a bug, shows a plain screen saying so, with Reload page and, away from the home page, Back to home. Opening another page clears it.
 
-The current page loads first. For the signed-in owner, the site starts the
-selected Finance profile and Overview in the background, then prepares
-Travel, Inventory, Watchlist, Home, the other collections, News and the
-remaining Finance sections in small groups. It also loads link status,
-bank history for connected accounts and up to four everyday carry pictures
-from the image cache. Opening Finance early joins the load in progress.
-Private Finance data stays in memory and clears on sign-out.
+The current page and saves take priority over automatic loading. For the
+signed-in owner, the site prepares the selected Finance profile and Overview,
+the Watchlist library, Travel and Inventory in the background. It also
+checks bank sync history for connected accounts. Opening
+Finance early joins the load in progress. Private Finance data stays in
+memory and clears on sign-out.
 
-Hovering over, focusing or touching an internal link gives its page priority.
-Public visitors get this on-demand preparation without the owner’s full
-queue. The queue pauses while the tab is hidden or offline and skips
-preloading on Data Saver. A fresh public cache can serve a reload without
-another request. The browser keeps up to 60 inactive Discover recommendation
-pages alongside the separate offline Watchlist.
+On later visits, up to two other frequently opened pages join this first
+group. Each needs at least two visits. The browser keeps small counts for
+known pages separately for each owner, without timestamps or record IDs.
+If storage is unavailable, the usual order still works.
+
+After at least five seconds, the site prepares the remaining pages and
+Finance sections one task at a time. It also loads up to four everyday
+carry pictures from the image cache. Links includes link status.
+
+The latest internal link you hover over, focus or touch gets priority.
+Public visitors get this on-demand preparation only. The queue pauses
+while the tab is hidden, the browser is offline or Data Saver is on, then
+resumes when those conditions clear. A fresh public cache can serve a
+reload without another request. The browser keeps up to 60 inactive
+Discover recommendation pages alongside the separate offline Watchlist.
 
 ## What the product guarantees
 
