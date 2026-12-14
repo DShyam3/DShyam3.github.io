@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from 'react';
 import { CalendarDays } from 'lucide-react';
+import { beginSave } from '@/lib/load-metrics';
 import { Button } from '@/components/ui/button';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { Input } from '@/components/ui/input';
@@ -71,6 +72,7 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    const confirmed = beginSave('Travel');
     const fields = new FormData(event.currentTarget);
     const text = (name: string) => String(fields.get(name) ?? '').trim();
     const optional = (name: string) => text(name) || null;
@@ -124,6 +126,7 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
           status: text('status') as TravelItinerary['status'], is_public: published,
         }, edit.row);
       }
+      confirmed();
       onClose();
     } catch {
       setError('Could not save this record. Your changes are still here; please try again.');

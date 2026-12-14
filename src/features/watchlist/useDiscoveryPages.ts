@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { flushPublicQueryPersistence, MAX_PERSISTED_AGE_MS, waitForPublicQueryRestore } from '@/lib/query-cache-persistence';
 import { discoverySourceOptions, readDiscoverySource } from './discovery-source-cache';
+import { usedPreload } from '@/lib/load-metrics';
 import type { DiscoveryItem, DiscoverySource } from './discovery';
 import type { TMDBSearchResponse } from './tmdb-types';
 
@@ -51,6 +52,7 @@ export function restoreDiscoveryPages<C>(client: QueryClient, feed: Feed<C>) {
   if (!client.getQueryCache().find({ queryKey: ['watchlist', 'discovery-source'], exact: false })) return;
   completed: for (let index = 0; index < feed.limit; index++) {
     const items: DiscoveryItem[] = [];
+    const consumed: QueryKey[] = [];
     for (const source of feed.sources(feed.context, index)) {
       const options = discoverySourceOptions(source.endpoint, source.params, () => feed.read(source.endpoint, source.params));
       const cached = client.getQueryState(options.queryKey);
@@ -59,11 +61,13 @@ export function restoreDiscoveryPages<C>(client: QueryClient, feed: Feed<C>) {
       }
       try {
         items.push(...sourceItems(source, cached.data));
+        consumed.push(options.queryKey);
       } catch {
         client.removeQueries({ queryKey: options.queryKey, exact: true });
         continue completed;
       }
     }
+    for (const key of consumed) usedPreload(client, key);
     pages.push({ context: feed.context, items, failed: false });
     pageParams.push({ index, context: index === 0 ? null : feed.context });
   }

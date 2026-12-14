@@ -15,6 +15,7 @@ import { invalidateWatchDerived, persistWatchedProgress } from './up-next-query'
 import { watchedEpisodeKeys, watchlistLibraryQuery, type WatchlistLibrary } from './library-query';
 import { EPISODE_SCORES_PATTERN, mapTitleDetailRow, mergeTitleDetails, titleDetailsQuery, withoutTitleDetails } from './title-details-query';
 import { waitForPublicQueryRestore } from '@/lib/query-cache-persistence';
+import { beginSave, usedPreload } from '@/lib/load-metrics';
 import { useToast } from '@/hooks/use-toast';
 import { useCooldown } from '@/hooks/useCooldown';
 import { supabase } from '@/integrations/supabase/client';
@@ -404,10 +405,9 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   const applyLibrary = useCallback((library: WatchlistLibrary) => {
     loadedShowsRef.current.clear();
     loadedDescriptionsRef.current.clear();
-    const items = mergeTitleDetails(
-      library.watchlist,
-      queryClient.getQueryData(titleDetailsQuery.queryKey),
-    );
+    const details = queryClient.getQueryData(titleDetailsQuery.queryKey);
+    if (details) usedPreload(queryClient, titleDetailsQuery.queryKey);
+    const items = mergeTitleDetails(library.watchlist, details);
     syncedRef.current = { watchlist: items, favourites: library.favourites };
     setWatchlist(items);
     setFavourites(library.favourites);
@@ -438,9 +438,11 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     // the idle read below takes them again once this one is on screen.
     if (force) void queryClient.invalidateQueries({ queryKey: titleDetailsQuery.queryKey, refetchType: 'none' });
     try {
-      applyLibrary(await queryClient.fetchQuery(
+      const library = queryClient.fetchQuery(
         force ? { ...watchlistLibraryQuery, staleTime: 0 } : watchlistLibraryQuery,
-      ));
+      );
+      if (!force) usedPreload(queryClient, watchlistLibraryQuery.queryKey);
+      applyLibrary(await library);
     } catch (error) {
       console.error('Error fetching data:', error);
     } finally {
@@ -1480,6 +1482,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   const ratingWrites = useRef(0);
   const reconcileRatings = useRef(false);
   const setPersonalRating = async (item: WatchlistItem, personal_rating: number | null, seasonNumber?: number, episodeNumber?: number) => {
+    const confirmed = beginSave('Watchlist');
     let restoreRatings: (() => void) | undefined;
     let finish: (() => void) | undefined;
     try {
@@ -1535,6 +1538,7 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
         return;
       }
       if (write.error) throw write.error;
+      if (write.data > 0) confirmed();
       forgetQueued(userId, null, target, editedAt);
       if (write.data === 0) reconcileRatings.current = true;
     } catch (error) {

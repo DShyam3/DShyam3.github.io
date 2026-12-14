@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { beginSave } from '@/lib/load-metrics';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -81,6 +82,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
 
   const save = async () => {
     if (saving) return;
+    const confirmed = beginSave('Finance');
     const seed = Date.now();
     const result = editing ? rebuildBooking(draft, ctx, seed, editing) : buildBooking(draft, ctx, seed);
     if ('title' in result) {
@@ -92,6 +94,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
     const saved = await saveDataToSupabase('settings', updated);
     setSaving(false);
     if (!saved) return;
+    confirmed();
     setSettings(current => current === settings ? updated : current);
     toast({ title: editing ? 'Booking updated' : draft.kind === 'sick' ? 'Sick day recorded' : draft.kind === 'birthday' ? 'Birthday day off booked' : 'Leave booked', description: `Recorded "${result.occasion}".${result.note}` });
     onOpenChange(false);

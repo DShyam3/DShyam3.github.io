@@ -1,6 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Image as ImageIcon, Loader2, Pencil, Plus, Search, Upload, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { beginSave } from '@/lib/load-metrics';
 import { Button } from '@/components/ui/button';
 import { ActionButton } from '@/components/shared/ActionButton';
 import {
@@ -373,6 +374,7 @@ export function EntityFormDialog<T extends CollectionRow, R>({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (saving || uploading) return;
+    const confirmed = config.path === '/inventory' ? beginSave('Inventory') : undefined;
     setSaveError('');
 
     // A file field counts as filled if a file is staged or a URL already exists.
@@ -448,6 +450,7 @@ export function EntityFormDialog<T extends CollectionRow, R>({
         ...uploaded,
       });
 
+      confirmed?.();
       setOpen(false);
     } catch {
       setSaveError('Could not save your changes. Your entries are still here; please try again.');

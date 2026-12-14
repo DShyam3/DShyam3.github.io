@@ -10,8 +10,9 @@ import { readCapped } from '../_shared/read-capped.ts'
 import { changedRows } from '../_shared/changed-rows.ts'
 import { selectAllPages } from '../_shared/select-all-pages.ts'
 import { parseFeed } from './feeds.ts'
+import { readArenaBoard } from './arena.ts'
 import {
-  arenaRows, carriedHuggingFaceCheck, eciRows, HF_REPO, huggingFaceDetails, isHuggingFaceRefusal, modelRows,
+  carriedHuggingFaceCheck, eciRows, HF_REPO, huggingFaceDetails, isHuggingFaceRefusal, modelRows,
   needsHuggingFaceLookup, type ArenaRow,
 } from './catalogue.ts'
 
@@ -48,14 +49,16 @@ const ARENA_COMPARED: (keyof ArenaRow)[] = [
 
 type Usage = ReturnType<typeof createUsageBatcher>
 
-async function fetchMeasured(usage: Usage, url: string, provider: string, endpoint: string, accept: string): Promise<Response> {
+async function fetchMeasured(usage: Usage, url: string, provider: string, endpoint: string, accept: string, timeoutMs = 20_000): Promise<string> {
   const startedAt = Date.now()
   let res: Response
+  let body: string
   try {
     res = await fetch(url, {
       headers: { Accept: accept, 'User-Agent': USER_AGENT },
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(timeoutMs),
     })
+    body = res.ok ? await res.text() : ''
   } catch (err) {
     usage.record({ provider, endpoint, statusCode: null, outcome: 'error', durationMs: Date.now() - startedAt })
     throw err
@@ -65,15 +68,11 @@ async function fetchMeasured(usage: Usage, url: string, provider: string, endpoi
     await res.body?.cancel()
     throw Object.assign(new Error(`${provider} ${endpoint} returned ${res.status}`), { status: res.status })
   }
-  return res
+  return body
 }
 
-async function getJson(usage: Usage, url: string, provider: string, endpoint: string): Promise<unknown> {
-  return (await fetchMeasured(usage, url, provider, endpoint, 'application/json')).json()
-}
-
-async function getText(usage: Usage, url: string, provider: string, endpoint: string): Promise<string> {
-  return (await fetchMeasured(usage, url, provider, endpoint, 'text/csv, text/plain;q=0.9')).text()
+async function getJson(usage: Usage, url: string, provider: string, endpoint: string, timeoutMs?: number): Promise<unknown> {
+  return JSON.parse(await fetchMeasured(usage, url, provider, endpoint, 'application/json', timeoutMs))
 }
 
 /** Runs `task` over `items`, `width` at a time. */
@@ -245,19 +244,15 @@ async function upsertArenaBoard(db: SupabaseClient, arena: string, rows: ArenaRo
 }
 
 async function syncLmArena(db: SupabaseClient, usage: Usage, arena: string, config: string, minRows: number) {
-  // Keyed by name: pages read by offset from a live dataset can repeat a row, and one upsert cannot touch a row twice.
-  const byName = new Map<string, ArenaRow>()
-  for (let offset = 0; offset < 1000; offset += 100) {
+  const rows = await readArenaBoard(arena, (offset, timeoutMs) => {
     const url = `${ARENA_BASE}&config=${config}&offset=${offset}&length=100`
-    const page = arenaRows(await getJson(usage, url, 'lmarena', `filter:${arena}`), arena)
-    for (const row of page) byName.set(row.model_name, row)
-    if (page.length < 100) break
-  }
-  return upsertArenaBoard(db, arena, [...byName.values()], minRows)
+    return getJson(usage, url, 'lmarena', `filter:${arena}`, timeoutMs)
+  })
+  return upsertArenaBoard(db, arena, rows, minRows)
 }
 
 async function syncEpochEci(db: SupabaseClient, usage: Usage) {
-  const rows = eciRows(await getText(usage, EPOCH_ECI, 'epoch', 'eci_scores.csv'))
+  const rows = eciRows(await fetchMeasured(usage, EPOCH_ECI, 'epoch', 'eci_scores.csv', 'text/csv, text/plain;q=0.9'))
   return upsertArenaBoard(db, 'eci', rows, 50)
 }
 

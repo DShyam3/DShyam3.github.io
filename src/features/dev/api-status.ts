@@ -185,7 +185,7 @@ export const SERVICES: ServiceDefinition[] = [
     providers: ['lmarena', 'openrouter', 'huggingface', 'epoch', 'rss'],
     limitLabel: 'Every 2 hours',
     timeoutMs: 20_000,
-    timeoutLabel: '20 s for leaderboards, 15 s per feed',
+    timeoutLabel: 'LMArena 12 s per page with one 20 s retry per board, Epoch 20 s, feeds 15 s',
     slowMs: 5_000,
   },
   {
@@ -256,13 +256,20 @@ export const callsIn = (row: Pick<UsageRow, 'request_count'>): number => Math.ma
 const outcomeOf = (row: Pick<UsageRow, 'outcome'>): UsageOutcome =>
   row.outcome === 'rate_limited' || row.outcome === 'error' ? row.outcome : 'ok';
 
-/** No status code and at least 90% of the timeout spent: the request was cut off, not refused. */
-export const isTimeout = (row: Pick<UsageRow, 'outcome' | 'status_code' | 'duration_ms'>, timeoutMs: number | null): boolean =>
-  outcomeOf(row) === 'error'
-  && row.status_code == null
-  && timeoutMs != null
-  && row.duration_ms != null
-  && row.duration_ms >= timeoutMs * 0.9;
+type TimedCall = Pick<UsageRow, 'outcome' | 'status_code' | 'duration_ms'> & Partial<Pick<UsageRow, 'provider' | 'request_count'>>;
+
+/** Infer the likely limit from the batch mean. LMArena retries and older rows use 20 seconds. */
+function timeoutReached(row: TimedCall, timeoutMs: number | null): number | 'batch' | null {
+  if (outcomeOf(row) !== 'error' || row.status_code != null || timeoutMs == null || row.duration_ms == null) return null;
+  if (row.provider === 'lmarena' && row.duration_ms >= 12_000 * 0.9) {
+    if ((row.request_count ?? 1) > 1) return 'batch';
+    return row.duration_ms >= timeoutMs * 0.9 ? timeoutMs : 12_000;
+  }
+  if (row.duration_ms >= timeoutMs * 0.9) return timeoutMs;
+  return null;
+}
+
+export const isTimeout = (row: TimedCall, timeoutMs: number | null) => timeoutReached(row, timeoutMs) != null;
 
 const formatSeconds = (ms: number) => `${Math.round(ms / 100) / 10} s`;
 
@@ -270,9 +277,11 @@ export const formatDuration = (ms: number | null): string =>
   ms == null ? '' : ms < 1000 ? `${Math.round(ms)} ms` : formatSeconds(ms);
 
 /** One short phrase for what a call came back with. */
-export function describeResult(row: Pick<UsageRow, 'outcome' | 'status_code' | 'duration_ms'>, timeoutMs: number | null): string {
+export function describeResult(row: TimedCall, timeoutMs: number | null): string {
   const outcome = outcomeOf(row);
-  if (isTimeout(row, timeoutMs)) return `Timed out after ${formatSeconds(timeoutMs as number)}`;
+  const limit = timeoutReached(row, timeoutMs);
+  if (limit === 'batch') return 'Timed out';
+  if (limit != null) return `Timed out after ${formatSeconds(limit)}`;
   if (outcome === 'error' && row.status_code == null) return 'No response';
   if (outcome === 'rate_limited') return `Rate limited (${row.status_code ?? 429})`;
   if (outcome === 'error') return `Error ${row.status_code}`;
@@ -281,12 +290,14 @@ export function describeResult(row: Pick<UsageRow, 'outcome' | 'status_code' | '
 
 /** Plain-English explanation of an error or rate-limit row for the Dev error log. */
 export function explainError(
-  row: Pick<UsageRow, 'outcome' | 'status_code' | 'duration_ms' | 'error_message'>,
+  row: TimedCall & Pick<UsageRow, 'error_message'>,
   timeoutMs: number | null,
 ): string {
   if (row.error_message) return row.error_message;
   const outcome = outcomeOf(row);
-  if (isTimeout(row, timeoutMs)) return `Request took longer than the ${formatSeconds(timeoutMs as number)} timeout.`;
+  const limit = timeoutReached(row, timeoutMs);
+  if (limit === 'batch') return 'The batch includes calls that timed out. Individual limits can differ on retry.';
+  if (limit != null) return `Request took longer than the ${formatSeconds(limit)} timeout.`;
   if (outcome === 'rate_limited' || row.status_code === 429) return 'Provider rate limit hit; requests were throttled.';
   const code = row.status_code;
   if (code == null) return 'Network failure or dropped connection before a response arrived.';
@@ -298,12 +309,14 @@ export function explainError(
 
 /** Short, actionable next step for debugging a failed or rate-limited API call. */
 export function debugHint(
-  row: Pick<UsageRow, 'outcome' | 'status_code' | 'duration_ms' | 'source' | 'provider'>,
+  row: TimedCall & Pick<UsageRow, 'source' | 'provider'>,
   timeoutMs: number | null,
 ): string {
   const outcome = outcomeOf(row);
-  if (isTimeout(row, timeoutMs)) {
-    return `Exceeded the ${formatSeconds(timeoutMs as number)} timeout. Check if ${labelForProvider(row.provider)} is degraded or if the request payload is too large.`;
+  const limit = timeoutReached(row, timeoutMs);
+  if (limit === 'batch') return 'Check the next LMArena sync. The batch can include both page requests and retries.';
+  if (limit != null) {
+    return `Exceeded the ${formatSeconds(limit)} timeout. Check if ${labelForProvider(row.provider)} is degraded or if the request payload is too large.`;
   }
   if (outcome === 'rate_limited' || row.status_code === 429) {
     return `Rate limit hit from ${row.source}. Check for burst retries or wait for the rate-limit window to reset.`;

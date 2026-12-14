@@ -1,4 +1,5 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
+import { usedPreload } from '@/lib/load-metrics';
 import { MAX_PERSISTED_AGE_MS } from '@/lib/query-cache-persistence';
 import type { TMDBSearchResponse } from './tmdb-types';
 
@@ -15,7 +16,9 @@ export function discoverySourceOptions(endpoint: string, params: Record<string, 
 
 // A prepared batch becomes part of the restored grid only when requested.
 export async function readDiscoverySource(client: QueryClient, options: ReturnType<typeof discoverySourceOptions>) {
-  const page = await client.fetchQuery(options);
+  const request = client.fetchQuery(options);
+  usedPreload(client, options.queryKey);
+  const page = await request;
   if (page.prepared) {
     const updatedAt = client.getQueryState(options.queryKey)?.dataUpdatedAt;
     client.setQueryData(options.queryKey, { ...page, prepared: false }, { updatedAt });
