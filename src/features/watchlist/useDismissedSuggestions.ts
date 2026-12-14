@@ -10,6 +10,7 @@ import {
   isDismissReason,
   isDismissSource,
   mergeAnswers,
+  nextSkipExpiry,
   notInterestedKeys,
   parseStoredAnswers,
   titleFacts,
@@ -104,7 +105,16 @@ export function useDismissedSuggestions() {
   // Where both copies have a title, the stronger answer wins (see `outranks`).
   const answers = useMemo(() => mergeAnswers(remoteAnswers ?? new Map(), localAnswers), [remoteAnswers, localAnswers]);
   const notInterested = useMemo(() => notInterestedKeys(answers), [answers]);
-  const hiddenFromSuggestions = useMemo(() => hiddenFromSuggestionKeys(answers, Date.now()), [answers]);
+  const [now, setNow] = useState(Date.now);
+  const hiddenFromSuggestions = useMemo(() => hiddenFromSuggestionKeys(answers, now), [answers, now]);
+  useEffect(() => {
+    const next = nextSkipExpiry(answers, now);
+    if (!Number.isFinite(next)) return;
+    // A clock ahead on another device can exceed the browser's timer range.
+    const delay = Math.max(0, Math.min(next - Date.now(), 2_147_483_647));
+    const timer = setTimeout(() => setNow(Date.now()), delay);
+    return () => clearTimeout(timer);
+  }, [answers, now]);
 
   // Once the owner's table is reachable, this browser's own answers move
   // into it, so a reset on one device clears them on every device.
@@ -130,7 +140,7 @@ export function useDismissedSuggestions() {
     const keys = send.map((row) => discoveryKey(row.media, row.tmdb_id));
     for (const key of keys) sendingRef.current.add(key);
     // The table's trigger keeps whichever answer outranks the other: a skip
-    // given again restarts its 90 days, and Not interested outranks a skip.
+    // given again restarts its timer, and Not interested outranks a skip.
     const write = Promise.resolve(supabase.from('watchlist_dismissed_suggestions').upsert(send, { onConflict: 'media,tmdb_id' })
       .then(({ error }) => {
         for (const key of keys) sendingRef.current.delete(key);
@@ -152,12 +162,13 @@ export function useDismissedSuggestions() {
   ) => {
     if (items.length === 0) return;
     const answeredAt = new Date().toISOString();
+    const batch = new Map<string, DismissalAnswer>();
+    for (const item of items) {
+      const facts = titleFacts(item);
+      batch.set(discoveryKey(item.media, item.id), { reason, source, answeredAt, ...(facts ? { facts } : {}) });
+    }
     setLocalAnswers((prev) => {
-      const next = new Map(prev);
-      for (const item of items) {
-        const facts = titleFacts(item);
-        next.set(discoveryKey(item.media, item.id), { reason, source, answeredAt, ...(facts ? { facts } : {}) });
-      }
+      const next = mergeAnswers(prev, batch);
       writeAnswers(next);
       return next;
     });
@@ -202,8 +213,8 @@ export function useDismissedSuggestions() {
     [resettableMap],
   );
   const resettableActiveSkips = useMemo(
-    () => Math.max(0, hiddenFromSuggestionKeys(resettableMap, Date.now()).size - resettableNotInterested),
-    [resettableMap, resettableNotInterested],
+    () => Math.max(0, hiddenFromSuggestionKeys(resettableMap, now).size - resettableNotInterested),
+    [resettableMap, resettableNotInterested, now],
   );
   const resettable = resettableNotInterested + resettableActiveSkips;
 

@@ -415,6 +415,14 @@ describe('justLoggedSeeds', () => {
 });
 
 describe('keepFirstSeenOrder', () => {
+  it('lets new preferences fill a vacancy while keeping displayed tiles in place', () => {
+    const seen = new Map<string, number>();
+    const show = (ids: string[]) => keepFirstSeenOrder(ids, id => id, seen, 2);
+    expect(show(['a', 'b', 'c', 'd'])).toEqual(['a', 'b']);
+    expect([...seen.keys()]).toEqual(['a', 'b']);
+    expect(show(['d', 'c', 'b'])).toEqual(['b', 'd']);
+  });
+
   const key = (item: { id: string }) => item.id;
 
   it('keeps titles already shown in place as new ones arrive', () => {

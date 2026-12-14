@@ -3,7 +3,7 @@ import type { DiscoveryMedia } from './discovery';
 /**
  * Why a title was turned down. `not_interested` is the per-title button and
  * hides the title everywhere. Skip these in Upcoming and For you hides a
- * batch from suggestion lists for `SKIP_DAYS` and leaves franchise cards alone.
+ * batch from suggestion lists for `SKIP_HOURS` hours and leaves franchise cards alone.
  */
 export type DismissReason = 'not_interested' | 'skip';
 /** Where the answer was given; `unknown` for answers older than the column. */
@@ -71,8 +71,8 @@ export interface DismissalRow {
   release_year: number | null;
 }
 
-export const SKIP_DAYS = 90;
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const SKIP_HOURS = 24;
+const SKIP_MS = SKIP_HOURS * 60 * 60 * 1000;
 
 const REASONS: readonly DismissReason[] = ['not_interested', 'skip'];
 const SOURCES: readonly DismissSource[] = ['coming_soon', 'you_might_like', 'likely_seen', 'franchise', 'unknown'];
@@ -126,14 +126,22 @@ export function notInterestedKeys(answers: DismissalAnswers): Set<string> {
   return keys;
 }
 
-/**
- * Titles kept out of the suggestion lists (Coming soon, FOR YOU): Not
- * interested, and skips younger than `SKIP_DAYS`.
- */
+/** Wake an open grid only when the next active skip expires. */
+export function nextSkipExpiry(answers: DismissalAnswers, now: number): number {
+  let next = Infinity;
+  for (const answer of answers.values()) {
+    if (answer.reason !== 'skip') continue;
+    const expiry = timeOf(answer) + SKIP_MS;
+    if (expiry > now && expiry < next) next = expiry;
+  }
+  return next;
+}
+
+/** Not interested stays hidden. Skips hide suggestions only until their deadline. */
 export function hiddenFromSuggestionKeys(answers: DismissalAnswers, now: number): Set<string> {
   const keys = new Set<string>();
   for (const [key, answer] of answers) {
-    if (answer.reason === 'not_interested' || now - timeOf(answer) < SKIP_DAYS * DAY_MS) keys.add(key);
+    if (answer.reason === 'not_interested' || now < timeOf(answer) + SKIP_MS) keys.add(key);
   }
   return keys;
 }
