@@ -305,6 +305,8 @@ latest query without leaving earlier results on screen. Library's separate Add
 search saves titles as unwatched: released titles go to `To watch`, and future
 releases to `Upcoming`.
 
+Discover loads active feedback in one request. It groups skips together and keeps genre, language and year details for `Not interested` answers. While the answers are cached in this tab, a refresh downloads only the groups that changed.
+
 When you’re signed in as the owner, Discover uses idle time to prepare `For you` matches for your saved `All`, `Films` or `Series` filter. It uses your library, favourites, ratings and previous `Not interested` answers to rank matches. The first four titles it draws from for films and for series each include a recent watch when eligible. An unrated watch or one rated at least 8 can count as up to one extra watch for your genre, language and decade preferences. The extra weight fades over 90 days. Dismissing titles in a language you haven’t shown a preference for gives that language no advantage. When `For you` includes films, Discover also prepares matches from directors and leads in your favourites and highly rated films. Those connections help decide which films make the cut. Credits that arrive later leave the titles already on screen in place. If you last selected `Upcoming`, Discover prepares the first page of releases too. A full grid can prepare one more batch for `Show more`. Those extra titles stay out of the grid after a reload until needed, and `Skip these` only affects displayed titles. Background preparation is off for visitors and browsers with Data Saver enabled.
 
 Discover learns separately from films and series. A suggestion gets a small boost when its genres and original language match a favourite or a title you rate 8 or higher. An equally close `Not interested` answer carries more weight in the other direction.
@@ -612,8 +614,10 @@ rights, so a password alone reaches neither.
 **Loading and storage** shows how many completed preloads a view uses in this
 tab. It counts each preload once and separates results that were ready when
 needed from requests still in progress. It also shows fresh cache hits,
-refreshes after invalidation, table write results and errors. Finance shows
-how long the ledger took to load and whether it was ready on the first visit.
+refreshes after invalidation, table write results and errors. The query error
+count excludes cancelled reads, including those stopped when you leave a page.
+Finance shows how long the ledger took to load and whether it was ready on
+the first visit.
 
 **Confirmed saves** shows the count, latest time and average time from submit
 to confirmation, including uploads and time spent waiting in a queue. It covers

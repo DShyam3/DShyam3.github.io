@@ -32,7 +32,7 @@ export async function prepareDiscovery(client: QueryClient, enqueue: (tasks: Tas
   const upcoming = readDiscoverSection() === 'coming_soon';
   const media = (['movie', 'tv'] as const).filter(kind => type === 'all' || type === kind);
 
-  // The library can start title matches while the last pages of answers load.
+  // The library can start title matches while answers load.
   const library = Promise.all([
     client.fetchQuery({ ...watchlistLibraryQuery, meta }),
     client.fetchQuery({ ...watchlistRatingsQuery, meta }),
@@ -53,7 +53,7 @@ export async function prepareDiscovery(client: QueryClient, enqueue: (tasks: Tas
   const [{ rated, favourites }, answers] = await Promise.all([
     library, client.fetchQuery({ ...dismissedSuggestionsQuery, meta }),
   ]);
-  const taste = buildTasteProfiles(tasteTitles(rated, favourites, new Map(answers), true, today));
+  const taste = buildTasteProfiles(tasteTitles(rated, favourites, new Map(answers.flatMap(block => block.entries)), true, today));
   const wildcards = media.flatMap(kind => wildcardSources(taste[kind], kind, 0, weekIndex(today)));
   const tasks = recommendationTasks(client, wildcards);
   if (upcoming) {

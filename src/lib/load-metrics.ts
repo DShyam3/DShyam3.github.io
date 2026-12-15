@@ -1,4 +1,4 @@
-import { hashKey, type QueryClient, type QueryKey } from '@tanstack/react-query';
+import { hashKey, isCancelledError, type QueryClient, type QueryKey } from '@tanstack/react-query';
 
 const saveStats = () => ({ count: 0, totalMs: 0, lastMs: 0 });
 
@@ -68,7 +68,7 @@ export function observeLoads(client: QueryClient) {
     }
     if (event.action.type === 'error' || event.action.type === 'invalidate') {
       preloads.delete(query);
-      if (event.action.type === 'error') loads.errors++;
+      if (event.action.type === 'error' && !isCancelledError(event.action.error)) loads.errors++;
     }
   });
 }

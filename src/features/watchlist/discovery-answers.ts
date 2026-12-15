@@ -178,9 +178,11 @@ export function answersHandover(
     const inTable = confirmed?.get(key);
     // The read excludes expired skips. Retrying them would never confirm them.
     if (!inTable && answer.reason === 'skip' && timeOf(answer) <= now - SKIP_MS) { release.add(key); continue; }
-    // Released once the table has this answer or a stronger one, and every
-    // fact about the title this copy knows.
-    if (inTable && !outranks(answer, inTable) && hasFacts(inTable.facts, answer.facts)) { release.add(key); continue; }
+    // The compact read omits facts for skips. Only dismissals need them for taste.
+    if (inTable && !outranks(answer, inTable) && (inTable.reason === 'skip' || hasFacts(inTable.facts, answer.facts))) {
+      release.add(key);
+      continue;
+    }
     const parsed = parseKey(key);
     if (!parsed) { release.add(key); continue; }
     if (!sending.has(key)) {

@@ -4065,6 +4065,10 @@ export type Database = {
         Args: { p_key: string; p_limit: number; p_window_seconds: number }
         Returns: boolean
       }
+      discovery_feedback: {
+        Args: { p_cutoff: string; p_known: string[] }
+        Returns: Json
+      }
       edit_watchlist_franchise_membership: {
         Args: {
           p_add: boolean

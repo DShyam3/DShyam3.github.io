@@ -210,6 +210,14 @@ describe('title facts', () => {
     expect(mergeAnswers(remote, local).get('movie:1')?.facts).toEqual({ genreIds: [27], language: 'en', year: 2015 });
   });
 
+  it('confirms a compact skip without resending facts but still sends a later renewal', () => {
+    const local = new Map([['movie:1', { ...skip(daysAgo(1)), facts }]]);
+    const confirmed = new Map([['movie:1', skip(daysAgo(1))]]);
+    expect(answersHandover(local, confirmed, new Set())).toEqual({ release: new Set(['movie:1']), send: [] });
+    confirmed.set('movie:1', skip(daysAgo(2)));
+    expect(answersHandover(local, confirmed, new Set()).send).toHaveLength(1);
+  });
+
   it('sends facts the table lacks, and releases once it has them', () => {
     const local = new Map([['movie:1', { ...skip(daysAgo(1)), facts }]]);
     const { release, send } = answersHandover(local, new Map([['movie:1', notInterested(daysAgo(10))]]), new Set());
