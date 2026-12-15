@@ -429,10 +429,11 @@ export function forYouTiles(
 ): DiscoveryItem[] {
   const keyOf = (item: DiscoveryItem) => discoveryKey(item.media, item.id);
   // A whole page can have just one seed left after filtering. Take turns
-  // across loaded pages too, leaving wildcards in their allotted places.
-  const matches = interleaveBySeed(recommendations.filter((item) => !item.wildcard), Infinity);
+  // across loaded pages too, leaving wildcards and current picks in place.
+  const fixed = (item: DiscoveryItem) => item.wildcard || item.seedKey?.startsWith('current:');
+  const matches = interleaveBySeed(recommendations.filter((item) => !fixed(item)), Infinity);
   let next = 0;
-  const mixed = recommendations.map((item) => item.wildcard ? item : matches[next++]);
+  const mixed = recommendations.map((item) => fixed(item) ? item : matches[next++]);
   const tiles: DiscoveryItem[] = [];
   for (let i = 0; i < likelySeen.length; i++) {
     tiles.push(...mixed.slice(i * 3, i * 3 + 3), likelySeen[i]);

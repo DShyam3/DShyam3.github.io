@@ -4021,3 +4021,19 @@ Reason: the table was a second copy of values the engine already held. Nothing i
 Boundary: a JSON backup of the two rows is kept locally in `backups/`, which is git-ignored, so the values can be restored if needed. Stale worktrees that still reference the table are not updated by this entry.
 
 Closure: migration 20261213200100 applied to the hosted project with `supabase db push --linked`, 2026-12-13; the removal is committed and pushed to `main` the same day.
+
+### Discover batch skips pause for 90 days again — 2026-12-14
+
+Decision: `Skip these` hides a batch from Discover suggestions for 90 days (`SKIP_DAYS = 90`) while keeping zero taste weight.
+
+Reason: a 24-hour pause caused skipped titles to reappear every day. Restoring the 90-day window keeps daily browsing fresh without reverting skips back into negative taste signals.
+
+Boundary: `src/features/watchlist/discovery-answers.ts`, `src/features/watchlist/components/DiscoverySection.tsx`, `src/features/watchlist/useDismissedSuggestions.ts` (uses `SKIP_MS`), and `FEATURES.md`. Franchise cards and `TonightSection`'s 24-hour "Not tonight" snooze are unchanged.
+
+Existing skips use the same 90-day window, measured from the original skip date.
+
+### Discover weighs close matches and limits popular picks — 2026-12-14
+
+Increasing the weight of all favourites helped films but hurt series in offline comparisons. Matching the whole genre set and original language of a favourite or a title rated at least 8 improved the ordering for both. The bonus is capped so direct dismissals of similar titles still count.
+
+Weekly trends and popular releases from the past 30 days each get at most one place per medium. They need a positive match and a genre the viewer likes. Library requests start first so the optional lists cannot take their first places in the request queue.

@@ -86,6 +86,7 @@ export interface TasteProfile {
   decade: ReadonlyMap<number, number>;
   language: ReadonlyMap<string, number>;
   dismissedMatches?: ReadonlyMap<string, number>;
+  lovedMatches?: ReadonlyMap<string, number>;
 }
 
 export const EMPTY_TASTE: TasteProfile = { genre: new Map(), decade: new Map(), language: new Map() };
@@ -215,13 +216,17 @@ const matchKey = (genres: number[], language: string) => language + ':' + genres
 export function buildTasteProfile(titles: readonly TasteTitle[]): TasteProfile {
   const sides = { like: newSide(), dislike: newSide() };
   const dismissedMatches = new Map<string, number>();
+  const lovedMatches = new Map<string, number>();
   for (const title of titles) {
     if (!title.weight) continue;
     const side = title.weight > 0 ? sides.like : sides.dislike;
     const weight = Math.abs(title.weight);
     side.total += weight;
     const genres = tasteGenres(title.genreIds);
-    if (title.dismissed && genres.length && title.language) add(dismissedMatches, matchKey(genres, title.language), 1);
+    // Only favourites and ratings of 8+ reach three, even with a recent watch.
+    if ((title.dismissed || title.weight >= 3) && genres.length && title.language) {
+      add(title.dismissed ? dismissedMatches : lovedMatches, matchKey(genres, title.language), 1);
+    }
     for (const id of genres) add(side.genre, id, weight / genres.length);
     const d = decadeOf(title.year);
     if (d != null) add(side.decade, d, weight);
@@ -242,6 +247,7 @@ export function buildTasteProfile(titles: readonly TasteTitle[]): TasteProfile {
     decade: contrast(sides.like.decade, sides.dislike.decade),
     language: contrast(sides.like.language, sides.dislike.language),
     dismissedMatches,
+    lovedMatches,
   };
 }
 
@@ -294,11 +300,13 @@ export function tasteScore(
   const genres = tasteGenres(title.genre_ids);
   const genrePart = genres.length === 0 ? 0 : genres.reduce((sum, id) => sum + relative(profile.genre, id), 0) / genres.length;
   const fit = 0.6 * genrePart + 0.2 * relative(profile.decade, decadeOf(title.year)) + 0.2 * relative(profile.language, title.original_language);
-  if (!profile.dismissedMatches?.size || !genres.length || !title.original_language) return fit;
-  // A close match gets a small nudge even in a large library. Repeated answers
-  // strengthen it without ruling out the whole genre or language.
-  const count = profile.dismissedMatches.get(matchKey(genres, title.original_language)) ?? 0;
-  return Math.max(-1, fit - 0.24 * count / (count + 3));
+  if (!genres.length || !title.original_language) return fit;
+  const key = matchKey(genres, title.original_language);
+  const loved = profile.lovedMatches?.get(key) ?? 0;
+  const dismissed = profile.dismissedMatches?.get(key) ?? 0;
+  // Keep a dismissal effective even when a close match already scores 1.
+  const boosted = Math.min(1, fit + 0.18 * loved / (loved + 3));
+  return Math.max(-1, boosted - 0.24 * dismissed / (dismissed + 3));
 }
 
 /**

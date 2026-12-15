@@ -14,6 +14,7 @@ const TMDB_BASE_URL = 'https://api.themoviedb.org/3'
 const ALLOWED_ENDPOINT_PATTERNS = [
     /^search\/(movie|tv|person)$/,
     /^discover\/(movie|tv)$/,
+    /^trending\/(movie|tv)\/week$/,
     /^(movie|tv)\/\d+\/recommendations$/,
     /^movie\/\d+$/,
     /^tv\/\d+$/,
