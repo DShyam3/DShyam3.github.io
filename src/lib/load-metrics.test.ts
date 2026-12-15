@@ -80,6 +80,21 @@ it('counts imperative reuse once, excludes disabled views and drops pending work
   client.clear();
 });
 
+it('does not count leaving a page during an abortable read as a query failure', async () => {
+  const client = new QueryClient();
+  const stop = observeLoads(client);
+  const leave = new QueryObserver(client, {
+    queryKey: ['travel-journal'],
+    queryFn: ({ signal }) => new Promise<void>(resolve => signal.addEventListener('abort', () => resolve())),
+  }).subscribe(() => {});
+  expect(client.isFetching()).toBe(1);
+  leave();
+  expect(client.isFetching()).toBe(0);
+  expect(loads.errors).toBe(0);
+  stop();
+  client.clear();
+});
+
 it('measures confirmed actions independently and ignores late confirmations after sign-out', () => {
   const now = vi.spyOn(performance, 'now').mockReturnValue(10);
   const first = beginSave('Travel');

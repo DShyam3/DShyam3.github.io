@@ -1,15 +1,12 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { selectAllPages } from '@/integrations/supabase/select-all-pages';
+import { readFeedback } from './discovery-feedback';
 import { useAuth } from '@/contexts/AuthContext';
 import { discoveryKey, type DiscoveryMedia } from './discovery';
 import {
-  SKIP_MS,
   answersHandover,
   hiddenFromSuggestionKeys,
-  isDismissReason,
-  isDismissSource,
   mergeAnswers,
   nextSkipExpiry,
   notInterestedKeys,
@@ -57,34 +54,8 @@ function readAnswers(): Map<string, DismissalAnswer> {
 export const dismissedSuggestionsQuery = {
   queryKey: DISMISSED_QUERY_KEY,
   staleTime: 5 * 60 * 1000,
-  retry: false,
-  queryFn: async () => {
-    // Keep the same cutoff across pages and retries so expiry cannot shift offsets.
-    const cutoff = new Date(Date.now() - SKIP_MS).toISOString();
-    const { data, error } = await selectAllPages((from, to) => supabase
-      .from('watchlist_dismissed_suggestions')
-      .select('id, media, tmdb_id, reason, source, answered_at, genre_ids, original_language, release_year', { count: 'exact' })
-      .or(`reason.eq.not_interested,answered_at.gt.${cutoff}`)
-      .order('id', { ascending: true })
-      .range(from, to), (row) => String(row.id));
-    if (error) throw new Error(error.message);
-    // A plain array, not a Map: TanStack Query keeps an unchanged result's
-    // identity only for plain data, and the handover effect below re-runs
-    // whenever the result's identity changes.
-    return data.map((row): [string, DismissalAnswer] => {
-      const facts = titleFacts({
-        genre_ids: row.genre_ids,
-        original_language: row.original_language,
-        year: row.release_year,
-      });
-      return [discoveryKey(row.media as DiscoveryMedia, row.tmdb_id), {
-        reason: isDismissReason(row.reason) ? row.reason : 'not_interested',
-        source: isDismissSource(row.source) ? row.source : 'unknown',
-        answeredAt: row.answered_at,
-        ...(facts ? { facts } : {}),
-      }];
-    });
-  },
+  retry: 1,
+  queryFn: readFeedback,
 };
 
 /**
@@ -104,7 +75,7 @@ export function useDismissedSuggestions() {
   // Read, failed, or paused offline and left to the browser copy: what
   // Discover's taste profile waits for before it is built.
   const answersSettled = remote.status !== 'pending' || remote.fetchStatus === 'paused';
-  const remoteAnswers = useMemo(() => (remote.data ? new Map(remote.data) : undefined), [remote.data]);
+  const remoteAnswers = useMemo(() => (remote.data ? new Map(remote.data.flatMap(block => block.entries)) : undefined), [remote.data]);
   // Where both copies have a title, the stronger answer wins (see `outranks`).
   const answers = useMemo(() => mergeAnswers(remoteAnswers ?? new Map(), localAnswers), [remoteAnswers, localAnswers]);
   const notInterested = useMemo(() => notInterestedKeys(answers), [answers]);

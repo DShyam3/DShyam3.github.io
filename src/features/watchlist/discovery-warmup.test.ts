@@ -10,8 +10,8 @@ import { watchlistLibraryQuery } from './library-query';
 import { watchlistRatingsQuery } from './ratings-query';
 import { dismissedSuggestionsQuery } from './useDismissedSuggestions';
 
-const { invoke, from } = vi.hoisted(() => ({ invoke: vi.fn(), from: vi.fn() }));
-vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke }, from } }));
+const { invoke, rpc } = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn() }));
+vi.mock('@/integrations/supabase/client', () => ({ supabase: { functions: { invoke }, rpc } }));
 
 const client = new QueryClient();
 async function plannedTasks() {
@@ -113,34 +113,75 @@ it('joins a request in progress and leaves a failed background read retryable on
   expect(retry).toHaveBeenCalledTimes(1);
 });
 
-it('uses one 90-day cutoff across feedback pages and advances it on the next read', async () => {
+it('reuses confirmed feedback blocks while advancing the 90-day cutoff', async () => {
+  const queryKey = dismissedSuggestionsQuery.queryKey;
+  client.removeQueries({ queryKey });
   let now = Date.parse('2026-12-14T12:00:00Z');
   const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
-  const query = {
-    select: vi.fn().mockReturnThis(),
-    or: vi.fn().mockReturnThis(),
-    order: vi.fn().mockReturnThis(),
-    range: async (start: number) => {
-      now += 1000;
-      const reason = start ? 'skip' : 'not_interested';
-      return { data: [{ id: start + 1, media: 'tv', tmdb_id: start + 1, reason }], count: 2, error: null };
-    },
-  };
-  from.mockReturnValue(query);
+  const token = 'a'.repeat(32);
+  const skipped = { reason: 'skip', source: 'coming_soon', answeredAt: '2026-12-13T00:00:00Z' };
+  rpc.mockResolvedValueOnce({ data: [[token, {
+    dismissed: [['tv:1', 'franchise', '2026-01-01T00:00:00Z', [28], 'en', 2020]],
+    skips: [['movie', 'coming_soon', skipped.answeredAt, [2, 3]]],
+  }]], error: null }).mockResolvedValueOnce({ data: [[token, null]], error: null });
   try {
-    const results = await dismissedSuggestionsQuery.queryFn();
-    expect(results.map(([, answer]) => answer.reason)).toEqual(['not_interested', 'skip']);
-    await dismissedSuggestionsQuery.queryFn();
-    const first = 'reason.eq.not_interested,answered_at.gt.2026-09-15T12:00:00.000Z';
-    const next = 'reason.eq.not_interested,answered_at.gt.2026-09-15T12:00:02.000Z';
-    expect(query.or.mock.calls).toEqual([[first], [first], [next], [next]]);
+    const first = await client.fetchQuery(dismissedSuggestionsQuery);
+    expect(Object.fromEntries(first[0].entries)).toEqual({
+      'tv:1': {
+        reason: 'not_interested', source: 'franchise', answeredAt: '2026-01-01T00:00:00Z',
+        facts: { genreIds: [28], language: 'en', year: 2020 },
+      },
+      'movie:2': skipped,
+      'movie:3': skipped,
+    });
+    now += 2000;
+    await client.invalidateQueries({ queryKey });
+    const refreshed = await client.fetchQuery(dismissedSuggestionsQuery);
+    expect(refreshed[0]).toBe(first[0]);
+    expect(rpc.mock.calls).toEqual([
+      ['discovery_feedback', { p_cutoff: '2026-09-15T12:00:00.000Z', p_known: [] }, { get: true }],
+      ['discovery_feedback', { p_cutoff: '2026-09-15T12:00:02.000Z', p_known: [token] }, { get: true }],
+    ]);
   } finally {
     clock.mockRestore();
-    from.mockReset();
+    rpc.mockReset();
   }
 });
 
-it('starts personalised title matches while the last answer page is pending', async () => {
+it('retries a transient feedback failure on a cold visit', async () => {
+  client.removeQueries({ queryKey: dismissedSuggestionsQuery.queryKey });
+  rpc.mockResolvedValueOnce({ data: null, error: { message: 'Unavailable' } })
+    .mockResolvedValueOnce({ data: [['a'.repeat(32), {
+      dismissed: [], skips: [['movie', 'coming_soon', '2026-12-13T00:00:00Z', [2]]],
+    }]], error: null });
+  const result = await client.fetchQuery({ ...dismissedSuggestionsQuery, retryDelay: 0 });
+  expect(result[0].entries[0][0]).toBe('movie:2');
+  expect(rpc).toHaveBeenCalledTimes(2);
+});
+
+it('keeps valid feedback on a bad refresh and drops removed blocks, including a full reset', async () => {
+  const { queryKey } = dismissedSuggestionsQuery;
+  client.removeQueries({ queryKey });
+  const a = 'a'.repeat(32);
+  const b = 'b'.repeat(32);
+  const c = 'c'.repeat(32);
+  const batch = (id: number) => ({ dismissed: [], skips: [['tv', 'coming_soon', '2026-12-13T00:00:00Z', [id]]] });
+  const refresh = async (data: unknown) => {
+    rpc.mockResolvedValueOnce({ data, error: null });
+    await client.invalidateQueries({ queryKey });
+    return client.fetchQuery({ ...dismissedSuggestionsQuery, retry: false });
+  };
+  const first = await refresh([[a, batch(1)], [b, batch(2)]]);
+  await expect(refresh([[a, null], [c, null]])).rejects.toThrow('Invalid Discover feedback');
+  await expect(refresh([[a, null], [c, batch(-1)]])).rejects.toThrow('Invalid Discover feedback');
+  expect(client.getQueryData(queryKey)).toBe(first);
+  const updated = await refresh([[b, null], [c, batch(3)]]);
+  expect(updated[0]).toBe(first[1]);
+  expect(updated.flatMap(block => block.entries.map(([key]) => key))).toEqual(['tv:2', 'tv:3']);
+  expect(await refresh([])).toEqual([]);
+});
+
+it('starts personalised title matches while feedback is pending', async () => {
   const queryKey = dismissedSuggestionsQuery.queryKey;
   client.removeQueries({ queryKey });
   let finish!: () => void;
