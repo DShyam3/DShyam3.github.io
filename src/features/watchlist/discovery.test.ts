@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { blendCurrentPicks, currentSources, shownCurrentFirst } from './current-picks';
 import { LIKELY_SEEN_POOL_PAGES, LIKELY_SEEN_TOP_PAGES, admitWildcards, curateDiscovery, discoverySeeds, filmGroupsNeeded, forYouTiles, previewRecommendations, justLoggedSeeds, loggedStates, SEED_LIMITS, franchiseUpcomingItems, interleaveBySeed, interleaveFreshBySeed, interleaveUpcoming, keepFirstSeenOrder, keepHeldInPlace, LIKELY_SEEN_LANGUAGE_MIN_VOTES, likelySeenConsensus, likelySeenLanguage, likelySeenPoolPageItems, likelySeenPoolSources, likelySeenStillPaging, likelySeenTmdbPage, upcomingGenreParams, upcomingRelevanceScore, type DiscoveryItem } from './discovery';
 import { buildTasteProfiles, tasteTitles } from './taste-profile';
 import type { DismissalAnswer, DismissalAnswers } from './discovery-answers';
@@ -604,6 +605,68 @@ describe('interleaveFreshBySeed with a score', () => {
   });
 });
 
+
+describe('current picks in For you', () => {
+  const today = '2027-01-10';
+  const taste = buildTasteProfiles([{ media: 'movie', genreIds: [28], language: 'en', weight: 4 }]);
+  const [trend, recent] = currentSources('movie', today);
+  const pick = (id: number, source = trend, extra: Partial<DiscoveryItem> = {}) =>
+    makeDiscoveryItem({ id, ...source, release_date: today, genre_ids: [28], original_language: 'en', ...extra });
+
+  it('requests weekly trends and 30 inclusive days of popular releases per selected medium across New Year', () => {
+    const shows = currentSources('tv', today);
+    expect(currentSources('all', today)).toEqual([trend, recent, ...shows]);
+    expect([trend, recent, ...shows].map(s => s.endpoint)).toEqual([
+      'trending/movie/week', 'discover/movie', 'trending/tv/week', 'discover/tv',
+    ]);
+    expect(recent.params).toMatchObject({
+      'primary_release_date.gte': '2026-12-12', 'primary_release_date.lte': today, sort_by: 'popularity.desc',
+    });
+    expect(shows[1].params).toMatchObject({
+      'first_air_date.gte': '2026-12-12', 'first_air_date.lte': today, sort_by: 'popularity.desc',
+    });
+  });
+
+  it('takes one released match per source by taste after exclusions and replaces a skipped pick', () => {
+    const pool = [
+      pick(1), pick(2, trend, { release_date: '2027-01-11' }), pick(3, trend, { release_date: '' }),
+      pick(4, trend, { genre_ids: [28, 35] }), pick(5), pick(5, recent), pick(6, recent), pick(7, recent),
+    ];
+    const ids = (hidden: string[]) => {
+      const curated = curateDiscovery(pool, [makeWatchlistItem({ tmdb_id: 1 })], [], new Set(hidden));
+      return blendCurrentPicks(curated, taste, new Map(), today).map(item => item.id);
+    };
+    expect(ids([])).toEqual([5, 6]);
+    expect(ids(['movie:5'])).toEqual([4, 6]);
+  });
+
+  it('rejects unrelated hits and stale new releases while allowing older titles to trend', () => {
+    const picks = [
+      pick(1, trend, { genre_ids: [27], vote_count: 2000, vote_average: 9 }),
+      pick(2, trend, { release_date: '2010-01-01' }),
+      pick(3, recent, { release_date: '2026-12-11' }),
+      pick(4, recent, { release_date: '2026-12-12' }),
+    ];
+    expect(blendCurrentPicks(picks, taste, new Map(), today).map(item => item.id)).toEqual([2, 4]);
+    expect(blendCurrentPicks([picks[0]], taste, new Map(), today)).toEqual([]);
+  });
+
+  it.each([trend, recent])('keeps a visible $shortReason when a stronger match and duplicate arrive', (first) => {
+    const later = first === trend ? recent : trend;
+    const early = pick(1, first, { genre_ids: [28, 35] });
+    const shown = new Map([[first.seedKey!, new Set([early.id])]]);
+    const ordered = shownCurrentFirst([pick(1, later), pick(2, later), early, pick(3, first)], shown);
+    const curated = curateDiscovery(ordered, [], [], new Set());
+    expect(blendCurrentPicks(curated, taste, shown, today)).toEqual([early, pick(2, later)]);
+  });
+
+  it('keeps the two sources spaced out when For you takes turns between recommendation seeds', () => {
+    const matches = Array.from({ length: 8 }, (_, id) =>
+      makeDiscoveryItem({ id: id + 1, kind: 'recommendation', seedKey: id < 4 ? 'movie:a' : 'movie:b' }));
+    const blended = blendCurrentPicks([...matches, pick(9), pick(10, recent)], taste, new Map(), today);
+    expect(forYouTiles(blended, [], new Map()).map(item => item.id)).toEqual([1, 5, 2, 6, 9, 3, 7, 4, 8, 10]);
+  });
+});
 
 describe('wildcards on a page of suggestions', () => {
   const rec = (id: number, seedKey: string, extra: Partial<DiscoveryItem> = {}) =>

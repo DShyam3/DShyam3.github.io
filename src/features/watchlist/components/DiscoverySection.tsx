@@ -15,7 +15,7 @@ import type { TMDBResult } from '../useTMDB';
 import { newItemFromDetails } from '../new-item';
 import { findExistingTitle } from '../existing-title';
 import { discoveryDate, discoveryKey, forYouTiles, keepHeldInPlace, type DiscoveryItem, type HeldTile } from '../discovery';
-import { SKIP_HOURS } from '../discovery-answers';
+import { SKIP_DAYS } from '../discovery-answers';
 import { useDiscovery, type DiscoveryFranchiseGroup } from '../useDiscovery';
 import { discoveryAddPayload } from '../discovery-add';
 import type { OrderEntryView } from '../franchise';
@@ -728,7 +728,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
     setResetFailed(false);
     try { await discovery.resetDismissed(); } catch { setResetFailed(true); }
   };
-  const skipHelp = `“Skip these” hides this batch for ${SKIP_HOURS} hours without changing your preferences.`;
+  const skipHelp = `“Skip these” hides this batch for ${SKIP_DAYS} days without changing your preferences.`;
   const dismissHelp = '“Not interested” (×) hides this title and helps Discover suggest fewer like it.';
   const answerSummary = [
     discovery.answerCounts.notInterested > 0 && `${discovery.answerCounts.notInterested.toLocaleString('en-GB')} Not interested`,

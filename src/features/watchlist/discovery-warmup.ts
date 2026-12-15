@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { Task } from '@/hooks/site-queue';
+import { todayLocal } from './watched-when';
 import { discoverySeeds, takeTurns, weekIndex, type DiscoverySource } from './discovery';
 import { readDiscoverSection, readNewsType } from './discovery-idle';
 import {
@@ -27,7 +28,7 @@ export async function prepareDiscovery(client: QueryClient, enqueue: (tasks: Tas
   const meta = { warm: true };
   const today = new Date();
   const type = readNewsType();
-  const start = today.toLocaleDateString('en-CA');
+  const start = todayLocal(today);
   const upcoming = readDiscoverSection() === 'coming_soon';
   const media = (['movie', 'tv'] as const).filter(kind => type === 'all' || type === kind);
 

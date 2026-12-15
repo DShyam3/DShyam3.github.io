@@ -113,7 +113,7 @@ it('joins a request in progress and leaves a failed background read retryable on
   expect(retry).toHaveBeenCalledTimes(1);
 });
 
-it('uses one 24-hour cutoff across feedback pages and advances it on the next read', async () => {
+it('uses one 90-day cutoff across feedback pages and advances it on the next read', async () => {
   let now = Date.parse('2026-12-14T12:00:00Z');
   const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
   const query = {
@@ -131,8 +131,8 @@ it('uses one 24-hour cutoff across feedback pages and advances it on the next re
     const results = await dismissedSuggestionsQuery.queryFn();
     expect(results.map(([, answer]) => answer.reason)).toEqual(['not_interested', 'skip']);
     await dismissedSuggestionsQuery.queryFn();
-    const first = 'reason.eq.not_interested,answered_at.gt.2026-12-13T12:00:00.000Z';
-    const next = 'reason.eq.not_interested,answered_at.gt.2026-12-13T12:00:02.000Z';
+    const first = 'reason.eq.not_interested,answered_at.gt.2026-09-15T12:00:00.000Z';
+    const next = 'reason.eq.not_interested,answered_at.gt.2026-09-15T12:00:02.000Z';
     expect(query.or.mock.calls).toEqual([[first], [first], [next], [next]]);
   } finally {
     clock.mockRestore();

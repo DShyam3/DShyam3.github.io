@@ -3,7 +3,7 @@ import type { DiscoveryMedia } from './discovery';
 /**
  * Why a title was turned down. `not_interested` is the per-title button and
  * hides the title everywhere. Skip these in Upcoming and For you hides a
- * batch from suggestion lists for `SKIP_HOURS` hours and leaves franchise cards alone.
+ * batch from suggestion lists for `SKIP_DAYS` days and leaves franchise cards alone.
  */
 export type DismissReason = 'not_interested' | 'skip';
 /** Where the answer was given; `unknown` for answers older than the column. */
@@ -71,8 +71,8 @@ export interface DismissalRow {
   release_year: number | null;
 }
 
-export const SKIP_HOURS = 24;
-export const SKIP_MS = SKIP_HOURS * 60 * 60 * 1000;
+export const SKIP_DAYS = 90;
+export const SKIP_MS = SKIP_DAYS * 24 * 60 * 60 * 1000;
 
 const REASONS: readonly DismissReason[] = ['not_interested', 'skip'];
 const SOURCES: readonly DismissSource[] = ['coming_soon', 'you_might_like', 'likely_seen', 'franchise', 'unknown'];

@@ -115,6 +115,29 @@ describe('buildTasteProfile', () => {
 });
 
 describe('tasteScore', () => {
+  it('rewards only the same genre set and language as a strong like, separately by media', () => {
+    const show = { media: 'tv' as const, genreIds: [10759, 35], language: 'ja' };
+    const candidate = { genre_ids: [35, 12, 28], original_language: 'ja' };
+    const passive = buildTasteProfile([{ ...show, weight: 2 }]);
+    const liked = buildTasteProfiles([{ ...show, weight: 3 }]);
+    const repeated = buildTasteProfile([{ ...show, weight: 3 }, { ...show, weight: 5 }]);
+    expect(tasteScore(passive, candidate)).toBeCloseTo(0.8);
+    expect(tasteScore(liked.tv, candidate)).toBeGreaterThan(tasteScore(passive, candidate));
+    expect(tasteScore(repeated, candidate)).toBeGreaterThan(tasteScore(liked.tv, candidate));
+    expect(tasteScore(liked.movie, candidate)).toBe(0);
+    for (const other of [{ ...candidate, original_language: 'en' }, { ...candidate, genre_ids: [35] }]) {
+      expect(tasteScore(liked.tv, other)).toBeCloseTo(tasteScore(passive, other));
+    }
+  });
+
+  it('keeps the strongest matches bounded and responsive to Not interested', () => {
+    const movie = { media: 'movie' as const, genreIds: [35], language: 'hi', year: 2016 };
+    const candidate = { genre_ids: [35], original_language: 'hi', year: 2018 };
+    const loved = Array.from({ length: 20 }, () => ({ ...movie, weight: 5 }));
+    expect(tasteScore(buildTasteProfile(loved), candidate)).toBe(1);
+    expect(tasteScore(buildTasteProfile([...loved, { ...movie, weight: -1, dismissed: true }]), candidate)).toBeLessThan(1);
+  });
+
   const profile = buildTasteProfile([
     ...Array.from({ length: 4 }, () => ({ media: 'movie' as const, genreIds: [28], year: 2015, language: 'en', weight: 1 })),
     { media: 'movie', genreIds: [10749], year: 1995, language: 'fr', weight: 1 },

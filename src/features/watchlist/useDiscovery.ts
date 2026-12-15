@@ -3,6 +3,7 @@ import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClien
 import { useAuth } from '@/contexts/AuthContext';
 import { MAX_PERSISTED_AGE_MS } from '@/lib/query-cache-persistence';
 import { useWatchlist } from './useWatchlist';
+import { todayLocal } from './watched-when';
 import {
   admitWildcards,
   curateDiscovery,
@@ -35,6 +36,7 @@ import {
   type LikelySeenLanguages,
   type LoggedState,
 } from './discovery';
+import { blendCurrentPicks, currentSources, shownCurrentFirst } from './current-picks';
 import { discoverySourceOptions } from './discovery-source-cache';
 import {
   buildOrderView,
@@ -109,16 +111,16 @@ function loadNext(q: PagedSource) {
   else if (q.hasNextPage) void q.fetchNextPage();
 }
 
-// Seeds depend on the library, not the dismissal history. Start them while
-// answers load, then observe the same raw queries the full page reads.
-function useFirstMatches(sources: Source[], answersSettled: boolean, loadingPage: boolean) {
+// Share the raw page cache with the main feed. Early matches can start
+// while answers load, and optional sources can settle independently.
+function useSourceMatches(sources: Source[], enabled: boolean, show: boolean) {
   return useQueries({
     queries: sources.map(({ endpoint, params }) => ({
       ...discoverySourceOptions(endpoint, params, () => request<TMDBSearchResponse>(endpoint, params)),
-      enabled: !answersSettled,
+      enabled,
     })),
     combine: (results) => results.flatMap(({ data, dataUpdatedAt }, i) =>
-      loadingPage && data && Array.isArray(data.results) && Date.now() - dataUpdatedAt < MAX_PERSISTED_AGE_MS
+      show && data && Array.isArray(data.results) && Date.now() - dataUpdatedAt < MAX_PERSISTED_AGE_MS
         ? sourceItems(sources[i], data) : []),
   });
 }
@@ -244,12 +246,12 @@ export function useDiscovery(type: LibraryType, visible: {
   const movieRecommendations = useDiscoveryPages(recommendationFeed('movie', movieSeeds));
   const tvRecommendations = useDiscoveryPages(recommendationFeed('tv', tvSeeds));
   const preview = libraryReady && visible.recommendations;
-  const firstFilms = useFirstMatches(preview && type !== 'tv' && movieRecommendations.isPending
-    ? seedSources(movieSeeds, 0, 'movie') : [], answersSettled, movieRecommendations.isLoading);
-  const firstShows = useFirstMatches(preview && type !== 'movie' && tvRecommendations.isPending
-    ? seedSources(tvSeeds, 0, 'tv') : [], answersSettled, tvRecommendations.isLoading);
+  const firstFilms = useSourceMatches(preview && type !== 'tv' && movieRecommendations.isPending
+    ? seedSources(movieSeeds, 0, 'movie') : [], !answersSettled, movieRecommendations.isLoading);
+  const firstShows = useSourceMatches(preview && type !== 'movie' && tvRecommendations.isPending
+    ? seedSources(tvSeeds, 0, 'tv') : [], !answersSettled, tvRecommendations.isLoading);
 
-  const start = today.toLocaleDateString('en-CA');
+  const start = todayLocal(today);
   // Changing the genre filters mid-visit would discard loaded pages. Only
   // freeze the source query. The grid still scores replacements with liveTaste.
   const upcomingVisit = feedsReady && visible.upcoming ? `${type}:${start}:${isAdmin}` : null;
@@ -751,13 +753,21 @@ export function useDiscovery(type: LibraryType, visible: {
   );
   const shownLikelySeen = useRef(new Set<string>());
   const likelySeenOrder = useRef(new Map<string, number>());
+  // Start behind the library requests, but let fast picks join the grid before its order freezes.
+  const feedsStarted =
+    (type === 'tv' || !movieRecommendations.isPending || movieRecommendations.isLoading) &&
+    (type === 'movie' || !tvRecommendations.isPending || tvRecommendations.isLoading);
+  const current = useSourceMatches(
+    visible.recommendations && feedsReady && feedsStarted ? currentSources(type, start) : [],
+    true, recommendationsSettled,
+  );
   const likelySeen = useMemo(() => {
     if (!likelySeenReady) return [];
     // The three sources take turns: films by people you watch, titles
     // recommended across several of yours, and widely watched ones.
     // A recommendation already on screen keeps its place when a slower source arrives.
     const claimed = new Set(franchiseEntryKeys);
-    for (const item of recommendationItems) {
+    for (const item of [...recommendationItems, ...current]) {
       const key = discoveryKey(item.media, item.id);
       if (visible.recommendations && recommendationsOrderByType.current[type].has(key) && !shownLikelySeen.current.has(key)) claimed.add(key);
     }
@@ -772,7 +782,7 @@ export function useDiscovery(type: LibraryType, visible: {
     if (visible.likelySeen) for (const item of shown) shownLikelySeen.current.add(discoveryKey(item.media, item.id));
     return shown;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `week` stands in for `today`.
-  }, [likelySeenReady, personItems, likelySeenRecommendationItems, seenSeedKeys, likelySeenPoolItems, watchlist, favourites, likelySeenHidden, franchiseEntryKeys, recommendationItems, type, visible.recommendations, visible.likelySeen, week]);
+  }, [likelySeenReady, personItems, likelySeenRecommendationItems, seenSeedKeys, likelySeenPoolItems, watchlist, favourites, likelySeenHidden, franchiseEntryKeys, recommendationItems, current, type, visible.recommendations, visible.likelySeen, week]);
 
   const alreadyWatchedKeys = useMemo(
     () => new Set([...franchiseEntryKeys, ...likelySeen.map((item) => discoveryKey(item.media, item.id))]),
@@ -852,8 +862,10 @@ export function useDiscovery(type: LibraryType, visible: {
     if (!feedsReady) return [];
     const keyOf = (item: DiscoveryItem) => discoveryKey(item.media, item.id);
     const seen = recommendationsOrderByType.current[type];
-    const curated = curateDiscovery([...recommendationItems, ...justLoggedItems], watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys);
-    const candidates = admitWildcards(curated, keyOf, seen);
+    const ordered = shownCurrentFirst(current, shownBySeed.current[type]);
+    const curated = curateDiscovery([...recommendationItems, ...justLoggedItems, ...ordered], watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys);
+    const blended = blendCurrentPicks(curated, liveTaste, shownBySeed.current[type], start);
+    const candidates = admitWildcards(blended, keyOf, seen);
     const shown = recommendationsSettled ? keepFirstSeenOrder(candidates, keyOf, seen) : previewRecommendations(candidates, seen);
     for (const item of shown) {
       if (!item.seedKey || item.wildcard || item.seedKey.startsWith('filler:')) continue;
@@ -862,7 +874,7 @@ export function useDiscovery(type: LibraryType, visible: {
       shownBySeed.current[type].set(item.seedKey, ids);
     }
     return shown;
-  }, [feedsReady, recommendationsSettled, recommendationItems, justLoggedItems, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
+  }, [feedsReady, recommendationsSettled, recommendationItems, justLoggedItems, current, liveTaste, start, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
   const upcomingCurated = useMemo(() => {
     if (!visible.upcoming || !answersSettled) return [];
     const curated = curateDiscovery(
