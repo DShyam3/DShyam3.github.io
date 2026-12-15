@@ -630,7 +630,6 @@ Later:
 - One CSV parser (`journal-import.ts` duplicates `parseDelimitedRows` in
   `statement-import.ts`) and one link validator (four copies disagree; the
   editor accepts a bare `/` that the database rejects).
-- Country search lists every match with its flag image; cap it with "show more".
 - Declined import rows are not remembered: a flight the owner leaves unticked in the import preview is offered again as new on every re-import, since an export always repeats the whole history. Record declined source keys (owner-only) so the preview can hide them too.
 
 From the blueprint: a keyboard-accessible photo lightbox;

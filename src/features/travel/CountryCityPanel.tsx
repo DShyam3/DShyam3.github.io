@@ -1,9 +1,10 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { MapPin, ArrowLeft, Search, Plus, X } from 'lucide-react';
+import { MapPin, ArrowLeft, Search, Plus, X, ChevronRight, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
-import type { CityIdentity } from './journal-types';
+import { cityIdentity, type CityIdentity } from './journal-types';
+import { placeKey } from './place-search';
 import type { VisitedCity } from './useVisitedCities';
 
 export interface City {
@@ -20,6 +21,11 @@ interface CountryCityPanelProps {
   countryCode: string;
   countryName: string;
   flagUrl: string;
+  capitals?: string[];
+  continent?: string;
+  sovereign: boolean;
+  flights: { label: string; value: string }[];
+  loading: boolean;
   cities: City[];
   visitedCities: VisitedCity[];
   isAdmin?: boolean;
@@ -37,7 +43,7 @@ interface CountryCityPanelProps {
 export const CountryCityPanel: React.FC<CountryCityPanelProps> = ({
   countryCode,
   countryName,
-  flagUrl,
+  flagUrl, capitals, continent, sovereign, flights, loading,
   cities,
   visitedCities,
   isAdmin,
@@ -48,112 +54,107 @@ export const CountryCityPanel: React.FC<CountryCityPanelProps> = ({
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { headingRef.current?.focus(); }, [countryCode]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [showResults, setShowResults] = useState(false);
   const { askDelete, deleteDialog } = useDeleteConfirm();
-
+  const query = placeKey(searchQuery);
+  const status = !sovereign ? 'Territory' : countryCode === 'VA' || countryCode === 'PS' ? 'UN observer' : 'UN member';
+  const savedKeys = useMemo(() => new Set(visitedCities.map(city => cityIdentity(city).city_key)), [visitedCities]);
+  const savedNames = useMemo(() => new Set(visitedCities.map(city => city.city_name)), [visitedCities]);
+  const journalOnly = journalCities.filter(city => !savedKeys.has(city.city_key));
   const filteredCities = useMemo(() => {
-    if (!searchQuery.trim()) return [];
-    return cities
-      .filter(c => 
-        c.city_name.toLowerCase().includes(searchQuery.trim().toLowerCase())
-      )
-      .slice(0, 10);
-  }, [searchQuery, cities]);
+    if (!query) return [];
+    const matches: City[] = [];
+    for (const city of cities) {
+      if (placeKey(city.city_name).includes(query)) matches.push(city);
+      if (matches.length === 10) break;
+    }
+    return matches;
+  }, [query, cities]);
 
   return (
-    // Height and stickiness come from Index.css, which releases both when
-    // Travel stacks; utilities here would win over that and keep them.
-    <div className="city-panel flex flex-col">
-      <div className="city-panel-header p-3 border-b flex items-center gap-3">
-        <button aria-label="Back to visited countries" onClick={onBack} className="city-panel-back p-1 hover:bg-muted rounded-md transition-colors">
-          <ArrowLeft className="w-4 h-4" />
+    <>
+      <header className="city-panel-header">
+        <button type="button" aria-label="Back to visited countries" onClick={onBack} className="city-panel-back">
+          <ArrowLeft size={17} aria-hidden="true" />
         </button>
-        <img src={flagUrl} alt={countryName} className="city-panel-flag w-6 h-4 object-cover rounded-sm shadow-sm" />
-        <div className="city-panel-title flex-1 min-w-0">
-          <h3 ref={headingRef} tabIndex={-1} className="city-panel-country-name text-sm font-semibold truncate uppercase tracking-wider">{countryName}</h3>
-          <p className="city-panel-city-count text-xs text-muted-foreground uppercase">{visitedCities.length} CITIES VISITED</p>
+        <img src={flagUrl} alt="" width={28} height={19} className="travel-flag" />
+        <div className="min-w-0">
+          <h3 ref={headingRef} tabIndex={-1} className="city-panel-country-name">{countryName}</h3>
+          <p className="text-xs text-muted-foreground">{countryCode}{continent && ` · ${continent}`}</p>
         </div>
-      </div>
+      </header>
 
+      <dl className="travel-country-facts">
+        {!!capitals?.length && <div><dt>{capitals.length > 1 ? 'Capitals' : 'Capital'}</dt><dd>{capitals.join(', ')}</dd></div>}
+        {continent && <div><dt>Status</dt><dd>{status}</dd></div>}
+        <div><dt>Travel history</dt><dd>{countryVisited ? 'Visited' : 'Not visited'}</dd></div>
+      </dl>
       {countryError && <p role="alert" className="p-3 text-xs text-destructive">{countryError}</p>}
-      {isAdmin && !countryVisited && <Button size="sm" variant="outline" className="m-3" onClick={onMarkCountryVisited}>Mark country visited publicly</Button>}
+      {isAdmin && !countryVisited && <Button size="sm" variant="outline" className="m-3 max-w-[calc(100%-1.5rem)] whitespace-normal h-auto min-h-11" onClick={onMarkCountryVisited}>Mark country visited publicly</Button>}
       {isAdmin && (
-        <div className="city-panel-search p-3 border-b relative">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              aria-label="Search cities"
-              type="text"
-              placeholder="SEARCH CITY..."
-              className="pl-8 h-8 text-xs uppercase bg-muted/30"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setShowResults(true);
-              }}
-              onFocus={() => setShowResults(true)}
-            />
-          </div>
-
-          {showResults && filteredCities.length > 0 && (
-            <div className="city-panel-results absolute top-full left-3 right-3 bg-popover border rounded-md shadow-lg z-50 mt-1 max-h-48 overflow-y-auto">
-              {filteredCities.map((city) => (
-                <div key={city.id} className="flex items-center">
-                <button
-                  className="city-panel-result-item w-full text-left px-3 py-2 text-xs hover:bg-accent flex items-center justify-between group"
-                  onClick={() => {
-                    onSelectCity(city);
-                    setSearchQuery('');
-                    setShowResults(false);
-                  }}
-                >
-                  <span>{city.city_name.toUpperCase()}</span>
-                  <span className="text-muted-foreground">Open journal</span>
-                </button>
-                {!visitedCities.some(saved => saved.city_name === city.city_name) && <Button size="icon" variant="ghost" aria-label={`Mark ${city.city_name} visited publicly`} onClick={() => { void onAddCity(city); }}><Plus className="h-3 w-3" /></Button>}
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="travel-search">
+          <Search size={16} aria-hidden="true" />
+          <Input aria-label="Search cities" type="search" placeholder="Find a city to add" autoComplete="off"
+            value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
         </div>
       )}
 
-      <div className="city-panel-list flex-1 p-1">
-        {visitedCities.length === 0 ? (
-          <div className="city-panel-empty py-12 flex flex-col items-center justify-center text-muted-foreground">
-            <MapPin className="w-8 h-8 opacity-20 mb-2" />
-            <span className="text-xs uppercase italic">NO CITIES ADDED YET</span>
-          </div>
-        ) : (
-          <ul className="city-list space-y-1">
-            {[...visitedCities].sort((a,b) => a.city_name.localeCompare(b.city_name)).map((city) => (
-              <li key={city.id} className="city-list-row group flex items-center gap-3 px-3 py-2 hover:bg-accent/30 rounded-md transition-colors">
-                <MapPin className="w-3 h-3 text-amber-500/70" />
-                <button onClick={() => onSelectCity(city)} className="city-list-name text-left text-xs font-medium flex-1 uppercase tracking-tight hover:underline">{city.city_name}</button>
+      {query ? (
+        <div className="travel-matches">
+          {!filteredCities.length && <p role="status">{loading ? 'Loading cities…' : 'No matching cities.'}</p>}
+          {filteredCities.map(city => (
+            <div key={city.id} className="city-list-row">
+              <button type="button" className="city-list-name" onClick={() => {
+                onSelectCity(city);
+                setSearchQuery('');
+              }}>
+                <span>{city.city_name}<small>Open journal</small></span>
+              </button>
+              {!savedNames.has(city.city_name) &&
+                <Button size="icon" variant="ghost" aria-label={`Mark ${city.city_name} visited publicly`} onClick={() => { void onAddCity(city); }}>
+                  <Plus size={16} aria-hidden="true" />
+                </Button>}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
+          <h4 className="city-panel-label">Visited cities <span>{visitedCities.length}</span></h4>
+          {visitedCities.length === 0 && <p className="travel-sidebar-empty">No city visits recorded here yet.</p>}
+          <ul>
+            {visitedCities.map(city => (
+              <li key={city.id} className="city-list-row">
+                <button type="button" onClick={() => onSelectCity(city)} className="city-list-name">
+                  <MapPin size={15} aria-hidden="true" />
+                  <span>{city.city_name}</span>
+                  <ChevronRight size={14} aria-hidden="true" />
+                </button>
                 {isAdmin && (
-                  <button
-                    onClick={() =>
-                      askDelete({
-                        name: city.city_name,
-                        title: `Remove ${city.city_name}`,
-                        confirmLabel: 'Remove',
-                        onConfirm: () => onRemoveCity(String(city.id)),
-                      })
-                    }
-                    aria-label={`Remove ${city.city_name}`}
-                    className="city-remove-btn card-actions p-1 hover:text-destructive transition-all"
-                  >
-                    <X className="w-3 h-3" />
+                  <button type="button" onClick={() => askDelete({
+                    name: city.city_name, title: `Remove ${city.city_name}`, confirmLabel: 'Remove',
+                    onConfirm: () => onRemoveCity(String(city.id)),
+                  })} aria-label={`Remove ${city.city_name}`} className="travel-remove-btn">
+                    <X size={14} aria-hidden="true" />
                   </button>
                 )}
               </li>
             ))}
           </ul>
-        )}
-      </div>
-
-      {journalCities.filter(city => !visitedCities.some(visited => visited.city_name === city.city_name)).length > 0 && <div className="p-3 space-y-1 border-t border-border"><p className="text-xs text-muted-foreground">Journal cities</p>{journalCities.filter(city => !visitedCities.some(visited => visited.city_name === city.city_name)).map(city => <button key={city.city_key} className="block w-full p-2 text-left text-xs hover:bg-muted rounded-md" onClick={() => onSelectJournalCity(city)}>{city.city_name}</button>)}</div>}
+          {journalOnly.length > 0 && <>
+            <h4 className="city-panel-label">Other journals <span>{journalOnly.length}</span></h4>
+            {journalOnly.map(city => (
+              <button type="button" key={city.city_key} className="city-list-name" onClick={() => onSelectJournalCity(city)}>
+                <BookOpen size={15} aria-hidden="true" /><span>{city.city_name}</span><ChevronRight size={14} aria-hidden="true" />
+              </button>
+            ))}
+          </>}
+        </>
+      )}
+      {!query && flights.length > 0 && (
+        <dl className="travel-country-facts">
+          {flights.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+        </dl>
+      )}
       {deleteDialog}
-    </div>
+    </>
   );
 };

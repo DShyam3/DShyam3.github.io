@@ -7,13 +7,13 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useVisitedCountries } from '@/features/travel/useVisitedCountries';
 import { useVisitedCities } from '@/features/travel/useVisitedCities';
 import { useCityMap } from '@/features/travel/useCityMap';
-import { useState, useCallback, useMemo, useEffect, useRef, type ReactNode } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { CONTINENT_ORDER } from '@/features/travel/continents';
 import { useContinentMap, loadCountriesJson } from '@/features/travel/useContinentMap';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { FlagStrip } from '@/components/shared/FlagStrip';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
-import { MapPin, Search, X, Loader2, ChevronDown, Plane, Compass, Layers, Map as MapIcon, ChartColumn, BookOpen, Upload, Archive, ChevronRight } from 'lucide-react';
+import { Flag, Search, X, Maximize2, Minimize2, ChevronDown, Plane, Compass, Layers, Map as MapIcon, ChartColumn, BookOpen, Upload, Archive, ChevronRight } from 'lucide-react';
 import { CountryCityPanel, type City } from '@/features/travel/CountryCityPanel';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,7 @@ import { TravelJournalPanel } from './TravelJournalPanel';
 import { TravelJournalWorkspace } from './TravelJournalWorkspace';
 import { TravelImportDialog } from './TravelImportDialog';
 import { TravelBackupDialog } from './TravelBackupDialog';
+import { searchPlaces } from './place-search';
 import { CountryFlagsDialog } from './CountryFlagsDialog';
 import { TravelItineraryDetail } from './TravelItineraryDetail';
 import { TravelWrappedView } from './TravelWrappedView';
@@ -56,16 +57,17 @@ interface RestCountry {
 interface CachedCountryItem {
     code: string;
     name: string;
-    capitalName?: string;
+    capitals?: string[];
     capitalLatLng?: [number, number];
 }
+const SEARCH_BATCH = 8;
 let cachedAllCountries: CachedCountryItem[] | null = null;
 
 
 const TravelContent = () => {
     const canHover = useMediaQuery('(hover: hover) and (pointer: fine)');
     const { isAdmin } = useAuth();
-    const { target, selectTarget, resetTarget, setDockedDetail } = useWorkspaceInspector();
+    const { selectTarget, resetTarget, setDockedDetail } = useWorkspaceInspector();
     const journal = useTravelJournal();
     const [section, setSection] = useState<'places' | 'wrapped' | 'trips'>('places');
     const [showRoutes, setShowRoutes] = useState(false);
@@ -84,11 +86,11 @@ const TravelContent = () => {
         const list: MapWorldHub[] = [];
         if (showCapitals) {
             for (const c of allCountries) {
-                if (!c.capitalLatLng || !c.capitalName) continue;
+                if (!c.capitalLatLng || !c.capitals?.[0]) continue;
                 list.push({
                     id: `cap:${c.code}`,
                     kind: 'capital',
-                    name: c.capitalName,
+                    name: c.capitals[0],
                     lat: c.capitalLatLng[0],
                     lon: c.capitalLatLng[1],
                 });
@@ -176,13 +178,31 @@ const TravelContent = () => {
     const selectedItem = selectedItemId ? journal.data.itinerary.find(item => item.id === selectedItemId) : undefined;
     // Bumped on every pick, so choosing the same country or city again turns back to it after a drag.
     const [focusTrigger, setFocusTrigger] = useState(0);
-    const selectCity = useCallback((city: CityIdentity) => { setSelectedItemId(null); setSelectedCity(city); setFocusTrigger(prev => prev + 1); }, []);
+    const clearSelection = useCallback(() => {
+        setSelectedRoute(null);
+        setHoveredRoute(null);
+        setSelectedCity(null);
+        setSelectedItemId(null);
+        resetTarget();
+    }, [resetTarget]);
+
+    const changeSection = (next: typeof section) => {
+        if (section === next) return;
+        clearSelection();
+        setSection(next);
+    };
+
+    const selectCity = useCallback((city: CityIdentity) => {
+        clearSelection();
+        setSelectedCity(city);
+        setFocusTrigger(prev => prev + 1);
+    }, [clearSelection]);
     const selectItem = useCallback((item: TravelItinerary) => { setSelectedCity(null); setSelectedItemId(item.id); }, []);
     const [importOpen, setImportOpen] = useState(false);
     const [backupOpen, setBackupOpen] = useState(false);
     const [flagsOpen, setFlagsOpen] = useState(false);
     const [countryError, setCountryError] = useState('');
-    const { visitedCountries, addCountry, removeCountry } = useVisitedCountries();
+    const { visitedCountries, loading: countriesLoading, addCountry, removeCountry } = useVisitedCountries();
     const { askDelete, deleteDialog } = useDeleteConfirm();
     // Removing a country takes its cities with it, so it asks first.
     const confirmRemoveCountry = useCallback(
@@ -207,7 +227,7 @@ const TravelContent = () => {
     const { byCode: continentByCode, totals: continentTotals, sovereignCodes, loading: continentLoading } = useContinentMap();
 
     // City tracking
-    const { visitedCities, citiesByCountry, addCity, removeCity } = useVisitedCities();
+    const { visitedCities, citiesByCountry, loading: citiesLoading, addCity, removeCity } = useVisitedCities();
     const { loaded: cityMapLoaded, loading: cityMapLoading, loadCityMap, getCitiesForCountry } = useCityMap();
     // The globe turns to the city whose journal is open and marks its dot. A
     // journal-only city has no stored dot, so its key's coordinates stand in.
@@ -219,11 +239,9 @@ const TravelContent = () => {
         return point && { ...point, countryCode: selectedCity.country_code };
     }, [selectedCity, visitedCities]);
 
-    // Stacked (a phone, or a short window) the list follows the map down the
-    // page, and every country at once was several screens of scrolling. There
-    // each continent folds to one row, its flags showing what is inside.
     // Keep a usable map when the shell is wide but short. Matches Index.css.
     const stacked = !useMediaQuery('(min-width: 1024px) and (min-height: 720px)');
+    const [wideMap, setWideMap] = useState(false);
     const [openSections, setOpenSections] = useState<Set<string>>(() => new Set());
     const toggleSection = useCallback((key: string) => setOpenSections(prev => {
         const next = new Set(prev);
@@ -239,9 +257,11 @@ const TravelContent = () => {
         flagUrl: string;
     } | null>(null);
 
-    // Admin Country Search & world capitals catalogue
+    // The search field stays mounted while matches replace the continent index.
     const [countrySearch, setCountrySearch] = useState('');
-    const [showCountryResults, setShowCountryResults] = useState(false);
+    const [searchLimit, setSearchLimit] = useState(SEARCH_BATCH);
+    const searchRef = useRef<HTMLInputElement>(null);
+    const searching = !!countrySearch.trim();
 
     useEffect(() => {
         if (cachedAllCountries) return;
@@ -252,7 +272,7 @@ const TravelContent = () => {
                 const sorted: CachedCountryItem[] = data.map((c) => ({
                     code: c.cca2,
                     name: c.name.common,
-                    capitalName: c.capital?.[0],
+                    capitals: c.capital,
                     capitalLatLng: c.capitalLatLng,
                 })).sort((a, b) => a.name.localeCompare(b.name));
                 cachedAllCountries = sorted;
@@ -264,15 +284,6 @@ const TravelContent = () => {
         void fetchAll();
         return () => { active = false; };
     }, []);
-
-    const filteredSearchCountries = useMemo(() => {
-        if (!countrySearch.trim()) return [];
-        const searchLower = countrySearch.trim().toLowerCase();
-        return allCountries.filter(c => 
-            c.name.toLowerCase().includes(searchLower) || c.code.toLowerCase().includes(searchLower)
-        ).sort((a, b) => Number(b.name.toLowerCase() === searchLower || b.code.toLowerCase() === searchLower) - Number(a.name.toLowerCase() === searchLower || a.code.toLowerCase() === searchLower) || a.name.localeCompare(b.name));
-    }, [countrySearch, allCountries]);
-
 
     // Cyprus, Luxembourg and other small places have no dots on the map grid,
     // so the globe turns to the largest city instead, once the city map is in.
@@ -290,82 +301,26 @@ const TravelContent = () => {
         }
     }, [selectedCountry, cityMapLoaded, loadCityMap]);
 
+    const catalogueCities = useMemo(() => {
+        if (!isAdmin || !cityMapLoaded || !selectedCountry) return [];
+        return getCitiesForCountry(selectedCountry.code).map(c => ({
+            id: `${c.lat},${c.lon}`, city_name: c.name, country_code: selectedCountry.code,
+            dot_col: c.dot[0], dot_row: c.dot[1], lat: c.lat, lon: c.lon,
+        }));
+    }, [isAdmin, cityMapLoaded, selectedCountry, getCitiesForCountry]);
+
     // The airport table is wanted only where a flight's airports or a country's flights are shown.
     const airports = useAirportCountries(Boolean(selectedCountry || selectedItem?.kind === 'flight') && journal.data.itinerary.some(item => item.kind === 'flight'));
 
-    // What the inspector holds, read by the effect below without re-running it on every selection.
-    const inspectorTargetId = useRef<string | null>(null);
-    useEffect(() => { inspectorTargetId.current = target?.id ?? null; }, [target]);
-    // The country this page last put in the inspector. A data refresh updates it in place,
-    // but never reopens a column the visitor has closed.
-    const shownCountry = useRef<string | null>(null);
-
-    // Sync selected country into the 3rd-column WorkspaceInspector. Places only:
-    // the country belongs to the map, and Trips has its own selections.
-    useEffect(() => {
-        if (selectedCity || selectedItem) { shownCountry.current = null; return; }
-        if (section !== 'places' || !selectedCountry) {
-            shownCountry.current = null;
-            resetTarget();
-            return;
-        }
-        const id = `travel-country-${selectedCountry.code}`;
-        if (shownCountry.current === selectedCountry.code && inspectorTargetId.current !== id) return;
-        shownCountry.current = selectedCountry.code;
-        const citiesForCountry = visitedCities.filter(
-            (c) => c.country_code === selectedCountry.code,
-        );
-        const continent = continentByCode[selectedCountry.code];
-        const unMember = sovereignCodes.has(selectedCountry.code);
-        // Read from airport codes, so it waits on the airport table and covers flights only.
-        const flightRows = airports ? countryFlightRows(countryFlightSummary(journal.data.itinerary, selectedCountry.code, airports)) : [];
-
-        selectTarget({
-            id,
-            eyebrow: 'Selected Country',
-            title: selectedCountry.name,
-            summary:
-                citiesForCountry.length > 0
-                    ? `Logged cities: ${citiesForCountry.map((c) => c.city_name).join(', ')}`
-                    : 'No individual cities logged yet for this country.',
-            rows: [
-                { label: 'ISO Code', value: selectedCountry.code, tone: 'accent' },
-                ...(continent ? [{ label: 'Continent', value: continent }] : []),
-                {
-                    label: 'Status',
-                    value: unMember ? 'UN Member State' : 'Territory / Dependency',
-                    tone: 'sky',
-                },
-                {
-                    label: 'Cities logged',
-                    value: `${citiesForCountry.length} cities`,
-                    tone: 'amber',
-                },
-                ...flightRows,
-            ],
-        });
-    }, [
-        section,
-        selectedCountry,
-        selectedCity,
-        selectedItem,
-        airports,
-        journal.data.itinerary,
-        visitedCities,
-        visitedCountries,
-        continentByCode,
-        sovereignCodes,
-        selectTarget,
-        resetTarget,
-    ]);
+    const countryFlights = useMemo(() => selectedCountry && airports
+        ? countryFlightRows(countryFlightSummary(journal.data.itinerary, selectedCountry.code, airports))
+        : [], [airports, journal.data.itinerary, selectedCountry]);
 
     // Split: sovereign UN states vs territories/dependencies
-    const sovereignVisited = visitedCountries.filter(c => sovereignCodes.size === 0 || sovereignCodes.has(c.country_code));
-    const territoryVisited = visitedCountries.filter(c => sovereignCodes.size > 0 && !sovereignCodes.has(c.country_code));
+    const sovereignVisited = useMemo(() => visitedCountries.filter(c => sovereignCodes.size === 0 || sovereignCodes.has(c.country_code)), [visitedCountries, sovereignCodes]);
+    const territoryVisited = useMemo(() => visitedCountries.filter(c => sovereignCodes.size > 0 && !sovereignCodes.has(c.country_code)), [visitedCountries, sovereignCodes]);
 
-    // The headline counts everything visitable -- every country and territory
-    // in the dataset -- with UN membership shown per row instead. The About
-    // page's Travelled to card shows the same figure from the same helper.
+    // The About card uses the same total including territories.
     const places = countPlaces(visitedCodes, continentByCode);
     const placesPercent = Math.round((places.visited / places.total) * 100);
 
@@ -416,9 +371,9 @@ const TravelContent = () => {
                 if (entry) return `${entry.stop.label.toUpperCase()} · ${entry.count} ${entry.count === 1 ? 'LEG' : 'LEGS'}`;
             }
         }
-        if (!hovered) return selectedCountry ? `${selectedCountry.name.toUpperCase()} · SELECTED` : 'My atlas';
-        return hovered.name.toUpperCase();
-    }, [showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, selectedCountry]);
+        if (!hovered) return selectedCity?.city_name ?? selectedCountry?.name ?? 'My atlas';
+        return hovered.name;
+    }, [showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, selectedCountry, selectedCity]);
 
     const handleRouteClick = useCallback((hit: RouteHit) => {
         setSelectedRoute(hit);
@@ -523,16 +478,15 @@ const TravelContent = () => {
     // Handle clicking a country row to drill into cities
     const handleCountryClick = useCallback((code: string, name: string) => {
         const flagUrl = `https://flagcdn.com/w80/${code.toLowerCase()}.png`;
-        setSelectedCity(null);
-        setSelectedItemId(null);
-        setDockedDetail(null);
+        clearSelection();
         setCountrySearch('');
-        setShowCountryResults(false);
+        setWideMap(false);
+        setShowStats(false);
+        setCountryError('');
+        setSearchLimit(SEARCH_BATCH);
         setSelectedCountry({ code, name, flagUrl });
         setFocusTrigger(prev => prev + 1);
-        // Choosing a country, even the same one again, always opens its details.
-        shownCountry.current = null;
-    }, [setDockedDetail]);
+    }, [clearSelection]);
 
     const onGlobeCountryClick = useCallback((code: string, name: string) => {
         handleCountryClick(code, name);
@@ -546,16 +500,17 @@ const TravelContent = () => {
             const section = sovereignCodes.size === 0 || sovereignCodes.has(code) ? (continentByCode[code] ?? 'Other') : 'territories';
             setOpenSections(prev => prev.has(section) ? prev : new Set(prev).add(section));
         }
-        setSelectedCity(null);
-        setSelectedItemId(null);
-        setDockedDetail(null);
+        clearSelection();
         setSelectedCountry(null);
-        requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-country="${code}"]`)?.focus());
-    }, [selectedCountry, setDockedDetail, sovereignCodes, continentByCode]);
+        requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-country="${code}"]`) ?? searchRef.current)?.focus());
+    }, [selectedCountry, clearSelection, sovereignCodes, continentByCode]);
 
     const journalCities = useMemo(() => [...new Map([
         ...visitedCities.map(cityIdentity), ...journal.data.visits, ...journal.data.memories,
     ].map(city => [city.city_key, { city_key: city.city_key, city_name: city.city_name, country_code: city.country_code }])).values()], [visitedCities, journal.data.visits, journal.data.memories]);
+
+    const matches = useMemo(() => searchPlaces(countrySearch, allCountries, journalCities, visitedCodeSet),
+        [countrySearch, allCountries, journalCities, visitedCodeSet]);
 
     useEffect(() => {
         if (!selectedCity) return;
@@ -585,7 +540,7 @@ const TravelContent = () => {
     }, [selectedItemId, selectedItem, journal, isAdmin, airports, setDockedDetail]);
     useEffect(() => () => setDockedDetail(null), [setDockedDetail]);
 
-    const renderCountryRow = (country: (typeof visitedCountries)[number], showUn: boolean) => {
+    const renderCountryRow = (country: (typeof visitedCountries)[number]) => {
         const flag = country.flag_url || `https://flagcdn.com/w80/${country.country_code.toLowerCase()}.png`;
         const isHighlighted = (selectedCountry?.code || hovered?.code) === country.country_code;
         const cityCount = citiesByCountry[country.country_code]?.length ?? 0;
@@ -608,12 +563,7 @@ const TravelContent = () => {
                     />
                 </span>
                 <span className="travel-country-name">{country.country_name}</span>
-                {showUn && sovereignCodes.has(country.country_code) && <span className="sr-only">UN member or observer state</span>}
-                {cityCount > 0 && (
-                    <span className="travel-city-col">
-                        <MapPin size={13} aria-hidden="true" />{cityCount}
-                    </span>
-                )}
+                {cityCount > 0 && <span className="travel-city-col">{cityCount} {cityCount === 1 ? 'city' : 'cities'}</span>}
                 <ChevronRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
                 {isAdmin && (
@@ -630,33 +580,23 @@ const TravelContent = () => {
         );
     };
 
-    const renderSection = (key: string, label: ReactNode, stats: string, countries: typeof visitedCountries, showUn: boolean) => {
-        const territory = key === 'territories';
-        const sectionClass = `travel-continent-section${territory ? ' travel-territories-section' : ''}`;
-        const labelClass = `travel-continent-name${territory ? ' travel-territories-label' : ''}`;
-        if (!stacked) {
-            return (
-                <div key={key} className={sectionClass}>
-                    <div className="travel-continent-header">
-                        <span className={labelClass}>{label}</span>
-                        <span className="travel-continent-stats">{stats}</span>
-                    </div>
-                    <ul className="travel-country-list">{countries.map(country => renderCountryRow(country, showUn))}</ul>
-                </div>
-            );
-        }
+    const renderSection = (key: string, countries: typeof visitedCountries, total?: number) => {
         const open = openSections.has(key);
         const listId = `travel-section-${key.replace(/\W+/g, '-').toLowerCase()}`;
+        const label = key === 'territories' ? 'Territories' : key;
         return (
-            <div key={key} className={sectionClass}>
-                <button type="button" className="travel-continent-header travel-continent-toggle" aria-expanded={open} aria-controls={listId} onClick={() => toggleSection(key)}>
-                    <span className={labelClass}>{label}</span>
-                    {!open && <FlagStrip codes={countries.map(country => country.country_code)} className="travel-continent-flags" />}
-                    <span className="travel-continent-stats">{stats}</span>
-                    <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform${open ? ' rotate-180' : ''}`} aria-hidden="true" />
+            <section key={key} className="travel-continent-section">
+                <button type="button" className="travel-continent-toggle" aria-expanded={open} aria-controls={listId} onClick={() => toggleSection(key)}>
+                    <span className="travel-continent-name">{label}</span>
+                    <span className="travel-continent-stats">
+                        {total ? `${countries.length}/${total} · ${Math.round(countries.length / total * 100)}%` : `${countries.length} visited`}
+                    </span>
+                    <ChevronDown className={open ? 'rotate-180' : ''} size={15} aria-hidden="true" />
+                    {!open && <FlagStrip codes={countries.map(country => country.country_code)} className="travel-continent-flags" max={4} />}
+                    {!!total && <progress value={countries.length} max={total} aria-label={`${label} visited`} />}
                 </button>
-                {open && <ul id={listId} className="travel-country-list">{countries.map(country => renderCountryRow(country, showUn))}</ul>}
-            </div>
+                <ul id={listId} hidden={!open} className="travel-country-list">{open && countries.map(renderCountryRow)}</ul>
+            </section>
         );
     };
 
@@ -667,13 +607,13 @@ const TravelContent = () => {
 
                     <div className="travel-nav">
                         <div className="travel-views" role="group" aria-label="Travel view">
-                            <button aria-pressed={section === 'places'} onClick={() => setSection('places')}>
+                            <button aria-pressed={section === 'places'} onClick={() => changeSection('places')}>
                                 <MapIcon aria-hidden="true" />Places
                             </button>
-                            <button aria-pressed={section === 'wrapped'} onClick={() => setSection('wrapped')}>
+                            <button aria-pressed={section === 'wrapped'} onClick={() => changeSection('wrapped')}>
                                 <ChartColumn aria-hidden="true" />Wrapped
                             </button>
-                            <button aria-pressed={section === 'trips'} onClick={() => setSection('trips')}>
+                            <button aria-pressed={section === 'trips'} onClick={() => changeSection('trips')}>
                                 <BookOpen aria-hidden="true" />Trips &amp; memories
                             </button>
                         </div>
@@ -696,178 +636,136 @@ const TravelContent = () => {
                             onSetCompletedFlightsPublic={journal.setCompletedFlightsPublic}
                         />
                     ) : section === 'trips' ? <TravelJournalWorkspace journal={journal} isAdmin={isAdmin} cities={journalCities} onSelectCity={selectCity} selectedItemId={selectedItem ? selectedItem.id : null} onSelectItem={selectItem} /> : <>
-                    {/* WHERE I'VE BEEN */}
                     <div className="w-full flex-1 min-h-0 flex flex-col">
-                        <div className="travel-layout">
-
-                            {/* LEFT — title above, country list in card below */}
-                            <div className="travel-sidebar-col">
-                                <div className="travel-progress">
-                                    <button
-                                        type="button"
-                                        onClick={() => setFlagsOpen(true)}
-                                        aria-label={`Browse all ${places.total} countries, flags, and capitals (${places.visited} visited)`}
-                                    >
-                                        <strong>{places.visited}</strong>
-                                        <span>of {places.total} places</span>
-                                    </button>
-                                    <button onClick={() => setShowStats(v => !v)} aria-expanded={showStats} aria-label="Membership breakdown">
-                                        {placesPercent}%
-                                        <ChevronDown size={16} className={showStats ? 'rotate-180' : ''} aria-hidden="true" />
-                                    </button>
-                                    <progress value={places.visited} max={places.total} aria-label="Places visited" />
-                                </div>
-
-                                {showStats && (
-                                    <div className="rounded-lg border border-border bg-card/60 px-3 py-2 space-y-2">
-                                        {/* Say where the headline denominator comes from, since
-                                            250 is not a number anyone recognises on sight. */}
-                                        <div className="flex items-baseline justify-between gap-3 pb-2 border-b border-border/50">
-                                            <span
-                                                className="text-xs text-muted-foreground"
-                                                title="Every country and territory with an ISO 3166-1 alpha-2 code, including dependencies like Gibraltar and Hong Kong, plus Kosovo."
-                                            >
-                                                ISO 3166-1
-                                            </span>
-                                            <span className="text-xs tabular-nums">
-                                                <AnimatedNumber value={places.visited} />/{places.total}
-                                                <span className="text-muted-foreground ml-2">
-                                                    <AnimatedNumber value={placesPercent} suffix="%" />
-                                                </span>
-                                            </span>
+                        <div className="travel-layout" data-expanded={wideMap && !stacked}>
+                            <aside className="travel-sidebar" aria-label="Places explorer" id="places-explorer" hidden={wideMap && !stacked}>
+                                {selectedCountry ? (
+                                    <CountryCityPanel
+                                        key={selectedCountry.code}
+                                        countryCode={selectedCountry.code}
+                                        countryName={selectedCountry.name}
+                                        flagUrl={selectedCountry.flagUrl}
+                                        capitals={allCountries.find(country => country.code === selectedCountry.code)?.capitals}
+                                        continent={continentByCode[selectedCountry.code]}
+                                        sovereign={sovereignCodes.has(selectedCountry.code)}
+                                        flights={countryFlights}
+                                        cities={catalogueCities}
+                                        loading={cityMapLoading}
+                                        visitedCities={citiesByCountry[selectedCountry.code] ?? []}
+                                        isAdmin={isAdmin}
+                                        onAddCity={handleAddCity}
+                                        onRemoveCity={async (id: string) => { await removeCity(Number(id)); }}
+                                        onBack={handleCityPanelBack}
+                                        onSelectCity={(city) => selectCity(cityIdentity(city))}
+                                        journalCities={journalCities.filter(city => city.country_code === selectedCountry.code)}
+                                        onSelectJournalCity={selectCity}
+                                        countryVisited={visitedCodeSet.has(selectedCountry.code)}
+                                        onMarkCountryVisited={() => { void handleAddCountry(selectedCountry); }}
+                                        countryError={countryError}
+                                    />
+                                ) : (
+                                    <>
+                                        <div className="travel-progress">
+                                            <button type="button" onClick={() => setFlagsOpen(true)}
+                                                aria-label={`Browse all ${places.total} countries, flags, and capitals (${places.visited} visited)`}>
+                                                <strong>{places.visited}</strong>
+                                                <span>{places.visited === 1 ? 'place' : 'places'}</span>
+                                            </button>
+                                            <span><strong>{visitedCities.length}</strong>{visitedCities.length === 1 ? 'city' : 'cities'}</span>
+                                            <button type="button" onClick={() => setShowStats(v => !v)} aria-expanded={showStats}
+                                                aria-label={`Membership breakdown, ${places.visited} of ${places.total} places, ${placesPercent}%`}>
+                                                <strong>{placesPercent}%</strong>
+                                                <span>of {places.total} <ChevronDown size={14} className={showStats ? 'rotate-180' : ''} aria-hidden="true" /></span>
+                                            </button>
                                         </div>
-                                        {membershipStats.map(({ body, visited }) => (
-                                            <div key={body.key} className="flex items-baseline justify-between gap-3">
-                                                <span className="text-xs text-muted-foreground" title={body.note}>
-                                                    {body.label}
-                                                </span>
-                                                <span className="text-xs tabular-nums">
-                                                    <AnimatedNumber value={visited} />/{body.total}
-                                                    <span className="text-muted-foreground ml-2">
-                                                        <AnimatedNumber value={Math.round((visited / body.total) * 100)} suffix="%" />
+
+                                        {showStats && (
+                                            <div className="travel-breakdown space-y-2">
+                                                {/* Say where the headline denominator comes from, since
+                                                    250 is not a number anyone recognises on sight. */}
+                                                <div className="flex items-baseline justify-between gap-3 pb-2 border-b border-border/50">
+                                                    <span
+                                                        className="text-xs text-muted-foreground"
+                                                        title="Every country and territory with an ISO 3166-1 alpha-2 code, including dependencies like Gibraltar and Hong Kong, plus Kosovo."
+                                                    >
+                                                        ISO 3166-1
                                                     </span>
-                                                </span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-
-                                {/* Country list card — sectioned by continent  OR  City drill-down panel */}
-                                <aside className="travel-sidebar">
-                                    {selectedCountry ? (
-                                        /* City drill-down for selected country */
-                                        <CountryCityPanel
-                                            countryCode={selectedCountry.code}
-                                            countryName={selectedCountry.name}
-                                            flagUrl={selectedCountry.flagUrl}
-                                            cities={cityMapLoaded ? getCitiesForCountry(selectedCountry.code).map((c) => ({
-                                                id: `${c.lat},${c.lon}`,
-                                                city_name: c.name,
-                                                country_code: selectedCountry.code,
-                                                dot_col: c.dot[0],
-                                                dot_row: c.dot[1],
-                                                lat: c.lat,
-                                                lon: c.lon
-                                            })) : []}
-                                            visitedCities={citiesByCountry[selectedCountry.code] ?? []}
-                                            isAdmin={isAdmin}
-                                            onAddCity={(city) => handleAddCity(city)}
-                                            onRemoveCity={async (id: string) => { await removeCity(Number(id)); }}
-                                            onBack={handleCityPanelBack}
-                                            onSelectCity={(city) => selectCity(cityIdentity(city))}
-                                            journalCities={journalCities.filter(city => city.country_code === selectedCountry.code)}
-                                            onSelectJournalCity={selectCity}
-                                            countryVisited={visitedCodes.includes(selectedCountry.code)}
-                                            onMarkCountryVisited={() => { void handleAddCountry(selectedCountry); }}
-                                            countryError={countryError}
-                                        />
-                                    ) : (
-                                        <>
-                                            {!selectedCountry && (
-                                                <div className="p-3 border-b border-border/30 relative bg-muted/10">
-                                                    <div className="relative">
-                                                        <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                                                        <Input
-                                                            type="search"
-                                                            name="country"
-                                                            autoComplete="off"
-                                                            placeholder="Search countries…"
-                                                            aria-label="Search countries"
-                                                            className="pl-8 h-11 text-base sm:text-sm bg-background"
-                                                            value={countrySearch}
-                                                            onChange={(e) => {
-                                                                setCountrySearch(e.target.value);
-                                                                setShowCountryResults(true);
-                                                            }}
-                                                            onFocus={() => setShowCountryResults(true)}
-                                                        />
+                                                    <span className="text-xs tabular-nums">
+                                                        <AnimatedNumber value={places.visited} />/{places.total}
+                                                        <span className="text-muted-foreground ml-2">
+                                                            <AnimatedNumber value={placesPercent} suffix="%" />
+                                                        </span>
+                                                    </span>
+                                                </div>
+                                                {membershipStats.map(({ body, visited }) => (
+                                                    <div key={body.key} className="flex items-baseline justify-between gap-3">
+                                                        <span className="text-xs text-muted-foreground" title={body.note}>
+                                                            {body.label}
+                                                        </span>
+                                                        <span className="text-xs tabular-nums">
+                                                            <AnimatedNumber value={visited} />/{body.total}
+                                                            <span className="text-muted-foreground ml-2">
+                                                                <AnimatedNumber value={Math.round((visited / body.total) * 100)} suffix="%" />
+                                                            </span>
+                                                        </span>
                                                     </div>
+                                                ))}
+                                            </div>
+                                        )}
 
-                                                    {showCountryResults && countrySearch.trim() && filteredSearchCountries.length === 0 && <p role="status" className="p-2 text-xs text-muted-foreground">No matching countries. Your visited map is unchanged.</p>}
-                                                    {showCountryResults && filteredSearchCountries.length > 0 && (
-                                                        <div className="absolute top-full left-3 right-3 bg-popover border rounded-md shadow-lg z-50 mt-1 max-h-48 overflow-y-auto">
-                                                            {filteredSearchCountries.map((country) => (
-                                                                <button
-                                                                    key={country.code}
-                                                                    className={`w-full text-left px-3 py-2 text-xs hover:bg-accent flex items-center justify-between gap-2 ${visitedCodes.includes(country.code) ? 'bg-muted/50 text-muted-foreground' : ''}`}
-                                                                    onClick={() => handleCountryClick(country.code, country.name)}
-                                                                >
-                                                                    <span className="flex items-center gap-2 uppercase">
-                                                                        <img 
-                                                                            src={`https://flagcdn.com/w40/${country.code.toLowerCase()}.png`} 
-                                                                            className="w-4 h-2.5 object-cover rounded-[1px]" 
-                                                                            alt=""
-                                                                        />
-                                                                        {country.name}
-                                                                        {/* The list is every country and territory -- the ones
-                                                                            that count toward the x/195 stat are marked. */}
-                                                                        {sovereignCodes.has(country.code) ? (
-                                                                            <span className="text-xs px-1 py-px rounded bg-secondary text-muted-foreground normal-case">
-                                                                                UN
-                                                                            </span>
-                                                                        ) : (
-                                                                            <span className="text-xs text-muted-foreground normal-case">
-                                                                                territory
-                                                                            </span>
-                                                                        )}
-                                                                    </span>
-                                                                    <span className="shrink-0">{visitedCodes.includes(country.code) ? '✓ Visited' : 'Not visited'}</span>
-                                                                </button>
-                                                            ))}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            )}
-
-                                            {continentLoading ? (
-                                                <div className="travel-sidebar-empty">
-                                                    <span>Loading…</span>
-                                                </div>
-                                            ) : (
-                                                <>
-                                                    {allContinentsToShow.map(continent => {
-                                                        const countries = byContinent[continent];
-                                                        const total = continentTotals[continent];
-                                                        const stats = typeof total === 'number'
-                                                            ? `${countries.length}/${total} · ${Math.round((countries.length / total) * 100)}%`
-                                                            : `${countries.length}/?`;
-                                                        return renderSection(continent, continent, stats, countries, true);
-                                                    })}
-
-                                                    {/* Territories section — shown but never counted in stats */}
-                                                    {territoriesSorted.length > 0 && renderSection(
-                                                        'territories',
-                                                        'Territories & dependencies',
-                                                        `${territoriesSorted.length} visited`,
-                                                        territoriesSorted,
-                                                        false,
-                                                    )}
-                                                </>
-                                            )}
-                                        </>
-                                    )}
-                                </aside>
-                            </div>
+                                        <div className="travel-search">
+                                            <Search size={16} aria-hidden="true" />
+                                            <Input ref={searchRef} type="search" name="country" autoComplete="off"
+                                                placeholder="Find a place" aria-label="Search countries, capitals and saved cities"
+                                                value={countrySearch}
+                                                onChange={e => { setCountrySearch(e.target.value); setSearchLimit(SEARCH_BATCH); }}
+                                                onKeyDown={e => {
+                                                    if (e.key === 'Escape' && countrySearch) {
+                                                        e.stopPropagation();
+                                                        setCountrySearch('');
+                                                    }
+                                                }}
+                                            />
+                                        </div>
+                                        {continentLoading || countriesLoading || citiesLoading ? (
+                                            <p role="status" className="travel-sidebar-empty">Loading places…</p>
+                                        ) : searching ? (
+                                            <div key={countrySearch} className="travel-matches">
+                                                <p role="status">{matches.length ? `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}` : 'No matches. Try another name or country code.'}</p>
+                                                {matches.slice(0, searchLimit).map(({ country, city }) => (
+                                                    <button type="button" key={city?.city_key ?? country.code} className="travel-country-link"
+                                                        onClick={() => {
+                                                            handleCountryClick(country.code, country.name);
+                                                            if (city) selectCity(city);
+                                                        }}>
+                                                        <img className="travel-flag" src={`https://flagcdn.com/w80/${country.code.toLowerCase()}.png`} width={28} height={19} alt="" />
+                                                        <span className="travel-country-name">
+                                                            {city?.city_name ?? country.name}
+                                                            <small>{city ? `${country.name} · Journal` : [country.capitals?.join(', '), visitedCodeSet.has(country.code) ? 'Visited' : 'Not visited'].filter(Boolean).join(' · ')}</small>
+                                                        </span>
+                                                        <ChevronRight size={15} aria-hidden="true" />
+                                                    </button>
+                                                ))}
+                                                {matches.length > searchLimit && <button type="button" className="travel-more"
+                                                    onClick={event => {
+                                                        const previous = event.currentTarget.previousElementSibling;
+                                                        setSearchLimit(n => n + SEARCH_BATCH);
+                                                        requestAnimationFrame(() => (previous?.nextElementSibling as HTMLElement | null)?.focus());
+                                                    }}>Show more</button>}
+                                            </div>
+                                        ) : (
+                                            <>
+                                                {allContinentsToShow.map(name => renderSection(name, byContinent[name], continentTotals[name]))}
+                                                {territoriesSorted.length > 0 && renderSection('territories', territoriesSorted)}
+                                                {!visitedCountries.length && <p className="travel-sidebar-empty">No places visited yet. Search for a country to explore it.</p>}
+                                            </>
+                                        )}
+                                        <button type="button" className="travel-world-flags" onClick={() => setFlagsOpen(true)}>
+                                            <Flag size={15} aria-hidden="true" />World flags<ChevronRight size={15} aria-hidden="true" />
+                                        </button>
+                                    </>
+                                )}
+                            </aside>
 
                             <div className="travel-map-col">
                                 <JourneyMap
@@ -921,6 +819,13 @@ const TravelContent = () => {
                                         )}
                                     </div>
 
+                                    {!stacked && (
+                                        <button type="button" className="travel-layer-menu" aria-controls="places-explorer"
+                                            aria-label={wideMap ? 'Show places' : 'Expand map'} title={wideMap ? 'Show places' : 'Expand map'}
+                                            onClick={() => setWideMap(value => !value)}>
+                                            {wideMap ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
+                                        </button>
+                                    )}
                                     <DropdownMenu modal={false}>
                                         <DropdownMenuTrigger className="travel-layer-menu" aria-label="Map layers">
                                             <Layers size={15} aria-hidden="true" />
