@@ -471,7 +471,9 @@ In a film's or show's Library details, the owner can keep its main Franchise and
 
 ## Travel
 
-**Places** pairs a personal atlas with a searchable country list. The visited count opens World flags, where you can search by country, code or capital, filter by visit status and jump to a country. Each continent shows progress and each visited country shows its flag and city count. Selecting a country centres the map on it. Opening a city journal brings the view closer. The map sits above the list on screens narrower than 1024px or shorter than 720px.
+**Places** pairs a personal atlas with an index of visited countries. Expand or collapse each continent to browse flags, city counts and progress. Territories have their own section. On desktop, **Expand map** hides the index and **Show places** brings it back. On smaller screens the map sits above the index.
+
+**Find a place** searches country names, codes and capitals, plus visited cities and journal cities you can see. Accents are optional. **Show more** reveals another eight matches at a time. Choosing a country centres the map and shows its cities and available flight details in the Places panel. Choosing a city opens its journal directly and zooms in. The visited count and **World flags** both open a searchable flag collection with filters for visit status.
 
 Stars surround the globe. Outlines trace visited countries and hexes mark visited cities. **Layers** lets you add capitals, airports and ports. The legend, sources and map controls sit below the map.
 
