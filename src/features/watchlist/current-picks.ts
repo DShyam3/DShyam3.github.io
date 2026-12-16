@@ -5,17 +5,19 @@ import { recommendationFitScore, tasteGenres, type TasteProfiles } from './taste
 
 const RELEASE_DAYS = 30;
 
-export function currentSources(type: LibraryType, today: string): DiscoverySource[] {
+export function currentSources(type: LibraryType, today: string, includeRecent = true): DiscoverySource[] {
   const since = new Date(today);
   since.setUTCDate(since.getUTCDate() - (RELEASE_DAYS - 1));
   return (['movie', 'tv'] as const).filter(media => type === 'all' || type === media).flatMap(media => {
     const date = media === 'movie' ? 'primary_release_date' : 'first_air_date';
+    const trending: DiscoverySource = {
+      endpoint: `trending/${media}/week`, params: {}, media, kind: 'recommendation',
+      seedKey: `current:trending:${media}`, shortReason: 'Trending this week',
+      reason: 'Trending on TMDB this week',
+    };
+    if (!includeRecent) return [trending];
     return [
-      {
-        endpoint: `trending/${media}/week`, params: {}, media, kind: 'recommendation' as const,
-        seedKey: `current:trending:${media}`, shortReason: 'Trending this week',
-        reason: 'Trending on TMDB this week',
-      },
+      trending,
       {
         endpoint: `discover/${media}`, media, kind: 'recommendation' as const,
         params: {

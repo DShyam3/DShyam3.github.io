@@ -4037,3 +4037,7 @@ Existing skips use the same 90-day window, measured from the original skip date.
 Increasing the weight of all favourites helped films but hurt series in offline comparisons. Matching the whole genre set and original language of a favourite or a title rated at least 8 improved the ordering for both. The bonus is capped so direct dismissals of similar titles still count.
 
 Weekly trends and popular releases from the past 30 days each get at most one place per medium. They need a positive match and a genre the viewer likes. Library requests start first so the optional lists cannot take their first places in the request queue.
+
+### Discover starts weekly trends alongside the library — 2026-12-15
+
+Waiting for the library before fetching weekly trends delayed the first useful suggestions. Starting just the film and series trend lists early leaves 14 of the first 16 requests for title matches, wildcards and Likely seen. New releases still wait for library recommendations to start. Showing trends waits for personal filters and cached recommendations so a fast response cannot displace a saved match or briefly show a skipped title.

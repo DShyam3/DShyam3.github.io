@@ -13,6 +13,36 @@ const table = (ids: () => number[], cap = PAGE_ROWS) => vi.fn(async (from: numbe
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 describe('selectAllPages', () => {
+  it('can start page two before page one resolves and still assemble later pages in order', async () => {
+    const ids = range(2 * PAGE_ROWS + 5);
+    const read = table(() => ids);
+    let release!: () => void;
+    const first = new Promise<void>(resolve => { release = resolve; });
+    const result = selectAllPages(async (from, to) => {
+      if (from === 0) await first;
+      return read(from, to);
+    }, keyOf, { prefetchSecondPage: true });
+
+    await vi.waitFor(() => expect(read).toHaveBeenCalledWith(PAGE_ROWS, 2 * PAGE_ROWS - 1));
+    release();
+    expect((await result).data).toEqual(rowsOf(ids));
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+
+  it('uses the actual server cap when a predicted second page starts at the wrong offset', async () => {
+    const ids = range(1420);
+    const page = table(() => ids, 400);
+    expect((await selectAllPages(page, keyOf, { prefetchSecondPage: true })).data).toEqual(rowsOf(ids));
+  });
+
+  it('ignores an out-of-range second page when the first contains every row', async () => {
+    const ids = range(3);
+    const page = async (from: number) => from
+      ? { data: null, error: { message: 'Range not satisfiable' } }
+      : { data: rowsOf(ids), error: null, count: ids.length };
+    expect((await selectAllPages(page, keyOf, { prefetchSecondPage: true })).data).toEqual(rowsOf(ids));
+  });
+
   it('reads past the per-response cap until it has every row', async () => {
     const page = table(() => range(2 * PAGE_ROWS + 770));
     const { data, error } = await selectAllPages(page, keyOf);

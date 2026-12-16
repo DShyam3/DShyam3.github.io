@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { blendCurrentPicks, currentSources, shownCurrentFirst } from './current-picks';
 import { LIKELY_SEEN_POOL_PAGES, LIKELY_SEEN_TOP_PAGES, admitWildcards, curateDiscovery, discoverySeeds, filmGroupsNeeded, forYouTiles, previewRecommendations, justLoggedSeeds, loggedStates, SEED_LIMITS, franchiseUpcomingItems, interleaveBySeed, interleaveFreshBySeed, interleaveUpcoming, keepFirstSeenOrder, keepHeldInPlace, LIKELY_SEEN_LANGUAGE_MIN_VOTES, likelySeenConsensus, likelySeenLanguage, likelySeenPoolPageItems, likelySeenPoolSources, likelySeenStillPaging, likelySeenTmdbPage, upcomingGenreParams, upcomingRelevanceScore, type DiscoveryItem } from './discovery';
 import { buildTasteProfiles, tasteTitles } from './taste-profile';
-import type { DismissalAnswer, DismissalAnswers } from './discovery-answers';
+import { hiddenFromSuggestionKeys, type DismissalAnswer, type DismissalAnswers } from './discovery-answers';
 import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
 
 const makeWatchlistItem = (overrides: Partial<WatchlistItem>): WatchlistItem => ({
@@ -612,6 +612,32 @@ describe('current picks in For you', () => {
   const [trend, recent] = currentSources('movie', today);
   const pick = (id: number, source = trend, extra: Partial<DiscoveryItem> = {}) =>
     makeDiscoveryItem({ id, ...source, release_date: today, genre_ids: [28], original_language: 'en', ...extra });
+
+  it('starts only weekly trends for the selected media before the regular feeds start', () => {
+    const [tvTrend] = currentSources('tv', today);
+    expect(currentSources('all', today, false)).toEqual([trend, tvTrend]);
+    expect(currentSources('movie', today, false)).toEqual([trend]);
+    expect(currentSources('tv', today, false)).toEqual([tvTrend]);
+    expect(currentSources('all', today, true)).toEqual(currentSources('all', today));
+  });
+
+  it('filters early trends and keeps the preview in place when a library match repeats it', () => {
+    const hidden = hiddenFromSuggestionKeys(new Map<string, DismissalAnswer>([
+      ['movie:2', { reason: 'not_interested', source: 'you_might_like', answeredAt: '2026-01-01' }],
+      ['movie:3', { reason: 'skip', source: 'you_might_like', answeredAt: '2026-12-01' }],
+    ]), Date.parse(today));
+    const library = [makeWatchlistItem({ tmdb_id: 1 })];
+    const trends = [pick(1), pick(2), pick(3), pick(4, trend, { genre_ids: [27] }), pick(5)];
+    const seen = new Map<string, number>();
+    const early = blendCurrentPicks(curateDiscovery(trends, library, [], hidden), taste, new Map(), today);
+    expect(previewRecommendations(early, seen).map(item => item.id)).toEqual([5]);
+
+    const matches = [6, 5, 7].map(id => pick(id, trend, { seedKey: 'movie:1' }));
+    const curated = curateDiscovery([...matches, ...trends], library, [], hidden);
+    const blended = blendCurrentPicks(curated, taste, new Map([[trend.seedKey!, new Set([5])]]), today);
+    const settled = keepFirstSeenOrder(blended, item => `${item.media}:${item.id}`, seen);
+    expect(settled.map(item => item.id)).toEqual([5, 6, 7]);
+  });
 
   it('requests weekly trends and 30 inclusive days of popular releases per selected medium across New Year', () => {
     const shows = currentSources('tv', today);

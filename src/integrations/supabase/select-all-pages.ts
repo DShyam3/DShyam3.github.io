@@ -32,8 +32,14 @@ type ReadResult<Row> = { data: Row[]; error: null } | { data: null; error: ReadE
 const readOnce = async <Row>(
   page: (from: number, to: number) => PromiseLike<PageResult<Row>>,
   keyOf: (row: Row) => string,
+  prefetchSecondPage: boolean,
 ): Promise<ReadResult<Row>> => {
-  const first = await page(0, PAGE_ROWS - 1);
+  const firstPage = page(0, PAGE_ROWS - 1);
+  // An unused speculative read must neither delay nor fail a smaller table.
+  const second = prefetchSecondPage
+    ? nextPage(() => page(PAGE_ROWS, 2 * PAGE_ROWS - 1)).catch(() => ({ data: null, error: { message: 'Page read failed.' } }))
+    : undefined;
+  const first = await firstPage;
   if (first.error) return { data: null, error: first.error };
   if (typeof first.count !== 'number') return { data: null, error: { message: 'A paged read needs an exact row count.' } };
   const expected = first.count;
@@ -48,7 +54,8 @@ const readOnce = async <Row>(
     for (let start = step; start < expected; start += step * PAGE_CONCURRENCY) {
       const batch = [];
       for (let from = start; from < expected && batch.length < PAGE_CONCURRENCY; from += step) {
-        batch.push(nextPage(() => page(from, from + PAGE_ROWS - 1)));
+        // A smaller server cap changes the offsets. Only reuse the matching range.
+        batch.push(second && from === PAGE_ROWS ? second : nextPage(() => page(from, from + PAGE_ROWS - 1)));
       }
       for (const res of await Promise.all(batch)) {
         if (res.error) return { data: null, error: res.error };
@@ -66,7 +73,8 @@ const readOnce = async <Row>(
 };
 
 /**
- * Reads every row a query matches, one page at a time.
+ * Reads every row a query matches. For known large tables, opt in to
+ * fetching the second page alongside the first, within the shared budget.
  *
  * The Data API caps each response at `max_rows` and says nothing when it does:
  * a plain select of a bigger table returns the first thousand rows as if that
@@ -87,10 +95,11 @@ const readOnce = async <Row>(
 export async function selectAllPages<Row>(
   page: (from: number, to: number) => PromiseLike<PageResult<Row>>,
   keyOf: (row: Row) => string,
+  { prefetchSecondPage = false } = {},
 ): Promise<ReadResult<Row>> {
-  let result = await readOnce(page, keyOf);
+  let result = await readOnce(page, keyOf, prefetchSecondPage);
   for (let attempt = 1; result.error && attempt < READ_ATTEMPTS; attempt++) {
-    result = await readOnce(page, keyOf);
+    result = await readOnce(page, keyOf, false);
   }
   return result;
 }
