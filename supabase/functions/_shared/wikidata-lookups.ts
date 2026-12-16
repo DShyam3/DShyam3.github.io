@@ -94,6 +94,8 @@ export interface WikidataLookupOptions {
      * passes the time its run has left.
      */
     signal?: AbortSignal
+    /** The primary spin-off query can wait longer during the nightly run. */
+    spinoffTimeoutMs?: number
     /**
      * Each franchise query's own limit. The proxy keeps the 8s default, as a
      * browser waits on it; the cron, which no one waits on, passes more.
@@ -235,7 +237,7 @@ async function fetchSeedFranchises(seedIds: number[], signal: AbortSignal | unde
 }
 
 export async function fetchTvSpinoffs(seedIds: number[], options: WikidataLookupOptions = {}): Promise<TvSpinoffLookup> {
-    const { tmdbApiKey, signal, usage, franchiseTimeoutMs = FRANCHISE_QUERY_TIMEOUT_MS } = options
+    const { tmdbApiKey, signal, usage, spinoffTimeoutMs = SPINOFF_QUERY_TIMEOUT_MS, franchiseTimeoutMs = FRANCHISE_QUERY_TIMEOUT_MS } = options
     if (seedIds.length === 0) return { links: [], complete: true, siblings: 'not asked' }
     let complete = true
     let siblings: TvSpinoffLookup['siblings'] = 'not asked'
@@ -264,7 +266,7 @@ export async function fetchTvSpinoffs(seedIds: number[], options: WikidataLookup
     // The seeds' own franchises do not depend on the spin-off links, so both
     // queries go at once. A failed franchise query costs only the siblings.
     const [rows, seedFranchises] = await Promise.all([
-        askWikidata<WikidataBinding>(sparql, within(signal, SPINOFF_QUERY_TIMEOUT_MS)),
+        askWikidata<WikidataBinding>(sparql, within(signal, spinoffTimeoutMs)),
         fetchSeedFranchises(seedIds, signal, franchiseTimeoutMs).catch((err: unknown) => {
             console.warn('Wikidata seed franchise lookup failed (non-fatal):', err)
             return null

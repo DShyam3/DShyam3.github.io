@@ -67,6 +67,21 @@ describe('describeResult', () => {
 });
 
 describe('serviceStatus', () => {
+  it('keeps a Google limit visible and reports a successful Open Library search in the same burst', () => {
+    const limited = row({ provider: 'google_books', outcome: 'rate_limited', status_code: 429 });
+    const ok = row({ provider: 'open_library', endpoint: 'search.json' });
+    expect(serviceStatus([ok, limited], service)).toMatchObject({ health: 'rate-limited', reason: expect.stringContaining('Open Library') });
+    expect(serviceStatus([limited, { ...ok, endpoint: 'works/:id.json' }], service).reason).not.toContain('Open Library');
+    expect(debugHint(limited, 15_000)).toContain('Open Library');
+  });
+
+  it('identifies an image host refusal separately from a failed sign-in or saved link check', () => {
+    const refusal = row({ provider: 'item_image', source: 'edge', status_code: 403, outcome: 'error', error_message: 'HTTP 403' });
+    expect(serviceStatus([refusal], service)).toMatchObject({ health: 'failing', reason: expect.stringContaining('403') });
+    expect(explainError(refusal, null)).toContain('source website');
+    expect(debugHint(refusal, null)).toContain('different source');
+  });
+
   it('is idle with no rows', () => {
     expect(serviceStatus([], service).health).toBe('idle');
   });

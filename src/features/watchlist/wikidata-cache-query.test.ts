@@ -257,6 +257,32 @@ afterEach(() => {
 });
 
 describe('the cache answers as the proxy does', () => {
+  it('allows a longer nightly spin-off lookup within the run deadline', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      signals.push(init.signal!);
+      return Response.json({ results: { bindings: [] } });
+    });
+    try {
+      await fetchTvSpinoffs([1399]);
+      expect(timeout).toHaveBeenNthCalledWith(1, 30_000);
+      expect(timeout).toHaveBeenNthCalledWith(2, 8_000);
+
+      timeout.mockClear();
+      signals.length = 0;
+      const run = new AbortController();
+      await fetchTvSpinoffs([1399], { signal: run.signal, spinoffTimeoutMs: 60_000, franchiseTimeoutMs: 60_000 });
+      expect(timeout).toHaveBeenNthCalledWith(1, 60_000);
+      expect(timeout).toHaveBeenNthCalledWith(2, 60_000);
+      run.abort();
+      expect(signals[0].reason).toBe(run.signal.reason);
+      expect(signals[1].reason).toBe(run.signal.reason);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   it('makes the same TV groups from the stored row as from the proxy response', async () => {
     stubUpstreams(TMDB_DETAILS);
     const seeds = visitorTvSeedIds(library);

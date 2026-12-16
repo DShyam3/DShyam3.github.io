@@ -29,6 +29,9 @@ describe('safe automatic book matching', () => {
 
 describe('catalogue fallback', () => {
   it('uses Open Library after Google rate limiting and uses only reported cover IDs', async () => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    const { searchBookMetadata } = await import('./book-metadata');
     const fetcher = vi.fn().mockResolvedValueOnce(new Response('', { status: 429 })).mockResolvedValueOnce(Response.json({ docs: [{ key: '/works/OL123W', title: 'The Prince', author_name: ['Machiavelli'], cover_i: 123 }] }));
     vi.stubGlobal('fetch', fetcher);
     const [result] = await searchBookMetadata('The Prince');
@@ -36,6 +39,32 @@ describe('catalogue fallback', () => {
     expect(result.volumeInfo.imageLinks?.thumbnail).toBe('https://covers.openlibrary.org/b/id/123-L.jpg?default=false');
     expect(fetcher.mock.calls[1][0]).toMatch(/^https:\/\/openlibrary.org\/search.json\?/);
     expect(new URL(fetcher.mock.calls[0][0]).searchParams.get('printType')).toBe('all');
+    fetcher.mockResolvedValueOnce(Response.json({ docs: [] }));
+    await searchBookMetadata('The Prince and');
+    expect(fetcher.mock.calls[2][0]).toContain('openlibrary.org');
+    vi.advanceTimersByTime(60_000);
+    fetcher.mockResolvedValueOnce(Response.json({ items: [book('The Prince', 'Machiavelli')] }));
+    expect((await searchBookMetadata('The Prince'))[0].source).toBe('google');
+  });
+  it.each(['120', 'Wed, 01 Jan 2020 00:02:00 GMT'])('respects Retry-After %s before trying Google again', async (retry) => {
+    vi.useFakeTimers();
+    vi.resetModules();
+    const { searchBookMetadata } = await import('./book-metadata');
+    vi.setSystemTime(new Date('2020-01-01'));
+    const fetcher = vi.fn()
+      .mockResolvedValueOnce(new Response('', { status: 429, headers: { 'Retry-After': retry } }))
+      .mockResolvedValueOnce(Response.json({ docs: [] }))
+      .mockResolvedValueOnce(Response.json({ docs: [] }))
+      .mockResolvedValueOnce(Response.json({ items: [book('The Prince', 'Machiavelli')] }));
+    vi.stubGlobal('fetch', fetcher);
+    await searchBookMetadata('The');
+    vi.advanceTimersByTime(119_999);
+    await searchBookMetadata('The Pr');
+    vi.advanceTimersByTime(1);
+    expect((await searchBookMetadata('The Prince'))[0].source).toBe('google');
+    expect(fetcher.mock.calls.map(([url]) => new URL(url).hostname)).toEqual([
+      'www.googleapis.com', 'openlibrary.org', 'openlibrary.org', 'www.googleapis.com',
+    ]);
   });
   it('times out a stalled interactive search and falls back without cancelling the caller', async () => {
     vi.useFakeTimers();

@@ -22,7 +22,7 @@ it('starts both movie pages together and derives each series’ last watch from 
   let release!: () => void;
   const first = new Promise<void>(resolve => { release = resolve; });
   const offsets: number[] = [];
-  const byShow = vi.fn(async () => ({ data: [{ tv_show_id: 2, last_watched_at: latest }] }));
+  const byShow = vi.fn(async () => ({ data: [{ tv_show_id: 2, last_watched_at: latest }], error: null }));
   from.mockImplementation((table: string) => ({
     select() { return this; },
     order() { return this; },
@@ -47,4 +47,9 @@ it('starts both movie pages together and derives each series’ last watch from 
   const capped = await new QueryClient().fetchQuery(watchlistLibraryQuery);
   expect(byShow).toHaveBeenCalledWith('tv_show_id', [2]);
   expect(capped.watchlist[1].watched_at).toBe(latest);
+
+  shows[1].tv_show_seasons[0].tv_show_episodes[0].watched_at = '2020-01-01T00:00:00Z';
+  byShow.mockResolvedValueOnce({ data: [], error: { message: 'View unavailable' } });
+  const unavailable = await new QueryClient().fetchQuery(watchlistLibraryQuery);
+  expect(unavailable.watchlist.map(show => show.watched_at)).toEqual([latest, null]);
 });

@@ -30,6 +30,8 @@ export function bookshopLinks(title: string, author: string) {
   };
 }
 
+let googleRetryAt = 0;
+
 async function catalogueJson(url: string, signal?: AbortSignal) {
   const timeout = AbortSignal.timeout(15000);
   const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -46,12 +48,19 @@ async function catalogueJson(url: string, signal?: AbortSignal) {
   try {
     const response = await fetch(url, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
     const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
+    if (parsed.provider === 'google_books' && response.status === 429) {
+      // A new keystroke starts a fresh search. Let Open Library handle the rest of the burst.
+      const retry = response.headers.get('Retry-After')?.trim() ?? '';
+      const now = Date.now();
+      const until = /^\d+$/.test(retry) ? now + Number(retry) * 1000 : Date.parse(retry);
+      googleRetryAt = Math.max(googleRetryAt, Number.isFinite(until) && until > now ? until : now + 60_000);
+    }
     recordExternalClientUsage(parsed.provider, parsed.endpoint, response.status, elapsed);
     if (!response.ok) throw new Error(`Catalogue request failed (${response.status})`);
     return response.json();
   } catch (err) {
     const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0;
-    if (!(err instanceof Error && err.message.startsWith('Catalogue request failed'))) {
+    if (!signal?.aborted && !(err instanceof Error && err.message.startsWith('Catalogue request failed'))) {
       recordExternalClientUsage(parsed.provider, parsed.endpoint, null, elapsed);
     }
     throw err;
@@ -80,6 +89,7 @@ export async function searchOpenLibrary(query: string, signal?: AbortSignal): Pr
 }
 
 export async function searchBookMetadata(query: string, signal?: AbortSignal): Promise<BookMetadataResult[]> {
+  if (Date.now() < googleRetryAt) return searchOpenLibrary(query, signal);
   try {
     const params = new URLSearchParams({ q: query, maxResults: '10', printType: 'all' });
     const data = await catalogueJson(`https://www.googleapis.com/books/v1/volumes?${params}`, signal);

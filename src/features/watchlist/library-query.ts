@@ -249,9 +249,12 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
   const capped = new Map(mappedShows
     .filter(({ seasons }) => seasons && (seasons.length >= PAGE_ROWS || seasons.some(s => s.episodes.length >= PAGE_ROWS)))
     .map(show => [Number(show.id), show]));
+  // A partial date could reorder a series incorrectly if the view is unavailable.
+  for (const show of capped.values()) show.watched_at = null;
   for (const ids of inChunks([...capped.keys()], 100)) {
-    const { data } = await supabase.from('watchlist_show_last_watched')
+    const { data, error } = await supabase.from('watchlist_show_last_watched')
       .select('tv_show_id, last_watched_at').in('tv_show_id', ids);
+    if (error) continue;
     for (const row of data ?? []) {
       const show = row.tv_show_id != null && capped.get(row.tv_show_id);
       if (show) show.watched_at = row.last_watched_at;

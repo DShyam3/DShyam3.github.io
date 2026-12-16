@@ -269,7 +269,9 @@ Art & Design, and Food & Cooking. Uncategorized includes books without a
 recognised subject.
 
 Add Books searches Google Books by title or author, with Open Library as a
-fallback when Google returns no results or is unavailable. Results show covers,
+fallback when Google returns no results or is unavailable. If Google limits
+requests, searches in this tab go straight to Open Library for the suggested
+wait or one minute if Google gives no usable wait time. Results show covers,
 authors, publication years and available descriptions. Admins choose a subject and
 reading status, then add a result with its available cover, description and
 Amazon UK search link. Matching title-and-author entries are marked Added, and an
@@ -652,6 +654,11 @@ Hugging Face, Epoch AI and the RSS feeds), Saved links and images, and Images an
 map tiles. The last card covers what the browser loads from other hosts (posters,
 flags, covers, map tiles and analytics), counted by hostname. Cross-origin image
 loads show counts and timings, not failures.
+
+Book Catalogues shows when Google Books limits requests and Open Library
+answers a search in the same burst. Saved links and images identifies a
+source website refusing image access (403). Wikidata lists the TV spin-off
+lookup limits of 30 seconds live and up to 60 seconds overnight.
 
 Overview's 7d and 30d windows read per-day totals, which are kept without an end,
 so they reach back as far as the totals do. Those windows cover whole London
@@ -1159,7 +1166,9 @@ The current page and saves take priority over automatic loading. For the
 signed-in owner, the site prepares the selected Finance profile and Overview,
 the Watchlist library, Travel and Inventory in the background. It also
 checks bank sync history for connected accounts. Opening
-Finance early joins the load in progress. Private Finance data stays in
+Finance early joins the load in progress and starts queued Finance reads
+immediately. Other automatic loads wait while the current Finance or
+Watchlist page fetches its initial data. Private Finance data stays in
 memory and clears on sign-out.
 
 On later visits, up to two other frequently opened pages join this first

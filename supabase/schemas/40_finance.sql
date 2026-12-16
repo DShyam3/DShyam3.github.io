@@ -347,6 +347,7 @@ CREATE TABLE IF NOT EXISTS "public"."finance_transactions" (
     "is_default" boolean DEFAULT false NOT NULL,
     "profile_id" "uuid",
     "name" "text" NOT NULL,
+    "merchant" "text",
     "category" "text",
     "amount" numeric DEFAULT 0 NOT NULL,
     "date" "date" NOT NULL,
@@ -370,6 +371,11 @@ CREATE TABLE IF NOT EXISTS "public"."finance_transactions" (
 );
 
 ALTER TABLE "public"."finance_transactions" OWNER TO "postgres";
+
+COMMENT ON COLUMN "public"."finance_transactions"."merchant" IS
+  'Merchant as the bank reported it, from TrueLayer''s merchant_name. Written '
+  'by the sync only -- `name` is the editable display label and may diverge. '
+  'NULL on manually entered rows.';
 
 COMMENT ON COLUMN "public"."finance_transactions"."provider_category" IS
     'The bank''s own classification of this row (TrueLayer''s transaction_category, lowercased), used only as evidence for transfer detection. Left null for every row synced before this column existed: null means the provider''s classification is unknown for this row, not that the row is not a transfer.';
@@ -2278,3 +2284,40 @@ GRANT ALL ON TABLE "public"."finance_dismissed_suggestions" TO "service_role";
 
 COMMENT ON TABLE "public"."finance_dismissed_suggestions" IS
     'Dismissed deterministic finance suggestions (Transaction fixes, Budget rebalance proposals, Insights) keyed by profile and deterministic fingerprint.';
+
+-- Only an explicit overflow marker permits pagination. NULL indicates no access or a missing profile.
+CREATE OR REPLACE FUNCTION "public"."finance_transaction_snapshot"("p_profile_id" uuid)
+    RETURNS json
+    LANGUAGE sql STABLE SECURITY INVOKER
+    SET search_path = ''
+    AS $$
+SELECT CASE
+    WHEN (SELECT public.is_admin()) IS NOT TRUE THEN NULL
+    WHEN NOT EXISTS (SELECT 1 FROM public.finance_profiles WHERE id = p_profile_id) THEN NULL
+    WHEN EXISTS (
+        SELECT 1 FROM public.finance_transactions
+        WHERE profile_id = p_profile_id OFFSET 20000
+    ) THEN json_build_object('profile_id', p_profile_id, 'oversized', true)
+    ELSE (
+        SELECT json_build_object(
+            'profile_id', p_profile_id,
+            'count', count(*),
+            'rows', coalesce(json_agg(json_build_array(
+                id, name, merchant, provider_category, category, amount, date, is_reviewed,
+                account_id, bank_account_id, goal_id, notes, tags, is_recurring
+            )), '[]'::json)
+        )
+        FROM (
+            SELECT id, name, merchant, provider_category, category, amount, date, is_reviewed,
+                   account_id, bank_account_id, goal_id, notes, tags, is_recurring
+            FROM public.finance_transactions
+            WHERE profile_id = p_profile_id
+            ORDER BY date, id
+        ) AS ledger
+    )
+END;
+$$;
+
+ALTER FUNCTION "public"."finance_transaction_snapshot"(uuid) OWNER TO "postgres";
+REVOKE ALL ON FUNCTION "public"."finance_transaction_snapshot"(uuid) FROM PUBLIC, "anon", "authenticated", "service_role";
+GRANT EXECUTE ON FUNCTION "public"."finance_transaction_snapshot"(uuid) TO "authenticated";

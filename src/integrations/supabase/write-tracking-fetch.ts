@@ -34,27 +34,41 @@ export const WRITE_QUIET_MS = 100;
 const writesTo = (tablePrefix: string): Promise<void>[] =>
   [...inFlight].filter(([, table]) => table.startsWith(tablePrefix)).map(([write]) => write);
 
-// The profile starts more than twenty independent reads. Limit only those
-// started off-route and never send a queued request with a signed-out token.
+// Bound off-route reads, including the ledger RPC. Opening Finance promotes
+// queued work without issuing another request for the same data.
 let session = 0;
-let slots = 6;
+const BACKGROUND_LIMIT = 6;
+let activeReads = 0;
 const readers: Array<() => void> = [];
+
+export function financeReading() {
+  return activeReads > 0;
+}
+
+export function promoteFinanceReads() {
+  for (const resume of readers.splice(0)) resume();
+}
 
 export function endReadSession() {
   session++;
+  activeReads = 0;
+  // Wake waiters to reject them immediately, even on a stalled connection.
+  promoteFinanceReads();
 }
 
-async function backgroundRead(fetchPage: () => Promise<Response>) {
+async function financeRead(fetchPage: () => Promise<Response>) {
   const started = session;
-  if (slots) slots--;
-  else await new Promise<void>(resolve => readers.push(resolve));
-  try {
+  if (!location.pathname.startsWith('/finance') && activeReads >= BACKGROUND_LIMIT) {
+    await new Promise<void>(resolve => readers.push(() => {
+      if (session === started) activeReads++;
+      resolve();
+    }));
     if (session !== started) throw new DOMException('Session ended', 'AbortError');
+  } else activeReads++;
+  try {
     return await fetchPage();
   } finally {
-    const next = readers.shift();
-    if (next) next();
-    else slots++;
+    if (started === session && --activeReads < BACKGROUND_LIMIT) readers.shift()?.();
   }
 }
 
@@ -63,9 +77,8 @@ export const withWriteTracking = (fetchImpl: typeof fetch, supabaseUrl: string):
   (input, init) => {
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase();
     if (method === 'GET' || method === 'HEAD') {
-      if (typeof location !== 'undefined' && !location.pathname.startsWith('/finance')
-        && hrefOf(input).includes('/rest/v1/finance_')) {
-        return backgroundRead(() => fetchImpl(input, init));
+      if (typeof location !== 'undefined' && /\/rest\/v1\/(?:rpc\/)?finance_/.test(hrefOf(input))) {
+        return financeRead(() => fetchImpl(input, init));
       }
       return fetchImpl(input, init);
     }
