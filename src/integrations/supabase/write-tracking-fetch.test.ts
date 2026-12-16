@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { endReadSession, hasWritesInFlight, WRITE_QUIET_MS, withWriteTracking, writesSettled } from './write-tracking-fetch';
+import { endReadSession, financeReading, hasWritesInFlight, promoteFinanceReads, WRITE_QUIET_MS, withWriteTracking, writesSettled } from './write-tracking-fetch';
 
 const PROJECT = 'https://x.supabase.co';
 
@@ -124,6 +124,36 @@ it('paces background profile reads, bypasses writes and drops queued work at log
     expect(results[6].status).toBe('rejected');
     expect(results[7].status).toBe('fulfilled');
     expect(pending).toHaveLength(7);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('promotes an already queued ledger on navigation and restores the background limit on return', async () => {
+  const route = { pathname: '/watchlist/library' };
+  vi.stubGlobal('location', route);
+  const { pending, tracked } = controlledFetch();
+  try {
+    const read = () => tracked(PROJECT + '/rest/v1/finance_settings');
+    const first = Array.from({ length: 6 }, read);
+    const snapshot = tracked(PROJECT + '/rest/v1/rpc/finance_transaction_snapshot?p_profile_id=test');
+    expect(pending).toHaveLength(6);
+    expect(financeReading()).toBe(true);
+    route.pathname = '/finance';
+    promoteFinanceReads();
+    await Promise.resolve();
+    expect(pending).toHaveLength(7);
+    route.pathname = '/travel';
+    const last = read();
+    pending[0].resolve();
+    await first[0];
+    expect(pending).toHaveLength(7);
+    pending[1].resolve();
+    await first[1];
+    expect(pending).toHaveLength(8);
+    for (const request of pending) request.resolve();
+    await Promise.all([...first, snapshot, last]);
+    expect(financeReading()).toBe(false);
   } finally {
     vi.unstubAllGlobals();
   }

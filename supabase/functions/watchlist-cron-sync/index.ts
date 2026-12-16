@@ -179,13 +179,9 @@ const WIKIDATA_PASS_MIN_MS = 30_000
  */
 const WIKIDATA_SPINOFF_MIN_MS = 50_000
 
-/**
- * Each spin-off franchise query's limit at night. The proxy's 8s cut the
- * sibling queries off every night for 471 seeds, so no row was stored and
- * every browser asked Wikidata live; on 2026-12-08 they answered within 60s
- * (43s for the whole lookup). The run's own signal still bounds it.
- */
-const WIKIDATA_FRANCHISE_TIMEOUT_MS = 60_000
+// The proxy's 30s spin-off and 8s franchise deadlines can cut the nightly
+// cache refresh short. The run's own signal still caps both queries.
+const WIKIDATA_SPINOFF_QUERY_TIMEOUT_MS = 60_000
 
 /**
  * IMDb, Rotten Tomatoes and Metacritic scores come from OMDb after the TMDB
@@ -1530,7 +1526,11 @@ serve(async (req) => {
       const [spinoffs, universes, critics, watchLinks] = await Promise.all([
         seeds.length === 0 || spinoffsSkipped
           ? Promise.resolve(null)
-          : timed('tv-spinoffs', () => fetchTvSpinoffs(spinoffSeedIds(seeds), { tmdbApiKey: TMDB_API_KEY, signal, usage, franchiseTimeoutMs: WIKIDATA_FRANCHISE_TIMEOUT_MS })),
+          : timed('tv-spinoffs', () => fetchTvSpinoffs(spinoffSeedIds(seeds), {
+            tmdbApiKey: TMDB_API_KEY, signal, usage,
+            spinoffTimeoutMs: WIKIDATA_SPINOFF_QUERY_TIMEOUT_MS,
+            franchiseTimeoutMs: WIKIDATA_SPINOFF_QUERY_TIMEOUT_MS,
+          })),
         TMDB_API_KEY
           ? timed('film-universes', () => fetchFilmUniverses(usage, { tmdbApiKey: TMDB_API_KEY, signal }))
           : Promise.resolve(null),

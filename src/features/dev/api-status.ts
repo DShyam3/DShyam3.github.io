@@ -99,7 +99,7 @@ export const SERVICES: ServiceDefinition[] = [
     providers: ['wikidata'],
     limitLabel: 'Counts towards the TMDB proxy limit',
     timeoutMs: null,
-    timeoutLabel: 'None set',
+    timeoutLabel: 'TV spin-offs · 30 s live, up to 60 s overnight',
     // Bulk nightly SPARQL batches across the whole library routinely take 10–20s.
     slowMs: 25_000,
   },
@@ -293,6 +293,7 @@ export function explainError(
   row: TimedCall & Pick<UsageRow, 'error_message'>,
   timeoutMs: number | null,
 ): string {
+  if (row.provider === 'item_image' && row.status_code === 403) return 'The source website refused the image or page request (HTTP 403).';
   if (row.error_message) return row.error_message;
   const outcome = outcomeOf(row);
   const limit = timeoutReached(row, timeoutMs);
@@ -319,9 +320,13 @@ export function debugHint(
     return `Exceeded the ${formatSeconds(limit)} timeout. Check if ${labelForProvider(row.provider)} is degraded or if the request payload is too large.`;
   }
   if (outcome === 'rate_limited' || row.status_code === 429) {
+    if (row.provider === 'google_books') return 'Search uses Open Library while Google Books is rate limited.';
     return `Rate limit hit from ${row.source}. Check for burst retries or wait for the rate-limit window to reset.`;
   }
   const code = row.status_code;
+  if (row.provider === 'item_image' && code === 403) {
+    return 'Check the original image in your browser. If the host blocks copying, choose a different source.';
+  }
   if (code == null) {
     return row.source === 'client'
       ? 'Browser network error, offline state, or CORS/blocked host.'
@@ -438,8 +443,17 @@ export function serviceStatus(
   if (total === 0) return result('idle', 'Latest call timestamp could not be read');
   const ofLatest = (n: number) => `${n} of the latest ${total} call${total === 1 ? '' : 's'}`;
 
-  if (rateLimited > 0) return result('rate-limited', `${ofLatest(rateLimited)} refused with 429`);
+  if (rateLimited > 0) {
+    if (burst.some(r => r.provider === 'google_books' && outcomeOf(r) === 'rate_limited')
+      && burst.some(r => r.provider === 'open_library' && r.endpoint === 'search.json' && outcomeOf(r) === 'ok')) {
+      return result('rate-limited', 'Google Books returned 429. Open Library answered a search.');
+    }
+    return result('rate-limited', `${ofLatest(rateLimited)} refused with 429`);
+  }
   if (failed * 2 >= total) {
+    if (burst.every(r => r.provider === 'item_image' && r.status_code === 403)) {
+      return result('failing', 'The source website refused image access (403).');
+    }
     return timedOut * 2 >= failed
       ? result('timed-out', `${ofLatest(timedOut)} timed out`)
       : result('failing', `${ofLatest(failed)} failed`);

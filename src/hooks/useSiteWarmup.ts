@@ -31,6 +31,7 @@ import {
 } from '@/features/watchlist/useWatchlistNews';
 import { viewingOrdersQueryOptions } from '@/features/watchlist/viewing-orders-query';
 import { prefersSavedData } from '@/lib/idle';
+import { financeReading, promoteFinanceReads } from '@/integrations/supabase/write-tracking-fetch';
 import { imageCacheQuery, storedImageUrl, type ImageCacheRow } from '@/lib/images/image-cache';
 import { EDUCATION_READ, EXPERIENCE_READ } from './useResume';
 import { ABOUT_READ } from './useSiteContent';
@@ -63,6 +64,10 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
   const ready = eligible && !restoring && !isAuthLoading && !mfaRequired && (!isAdmin || owner);
 
   useEffect(() => {
+    if (ready && owner && path.startsWith('/finance')) promoteFinanceReads();
+  }, [ready, owner, path]);
+
+  useEffect(() => {
     if (!ready || !owner || !userId || !optionalPages.includes(path) || prefersSavedData()) return;
     const timer = setTimeout(() => {
       if (!document.hidden) recordVisit(userId, optionalPages, path);
@@ -72,8 +77,17 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
 
   useEffect(() => {
     if (!ready) return;
-    const queue = siteQueue(() => discoveryLoading(client, location.pathname) ||
-      client.isFetching({ type: 'active', predicate: query => query.state.status === 'pending' }) > 0);
+    const queue = siteQueue(() => {
+      const current = location.pathname;
+      if (current.startsWith('/finance') && financeReading()) return true;
+      // The Library uses fetchQuery without an observer, so active queries miss it.
+      if (current.startsWith('/watchlist')) {
+        const library = client.getQueryState(watchlistLibraryQuery.queryKey);
+        if (library?.status === 'pending' && library.fetchStatus === 'fetching') return true;
+      }
+      return discoveryLoading(client, current) ||
+        client.isFetching({ type: 'active', predicate: query => query.state.status === 'pending' }) > 0;
+    });
     let stopped = false;
     const read = (options: FetchQueryOptions): Task => () => client.prefetchQuery({ ...options, meta: { ...options.meta, warm: true } });
     const chunks: Record<string, Task[]> = {

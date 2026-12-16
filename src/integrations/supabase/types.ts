@@ -4078,6 +4078,10 @@ export type Database = {
         }
         Returns: string[]
       }
+      finance_transaction_snapshot: {
+        Args: { p_profile_id: string }
+        Returns: Json
+      }
       get_api_status: {
         Args: { p_groups: Json }
         Returns: Omit<Database["public"]["Tables"]["api_usage_events"]["Row"], "error_message" | "trace_id">[]

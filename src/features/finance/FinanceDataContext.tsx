@@ -28,6 +28,7 @@ import defaultPresets from '@/data/presets.json';
 import { SITE } from '@/config/site';
 import { supabase } from '@/integrations/supabase/client';
 import { readProfilesWithRetry } from './profile-load';
+import { readProfileTransactions } from './transaction-snapshot';
 import { isRestTimeout } from '@/integrations/supabase/rest-timeout-fetch';
 import { deleteFinanceDocument } from './finance-storage';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
@@ -1796,10 +1797,7 @@ function useProvideFinanceData() {
   const readBankAccounts = () => selectAllPages((from, to) => scoped(supabase.from('finance_bank_accounts').select('id, is_default, name, type, issuer, balance, annual_fee, credit_limit, opened_on, closed_on, sort_code, account_number_last4, interest_rate, use_case, emoji, color', { count: 'exact' }))
     .order('id').range(from, to), row => row.id);
 
-  const readTransactions = () => selectAllPages((from, to) => scopedByProfile(supabase.from('finance_transactions').select('id, name, merchant, provider_category, category, amount, date, is_reviewed, account_id, bank_account_id, goal_id, notes, tags, is_recurring', { count: 'exact' }))
-    .order('date', { ascending: true })
-    .order('id', { ascending: true })
-    .range(from, to), row => row.id);
+  const readTransactions = () => readProfileTransactions(requireProfile('readTransactions'));
 
   const applyBankAccounts = (bankAccountsRes: Awaited<ReturnType<typeof readBankAccounts>>, profileId: string) => {
     const userAccounts = bankAccountsRes.data?.filter(d => !d.is_default) || [];
@@ -1878,6 +1876,7 @@ function useProvideFinanceData() {
         // the read below includes them.
         for (const flush of beforeLoadFlushesRef.current) flush();
         await Promise.all(saveChains.values());
+        const transactions = readTransactions();
         const [
           settingsRes,
           userHolidaysRes,
@@ -1933,9 +1932,7 @@ function useProvideFinanceData() {
             .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_recurring_bills').select('id, is_default, name, amount, due_date, is_paid, frequency, due_month, emoji, category, tag, linked_budget_item_id, linked_account_id, pays_account_id, provider, status, detection_key, last_paid_date, paid_for_due_date', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
-          // The ledger outgrows one response (max_rows), so it is read in pages.
-          // Ledger rows are never templates (a check constraint forces is_default rows to a null profile), and the is_default OR defeats the profile_id index.
-          readTransactions(),
+          transactions,
           cachedRef ? Promise.resolve(cachedRef.recurringTemplatesRes) : readRecurringTemplates(),
           cachedRef ? Promise.resolve(cachedRef.creditBureausRes) : readCreditBureaus(),
           cachedRef ? Promise.resolve(cachedRef.holidayDefaultsRes) : readHolidayDefaults(),
