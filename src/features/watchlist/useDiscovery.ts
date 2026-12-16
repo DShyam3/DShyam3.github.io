@@ -753,13 +753,15 @@ export function useDiscovery(type: LibraryType, visible: {
   );
   const shownLikelySeen = useRef(new Set<string>());
   const likelySeenOrder = useRef(new Map<string, number>());
-  // Start behind the library requests, but let fast picks join the grid before its order freezes.
-  const feedsStarted =
+  // Two public trend lists can overlap the library. Keep the other 14 guaranteed
+  // calls for title matches, wildcards and Likely seen before adding new releases.
+  const feedsStarted = feedsReady &&
     (type === 'tv' || !movieRecommendations.isPending || movieRecommendations.isLoading) &&
     (type === 'movie' || !tvRecommendations.isPending || tvRecommendations.isLoading);
   const current = useSourceMatches(
-    visible.recommendations && feedsReady && feedsStarted ? currentSources(type, start) : [],
-    true, recommendationsSettled,
+    visible.recommendations ? currentSources(type, start, feedsStarted) : [],
+    // Let cached library matches restore before trends can claim the first slots.
+    true, feedsStarted,
   );
   const likelySeen = useMemo(() => {
     if (!likelySeenReady) return [];

@@ -1,6 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { selectAllPages } from '@/integrations/supabase/select-all-pages';
+import { PAGE_ROWS, selectAllPages } from '@/integrations/supabase/select-all-pages';
+import { inChunks } from '@/lib/in-chunks';
 import { resolveFavouriteCategory, type TmdbFacts } from './favourite-category';
 import type { LibraryState } from './library-state';
 import { releaseYear } from './watchlist-utils';
@@ -40,11 +41,22 @@ const SHOW_COLUMNS_WITH_EXTRA = `${SHOW_COLUMNS}, additional_franchises` as cons
 /** A column some stack has not been migrated to yet, so read without it. */
 const rolloutGap = (message: string) => missingActivityColumn(message) || missingCategoryColumns(message) || missingAdditionalFranchisesColumn(message);
 
+// Same max(watched_at) as watchlist_show_last_watched, using the episodes already fetched.
+function latestWatch(seasons: { tv_show_episodes: { watched_at: string | null }[] }[]) {
+  let latest: string | null = null;
+  for (const season of seasons) {
+    for (const { watched_at } of season.tv_show_episodes ?? []) {
+      if (watched_at && (!latest || Date.parse(watched_at) > Date.parse(latest))) latest = watched_at;
+    }
+  }
+  return latest;
+}
+
 async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
   // Each read is paged: the Data API stops at 1,000 rows without saying
   // so, and a single title-ordered read would drop the end of the
   // alphabet first. `id` breaks title ties so pages never overlap.
-  const [moviesResult, showsResult, favouritesResult, lastWatchedResult] = await Promise.all([
+  const [moviesResult, showsResult, favouritesResult] = await Promise.all([
     // `last_activity_at` first; a stack without its migration reads the
     // rest, and older stacks still drop the TMDB facts columns as before.
     (async () => {
@@ -53,7 +65,7 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
       .select(`${MOVIE_COLUMNS_WITH_EXTRA}, last_activity_at`, { count: 'exact' })
       .order('title', { ascending: true })
       .order('id', { ascending: true })
-      .range(from, to), (movie) => String(movie.id));
+      .range(from, to), (movie) => String(movie.id), { prefetchSecondPage: true });
       if (withActivity.error && missingAdditionalFranchisesColumn(withActivity.error.message)) {
         const without = await selectAllPages((from, to) => supabase.from('movies')
           .select(`${MOVIE_COLUMNS}, last_activity_at`, { count: 'exact' })
@@ -107,21 +119,9 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
       .order('title', { ascending: true })
       .order('id', { ascending: true })
       .range(from, to), (favourite) => String(favourite.id)),
-    // When each series was last watched: one row per show with a dated
-    // watch, so far fewer rows than shows and no paging needed. On a stack
-    // without the view (migration 20261118074422 not applied) the read
-    // fails and series simply carry no watch date.
-    supabase.from('watchlist_show_last_watched').select('tv_show_id, last_watched_at'),
   ]);
   // Personal scores are not read here: watchlist_ratings has its own query
   // (ratings-query), so a new score does not refetch the whole library.
-
-  const lastWatched = new Map<string, string>();
-  if (!lastWatchedResult.error) {
-    for (const row of lastWatchedResult.data ?? []) {
-      if (row.tv_show_id != null && row.last_watched_at) lastWatched.set(String(row.tv_show_id), row.last_watched_at);
-    }
-  }
 
   if (moviesResult.error) throw moviesResult.error;
   if (showsResult.error) throw showsResult.error;
@@ -182,7 +182,7 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
       last_activity_at: ('last_activity_at' in show ? show.last_activity_at : null) as string | null,
       franchise: (('franchise' in show ? show.franchise : null) as string | null) ?? undefined,
       additional_franchises: ('additional_franchises' in show ? show.additional_franchises : []) as string[],
-      watched_at: lastWatched.get(String(show.id)) ?? null,
+      watched_at: latestWatch(show.tv_show_seasons ?? []),
       title: show.title,
       category: 'TV Shows' as const,
       status: show.status || 'Plan to Watch',
@@ -244,6 +244,19 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
         })),
     }),
   );
+
+  // A nested list at the API limit might omit the most recent watch.
+  const capped = new Map(mappedShows
+    .filter(({ seasons }) => seasons && (seasons.length >= PAGE_ROWS || seasons.some(s => s.episodes.length >= PAGE_ROWS)))
+    .map(show => [Number(show.id), show]));
+  for (const ids of inChunks([...capped.keys()], 100)) {
+    const { data } = await supabase.from('watchlist_show_last_watched')
+      .select('tv_show_id, last_watched_at').in('tv_show_id', ids);
+    for (const row of data ?? []) {
+      const show = row.tv_show_id != null && capped.get(row.tv_show_id);
+      if (show) show.watched_at = row.last_watched_at;
+    }
+  }
 
   const libraryByTmdb = new Map<string, WatchlistItem>();
   const libraryByTitle = new Map<string, WatchlistItem>();
