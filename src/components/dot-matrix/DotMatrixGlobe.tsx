@@ -524,7 +524,7 @@ export function DotMatrixGlobe({
      * differs (the globe is larger than the flat map at the same zoom).
      */
     const zoomToFineLevel = useCallback((targetRes: DetailRes) => {
-        const view = viewRef.current;
+        const view = viewRef.current ?? canvasRef.current?.getBoundingClientRect();
         if (!view) return;
         const base = mode === '3d' ? Math.min(view.width, view.height) * 0.45 : fitFlatMap(view.width, view.height, projection.aspect).mapW / (2 * Math.PI);
         if (base <= 0) return;
@@ -566,10 +566,11 @@ export function DotMatrixGlobe({
         requestDraw();
     }, [cancelFollow, requestDraw, zoomToFineLevel]);
 
-    // Holding a fine size and switching between globe and flat map: the flat
-    // map is smaller at the same zoom, so it zooms in again to keep them showing.
+    // Read the current detail setting on a city pick without refocusing on zoom changes.
+    const applyHeldSize = useRef<(() => void) | null>(null);
     useEffect(() => {
-        if (hexSize !== 'auto' && hexSize !== 3) zoomToFineLevel(hexSize);
+        applyHeldSize.current = hexSize === 'auto' || hexSize === 3 ? null : () => zoomToFineLevel(hexSize);
+        applyHeldSize.current?.();
     }, [hexSize, zoomToFineLevel]);
 
     const visitedCityHexes = useMemo(
@@ -741,6 +742,8 @@ export function DotMatrixGlobe({
         wasFocusedRef.current = focusing;
 
         drag.targetZoom = zoom;
+        drag.velocityX = 0;
+        if (focusLat !== undefined && focusLon !== undefined) applyHeldSize.current?.();
         drag.lastInteractionTime = performance.now();
         drag.zoomCursorX = 0;
         drag.zoomCursorY = 0;

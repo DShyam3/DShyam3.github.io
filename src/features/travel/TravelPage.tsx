@@ -172,7 +172,9 @@ const TravelContent = () => {
     );
     const routeByKey = useMemo(() => new Map(activeRouteData.routes.map(r => [r.key, r])), [activeRouteData.routes]);
     const stopByKey = useMemo(() => new Map(activeRouteData.stops.map(s => [s.stop.key, s])), [activeRouteData.stops]);
-    const [selectedCity, setSelectedCity] = useState<CityIdentity | null>(null);
+    const [citySelection, setCitySelection] = useState<{ city: CityIdentity; journalOpen: boolean } | null>(null);
+    const selectedCity = citySelection?.city;
+    const journalCity = citySelection?.journalOpen ? selectedCity : null;
     // The inspector shows one journal record at a time: a city or an itinerary item.
     const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
     const selectedItem = selectedItemId ? journal.data.itinerary.find(item => item.id === selectedItemId) : undefined;
@@ -181,7 +183,7 @@ const TravelContent = () => {
     const clearSelection = useCallback(() => {
         setSelectedRoute(null);
         setHoveredRoute(null);
-        setSelectedCity(null);
+        setCitySelection(null);
         setSelectedItemId(null);
         resetTarget();
     }, [resetTarget]);
@@ -194,10 +196,10 @@ const TravelContent = () => {
 
     const selectCity = useCallback((city: CityIdentity) => {
         clearSelection();
-        setSelectedCity(city);
+        setCitySelection({ city, journalOpen: true });
         setFocusTrigger(prev => prev + 1);
     }, [clearSelection]);
-    const selectItem = useCallback((item: TravelItinerary) => { setSelectedCity(null); setSelectedItemId(item.id); }, []);
+    const selectItem = useCallback((item: TravelItinerary) => { setCitySelection(null); setSelectedItemId(item.id); }, []);
     const [importOpen, setImportOpen] = useState(false);
     const [backupOpen, setBackupOpen] = useState(false);
     const [flagsOpen, setFlagsOpen] = useState(false);
@@ -229,8 +231,7 @@ const TravelContent = () => {
     // City tracking
     const { visitedCities, citiesByCountry, loading: citiesLoading, addCity, removeCity } = useVisitedCities();
     const { loaded: cityMapLoaded, loading: cityMapLoading, loadCityMap, getCitiesForCountry } = useCityMap();
-    // The globe turns to the city whose journal is open and marks its dot. A
-    // journal-only city has no stored dot, so its key's coordinates stand in.
+    // Closing the journal leaves the map on the city, even when the journal covered it.
     const focusedCity = useMemo(() => {
         if (!selectedCity) return null;
         const visited = visitedCities.find(city => cityIdentity(city).city_key === selectedCity.city_key);
@@ -377,7 +378,7 @@ const TravelContent = () => {
 
     const handleRouteClick = useCallback((hit: RouteHit) => {
         setSelectedRoute(hit);
-        setSelectedCity(null);
+        setCitySelection(null);
         setSelectedItemId(null);
         if (hit.type === 'route') {
             const route = routeByKey.get(hit.key);
@@ -513,14 +514,14 @@ const TravelContent = () => {
         [countrySearch, allCountries, journalCities, visitedCodeSet]);
 
     useEffect(() => {
-        if (!selectedCity) return;
+        if (!journalCity) return;
         setDockedDetail({
-            id: `travel-city-${selectedCity.city_key}`,
-            eyebrow: 'City journal', title: selectedCity.city_name,
-            onClose: () => setSelectedCity(null),
-            node: <TravelJournalPanel key={selectedCity.city_key} city={selectedCity} journal={journal} isAdmin={isAdmin} legacyVisited={visitedCities.some(c => cityIdentity(c).city_key === selectedCity.city_key)} />,
+            id: `travel-city-${journalCity.city_key}`,
+            eyebrow: 'City journal', title: journalCity.city_name,
+            onClose: () => setCitySelection(current => current?.city === journalCity ? { ...current, journalOpen: false } : current),
+            node: <TravelJournalPanel key={journalCity.city_key} city={journalCity} journal={journal} isAdmin={isAdmin} legacyVisited={visitedCities.some(c => cityIdentity(c).city_key === journalCity.city_key)} />,
         });
-    }, [selectedCity, journal, isAdmin, visitedCities, setDockedDetail]);
+    }, [journalCity, journal, isAdmin, visitedCities, setDockedDetail]);
     useEffect(() => {
         if (!selectedItemId) return;
         // Removed elsewhere, e.g. in another tab: nothing is left to show, and a
