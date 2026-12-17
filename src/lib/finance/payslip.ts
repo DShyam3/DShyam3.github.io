@@ -13,6 +13,7 @@
 
 import { localCalendarDay } from './dates';
 import { payslipLoanPay, studentLoanPayslipDeduction, type StudentLoanPensionType } from './student-loan';
+import { ukBenefitInKindTax, type UkPensionMethod, type UkTaxRegion } from './uk-tax-core';
 
 export interface Payslip {
   id: string;
@@ -62,7 +63,7 @@ export interface PayslipReimbursementLink {
 
 export interface PayslipLine {
   label: string;
-  /** Always positive. `kind` says which way it moves. */
+  /** Normally positive. A negative adjustment reverses that kind of line. */
   amount: number;
   /**
    * `benefit` is a sacrifice taken from the pay column rather than listed
@@ -75,12 +76,59 @@ export interface PayslipLine {
 }
 
 /** Groups the lines for display, keeping the payslip's own order within each. */
-export const groupPayslipLines = (lines: readonly PayslipLine[] | undefined) => ({
-  payments: (lines ?? []).filter(l => l.kind === 'payment'),
-  benefits: (lines ?? []).filter(l => l.kind === 'benefit'),
-  deductions: (lines ?? []).filter(l => l.kind === 'deduction'),
-  biks: (lines ?? []).filter(l => l.kind === 'bik'),
-});
+export const groupPayslipLines = (items: readonly PayslipLine[] | undefined) => {
+  const lines = items ?? [];
+  const biks = lines.filter(l => l.kind === 'bik');
+  return {
+    payments: lines.filter(l => l.kind === 'payment'),
+    benefits: lines.filter(l => l.kind === 'benefit'),
+    deductions: lines.filter(l => l.kind === 'deduction'),
+    biks,
+    bikTotal: round2(biks.reduce((sum, line) => sum + line.amount, 0)),
+  };
+};
+
+export interface PayslipBikTaxEstimate {
+  /** Estimated income tax on this payslip's payrolled benefits, £/month. */
+  tax: number;
+  /** Effective marginal income tax rate applied to the benefits (0..1), e.g. 0.4 for 40%. */
+  rate: number;
+}
+
+/**
+ * Estimates how much of a payslip's income tax comes from its payrolled
+ * Benefits-in-Kind, using the payslip's own annualised pay and pension against
+ * UK tax bands. Returns null when the payslip has no positive BIK total or no
+ * positive income tax.
+ */
+export const estimatePayslipBikTax = (
+  p: Pick<Payslip, 'gross' | 'pensionEmployee' | 'incomeTax' | 'lines'>,
+  options: { region?: UkTaxRegion; pensionMethod?: UkPensionMethod } = {},
+): PayslipBikTaxEstimate | null => {
+  const { bikTotal } = groupPayslipLines(p.lines);
+  if (!(bikTotal > 0) || !(p.incomeTax > 0) || !(p.gross > 0)) return null;
+  const annualTax = ukBenefitInKindTax(
+    {
+      income: p.gross * 12,
+      kind: 'employed',
+      region: options.region ?? 'rUK',
+      benefitsInKind: 0,
+      pensionContribution: Math.max(0, p.pensionEmployee) * 12,
+      pensionShare: 0,
+      pensionBasis: 'salary',
+      pensionMethod: options.pensionMethod ?? 'salary-sacrifice',
+      undergradPlan: 'none',
+      postgradLoan: false,
+      children: 0,
+      childcareSupport: 0,
+      marriageAllowance: false,
+    },
+    bikTotal * 12,
+  );
+  const tax = Math.min(round2(p.incomeTax), round2(annualTax / 12));
+  if (!(tax > 0)) return null;
+  return { tax, rate: tax / bikTotal };
+};
 
 /**
  * Makes line item labels easier to read by replacing archaic payroll jargon.
@@ -140,6 +188,13 @@ export const checkPayslip = (p: Payslip): PayslipCheck => {
 };
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/** Refunds can make take-home exceed gross pay. Only the visual bar is capped. */
+export const grossSharePercent = (amount: number, gross: number): number | null => {
+  if (!(gross > 0) || !Number.isFinite(gross)) return null;
+  const percent = (amount / gross) * 100;
+  return Number.isFinite(percent) ? percent : null;
+};
 
 /**
  * Deductions as a share of gross.

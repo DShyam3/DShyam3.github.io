@@ -335,7 +335,7 @@ export function StatementImportDialog({
           )}
         </div>
 
-        <DialogFooter className="pt-3 gap-2 sm:gap-0">
+        <DialogFooter className="pt-3">
           <Button variant="outline" type="button" onClick={() => changeOpen(false)} className="rounded-lg text-xs h-8">Cancel</Button>
           <Button type="button" disabled={!selectedAccountId || selectedRows.length === 0 || isReading} onClick={handleImport} className="rounded-lg text-xs h-8">
             <Upload className="h-3.5 w-3.5" /> Import {selectedRows.length || ''} row{selectedRows.length === 1 ? '' : 's'}

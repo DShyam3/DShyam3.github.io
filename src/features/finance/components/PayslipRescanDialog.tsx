@@ -222,7 +222,7 @@ export function PayslipRescanDialog({ open, onOpenChange }: {
           )}
         </div>
 
-        <DialogFooter className="pt-2 gap-2 sm:gap-0">
+        <DialogFooter className="pt-2">
           <Button variant="outline" type="button" onClick={() => onOpenChange(false)} className="rounded-lg text-xs h-8">
             Close
           </Button>

@@ -1104,7 +1104,7 @@ return (
           className="rounded-lg h-10 border-primary/20 bg-background/50 text-center text-lg"
         />
       </div>
-      <DialogFooter className="pt-4 gap-2 sm:gap-0">
+      <DialogFooter className="pt-4">
         <Button variant="outline" type="button" onClick={() => setIsAddCategoryOpen(false)} className="rounded-lg">Cancel</Button>
         <Button type="submit" className="rounded-lg bg-primary text-primary-foreground">Save Category</Button>
       </DialogFooter>
@@ -1163,7 +1163,7 @@ return (
           className="rounded-lg h-10 border-primary/20 bg-background/50 text-center text-lg"
         />
       </div>
-      <DialogFooter className="pt-4 gap-2 sm:gap-0">
+      <DialogFooter className="pt-4">
         <Button variant="outline" type="button" onClick={() => { setIsEditCategoryOpen(false); setActiveCategoryId(null); }} className="rounded-lg">Cancel</Button>
         <Button type="submit" className="rounded-lg bg-primary text-primary-foreground">Save Changes</Button>
       </DialogFooter>
@@ -1236,7 +1236,7 @@ return (
               required
             />
           </div>
-          <DialogFooter className="pt-4 gap-2 sm:gap-0">
+          <DialogFooter className="pt-4">
             <Button variant="outline" type="button" onClick={() => setIsAddItemOpen(false)} className="rounded-lg">Cancel</Button>
             <Button type="submit" className="rounded-lg bg-primary text-primary-foreground">Save Item</Button>
           </DialogFooter>
@@ -1286,7 +1286,7 @@ return (
             required
           />
         </div>
-        <DialogFooter className="pt-4 gap-2 sm:gap-0">
+        <DialogFooter className="pt-4">
           <Button variant="outline" type="button" onClick={() => setIsEditItemOpen(false)} className="rounded-lg">Cancel</Button>
           <Button type="submit" className="rounded-lg bg-primary text-primary-foreground">Save Changes</Button>
         </DialogFooter>

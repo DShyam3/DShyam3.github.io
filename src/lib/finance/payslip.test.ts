@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  calendarYearOf, checkPayslip, compareToModel, deductionRate, effectiveTaxRate, findDuplicatePayslip, findMissingPayslipMonths, formatPayslipLineLabel, inTaxYear,
-  studentLoanExpectedInTaxYear, studentLoanPaidInTaxYear, sumPayslips, taxYearOf, totalDeductions, type Payslip,
+  calendarYearOf, checkPayslip, compareToModel, deductionRate, effectiveTaxRate, estimatePayslipBikTax, findDuplicatePayslip, findMissingPayslipMonths, formatPayslipLineLabel, inTaxYear,
+  grossSharePercent, groupPayslipLines, studentLoanExpectedInTaxYear, studentLoanPaidInTaxYear, sumPayslips, taxYearOf, totalDeductions, type Payslip,
 } from './payslip';
 
 const slip = (over: Partial<Payslip> = {}): Payslip => ({
@@ -16,6 +16,79 @@ const slip = (over: Partial<Payslip> = {}): Payslip => ({
   otherDeductions: 0,
   net: 2800,
   ...over,
+});
+
+describe('groupPayslipLines', () => {
+  it('has no payrolled benefits for missing or empty lines', () => {
+    expect(groupPayslipLines(undefined)).toMatchObject({ biks: [], bikTotal: 0 });
+    expect(groupPayslipLines([])).toMatchObject({ biks: [], bikTotal: 0 });
+  });
+
+  it('keeps a single payrolled benefit to the penny', () => {
+    expect(groupPayslipLines([{ kind: 'bik', label: 'Health', amount: 12.34 }]).bikTotal).toBe(12.34);
+  });
+
+  it('totals only payrolled benefits in order, including negative adjustments', () => {
+    const groups = groupPayslipLines([
+      { kind: 'bik', label: 'Health', amount: 12.30 },
+      { kind: 'benefit', label: 'Gym', amount: 15 },
+      { kind: 'payment', label: 'Salary', amount: 1000 },
+      { kind: 'bik', label: 'Correction', amount: -0.10 },
+      { kind: 'deduction', label: 'Tax', amount: 50 },
+    ]);
+    expect(groups.biks.map(line => line.label)).toEqual(['Health', 'Correction']);
+    expect(groups.bikTotal).toBe(12.20);
+  });
+});
+
+describe('estimatePayslipBikTax', () => {
+  it('estimates higher-rate (40%) tax on payrolled benefits from the payslip salary', () => {
+    const est = estimatePayslipBikTax(slip({
+      gross: 4583.33,
+      pensionEmployee: 229.17,
+      incomeTax: 822.46,
+      lines: [
+        { kind: 'bik', label: 'Dental Insurance', amount: 40.35 },
+        { kind: 'bik', label: 'Medical Insurance', amount: 112.00 },
+        { kind: 'bik', label: 'Travel Insurance', amount: 7.78 },
+      ],
+    }));
+    expect(est).not.toBeNull();
+    expect(est!.tax).toBe(64.05);
+    expect(Math.round(est!.rate * 100)).toBe(40);
+  });
+
+  it('estimates basic-rate (20%) tax for a basic-rate salary', () => {
+    const est = estimatePayslipBikTax(slip({
+      gross: 2500,
+      pensionEmployee: 125,
+      incomeTax: 270,
+      lines: [{ kind: 'bik', label: 'Medical', amount: 100 }],
+    }));
+    expect(est).toEqual({ tax: 20, rate: 0.2 });
+  });
+
+  it('clamps estimated benefit tax to the payslip income tax and returns null without positive BIK or tax', () => {
+    expect(estimatePayslipBikTax(slip({ incomeTax: 10, lines: [{ kind: 'bik', label: 'Medical', amount: 100 }] }))?.tax).toBe(10);
+    expect(estimatePayslipBikTax(slip({ lines: [] }))).toBeNull();
+    expect(estimatePayslipBikTax(slip({ incomeTax: 0, lines: [{ kind: 'bik', label: 'Medical', amount: 100 }] }))).toBeNull();
+  });
+});
+
+describe('grossSharePercent', () => {
+  it('preserves signed shares and take-home above gross after a refund', () => {
+    expect(grossSharePercent(750, 1000)).toBe(75);
+    expect(grossSharePercent(0, 1000)).toBe(0);
+    expect(grossSharePercent(-100, 1000)).toBe(-10);
+    expect(grossSharePercent(1100, 1000)).toBeCloseTo(110);
+  });
+
+  it('omits undefined percentages for nonpositive gross or nonfinite values', () => {
+    expect(grossSharePercent(100, 0)).toBeNull();
+    expect(grossSharePercent(100, -1)).toBeNull();
+    expect(grossSharePercent(100, Infinity)).toBeNull();
+    expect(grossSharePercent(NaN, 1000)).toBeNull();
+  });
 });
 
 describe('totalDeductions', () => {

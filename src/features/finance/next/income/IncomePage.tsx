@@ -35,7 +35,7 @@ export default function IncomePage({ onMoreSettings }: { onMoreSettings: () => v
   const sub = incomeSubFromPath(pathname);
   const {
     deletePayslip, removeUnusedDocument, payslipReconciliations, mockTransactions,
-    savePayslipReconciliation, deletePayslipReconciliation,
+    savePayslipReconciliation, deletePayslipReconciliation, settings,
   } = useFinanceData();
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const { toast } = useToast();
@@ -127,6 +127,8 @@ export default function IncomePage({ onMoreSettings }: { onMoreSettings: () => v
         candidates={detailCandidates}
         onMatch={transactionId => (detail ? savePayslipReconciliation(detail.id, transactionId) : Promise.resolve(false))}
         onUnmatch={() => (detail ? deletePayslipReconciliation(detail.id) : Promise.resolve(false))}
+        taxRegion={settings.ukRegion === 'scotland' ? 'scotland' : 'rUK'}
+        pensionMethod={settings.pensionType === 'salary_sacrifice' ? 'salary-sacrifice' : settings.pensionType === 'relief_at_source' ? 'relief-at-source' : 'net-pay'}
       />
       <PayslipSheet
         target={sheet}

@@ -673,7 +673,7 @@ export default function BankAccountsSection() {
                 </div>
               </div>
             </div>
-            <DialogFooter className="pt-4 gap-2 sm:gap-0">
+            <DialogFooter className="pt-4">
               <Button variant="outline" type="button" disabled={savingAccount} onClick={closeAddAccount} className="rounded-lg h-9 px-4 text-xs font-mono border-border/40">Cancel</Button>
               <Button type="submit" disabled={savingAccount} className="rounded-lg h-9 px-4 text-xs font-mono bg-primary text-primary-foreground">Save Account</Button>
             </DialogFooter>
@@ -846,7 +846,7 @@ export default function BankAccountsSection() {
                   </div>
                 </div>
               </div>
-              <DialogFooter className="pt-4 gap-2 sm:gap-0">
+              <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsEditAccountOpen(false)} className="rounded-lg h-9 px-4 text-xs font-mono border-border/40">Cancel</Button>
                 <Button type="submit" disabled={savingAccount} className="rounded-lg h-9 px-4 text-xs font-mono bg-primary text-primary-foreground">Save Changes</Button>
               </DialogFooter>

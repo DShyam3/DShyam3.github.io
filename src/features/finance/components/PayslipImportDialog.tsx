@@ -353,7 +353,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
           )}
         </div>
 
-        <DialogFooter className="pt-3 gap-2 sm:gap-0">
+        <DialogFooter className="pt-3">
           <Button variant="outline" type="button" onClick={() => onOpenChange(false)} className="rounded-lg text-xs h-8">Cancel</Button>
           <Button
             type="button"

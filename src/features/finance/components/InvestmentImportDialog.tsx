@@ -276,7 +276,7 @@ export function InvestmentImportDialog({
           )}
         </div>
 
-        <DialogFooter className="gap-2 pt-2 sm:gap-0">
+        <DialogFooter className="pt-2">
           <Button type="button" variant="ghost" onClick={() => changeOpen(false)} disabled={isImporting} className="text-xs">Cancel</Button>
           <Button type="button" onClick={() => void handleImport()} disabled={!canImport} className="text-xs">
             {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}

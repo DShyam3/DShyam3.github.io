@@ -1780,7 +1780,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0 pt-2">
+          <DialogFooter className="pt-2">
             <Button
               variant="ghost"
               size="sm"
