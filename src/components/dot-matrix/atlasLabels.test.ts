@@ -1,7 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, it } from 'vitest';
-import { labelOpacity, tileBlend } from './atlasLabels';
+import { drawCityBrackets, labelOpacity, tileBlend } from './atlasLabels';
+
+it('keeps the centre of a printed city label clear of both marker strokes', () => {
+    const paths: number[][] = [];
+    const ctx = {
+        lineWidth: 0,
+        save() {}, restore() {}, beginPath() {},
+        moveTo(_: number, y: number) { paths.push([y]); },
+        lineTo(_: number, y: number) { paths[paths.length - 1].push(y); },
+        stroke() {
+            for (const path of paths) {
+                expect(path.every(y => y + this.lineWidth / 2 <= 84) ||
+                    path.every(y => y - this.lineWidth / 2 >= 116)).toBe(true);
+            }
+        },
+    };
+    drawCityBrackets(ctx as unknown as CanvasRenderingContext2D, 200, 100, 'teal', false);
+    expect(paths).toHaveLength(2);
+});
 
 it('moves from continents through countries and mountains to cities, retaining personal labels', () => {
     expect(labelOpacity('continent', 0, 0)).toBe(1);

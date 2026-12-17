@@ -7,7 +7,7 @@ import { formatDate } from '@/lib/format-date';
 import { TravelJournalEditor } from './TravelJournalEditor';
 import { airportCountry, countryName, type AirportCountries } from './journal-flights';
 import type { TravelItinerary } from './journal-types';
-import { isTransportKind } from './travel-routes';
+import { isTransportKind, resolveLeg, useAirportCoords } from './travel-routes';
 import { parseTrackFile } from './travel-tracks';
 import type { JournalController } from './useTravelJournal';
 
@@ -77,6 +77,19 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
 
   const originCountry = item.kind === 'flight' && item.origin ? airportCountry(item.origin, airports) : null;
   const destCountry = item.kind === 'flight' && item.destination ? airportCountry(item.destination, airports) : null;
+  const airportCoords = useAirportCoords(item.kind === 'flight');
+  const resolved = item.kind === 'flight' ? resolveLeg(item, airportCoords) : null;
+  const originInfo = item.origin && airportCoords ? airportCoords.get(item.origin.trim().toUpperCase()) : undefined;
+  const destInfo = item.destination && airportCoords ? airportCoords.get(item.destination.trim().toUpperCase()) : undefined;
+  const originSub = originInfo?.city
+    ? (originCountry ? `${originInfo.city}, ${originCountry}` : originInfo.city)
+    : (originCountry ? countryName(originCountry) : undefined);
+  const destSub = destInfo?.city
+    ? (destCountry ? `${destInfo.city}, ${destCountry}` : destInfo.city)
+    : (destCountry ? countryName(destCountry) : undefined);
+  const flightCode = item.carrier && item.service_number?.toLowerCase().startsWith(item.carrier.toLowerCase())
+    ? item.service_number
+    : [item.carrier, item.service_number].filter(Boolean).join(' ') || undefined;
 
   return <div className="space-y-4">
     {/* The inspector's own header already names the kind. */}
@@ -84,13 +97,25 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
     {item.kind === 'flight' && item.origin && item.destination && (
       <BoardingPass
         title={item.title}
+        flightCode={flightCode}
         origin={item.origin}
         destination={item.destination}
-        originSub={originCountry ? countryName(originCountry) : undefined}
-        destinationSub={destCountry ? countryName(destCountry) : undefined}
+        originSub={originSub}
+        destinationSub={destSub}
+        originCoord={resolved?.origin ?? null}
+        destCoord={resolved?.destination ?? null}
+        originCountryCode={originCountry}
+        destCountryCode={destCountry}
+        trackPoints={item.track_points}
+        distanceKm={resolved?.distanceKm ?? item.distance_km ?? null}
+        durationMinutes={resolved?.durationMinutes ?? item.duration_minutes ?? null}
+        durationEstimated={resolved?.durationEstimated}
         departs={moment(item.start_date, item.start_time, item.time_zone)}
         arrives={item.end_date || item.end_time ? moment(item.end_date, item.end_time, item.arrival_time_zone) : undefined}
         status={statusLabel[item.status]}
+        aircraft={item.vehicle_type || undefined}
+        cabin={item.cabin || undefined}
+        seat={item.seat || undefined}
         tripName={trip?.title}
         notes={item.notes || undefined}
         source={isAdmin ? item.source_name ?? undefined : undefined}

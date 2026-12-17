@@ -69,7 +69,7 @@ export function AppShell({
       const toolbarHeight = toolbarEl?.offsetHeight ?? 0;
       const pinned =
         layout !== 'contained' &&
-        Boolean(toolbarEl && wide?.matches && toolbarHeight <= main.clientHeight * PIN_MAX_SHARE);
+        Boolean(toolbarEl && wide?.matches && toolbarHeight > 0 && toolbarHeight <= main.clientHeight * PIN_MAX_SHARE);
       main.dataset.toolbarPin = pinned ? 'on' : 'off';
       main.style.setProperty('--frame-h', `${main.clientHeight}px`);
       main.style.setProperty('--toolbar-h', `${pinned ? toolbarHeight : 0}px`);

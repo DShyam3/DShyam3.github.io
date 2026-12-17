@@ -1,60 +1,59 @@
 # State
-
-Updated 2026-12-13. Branch `main`: the finance commit after `d20c7313` is committed and pushed. Uncommitted in the tree: Home styling, the Discover feedback work and other sessions' edits.
-
-## Finance: committed and pushed (the commit after `d20c7313`)
+Updated 2026-12-17. Branch `main`. This commit follows `87c1368b` and includes Travel, Finance and the `vision/` plans. Pages run `49936276460` deployed `1a969291`. Hosted migration `20261215080000` verified. Pages run `49822888633` deployed `ac87d428`.
+## TV library — client and migration in `87c1368b`
+- Migration `20261216150000` passed a local rollback test. Hosted status unverified. Until the view exists, an uncached read waits for a failed request before falling back. All 446 shows, 1,105 seasons, 13,376 episodes and 5,424 watched marks matched, as did ratings, Discover seeds and taste profiles.
+- Six paired local reads reduced median database time from 27.0 to 19.2 ms, JSON from 1,928,273 to 879,764 bytes and gzip from 198,514 to 149,180 bytes. Chrome replay of local SQL at desktop and 390 px matched the first three TV sources and confirmed fallback. Hosted performance remains unverified.
+## Finance cold loading and service checks — live in `1a969291`
+- Hosted migration `20261216090000` applied and verified. The stable snapshot runs with the caller’s privileges. Only authenticated users can execute it. A sessionless call returned no data. Missing profiles stop the read. Ledgers over 20,000 transactions or a missing function use checked pages.
+- Signed-in Chrome on 17 December showed the ledger ready in 3,694, 1,664 and 1,181 ms on direct visits. An immediate switch from Library took 4,367 ms. After Watchlist alone and after Watchlist → Inventory → Travel, Finance was already ready. All three preloads reused on the latter route were ready before use.
+- All six runs had zero query and write errors. Hosted telemetry recorded five successful snapshots and zero paged transaction reads. Coverage was incomplete. No manual edits or saves. The last route counted one automatic HTTP OK table write of unknown origin. Aggregate checks found no new or changed app rows outside telemetry and rate limits.
+- Local benchmarks matched all 14,143 synthetic transactions. Reads fell from 15 to 1, decoded JSON from 4,495,636 to 2,459,157 bytes and median database time from 161.3 to 33.8 ms over five runs. Three replays at 100 ms simulated latency gave medians of 536 to 112 ms. Missing-function fallback matched. Library replay matched 2,076 titles and 103 favourites with 5 to 4 reads and median 230 to 127 ms.
+- Book searches use Open Library while Google throttles requests. Dev explains fallback and refused images. Hosted `watchlist-cron-sync` v60 is active with JWT verification on. Scheduled Wikidata `tv-spinoffs` returned HTTP 200 in 7,460 ms at 06:21 UTC on 17 December, within the new 60-second limit.
+## Places — city focus live, marker and boarding pass in this commit
+- Pages runs `49488449240` and `49822505992` deployed Places `bc236079` and city focus `493b7ae5`. Live desktop Safari verified multi-capital search, Back focus and Amsterdam staying centred at 1 km through journal dismissal, reselection and a projection round trip. On that build of Classic the hex partially covers Amsterdam’s name.
+- Classic, Street and Military survey frame city coordinates above and below printed names. Overviews keep hexes. The camera settles on the exact target before further zoom. On 2026-12-17 the in-app browser production preview verified Classic at 1 km in Amsterdam in 3D and 2D on desktop and at 390 px, with a dark marker spot check. Physical phones and signed-in writes remain untested.
+- The boarding pass maps the flight using a recorded track or great-circle arc. The country list aligns city counts. Signed-out preview checked. The signed-in boarding pass and dark mode still need verification. A malformed waypoint can throw when opening a flight.
+- 2026-12-17 checks passed focused Vitest (7 projection, 5 travel-routes, 2 spacing-grid), lint (0/0), typecheck, build and Impeccable source (0 findings). Earlier Places run also passed 160 focused tests and ship-check (90/100, blocked by Vite 8.2.4 `GHSA-p4f5-76q4-ffq7`).
+## Background loading, saves and News
+- **Live in `2768ba8a`.** The current page and saves take priority. Finance, Watchlist library, Travel and Inventory load early for the owner. Bounded browser counts promote up to two other pages with at least two visits each. The rest start after at least five seconds, one task at a time. The latest link takes priority.
+- Mock Chrome from `/watchlist/library` at three seconds dropped from 96 to 63 Supabase GETs and 44 to 14 completed preloads. Inventory, Travel and Finance reused seven preloads and the ledger was ready on arrival. Both runs reached 99 GETs and 44 completed preloads by 30 seconds. At 375 px, Books loaded early after two visits with IndexedDB disabled on reload. Guests and Data Saver started zero speculative preloads. Turning Data Saver off resumed loading.
+- Before the snapshot release, signed-in Chrome showed Finance ready on arrival in both warm runs. Ledger loads took 3,024 ms and 1,679 ms. All reused preloads were ready before use (7 of 7 and 3 of 3). One run from Watchlist measured 165 ms to Inventory content, 285 ms to Travel and 705 ms to Finance, including automation overhead.
+- Dev excludes cancelled reads. The earlier two immediate Finance switches each logged one query error of unconfirmed cause. Before the snapshot release, Library → Finance → Travel → Inventory → Dev showed zero query and write errors. Three preloads were used, two ready and one joined. Finance was loading on arrival and the ledger took 6,316 ms.
+- **Next** trace the automatic write. Confirmed live saves remain untested under the no-edit instruction. The simulated Inventory check excluded a failed save and counted the retry at 271 ms with a 240 ms simulated delay. Automatic review quota blocked a repeat.
+- Dependency-only `2be65de0` pushed. Pages run `49126353939` passed. The Dev preload and save measurements shipped in `49d27e2e` with the matching News sync source.
+- Hosted `news-sync` v10 was deployed separately with JWT verification on. Each LMArena board checks page positions and gets one timeout retry within 75 seconds. Six scheduled runs through 08:15 UTC on 14 December recorded 54 requests with no HTTP failures.
+- No Grafana account. A temporary local LGTM stack returned a synthetic trace, matching log, request count and latency, then was stopped. Hosted telemetry stays in Supabase. Hosted Grafana needs a reachable OTLP endpoint and credentials in Supabase secrets. See `docs/LGTM_OBSERVABILITY.md`.
+## Finance shipped in `3a5d99df`
 - People left out of merchant rankings. Merchants, Year review's top merchants and Ask's "Top merchants" leave out payments to people (People matcher). A name the merchant directory knows is never read as a person. A payee hidden on People counts as a merchant again. Ask's top merchants defaults to the current year.
-- A recurring bill can name the credit card it pays off (`finance_recurring_bills.pays_account_id`). Safe to spend counts each card balance once; its breakdown adds "(£x of card balances already in bills)".
-- `finance_tax_configs` dropped (migration 20261213200100). Its values live in the tax engine. A JSON backup of its 2 rows is in `backups/` (git-ignored).
-- Checks, 2026-12-13: lint 0 errors / 0 warnings; tsc (src) passed; typecheck:functions passed; build passed; impeccable 0 anti-patterns; vitest across src/lib, src/features/finance, src/integrations, src/theme. Reviewed by `reviewer` (Opus); its findings are fixed.
-- Hosted DB: migrations 20261213200000 (pays_account_id) and 20261213200100 (drop finance_tax_configs) applied and verified on the hosted project.
-- Open: confirm the Pages deploy of this commit.
-- Unverified: the Edit bill dialog's "Pays off a card" is not browser-checked (the main profile has no recurring bills); covered by tests only. Saving an edit clears a link to a closed or missing card. The "already in bills" note has not been seen live (no bill linked yet).
-- Known limits: initials-style shop names the directory does not know (e.g. a made-up "A B HARDWARE") can still read as people; Hide fixes each. A bank-format row whose surname is a brand ("COSTA J") reads as the shop, and Hide cannot fix that.
-- Not deployed: Edge Function `merchant-logo-cache` has an updated alias copy (WHSmith, HMRC, Sainsbury's/Morrisons spellings). Only affects logos.
-- Local Supabase stack not reset against the new migrations.
-- Risk: stale worktrees `.claude/worktrees/watchlist-steady-offline` and `.claude/worktrees/modest-greider-10120d` still read and write `finance_tax_configs`. They break if run or merged.
-
-## Finance: shipped in `6708ef6b`, merged in `d20c7313` (pushed, live)
-- Merchants tab, safe to spend, net worth milestones, Year in review, subscription audit, student-loan thresholds in the tax engine. Browser-checked on localhost at desktop and 375 px. Not yet opened signed-in on the live site.
-- Still open: "Unused for N months" has no usage signal. Safe to spend shows "—" for a second or two on a return visit after 10 minutes. Safari focus ring on the Merchants buttons not checked.
-
-## Discover feedback — local, uncommitted and undeployed
-- Not interested ranks unseen matches at once; Skip pauses the batch for 24 hours and never trains taste. Revert removes the dismissal and its influence.
-- Simulated Chrome checked replacements, undo, reload, skip expiry and 390 px. Still unverified: signed-in writes, second-device sync, a real phone.
-
-## Published and verified (other sessions)
-- `4868c5cc` shipped (Pages run `49135115276`): account AER; costly-debt alert on the cash rate; neighbouring-year Leave plans; one `ShowFiguresButton`. Migration `20261213170000` applied to hosted. Not checked: saving a real rate, the alert's wording live.
-- `7f9a32b4`, `2be65de0`, `292dbdee` on `origin/main`; Pages run `49125003069` deployed `292dbdee`.
-- `cbe62899` and the Income files behind `18086d6d` on `origin/main`. Nine Supabase functions deployed separately. Hosted Grafana ingestion unverified.
-- Discover (`73ec6ca4`, Pages run `49124749602`): live Chrome showed 10 recommendations within 534 ms. Writes, second-device dismissals and real phones unverified.
-- Storage review: 19 unmatched Finance documents older than seven days (1.75 MB). Nothing deleted.
-
-## Income & tax (`45badd67` on main)
-- Income is one section at `/finance/income` (Overview, Payslips, Calculator, Leave, People); Pay breakdown at `/finance/income/breakdown`. Money Hub is public at `/thoughts/money-hub` and reads no finance data.
-- Open: a real payslip PDF was run through both paths on localhost, nothing saved; the owner decides whether to apply "Use the PDF's values". iOS Safari and the phone drawer unchecked.
-
-## Checks, by local task
+- A recurring bill can name the credit card it pays off (`finance_recurring_bills.pays_account_id`). Safe to spend counts each card balance once. Its breakdown adds "(£x of card balances already in bills)".
+- `finance_tax_configs` dropped (migration 20261213200100). Its values live in the tax engine. A JSON backup of its 2 rows is in `backups/` (git-ignored). Hosted migrations 20261213200000 (pays_account_id) and 20261213200100 (drop finance_tax_configs) applied and verified on the hosted project.
+- The Edit bill dialog's "Pays off a card" is not browser-checked (the main profile has no recurring bills). Covered by tests only. Saving an edit clears a link to a closed or missing card. The "already in bills" note has not been seen live (no bill linked yet).
+- Initials-style shop names the directory does not know (e.g. a made-up "A B HARDWARE") can still read as people. Hide fixes each. A bank-format row whose surname is a brand ("COSTA J") reads as the shop, and Hide cannot fix that.
+- `merchant-logo-cache` deployed from `3a5d99df` (version 27, verify_jwt on). A manual run cached 2 newly known merchants' logos, 0 missed.
+- The local Supabase stack has not been reset against the new migrations. The archived focus-restoration branch remains available.
+- Also live in `6708ef6b`, merged in `d20c7313`, are the Merchants tab, safe to spend, net worth milestones, Year in review, subscription audit, student-loan thresholds in the tax engine. Browser-checked on localhost at desktop and 375 px. These specific controls still need a live signed-in check.
+- "Unused for N months" has no usage signal. Safe to spend shows "—" for a second or two on a return visit after 10 minutes. Safari focus ring on the Merchants buttons not checked.  Discover
+- **Live in `ac87d428`.** Weekly trends and both film pages start together. In one fresh anonymous Chrome comparison on production, the first suggestions went from one at 3,229 ms to two at 2,608 ms. Film requests started 1 ms apart, down from 788 ms. Supabase returned 1,602 films and 474 shows. All four trend and release feeds returned HTTP 200. Desktop showed eight cards. A warm 390 px reload showed eight at 425 ms, then ten. No overflow or errors.
+- **Live in `0f563b9b`.** Seven paired reads matched 2,315 active answers (804 dismissals and 1,511 skips). Requests fell from three to one, decoded bytes from 473,883 to 92,164 and median read time from 237 to 78 ms. Unchanged refreshes returned 924 bytes. Mean database execution across five full loads each fell from 17.1 to 12.4 ms.
+- Chrome showed For you and 3,159 recent answers before and after deployment. A timeout and subsequent changes to the data and saved view (Upcoming) prevented a fair page timing comparison. Owner sync status and 90-day help verified. Live Revert remains unchecked.
+- **Live in `2065fd07`** via Pages run `49488256050` on 2026-12-15. Supabase `tmdb-proxy` v35 retains public access. All four trend and release feeds returned HTTP 200 with 20 results each. Signed-in Chrome showed two `Trending this week` and two `New release` picks, the neutral 90-day skip help, `Saved across your devices` and 10 Upcoming cards with both controls. No feedback or library writes. Live batch skipping, second-device sync and a physical phone remain untested.
+- Signed-in Chrome showed two weekly trends and one new release in For you, neutral 90-day skip help and `Saved across your devices`. Upcoming showed 19 dismissal controls and Skip these. Upcoming restored. No library or feedback writes. Physical phone, batch skipping and second-device sync remain unchecked.
+## Other releases and Income
+- This commit hides the empty desktop Finance toolbar. Recent payslips on Overview open the shared payslip panel with percentages and payrolled benefits. Re-read PDFs captures missing lines. The 140 focused Income tests passed. Browser verification pending. Review found that the percentage label caps take-home at 100% even after refunds, and the taxable-benefits sum lacks a dedicated test.
+- **Payslips full-year projections (`31b906cb`, pushed to `main`).** Headline tiles on `/finance/income` (Payslips) append `est. £X full year` for the current in-progress tax year or calendar year using remaining unpaid months and Your setup figures (`projectHeadlineYear` in `payslips-model.ts`). The Student loan card's current tax-year verdict line also appends its estimated full-year total. 48 Vitest tests, lint (0/0), typecheck, build and `impeccable` source scan (0) passed. Not yet browser-checked signed-in after deploy.
+- `4868c5cc` shipped (Pages run `49135115276`) with account AER, costly-debt alert on the cash rate, neighbouring-year Leave plans and one `ShowFiguresButton`. Migration `20261213170000` applied to hosted. Saving a real rate and the live alert wording remain unchecked.
+- `7f9a32b4`, `292dbdee`, `cbe62899` and the Income files behind `18086d6d` on `origin/main`. Pages run `49125003069` deployed `292dbdee`. Nine Supabase functions deployed separately. Discover (`73ec6ca4`, Pages run `49124749602`) showed in live Chrome 10 recommendations within 534 ms. Storage review found 19 unmatched Finance documents older than seven days (1.75 MB). Nothing deleted.
+- In `45badd67`, Income is one section at `/finance/income` (Overview, Payslips, Calculator, Leave, People). Pay breakdown at `/finance/income/breakdown`. Money Hub is public at `/thoughts/money-hub` and reads no finance data.
+- Payslip Show figures checked at 375 px and desktop. A real PDF filled 9 of 10 fields in Add on localhost. Nothing saved. The owner decides whether to apply "Use the PDF's values". iOS Safari and the phone drawer unchecked.
+## Checks by task
 | Check | Date | Result |
 |---|---|---|
-| Finance items (above) | 2026-12-13 | lint, tsc, typecheck:functions, build, impeccable, vitest 2,712 |
-| `npm run lint` (repo-wide, earlier) | 2026-12-13 | 0 errors, 0 warnings |
-| Travel atlas and replay | 2026-12-13 | 150 targeted tests in 25 files; Chrome desktop and 320/390 px |
-| Discover `73ec6ca4` | 2026-12-13 | lint, both typechecks, build, 182 Deno and 3,871 Vitest tests passed |
-| Dependency updates | 2026-12-13 | npm audit 0 vulnerabilities |
-| Site scan | 2026-12-13 | Ship-check 92/100 (beta); separate Semgrep 0 findings; security checklist audit pending |
-
-## Open, carried forward (other sessions, unverified)
-- Payslip Show figures (`7f9a32b4`, `4868c5cc`): browser-checked at 375 px and desktop. A real PDF in Add: 9 of 10 fields filled.
-- `cde02f13` and `e60b1e86` merged in `292dbdee`: iOS Safari and the phone drawer unchecked.
-- Live signed-out Chrome: service worker activated. The in-app browser registration failure is unresolved.
-- Carried forward, unverified: iOS Safari service worker, back-swipe and focus; offline edit replay; Travel EXIF upload; live credit score reminder; Watchlist favourites backfill; Money Hub on real devices; dark mode; signed-in `/dev` and real save timings.
-
-## Other work
-- Leave optimiser and policy (`18086d6d`, `cbe62899`): signed-in check of the Settings policy controls and Leave tab is open.
-- Watchlist: Discover priority, Upcoming grid, home-platform ranking. Signed-in writes and real phones unchecked.
-- Travel refinements (`34278f6b`): deployment, live Pages and real phone checks remain open.
-
-## Next and blockers
-- Owner: commit and push the finance items when OK'd; real Boosted Savings balance; sort code and last 4 on same-named manual accounts; top merchants in By merchant.
-- Hosted Grafana needs an OTLP endpoint and credentials in Supabase secrets. Peer sessions share this checkout; keep unrelated working tree edits separate.
+| Current batch | 2026-12-17 | Lint 0 errors and warnings, both typechecks, build, TV rollback SQL, 3,902 app and 184 Edge tests passed. Impeccable source 0. Earlier TV preview had 24 styling findings. Ship-check 90/100 with four high findings and one critical Vite dev server advisory GHSA-p4f5-76q4-ffq7. Host remains `::`. Semgrep skipped. |
+| Finance release `1a969291` | 2026-12-16 | Lint 0 errors and warnings, both typechecks, build, 3,887 app tests, 184 Edge tests and rollback SQL passed. Impeccable source 0, signed-out preview 4 existing issues (cursor, nested cards, cream palette and skip-link focus). Ship-check beta 92/100, four high findings in tooling, embedded Semgrep skipped |
+| Discover release `ac87d428` | 2026-12-16 | Staged snapshot passed lint with zero warnings, both typechecks, build, 3,866 Vitest and 184 Deno. Impeccable source 0, earlier rendered scan 22 matching baseline. Ship-check beta 92/100, four high, Semgrep skipped |
+| Dependency updates and site scan | 2026-12-13 | npm audit 0 vulnerabilities, Ship-check 92/100 (beta), separate Semgrep 0 findings. Security checklist audit pending |
+## Open checks and blockers
+- The service worker activated in live signed-out Chrome. The in-app browser registration failure is unresolved. Unverified items include iOS Safari service worker, back-swipe and focus, offline edit replay, Travel EXIF upload, live credit score reminder, Watchlist favourites backfill, Money Hub on real devices, dark mode and real save timings.
+- Travel atlas and replay `34278f6b` deployed via Pages run `49158146788`. The 3D/2D fade, tilt restoration, immediate reduced-motion switch and matching Satellite toolbar are live in `f419bfea` (Pages run `49248487198`). Signed-in replay, real phones and Safari remain unchecked.
+- Leave optimiser and policy (`18086d6d`, `cbe62899`) still need a signed-in check of the Settings policy controls and Leave tab. Watchlist home-platform ranking remains unverified on a real phone.
+- The owner still needs to verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts and top merchants in By merchant.

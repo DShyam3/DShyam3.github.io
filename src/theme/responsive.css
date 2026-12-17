@@ -151,6 +151,11 @@
   padding-inline: var(--frame-pad);
   margin-inline: calc(-1 * var(--frame-pad));
 }
+/* Finance moves its nav into the desktop left sidebar at lg (1024px), so the
+   toolbar wrapper must also hide instead of reserving an empty pinned band. */
+@media (min-width: 1024px) {
+  .app-toolbar:has(> .finance-navigation) { display: none; }
+}
 /* Focus and scrollIntoView stop below the band, not under it. */
 .app-frame[data-toolbar-pin="on"] { scroll-padding-top: calc(var(--toolbar-h, 0px) + 1rem); }
 .app-frame[data-toolbar-pin="on"] > .app-toolbar {

@@ -5,6 +5,7 @@ import { formatDate } from '@/lib/format-date';
 import { formatPayslipLineLabel, groupPayslipLines, type Payslip } from '@/lib/finance/payslip';
 import type { PayslipTransactionCandidate, ReconciliationTransaction } from '@/lib/finance/payslip-reconciliation';
 import { formatGBP } from '../../utils/calculations';
+import { sharePercent } from './overview-model';
 import { shareOf, takenOff } from './payslips-model';
 import { EmployerMark, type EmployerOrg } from './EmployerMark';
 
@@ -31,19 +32,20 @@ const LINE_GROUPS = [
   ['payments', 'Payments', ''],
   ['benefits', 'Sacrificed from pay', '−'],
   ['deductions', 'Deductions', '−'],
-  ['biks', 'Benefits in kind, taxed through pay', ''],
 ] as const;
 
 /** The payslip's own line items, read from its PDF: what each total above is made of. */
 function Lines({ payslip }: { payslip: Payslip }) {
   const groups = groupPayslipLines(payslip.lines);
+  const nonEmpty = LINE_GROUPS.filter(([key]) => groups[key].length > 0);
+  if (nonEmpty.length === 0) return null;
   return (
     <details className="border-t border-border pt-4">
       <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         As the payslip lists it
       </summary>
       <div className="flex flex-col gap-3">
-        {LINE_GROUPS.filter(([key]) => groups[key].length > 0).map(([key, title, sign]) => (
+        {nonEmpty.map(([key, title, sign]) => (
           <table key={key} className="w-full table-fixed text-sm">
             <caption className="py-1 text-left text-xs text-muted-foreground">{title}</caption>
             <tbody>
@@ -68,10 +70,17 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
     setBusy(true);
     try { await task(); } finally { setBusy(false); }
   };
+  const biks = p ? groupPayslipLines(p.lines).biks : [];
+  const bikTotal = biks.reduce((sum, l) => sum + l.amount, 0);
   const rows = p
     ? [
         { label: 'Pension', amount: p.pensionEmployee, bar: 'bg-chart-2' },
-        { label: 'Income tax', amount: p.incomeTax, bar: 'bg-chart-5' },
+        {
+          label: 'Income tax',
+          amount: p.incomeTax,
+          bar: 'bg-chart-5',
+          note: bikTotal > 0 ? `Includes tax on ${formatGBP(bikTotal)} of benefits` : undefined,
+        },
         { label: 'National Insurance', amount: p.nationalInsurance, bar: 'bg-chart-4' },
         { label: 'Student loan', amount: p.studentLoan, bar: 'bg-muted-foreground' },
         { label: 'Other deductions', amount: p.otherDeductions, bar: 'bg-border' },
@@ -117,25 +126,57 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
                 <tbody>
                   <tr className="border-t border-border">
                     <th scope="row" className="py-3 pr-4 text-left font-normal">Salary</th>
-                    <td className="py-3"><Bar pct={100} className="bg-border" /></td>
+                    <td className="py-3"><Bar pct={p.gross > 0 ? 100 : 0} label={p.gross > 0 ? '100%' : undefined} className="bg-border" /></td>
                     <td className="py-3 pl-4 text-right tabular-nums">{formatGBP(p.gross)}</td>
                   </tr>
-                  {rows.map(r => (
-                    <tr key={r.label} className="border-t border-border">
-                      <th scope="row" className="py-3 pr-4 text-left font-normal">{r.label}</th>
-                      <td className="py-3"><Bar pct={shareOf(r.amount, p.gross)} className={r.bar} /></td>
-                      <td className="py-3 pl-4 text-right tabular-nums">{takenOff(r.amount, formatGBP)}</td>
-                    </tr>
-                  ))}
+                  {rows.map(r => {
+                    const pct = shareOf(r.amount, p.gross);
+                    return (
+                      <tr key={r.label} className="border-t border-border">
+                        <th scope="row" className="py-3 pr-4 text-left font-normal">
+                          <span>{r.label}</span>
+                          {r.note && <span className="block text-xs text-muted-foreground">{r.note}</span>}
+                        </th>
+                        <td className="py-3"><Bar pct={pct} label={p.gross > 0 && r.amount > 0 ? sharePercent(pct) : undefined} className={r.bar} /></td>
+                        <td className="py-3 pl-4 text-right tabular-nums">{takenOff(r.amount, formatGBP)}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
                 <tfoot>
                   <tr className="border-t-2 border-foreground/20 font-bold">
                     <th scope="row" className="py-3 pr-4 text-left">Take-home</th>
-                    <td className="py-3"><Bar pct={shareOf(p.net, p.gross)} className="bg-positive" /></td>
+                    <td className="py-3"><Bar pct={shareOf(p.net, p.gross)} label={p.gross > 0 ? sharePercent(shareOf(p.net, p.gross)) : undefined} className="bg-positive" /></td>
                     <td className="py-3 pl-4 text-right tabular-nums text-positive">{formatGBP(p.net)}</td>
                   </tr>
                 </tfoot>
               </table>
+
+              {biks.length > 0 && (
+                <section aria-label="Benefits taxed through pay" className="flex flex-col gap-2 border-t border-border pt-4">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="text-sm font-bold">Benefits taxed through pay</h3>
+                    <span className="text-xs font-bold tabular-nums text-muted-foreground">{formatGBP(bikTotal)}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    Added to taxable pay (raises income tax) and excluded from take-home.
+                  </p>
+                  <ul className="flex flex-col">
+                    {biks.map((l, i) => (
+                      <li key={`${l.label}-${i}`} className="flex items-baseline justify-between gap-4 border-t border-border py-2 first:border-t-0">
+                        <span className="min-w-0 break-words">{formatPayslipLineLabel(l.label)}</span>
+                        <span className="shrink-0 tabular-nums text-muted-foreground">{formatGBP(l.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {!p.lines?.length && p.storagePath?.toLowerCase().endsWith('.pdf') && (
+                <p className="text-xs text-muted-foreground">
+                  Line items and taxed benefits have not been read from this PDF yet. Run <b className="text-foreground">Re-read PDFs</b> on the Payslips tab to pull them in.
+                </p>
+              )}
 
               {p.lines && p.lines.length > 0 && <Lines payslip={p} />}
 
@@ -195,10 +236,13 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
   );
 }
 
-function Bar({ pct, className }: { pct: number; className: string }) {
+function Bar({ pct, label, className }: { pct: number; label?: string; className: string }) {
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
-      <div className={`h-full rounded-full ${className}`} style={{ width: `${pct}%` }} />
+    <div className="flex items-center gap-2">
+      <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+        <div className={`h-full rounded-full ${className}`} style={{ width: `${pct}%` }} />
+      </div>
+      {label && <span className="w-10 shrink-0 text-right text-xs font-normal tabular-nums text-muted-foreground">{label}</span>}
     </div>
   );
 }
