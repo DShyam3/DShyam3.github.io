@@ -281,7 +281,7 @@ void main() {
                 if (u_streetMode > 0.5) {
                     vec3 vUnit = normalize(mix(a_c3, a_v3, a_meta.y));
                     v_tileUv = mercatorTileUv(vUnit, u_tileBounds);
-                    v_hasTile = style == ${CELL_STYLE.selected} ? 0.0 : (style == ${CELL_STYLE.unvisitedHovered} ? 2.0 : 1.0);
+                    v_hasTile = style == ${CELL_STYLE.unvisitedHovered} ? 2.0 : 1.0;
                 } else {
                     vec4 tile = textureLod(u_tileAtlas, cTileUv, 0.0);
                     vec3 tileRgb = u_styleMode == 1 ? terrariumToHypsometric(tile.rgb) : tile.rgb;
@@ -305,7 +305,7 @@ void main() {
         }
         if (style == ${CELL_STYLE.city}) v_mark = 1;
         if (style == ${CELL_STYLE.cityHovered}) v_mark = 2;
-        if (style != ${CELL_STYLE.selected}) color = vec4(terrain, 1.0);
+        if (style != ${CELL_STYLE.selected} || u_streetMode > 0.5) color = vec4(terrain, 1.0);
         // Shade land towards the limb without letting water show through it.
         color.rgb *= mix(0.65, 1.0, opacity);
         opacity = 1.0;

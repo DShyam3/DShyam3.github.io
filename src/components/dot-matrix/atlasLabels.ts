@@ -64,6 +64,25 @@ export function labelOpacity(kind: Kind, zoom: number, min: number) {
     return clamp((zoom - start) * 3 + (min === 0 ? 1.5 : 0)) * clamp((end - zoom) * 2);
 }
 
+/** Tile lettering is baked into the image. Leave the centre of the marker open. */
+export function drawCityBrackets(ctx: CanvasRenderingContext2D, x: number, y: number, color: string, dark: boolean) {
+    ctx.save();
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const side of [-1, 1]) {
+        ctx.moveTo(x - 9, y + side * 19);
+        ctx.lineTo(x, y + side * 24);
+        ctx.lineTo(x + 9, y + side * 19);
+    }
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = dark ? 'rgba(11,23,34,.92)' : 'rgba(255,244,213,.92)';
+    ctx.stroke();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.restore();
+}
+
 export function drawAtlasLabels(
     ctx: CanvasRenderingContext2D, view: GlobeView, projection: MapProjection,
     labels: Label[] | undefined, countries: Record<string, string>,

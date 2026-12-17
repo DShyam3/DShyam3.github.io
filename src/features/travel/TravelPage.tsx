@@ -564,7 +564,12 @@ const TravelContent = () => {
                     />
                 </span>
                 <span className="travel-country-name">{country.country_name}</span>
-                {cityCount > 0 && <span className="travel-city-col">{cityCount} {cityCount === 1 ? 'city' : 'cities'}</span>}
+                {cityCount > 0 && (
+                    <span className="travel-city-col">
+                        <span className="travel-city-count">{cityCount}</span>
+                        <span>{cityCount === 1 ? 'city' : 'cities'}</span>
+                    </span>
+                )}
                 <ChevronRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
                 {isAdmin && (

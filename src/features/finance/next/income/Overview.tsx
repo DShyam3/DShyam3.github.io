@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { cn } from '@/lib/utils';
 import { toISODate } from '@/lib/finance/dates';
-import { inTaxYear, sumPayslips, taxYearOf } from '@/lib/finance/payslip';
+import { inTaxYear, sumPayslips, taxYearOf, type Payslip } from '@/lib/finance/payslip';
 import { summarizeLeaveYear } from '@/lib/finance/leave-insights';
 import { leaveYearOfDate, normalizeLeavePolicy } from '@/lib/finance';
 import { useFinanceData } from '../../FinanceDataContext';
@@ -45,7 +45,7 @@ function Tile({ label, value, detail, positive }: { label: string; value: string
   );
 }
 
-export function Overview({ onEditSetup }: { onEditSetup: () => void }) {
+export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => void; onOpenPayslip: (p: Payslip) => void }) {
   const { payslips, settings, bankHolidaysList, fetchedBankHolidays, fetchedBankHolidaysMap, holidayDefaults } = useFinanceData();
   const { results, breakdownRates } = useFinanceTotals();
 
@@ -240,9 +240,18 @@ export function Overview({ onEditSetup }: { onEditSetup: () => void }) {
                   const when = dayOf(p.payDate);
                   const valid = !Number.isNaN(when.getTime());
                   return (
-                    <tr key={p.id} className="border-t border-border">
-                      <th scope="row" className="py-3 text-left font-bold">
-                        <div className="flex min-w-0 items-center gap-3">
+                    <tr
+                      key={p.id}
+                      onClick={() => onOpenPayslip(p)}
+                      className="cursor-pointer border-t border-border transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/40"
+                    >
+                      <th scope="row" className="py-2 text-left font-bold">
+                        <button
+                          type="button"
+                          data-payslip-row={p.id}
+                          onClick={e => { e.stopPropagation(); onOpenPayslip(p); }}
+                          className="flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        >
                           <EmployerMark employer={p.employer} orgs={orgs} />
                           <span className="flex min-w-0 flex-col">
                             <span className="truncate">{valid ? monthFormat.format(when) : p.payDate}</span>
@@ -250,7 +259,7 @@ export function Overview({ onEditSetup }: { onEditSetup: () => void }) {
                               {p.employer ? `${p.employer} · ` : ''}{valid ? slipFormat.format(when) : ''}
                             </span>
                           </span>
-                        </div>
+                        </button>
                       </th>
                       <td className="py-3 pl-4 text-right tabular-nums text-muted-foreground">{formatGBP(p.gross)}</td>
                       <td className="py-3 pl-4 text-right font-bold tabular-nums">{formatGBP(p.net)}</td>

@@ -1,7 +1,5 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
-import { useToast } from '@/hooks/use-toast';
-import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useEducation, useExperience } from '@/hooks/useResume';
 import { formatDate } from '@/lib/format-date';
 import { toISODate } from '@/lib/finance/dates';
@@ -17,12 +15,9 @@ import { PayslipRescanDialog } from '../../components/PayslipRescanDialog';
 import { benefitValueOf } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useFinanceTotals } from '../../useFinanceTotals';
-import { signedDocumentUrl } from '../../finance-storage';
 import { formatGBPNoPence } from '../../surfaces/tax-income-helpers';
 import { useStudentLoanRules } from '../../useStudentLoanRules';
 import { formatGBP } from '../../utils/calculations';
-import { PayslipPanel } from './PayslipPanel';
-import { PayslipSheet, type PayslipTarget } from './PayslipSheet';
 import { EmployerMark, useEmployerOrgs } from './EmployerMark';
 import {
   groupPayslips, headlineScope, loanVerdict, projectHeadlineYear, studentLoanRepaid, takenOff, taxYearLabel, type Grouping, type PayslipGroup,
@@ -45,36 +40,23 @@ const card = 'rounded-2xl border border-border bg-card shadow-sm';
 const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 const tag = 'rounded-full px-2 py-1 text-xs';
 
-export function Payslips() {
+export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: Payslip) => void; onNewPayslip: () => void }) {
   const {
-    payslips, deletePayslip, removeUnusedDocument, payslipReconciliations, settings,
-    mockTransactions, savePayslipReconciliation, savePayslipReconciliations, deletePayslipReconciliation,
+    payslips, payslipReconciliations, settings,
+    mockTransactions, savePayslipReconciliations,
     unloaded, retryUnloaded,
   } = useFinanceData();
   const { results } = useFinanceTotals();
   // Adding while the list is missing could land on a stored row nobody can see.
   const notLoaded = unloaded.includes('payslips');
   const { planRules, repaymentThreshold } = useStudentLoanRules();
-  const { askDelete, deleteDialog } = useDeleteConfirm();
-  const { toast } = useToast();
   const orgs = useEmployerOrgs();
 
   const [grouping, setGrouping] = useState<Grouping>('tax');
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const [showAll, setShowAll] = useState<ReadonlySet<string>>(new Set());
-  const [detail, setDetail] = useState<Payslip | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [rescanOpen, setRescanOpen] = useState(false);
-  const [sheet, setSheet] = useState<PayslipTarget | null>(null);
-  // The row whose detail panel opened the edit sheet: the panel's Edit button is gone by the time the sheet closes.
-  const returnRow = useRef<string | null>(null);
-  const focusReturnRow = (event: Event) => {
-    const row = returnRow.current && document.querySelector<HTMLElement>(`[data-payslip-row="${CSS.escape(returnRow.current)}"]`);
-    returnRow.current = null;
-    if (!row) return;
-    event.preventDefault();
-    row.focus();
-  };
 
   const groups = useMemo(() => groupPayslips(payslips, grouping), [payslips, grouping]);
   // Grouped by employer, each group opens its job, and the gaps between jobs show.
@@ -139,22 +121,6 @@ export function Payslips() {
   // The newest group starts open; toggling flips whichever default it had.
   const isOpen = (g: PayslipGroup, i: number) => (i === 0) !== toggled.has(`${grouping}:${g.key}`);
 
-  const openPdf = async (path: string) => {
-    const url = await signedDocumentUrl(path);
-    if (url) window.open(url, '_blank', 'noopener,noreferrer');
-    else toast({ title: 'Could not open the document', variant: 'destructive' });
-  };
-  const remove = (p: Payslip) => {
-    setDetail(null);
-    setSheet(null);
-    askDelete({
-      name: `payslip for ${formatDate(p.payDate)}`,
-      onConfirm: async () => {
-        if (await deletePayslip(p.id) && p.storagePath) await removeUnusedDocument(p.storagePath);
-      },
-    });
-  };
-
   const verdict = loanVerdict(loan.taken, loan.owed, formatGBP);
   const repaid = useMemo(() => studentLoanRepaid(payslips), [payslips]);
   const { summary: s } = scope;
@@ -176,7 +142,7 @@ export function Payslips() {
               Re-read PDFs
             </button>
           )}
-          <button type="button" onClick={() => setSheet('new')} className={cn('inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
+          <button type="button" onClick={onNewPayslip} className={cn('inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
             Type one in
           </button>
           <button type="button" onClick={() => setImportOpen(true)} className={cn('inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground', focus)}>
@@ -203,7 +169,7 @@ export function Payslips() {
             <button type="button" onClick={() => setImportOpen(true)} className={cn('inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm', focus)}>
               Add your first payslip
             </button>
-            <button type="button" onClick={() => setSheet('new')} className={cn('inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
+            <button type="button" onClick={onNewPayslip} className={cn('inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
               or type one in
             </button>
           </div>
@@ -346,7 +312,7 @@ export function Payslips() {
                         {rows.map(p => (
                           <tr key={p.id} className="border-t border-border">
                             <th scope="row" className="px-4 py-1 text-left font-bold">
-                              <button type="button" data-payslip-row={p.id} onClick={() => setDetail(p)} className={cn('min-h-11 max-w-full truncate rounded-md text-left', focus)}>
+                              <button type="button" data-payslip-row={p.id} onClick={() => onOpenPayslip(p)} className={cn('min-h-11 max-w-full truncate rounded-md text-left', focus)}>
                                 {formatDate(p.payDate)}
                               </button>
                             </th>
@@ -405,13 +371,6 @@ export function Payslips() {
         </>
       )}
 
-      <PayslipPanel orgs={orgs} payslip={detail} inBank={detail ? matchOf.has(detail.id) : false} onClose={() => setDetail(null)} onOpenPdf={p => void openPdf(p)} onDelete={remove} onEdit={p => { returnRow.current = p.id; setDetail(null); setSheet(p); }}
-        deposit={detail ? mockTransactions.find(t => t.id === matchOf.get(detail.id)) : undefined}
-        candidates={detail ? candidatesByPayslip.get(detail.id) ?? [] : []}
-        onMatch={transactionId => (detail ? savePayslipReconciliation(detail.id, transactionId) : Promise.resolve(false))}
-        onUnmatch={() => (detail ? deletePayslipReconciliation(detail.id) : Promise.resolve(false))}
-      />
-      <PayslipSheet target={sheet} onOpenChange={open => { if (!open) setSheet(null); }} onSwitch={setSheet} onDelete={remove} onOpenPdf={p => void openPdf(p)} onCloseAutoFocus={focusReturnRow} />
       <PayslipImportDialog open={importOpen} onOpenChange={setImportOpen} orgs={orgs} />
       <PayslipRescanDialog open={rescanOpen} onOpenChange={setRescanOpen} />
       <JobDialog
@@ -422,7 +381,6 @@ export function Payslips() {
         benefitsAnnual={(settings.packageBenefits ?? []).reduce((sum, b) => sum + benefitValueOf(b, settings.grossSalary), 0)}
         onOpenChange={o => { if (!o) setJobKey(null); }}
       />
-      {deleteDialog}
     </div>
   );
 }

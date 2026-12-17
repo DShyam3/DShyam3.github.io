@@ -79,6 +79,8 @@ const buildRescanRow = (existing: Payslip, parsed: Awaited<ReturnType<typeof ext
   track('Net', existing.net, candidate.net);
   if (!existingHasBiks && parsedBiks.length > 0) {
     changes.push(`Taxable benefits: added ${parsedBiks.map(b => b.label).join(', ')}`);
+  } else if (!existing.lines?.length && parsed.lines?.length) {
+    changes.push(`Line items: added ${parsed.lines.length} from PDF`);
   }
 
   if (changes.length === 0) return null;

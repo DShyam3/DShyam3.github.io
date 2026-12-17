@@ -29,7 +29,7 @@ import {
     type HexCell,
     type HexTierData,
 } from './hexMapData';
-import { atlasZoom, drawAtlasLabels, tileBlend, useAtlasLabels } from './atlasLabels';
+import { atlasZoom, drawAtlasLabels, drawCityBrackets, tileBlend, useAtlasLabels } from './atlasLabels';
 import { shadeGlobe } from './daylight';
 import { drawLocalPlaces, mapPosition, nearbyPlace, placeTiles, useLocalPlaces } from './localPlaces';
 import { flatPanAt, switchMapCamera, globeZoomAnchor, zoomFrame, mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
@@ -827,6 +827,9 @@ export function DotMatrixGlobe({
 
                 const tolerance = Math.min(0.001, 1 / (Math.min(W, H) * drag.zoom));
                 if (Math.abs(diff) < tolerance && Math.abs(drag.targetOffsetLat - drag.offsetLat) < tolerance) {
+                    // A subpixel miss here can become a whole neighbourhood on the next zoom.
+                    anim.rotation = drag.targetRotation;
+                    drag.offsetLat = drag.targetOffsetLat;
                     drag.targetRotation = null;
                     drag.targetOffsetLat = null;
                 }
@@ -923,6 +926,10 @@ export function DotMatrixGlobe({
                 drag.panX += (targetPanX - drag.panX) * step;
                 drag.panY += (targetPanY - drag.panY) * step;
                 panSettled = Math.abs(targetPanX - drag.panX) < 0.5 && Math.abs(targetPanY - drag.panY) < 0.5;
+                if (panSettled) {
+                    drag.panX = targetPanX;
+                    drag.panY = targetPanY;
+                }
                 // The target is kept as the resting place, not dropped on
                 // arrival: past the map's edge (France at this zoom is above
                 // the limit) the spring-back would otherwise pull the
@@ -1158,8 +1165,14 @@ export function DotMatrixGlobe({
             ctx.restore();
         };
 
+        // Street's z2 tiles have no names. Clear our type before printed labels become legible.
+        const printed = activeTileAtlas && nativeType && !(tileLook === 'street' && activeTileAtlas.bounds[0] === 2);
+        const labelAlpha = printed ? Math.max(0, 1 - 3 * blend) : 1;
         const selectedIndex = selectedKey ? baseTier.cellIndexByH3.get(selectedKey) : undefined;
-        if (selectedIndex !== undefined) {
+        if (labelAlpha === 0 && focusLat !== undefined && focusLon !== undefined) {
+            const point = mapPosition({ lat: focusLat, lon: focusLon }, view, projection);
+            if (point) drawCityBrackets(ctx, point.x, point.y, palette.selected, isDark);
+        } else if (selectedIndex !== undefined) {
             // Outlined at whichever level its part of the map is showing --
             // judged where the finer cell sits, which can be a ring or two
             // from the base cell, over the next patch.
@@ -1220,9 +1233,6 @@ export function DotMatrixGlobe({
         const locationPoint = userLocation && mapPosition(userLocation, view, projection);
         const localDetail = gl && (levels.shownRes >= 8 || zoom >= 9);
         const regionalDetail = gl && zoom >= 6 && !nativeType && !preparedRoutes && !preparedWorldHubs;
-        // Street's z2 tiles have no names. Clear our type before printed labels become legible.
-        const printed = activeTileAtlas && nativeType && !(tileLook === 'street' && activeTileAtlas.bounds[0] === 2);
-        const labelAlpha = printed ? Math.max(0, 1 - 3 * blend) : 1;
         if (localDetail && places.length && labelAlpha === 1) {
             drawLocalPlaces(ctx, places, view, projection, locationPoint);
         } else if (tileLook && labelAlpha && !preparedRoutes && !preparedWorldHubs) {
@@ -1232,10 +1242,11 @@ export function DotMatrixGlobe({
         // The hex under the pointer, outlined, so a name on hover is plainly
         // this hex's -- once hexes are big enough to point at one by one.
         const hoverKey = drag.hoveredDotKey;
-        if (hoverKey && hoverKey !== selectedKey && !drag.isDragging) {
+        if (hoverKey && !drag.isDragging) {
             const res = getResolution(hoverKey);
+            const selectedAtRes = res === 3 ? selectedKey : detailInfo(res as DetailRes)?.selected;
             const pxPerRad = progress >= 0.5 ? R : W_zoom / (2 * Math.PI);
-            if (hexSpacingRad(res) * pxPerRad >= HOVER_OUTLINE_MIN_PX) {
+            if (hoverKey !== selectedAtRes && hexSpacingRad(res) * pxPerRad >= HOVER_OUTLINE_MIN_PX) {
                 let cell: HexCell | undefined;
                 if (res === 3) {
                     const index = baseTier.cellIndexByH3.get(hoverKey);
@@ -1375,7 +1386,7 @@ export function DotMatrixGlobe({
             );
             spinTimerRef.current = window.setTimeout(requestDraw, Math.max(0, wait) + 16);
         }
-    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, sky, daylight, cityPoints, atlasLabels, countryNames, visitedCities, focusedDotKey, selectedKey, markerCell, userLocation, placeKeys, places, requestDraw, surface, preparedWorldHubs, preparedRoutes]);
+    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, sky, daylight, cityPoints, atlasLabels, countryNames, visitedCities, focusLat, focusLon, focusedDotKey, selectedKey, markerCell, userLocation, placeKeys, places, requestDraw, surface, preparedWorldHubs, preparedRoutes]);
 
     drawRef.current = draw;
 
