@@ -135,7 +135,7 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
                   {rows.map(r => {
                     const pct = shareOf(r.amount, p.gross);
                     const hasBikSubRow = r.label === 'Income tax' && bikTax !== null;
-                    const rowPad = hasBikSubRow ? 'pt-3 pb-1.5' : 'py-3';
+                    const rowPad = hasBikSubRow ? 'pt-3 pb-1' : 'py-3';
                     return (
                       <Fragment key={r.label}>
                         <tr className="border-t border-border">
