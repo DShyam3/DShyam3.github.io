@@ -293,7 +293,7 @@ proxy so the API key never reaches the browser.
 
 Today, Library, Discover and Diary sit in one four-destination nav bar on every Watchlist page. Library includes a one-click sub-view strip for Active, Finished, Favourites and Franchises (preserving `/watchlist/library`, `/watchlist/finished`, `/watchlist/favourites` and `/watchlist/franchises`), and Diary switches between Diary, Year in Review and Stats (preserving `/watchlist/diary` and `/watchlist/facts`). Today opens with a deterministic `Watch Tonight` backlog picker that leads with an in-progress series to continue and fills up to three picks from your saved `To watch` backlog, filtered by available time (`Any length`, `≤ 60m`, `≤ 90m`, `≤ 2h`) while boosting titles on your active UK subscriptions, with `Another pick` rotation and 24-hour local `Not tonight` snoozing.
 
-The library loads the first two pages of films together. Each series gets its latest watch date from the episodes already loaded. If a season or episode list reaches the database limit, Watchlist checks the full history for that series.
+The library loads the first two pages of films together. For TV, the library loads episode details in a compact format grouped by season. If that data is unavailable or fails validation, the library uses the original query. Both paths show the same watch progress and latest watch date. If a season or episode list reaches the database limit, Watchlist checks the full history for that series.
 
 In Discover, the signed-in owner can click anywhere on the full-width search
 bar above the suggestions to look up a film or series they have watched. Each

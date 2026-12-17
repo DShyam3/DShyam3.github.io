@@ -6,7 +6,8 @@ import { resolveFavouriteCategory, type TmdbFacts } from './favourite-category';
 import type { LibraryState } from './library-state';
 import { releaseYear } from './watchlist-utils';
 import { missingActivityColumn, missingAdditionalFranchisesColumn, missingCategoryColumns } from './category-schema';
-import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
+import { readTvLibrary, TV_LIBRARY_COLUMNS } from './tv-library';
+import type { FavouriteItem, Season, WatchlistItem } from './WatchlistContext';
 
 
 /** Everything the library grid and the favourites shelf render. */
@@ -24,14 +25,8 @@ const MOVIE_COLUMNS = `id, title, announced, platform, platforms, watch_links, g
   imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id` as const;
 const MOVIE_COLUMNS_WITH_EXTRA = `${MOVIE_COLUMNS}, additional_franchises` as const;
 
-// Deliberately not `tv_show_episodes (*)`. Every mount of this page was
-// pulling all ~7,600 episode rows in full (~474 kB) purely to render a grid
-// of posters. The grid needs episode_number and watched, runtime for the
-// watched total, and air dates for scheduling; episode titles and scores
-// load with the other detail fields, as above. No `overview` either (62 kB of
-// tv_shows' 108 kB).
-const SHOW_COLUMNS = `id, title, announced, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state, franchise,
-  imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id,
+// Rollout fallback for databases without the compact view.
+const SHOW_COLUMNS = `${TV_LIBRARY_COLUMNS},
   tv_show_seasons (
     id, season_number, release_date, watched,
     tv_show_episodes (id, episode_number, watched, watched_at, runtime, release_date)
@@ -42,10 +37,10 @@ const SHOW_COLUMNS_WITH_EXTRA = `${SHOW_COLUMNS}, additional_franchises` as cons
 const rolloutGap = (message: string) => missingActivityColumn(message) || missingCategoryColumns(message) || missingAdditionalFranchisesColumn(message);
 
 // Same max(watched_at) as watchlist_show_last_watched, using the episodes already fetched.
-function latestWatch(seasons: { tv_show_episodes: { watched_at: string | null }[] }[]) {
+function latestWatch(seasons: Season[]) {
   let latest: string | null = null;
   for (const season of seasons) {
-    for (const { watched_at } of season.tv_show_episodes ?? []) {
+    for (const { watched_at } of season.episodes) {
       if (watched_at && (!latest || Date.parse(watched_at) > Date.parse(latest))) latest = watched_at;
     }
   }
@@ -86,6 +81,8 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
         .order('title', { ascending: true }).order('id', { ascending: true }).range(from, to), (movie) => String(movie.id));
     })(),
     (async () => {
+      const packed = await readTvLibrary();
+      if (packed) return packed;
       const withActivity = await selectAllPages((from, to) => supabase
       .from('tv_shows')
       .select(`${SHOW_COLUMNS_WITH_EXTRA}, last_activity_at`, { count: 'exact' })
@@ -175,14 +172,37 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
     }),
   );
 
-  const mappedShows: WatchlistItem[] = (showsResult.data || []).map(
-    (show) => ({
+  const mappedShows: WatchlistItem[] = (showsResult.data || []).map((show) => {
+    const seasons = 'seasons' in show ? show.seasons : (show.tv_show_seasons || [])
+      .sort((a, b) => a.season_number - b.season_number)
+      .map((season) => ({
+        id: season.id,
+        season_number: season.season_number,
+        release_date: season.release_date || undefined,
+        watched: season.watched,
+        episodes: (season.tv_show_episodes || [])
+          .sort(
+            (a, b) =>
+              (a.episode_number || 0) - (b.episode_number || 0),
+          )
+          .map((ep) => ({
+            id: ep.id,
+            episode_number: ep.episode_number,
+            // Filled in by loadShowEpisodes.
+            title: '',
+            watched: ep.watched,
+            watched_at: 'watched_at' in ep ? (ep.watched_at ?? null) : null,
+            runtime: ep.runtime ?? undefined,
+            release_date: ep.release_date ?? undefined,
+          })),
+      }));
+    return {
       id: show.id.toString(),
       library_state: show.library_state as LibraryState,
       last_activity_at: ('last_activity_at' in show ? show.last_activity_at : null) as string | null,
       franchise: (('franchise' in show ? show.franchise : null) as string | null) ?? undefined,
       additional_franchises: ('additional_franchises' in show ? show.additional_franchises : []) as string[],
-      watched_at: latestWatch(show.tv_show_seasons ?? []),
+      watched_at: latestWatch(seasons),
       title: show.title,
       category: 'TV Shows' as const,
       status: show.status || 'Plan to Watch',
@@ -219,34 +239,12 @@ async function readWatchlistLibrary(): Promise<WatchlistLibrary> {
       metacritic_id: (('metacritic_id' in show ? show.metacritic_id : null) as string | null) ?? undefined,
       metascore: show.metascore ?? undefined,
       episodesLoaded: false,
-      seasons: (show.tv_show_seasons || [])
-        .sort((a, b) => a.season_number - b.season_number)
-        .map((season) => ({
-          id: season.id,
-          season_number: season.season_number,
-          release_date: season.release_date || undefined,
-          watched: season.watched,
-          episodes: (season.tv_show_episodes || [])
-            .sort(
-              (a, b) =>
-                (a.episode_number || 0) - (b.episode_number || 0),
-            )
-            .map((ep) => ({
-              id: ep.id,
-              episode_number: ep.episode_number,
-              // Filled in by loadShowEpisodes.
-              title: '',
-              watched: ep.watched,
-              watched_at: 'watched_at' in ep ? (ep.watched_at ?? null) : null,
-              runtime: ep.runtime ?? undefined,
-              release_date: ep.release_date ?? undefined,
-            })),
-        })),
-    }),
-  );
+      seasons,
+    };
+  });
 
   // A nested list at the API limit might omit the most recent watch.
-  const capped = new Map(mappedShows
+  const capped = new Map(('packed' in showsResult ? [] : mappedShows)
     .filter(({ seasons }) => seasons && (seasons.length >= PAGE_ROWS || seasons.some(s => s.episodes.length >= PAGE_ROWS)))
     .map(show => [Number(show.id), show]));
   // A partial date could reorder a series incorrectly if the view is unavailable.

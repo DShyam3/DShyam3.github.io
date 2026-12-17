@@ -25,7 +25,8 @@ async function nextPage<T>(read: () => PromiseLike<T>): Promise<T> {
   }
 }
 
-type ReadError = { message: string };
+type ReadError = { message: string; code?: string };
+export const isMissingRelation = (error: ReadError) => error.code === 'PGRST205' || error.code === '42P01';
 type PageResult<Row> = { data: Row[] | null; error: ReadError | null; count?: number | null };
 type ReadResult<Row> = { data: Row[]; error: null } | { data: null; error: ReadError };
 
@@ -99,6 +100,8 @@ export async function selectAllPages<Row>(
 ): Promise<ReadResult<Row>> {
   let result = await readOnce(page, keyOf, prefetchSecondPage);
   for (let attempt = 1; result.error && attempt < READ_ATTEMPTS; attempt++) {
+    // Retrying a missing table or view delays the caller's rollout fallback.
+    if (isMissingRelation(result.error)) break;
     result = await readOnce(page, keyOf, false);
   }
   return result;

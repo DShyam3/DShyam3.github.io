@@ -13,6 +13,13 @@ const table = (ids: () => number[], cap = PAGE_ROWS) => vi.fn(async (from: numbe
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
 
 describe('selectAllPages', () => {
+  it.each(['PGRST205', '42P01'])('returns a missing relation (%s) without retrying', async code => {
+    const error = { code, message: 'Missing view' };
+    const page = vi.fn(async () => ({ data: null, error }));
+    expect(await selectAllPages(page, keyOf)).toEqual({ data: null, error });
+    expect(page).toHaveBeenCalledTimes(1);
+  });
+
   it('can start page two before page one resolves and still assemble later pages in order', async () => {
     const ids = range(2 * PAGE_ROWS + 5);
     const read = table(() => ids);
