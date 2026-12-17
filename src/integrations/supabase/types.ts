@@ -4055,6 +4055,40 @@ export type Database = {
           },
         ]
       }
+      watchlist_tv_library: {
+        Row: {
+          additional_franchises: string[]
+          announced: boolean
+          franchise: string | null
+          genre: string | null
+          genre_ids: number[] | null
+          id: number
+          imdb_id: string | null
+          imdb_rating: number | null
+          imdb_votes: number | null
+          last_activity_at: string | null
+          library_state: string
+          metacritic_id: string | null
+          metascore: number | null
+          origin_country: string[] | null
+          original_language: string | null
+          packed_seasons: Json
+          platform: string
+          platforms: string[] | null
+          poster: string | null
+          release_date: string | null
+          rt_id: string | null
+          rt_score: number | null
+          status: string | null
+          title: string
+          tmdb_id: number | null
+          tmdb_rating: number | null
+          tmdb_votes: number | null
+          watch_links: NonNullable<Json>
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       capture_finance_snapshots: {
