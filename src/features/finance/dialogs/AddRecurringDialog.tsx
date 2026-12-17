@@ -332,7 +332,7 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
             </div>
           )}
 
-          <DialogFooter className="pt-3 gap-2 sm:gap-0">
+          <DialogFooter className="pt-3">
             <Button variant="outline" type="button" disabled={busy} onClick={() => onOpenChange(false)} className="rounded-lg h-8 px-3 text-xs font-mono">Cancel</Button>
             <Button type="submit" disabled={busy} className="rounded-lg h-8 px-3 bg-primary text-primary-foreground text-xs font-mono">{newRecurring.detectionKey ? 'Confirm recurring payment' : 'Save Bill'}</Button>
           </DialogFooter>

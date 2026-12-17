@@ -213,7 +213,7 @@ export default function MembershipsSection() {
                 className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
               />
             </div>
-            <DialogFooter className="pt-4 gap-2 sm:gap-0">
+            <DialogFooter className="pt-4">
               <Button variant="outline" type="button" onClick={() => setIsAddMembershipOpen(false)} className="rounded-lg h-9 px-4 text-xs font-mono border-border/40">Cancel</Button>
               <Button type="submit" className="rounded-lg h-9 px-4 text-xs font-mono bg-primary text-primary-foreground">Save Program</Button>
             </DialogFooter>
@@ -269,7 +269,7 @@ export default function MembershipsSection() {
                   className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                 />
               </div>
-              <DialogFooter className="pt-4 gap-2 sm:gap-0">
+              <DialogFooter className="pt-4">
                 <Button variant="outline" type="button" onClick={() => setIsEditMembershipOpen(false)} className="rounded-lg h-9 px-4 text-xs font-mono border-border/40">Cancel</Button>
                 <Button type="submit" className="rounded-lg h-9 px-4 text-xs font-mono bg-primary text-primary-foreground">Save Changes</Button>
               </DialogFooter>
