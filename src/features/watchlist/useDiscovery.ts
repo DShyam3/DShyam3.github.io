@@ -36,7 +36,7 @@ import {
   type LikelySeenLanguages,
   type LoggedState,
 } from './discovery';
-import { blendCurrentPicks, currentSources, shownCurrentFirst } from './current-picks';
+import { blendCurrentPicks, currentSources, fillSeries, seriesMatchSources, shownCurrentFirst } from './current-picks';
 import { discoverySourceOptions } from './discovery-source-cache';
 import {
   buildOrderView,
@@ -119,9 +119,12 @@ function useSourceMatches(sources: Source[], enabled: boolean, show: boolean) {
       ...discoverySourceOptions(endpoint, params, () => request<TMDBSearchResponse>(endpoint, params)),
       enabled,
     })),
-    combine: (results) => results.flatMap(({ data, dataUpdatedAt }, i) =>
-      show && data && Array.isArray(data.results) && Date.now() - dataUpdatedAt < MAX_PERSISTED_AGE_MS
-        ? sourceItems(sources[i], data) : []),
+    combine: (results) => ({
+      pending: results.some(result => result.isLoading),
+      items: results.flatMap(({ data, dataUpdatedAt }, i) =>
+        show && data && Array.isArray(data.results) && Date.now() - dataUpdatedAt < MAX_PERSISTED_AGE_MS
+          ? sourceItems(sources[i], data) : []),
+    }),
   });
 }
 
@@ -246,9 +249,9 @@ export function useDiscovery(type: LibraryType, visible: {
   const movieRecommendations = useDiscoveryPages(recommendationFeed('movie', movieSeeds));
   const tvRecommendations = useDiscoveryPages(recommendationFeed('tv', tvSeeds));
   const preview = libraryReady && visible.recommendations;
-  const firstFilms = useSourceMatches(preview && type !== 'tv' && movieRecommendations.isPending
+  const { items: firstFilms } = useSourceMatches(preview && type !== 'tv' && movieRecommendations.isPending
     ? seedSources(movieSeeds, 0, 'movie') : [], !answersSettled, movieRecommendations.isLoading);
-  const firstShows = useSourceMatches(preview && type !== 'movie' && tvRecommendations.isPending
+  const { items: firstShows } = useSourceMatches(preview && type !== 'movie' && tvRecommendations.isPending
     ? seedSources(tvSeeds, 0, 'tv') : [], !answersSettled, tvRecommendations.isLoading);
 
   const start = todayLocal(today);
@@ -758,7 +761,7 @@ export function useDiscovery(type: LibraryType, visible: {
   const feedsStarted = feedsReady &&
     (type === 'tv' || !movieRecommendations.isPending || movieRecommendations.isLoading) &&
     (type === 'movie' || !tvRecommendations.isPending || tvRecommendations.isLoading);
-  const current = useSourceMatches(
+  const { items: current } = useSourceMatches(
     visible.recommendations ? currentSources(type, start, feedsStarted) : [],
     // Let cached library matches restore before trends can claim the first slots.
     true, feedsStarted,
@@ -769,9 +772,8 @@ export function useDiscovery(type: LibraryType, visible: {
     // recommended across several of yours, and widely watched ones.
     // A recommendation already on screen keeps its place when a slower source arrives.
     const claimed = new Set(franchiseEntryKeys);
-    for (const item of [...recommendationItems, ...current]) {
-      const key = discoveryKey(item.media, item.id);
-      if (visible.recommendations && recommendationsOrderByType.current[type].has(key) && !shownLikelySeen.current.has(key)) claimed.add(key);
+    if (visible.recommendations) for (const key of recommendationsOrderByType.current[type].keys()) {
+      if (!shownLikelySeen.current.has(key)) claimed.add(key);
     }
     const curated = curateDiscovery(
       takeTurns([personItems, likelySeenConsensus(likelySeenRecommendationItems, seenSeedKeys, today), likelySeenPoolItems]),
@@ -784,7 +786,7 @@ export function useDiscovery(type: LibraryType, visible: {
     if (visible.likelySeen) for (const item of shown) shownLikelySeen.current.add(discoveryKey(item.media, item.id));
     return shown;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `week` stands in for `today`.
-  }, [likelySeenReady, personItems, likelySeenRecommendationItems, seenSeedKeys, likelySeenPoolItems, watchlist, favourites, likelySeenHidden, franchiseEntryKeys, recommendationItems, current, type, visible.recommendations, visible.likelySeen, week]);
+  }, [likelySeenReady, personItems, likelySeenRecommendationItems, seenSeedKeys, likelySeenPoolItems, watchlist, favourites, likelySeenHidden, franchiseEntryKeys, type, visible.recommendations, visible.likelySeen, week]);
 
   const alreadyWatchedKeys = useMemo(
     () => new Set([...franchiseEntryKeys, ...likelySeen.map((item) => discoveryKey(item.media, item.id))]),
@@ -860,7 +862,7 @@ export function useDiscovery(type: LibraryType, visible: {
     );
   }, [type, libraryCollections, cachedCollections.data, expandedCollectionsData, tvFranchiseSummaries, start]);
 
-  const recommendations = useMemo(() => {
+  const directMatches = useMemo(() => {
     if (!feedsReady) return [];
     const keyOf = (item: DiscoveryItem) => discoveryKey(item.media, item.id);
     const seen = recommendationsOrderByType.current[type];
@@ -877,6 +879,18 @@ export function useDiscovery(type: LibraryType, visible: {
     }
     return shown;
   }, [feedsReady, recommendationsSettled, recommendationItems, justLoggedItems, current, liveTaste, start, watchlist, favourites, hiddenFromSuggestions, alreadyWatchedKeys, type]);
+
+  // Keep the query stable for this visit. New feedback re-ranks only the unshown series.
+  const seriesTaste = tvRecommendations.data?.pages[0]?.context.taste;
+  const seriesSources = useMemo(() =>
+    type === 'tv' && visible.recommendations && feedsReady && seriesTaste ? seriesMatchSources(seriesTaste, week) : [],
+  [type, visible.recommendations, feedsReady, seriesTaste, week]);
+  const seriesPool = useSourceMatches(seriesSources, directMatches.length < TARGET_RECOMMENDATIONS, true);
+  const recommendations = useMemo(() => seriesPool.items.length
+    ? fillSeries(directMatches, seriesPool.items, liveTaste.tv, knownKeys, alreadyWatchedKeys,
+      recommendationsOrderByType.current.tv, TARGET_RECOMMENDATIONS, start)
+    : directMatches,
+  [directMatches, seriesPool.items, liveTaste.tv, knownKeys, alreadyWatchedKeys, start]);
   const upcomingCurated = useMemo(() => {
     if (!visible.upcoming || !answersSettled) return [];
     const curated = curateDiscovery(
@@ -1098,7 +1112,7 @@ export function useDiscovery(type: LibraryType, visible: {
     partlyFailed,
     upcomingFailed: upcoming.isError || Boolean(upcoming.data?.pages.some((page) => page.failed)),
     hasMore,
-    loadingMore,
+    loadingMore: loadingMore || (seriesPool.pending && recommendations.length === 0),
     loadMore: () => {
       for (const q of activeQueries) loadNext(q);
     },

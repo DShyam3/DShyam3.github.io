@@ -28,8 +28,10 @@ const WILDCARD_GENRES: Readonly<Record<DiscoveryMedia, readonly number[]>> = {
   movie: [28, 12, 16, 35, 80, 99, 18, 10751, 14, 36, 27, 10402, 9648, 10749, 878, 53, 10752, 37],
   tv: [10759, 16, 35, 80, 99, 18, 10751, 9648, 10765, 10768, 37],
 };
+/** Kids, News, Reality, Soap and Talk: suggested only to someone who likes them. */
+export const SERIES_FORMAT_IDS: readonly number[] = [10762, 10763, 10764, 10766, 10767];
 /** Every series genre id, for ruling out the usual and the avoided by series' own ids. */
-const ALL_SERIES_GENRE_IDS = [...WILDCARD_GENRES.tv, 10762, 10763, 10764, 10766, 10767];
+export const ALL_SERIES_GENRE_IDS = [...WILDCARD_GENRES.tv, ...SERIES_FORMAT_IDS];
 
 /** Well rated: TMDB's average and enough votes to trust it. Series draw fewer votes. */
 const WELL_RATED: Readonly<Record<DiscoveryMedia, { average: string; votes: string }>> = {

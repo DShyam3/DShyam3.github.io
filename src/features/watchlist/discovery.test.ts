@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blendCurrentPicks, currentSources, shownCurrentFirst } from './current-picks';
+import { blendCurrentPicks, currentSources, fillSeries, seriesMatchSources, shownCurrentFirst } from './current-picks';
 import { LIKELY_SEEN_POOL_PAGES, LIKELY_SEEN_TOP_PAGES, admitWildcards, curateDiscovery, discoverySeeds, filmGroupsNeeded, forYouTiles, previewRecommendations, justLoggedSeeds, loggedStates, SEED_LIMITS, franchiseUpcomingItems, interleaveBySeed, interleaveFreshBySeed, interleaveUpcoming, keepFirstSeenOrder, keepHeldInPlace, LIKELY_SEEN_LANGUAGE_MIN_VOTES, likelySeenConsensus, likelySeenLanguage, likelySeenPoolPageItems, likelySeenPoolSources, likelySeenStillPaging, likelySeenTmdbPage, upcomingGenreParams, upcomingRelevanceScore, type DiscoveryItem } from './discovery';
 import { buildTasteProfiles, tasteTitles } from './taste-profile';
 import { hiddenFromSuggestionKeys, type DismissalAnswer, type DismissalAnswers } from './discovery-answers';
@@ -605,6 +605,64 @@ describe('interleaveFreshBySeed with a score', () => {
   });
 });
 
+
+describe('popular series matches', () => {
+  const today = '2026-12-17';
+  const taste = buildTasteProfiles([{ media: 'tv', genreIds: [10759], language: 'en', weight: 3 }]).tv;
+  const series = (id: number, extra: Partial<DiscoveryItem> = {}) => makeDiscoveryItem({
+    media: 'tv', kind: 'recommendation', id, name: 'Series', first_air_date: today,
+    genre_ids: [10759], original_language: 'en', ...extra,
+  });
+
+  it('fills a two-card grid to twelve without recycling known, excluded or unrelated titles', () => {
+    const hidden = new Set(['tv:3', 'tv:4', 'movie:11']);
+    const pool = [series(1), series(3), series(4), series(5), series(6, { first_air_date: '2027-01-01' }),
+      series(7, { genre_ids: [35] }), series(8, { first_air_date: '' }), series(11),
+      ...Array.from({ length: 20 }, (_, i) => series(11 + i))];
+    const grid = fillSeries([series(1), series(2)], pool, taste, hidden, new Set(['tv:5']), new Map(), 12, today);
+    expect(grid.map(item => item.id)).toEqual([1, 2, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+  });
+
+  it('ranks unshown series, keeps visible ones when more matches arrive, and refills a gap', () => {
+    const seen = new Map<string, number>();
+    const pool = [series(2, { original_language: 'fr' }), series(3), series(4)];
+    const ids = (direct: DiscoveryItem[], hidden: string[] = []) =>
+      fillSeries(direct, pool, taste, new Set(hidden), new Set(), seen, 2, today).map(item => item.id);
+    expect(ids([series(1)])).toEqual([1, 3]);
+    expect([...seen.keys()]).toEqual(['tv:1', 'tv:3']);
+    expect(ids([series(1), series(5)])).toEqual([1, 3, 5]);
+    expect(ids([series(1)], ['tv:3'])).toEqual([1, 4]);
+    expect(ids([], ['tv:2', 'tv:3', 'tv:4'])).toEqual([]);
+  });
+
+  it('uses TV ids, drops avoided genres and rotates deeper pages across the weekly boundary', () => {
+    const profile = {
+      genre: new Map([[28, 0.2], [12, 0.4], [18, 0.3], [10751, 0.2], [878, -0.1], [14, 0.3], [35, 0.08], [80, 0.06]]),
+      language: new Map([['xx', 1], ['en', 0.2], ['hi', 0.7]]), decade: new Map<number, number>(),
+    };
+    const sources = seriesMatchSources(profile, 18);
+    expect(sources.map(s => s.params.page)).toEqual(['1', '20', '2']);
+    expect(seriesMatchSources(profile, 19).map(s => s.params.page)).toEqual(['1', '2', '3']);
+    for (const source of sources) expect(source).toMatchObject({
+      endpoint: 'discover/tv', media: 'tv', seedKey: 'series:popular',
+      params: {
+        with_genres: '18|35|10751|10759', without_genres: '10765,10763,10764,10766,10767', with_original_language: 'hi',
+        'first_air_date.lte': '1970-05-07', 'vote_count.gte': '100', include_adult: 'false', sort_by: 'popularity.desc',
+      },
+    });
+  });
+
+  it('requires a genre above the threshold and leaves an unknown language open', () => {
+    const empty = buildTasteProfiles([]).tv;
+    expect(seriesMatchSources(empty, 1)).toEqual([]);
+    expect(seriesMatchSources({ ...empty, genre: new Map([[18, 0.05]]) }, 1)).toEqual([]);
+    const [source] = seriesMatchSources({ ...empty, genre: new Map([[18, 0.2]]) }, 1);
+    expect(source.params).not.toHaveProperty('with_original_language');
+    expect(source.params.without_genres).toBe('10762,10763,10764,10766,10767');
+    const [talk] = seriesMatchSources({ ...empty, genre: new Map([[18, 0.2], [10767, 0.1]]) }, 1);
+    expect(talk.params).toMatchObject({ with_genres: '18|10767', without_genres: '10762,10763,10764,10766' });
+  });
+});
 
 describe('current picks in For you', () => {
   const today = '2027-01-10';
