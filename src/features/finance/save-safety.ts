@@ -57,6 +57,16 @@ export const saveKeysBlockedBy = (failedTables: readonly string[]): Set<string> 
  */
 export const ALL_GUARDED_SAVE_KEYS: ReadonlySet<string> = saveKeysBlockedBy(Object.keys(SAVE_KEYS_BY_TABLE));
 
+/**
+ * Whether the bills and transactions on screen are this profile's own rows, so
+ * figures can be read from them. `rowsAreOwn`: the last load to finish was this
+ * profile's, which is false from the first render after a switch. True through
+ * a background refresh, whose keys stay unblocked; a save must also wait for
+ * `loadingDb`.
+ */
+export const recurringRowsLoaded = (rowsAreOwn: boolean, blocked: ReadonlySet<string>): boolean =>
+  rowsAreOwn && !blocked.has('recurrings') && !blocked.has('transactions');
+
 const SCOPE_SEPARATOR = '__';
 
 /** `sourceId` made unique to one profile. Idempotent. */
@@ -133,6 +143,22 @@ export const materialiseRecurringsForProfile = (
       ? resolveBudgetItemLink(bill.linkedBudgetItemId, categories) ?? bill.linkedBudgetItemId
       : bill.linkedBudgetItemId,
   }));
+
+/**
+ * The owner's rows of a shared reference list, from its latest save only.
+ *
+ * A save inserts the whole list in one statement, so its rows share one
+ * `created_at`, then deletes the list before it. If that delete never lands,
+ * both are stored: shown together they would be saved back doubled. The older
+ * one is ignored here, and the next save deletes it.
+ */
+export const latestSavedList = <T extends { is_default: boolean; created_at: string }>(
+  rows: readonly T[] | null | undefined,
+): T[] => {
+  const own = (rows ?? []).filter(row => !row.is_default);
+  const newest = own.reduce((max, row) => (Date.parse(row.created_at) > Date.parse(max) ? row.created_at : max), own[0]?.created_at ?? '');
+  return own.filter(row => row.created_at === newest);
+};
 
 /**
  * A profile's settings are one row, read and written by the same rule: the

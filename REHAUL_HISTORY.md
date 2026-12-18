@@ -4041,3 +4041,21 @@ Weekly trends and popular releases from the past 30 days each get at most one pl
 ### Discover starts weekly trends alongside the library — 2026-12-15
 
 Waiting for the library before fetching weekly trends delayed the first useful suggestions. Starting just the film and series trend lists early leaves 14 of the first 16 requests for title matches, wildcards and Likely seen. New releases still wait for library recommendations to start. Showing trends waits for personal filters and cached recommendations so a fast response cannot displace a saved match or briefly show a skipped title.
+
+### A bank sync never writes the owner's columns — 2026-12-18
+
+Decision: `truelayer-sync` updates stored transactions without naming `category` or `is_reviewed`. A category that is still missing is filled in a separate update that touches only rows where `category` is NULL.
+
+Reason: an upsert that carried the category read at the start of a run overwrote a category the owner set while that run was going.
+
+Boundary: `truelayer-sync` only, planned in `supabase/functions/_shared/synced-transaction-writes.ts`. New rows still carry every column. Deployed as `truelayer-sync` v61 on 2026-12-18.
+
+### Finance loads wait for writes that may still land — 2026-12-18
+
+Decision: after a delete or save gives up, loads of that profile wait for the late write, for at most 30 seconds (`src/features/finance/late-writes.ts`). After a profile switch the load reads at once and reads again when the late write has settled.
+
+Reason: a read sent before a late delete landed brought the deleted row back on screen, and nothing reloaded later.
+
+Rejected: timing the wait on the raw request. An aborted request gives the browser no answer, so the wait could not tell whether the write had landed.
+
+Boundary: each wait is held per profile, so only that profile's loads wait.

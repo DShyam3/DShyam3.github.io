@@ -27,13 +27,13 @@ export type StoredStudentLoanRate = StudentLoanRateRow & { id: string; isDefault
  * failure is a loud toast, not an empty switcher.
  */
 export const readRecurringTemplates = () =>
-  supabase.from('finance_recurring_templates').select('id, is_default, name, category, emoji, tag, default_amount, frequency, linked_budget_item_id, budget_category_name');
+  supabase.from('finance_recurring_templates').select('id, is_default, created_at, name, category, emoji, tag, default_amount, frequency, linked_budget_item_id, budget_category_name');
 export const readCreditBureaus = () =>
-  supabase.from('finance_credit_bureaus').select('id, is_default, key, label, emoji, color, max_score, gradient');
+  supabase.from('finance_credit_bureaus').select('id, is_default, created_at, key, label, emoji, color, max_score, gradient');
 export const readHolidayDefaults = () =>
-  supabase.from('finance_holiday_defaults').select('id, is_default, month_index, count, dates, occasion');
+  supabase.from('finance_holiday_defaults').select('id, is_default, created_at, month_index, count, dates, occasion');
 export const readBudgetPresets = () =>
-  supabase.from('finance_budget_presets').select('id, is_default, preset_type, name, emoji, group_type');
+  supabase.from('finance_budget_presets').select('id, is_default, created_at, preset_type, name, emoji, group_type');
 
 export interface ReferenceTablesCache {
   recurringTemplatesRes: Awaited<ReturnType<typeof readRecurringTemplates>>;

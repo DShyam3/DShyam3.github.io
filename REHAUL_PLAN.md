@@ -142,14 +142,15 @@ condition that would reopen it.
   Not worth building before the alert set settles.
 - **Four reference tables keep delete-then-insert (7.E-pre2).**
   `finance_recurring_templates`, `finance_credit_bureaus`,
-  `finance_holiday_defaults` and `finance_budget_presets` insert rows with no
-  `id`, so there is no client-side identity to upsert against — upserting would
-  duplicate every row on every save. Closing it means natural unique keys
-  (`(preset_type, name)`, `month_index`, `key`) and a migration. Left undone
-  because the blast radius is seed data the code can regenerate
-  (`ALL_PRESETS_FALLBACK`, `DEFAULT_RECURRING_TEMPLATES`,
-  `DEFAULT_CATEGORY_TEMPLATES`), not money. *Revisit* if these stop being
-  regenerable from code.
+  `finance_holiday_defaults` and `finance_budget_presets` are saved without an `id`,
+  so there is no client-side identity to upsert against. A save inserts the whole
+  list, then deletes the list before it. The load reads only the newest list
+  (`latestSavedList`), so a failed delete leaves no duplicate on screen.
+  Closing it means natural unique keys (`(preset_type, name)`, `month_index`,
+  `key`) and a migration. Left undone because the blast radius is seed data
+  the code can regenerate (`ALL_PRESETS_FALLBACK`, `DEFAULT_RECURRING_TEMPLATES`,
+  `DEFAULT_CATEGORY_TEMPLATES`), not money. Two tabs saving at the same time
+  is the remaining gap. *Revisit* if these stop being regenerable from code.
 
 ---
 
@@ -235,11 +236,8 @@ extract in the browser.
 
 ### Row-level save follow-ups (what is left)
 
-- **Four reference tables delete-then-insert.** `finance_recurring_templates`, `finance_credit_bureaus`, `finance_holiday_defaults` and `finance_budget_presets` insert rows with no `id`. A failed or aborted insert leaves no rows. Closing it means natural unique keys and a migration.
-- **The load waits on the deadline-wrapped save chain, not the raw request.** A request still running after its deadline can land after the load read, so the load gets old state that the save will overwrite.
-- **A timed-out delete in TransactionsTab / BankAccountsSection reloads immediately, inside the grace window, and shows the row again.**
-- **The sync still overwrites a category set mid-sync on a row that had none.**
 - **A token refresh on a dead link is not limited.** supabase-js refreshes through `/auth/v1/` before the request is made, so the 25 s limit never starts; a save key timed out meanwhile stays held until the refresh settles or the page reloads. Do not time out the refresh itself: aborting one the server already rotated can end the session.
+- **A save or delete that lands more than 30 seconds after the browser gave up is not waited for.** The server's own limits make that unlikely; the next load shows the true rows.
 
 ### Database follow-ups found in the 2026-10-24 schema repair
 

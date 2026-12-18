@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -122,8 +122,20 @@ export function TaxIncomeSettingsDialog({
   const [birthdayMonthInput, setBirthdayMonthInput] = useState<string>(settings.birthdayMonth ? String(settings.birthdayMonth) : 'none');
   const [leavePolicy, setLeavePolicy] = useState<LeavePolicy>(() => normalizeLeavePolicy(settings.leavePolicy));
 
+  // A failed save leaves the unsaved values in shared state: what was typed is
+  // kept while the dialog is open, and closing it reloads the stored values,
+  // or a later settings save elsewhere would store the abandoned ones.
+  const saveFailedRef = useRef(false);
+  const handleOpenChange = (open: boolean) => {
+    if (!open && saveFailedRef.current) {
+      saveFailedRef.current = false;
+      void fetchSupabaseData();
+    }
+    onOpenChange(open);
+  };
+
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !saveFailedRef.current) {
       setDraftRecurringTemplates(recurringTemplates);
       setDraftCreditBureaus(creditBureaus);
       setDraftActiveSavingsTypes(settings.activeSavingsTypes || ALL_SAVINGS_IDS);
@@ -259,11 +271,14 @@ export function TaxIncomeSettingsDialog({
 
     setSavingDb(true);
     try {
-      await Promise.all([
+      const saved = await Promise.all([
         saveDataToSupabase('settings', updatedSettings),
         saveDataToSupabase('recurring_templates', draftRecurringTemplates),
         saveDataToSupabase('credit_bureaus', draftCreditBureaus)
       ]);
+      // A failed save resolves false and has shown its own toast: the dialog stays open to try again.
+      saveFailedRef.current = saved.includes(false);
+      if (saveFailedRef.current) return;
       toast({ title: 'Settings Saved', description: 'Configurations synchronized with Supabase.' });
       onOpenChange(false);
     } catch (err) {
@@ -350,7 +365,7 @@ export function TaxIncomeSettingsDialog({
 
   return (
     <>
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       {/* Focus the dialog, not its first field: that is the salary, and a
           focused number field shows its value while figures are hidden. */}
       <DialogContent

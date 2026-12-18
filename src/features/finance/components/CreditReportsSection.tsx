@@ -295,7 +295,11 @@ export default function CreditReportsSection() {
       ...creditScores,
       [bureau]: creditScores[bureau].filter(e => e.id !== entryId),
     };
-    if (!removed || isSavingScores) return;
+    if (!removed) return;
+    if (isSavingScores) {
+      toast({ title: 'Not deleted', description: 'The last change to your scores is still being saved. Try again in a moment.', variant: 'destructive' });
+      return;
+    }
     setIsSavingScores(true);
     if (!(await deleteFinanceRows('finance_credit_scores', [entryId]))) {
       await fetchSupabaseData({ skipStaticReference: true });
@@ -315,7 +319,8 @@ export default function CreditReportsSection() {
     askDelete({
       title: 'Delete score entry',
       description: 'Delete this credit score entry? This action cannot be undone.',
-      onConfirm: () => performDeleteCreditScore(bureau, entryId),
+      // Not awaited: after a timeout the reload waits 30 s, and the dialog would stay locked.
+      onConfirm: () => { void performDeleteCreditScore(bureau, entryId); },
     });
 
   const getRatingFromBands = (score: number, bureauKey: 'experian' | 'transunion' | 'equifax') => {

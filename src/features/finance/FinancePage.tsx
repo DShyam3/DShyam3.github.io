@@ -269,7 +269,7 @@ function FinanceView() {
   // A review records an obligation, never another debit against a bank balance.
   const persistRecurringReview = async (updated: RecurringBill[], budget?: BudgetCategory[]): Promise<boolean> => {
     if (recurringSaveLock.current) return false;
-    if (!recurringDataReady) {
+    if (loadingDb || !recurringDataReady) {
       toast({ title: 'Not saved', description: 'Recurring bills and transactions must finish loading before saving. Try reloading if the load failed.', variant: 'destructive' });
       return false;
     }
@@ -977,7 +977,7 @@ function FinanceView() {
                   candidates={recurringCandidates}
                   onReviewCandidate={reviewRecurringCandidate}
                   onDismissCandidate={dismissRecurringCandidate}
-                  busy={recurringBusy || !recurringDataReady}
+                  busy={recurringBusy || loadingDb || !recurringDataReady}
                   paymentEvidence={paymentEvidence}
                   detectionUnavailable={!recurringDataReady || exclusionsUnreliable}
                   currentMonth={currentMonth}

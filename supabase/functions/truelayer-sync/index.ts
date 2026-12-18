@@ -5,6 +5,7 @@ import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { claimCooldown, cooldownResponse, releaseCooldown } from '../_shared/cooldown.ts'
 import { groupRowsByColumns } from '../_shared/upsert-batches.ts'
+import { planSyncedTransactions } from '../_shared/synced-transaction-writes.ts'
 import { corsOriginHeader, allowedRedirectUris } from '../_shared/site-origins.ts'
 import { clientAddress } from '../_shared/client-address.ts'
 import { createUsageBatcher } from '../_shared/api-usage.ts'
@@ -1358,26 +1359,20 @@ serve(async (req) => {
         }
       }
 
-      // The owner's columns on a row that already exists -- its review mark,
-      // and its category once set -- are left out of the write instead of
-      // being sent back as read above: a mark made between that read and this
-      // write was overwritten. (Re-mapping the category on every sync also
-      // reverted re-categorisations made inside the overlap window.) Rows are
-      // batched by the columns they send (groupRowsByColumns). Left: a
-      // category set during the sync on a row that had none is overwritten.
-      const txRows = await Promise.all(deduped.map(async tx => {
-        const existing = existingBySource.get(
-          transactionSourceKey(tx.account_id, tx.provider_transaction_id),
-        )
-        const id = existing?.id ?? `tl_tx_${await sha256Hex(
-          transactionSourceKey(tx.account_id, tx.provider_transaction_id),
-        )}`
-        if (!existing) return { ...tx, id, profile_id: selfProfileId }
-        const { is_reviewed: _ownersMark, category, ...providerColumns } = tx
-        return existing.category
-          ? { ...providerColumns, id, profile_id: selfProfileId }
-          : { ...providerColumns, category, id, profile_id: selfProfileId }
-      }))
+      // The owner's columns on a row that already exists are never in its
+      // upsert (planSyncedTransactions). Rows are batched by the columns they
+      // send (groupRowsByColumns).
+      const { upserts: txRows, fills: categoryFills } = planSyncedTransactions(
+        await Promise.all(deduped.map(async tx => {
+          const source = transactionSourceKey(tx.account_id, tx.provider_transaction_id)
+          const stored = existingBySource.get(source)
+          return {
+            id: stored?.id ?? `tl_tx_${await sha256Hex(source)}`,
+            tx: { ...tx, profile_id: selfProfileId },
+            stored,
+          }
+        })),
+      )
 
       for (const group of groupRowsByColumns(txRows)) {
         for (const batch of chunk(group)) {
@@ -1396,6 +1391,27 @@ serve(async (req) => {
       }
 
       written.transactions = txRows.length
+
+      // Only where the row still has none: see planSyncedTransactions. Small
+      // chunks because PostgREST carries the ids in the URL.
+      for (const [category, ids] of categoryFills) {
+        for (const batch of chunk(ids, 50)) {
+          const { error } = await supabaseAdmin
+            .from('finance_transactions')
+            .update({ category })
+            .eq('profile_id', selfProfileId)
+            .is('category', null)
+            .in('id', batch)
+          if (error) {
+            console.error('Failed to fill synced transaction categories:', error)
+            await failRun('Could not write synced transactions')
+            return new Response(JSON.stringify({ error: 'Could not write synced transactions' }), {
+              status: 500,
+              headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+            })
+          }
+        }
+      }
 
       // Commit each account/card cursor only after its fetched data is in the
       // database. If this update itself fails, the bounded overlap makes the

@@ -124,11 +124,13 @@ import {
   mergeMissingDefaultCategories,
   presetsToDefaultCategories,
 } from './finance-defaults';
+import { createLateWrites } from './late-writes';
 import {
   ALL_GUARDED_SAVE_KEYS,
   changedColumns,
   inChunks,
   latestOwnRow,
+  latestSavedList,
   listGenerationOf,
   materialiseBudgetForProfile,
   materialiseRecurringsForProfile,
@@ -136,6 +138,7 @@ import {
   planRowWrites,
   orderUpdates,
   recordSeen,
+  recurringRowsLoaded,
   rowsToWrite,
   saveKeysBlockedBy,
   scopeToProfile,
@@ -203,8 +206,14 @@ export type { BreakdownRateMode, PayslipSaveOutcome, StoredStudentLoanRate };
 // it, so two in flight cannot commit out of order or prune each other's rows.
 const saveChains = new Map<string, Promise<unknown>>();
 // Collections whose save timed out: the request may still land, so later
-// saves of that key are refused until it does, rather than raced.
-const timedOutSaveKeys = new Set<string>();
+// saves of that key are refused until it does, rather than raced, and a load
+// waits for it.
+const lateWrites = createLateWrites();
+// A database request aborted for time may still commit on the server: it
+// runs for up to its pool wait plus the 8 s statement timeout after it
+// arrives. A save that failed that way holds its key this long, so the next
+// save cannot land first and be overwritten by it.
+const ABORTED_WRITE_GRACE_MS = 30_000;
 
 /** All the state and the two Supabase functions. Kept as a hook so the context
  *  value's type is inferred from it rather than hand-maintained. */
@@ -1838,6 +1847,8 @@ function useProvideFinanceData() {
     const loadSeq = loadSeqRef.current;
     const current = () => syncSeq === bankSyncSeq.current && loadSeq === loadSeqRef.current && profileId === currentProfileRef.current;
     while (current()) {
+      await lateWrites.settled(profileId, ABORTED_WRITE_GRACE_MS);
+      if (!current()) return;
       for (const flush of beforeLoadFlushesRef.current) flush();
       const pending = new Map(saveChains);
       await Promise.all(pending.values());
@@ -1862,7 +1873,6 @@ function useProvideFinanceData() {
     // stated here rather than assumed of every caller.
     if (!profileId) return;
     if (profileId !== currentProfileRef.current) return;
-    const cachedRef = options?.skipStaticReference ? referenceTablesCacheRef.current : null;
     const skipProfilesRead = Date.now() - profilesLoadedAtRef.current < 30_000;
     // Claimed before anything is awaited: from here a switch's saves are
     // blocked and any older load is stale.
@@ -1872,10 +1882,26 @@ function useProvideFinanceData() {
     }
       setLoadingDb(true);
       try {
+        // A write given up on for time may still land: read before it and a
+        // deleted row comes back. A refresh waits, its rows still on screen.
+        // After a switch there are none to keep, so this load reads now and
+        // another follows once the write can no longer land.
+        let lateWriteLanded: Promise<void> | null = null;
+        if (lateWrites.pending(profileId)) {
+          const landed = lateWrites.settled(profileId, ABORTED_WRITE_GRACE_MS);
+          if (lastLoadedProfileRef.current === profileId) {
+            await landed;
+            if (loadSeq !== loadSeqRef.current) return;
+          } else {
+            lateWriteLanded = landed;
+          }
+        }
         // Saves held back are sent now, and saves already sent land first, so
         // the read below includes them.
         for (const flush of beforeLoadFlushesRef.current) flush();
         await Promise.all(saveChains.values());
+        // Read after the waits: a save among them drops the cache.
+        const cachedRef = options?.skipStaticReference ? referenceTablesCacheRef.current : null;
         const transactions = readTransactions();
         const [
           settingsRes,
@@ -2364,7 +2390,7 @@ function useProvideFinanceData() {
         // rebuilding them from the last load would undo every review, delete
         // and addition since.
 
-        const userTemplates = recurringTemplatesRes.data?.filter(d => !d.is_default) || [];
+        const userTemplates = latestSavedList(recurringTemplatesRes.data);
         const defaultTemplates = recurringTemplatesRes.data?.filter(d => d.is_default) || [];
         const activeTemplates = userTemplates.length > 0 ? userTemplates : defaultTemplates;
 
@@ -2384,7 +2410,7 @@ function useProvideFinanceData() {
           setRecurringTemplates(prev => prev.length > 0 ? prev : DEFAULT_RECURRING_TEMPLATES);
         }
 
-        const userBureaus = creditBureausRes.data?.filter(d => !d.is_default) || [];
+        const userBureaus = latestSavedList(creditBureausRes.data);
         const defaultBureaus = creditBureausRes.data?.filter(d => d.is_default) || [];
         const activeBureaus = userBureaus.length > 0 ? userBureaus : defaultBureaus;
 
@@ -2398,7 +2424,7 @@ function useProvideFinanceData() {
         }));
         if (!creditBureausRes.error) setCreditBureaus(mappedBureaus);
 
-        const userHolidayDefaults = holidayDefaultsRes.data?.filter(d => !d.is_default) || [];
+        const userHolidayDefaults = latestSavedList(holidayDefaultsRes.data);
         const defaultHolidayDefaults = holidayDefaultsRes.data?.filter(d => d.is_default) || [];
         const activeHolidayDefaults = userHolidayDefaults.length > 0 ? userHolidayDefaults : defaultHolidayDefaults;
 
@@ -2442,7 +2468,7 @@ function useProvideFinanceData() {
           setDefaultBudgetCategories(prev => prev.length > 0 ? prev : DEFAULT_CATEGORY_TEMPLATES);
         }
 
-        const userPresets = budgetPresetsRes.data?.filter(d => !d.is_default) || [];
+        const userPresets = latestSavedList(budgetPresetsRes.data);
         const defaultPresets = budgetPresetsRes.data?.filter(d => d.is_default) || [];
         const activePresets = userPresets.length > 0 ? userPresets : defaultPresets;
 
@@ -2560,6 +2586,10 @@ function useProvideFinanceData() {
         // A partial load does not count as fresh, so the next visit retries it.
         lastLoadedAtRef.current = failedTables.length === 0 ? Date.now() : 0;
         if (seedPresets) saveDataToSupabase('budget_presets', ALL_PRESETS_FALLBACK);
+        // Scheduled here, not where the wait began, so it cannot cut this load short.
+        void lateWriteLanded?.then(() => {
+          if (loadSeq === loadSeqRef.current) void fetchSupabaseData();
+        });
       } catch (err) {
         console.error('Error fetching settings from Supabase:', err);
         // Some collections may be half set: none is safe to save.
@@ -2941,17 +2971,13 @@ function useProvideFinanceData() {
   // A request that never settles would otherwise hold every later save of
   // that collection behind it, silently.
   const SAVE_TIMEOUT_MS = 30_000;
-  // A database request aborted for time may still commit on the server: it
-  // runs for up to its pool wait plus the 8 s statement timeout after it
-  // arrives. A save that failed that way holds its key this long, so the next
-  // save cannot land first and be overwritten by it.
-  const ABORTED_WRITE_GRACE_MS = 30_000;
 
   const enqueueSave = (key: string, run: () => Promise<boolean>): Promise<boolean> => {
+    const lateWriteOwner = PROFILE_SCOPED_SAVE_KEYS.has(key) ? profileId : null;
     const withDeadline = () => new Promise<boolean>(resolve => {
       // After a timeout the late request may still land; racing it with a
       // newer save could commit them out of order. Refused until it settles.
-      if (timedOutSaveKeys.has(key)) {
+      if (lateWrites.has(key)) {
         toast({ title: 'Not saved', description: 'An earlier save of this data may still be landing. Try again in a minute, or reload.', variant: 'destructive' });
         resolve(false);
         return;
@@ -2964,7 +2990,7 @@ function useProvideFinanceData() {
         window.clearTimeout(timer);
         timer = window.setTimeout(() => {
           timedOut = true;
-          timedOutSaveKeys.add(key);
+          lateWrites.hold(key, lateWriteOwner);
           toast({ title: 'Save timed out', description: 'The connection did not answer. Later edits to this data wait until it does.', variant: 'destructive' });
           resolve(false);
         }, SAVE_TIMEOUT_MS);
@@ -2978,11 +3004,11 @@ function useProvideFinanceData() {
         if (abortedSaveKeysRef.current.delete(key) && !ok) {
           // Failed on its own request abandoned for time: the outcome is
           // unknown until the server's own limits have passed.
-          timedOutSaveKeys.add(key);
-          window.setTimeout(() => timedOutSaveKeys.delete(key), ABORTED_WRITE_GRACE_MS);
+          lateWrites.hold(key, lateWriteOwner);
+          window.setTimeout(() => lateWrites.release(key), ABORTED_WRITE_GRACE_MS);
         } else if (timedOut) {
           // The late request has landed (or failed): nothing is left to race.
-          timedOutSaveKeys.delete(key);
+          lateWrites.release(key);
         }
         resolve(ok);
       };
@@ -3035,7 +3061,7 @@ function useProvideFinanceData() {
         console.error(`Error deleting from ${table}:`, err);
         if (isRestTimeout(err)) {
           abortedSaveKeysRef.current.add(SAVE_KEY_OF[table]);
-          toast({ title: 'Could not delete', description: 'The database did not answer in time. Try again in a minute.', variant: 'destructive' });
+          toast({ title: 'Could not confirm the delete', description: 'The database did not answer in time. The list refreshes in about 30 seconds to show whether it went through.', variant: 'destructive' });
         } else {
           toast({ title: 'Could not delete', description: 'Please try again.', variant: 'destructive' });
         }
@@ -3367,6 +3393,10 @@ function useProvideFinanceData() {
         variant: 'destructive',
       });
       return false;
+    } finally {
+      // A shared list was written, or may have been: a cached copy would put
+      // the old one back on screen, and the next save would store it.
+      if (!PROFILE_SCOPED_SAVE_KEYS.has(key)) referenceTablesCacheRef.current = null;
     }
   };
 
@@ -3585,7 +3615,7 @@ function useProvideFinanceData() {
     recurrings: activeRecurrings,
     allRecurrings: visibleRecurrings,
     spendingLedger,
-    recurringDataReady: hasLoaded && !loadingDb && !blockedSaveKeysFor(profileId).has('recurrings') && !blockedSaveKeysFor(profileId).has('transactions'),
+    recurringDataReady: recurringRowsLoaded(hasLoaded && lastLoadedProfileRef.current === profileId, blockedSaveKeysFor(profileId)),
     saveDataToSupabase,
     currentLoadGenerations,
     registerBeforeLoadFlush,
