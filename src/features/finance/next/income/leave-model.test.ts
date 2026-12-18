@@ -228,9 +228,18 @@ describe('editing a booking', () => {
 describe('plan numbers', () => {
   it('writes the headline', () => {
     expect(planHeadline({ openCount: 5, openLeave: 15, openOff: 37, remaining: 20.5 })).toBe(
-      '15 more days of leave could give you 37 days off, leaving 5½ spare.',
+      'Use 15 more leave days for 37 days off — 5½ leave days still left.',
     );
-    expect(planHeadline({ openCount: 0, openLeave: 0, openOff: 0, remaining: 3.5 })).toBe('All planned. 3½ days left to use as you like.');
+    expect(planHeadline({ openCount: 4, openLeave: 5, openBirthday: true, openOff: 22, remaining: 16 })).toBe(
+      'Use 5 more leave days + your birthday day for 22 days off — 11 leave days still left.',
+    );
+    expect(planHeadline({ openCount: 1, openLeave: 0, openBirthday: true, openOff: 4, remaining: 0 })).toBe(
+      'Use your birthday day for 4 days off — uses your full allowance.',
+    );
+    expect(planHeadline({ openCount: 2, openLeave: 10, openOff: 24, remaining: 15, carryOver: 3 })).toBe(
+      'Use 10 more leave days for 24 days off — 3 to carry over and 2 leave days still left.',
+    );
+    expect(planHeadline({ openCount: 0, openLeave: 0, openOff: 0, remaining: 3.5 })).toBe('All planned. 3½ leave days left to use as you like.');
     expect(planHeadline({ openCount: 0, openLeave: 0, openOff: 0, remaining: 0 })).toBe('Your allowance is fully booked.');
   });
 

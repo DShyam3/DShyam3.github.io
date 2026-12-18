@@ -127,26 +127,6 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
   );
   const carriedInDays = useMemo(() => carryInFrom(lastYear, policy.maxCarryOverDays), [lastYear, policy.maxCarryOverDays]);
 
-  const insight = useMemo(
-    () => (hasAllowance
-      ? summarizeLeaveYear({
-          year, asOf: today, allowance, holidays, region, fetchedBankHolidays, fetchedBankHolidaysMap,
-          birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday, policy, carriedInDays,
-        })
-      : null),
-    [hasAllowance, year, today, allowance, holidays, region, fetchedBankHolidays, fetchedBankHolidaysMap, birthdayEnabled, birthdayRule, birthday, policy, carriedInDays],
-  );
-  // Left before an edit: the same summary with the entry taken out, as the sheet will take it out.
-  const editing = sheet?.editing;
-  const remainingBefore = useMemo(
-    () => (editing && hasAllowance
-      ? summarizeLeaveYear({
-          year, asOf: today, allowance, holidays: removeHolidayWithBirthdayRestoration(holidays, editing.id), region, fetchedBankHolidays,
-          fetchedBankHolidaysMap, birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday, policy, carriedInDays,
-        }).remaining
-      : insight?.remaining ?? 0),
-    [editing, hasAllowance, insight, year, today, allowance, holidays, region, fetchedBankHolidays, fetchedBankHolidaysMap, birthdayEnabled, birthdayRule, birthday, policy, carriedInDays],
-  );
   const buyLeaveCost = useMemo(() => createBuyLeaveCostModel(settings), [settings]);
   const planInputs = useMemo(
     (): LeavePlanInputs | null => (hasAllowance
@@ -159,6 +139,27 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
     [hasAllowance, today, thisLeaveYear, region, allowance, holidays, fetchedBankHolidays, fetchedBankHolidaysMap, birthdayEnabled, birthdayRule, birthday, policy, buyLeaveCost, optimizeFor, prefsByYear],
   );
   const plan = useMemo(() => (planInputs && year >= thisLeaveYear ? planLeaveYear(year, planInputs) : null), [planInputs, year, thisLeaveYear]);
+
+  const insight = useMemo(
+    () => (hasAllowance
+      ? summarizeLeaveYear({
+          year, asOf: today, allowance, holidays, region, fetchedBankHolidays, fetchedBankHolidaysMap,
+          birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday, policy, carriedInDays, plan,
+        })
+      : null),
+    [hasAllowance, year, today, allowance, holidays, region, fetchedBankHolidays, fetchedBankHolidaysMap, birthdayEnabled, birthdayRule, birthday, policy, carriedInDays, plan],
+  );
+  // Left before an edit: the same summary with the entry taken out, as the sheet will take it out.
+  const editing = sheet?.editing;
+  const remainingBefore = useMemo(
+    () => (editing && hasAllowance
+      ? summarizeLeaveYear({
+          year, asOf: today, allowance, holidays: removeHolidayWithBirthdayRestoration(holidays, editing.id), region, fetchedBankHolidays,
+          fetchedBankHolidaysMap, birthdayLeaveEnabled: birthdayEnabled, birthdayLeaveRule: birthdayRule, birthday, policy, carriedInDays,
+        }).remaining
+      : insight?.remaining ?? 0),
+    [editing, hasAllowance, insight, year, today, allowance, holidays, region, fetchedBankHolidays, fetchedBankHolidaysMap, birthdayEnabled, birthdayRule, birthday, policy, carriedInDays],
+  );
 
   const open = useMemo(() => plan?.bridges.filter(b => b.recommended) ?? [], [plan]);
   // The years either side are planned in full by the same call as their own
@@ -248,6 +249,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
     });
   };
   const openLeave = open.reduce((n, b) => n + b.leaveDaysRequired, 0);
+  const openUsesBirthday = open.some(b => b.usesBirthdayDay);
   const openNextYearLeave = open.reduce((n, b) => n + (b.nextYearLeaveDays ?? 0), 0);
   const openOff = open.reduce((n, b) => n + b.totalDaysOff, 0);
   const effectiveAllowance = insight.allowance;
@@ -288,7 +290,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
         <Tile label="Planned" value={`${fmtDays(openLeave)} days`}>
           <span className="text-xs text-muted-foreground">
             {open.length > 0
-              ? `across ${open.length} suggested ${open.length === 1 ? 'break' : 'breaks'}${openNextYearLeave > 0 ? ` (+ ${fmtDays(openNextYearLeave)} next yr)` : ''}`
+              ? `across ${open.length} suggested ${open.length === 1 ? 'break' : 'breaks'}${openUsesBirthday ? ' + birthday' : ''}${openNextYearLeave > 0 ? ` (+ ${fmtDays(openNextYearLeave)} next yr)` : ''}`
               : 'nothing suggested'}
           </span>
         </Tile>
@@ -313,6 +315,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
               {planHeadline({
                 openCount: open.length,
                 openLeave,
+                openBirthday: openUsesBirthday,
                 openNextYearLeave,
                 openOff,
                 remaining: insight.remaining,
@@ -412,9 +415,9 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
 
         <ul className="flex flex-col gap-3 text-xs">
           {bars.map(b => (
-            <li key={b.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[8rem_minmax(0,1fr)_12rem]">
+            <li key={b.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[8rem_minmax(0,1fr)_16rem]">
               <span className="text-muted-foreground">{b.label}</span>
-              <span className="text-right sm:order-last"><b>{b.off}</b> {b.note}</span>
+              <span className="text-right tabular-nums sm:order-last"><b>{b.off}</b> {b.note}</span>
               <div className="col-span-2 h-2 overflow-hidden rounded-full bg-muted sm:col-span-1">
                 <div className={cn('h-full rounded-full', BAR_CLASS[b.key])} style={{ width: `${b.pct}%` }} />
               </div>

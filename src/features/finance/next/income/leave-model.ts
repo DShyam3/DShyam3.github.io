@@ -217,6 +217,8 @@ export interface PlanHeadlineInput {
   openCount: number;
   /** Allowance days those breaks use from this leave year. */
   openLeave: number;
+  /** Whether any of those breaks also uses the birthday day off. */
+  openBirthday?: boolean;
   /** Allowance days those breaks borrow from next leave year. */
   openNextYearLeave?: number;
   openOff: number;
@@ -226,17 +228,37 @@ export interface PlanHeadlineInput {
   carryOver?: number;
 }
 
-export const planHeadline = ({ openCount, openLeave, openNextYearLeave = 0, openOff, remaining, carryOver = 0 }: PlanHeadlineInput): string => {
+const leaveDaysLabel = (n: number): string => `${fmtDays(n)} ${n === 1 ? 'leave day' : 'leave days'}`;
+
+export const planHeadline = ({
+  openCount,
+  openLeave,
+  openBirthday = false,
+  openNextYearLeave = 0,
+  openOff,
+  remaining,
+  carryOver = 0,
+}: PlanHeadlineInput): string => {
   if (openCount > 0) {
     const spare = Math.max(0, remaining - openLeave);
     const nextPart = openNextYearLeave > 0 ? ` (+ ${fmtDays(openNextYearLeave)} from next year)` : '';
+    const spend =
+      openLeave > 0
+        ? `Use ${fmtDays(openLeave)} more ${openLeave === 1 ? 'leave day' : 'leave days'}${openBirthday ? ' + your birthday day' : ''}${nextPart}`
+        : openBirthday
+          ? `Use your birthday day${nextPart}`
+          : `Use 0 leave days${nextPart}`;
     const tail =
-      carryOver > 0 && spare > 0
-        ? `, carrying ${fmtDays(carryOver)} over${spare > carryOver ? ` and ${fmtDays(spare - carryOver)} spare` : ''}.`
-        : `, leaving ${fmtDays(spare)} spare.`;
-    return `${fmtDays(openLeave)} more ${openLeave === 1 ? 'day' : 'days'} of leave${nextPart} could give you ${openOff} days off${tail}`;
+      spare <= 0
+        ? ' — uses your full allowance.'
+        : carryOver > 0
+          ? spare > carryOver
+            ? ` — ${fmtDays(carryOver)} to carry over and ${leaveDaysLabel(spare - carryOver)} still left.`
+            : ` — ${leaveDaysLabel(spare)} left to carry over.`
+          : ` — ${leaveDaysLabel(spare)} still left.`;
+    return `${spend} for ${openOff} days off${tail}`;
   }
-  return remaining > 0 ? `All planned. ${daysLabel(remaining)} left to use as you like.` : 'Your allowance is fully booked.';
+  return remaining > 0 ? `All planned. ${leaveDaysLabel(remaining)} left to use as you like.` : 'Your allowance is fully booked.';
 };
 
 export interface StripCell {

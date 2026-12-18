@@ -24,7 +24,7 @@ import {
   type LeavePolicy,
   type UserHoliday,
 } from './holiday-core';
-import { planOptimalHolidays } from './holiday-planner';
+import { planOptimalHolidays, type OptimalHolidayPlan } from './holiday-planner';
 
 export interface LeaveBreak {
   startDate: string;
@@ -82,6 +82,8 @@ export interface LeaveInsightOptions {
   birthday?: BirthdayDate | null;
   policy?: Partial<LeavePolicy>;
   carriedInDays?: number;
+  /** Active planner result to project against, instead of re-running with default planner options. */
+  plan?: OptimalHolidayPlan | null;
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -288,15 +290,19 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
 
   const remaining = effectiveAllowance - allowanceUsed;
   let projected: LeaveYearInsight['projected'] = null;
-  if (year >= asOfLeaveYear && remaining > 0) {
-    const plan = planOptimalHolidays({
-      ...planBase,
-      existingHolidays: valid,
-      annualAllowance: allowance,
-      carriedInDays,
-      birthdayLeaveEnabled: options.birthdayLeaveEnabled,
-      asOfDate: year === asOfLeaveYear ? asOf : undefined,
-    });
+  const hasExplicitPlan = options.plan !== undefined;
+  const hasExplicitRecommended = options.plan?.bridges.some(b => b.recommended) ?? false;
+  if (year >= asOfLeaveYear && (hasExplicitPlan ? hasExplicitRecommended : remaining > 0)) {
+    const plan =
+      options.plan ??
+      planOptimalHolidays({
+        ...planBase,
+        existingHolidays: valid,
+        annualAllowance: allowance,
+        carriedInDays,
+        birthdayLeaveEnabled: options.birthdayLeaveEnabled,
+        asOfDate: year === asOfLeaveYear ? asOf : undefined,
+      });
     const budget = Math.floor(effectiveAllowance) + (options.birthdayLeaveEnabled ? 1 : 0);
     // Merge the planned days into the booked calendar so a bridge joining booked leave is not counted twice;
     // half-day breaks stand alone and stay in the total.

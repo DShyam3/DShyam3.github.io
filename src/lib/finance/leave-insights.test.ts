@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { UserHoliday } from './holiday-core';
 import { summarizeLeaveYear } from './leave-insights';
+import { planOptimalHolidays } from './holiday-planner';
 
 const hol = (id: string, startDate: string, endDate: string, count: number, extra: Partial<UserHoliday> = {}): UserHoliday => ({
   id,
@@ -190,5 +191,23 @@ describe('summarizeLeaveYear', () => {
     expect(fetched.breaks[0].leaveDays).toBe(4);
     const legacy = summarizeLeaveYear({ ...base, holidays, bankHolidays: ['2026-06-01'] });
     expect(legacy.breaks[0].leaveDays).toBe(4);
+  });
+
+  it('projects against an explicit plan (e.g. best_value) instead of defaulting to max_days', () => {
+    const holidays = [hol('a', '2026-06-01', '2026-06-05', 5)];
+    const bestValuePlan = planOptimalHolidays({
+      year: 2026,
+      annualAllowance: 25,
+      existingHolidays: holidays,
+      asOfDate: '2026-01-05',
+      optimizeFor: 'best_value',
+    });
+    const withDefault = summarizeLeaveYear({ ...base, holidays });
+    const withActive = summarizeLeaveYear({ ...base, holidays, plan: bestValuePlan });
+    expect(withActive.projected!.leaveDays).toBe(
+      bestValuePlan.recommendedLeaveDays + (bestValuePlan.recommendedUsesBirthday ? 1 : 0),
+    );
+    expect(withActive.projected!.totalLeaveDays).toBe(5 + withActive.projected!.leaveDays);
+    expect(withActive.projected!.totalLeaveDays).toBeLessThan(withDefault.projected!.totalLeaveDays);
   });
 });

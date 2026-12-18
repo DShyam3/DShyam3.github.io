@@ -1,5 +1,5 @@
 # State
-Updated 2026-12-18. Branch `main`. `origin/main` is at `40bea20d`. Hosted migration `20261215080000` verified.
+Updated 2026-12-18. Branch `main`. `origin/main` is at `d88fdeec` (Pages run `50363075533`). Hosted migration `20261215080000` verified.
 ## Travel, Income and Watchlist — live in `73b1de00` via Pages run `50342509838`
 - **Travel wheel zoom & Vite dev deps — pushed 2026-12-18.** Raised `WHEEL_ZOOM_PER_PX` (`0.0007` → `0.0022`) for responsive 3D/2D scroll-wheel zoom and pre-bundled `h3-js`, `@mapbox/vector-tile`, and `pbf` in `vite.config.ts` to stop dev `504 (Outdated Optimize Dep)` errors mid-zoom. Open: live physical scroll-wheel feel after Pages deploys, and Safari trackpad pinch (`gesturechange` not wired).
 - **Recorded tracks (Travel).** A bad track falls back to the great-circle route. No hosted row holds a track yet, so this is a precaution: the fallback, owner notice and Clear track error are covered by tests and code review only.
@@ -44,11 +44,12 @@ Updated 2026-12-18. Branch `main`. `origin/main` is at `40bea20d`. Hosted migrat
 ## Income
 - Payslips full-year projections (`31b906cb`, pushed to `main`) and the payslip panel with estimated BIK tax were checked live on 2026-12-18. `4868c5cc` shipped with account AER and costly-debt alert on the cash rate.
 - Open: Re-read PDFs not run; a real rate saved and the live alert wording; iOS Safari and the phone drawer; 19 unmatched Finance documents (1.75 MB) found by a storage review, nothing deleted.
-- Payslip "Show figures" checked at 375 px and desktop. **Payroll logo — pushed 2026-12-18, live check pending:** a payroll company matched only by alias shows its own saved logo, not the client's; unit test and local stack. **Employer logos:** a failed download is tried once more, then shows initials instead of a broken picture. Tested locally with logos that fail once and always. The stalled download itself is on the browser's connection to the site, cause not traced. Open: "Use the PDF's values" is for the owner to decide.
-- Leave optimiser and policy (`18086d6d`, `cbe62899`) opened live on 2026-12-18. Saving a policy or booking leave was not tried. Watchlist home-platform ranking unverified on a real phone.
+- Payslip "Show figures" checked at 375 px and desktop. **Payroll logo — live in `d88fdeec`, checked signed in:** a payroll company matched only by alias shows its own saved logo, not the client's; unit test and local stack. **Employer logos:** a failed download is tried once more, then shows initials instead of a broken picture. Tested locally with logos that fail once and always. The stalled download itself is on the browser's connection to the site, cause not traced. Open: "Use the PDF's values" is for the owner to decide.
+- Leave optimiser and policy (`18086d6d`, `cbe62899`) opened live on 2026-12-18. **Plan clarity & bar sync (pushed 2026-12-18):** `summarizeLeaveYear` now accepts the active `plan` so the "With this plan" bar matches Best value / Preferences instead of defaulting to Max days; `planHeadline` names the birthday day and remaining leave days explicitly; compare bar values widened (`16rem` + `tabular-nums`) to stop ratio wrapping. Open: live visual check after deploy; saving a policy or booking leave not tried. Watchlist home-platform ranking unverified on a real phone.
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| Leave plan clarity + bar sync | 2026-12-18 | Lint 0, typecheck, 49 leave tests, build, Impeccable 0 issues (regex). Pushed to `main`. |
 | Travel wheel zoom + Vite deps | 2026-12-18 | Lint 0, typecheck, 86 dot-matrix tests, build, Impeccable 0 issues (3 advisories). |
 | Travel, Income, Watchlist items | 2026-12-18 | Lint 0 errors and warnings, typecheck, 3,935 tests, build, Impeccable 0 issues with 3 advisories. Reviewed by the `reviewer` agent. Typecheck:functions not recorded for this set. |
 | Finance `eee14b09` save safety | 2026-12-18 | Lint 0, typecheck, typecheck:functions, build, 3,927 app and 187 Edge tests. Impeccable source 0 issues, 3 advisories. |
