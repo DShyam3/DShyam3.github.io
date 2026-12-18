@@ -50,9 +50,10 @@ describe('computeUkTaxWrappers', () => {
         { name: 'Old deposit', amount: -5000, date: '2026-03-01', accountId: 'isa1' }, // prior tax year
       ],
       payslips: [
-        { payDate: '2026-05-25', employeePension: 400, employerPension: 300 },
-        { payDate: '2026-02-25', employeePension: 400, employerPension: 300 }, // prior tax year
+        { payDate: '2026-05-25', pensionEmployee: 400, pensionEmployer: 300 },
+        { payDate: '2026-02-25', pensionEmployee: 400, pensionEmployer: 300 }, // prior tax year
       ],
+      pensionType: 'net_pay',
       today: '2026-12-09',
     });
     expect(res.taxYearLabel).toBe('2026/27');
@@ -60,5 +61,34 @@ describe('computeUkTaxWrappers', () => {
     expect(res.isaRemaining).toBe(17000);
     expect(res.pensionUsed).toBe(700);
     expect(res.pensionRemaining).toBe(59300);
+  });
+
+  it('adds employee and employer pension from 6 April to 5 April only', () => {
+    const slip = (payDate: string, pensionEmployee: number, pensionEmployer: number) =>
+      ({ payDate, pensionEmployee, pensionEmployer });
+    const payslips = [
+      slip('2026-04-05', 1000, 2000), // last day of 2025/26
+      slip('2026-04-06', 100.1, 50.2), // first day of 2026/27
+      slip('2026-12-04', 200, 0),
+      slip('2027-04-05', 0, 25), // last day of 2026/27
+      slip('2027-04-06', 4000, 8000), // first day of 2027/28
+    ];
+    const wrappers = (today: string) => computeUkTaxWrappers({ accounts: [], allTransactions: [], payslips, pensionType: 'net_pay', today });
+
+    expect(wrappers('2027-04-05')).toMatchObject({ taxYearLabel: '2026/27', pensionUsed: 375.3, pensionRemaining: 59624.7 });
+    expect(wrappers('2026-04-05')).toMatchObject({ taxYearLabel: '2025/26', pensionUsed: 3000, pensionRemaining: 57000 });
+  });
+
+  it('counts a sacrificed amount once when the employer figure already includes it', () => {
+    const used = (pensionType: 'net_pay' | 'salary_sacrifice', pensionEmployee: number, pensionEmployer: number) =>
+      computeUkTaxWrappers({
+        accounts: [], allTransactions: [], pensionType, today: '2026-12-09',
+        payslips: [{ payDate: '2026-11-27', pensionEmployee, pensionEmployer }],
+      }).pensionUsed;
+
+    expect(used('salary_sacrifice', 200, 500)).toBe(500);
+    expect(used('net_pay', 200, 500)).toBe(700);
+    // An employer figure below the sacrifice cannot include it.
+    expect(used('salary_sacrifice', 200, 150)).toBe(350);
   });
 });

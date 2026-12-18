@@ -19,6 +19,7 @@ export function HistoricalNetWorthCard() {
     debts,
     netWorthHistory,
     payslips,
+    settings,
   } = useFinanceData();
   const [includeStudentLoan, setIncludeStudentLoan] = useState(false);
   const [range, setRange] = useState<'1m' | '1y' | 'all'>('all');
@@ -46,9 +47,10 @@ export function HistoricalNetWorthCard() {
       accounts: bankAccounts,
       allTransactions: mockTransactions,
       payslips,
+      pensionType: settings.pensionType,
       today,
     }),
-    [bankAccounts, mockTransactions, payslips, today],
+    [bankAccounts, mockTransactions, payslips, settings.pensionType, today],
   );
 
   const isaPct = Math.min(100, (taxWrappers.isaUsed / taxWrappers.isaLimit) * 100);

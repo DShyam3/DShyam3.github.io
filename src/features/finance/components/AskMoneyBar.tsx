@@ -27,6 +27,7 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
     investmentHoldings,
     netWorthHistory,
     payslips,
+    settings,
     dismissedSuggestions,
   } = useFinanceData();
   const { forecast, ready } = balance;
@@ -55,6 +56,7 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
       accounts: bankAccounts,
       allTransactions: mockTransactions,
       payslips,
+      pensionType: settings.pensionType,
       today,
     });
     // Same gate as the card: before the bills load the forecast would leave them out.
@@ -70,7 +72,7 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
       safeToSpend,
       today,
     });
-  }, [submitted, mockTransactions, spendingLedger, bankAccounts, dismissedSuggestions, debts, investmentHoldings, netWorthHistory, payslips, forecast, ready, today]);
+  }, [submitted, mockTransactions, spendingLedger, bankAccounts, dismissedSuggestions, debts, investmentHoldings, netWorthHistory, payslips, settings.pensionType, forecast, ready, today]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
