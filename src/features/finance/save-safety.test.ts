@@ -5,11 +5,13 @@ import {
   editedFields,
   inChunks,
   latestOwnRow,
+  latestSavedList,
   listGenerationOf,
   planRowDeletes,
   planRowWrites,
   orderUpdates,
   recordSeen,
+  recurringRowsLoaded,
   SEEN_GENERATIONS_KEPT,
   scopeToProfile,
   materialiseBudgetForProfile,
@@ -205,6 +207,41 @@ describe('saveKeysBlockedBy', () => {
     for (const key of ['settings', 'goals', 'accounts', 'budget', 'recurrings', 'transactions', 'recurring_templates']) {
       expect(ALL_GUARDED_SAVE_KEYS.has(key)).toBe(true);
     }
+  });
+});
+
+describe('recurringRowsLoaded', () => {
+  it('stays true through a refresh of the same profile, whose keys are not blocked', () => {
+    expect(recurringRowsLoaded(true, saveKeysBlockedBy([]))).toBe(true);
+    expect(recurringRowsLoaded(true, saveKeysBlockedBy(['goals']))).toBe(true);
+  });
+
+  it('is false before the first load, through a profile switch, and when either list failed', () => {
+    expect(recurringRowsLoaded(false, saveKeysBlockedBy([]))).toBe(false);
+    expect(recurringRowsLoaded(true, ALL_GUARDED_SAVE_KEYS)).toBe(false);
+    expect(recurringRowsLoaded(true, saveKeysBlockedBy(['recurring_bills']))).toBe(false);
+    expect(recurringRowsLoaded(true, saveKeysBlockedBy(['transactions']))).toBe(false);
+  });
+});
+
+describe('latestSavedList', () => {
+  const row = (name: string, created_at: string, is_default = false) => ({ name, created_at, is_default });
+
+  it('keeps only the newest save when an earlier list was never deleted', () => {
+    const rows = [
+      row('Old rent', '2026-12-01T10:00:00.5+00:00'),
+      row('Rent', '2026-12-01T10:00:00.45+01:00'),
+      row('New rent', '2026-12-02T10:00:00+00:00'),
+      row('Water', '2026-12-02T10:00:00+00:00'),
+      row('Default', '2026-12-03T10:00:00+00:00', true),
+    ];
+    expect(latestSavedList(rows).map(r => r.name)).toEqual(['New rent', 'Water']);
+  });
+
+  it('returns nothing for defaults only, no rows and a failed read', () => {
+    expect(latestSavedList([row('Default', '2026-12-03T10:00:00+00:00', true)])).toEqual([]);
+    expect(latestSavedList([])).toEqual([]);
+    expect(latestSavedList(null)).toEqual([]);
   });
 });
 
