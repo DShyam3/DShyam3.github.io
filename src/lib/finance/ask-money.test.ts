@@ -23,7 +23,7 @@ describe('answerFinanceQuestion', () => {
       includeStudentLoan: false,
       today: '2026-12-09',
     }),
-    taxWrappers: computeUkTaxWrappers({ accounts: [], allTransactions: [], payslips: [], today: '2026-12-09' }),
+    taxWrappers: computeUkTaxWrappers({ accounts: [], allTransactions: [], payslips: [], pensionType: 'net_pay', today: '2026-12-09' }),
     safeToSpend: safeToSpendUntilPayday({
       forecast: { available: false, reason: 'no_cash_account', points: [], events: [], overdue: [], unplaced: [], excluded: [] },
       accounts: [{ type: 'checking', balance: 5000 }], today: '2026-06-15',
@@ -41,6 +41,22 @@ describe('answerFinanceQuestion', () => {
     const nw = answerFinanceQuestion('What is my net worth?', ctx);
     expect(nw.headline).toContain('£5,000.00');
     expect(nw.headline).toContain('Safe to spend is not available yet.');
+  });
+
+  it('shows pension paid in this tax year against the allowance', () => {
+    const taxWrappers = computeUkTaxWrappers({
+      accounts: [],
+      allTransactions: [],
+      payslips: [
+        { payDate: '2026-11-27', pensionEmployee: 400, pensionEmployer: 300 },
+        { payDate: '2026-03-27', pensionEmployee: 500, pensionEmployer: 600 }, // prior tax year
+      ],
+      pensionType: 'net_pay',
+      today: '2026-12-09',
+    });
+    const a = answerFinanceQuestion('ISA & Pension', { ...ctx, taxWrappers });
+    expect(a.headline).toContain('£700.00 / £60,000 Pension');
+    expect(a.detail).toContain('£59,300.00 Pension headroom');
   });
 
   describe('top merchants', () => {

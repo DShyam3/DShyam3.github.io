@@ -8,8 +8,9 @@
  * vs. valuation attribution, and tracks UK £20k ISA & £60k Pension allowances.
  */
 
-import type { BankAccount, MockTransaction } from './types';
+import type { BankAccount, FinanceSettings, MockTransaction } from './types';
 import type { NetWorthPoint } from './history';
+import type { Payslip } from './payslip';
 
 export interface NetWorthHistoryPoint {
   /** YYYY-MM */
@@ -242,10 +243,11 @@ export function reconstructNetWorthHistory(params: {
 export function computeUkTaxWrappers(params: {
   accounts: readonly Pick<BankAccount, 'id' | 'name' | 'type'>[];
   allTransactions: readonly Pick<MockTransaction, 'name' | 'amount' | 'date' | 'bankAccountId' | 'accountId'>[];
-  payslips: readonly { payDate: string; employeePension?: number; employerPension?: number }[];
+  payslips: readonly Pick<Payslip, 'payDate' | 'pensionEmployee' | 'pensionEmployer'>[];
+  pensionType: FinanceSettings['pensionType'];
   today: string;
 }): UkTaxWrapperProgress {
-  const { accounts, allTransactions, payslips, today } = params;
+  const { accounts, allTransactions, payslips, pensionType, today } = params;
   const year = Number(today.slice(0, 4)) || 2026;
   const monthDay = today.slice(5, 10);
   const startYear = monthDay >= '04-06' ? year : year - 1;
@@ -274,7 +276,11 @@ export function computeUkTaxWrappers(params: {
   let pensionUsed = 0;
   for (const slip of payslips) {
     if (slip.payDate < taxYearStart || slip.payDate > taxYearEnd) continue;
-    pensionUsed += (slip.employeePension ?? 0) + (slip.employerPension ?? 0);
+    // Under salary sacrifice the employer figure includes the sacrificed amount, as in `jobPackage`.
+    // shortcut: reads low under relief at source (no tax relief added), for payslips from before a move to sacrifice,
+    // and where a sacrifice payslip prints only the employer's own share; store the method per payslip to fix these.
+    const sacrificed = pensionType === 'salary_sacrifice' && slip.pensionEmployer >= slip.pensionEmployee;
+    pensionUsed += slip.pensionEmployer + (sacrificed ? 0 : slip.pensionEmployee);
   }
 
   const isaLimit = 20_000;
