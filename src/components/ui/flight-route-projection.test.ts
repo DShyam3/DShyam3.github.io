@@ -66,6 +66,18 @@ describe('flight-route-projection', () => {
     expect(frame.path).toHaveLength(3);
   });
 
+  it('uses the full great-circle path if any stored waypoint is malformed', () => {
+    const origin = { lat: 51, lon: -1 };
+    const destination = { lat: 52, lon: 5 };
+    const fallback = buildRouteMapFrame(origin, destination, 320, 128);
+    for (const point of [null, {}, '1,2', [1], [1, 2, 3], ['1', 2], [NaN, 1], [1, Infinity], [91, 0], [0, -181]]) {
+      const trackPoints = [[51, -1], point, [52, 5]] as [number, number][];
+      const frame = buildRouteMapFrame(origin, destination, 320, 128, { trackPoints });
+      expect(frame.path).toEqual(fallback.path);
+      expect(frame.plane).toEqual(fallback.plane);
+    }
+  });
+
   it('converts HexMapData unit vectors back to degrees', () => {
     // London (~51.5°N, 0°E): ux = 0, uy = -sin(51.5°), uz = cos(51.5°)
     const rad = (51.5 * Math.PI) / 180;

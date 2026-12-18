@@ -1,4 +1,4 @@
-import { haversineKm, type GeoPoint } from './travel-routes';
+import { haversineKm, validCoord, type GeoPoint } from './travel-routes';
 
 export const TRACK_FILE_MAX_BYTES = 10 * 1024 * 1024;
 export const TRACK_MAX_STORED_POINTS = 160;
@@ -10,10 +10,6 @@ export interface ParsedTrack {
   rawCount: number;
   points: TrackTuple[];
   distanceKm: number;
-}
-
-function validCoord(lat: number, lon: number): boolean {
-  return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
 }
 
 function round4(n: number): number {

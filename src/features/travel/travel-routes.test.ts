@@ -7,6 +7,7 @@ import {
   filterTransportItems,
   greatCirclePoints,
   haversineKm,
+  isRecordedTrack,
   parseAirportCoords,
   resolveLeg,
   splitAntimeridian,
@@ -21,6 +22,14 @@ const SAMPLE_PACKED = [
 ].join('\n');
 
 const airports = parseAirportCoords(SAMPLE_PACKED);
+
+it('accepts complete tracks within the stored coordinate and waypoint limits', () => {
+  expect(isRecordedTrack([[-90, -180], [90, 180]])).toBe(true);
+  expect(isRecordedTrack(Array(500).fill([0, 0]))).toBe(true);
+  expect(isRecordedTrack(Array(501).fill([0, 0]))).toBe(false);
+  expect(isRecordedTrack([[0, 0]])).toBe(false);
+  expect(isRecordedTrack(null)).toBe(false);
+});
 
 function makeFlight(overrides: Partial<TravelItinerary> = {}): TravelItinerary {
   return {

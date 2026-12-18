@@ -22,6 +22,11 @@ it('moves by distance over uneven and duplicate GPS samples', () => {
   expect(replayPosition(leg, 0, view, projection)?.x).toBe(400);
 });
 
+it('replays the estimated route when a saved track contains an invalid point', () => {
+  const invalid = { ...leg, trackPoints: [[0, 0], null, [0, 10]] as [number, number][] };
+  expect(sampleLegPathAt(invalid, 0.5)).toEqual(sampleLegPathAt({ ...leg, trackPoints: null }, 0.5));
+});
+
 it('keeps a short ferry visible and pointing north', () => {
   const boat: MapReplayLeg = { ...leg, kind: 'ferry', trackPoints: [[0, 0], [0.01, 0]] };
   expect(replayPosition(boat, 0.5, view, projection)?.angle).toBeCloseTo(-Math.PI / 2);
