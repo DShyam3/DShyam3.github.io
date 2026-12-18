@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Payslip, PayslipTotals } from '@/lib/finance/payslip';
 import {
-  axisMoney, barHeights, daysUntilText, moneyTicks, sharePercent, employerInitials, monthlyPay, paydayMoveNote, payShare, percentOf, taxMonthIndex,
+  axisMoney, barHeights, daysUntilText, moneyTicks, sharePercent, employerInitials, monthlyPay, payBar, paydayMoveNote, payShare, percentOf, taxMonthIndex,
 } from './overview-model';
 
 const slip = (payDate: string, gross: number, net: number): Payslip => ({
@@ -89,7 +89,15 @@ describe('moneyTicks, axisMoney and sharePercent', () => {
   });
 });
 
-describe('payShare', () => {
+describe('payBar and payShare', () => {
+  it('limits the bar width but keeps the actual percentage after refunds', () => {
+    expect(payBar(1100, 1000)).toEqual({ pct: 100, label: '110%' });
+    expect(payBar(-100, 1000)).toEqual({ pct: 0, label: '−10%' });
+    expect(payBar(-1, 1000)).toEqual({ pct: 0, label: '−<1%' });
+    expect(payBar(50, 200)).toEqual({ pct: 25, label: '25%' });
+    expect(payBar(1, 1000)).toEqual({ pct: 0.1, label: '<1%' });
+    expect(payBar(5, 0)).toEqual({ pct: 0, label: undefined });
+  });
   const totals = { count: 1, gross: 1000, incomeTax: 150, nationalInsurance: 60, pensionEmployee: 50, pensionEmployer: 0, studentLoan: 40, otherDeductions: 0, net: 700 } as PayslipTotals;
   it('is a share of gross', () => {
     expect(payShare(totals).map(r => r.pct)).toEqual([70, 15, 6, 5, 4]);
@@ -101,6 +109,12 @@ describe('payShare', () => {
     const rows = payShare({ ...totals, net: totals.net - 200, otherDeductions: 200 });
     expect(rows[rows.length - 1]).toMatchObject({ key: 'other', amount: 200 });
     expect(Math.round(rows.reduce((n, r) => n + r.pct, 0))).toBe(100);
+  });
+  it('prints the true shares when a tax refund takes pay above gross', () => {
+    const rows = payShare({ ...totals, incomeTax: -100, nationalInsurance: 0, pensionEmployee: 0, studentLoan: 0, otherDeductions: -50, net: 1150 });
+    expect(rows.map(r => [r.key, r.pct, r.share])).toEqual([
+      ['net', 100, '115%'], ['tax', 0, '−10%'], ['ni', 0, '0%'], ['pension', 0, '0%'], ['loan', 0, '0%'], ['other', 0, '−5%'],
+    ]);
   });
 });
 

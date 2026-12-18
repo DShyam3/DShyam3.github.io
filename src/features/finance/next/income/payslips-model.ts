@@ -187,10 +187,6 @@ export function studentLoanRepaid(slips: readonly Payslip[]): { total: number; c
   };
 }
 
-/** Pay as a share of gross, 0 to 100, for the bars. */
-export const shareOf = (amount: number, gross: number) =>
-  gross > 0 ? Math.min(100, Math.max(0, (amount / gross) * 100)) : 0;
-
 /** The figures a payslip form edits, in the order a payslip states them. */
 export const PAYSLIP_MONEY = [
   { key: 'gross', label: 'Gross pay' },

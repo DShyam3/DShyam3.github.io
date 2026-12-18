@@ -17,7 +17,7 @@ import { pathForIncome } from './paths';
 import { EmployerMark, useEmployerOrgs } from './EmployerMark';
 import { taxYearLabel } from './payslips-model';
 import {
-  axisMoney, barHeights, daysUntilText, moneyTicks, sharePercent, monthlyPay, paydayMoveNote, payShare, percentOf,
+  axisMoney, barHeights, daysUntilText, moneyTicks, monthlyPay, paydayMoveNote, payShare, percentOf,
 } from './overview-model';
 
 const CARD = 'rounded-2xl border border-border bg-card shadow-sm';
@@ -184,7 +184,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
                   <div className="flex justify-between gap-2">
                     <span className="min-w-0 truncate">{row.label}</span>
                     <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
-                      <span className="text-xs text-muted-foreground">{sharePercent(row.pct)}</span>
+                      <span className="text-xs text-muted-foreground">{row.share}</span>
                       <b>{formatGBPNoPence(row.amount)}</b>
                     </span>
                   </div>
@@ -206,11 +206,11 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
           <Link to={pathForIncome('breakdown')} className={LINK}>Full breakdown →</Link>
         </div>
         {hasSalary ? (
-          <div className="grid grid-cols-2 gap-3 [&>*:last-child]:col-span-2 [@container(min-width:40rem)]:grid-cols-5 [@container(min-width:40rem)]:[&>*:last-child]:col-span-1">
+          <div className="grid grid-cols-2 gap-3 [&>*:last-child]:col-span-2 [@container(min-width:48rem)]:grid-cols-5 [@container(min-width:48rem)]:[&>*:last-child]:col-span-1">
             {periods.map(p => (
-              <div key={p.label} className="flex min-w-0 flex-col gap-1 rounded-xl bg-muted px-4 py-3">
+              <div key={p.label} className="flex min-w-0 flex-col gap-1 rounded-xl bg-muted px-3 py-3">
                 <Label>{p.label}</Label>
-                <b className="break-words text-lg">{p.label === 'Hour' ? formatGBP(p.net) : formatGBPNoPence(p.net)}</b>
+                <b className="break-words text-base">{p.label === 'Hour' ? formatGBP(p.net) : formatGBPNoPence(p.net)}</b>
                 <span className="break-words text-xs text-muted-foreground">
                   of {p.label === 'Hour' ? formatGBP(p.gross) : formatGBPNoPence(p.gross)}{p.unit}
                 </span>
