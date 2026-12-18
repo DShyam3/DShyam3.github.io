@@ -24,7 +24,8 @@ const CARD = 'rounded-2xl border border-border bg-card shadow-sm';
 const PERIODS = ['annual', 'monthly', 'weekly', 'daily', 'hourly'] as const;
 type Rates = Record<(typeof PERIODS)[number], number>;
 
-// Week, day and hour drop out on a narrow card, so the table never scrolls sideways.
+// Week, day and hour drop out on a narrow card, so the table fits it. A figure
+// too long even then scrolls inside its card, never the page.
 const cell = (p: (typeof PERIODS)[number]) => (p === 'annual' || p === 'monthly' ? '' : 'hidden [@container(min-width:32rem)]:table-cell');
 
 const fmt = (period: (typeof PERIODS)[number], n: number) => (period === 'annual' ? formatGBPNoPence(n) : formatGBP(n));
@@ -48,7 +49,7 @@ function Row({ label, note, rates, sign }: { label: string; note?: ReactNode; ra
       <th scope="row" className="min-w-0 break-words py-3 pr-2 text-left font-normal">
         {label} {note && <span className="text-muted-foreground">{note}</span>}
       </th>
-      {PERIODS.map(p => <td key={p} className={cn('py-3 pl-2 text-right', cell(p))}>{sign}{fmt(p, rates[p])}</td>)}
+      {PERIODS.map(p => <td key={p} className={cn('whitespace-nowrap py-3 pl-2 text-right', cell(p))}>{sign}{fmt(p, rates[p])}</td>)}
     </tr>
   );
 }
@@ -58,7 +59,7 @@ function Foot({ label, rates, tone, sign }: { label: string; rates: Rates; tone:
     <tfoot>
       <tr className={cn('border-t border-border font-bold', tone)}>
         <th scope="row" className="py-3 pr-2 text-left">{label}</th>
-        {PERIODS.map(p => <td key={p} className={cn('py-3 pl-2 text-right', cell(p))}>{sign}{fmt(p, rates[p])}</td>)}
+        {PERIODS.map(p => <td key={p} className={cn('whitespace-nowrap py-3 pl-2 text-right', cell(p))}>{sign}{fmt(p, rates[p])}</td>)}
       </tr>
     </tfoot>
   );
@@ -83,7 +84,7 @@ function SliceTable({ rows, salary }: { rows: SliceRow[]; salary: number }) {
           </span>
         )}
       </div>
-      <div className="min-w-0 [container-type:inline-size]">
+      <div className="min-w-0 overflow-x-auto [container-type:inline-size]">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-right text-xs text-muted-foreground">
@@ -130,39 +131,46 @@ const minimumValue = (r: MinimumRow, n: number) =>
 
 /** Pay, days off and pension set against the legal floor. */
 function MinimumsTable({ rows }: { rows: MinimumRow[] }) {
+  // Four columns do not fit a phone, so there the minimum sits under its label instead.
+  const side = 'hidden [@container(min-width:28rem)]:table-cell';
   return (
     <section aria-label="Against the UK minimum" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-6')}>
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-bold">Against the UK minimum</h2>
         <span className="text-sm text-muted-foreground">What the law guarantees any full-time employee in 2026/27, next to your job.</span>
       </div>
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-right text-xs text-muted-foreground">
-            <th scope="col" className="py-2 text-left font-normal"><span className="sr-only">Measure</span></th>
-            <th scope="col" className="py-2 pl-3 font-normal">Minimum</th>
-            <th scope="col" className="py-2 pl-3 font-normal">Yours</th>
-            <th scope="col" className="py-2 pl-3 font-normal">Difference</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(r => {
-            const under = r.gap < 0;
-            const gap = r.unit === 'days' ? `${Math.abs(r.gap)} days` : minimumValue(r, Math.abs(r.gap));
-            return (
-              <tr key={r.key} className="border-t border-border text-right tabular-nums">
-                <th scope="row" className="py-3 text-left font-normal">{r.label}</th>
-                <td className="py-3 pl-3 text-muted-foreground">{minimumValue(r, r.minimum)}</td>
-                <td className="py-3 pl-3 font-bold">{minimumValue(r, r.yours)}</td>
-                <td className={cn('py-3 pl-3 font-bold', under ? 'text-chart-5' : 'text-positive')}>
-                  {r.gap === 0 ? 'At the minimum' : `${under ? '−' : '+'}${gap}`}
-                  {r.worth !== undefined && <span className="block text-xs font-normal text-muted-foreground">worth {formatGBPNoPence(r.worth)} a year</span>}
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="min-w-0 overflow-x-auto [container-type:inline-size]">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-right text-xs text-muted-foreground">
+              <th scope="col" className="py-2 text-left font-normal"><span className="sr-only">Measure</span></th>
+              <th scope="col" className={cn('py-2 pl-3 font-normal', side)}>Minimum</th>
+              <th scope="col" className="py-2 pl-3 font-normal">Yours</th>
+              <th scope="col" className="py-2 pl-3 font-normal">Difference</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(r => {
+              const under = r.gap < 0;
+              const gap = r.unit === 'days' ? `${Math.abs(r.gap)} days` : minimumValue(r, Math.abs(r.gap));
+              return (
+                <tr key={r.key} className="border-t border-border text-right tabular-nums">
+                  <th scope="row" className="py-3 text-left font-normal">
+                    {r.label}
+                    <span className="block text-xs text-muted-foreground [@container(min-width:28rem)]:hidden">Minimum {minimumValue(r, r.minimum)}</span>
+                  </th>
+                  <td className={cn('py-3 pl-3 text-muted-foreground', side)}>{minimumValue(r, r.minimum)}</td>
+                  <td className="py-3 pl-3 font-bold">{minimumValue(r, r.yours)}</td>
+                  <td className={cn('py-3 pl-3 font-bold', under ? 'text-chart-5' : 'text-positive')}>
+                    {r.gap === 0 ? 'At the minimum' : <span className="whitespace-nowrap">{under ? '−' : '+'}{gap}</span>}
+                    {r.worth !== undefined && <span className="block text-xs font-normal text-muted-foreground">worth {formatGBPNoPence(r.worth)} a year</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       <span className="text-xs text-muted-foreground">
         National Living Wage {formatGBP(UK_MINIMUMS.hourlyWage)} an hour (21 and over), counted over 260 paid days a year. Leave is 5.6 weeks, at most 28 days, bank holidays included. Pension minimums are 3% from the employer and 8% in all, of earnings between £6,240 and £50,270, once you earn £10,000. Assumes a five-day week.
       </span>
@@ -233,7 +241,7 @@ export function PayBreakdown() {
             <h2 className="text-base font-bold">From salary to take-home</h2>
             <span className="text-xs text-muted-foreground">{Math.round(breakdownWorkingDays)} days a year · {settings.workingHoursPerDay} h a day</span>
           </div>
-          <div className="flex min-w-0 flex-col gap-5 [container-type:inline-size]">
+          <div className="flex min-w-0 flex-col gap-5 overflow-x-auto [container-type:inline-size]">
             <table className="w-full text-sm">
               <Head title="Package" />
               <tbody>
