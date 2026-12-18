@@ -187,12 +187,6 @@ const Index = () => {
     selectTarget(cluster.inspector);
   };
 
-  const inspectExperienceTarget = () => {
-    const expCluster =
-      clusters.find((c) => c.id === 'cluster-experience') ?? clusters[0];
-    selectTarget(expCluster.inspector);
-  };
-
   return (
     <AppShell layout="workspace">
       <div
@@ -222,9 +216,6 @@ const Index = () => {
                   className={`home-mode-tab relative ${active ? 'home-mode-tab--active' : ''}`}
                   onClick={() => {
                     setActiveMode(modeId);
-                    if (modeId === 'experience') {
-                      inspectExperienceTarget();
-                    }
                   }}
                 >
                   {active && (
@@ -335,7 +326,6 @@ const Index = () => {
               </div>
               <FactCards
                 onOpenExperience={() => {
-                  inspectExperienceTarget();
                   setActiveMode('experience');
                 }}
               />
