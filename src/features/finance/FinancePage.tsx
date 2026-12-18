@@ -157,6 +157,11 @@ function FinanceView() {
   const activeTab = tabFromPath(surfaceSeg, sectionSeg);
   const activeSurface = surfaceForTab(activeTab);
   const setActiveTab = (tab: TabKey) => navigate(pathForTab(tab));
+  // A section is drawn only once the data is in, so its file is fetched beside
+  // the data rather than after it. lazy() reports a download that fails.
+  useEffect(() => {
+    sectionChunks[activeTab]().catch(() => {});
+  }, [activeTab]);
   const figures = useHiddenFigures();
   // The not-loaded notice disappears once a retry reads every table, taking
   // its focused button with it. Focus then goes to the notice's slot, which
@@ -960,8 +965,12 @@ function FinanceView() {
           {/* Keyed, so a section that failed does not leave its error on every
               other one, and a slow one says so instead of leaving the last
               section on screen (the router's transition would hold it). */}
+          {/* Nothing is drawn before the first main load: state starts at
+              its defaults, which a section would state as fact (£0.00, "No
+              transactions yet"). A read may take two 25 s tries before the
+              notice above can name it, so a reload is offered only after. */}
           {!nothingLoaded && <FinanceSectionBoundary key={activeTab}>
-            <Suspense fallback={<FinanceSectionLoading />}>
+            {!hasLoaded ? <FinanceSectionLoading slowAfterMs={60_000} /> : <Suspense fallback={<FinanceSectionLoading />}>
               {activeTab === 'dashboard' && <DashboardSurface toggleRecurringPaid={toggleRecurringPaid} />}
               {activeTab === 'tax-income' && <IncomeSurface onMoreSettings={() => setIsSettingsOpen(true)} />}
               {activeTab === 'budget' && <BudgetSurface totalSpent={totalSpent} />}
@@ -1039,7 +1048,7 @@ function FinanceView() {
                   bankAccounts={bankAccounts}
                 />
               )}
-            </Suspense>
+            </Suspense>}
           </FinanceSectionBoundary>}
           </>}
           </div>

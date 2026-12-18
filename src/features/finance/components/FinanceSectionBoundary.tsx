@@ -3,12 +3,12 @@ import { Button } from '@/components/ui/button';
 import { isLoadFailure } from '@/components/layout/RouteErrorBoundary';
 
 /** Module loading is separate from database loading; neither may hide a failure forever. */
-export function FinanceSectionLoading() {
+export function FinanceSectionLoading({ slowAfterMs = 15_000 }: { slowAfterMs?: number }) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
-    const timer = window.setTimeout(() => setSlow(true), 15_000);
+    const timer = window.setTimeout(() => setSlow(true), slowAfterMs);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [slowAfterMs]);
 
   return (
     <div role="status" className="py-16 text-center text-sm font-sans space-y-3">
