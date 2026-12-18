@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useEducation, useExperience } from '@/hooks/useResume';
 import { cn } from '@/lib/utils';
 import { employerLogo } from '../../employer-logo';
@@ -19,14 +19,17 @@ export function useEmployerOrgs(): EmployerOrg[] {
   );
 }
 
-/** An employer's logo on a white tile, or its initials when the site holds no logo for it. */
+/** An employer's logo on a white tile, or its initials when the site holds no logo for it or the logo fails to load twice. */
 export function EmployerMark({ employer, orgs, small = false }: { employer?: string; orgs: readonly EmployerOrg[]; small?: boolean }) {
   const logo = employerLogo(employer, orgs);
+  // One entry per failed load: a stalled download usually works the second time.
+  const [failed, setFailed] = useState<string[]>([]);
+  const tries = failed.filter(src => src === logo).length;
   const size = small ? 'size-6 rounded-md' : 'size-9 rounded-xl';
-  if (logo) {
+  if (logo && tries < 2) {
     return (
       <span aria-hidden="true" className={cn('grid shrink-0 place-items-center bg-white ring-1 ring-black/10', small ? 'p-1' : 'p-2', size)}>
-        <img src={logo} alt="" className="size-full object-contain" />
+        <img key={`${logo} ${tries}`} src={logo} alt="" onError={() => setFailed(list => [...list, logo])} className="size-full object-contain" />
       </span>
     );
   }
