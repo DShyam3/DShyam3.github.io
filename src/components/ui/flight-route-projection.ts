@@ -1,4 +1,4 @@
-import { greatCirclePoints, type GeoPoint } from '@/features/travel/travel-routes';
+import { greatCirclePoints, isRecordedTrack, type GeoPoint } from '@/features/travel/travel-routes';
 
 const DEG_TO_RAD = Math.PI / 180;
 export const RAD_TO_DEG = 180 / Math.PI;
@@ -78,7 +78,7 @@ export function buildRouteMapFrame(
   const padY = options?.paddingY ?? Math.max(20, height * 0.16);
 
   const geoPath: GeoPoint[] =
-    options?.trackPoints && options.trackPoints.length >= 2
+    isRecordedTrack(options?.trackPoints)
       ? options.trackPoints.map(([lat, lon]) => ({ lat, lon }))
       : greatCirclePoints(origin, destination, 64);
 

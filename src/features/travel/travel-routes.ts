@@ -11,6 +11,19 @@ export interface AirportCoord {
 
 export type AirportCoordsMap = ReadonlyMap<string, AirportCoord>;
 
+export function validCoord(lat: number, lon: number): boolean {
+  return Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
+}
+
+// Stored JSON can contain malformed waypoints. Skipping one would invent a segment.
+export function isRecordedTrack(value: unknown): value is [number, number][] {
+  if (!Array.isArray(value) || value.length < 2 || value.length > 500) return false;
+  for (const point of value) {
+    if (!Array.isArray(point) || point.length !== 2 || !validCoord(point[0], point[1])) return false;
+  }
+  return true;
+}
+
 export const TRANSPORT_KINDS: readonly TravelTransportKind[] = ['flight', 'train', 'ferry', 'bus', 'drive'];
 
 export const TRANSPORT_LABELS: Record<TravelTransportKind, string> = {
@@ -371,7 +384,7 @@ export function aggregateRoutes(legs: ResolvedLeg[]): {
       : [leg.destination, leg.origin];
     const key = `${leg.kind}:${first.key}--${second.key}`;
     const existing = routeMap.get(key);
-    const legTrack = leg.item.track_points && leg.item.track_points.length >= 2 ? leg.item.track_points : null;
+    const legTrack = isRecordedTrack(leg.item.track_points) ? leg.item.track_points : null;
     if (existing) {
       existing.count++;
       existing.totalDistanceKm = Math.round((existing.totalDistanceKm + leg.distanceKm) * 10) / 10;

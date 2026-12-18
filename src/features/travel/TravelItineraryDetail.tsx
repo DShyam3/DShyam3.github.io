@@ -7,7 +7,7 @@ import { formatDate } from '@/lib/format-date';
 import { TravelJournalEditor } from './TravelJournalEditor';
 import { airportCountry, countryName, type AirportCountries } from './journal-flights';
 import type { TravelItinerary } from './journal-types';
-import { isTransportKind, resolveLeg, useAirportCoords } from './travel-routes';
+import { isRecordedTrack, isTransportKind, resolveLeg, useAirportCoords } from './travel-routes';
 import { parseTrackFile } from './travel-tracks';
 import type { JournalController } from './useTravelJournal';
 
@@ -32,7 +32,8 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
   const [error, setError] = useState('');
   const trackInputRef = useRef<HTMLInputElement>(null);
   const { askDelete, deleteDialog } = useDeleteConfirm();
-  const hasTrack = Boolean(item.track_points && item.track_points.length >= 2);
+  const hasTrack = item.track_points != null;
+  const track = isRecordedTrack(item.track_points) ? item.track_points : null;
   const canAttachTrack = isAdmin && isTransportKind(item.kind);
 
   async function handleTrackUpload(file: File | undefined) {
@@ -61,7 +62,8 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
     ...(item.origin || item.destination ? [['From', place(item.origin)], ['To', place(item.destination)]] as [string, string][] : []),
     ['Trip', trip?.title ?? 'Not assigned'],
     ['Status', statusLabel[item.status]],
-    ...(hasTrack ? [['Recorded track', `${item.track_points!.length} pts${item.distance_km ? ` · ${Math.round(item.distance_km).toLocaleString('en-GB')} km` : ''}`] as [string, string]] : []),
+    ...(track ? [['Recorded track', `${track.length} pts${item.distance_km ? ` · ${Math.round(item.distance_km).toLocaleString('en-GB')} km` : ''}`] as [string, string]] : []),
+    ...(isAdmin && hasTrack && !track ? [['Recorded track', 'Invalid coordinates. Replace or clear the track.'] as [string, string]] : []),
     ...(isAdmin ? [['Visibility', item.is_public ? 'Published' : 'Private'] as [string, string]] : []),
     ...(isAdmin && item.source_name ? [['Source', item.source_name] as [string, string]] : []),
   ];
@@ -106,7 +108,7 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
         destCoord={resolved?.destination ?? null}
         originCountryCode={originCountry}
         destCountryCode={destCountry}
-        trackPoints={item.track_points}
+        trackPoints={track}
         distanceKm={resolved?.distanceKm ?? item.distance_km ?? null}
         durationMinutes={resolved?.durationMinutes ?? item.duration_minutes ?? null}
         durationEstimated={resolved?.durationEstimated}
@@ -145,7 +147,7 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
           {hasTrack ? <Route className="mr-1 h-3 w-3" /> : <Upload className="mr-1 h-3 w-3" />}
           {hasTrack ? 'Replace track' : 'Upload track (KML/GPX)'}
         </Button>
-        {hasTrack && <Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => { void journal.saveTrack(item, null); }}>Clear track</Button>}
+        {hasTrack && <Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => { setError(''); journal.saveTrack(item, null).catch(err => setError(err instanceof Error ? err.message : 'Could not clear the track.')); }}>Clear track</Button>}
       </>}
       <Button size="sm" variant="ghost" disabled={journal.busy} onClick={remove}><Trash2 className="mr-1 h-3 w-3" />Delete</Button>
     </div>}

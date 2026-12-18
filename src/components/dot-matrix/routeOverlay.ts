@@ -2,7 +2,7 @@ import { latLngToCell } from 'h3-js';
 import type { MapProjection } from '@/lib/mapProjections';
 import type { TravelTransportKind } from '@/features/travel/journal-types';
 import { vehicleMarker } from './vehicleMarker';
-import { greatCirclePoints, haversineKm, splitAntimeridian, type GeoPoint } from '@/features/travel/travel-routes';
+import { greatCirclePoints, haversineKm, isRecordedTrack, splitAntimeridian, type GeoPoint } from '@/features/travel/travel-routes';
 import { projectToGlobe, type GlobeView } from './globeProjection';
 import type { SelectedHex } from './globeHelpers';
 import type { ShownRes } from './hexLevels';
@@ -66,7 +66,7 @@ const legPathCache = new WeakMap<LegPath, PathPoint[][]>();
 function legPath(leg: LegPath): PathPoint[][] {
   const hit = legPathCache.get(leg);
   if (hit) return hit;
-  const points = leg.trackPoints && leg.trackPoints.length >= 2
+  const points = isRecordedTrack(leg.trackPoints)
     ? leg.trackPoints.map(([lat, lon]) => ({ lat, lon }))
     : greatCirclePoints(leg.a, leg.b, Math.max(24, Math.min(56, Math.round((leg.distanceKm ?? 5000) / 200) + 18)));
   let total = 0;
