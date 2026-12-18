@@ -221,6 +221,7 @@ export interface PlanHeadlineInput {
   openBirthday?: boolean;
   /** Allowance days those breaks borrow from next leave year. */
   openNextYearLeave?: number;
+  /** Days off those breaks add to what is already booked. */
   openOff: number;
   /** Allowance not yet booked. */
   remaining: number;
@@ -228,7 +229,7 @@ export interface PlanHeadlineInput {
   carryOver?: number;
 }
 
-const leaveDaysLabel = (n: number): string => `${fmtDays(n)} ${n === 1 ? 'leave day' : 'leave days'}`;
+const leaveDaysLabel = (n: number): string => `${fmtDays(n)} ${n > 0 && n <= 1 ? 'leave day' : 'leave days'}`;
 
 export const planHeadline = ({
   openCount,
@@ -250,13 +251,15 @@ export const planHeadline = ({
           : `Use 0 leave days${nextPart}`;
     const tail =
       spare <= 0
-        ? ' — uses your full allowance.'
+        ? openLeave > 0
+          ? ' — uses your full allowance.'
+          : ' — your allowance is already fully booked.'
         : carryOver > 0
           ? spare > carryOver
             ? ` — ${fmtDays(carryOver)} to carry over and ${leaveDaysLabel(spare - carryOver)} still left.`
             : ` — ${leaveDaysLabel(spare)} left to carry over.`
           : ` — ${leaveDaysLabel(spare)} still left.`;
-    return `${spend} for ${openOff} days off${tail}`;
+    return `${spend} for ${openOff} more ${openOff === 1 ? 'day' : 'days'} off${tail}`;
   }
   return remaining > 0 ? `All planned. ${leaveDaysLabel(remaining)} left to use as you like.` : 'Your allowance is fully booked.';
 };

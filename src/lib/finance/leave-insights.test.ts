@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { UserHoliday } from './holiday-core';
+import { calendarDays, type UserHoliday } from './holiday-core';
 import { summarizeLeaveYear } from './leave-insights';
 import { planOptimalHolidays } from './holiday-planner';
 
@@ -209,5 +209,68 @@ describe('summarizeLeaveYear', () => {
     );
     expect(withActive.projected!.totalLeaveDays).toBe(5 + withActive.projected!.leaveDays);
     expect(withActive.projected!.totalLeaveDays).toBeLessThan(withDefault.projected!.totalLeaveDays);
+  });
+
+  describe('the gain from a plan', () => {
+    const england = 'england-and-wales' as const;
+    const plannedFor = (
+      year: number,
+      holidays: UserHoliday[],
+      optimizeFor: 'best_value' | 'max_days',
+      allowance = 25,
+      extra: { policy?: { leaveYearStartMonth: number }; birthday?: { month: number; day: number }; birthdayLeaveEnabled?: boolean } = {},
+    ) => {
+      const asOf = '2026-12-18';
+      const plan = planOptimalHolidays({
+        year, annualAllowance: allowance, existingHolidays: holidays, region: england, optimizeFor, asOfDate: year === 2026 ? asOf : undefined, ...extra,
+      });
+      return { plan, r: summarizeLeaveYear({ year, asOf, allowance, holidays, region: england, plan, ...extra }) };
+    };
+    /** Calendar days inside the recommended breaks and outside the booked one, counted one by one. */
+    const newDaysOff = (plan: ReturnType<typeof planOptimalHolidays>, bookedStart: string, bookedEnd: string) =>
+      new Set(
+        plan.bridges
+          .filter(b => b.recommended)
+          .flatMap(b => [...calendarDays(b.breakStartDate, b.breakEndDate)].map(d => d.iso))
+          .filter(d => d < bookedStart || d > bookedEnd),
+      ).size;
+
+    it('leaves out days already booked when a planned break joins them', () => {
+      const { plan, r } = plannedFor(2026, [hol('a', '2026-12-21', '2026-12-24', 4)], 'best_value', 25, {
+        birthdayLeaveEnabled: true, birthday: { month: 12, day: 30 },
+      });
+      // 19-28 December is booked; 29-31 December joins it to the New Year weekend.
+      expect(r.daysOff).toBe(10);
+      expect(plan.bridges.filter(b => b.recommended).map(b => b.totalDaysOff)).toEqual([16]);
+      expect(r.projected).toMatchObject({ leaveDays: 3, daysOff: 6, totalLeaveDays: 7, totalDaysOff: 16 });
+    });
+
+    it('counts a planned break joined to leave that began in the year before', () => {
+      const { plan, r } = plannedFor(2027, [hol('a', '2026-12-29', '2027-01-05', 5)], 'best_value');
+      expect(r.daysOff).toBe(0);
+      expect(plan.bridges.some(b => b.recommended && b.startDate === '2027-01-06')).toBe(true);
+      expect(r.projected!.daysOff).toBe(newDaysOff(plan, '2026-12-25', '2027-01-05'));
+      expect(r.projected!.totalDaysOff).toBe(37);
+    });
+
+    it('does not count leave booked in the year after as a gain', () => {
+      const { plan, r } = plannedFor(2026, [hol('a', '2027-01-04', '2027-01-08', 5)], 'max_days');
+      expect(r.projected!.daysOff).toBe(newDaysOff(plan, '2027-01-01', '2027-01-10'));
+    });
+
+    it('counts days borrowed from next leave year as leave', () => {
+      const { plan, r } = plannedFor(2028, [], 'max_days', 5);
+      expect(plan.recommendedNextYearLeaveDays).toBeGreaterThan(0);
+      expect(r.projected!.leaveDays).toBe(plan.recommendedLeaveDays + plan.recommendedNextYearLeaveDays);
+      expect(r.projected!.efficiency).toBe(Math.round((r.projected!.daysOff / r.projected!.leaveDays) * 100) / 100);
+    });
+
+    it('never gives the best plan more days than the leave it is compared with', () => {
+      // Five days in a year whose end would otherwise borrow four more from January.
+      const r = summarizeLeaveYear({ ...base, year: 2028, holidays: [hol('a', '2028-06-05', '2028-06-09', 5)], region: england });
+      expect(r.leaveDays).toBe(5);
+      // Nine days, four of them borrowed, would give 24.
+      expect(r.best).toMatchObject({ leaveDays: 5, daysOff: 18 });
+    });
   });
 });

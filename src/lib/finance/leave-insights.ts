@@ -256,7 +256,8 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
   };
   /** Plan summary whose days off come from merging the plan's own booked days, not the planner's per-bridge sum. */
   const summarize = (plan: ReturnType<typeof planOptimalHolidays>, budget: number, extraDays: Iterable<string>, daysOffOf: (runs: ReturnType<typeof mergeRuns>) => number): LeavePlanSummary => {
-    const total = plan.recommendedLeaveDays + (plan.recommendedUsesBirthday ? 1 : 0);
+    // Days borrowed from next leave year give days off too, so they count as leave.
+    const total = plan.recommendedLeaveDays + plan.recommendedNextYearLeaveDays + (plan.recommendedUsesBirthday ? 1 : 0);
     const planDaysOff = daysOffOf(mergeRuns([...extraDays, ...plan.bridges.filter(b => b.recommended).flatMap(b => b.datesToBook)]));
     return {
       leaveDays: total,
@@ -269,7 +270,7 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
           label: b.label,
           startDate: b.breakStartDate,
           endDate: b.breakEndDate,
-          leaveDays: b.leaveDaysRequired + (b.usesBirthdayDay ? 1 : 0),
+          leaveDays: b.workingDaysBooked,
           daysOff: b.totalDaysOff,
           usesBirthday: b.usesBirthdayDay,
         })),
@@ -281,7 +282,8 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
     const birthdayUsed = breaks.some(b => b.usesBirthday);
     const standard = Math.floor(leaveDays - (birthdayUsed ? 1 : 0));
     best = summarize(
-      planOptimalHolidays({ ...planBase, existingHolidays: [], annualAllowance: standard, birthdayLeaveEnabled: birthdayUsed }),
+      // Borrowing from next year would spend more days than the ones being compared.
+      planOptimalHolidays({ ...planBase, existingHolidays: [], annualAllowance: standard, birthdayLeaveEnabled: birthdayUsed, allowCrossYearBridges: false }),
       standard + (birthdayUsed ? 1 : 0),
       [],
       yearDaysOff,
@@ -304,18 +306,13 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
         asOfDate: year === asOfLeaveYear ? asOf : undefined,
       });
     const budget = Math.floor(effectiveAllowance) + (options.birthdayLeaveEnabled ? 1 : 0);
-    // Merge the planned days into the booked calendar so a bridge joining booked leave is not counted twice;
-    // half-day breaks stand alone and stay in the total.
-    const halfDaysOff = breaks.filter(b => b.leaveDays === HALF_DAY && b.daysOff === HALF_DAY).reduce((sum, b) => sum + b.daysOff, 0);
-    const merged = summarize(plan, budget, sortedBooked, runs => yearDaysOff(runs) + halfDaysOff);
-    const gain = merged.daysOff - daysOff;
-    projected = {
-      ...merged,
-      daysOff: gain,
-      efficiency: merged.leaveDays > 0 ? round2(gain / merged.leaveDays) : null,
-      totalLeaveDays: leaveDays + merged.leaveDays,
-      totalDaysOff: merged.daysOff,
-    };
+    // The gain is every run with the plan less every run already booked. A bridge joining booked leave is then
+    // counted once, even when that leave starts in another leave year. Once booked, such a break's days are listed
+    // under the year it starts in, so this year's booked total can differ from the plan's while the gain is the same.
+    const allDaysOff = (runs: ReturnType<typeof mergeRuns>): number => runs.reduce((sum, r) => sum + r.daysOff, 0);
+    const bookedDaysOff = allDaysOff(mergeRuns(sortedBooked));
+    const added = summarize(plan, budget, sortedBooked, runs => allDaysOff(runs) - bookedDaysOff);
+    projected = { ...added, totalLeaveDays: leaveDays + added.leaveDays, totalDaysOff: daysOff + added.daysOff };
   }
 
   return {
