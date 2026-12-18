@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   PROFILE_COLLECTIONS,
   coversAllProfileData,
   describeTables,
+  isSharedTable,
   SPENDING_ANSWERS,
   planFailedLoad,
   type FailedLoadInput,
@@ -97,5 +99,27 @@ describe('describeTables', () => {
 
   it('falls back to the table name with spaces', () => {
     expect(describeTables(['some_new_table'])).toBe('some new table');
+  });
+});
+
+describe('lists read beside the main load', () => {
+  const source = readFileSync(new URL('./FinanceDataContext.tsx', import.meta.url), 'utf8');
+  const waitedFor = source.match(/const readSideLists = [\s\S]*?\n {2}\]\), \[/)?.[0] ?? '';
+  const reads = [...source.matchAll(/\n {2}const (fetch\w+) = useCallback\(([\s\S]*?)\n {2}\}, \[/g)]
+    .map(([, name, body]) => ({ name, body }));
+
+  it('are all waited for before a section draws, so a late one never shows £0 or a default', () => {
+    expect(reads.length).toBeGreaterThanOrEqual(11);
+    expect(reads.map(r => r.name).filter(name => !waitedFor.includes(`${name}(`))).toEqual([]);
+  });
+
+  it('all report a failed read, so the notice names it', () => {
+    expect(reads.filter(r => !r.body.includes('sideReadFailed(')).map(r => r.name)).toEqual([]);
+  });
+
+  it('are named in plain words when they do not load', () => {
+    expect(describeTables(['dismissed_suggestions', 'student_loan_rates'])).toBe('hidden suggestions, student loan rates');
+    expect(isSharedTable('student_loan_rates')).toBe(true);
+    expect(isSharedTable('dismissed_suggestions')).toBe(false);
   });
 });

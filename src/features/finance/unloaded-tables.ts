@@ -23,6 +23,7 @@ const SHARED_TABLES: ReadonlySet<string> = new Set([
   'credit_bureaus',
   'holiday_defaults',
   'budget_presets',
+  'student_loan_rates',
 ]);
 
 /**
@@ -89,6 +90,8 @@ const LABELS: Readonly<Record<string, string>> = {
   transfer_dismissals: 'dismissed transfer pairs',
   transfer_single_legs: 'one-sided transfers',
   transaction_netting: 'matched refunds',
+  dismissed_suggestions: 'hidden suggestions',
+  student_loan_rates: 'student loan rates',
 };
 
 /** The lists that decide which rows count as spending. */

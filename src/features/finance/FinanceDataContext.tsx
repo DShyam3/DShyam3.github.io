@@ -473,7 +473,7 @@ function useProvideFinanceData() {
   const saveProgressRef = useRef(new Map<string, () => void>());
   /**
    * The profile whose main load last settled. `hasLoaded`, derived from it and
-   * `answersProfileId` below, is false until both are the selected profile's, so a
+   * `sideListsProfileId` below, is false until both are the selected profile's, so a
    * switch never shows the previous profile's figures under the new name,
    * while a refresh of the same profile leaves its section open.
    *
@@ -491,8 +491,7 @@ function useProvideFinanceData() {
   // self profile is the default; the switcher in the finance shell changes it,
   // and changing it refetches (7.2d).
   // The snapshot series 7.4 has been recording nightly. Read separately from
-  // the mount batch: it is per-profile history rather than current state, and
-  // the surfaces that show it can tolerate arriving a moment later.
+  // the mount batch: it is per-profile history rather than current state.
   const [netWorthHistory, setNetWorthHistory] = useState<
     { capturedOn: string; netWorth: number; assets: number; liabilities: number }[]
   >([]);
@@ -519,11 +518,11 @@ function useProvideFinanceData() {
   const [transactionNettingAvailable, setTransactionNettingAvailable] = useState(false);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<ReadonlySet<string>>(new Set());
   const [profileId, setProfileId] = useState<string | null>(null);
-  // The profile whose transfer and refund answers are in. They decide which rows
-  // count as spending, so no figure shows before them. A read that fails counts
-  // as in: waiting longer would not help, and the not-loaded notice names it.
-  const [answersProfileId, setAnswersProfileId] = useState<string | null>(null);
-  const hasLoaded = profileId !== null && loadedProfileId === profileId && answersProfileId === profileId;
+  // The profile whose separately read lists are in (readSideLists). Transfers and
+  // refunds decide which rows count as spending, and an empty payslip, history or
+  // rates list reads as £0 or a default, so nothing shows before them.
+  const [sideListsProfileId, setSideListsProfileId] = useState<string | null>(null);
+  const hasLoaded = profileId !== null && loadedProfileId === profileId && sideListsProfileId === profileId;
   // What is shown as not loaded, each with the profile it was recorded for so
   // a switch in flight never shows one profile's list under another's name
   // (unloaded-tables.ts). `tables` comes from the main load: collections
@@ -576,8 +575,11 @@ function useProvideFinanceData() {
     // they never show the previous profile's rows meanwhile. A quick switch
     // back empties the first profile's too, so it counts as not loaded.
     setLoadedProfileId(null);
-    setAnswersProfileId(null);
+    setSideListsProfileId(null);
     sideRowsForRef.current = new Map();
+    // Every list is read again for this profile. A name kept from an earlier
+    // visit would stick once the shared rates had loaded under another profile.
+    setUnloadedLists({ profileId: null, lists: [] });
     setTransfers([]);
     setPayslips([]);
     setPayslipReconciliations([]);
@@ -780,10 +782,6 @@ function useProvideFinanceData() {
     );
   }, [isAdmin]);
 
-  useEffect(() => {
-    void fetchTransfers(profileId);
-  }, [fetchTransfers, profileId]);
-
   const saveTransfer = async (t: Omit<ProfileTransfer, 'id'> & { id?: string }) => {
     if (!isAdmin) return;
     const row = {
@@ -806,8 +804,7 @@ function useProvideFinanceData() {
 
   /* ---- Payslips (7.7) ---------------------------------------------------
      Their own table rather than part of the big fetch: they are captured a
-     handful of times a year, and a surface that does not show them has no
-     reason to load them. */
+     handful of times a year. */
   const fetchPayslips = useCallback(async (forProfile: string | null) => {
     if (!isAdmin || !forProfile) {
       setPayslips([]);
@@ -846,10 +843,6 @@ function useProvideFinanceData() {
     })));
   }, [isAdmin]);
 
-  useEffect(() => {
-    void fetchPayslips(profileId);
-  }, [fetchPayslips, profileId]);
-
   /* ---- Published student loan interest parameters ----------------------
      RPI, cap, Plan 2's full-rate income and Bank Rate, by the date SLC
      applies them. Reference data rather than anyone's own: every profile
@@ -862,8 +855,11 @@ function useProvideFinanceData() {
       .from('finance_student_loan_rates')
       .select('id, is_default, effective_from, rpi_percent, cap_percent, plan2_lower_threshold, plan2_upper_threshold, bank_rate_percent, source')
       .order('effective_from', { ascending: true });
+    // Shared rows, so they suit whichever profile is on screen by now.
+    const shownFor = currentProfileRef.current;
     if (error) {
       console.warn('student loan rates unavailable', error.message);
+      if (shownFor && !studentLoanRatesLoadedRef.current) sideReadFailed('student_loan_rates', shownFor, () => {});
       return;
     }
     const rows = (data ?? []).map(r => ({
@@ -880,9 +876,9 @@ function useProvideFinanceData() {
     // A row you entered for a date replaces the shipped row for the same date.
     const own = new Set(rows.filter(r => !r.isDefault).map(r => r.effectiveFrom));
     studentLoanRatesLoadedRef.current = true;
+    if (shownFor) sideReadLoaded('student_loan_rates', shownFor);
     setStudentLoanRates(rows.filter(r => !r.isDefault || !own.has(r.effectiveFrom)));
   }, [isAdmin]);
-  useEffect(() => { void fetchStudentLoanRates(); }, [fetchStudentLoanRates]);
 
   /** Adds or replaces your row for a date. */
   const saveStudentLoanRate = async (row: Omit<StoredStudentLoanRate, 'id' | 'isDefault'>) => {
@@ -947,10 +943,6 @@ function useProvideFinanceData() {
     })));
   }, [isAdmin]);
 
-  useEffect(() => {
-    void fetchPayslipReconciliations(profileId);
-  }, [fetchPayslipReconciliations, profileId]);
-
   const fetchPayslipReimbursementLinks = useCallback(async (forProfile: string | null) => {
     if (!isAdmin || !forProfile) {
       setPayslipReimbursementLinks([]);
@@ -984,10 +976,6 @@ function useProvideFinanceData() {
       confirmedAt: row.confirmed_at,
     })));
   }, [isAdmin]);
-
-  useEffect(() => {
-    void fetchPayslipReimbursementLinks(profileId);
-  }, [fetchPayslipReimbursementLinks, profileId]);
 
   /* ---- Confirmed internal transfers -----------------------------------
      Money moved between the owner's own accounts is neither income nor
@@ -1083,15 +1071,12 @@ function useProvideFinanceData() {
       .range(from, to), row => row.id);
     if (forProfile !== currentProfileRef.current) return;
     if (error) {
-      setDismissedSuggestions(new Set());
+      sideReadFailed('dismissed_suggestions', forProfile, () => setDismissedSuggestions(new Set()));
       return;
     }
+    sideReadLoaded('dismissed_suggestions', forProfile);
     setDismissedSuggestions(new Set((data ?? []).map(row => row.fingerprint)));
   }, [isAdmin]);
-
-  useEffect(() => {
-    void fetchDismissedSuggestions(profileId);
-  }, [fetchDismissedSuggestions, profileId]);
 
   /* Pairs a person has said are not transfers. Detection leaves a likely pair
      out of totals unless it is named here, so a failed read is flagged. */
@@ -1507,17 +1492,6 @@ function useProvideFinanceData() {
     })));
   }, [isAdmin]);
 
-  useEffect(() => {
-    let current = true;
-    void Promise.allSettled([
-      fetchTransferLinks(profileId),
-      fetchTransferDismissals(profileId),
-      fetchTransferSingleLegs(profileId),
-      fetchTransactionNetting(profileId),
-    ]).then(() => { if (current) setAnswersProfileId(profileId); });
-    return () => { current = false; };
-  }, [fetchTransferLinks, fetchTransferDismissals, fetchTransferSingleLegs, fetchTransactionNetting, profileId]);
-
   const decideTransferSingleLeg = async (
     transactionId: string,
     verdict: SingleLegVerdict,
@@ -1821,9 +1795,35 @@ function useProvideFinanceData() {
     );
   }, [isAdmin]);
 
+  /**
+   * Every list read beside the main load. A read that fails still settles:
+   * waiting longer would not help, and the not-loaded notice names it.
+   */
+  const readSideLists = useCallback((forProfile: string) => Promise.allSettled([
+    fetchTransfers(forProfile),
+    fetchPayslips(forProfile),
+    fetchPayslipReconciliations(forProfile),
+    fetchPayslipReimbursementLinks(forProfile),
+    fetchTransferLinks(forProfile),
+    fetchTransferDismissals(forProfile),
+    fetchTransferSingleLegs(forProfile),
+    fetchTransactionNetting(forProfile),
+    fetchDismissedSuggestions(forProfile),
+    fetchNetWorthHistory(forProfile),
+    // Shared by every profile, so once is enough.
+    studentLoanRatesLoadedRef.current ? undefined : fetchStudentLoanRates(),
+  ]), [
+    fetchTransfers, fetchPayslips, fetchPayslipReconciliations, fetchPayslipReimbursementLinks, fetchTransferLinks,
+    fetchTransferDismissals, fetchTransferSingleLegs, fetchTransactionNetting, fetchDismissedSuggestions,
+    fetchNetWorthHistory, fetchStudentLoanRates,
+  ]);
+
   useEffect(() => {
-    void fetchNetWorthHistory(profileId);
-  }, [fetchNetWorthHistory, profileId]);
+    if (!profileId) return;
+    let current = true;
+    void readSideLists(profileId).then(() => { if (current) setSideListsProfileId(profileId); });
+    return () => { current = false; };
+  }, [readSideLists, profileId]);
 
   const readBankAccounts = () => selectAllPages((from, to) => scoped(supabase.from('finance_bank_accounts').select('id, is_default, name, type, issuer, balance, annual_fee, credit_limit, opened_on, closed_on, sort_code, account_number_last4, interest_rate, use_case, emoji, color', { count: 'exact' }))
     .order('id').range(from, to), row => row.id);
@@ -2683,17 +2683,7 @@ function useProvideFinanceData() {
     const loaded = lastLoadedProfileRef.current === profileId;
     if (loaded && Date.now() - lastLoadedAtRef.current < maxAgeMs) return;
     void fetchSupabaseData({ skipStaticReference: true });
-    void fetchTransfers(profileId);
-    void fetchPayslips(profileId);
-    void fetchPayslipReconciliations(profileId);
-    void fetchPayslipReimbursementLinks(profileId);
-    void fetchTransferLinks(profileId);
-    void fetchTransferDismissals(profileId);
-    void fetchTransferSingleLegs(profileId);
-    void fetchTransactionNetting(profileId);
-    void fetchDismissedSuggestions(profileId);
-    void fetchNetWorthHistory(profileId);
-    if (!studentLoanRatesLoadedRef.current) void fetchStudentLoanRates();
+    void readSideLists(profileId);
   };
 
   // Everything shown as not loaded for the profile on screen.
@@ -2706,15 +2696,7 @@ function useProvideFinanceData() {
   const retryUnloaded = () => {
     if (!isAdmin || !profileId || loadingDb) return;
     void fetchSupabaseData();
-    void fetchTransfers(profileId);
-    void fetchPayslips(profileId);
-    void fetchPayslipReconciliations(profileId);
-    void fetchPayslipReimbursementLinks(profileId);
-    void fetchTransferLinks(profileId);
-    void fetchTransferDismissals(profileId);
-    void fetchTransferSingleLegs(profileId);
-    void fetchTransactionNetting(profileId);
-    void fetchNetWorthHistory(profileId);
+    void readSideLists(profileId);
   };
 
   /** Tables saved row by row, never whole (save-safety.ts). */
@@ -3507,7 +3489,11 @@ function useProvideFinanceData() {
   }, [mockTransactions, bankAccounts, transferLinks, transferDismissals, transferSingleLegs, isSelfProfile]);
 
   const spendingLedger = useMemo(() => applyTransactionNetting(mlCategorised, transactionNetting), [mlCategorised, transactionNetting]);
+  // Without this list a dismissed suggestion would be offered again, and "Apply
+  // all" would make it, so no suggestion is offered until the list loads.
+  const hiddenSuggestionsFailed = unloaded.includes('dismissed_suggestions');
   const transactionFixes = useMemo(() => {
+    if (hiddenSuggestionsFailed) return [];
     const alreadyNettedInflows = new Set(transactionNetting.map(n => n.inflowTransactionId));
     return buildTransactionFixes({
       transactions: mockTransactions,
@@ -3516,7 +3502,7 @@ function useProvideFinanceData() {
       alreadyNettedInflowIds: alreadyNettedInflows,
       dismissedFingerprints: dismissedSuggestions,
     }).filter(fix => fix.kind !== 'refund_match' || transactionNettingAvailable);
-  }, [mockTransactions, classifier, excludedIds, transactionNetting, transactionNettingAvailable, dismissedSuggestions]);
+  }, [mockTransactions, classifier, excludedIds, transactionNetting, transactionNettingAvailable, dismissedSuggestions, hiddenSuggestionsFailed]);
 
   const applyAllTransactionFixes = async (fixes: readonly TransactionFix[]): Promise<boolean> => {
     if (!isAdmin || !profileId || fixes.length === 0) return false;
@@ -3596,6 +3582,7 @@ function useProvideFinanceData() {
     applyTransactionFix,
     applyAllTransactionFixes,
     dismissedSuggestions,
+    hiddenSuggestionsFailed,
     dismissSuggestion,
     dismissSuggestions,
     updateProfile,

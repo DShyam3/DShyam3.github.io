@@ -54,6 +54,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
     recurrings,
     transactionFixes,
     dismissedSuggestions,
+    hiddenSuggestionsFailed,
     refreshAfterBankSync,
     hasLoaded,
     unloaded,
@@ -110,8 +111,7 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
 
   const hasAssistantCards =
     transactionFixes.length > 0 ||
-    Boolean(rebalanceProposal) ||
-    activeInsights.length > 0 ||
+    (!hiddenSuggestionsFailed && (Boolean(rebalanceProposal) || activeInsights.length > 0)) ||
     alerts.length > 0;
 
   const lastSyncedLabel = useMemo(() => {
@@ -152,8 +152,10 @@ export default function DashboardSurface({ toggleRecurringPaid }: { toggleRecurr
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/35 bg-card/60 px-5 py-3">
             <div className="flex items-center gap-2 text-xs font-sans text-muted-foreground">
-              <CheckCircle2 className="h-4 w-4 text-positive shrink-0" aria-hidden="true" />
-              <span className="font-medium text-foreground">All caught up</span>
+              {unloaded.length === 0 && <CheckCircle2 className="h-4 w-4 text-positive shrink-0" aria-hidden="true" />}
+              <span className="font-medium text-foreground">
+                {unloaded.length === 0 ? 'All caught up' : 'Suggestions may be missing until everything loads'}
+              </span>
               {lastSyncedLabel && <span>· last synced <span className="font-mono">{lastSyncedLabel}</span></span>}
             </div>
             {trueLayerStatus?.connected && (

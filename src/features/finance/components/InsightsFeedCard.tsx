@@ -21,7 +21,7 @@ const phraseInsight = (insight: FinanceInsight): string => {
 };
 
 export function InsightsFeedCard() {
-  const { spendingLedger, dismissedSuggestions, dismissSuggestion } = useFinanceData();
+  const { spendingLedger, dismissedSuggestions, hiddenSuggestionsFailed, dismissSuggestion } = useFinanceData();
   const today = toISODate(new Date());
 
   const insights = useMemo(() => {
@@ -29,7 +29,7 @@ export function InsightsFeedCard() {
     return deriveFinanceInsights(spendingLedger, radar.subscriptions, today, dismissedSuggestions);
   }, [spendingLedger, today, dismissedSuggestions]);
 
-  if (insights.length === 0) return null;
+  if (insights.length === 0 || hiddenSuggestionsFailed) return null;
 
   return (
     <section

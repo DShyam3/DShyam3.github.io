@@ -103,6 +103,17 @@ export interface PeopleSummary {
   openShares: OpenShare[];
 }
 
+/**
+ * The summary with nothing left to ask: only answers already given. For when
+ * the dismissed list did not load, so a question already answered is not asked
+ * again. A payment whose suggestion is held back counts as unmatched.
+ */
+export const answeredOnly = (summary: PeopleSummary): PeopleSummary => ({
+  people: summary.people.map(p => ({ ...p, matches: p.matches.filter(m => m.confirmed) })),
+  suggestions: [],
+  openShares: [],
+});
+
 const toPence = (amount: number): number => Math.round(amount * 100);
 
 /** Words that mark an own account or a company rather than a person. */
