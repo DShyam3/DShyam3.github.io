@@ -1,16 +1,17 @@
 # State
-Updated 2026-12-18. Branch `main`. `origin/main` includes `e84b6c89` (Pages run `50338142806`). The three items below are pushed to `main`; live check pending. Hosted migration `20261215080000` verified.
-## Travel, Income and Watchlist — pushed 2026-12-18
-- **Recorded tracks (Travel).** A bad track falls back to the great-circle route. Not checked: opening a flight with a bad track while signed in, and the owner notice and Clear track error.
-- **Payslip and Income percentages.** Browser-checked at 375 px on the local stack with a sample payslip.
-- **Watchlist Discover, Series fill.** Signed-out browser: 3 direct matches became 12 cards.
+Updated 2026-12-18. Branch `main`. `origin/main` is at `73b1de00` (Pages run `50342509838`). Hosted migration `20261215080000` verified.
+## Travel, Income and Watchlist — live in `73b1de00` via Pages run `50342509838`
+- **Recorded tracks (Travel).** A bad track falls back to the great-circle route. No hosted row holds a track yet, so this is a precaution: the fallback, owner notice and Clear track error are covered by tests and code review only.
+- **Payslip and Income percentages.** Live at 375 px: shares add up to 100% and the pay tiles stay on one line. A refund was seen only with a local sample payslip.
+- **Watchlist Discover, Series fill.** Signed out, 3 direct matches became 12 cards. Signed in and live: 13 cards, 11 of them fill. Open: the fill can reach twelve before later pages of closer matches are read; Show more still reads them.
 ## Finance — live in `e84b6c89`
+- **Profile switch — pushed 2026-12-18, live check pending.** Sections wait for the new profile's rows instead of showing the old figures. Checked on a slowed local stack: both directions, quick there and back, failing reads, and a bank sync ending after one and two switches. Reviewed by the `reviewer` agent; both findings fixed.
 - **Pay breakdown scroll and early zeros — live in `e84b6c89`** via Pages run `50338142806`. Checked live at 375 px on 20 Finance pages: no sideways scroll, and "Loading section…" instead of early zeros.
 - **Five live-check fixes — live in `a3f44d4a`.** Unnamed buttons, short inputs, sideways scroll on Transactions and Recurring, Uncategorised labels, the phone section picker and the section download retry. Checked live and signed in at 375 px.
 - **Save safety — live in `eee14b09`.** Bank sync no longer writes `category` or `is_reviewed` on stored rows. Loads wait up to 30 s for a late delete or save. A failed settings save keeps the dialog open. Checked on the local stack at 347 px.
 - `truelayer-sync` v62 deployed on 2026-12-18 with `--no-verify-jwt`, as before. It checks its caller itself, and `supabase/config.toml` does not record that. Its first scheduled run is 05:00 UTC on 19 December.
 - **Next:** check that the 05:00 UTC sync succeeded and that new unfiled rows are stored as `Uncategorised`. A one-time check is scheduled in the Claude app for 19 December 2026, 08:30.
-- Open: a category set during a real bank sync (unit tests only); payslips and loan rates load separately, so a late one can briefly show its empty state; a real iPhone; Safari for the section download retry; profile-switch figures (REHAUL_PLAN.md). The Year in review file failed once and loaded after a reload. The `a3f44d4a` fixes from its Opus review were tested but not reviewed again.
+- Open: a category set during a real bank sync (unit tests only); payslips, transfers and loan rates load separately, so a late one can briefly show its empty state, or count transfers as spending; a real iPhone; Safari for the section download retry; the Sync button can be pressed again after a switch during a sync (the server refuses it). The Year in review file failed once and loaded after a reload. The `a3f44d4a` fixes from its Opus review were tested but not reviewed again.
 ## TV library — live in `87c1368b` via Pages run `50066235844`
 - Hosted migration `20261216150000` applied and verified. The view uses `security_invoker` and grants only SELECT to anon and authenticated. Live REST responses matched across 474 shows, 1,198 seasons, 14,084 episodes and 5,810 watched marks. JSON fell from 2,196,286 to 952,366 bytes.
 - Signed-out Chrome at 1280 and 390 px: one HTTP 200 view request each, no fallback, no page errors, no overflow.
