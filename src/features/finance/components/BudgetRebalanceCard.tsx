@@ -24,6 +24,7 @@ export function BudgetRebalanceCard() {
     saveDataToSupabase,
     spendingLedger,
     dismissedSuggestions,
+    hiddenSuggestionsFailed,
     dismissSuggestion,
   } = useFinanceData();
   const [busy, setBusy] = useState(false);
@@ -45,7 +46,7 @@ export function BudgetRebalanceCard() {
     }));
   }, [proposal]);
 
-  if (!proposal) return null;
+  if (!proposal || hiddenSuggestionsFailed) return null;
 
   const primary = proposal.suggestions[0]!;
   const secondary = proposal.suggestions[1];

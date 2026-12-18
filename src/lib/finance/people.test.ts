@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  answeredOnly,
   hideFingerprint,
   matchFingerprint,
   parsePayee,
@@ -358,6 +359,24 @@ describe('summarisePeople: confirmed links and open shares', () => {
       split: 3, paidShares: 1, shareAmount: 30, daysOpen: 40,
     }]);
     expect(run(rows, { netting, dismissed: new Set([settledFingerprint('p1')]) }).openShares).toEqual([]);
+  });
+
+  it('answeredOnly keeps confirmed repayments and asks nothing', () => {
+    const rows = [
+      parent('p1', 90, 'BELLA ITALIA', '2026-11-02'),
+      inflow('i1', 'Sam Rivera', 30, '2026-11-05', ''),
+      parent('p2', 40, 'BELLA ITALIA', '2026-11-20'),
+      inflow('i2', 'Priya Nair', 20, '2026-11-21', ''),
+    ];
+    const full = run(rows, { netting: [link('n1', 'p1', 'i1')] });
+    expect(full.suggestions.map(m => m.inflowId)).toEqual(['i2']);
+    expect(full.openShares).toHaveLength(1);
+    const held = answeredOnly(full);
+    expect(held.suggestions).toEqual([]);
+    expect(held.openShares).toEqual([]);
+    // The held-back payment reads as unmatched, so it can still be linked by hand.
+    expect(Object.fromEntries(held.people.map(x => [x.key, x.matches.map(m => m.inflowId)]))).toEqual({ 'RIVERA S': ['i1'], 'NAIR P': [] });
+    expect(held.people.map(x => x.payments)).toEqual(full.people.map(x => x.payments));
   });
 
   it('no open share once k-1 repayments have arrived', () => {
