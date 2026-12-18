@@ -228,8 +228,10 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
     setSaving(false);
     if (!saved) return;
     setSettings(current => current === settings ? updated : current);
-    const off = bridges.reduce((n, b) => n + b.totalDaysOff, 0);
-    toast({ title: bridges.length === 1 ? `Booked ${bridges[0].label}` : `Booked ${bridges.length} breaks`, description: `${off} days off.` });
+    // Several at once is always the whole plan. One alone may rely on the rest for its length, so it gives the days booked.
+    toast(bridges.length === 1
+      ? { title: `Booked ${bridges[0].label}`, description: `${daysLabel(bridges[0].workingDaysBooked)} booked.` }
+      : { title: `Booked ${bridges.length} breaks`, description: `${openOff} more days off.` });
   };
   // Every entry booked in this leave year, so a wrong booking can be taken back out.
   const entries = holidays
@@ -251,7 +253,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
   const openLeave = open.reduce((n, b) => n + b.leaveDaysRequired, 0);
   const openUsesBirthday = open.some(b => b.usesBirthdayDay);
   const openNextYearLeave = open.reduce((n, b) => n + (b.nextYearLeaveDays ?? 0), 0);
-  const openOff = open.reduce((n, b) => n + b.totalDaysOff, 0);
+  const openOff = insight.projected?.daysOff ?? 0;
   const effectiveAllowance = insight.allowance;
   const usedPct = Math.min(100, Math.max(0, Math.round((insight.allowanceUsed / Math.max(1, effectiveAllowance)) * 100)));
   const bars = compareBars({
