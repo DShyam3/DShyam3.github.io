@@ -66,8 +66,11 @@ export function reviewKeyAction(
   }
 }
 
-// `Wants` and `Needs` are the buckets an old statement import used. They say
-// nothing a budget can file, so they count as no category at all.
+/** The one name shown for a transaction nobody has filed. */
+export const UNCATEGORISED = 'Uncategorised';
+
+// `Wants` and `Needs` are the buckets the bank sync used to fall back to. They
+// say nothing a budget can file, so they count as no category at all.
 const UNCATEGORISED_LABELS = new Set(['', 'uncategorised', 'uncategorized', 'general', 'to review', 'wants', 'needs']);
 
 /** True when a transaction has no meaningful category yet and belongs in the exception queue. */

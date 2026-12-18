@@ -225,7 +225,7 @@ export function StudentLoanTimeline({
           onChange={e => { setPlaying(false); setPaused(false); setIndex(Number(e.target.value)); }}
           aria-label="Month"
           aria-valuetext={`${monthLabel(month.date)}, ${formatGBP(shownBalance)} owed`}
-          className="h-2 flex-1 cursor-pointer accent-primary"
+          className="h-2 flex-1 cursor-pointer accent-primary [@media(pointer:coarse)]:h-11"
         />
       </div>
 

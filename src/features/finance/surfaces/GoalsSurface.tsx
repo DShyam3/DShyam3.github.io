@@ -498,6 +498,7 @@ export default function GoalsSurface() {
                     variant="ghost"
                     size="icon"
                     onClick={() => handleDeleteGoal(goal.id)}
+                    aria-label={`Delete ${goal.name}`}
                     className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -641,6 +642,7 @@ export default function GoalsSurface() {
                         variant="ghost"
                         size="icon"
                         onClick={() => handleDeleteContribution(goal.id, c.id)}
+                        aria-label={`Delete contribution from ${c.date}`}
                         className="h-7 w-7 text-destructive hover:text-destructive shrink-0 self-end sm:self-center"
                       >
                         <X className="h-3.5 w-3.5" />

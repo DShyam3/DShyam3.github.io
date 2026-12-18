@@ -525,7 +525,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
 
             {sortedAllocationData.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
-                <PieIcon className="h-8 w-8 text-muted-foreground/30 mb-2 animate-pulse" />
+                <PieIcon className="h-8 w-8 text-muted-foreground/30 mb-2" />
                 <span className="text-xs font-mono">Add holding assets or cash to view allocation</span>
               </div>
             ) : (

@@ -1,4 +1,5 @@
 import { isDueThisMonth } from '../finance-defaults';
+import { isUncategorisedTransaction } from '@/lib/finance/review';
 import type { BudgetCategory, MockTransaction, RecurringBill } from '@/features/finance/finance-types';
 
 export const CATEGORY_CHART_COLORS = [
@@ -30,6 +31,9 @@ export const isTxInCategory = (tx: MockTransaction, cat?: BudgetCategory): boole
   const catNameLower = cat.name.toLowerCase();
   const txCatLower = (tx.category || '').toLowerCase();
   if (txCatLower === catNameLower) return true;
+  // The loose match below would file a blank under every group, and
+  // "Uncategorised" under an item called "Cat".
+  if (isUncategorisedTransaction(tx)) return false;
   return cat.items.some(item => {
     const itemNameLower = item.name.toLowerCase();
     return txCatLower === itemNameLower || txCatLower.includes(itemNameLower) || itemNameLower.includes(txCatLower);

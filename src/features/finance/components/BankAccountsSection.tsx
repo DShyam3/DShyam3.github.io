@@ -349,7 +349,7 @@ export default function BankAccountsSection() {
             >
               <ChevronDown className={cn('h-4 w-4 transition-transform', !showClosedAccounts && '-rotate-90')} aria-hidden="true" />
               <span>Closed accounts ({closedAccounts.length})</span>
-              <span className="text-muted-foreground/70">· hidden from active balances, history preserved</span>
+              <span>· hidden from active balances, history preserved</span>
             </button>
             {showClosedAccounts && (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 opacity-80">

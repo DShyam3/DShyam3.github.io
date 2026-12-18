@@ -722,9 +722,6 @@ serve(async (req) => {
         if (primary === 'rent_and_mortgage' || primary === 'housing') {
           return 'Housing'
         }
-        if (primary === 'bills_and_utilities' || list.includes('utility')) {
-          return 'Needs'
-        }
         if (primary === 'transport' || list.includes('auto_and_transport') || list.includes('public_transport')) {
           return 'Transportation'
         }
@@ -746,7 +743,7 @@ serve(async (req) => {
         if (primary === 'savings' || primary === 'investments') {
           return 'Savings'
         }
-        return 'Wants' // default fallback
+        return 'Uncategorised'
       }
 
       const DAY_MS = 24 * 60 * 60 * 1000

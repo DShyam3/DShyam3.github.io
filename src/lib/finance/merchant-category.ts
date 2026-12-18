@@ -14,7 +14,7 @@
 import { applyCategoryRules, type CategoryRule } from './category-rules';
 import { canonicalMerchantName, merchantSlug, normaliseMerchant, resolveMerchant } from './merchant';
 import { MERCHANT_DIRECTORY } from './merchant-directory';
-import { isUncategorisedTransaction } from './review';
+import { isUncategorisedTransaction, UNCATEGORISED } from './review';
 import type { MockTransaction } from './types';
 
 export type DirectoryCategory =
@@ -151,8 +151,11 @@ const categoryFromSpelling = (raw: string): DirectoryCategory | null => {
 
 /**
  * The categories transactions are shown with: rules first, then the brand
- * list for rows still without a category. A row whose shown category differs
- * from the stored one carries the stored one in `storedCategory`.
+ * list for rows still without a category, then one name for what is left, so
+ * a bucket such as `Wants` never heads a spending list beside `Uncategorised`.
+ * A blank stays blank: payday detection reads it as "not known". A row whose
+ * shown category differs from the stored one carries the stored one in
+ * `storedCategory`.
  */
 export function applyReadTimeCategories<T extends MockTransaction>(
   transactions: readonly T[],
@@ -162,7 +165,7 @@ export function applyReadTimeCategories<T extends MockTransaction>(
   return ruled.map((tx, i) => {
     const stored = transactions[i]!;
     const category = !tx.userModified && isUncategorisedTransaction(tx)
-      ? merchantCategoryFor(tx.merchant || tx.name) ?? tx.category
+      ? merchantCategoryFor(tx.merchant || tx.name) ?? (tx.category.trim() && UNCATEGORISED)
       : tx.category;
     // An untouched row stays the same object: saves and the stale-list check
     // recognise a row read from the database by identity.

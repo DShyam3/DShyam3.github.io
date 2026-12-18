@@ -1,6 +1,12 @@
 import type { TabKey } from './surfaces';
 
 /**
+ * Asks once more when a download fails. A lazy() section keeps its first
+ * failure until the page reloads, so one dropped connection would cost a reload.
+ */
+export const again = <T>(load: () => Promise<T>) => () => load().catch(load);
+
+/**
  * Every finance section's chunk, keyed by the tab that shows it.
  *
  * Each section is split out so Home does not download the charting and dialog
@@ -10,21 +16,21 @@ import type { TabKey } from './surfaces';
  * forgotten in the other; `satisfies` fails the build if a tab has no chunk.
  */
 export const sectionChunks = {
-  dashboard: () => import('./surfaces/DashboardSurface'),
-  transactions: () => import('./tabs/TransactionsTab'),
-  budget: () => import('./surfaces/BudgetSurface'),
-  recurrings: () => import('./tabs/RecurringsTab'),
-  transfers: () => import('./surfaces/TransfersSurface'),
-  'cash-flow': () => import('./surfaces/CashFlowSurface'),
-  merchants: () => import('./surfaces/MerchantsSurface'),
-  'year-review': () => import('./surfaces/YearReviewSurface'),
-  forecast: () => import('./surfaces/ForecastSurface'),
-  goals: () => import('./surfaces/GoalsSurface'),
-  scenarios: () => import('./surfaces/ScenariosSurface'),
-  accounts: () => import('./surfaces/AccountsSurface'),
-  debts: () => import('./surfaces/DebtsSurface'),
-  'student-loan': () => import('./surfaces/StudentLoanSurface'),
-  investments: () => import('./tabs/InvestmentsTab'),
-  retirement: () => import('./surfaces/RetirementSurface'),
-  'tax-income': () => import('./next/income/IncomePage'),
+  dashboard: again(() => import('./surfaces/DashboardSurface')),
+  transactions: again(() => import('./tabs/TransactionsTab')),
+  budget: again(() => import('./surfaces/BudgetSurface')),
+  recurrings: again(() => import('./tabs/RecurringsTab')),
+  transfers: again(() => import('./surfaces/TransfersSurface')),
+  'cash-flow': again(() => import('./surfaces/CashFlowSurface')),
+  merchants: again(() => import('./surfaces/MerchantsSurface')),
+  'year-review': again(() => import('./surfaces/YearReviewSurface')),
+  forecast: again(() => import('./surfaces/ForecastSurface')),
+  goals: again(() => import('./surfaces/GoalsSurface')),
+  scenarios: again(() => import('./surfaces/ScenariosSurface')),
+  accounts: again(() => import('./surfaces/AccountsSurface')),
+  debts: again(() => import('./surfaces/DebtsSurface')),
+  'student-loan': again(() => import('./surfaces/StudentLoanSurface')),
+  investments: again(() => import('./tabs/InvestmentsTab')),
+  retirement: again(() => import('./surfaces/RetirementSurface')),
+  'tax-income': again(() => import('./next/income/IncomePage')),
 } satisfies Record<TabKey, () => Promise<unknown>>;
