@@ -20,8 +20,8 @@ function dayClass(d: CalendarDay): string {
       ? 'bg-gradient-to-r from-transparent from-50% to-primary to-50%'
       : 'bg-gradient-to-l from-transparent from-50% to-primary to-50%'),
     d.kind === 'free' && d.weekend && 'text-muted-foreground',
-    d.kind === 'free' && d.bank && 'font-bold text-positive underline underline-offset-4',
     d.kind === 'free' && d.around && 'bg-primary/10',
+    d.kind === 'free' && d.bank && 'border border-positive bg-positive/15 font-bold text-positive',
     d.today && 'ring-2 ring-foreground',
   );
 }
@@ -31,7 +31,7 @@ const SWATCHES: { label: string; className: string }[] = [
   { label: 'Half day', className: 'border border-dashed border-primary bg-gradient-to-r from-transparent from-50% to-primary to-50%' },
   { label: 'Suggested', className: 'border-2 border-dashed border-primary' },
   { label: 'Day off around it', className: 'bg-primary/10' },
-  { label: 'Bank holiday', className: 'border border-positive bg-positive/10' },
+  { label: 'Bank holiday', className: 'border border-positive bg-positive/15' },
   { label: 'Birthday day off', className: 'bg-chart-4' },
   { label: 'Sick', className: 'bg-chart-5' },
 ];

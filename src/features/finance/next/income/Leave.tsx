@@ -61,7 +61,7 @@ const loadPrefs = (year: number): PlanPrefs => {
 const STRIP_CLASS: Record<BreakRow['strip'][number], string> = {
   leave: 'bg-primary',
   planned: 'border-2 border-dashed border-primary',
-  bank: 'border border-positive bg-positive/10',
+  bank: 'border border-positive bg-positive/15',
   off: 'bg-primary/10',
 };
 const BAR_CLASS = { booked: 'bg-primary', plan: 'bg-positive', last: 'bg-muted-foreground' } as const;
