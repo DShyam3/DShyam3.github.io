@@ -6,8 +6,8 @@ import { estimatePayslipBikTax, formatPayslipLineLabel, groupPayslipLines, type 
 import type { UkPensionMethod, UkTaxRegion } from '@/lib/finance/uk-tax-core';
 import type { PayslipTransactionCandidate, ReconciliationTransaction } from '@/lib/finance/payslip-reconciliation';
 import { formatGBP } from '../../utils/calculations';
-import { sharePercent } from './overview-model';
-import { shareOf, takenOff } from './payslips-model';
+import { payBar } from './overview-model';
+import { takenOff } from './payslips-model';
 import { EmployerMark, type EmployerOrg } from './EmployerMark';
 
 const chip = 'rounded-full px-2 py-1 text-xs';
@@ -121,19 +121,18 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
               <table className="w-full table-fixed text-sm" aria-label="From pay to take-home">
                 <thead>
                   <tr className="text-left text-xs text-muted-foreground">
-                    <th scope="col" className="w-2/5 py-2 font-normal">From pay to take-home</th>
+                    <th scope="col" className="w-1/3 py-2 font-normal">From pay to take-home</th>
                     <th scope="col" className="py-2 font-normal">Share of pay</th>
-                    <th scope="col" className="w-1/4 py-2 pl-4 text-right font-normal">Amount</th>
+                    <th scope="col" className="w-28 py-2 pl-4 text-right font-normal">Amount</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr className="border-t border-border">
                     <th scope="row" className="py-3 pr-4 text-left font-normal">Salary</th>
-                    <td className="py-3"><Bar pct={p.gross > 0 ? 100 : 0} label={p.gross > 0 ? '100%' : undefined} className="bg-border" /></td>
-                    <td className="py-3 pl-4 text-right tabular-nums">{formatGBP(p.gross)}</td>
+                    <td className="py-3"><Bar {...payBar(p.gross, p.gross)} className="bg-border" /></td>
+                    <td className="py-3 pl-4 whitespace-nowrap text-right tabular-nums">{formatGBP(p.gross)}</td>
                   </tr>
                   {rows.map(r => {
-                    const pct = shareOf(r.amount, p.gross);
                     const hasBikSubRow = r.label === 'Income tax' && bikTax !== null;
                     const rowPad = hasBikSubRow ? 'pt-3 pb-1' : 'py-3';
                     return (
@@ -143,8 +142,8 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
                             <span>{r.label}</span>
                             {r.note && <span className="block text-xs text-muted-foreground">{r.note}</span>}
                           </th>
-                          <td className={rowPad}><Bar pct={pct} label={p.gross > 0 && r.amount > 0 ? sharePercent(pct) : undefined} className={r.bar} /></td>
-                          <td className={`${rowPad} pl-4 text-right tabular-nums`}>{takenOff(r.amount, formatGBP)}</td>
+                          <td className={rowPad}><Bar {...payBar(r.amount, p.gross)} className={r.bar} /></td>
+                          <td className={`${rowPad} pl-4 whitespace-nowrap text-right tabular-nums`}>{takenOff(r.amount, formatGBP)}</td>
                         </tr>
                         {hasBikSubRow && (
                           <tr className="text-xs text-muted-foreground">
@@ -152,13 +151,9 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
                               ↳ On benefits (est. {Math.round(bikTax.rate * 100)}%)
                             </th>
                             <td className="pb-3 pt-0">
-                              <Bar
-                                pct={shareOf(bikTax.tax, p.gross)}
-                                label={p.gross > 0 ? sharePercent(shareOf(bikTax.tax, p.gross)) : undefined}
-                                className="bg-chart-5/50"
-                              />
+                              <Bar {...payBar(bikTax.tax, p.gross)} className="bg-chart-5/50" />
                             </td>
-                            <td className="pb-3 pl-4 pt-0 text-right tabular-nums">~{takenOff(bikTax.tax, formatGBP)}</td>
+                            <td className="pb-3 pl-4 pt-0 whitespace-nowrap text-right tabular-nums">~{takenOff(bikTax.tax, formatGBP)}</td>
                           </tr>
                         )}
                       </Fragment>
@@ -168,8 +163,8 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
                 <tfoot>
                   <tr className="border-t-2 border-foreground/20 font-bold">
                     <th scope="row" className="py-3 pr-4 text-left">Take-home</th>
-                    <td className="py-3"><Bar pct={shareOf(p.net, p.gross)} label={p.gross > 0 ? sharePercent(shareOf(p.net, p.gross)) : undefined} className="bg-positive" /></td>
-                    <td className="py-3 pl-4 text-right tabular-nums text-positive">{formatGBP(p.net)}</td>
+                    <td className="py-3"><Bar {...payBar(p.net, p.gross)} className="bg-positive" /></td>
+                    <td className="py-3 pl-4 whitespace-nowrap text-right tabular-nums text-positive">{formatGBP(p.net)}</td>
                   </tr>
                 </tfoot>
               </table>

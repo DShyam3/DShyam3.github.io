@@ -1,7 +1,7 @@
 /** Pure arithmetic behind the Income overview: no React, no clock. */
 
 import { localCalendarDay } from '@/lib/finance/dates';
-import type { Payslip, PayslipTotals } from '@/lib/finance/payslip';
+import { grossSharePercent, type Payslip, type PayslipTotals } from '@/lib/finance/payslip';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -92,12 +92,23 @@ export const axisMoney = (n: number): string =>
 export const sharePercent = (pct: number): string =>
   pct > 0 && pct < 0.5 ? '<1%' : `${Math.round(pct)}%`;
 
+/** Refunds can take pay above gross. Only the bar width has a ceiling. */
+export function payBar(amount: number, gross: number) {
+  const share = grossSharePercent(amount, gross);
+  return {
+    pct: Math.min(100, Math.max(0, share ?? 0)),
+    label: share === null ? undefined : `${share < 0 ? '−' : ''}${sharePercent(Math.abs(share))}`,
+  };
+}
+
 export interface ShareRow {
   key: 'net' | 'tax' | 'ni' | 'pension' | 'loan' | 'other';
   label: string;
   amount: number;
-  /** Share of gross, 0 to 100. */
+  /** Bar width, 0 to 100. */
   pct: number;
+  /** The true share of gross, as shown. */
+  share?: string;
 }
 
 /** Where a tax year's gross went, from payslip totals. Empty when nothing was earned. */
@@ -111,7 +122,10 @@ export const payShare = (t: PayslipTotals): ShareRow[] => {
     ['loan', 'Student loan', t.studentLoan],
     ['other', 'Other deductions', t.otherDeductions],
   ];
-  return rows.filter(([key, , amount]) => key !== 'other' || amount > 0).map(([key, label, amount]) => ({ key, label, amount, pct: Math.min(100, Math.max(0, (amount / t.gross) * 100)) }));
+  return rows.filter(([key, , amount]) => key !== 'other' || Math.abs(amount) >= 0.005).map(([key, label, amount]) => {
+    const { pct, label: share } = payBar(amount, t.gross);
+    return { key, label, amount, pct, share };
+  });
 };
 
 /** Up to two initials of an employer name; empty name gives a dash. */

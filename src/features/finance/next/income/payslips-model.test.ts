@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Payslip } from '@/lib/finance/payslip';
 import {
   fillDraftFromRead, projectHeadlineYear, takenOff,
-  draftOf, groupPayslips, headlineScope, loanVerdict, parseMoney, payslipFromDraft, shareOf, studentLoanRepaid, summarise,
+  draftOf, groupPayslips, headlineScope, loanVerdict, parseMoney, payslipFromDraft, studentLoanRepaid, summarise,
 } from './payslips-model';
 
 const slip = (id: string, payDate: string, employer: string | undefined, gross: number, net: number): Payslip => ({
@@ -56,18 +56,13 @@ describe('totals', () => {
   });
 });
 
-describe('loanVerdict and shareOf', () => {
+describe('loanVerdict', () => {
   const f = (n: number) => `£${n}`;
   it('words the gap', () => {
     expect(loanVerdict(1390, 1387, f)).toBe('£3 more than owed');
     expect(loanVerdict(1380, 1387, f)).toBe('£7 less');
     expect(loanVerdict(1387, 1387, f)).toBe('matches');
     expect(loanVerdict(1, null, f)).toBeNull();
-  });
-  it('clamps shares and survives zero gross', () => {
-    expect(shareOf(50, 200)).toBe(25);
-    expect(shareOf(5, 0)).toBe(0);
-    expect(shareOf(300, 200)).toBe(100);
   });
 });
 
