@@ -254,6 +254,11 @@ export default defineConfig(({ mode }) => {
         "@": path.resolve(import.meta.dirname, "./src"),
       },
     },
+    // Pre-bundle deps lazily loaded by the Travel H3 worker and vector tiles so
+    // zooming in during dev does not re-optimize mid-session (504 Outdated Optimize Dep).
+    optimizeDeps: {
+      include: ["h3-js", "@mapbox/vector-tile", "pbf"],
+    },
     // Vitest reads this config too. Node environment only: the suites here
     // cover pure logic (sync decisions, formatting), which is the part worth
     // testing without a DOM.

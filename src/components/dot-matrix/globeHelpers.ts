@@ -697,9 +697,9 @@ export function settlePan(pan: number, limit: number, dt: number): number {
 
 /**
  * Zoom per pixel of wheel travel, as an exponent so a notch in and a notch
- * out land back where they started. A 100 px mouse notch is ~7%.
+ * out land back where they started. A 100 px mouse notch is ~25%.
  */
-export const WHEEL_ZOOM_PER_PX = 0.0007;
+export const WHEEL_ZOOM_PER_PX = 0.0022;
 /** One wheel event moves at most this far, so a free-spinning wheel cannot leap. */
 export const WHEEL_MAX_PX = 240;
 
