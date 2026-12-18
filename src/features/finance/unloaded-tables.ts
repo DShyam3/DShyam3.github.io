@@ -85,7 +85,16 @@ const LABELS: Readonly<Record<string, string>> = {
   payslip_reconciliations: 'payslip matches',
   payslip_reimbursement_links: 'payslip reimbursements',
   net_worth_history: 'net worth history',
+  transfer_links: 'confirmed transfers',
+  transfer_dismissals: 'dismissed transfer pairs',
+  transfer_single_legs: 'one-sided transfers',
+  transaction_netting: 'matched refunds',
 };
+
+/** The lists that decide which rows count as spending. */
+export const SPENDING_ANSWERS: ReadonlySet<string> = new Set([
+  'transfer_links', 'transfer_dismissals', 'transfer_single_legs', 'transaction_netting',
+]);
 
 export interface FailedLoadInput {
   /** Tables whose read failed in this load. */

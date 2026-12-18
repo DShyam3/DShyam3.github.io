@@ -31,7 +31,7 @@ import { readProfilesWithRetry } from './profile-load';
 import { readProfileTransactions } from './transaction-snapshot';
 import { isRestTimeout } from '@/integrations/supabase/rest-timeout-fetch';
 import { deleteFinanceDocument } from './finance-storage';
-import { selectAllPages } from '@/integrations/supabase/select-all-pages';
+import { isMissingRelation, selectAllPages } from '@/integrations/supabase/select-all-pages';
 import type { Json, TablesInsert } from '@/integrations/supabase/types';
 import {
   applyMlCategories,
@@ -472,8 +472,8 @@ function useProvideFinanceData() {
   // a long run that keeps answering is not called timed out.
   const saveProgressRef = useRef(new Map<string, () => void>());
   /**
-   * The profile whose load last settled. `hasLoaded`, derived from it below,
-   * is false until the selected profile's first fetch has come back, so a
+   * The profile whose main load last settled. `hasLoaded`, derived from it and
+   * `answersProfileId` below, is false until both are the selected profile's, so a
    * switch never shows the previous profile's figures under the new name,
    * while a refresh of the same profile leaves its section open.
    *
@@ -510,20 +510,20 @@ function useProvideFinanceData() {
   const [payslipReimbursementLinks, setPayslipReimbursementLinks] = useState<PayslipReimbursementLink[]>([]);
   const [payslipReimbursementsAvailable, setPayslipReimbursementsAvailable] = useState(false);
   const [transferLinks, setTransferLinks] = useState<StoredTransferLink[]>([]);
-  // True when the last read of the links failed. Every figure that excludes
-  // transfers is then overstated, and the surfaces showing one say so.
-  const [transferLinksFailed, setTransferLinksFailed] = useState(false);
   const [transferDismissals, setTransferDismissals] = useState<StoredTransferDismissal[]>([]);
   // Verdicts on transfer-looking rows with no second leg in the ledger. An
   // 'internal' verdict excludes the row from totals, so a failed read makes
   // the figures unreliable in the same way failed links do.
   const [transferSingleLegs, setTransferSingleLegs] = useState<StoredSingleLegDecision[]>([]);
-  const [transferSingleLegsFailed, setTransferSingleLegsFailed] = useState(false);
   const [transactionNetting, setTransactionNetting] = useState<StoredTransactionNetting[]>([]);
   const [transactionNettingAvailable, setTransactionNettingAvailable] = useState(false);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<ReadonlySet<string>>(new Set());
   const [profileId, setProfileId] = useState<string | null>(null);
-  const hasLoaded = profileId !== null && loadedProfileId === profileId;
+  // The profile whose transfer and refund answers are in. They decide which rows
+  // count as spending, so no figure shows before them. A read that fails counts
+  // as in: waiting longer would not help, and the not-loaded notice names it.
+  const [answersProfileId, setAnswersProfileId] = useState<string | null>(null);
+  const hasLoaded = profileId !== null && loadedProfileId === profileId && answersProfileId === profileId;
   // What is shown as not loaded, each with the profile it was recorded for so
   // a switch in flight never shows one profile's list under another's name
   // (unloaded-tables.ts). `tables` comes from the main load: collections
@@ -559,6 +559,12 @@ function useProvideFinanceData() {
       ? { profileId: forProfile, lists: prev.lists.filter(name => name !== list) }
       : prev));
   };
+  // The rows on screen predate the save, so a failed read must not keep them:
+  // the list is emptied and reported instead of showing the old answer.
+  const rereadAfterSave = (list: string, read: (forProfile: string | null) => Promise<void>) => {
+    if (sideRowsForRef.current.get(list) === profileId) sideRowsForRef.current.delete(list);
+    return read(profileId);
+  };
   // The selected profile, current as of the last render. A load started from
   // an older closure -- a bank sync's refresh bound to the profile it began
   // on -- is dropped once another profile is selected.
@@ -570,6 +576,7 @@ function useProvideFinanceData() {
     // they never show the previous profile's rows meanwhile. A quick switch
     // back empties the first profile's too, so it counts as not loaded.
     setLoadedProfileId(null);
+    setAnswersProfileId(null);
     sideRowsForRef.current = new Map();
     setTransfers([]);
     setPayslips([]);
@@ -996,7 +1003,6 @@ function useProvideFinanceData() {
   const fetchTransferLinks = useCallback(async (forProfile: string | null) => {
     if (!isAdmin || !forProfile) {
       setTransferLinks([]);
-      setTransferLinksFailed(false);
       return;
     }
     const { data, error } = await selectAllPages((from, to) => supabase
@@ -1006,18 +1012,14 @@ function useProvideFinanceData() {
       .order('confirmed_at', { ascending: true })
       .order('id', { ascending: true })
       .range(from, to), row => row.id);
-    /* Cleared rather than kept: the links held may belong to the profile the
-       switcher just left, and a stale exclusion is invisible where a missing
-       one is flagged. */
     // Dropped if the switcher moved on while this read was in flight.
     if (forProfile !== currentProfileRef.current) return;
     if (error) {
       console.warn('transfer links unavailable');
-      setTransferLinks([]);
-      setTransferLinksFailed(true);
+      sideReadFailed('transfer_links', forProfile, () => setTransferLinks([]));
       return;
     }
-    setTransferLinksFailed(false);
+    sideReadLoaded('transfer_links', forProfile);
     setTransferLinks((data ?? []).map((row: {
       id: string;
       outflow_transaction_id: string;
@@ -1030,10 +1032,6 @@ function useProvideFinanceData() {
       confirmedAt: row.confirmed_at,
     })));
   }, [isAdmin]);
-
-  useEffect(() => {
-    void fetchTransferLinks(profileId);
-  }, [fetchTransferLinks, profileId]);
 
   const fetchTransactionNetting = useCallback(async (forProfile: string | null) => {
     if (!isAdmin || !forProfile) {
@@ -1050,10 +1048,18 @@ function useProvideFinanceData() {
       .range(from, to), row => row.id);
     if (forProfile !== currentProfileRef.current) return;
     if (error) {
-      setTransactionNetting([]);
-      setTransactionNettingAvailable(false);
+      const clear = () => {
+        setTransactionNetting([]);
+        setTransactionNettingAvailable(false);
+      };
+      // With no table yet, no refund was ever matched, so nothing is missing.
+      if (isMissingRelation(error)) {
+        clear();
+        sideReadLoaded('transaction_netting', forProfile);
+      } else sideReadFailed('transaction_netting', forProfile, clear);
       return;
     }
+    sideReadLoaded('transaction_netting', forProfile);
     setTransactionNettingAvailable(true);
     setTransactionNetting((data ?? []).map(row => ({
       id: row.id,
@@ -1063,10 +1069,6 @@ function useProvideFinanceData() {
       createdAt: row.created_at,
     })));
   }, [isAdmin]);
-
-  useEffect(() => {
-    void fetchTransactionNetting(profileId);
-  }, [fetchTransactionNetting, profileId]);
 
   const fetchDismissedSuggestions = useCallback(async (forProfile: string | null) => {
     if (!isAdmin || !forProfile) {
@@ -1091,9 +1093,8 @@ function useProvideFinanceData() {
     void fetchDismissedSuggestions(profileId);
   }, [fetchDismissedSuggestions, profileId]);
 
-  /* Pairs a person has said are not transfers. They change no figure -- only
-     which pairs detection proposes -- so a failed read degrades to proposing
-     them again, and needs no flag. */
+  /* Pairs a person has said are not transfers. Detection leaves a likely pair
+     out of totals unless it is named here, so a failed read is flagged. */
   const fetchTransferDismissals = useCallback(async (forProfile: string | null) => {
     if (!isAdmin || !forProfile) {
       setTransferDismissals([]);
@@ -1110,9 +1111,10 @@ function useProvideFinanceData() {
     if (forProfile !== currentProfileRef.current) return;
     if (error) {
       console.warn('transfer dismissals unavailable');
-      setTransferDismissals([]);
+      sideReadFailed('transfer_dismissals', forProfile, () => setTransferDismissals([]));
       return;
     }
+    sideReadLoaded('transfer_dismissals', forProfile);
     setTransferDismissals((data ?? []).map((row: {
       id: string;
       outflow_transaction_id: string;
@@ -1125,10 +1127,6 @@ function useProvideFinanceData() {
       dismissedAt: row.dismissed_at,
     })));
   }, [isAdmin]);
-
-  useEffect(() => {
-    void fetchTransferDismissals(profileId);
-  }, [fetchTransferDismissals, profileId]);
 
   /**
    * 'unknown' when the write was abandoned for time: it may still commit, so a
@@ -1346,7 +1344,7 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await fetchTransferLinks(profileId);
+    await rereadAfterSave('transfer_links', fetchTransferLinks);
     toast({ title: 'Marked as an internal transfer' });
     return true;
   };
@@ -1366,7 +1364,7 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await fetchTransferLinks(profileId);
+    await rereadAfterSave('transfer_links', fetchTransferLinks);
     toast({ title: 'No longer counted as a transfer' });
     return true;
   };
@@ -1387,7 +1385,7 @@ function useProvideFinanceData() {
         kind,
       })), { onConflict: 'profile_id,inflow_transaction_id' });
     if (profileId !== currentProfileRef.current) return false;
-    await fetchTransactionNetting(profileId);
+    await rereadAfterSave('transaction_netting', fetchTransactionNetting);
     if (error) {
       toast({ title: 'Could not confirm transaction matches', description: 'Check the refreshed matches before retrying.', variant: 'destructive' });
       return false;
@@ -1414,7 +1412,7 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await fetchTransactionNetting(profileId);
+    await rereadAfterSave('transaction_netting', fetchTransactionNetting);
     toast({ title: 'Netting removed' });
     return true;
   };
@@ -1471,16 +1469,14 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await fetchTransferDismissals(profileId);
+    await rereadAfterSave('transfer_dismissals', fetchTransferDismissals);
     toast({ title: 'Pair dismissed' });
     return true;
   };
 
-  /* Cleared on failure rather than kept, for the same reason as the links. */
   const fetchTransferSingleLegs = useCallback(async (forProfile: string | null) => {
     if (!isAdmin || !forProfile) {
       setTransferSingleLegs([]);
-      setTransferSingleLegsFailed(false);
       return;
     }
     const { data, error } = await selectAllPages((from, to) => supabase
@@ -1494,11 +1490,10 @@ function useProvideFinanceData() {
     if (forProfile !== currentProfileRef.current) return;
     if (error) {
       console.warn('single-leg transfer decisions unavailable');
-      setTransferSingleLegs([]);
-      setTransferSingleLegsFailed(true);
+      sideReadFailed('transfer_single_legs', forProfile, () => setTransferSingleLegs([]));
       return;
     }
-    setTransferSingleLegsFailed(false);
+    sideReadLoaded('transfer_single_legs', forProfile);
     setTransferSingleLegs((data ?? []).map((row: {
       id: string;
       transaction_id: string;
@@ -1513,8 +1508,15 @@ function useProvideFinanceData() {
   }, [isAdmin]);
 
   useEffect(() => {
-    void fetchTransferSingleLegs(profileId);
-  }, [fetchTransferSingleLegs, profileId]);
+    let current = true;
+    void Promise.allSettled([
+      fetchTransferLinks(profileId),
+      fetchTransferDismissals(profileId),
+      fetchTransferSingleLegs(profileId),
+      fetchTransactionNetting(profileId),
+    ]).then(() => { if (current) setAnswersProfileId(profileId); });
+    return () => { current = false; };
+  }, [fetchTransferLinks, fetchTransferDismissals, fetchTransferSingleLegs, fetchTransactionNetting, profileId]);
 
   const decideTransferSingleLeg = async (
     transactionId: string,
@@ -1539,7 +1541,7 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await fetchTransferSingleLegs(profileId);
+    await rereadAfterSave('transfer_single_legs', fetchTransferSingleLegs);
     toast({
       title: verdict === 'internal'
         ? 'Counted as a move between your own accounts'
@@ -1563,7 +1565,7 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await fetchTransferSingleLegs(profileId);
+    await rereadAfterSave('transfer_single_legs', fetchTransferSingleLegs);
     toast({ title: 'Back up for review' });
     return true;
   };
@@ -1583,7 +1585,7 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await fetchTransferDismissals(profileId);
+    await rereadAfterSave('transfer_dismissals', fetchTransferDismissals);
     toast({ title: 'Pair restored for review' });
     return true;
   };
@@ -2708,6 +2710,10 @@ function useProvideFinanceData() {
     void fetchPayslips(profileId);
     void fetchPayslipReconciliations(profileId);
     void fetchPayslipReimbursementLinks(profileId);
+    void fetchTransferLinks(profileId);
+    void fetchTransferDismissals(profileId);
+    void fetchTransferSingleLegs(profileId);
+    void fetchTransactionNetting(profileId);
     void fetchNetWorthHistory(profileId);
   };
 
@@ -3566,9 +3572,10 @@ function useProvideFinanceData() {
     savePayslipReimbursementLink,
     deletePayslipReimbursementLink,
     transferLinks,
-    // Either half of what decides a transfer exclusion failed to load, so
-    // every figure that drops transfers may be overstated.
-    transferExclusionsFailed: transferLinksFailed || transferSingleLegsFailed,
+    // A confirmed transfer may still be in the ledger, where it reads as
+    // spending or a bill payment. Lost dismissals and refunds cannot do that,
+    // so only the not-loaded notice names those.
+    transferExclusionsFailed: unloaded.includes('transfer_links') || unloaded.includes('transfer_single_legs'),
     /** Every row answered as a transfer, linked or auto-linked: not a row to categorise. */
     transferExcludedIds: excludedIds,
     saveTransferLink,

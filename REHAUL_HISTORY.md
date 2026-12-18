@@ -4069,3 +4069,13 @@ Reason: the previous profile's figures stayed on screen under the new profile's 
 Rejected: resetting a loaded flag at the start of each load. A refresh that failed closed an open form. Deriving from the id alone also failed: a quick switch there and back showed the first profile at once, with its transfer links already emptied, so transfers counted as spending.
 
 Boundary: a switch unmounts the section that started a bank sync, so `refreshAfterBankSync` is one stable function that always refreshes the profile on screen.
+
+### Figures wait for the four answer lists — 2026-12-18
+
+Decision: every Finance section waits until confirmed transfers, dismissed transfer pairs, one-sided transfers and matched refunds have loaded. A list whose read fails counts as settled and is named in the shared not-loaded notice, so the figures draw without it.
+
+Reason: these lists decide which rows count as spending. Drawing before they arrive shows a wrong total, and a wrong total reads exactly like a right one. Waiting for ever on a failed read would hide every figure.
+
+Rejected: a failure flag per list. The shared notice already warns on every page and offers a retry, so the per-list flags were removed.
+
+Boundary: bill matching stays switched off only when confirmed transfers or one-sided transfers fail, because only those can make a transfer look like a bill payment.
