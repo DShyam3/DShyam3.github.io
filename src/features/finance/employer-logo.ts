@@ -1,6 +1,7 @@
 /**
  * The mark for an employer, from the logos already on the experience and
- * education rows of this site.
+ * education rows of this site, or a payroll company's own logo already saved
+ * with the merchant logos.
  *
  * Nothing is fetched from a third party: an employer named on a payslip
  * draws its mark from the logos this person already uploaded for their own
@@ -91,10 +92,18 @@ export function matchEmployerOrg<T extends { name: string; aliases?: readonly st
   return null;
 }
 
-/** The logo of the employer with the closest-matching name, or null. */
+/**
+ * The logo of the employer with the closest-matching name, or null. An
+ * employer matched only through an alias is a payroll company, so its own
+ * saved logo, when there is one, goes before the logo of the place worked at.
+ */
 export function employerLogo(
   employer: string | undefined,
   orgs: readonly { name: string; aliases?: readonly string[]; logoUrl?: string | null }[],
+  savedLogo?: (name: string) => string | undefined,
 ): string | null {
-  return matchEmployerOrg(employer, orgs)?.logoUrl ?? null;
+  const org = matchEmployerOrg(employer, orgs);
+  if (!employer || !org) return null;
+  const onlyByAlias = !matchEmployerOrg(employer, [{ name: org.name }]);
+  return (onlyByAlias && savedLogo?.(employer)) || (org.logoUrl ?? null);
 }
