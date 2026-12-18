@@ -472,14 +472,17 @@ function useProvideFinanceData() {
   // a long run that keeps answering is not called timed out.
   const saveProgressRef = useRef(new Map<string, () => void>());
   /**
-   * False until the first fetch has come back.
+   * The profile whose load last settled. `hasLoaded`, derived from it below,
+   * is false until the selected profile's first fetch has come back, so a
+   * switch never shows the previous profile's figures under the new name,
+   * while a refresh of the same profile leaves its section open.
    *
    * `loadingDb` cannot answer "is there data yet": it is false before the fetch
    * starts as well as after it finishes. Since 7.3b removed the localStorage
    * cache, state begins at its defaults, so without this every figure renders
    * £0.00 for the ~260 ms of the mount and then snaps to the real value.
    */
-  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadedProfileId, setLoadedProfileId] = useState<string | null>(null);
   const [savingDb, setSavingDb] = useState(false);
   // The profile every non-template row is written against (Phase 7.1). One
   // operator, several subjects; a profile switcher arrives in 7.2d, once
@@ -520,6 +523,7 @@ function useProvideFinanceData() {
   const [transactionNettingAvailable, setTransactionNettingAvailable] = useState(false);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<ReadonlySet<string>>(new Set());
   const [profileId, setProfileId] = useState<string | null>(null);
+  const hasLoaded = profileId !== null && loadedProfileId === profileId;
   // What is shown as not loaded, each with the profile it was recorded for so
   // a switch in flight never shows one profile's list under another's name
   // (unloaded-tables.ts). `tables` comes from the main load: collections
@@ -562,6 +566,22 @@ function useProvideFinanceData() {
   // Before passive effects, so the load the switch triggers already sees it.
   useLayoutEffect(() => {
     currentProfileRef.current = profileId;
+    // These load on their own and may land after the main load: emptied, so
+    // they never show the previous profile's rows meanwhile. A quick switch
+    // back empties the first profile's too, so it counts as not loaded.
+    setLoadedProfileId(null);
+    sideRowsForRef.current = new Map();
+    setTransfers([]);
+    setPayslips([]);
+    setPayslipReconciliations([]);
+    setPayslipReimbursementLinks([]);
+    setTransferLinks([]);
+    setTransferDismissals([]);
+    setTransferSingleLegs([]);
+    setTransactionNetting([]);
+    setTransactionNettingAvailable(false);
+    setDismissedSuggestions(new Set());
+    setNetWorthHistory([]);
   }, [profileId]);
 
   /**
@@ -679,7 +699,7 @@ function useProvideFinanceData() {
     setUnloadedLists({ profileId: null, lists: [] });
     sharedLoadedRef.current = new Set();
     sideRowsForRef.current = new Map();
-    setHasLoaded(false);
+    setLoadedProfileId(null);
     setLoadingDb(false);
     return () => {
       profileAuthRef.current = null;
@@ -1837,7 +1857,7 @@ function useProvideFinanceData() {
   };
 
   const bankSyncSeq = useRef(0);
-  const refreshAfterBankSync = async () => {
+  const refreshShownProfile = async () => {
     if (!isAdmin || !profileId || profileId !== currentProfileRef.current) return;
     const syncSeq = ++bankSyncSeq.current;
     if (loadingDb || lastLoadedProfileRef.current !== profileId || blockedSaveKeysFor(profileId).size) {
@@ -1864,6 +1884,11 @@ function useProvideFinanceData() {
       return;
     }
   };
+  // Stable, because a profile switch unmounts the section a sync began in: its
+  // last copy of the function above would be bound to the profile before.
+  const refreshShownProfileRef = useRef(refreshShownProfile);
+  useLayoutEffect(() => { refreshShownProfileRef.current = refreshShownProfile; });
+  const refreshAfterBankSync = useCallback(() => refreshShownProfileRef.current(), []);
 
   const fetchSupabaseData = async (options?: { skipStaticReference?: boolean }) => {
     if (!isAdmin) return;
@@ -2606,7 +2631,7 @@ function useProvideFinanceData() {
       } finally {
         if (loadSeq === loadSeqRef.current) {
           setLoadingDb(false);
-          setHasLoaded(true);
+          setLoadedProfileId(profileId);
         }
       }
   };

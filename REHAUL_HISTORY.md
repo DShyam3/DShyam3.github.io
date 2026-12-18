@@ -4059,3 +4059,13 @@ Reason: a read sent before a late delete landed brought the deleted row back on 
 Rejected: timing the wait on the raw request. An aborted request gives the browser no answer, so the wait could not tell whether the write had landed.
 
 Boundary: each wait is held per profile, so only that profile's loads wait.
+
+### A profile switch counts as not loaded until that profile's rows arrive — 2026-12-18
+
+Decision: `FinanceDataContext` stores which profile last finished loading and derives `hasLoaded` from it. A switch clears that id and empties the lists that load on their own, so sections show "Loading section…" until the new rows arrive.
+
+Reason: the previous profile's figures stayed on screen under the new profile's name until the new load finished.
+
+Rejected: resetting a loaded flag at the start of each load. A refresh that failed closed an open form. Deriving from the id alone also failed: a quick switch there and back showed the first profile at once, with its transfer links already emptied, so transfers counted as spending.
+
+Boundary: a switch unmounts the section that started a bank sync, so `refreshAfterBankSync` is one stable function that always refreshes the profile on screen.

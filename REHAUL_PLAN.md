@@ -171,7 +171,6 @@ calculator scenario; the wider pass below remains open.
 | Real devices | iPhone Safari toolbar and keyboard, iPad split view, Larger mode, 200% zoom. The pin rule re-measures on resize through `ResizeObserver`, which a hidden preview pane pauses, so only the on-load measurement is verified |
 | Further consolidation | Where a finance hero repeats its first section's figure, keep one. Audit each pair; remove nothing without a home for every figure and action |
 | Home View All | Expands inline. A capped preview linking to Transactions is a product decision, not containment work |
-| Figures during a profile switch | Until the new profile's rows arrive, the previous profile's figures sit under the new name (3.7 s on a slowed local stack, 2026-12-18). Resetting hasLoaded in fetchSupabaseData was tried and taken out: after a refresh that throws it closes an open form, and it unmounts the section holding a bank sync, so a second switch misses that sync's refresh. Worked-out fix, both parts together: store the loaded profile's id and derive hasLoaded from it, and give refreshAfterBankSync a stable wrapper in the provider. It also covers a switch made after a first load that failed completely |
 | Extreme-height fallback | A document-flow shell for very short windows or high zoom is not built. Build it only if a measured failure needs it |
 
 ### Unblocked, and the only implementation items outstanding
