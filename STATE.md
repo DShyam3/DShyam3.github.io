@@ -1,6 +1,7 @@
 # State
 Updated 2026-12-18. Branch `main`. `origin/main` is at `163bae38` (Pages run `50345094438`). Hosted migration `20261215080000` verified.
 ## Travel, Income and Watchlist — live in `73b1de00` via Pages run `50342509838`
+- **Travel wheel zoom & Vite dev deps — pushed 2026-12-18.** Raised `WHEEL_ZOOM_PER_PX` (`0.0007` → `0.0022`) for responsive 3D/2D scroll-wheel zoom and pre-bundled `h3-js`, `@mapbox/vector-tile`, and `pbf` in `vite.config.ts` to stop dev `504 (Outdated Optimize Dep)` errors mid-zoom. Open: live physical scroll-wheel feel after Pages deploys, and Safari trackpad pinch (`gesturechange` not wired).
 - **Recorded tracks (Travel).** A bad track falls back to the great-circle route. No hosted row holds a track yet, so this is a precaution: the fallback, owner notice and Clear track error are covered by tests and code review only.
 - **Payslip and Income percentages.** Live at 375 px: shares add up to 100% and the pay tiles stay on one line. A refund was seen only with a local sample payslip.
 - **Watchlist Discover, Series fill.** Signed out, 3 direct matches became 12 cards. Signed in and live: 13 cards, 11 of them fill. Open: the fill can reach twelve before later pages of closer matches are read; Show more still reads them.
@@ -48,11 +49,11 @@ Updated 2026-12-18. Branch `main`. `origin/main` is at `163bae38` (Pages run `50
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| Travel wheel zoom + Vite deps | 2026-12-18 | Lint 0, typecheck, 86 dot-matrix tests, build, Impeccable 0 issues (3 advisories). |
 | Travel, Income, Watchlist items | 2026-12-18 | Lint 0 errors and warnings, typecheck, 3,935 tests, build, Impeccable 0 issues with 3 advisories. Reviewed by the `reviewer` agent. Typecheck:functions not recorded for this set. |
 | Finance `eee14b09` save safety | 2026-12-18 | Lint 0, typecheck, typecheck:functions, build, 3,927 app and 187 Edge tests. Impeccable source 0 issues, 3 advisories. |
 | Finance `a3f44d4a` five fixes | 2026-12-18 | Lint 0, both typechecks, 3,927 app and 187 Edge tests, build. Impeccable source 0 issues, 3 advisories. |
 | Finance `e84b6c89` pay breakdown | 2026-12-18 | Lint 0, typecheck, 3,927 app tests, build. Impeccable source 0 issues, 3 advisories. |
-| TV release `87c1368b` | 2026-12-17 | Lint 0, both typechecks, build, 3,894 Vitest and 184 Deno tests. |
 ## Open checks and blockers
 - The service worker activated in live signed-out Chrome. The in-app browser registration failure is unresolved. Unverified: iOS Safari service worker, back-swipe and focus, offline edit replay, Travel EXIF upload, live credit score reminder, Watchlist favourites backfill, Money Hub on real devices, dark mode and real save timings.
 - Travel atlas and replay: signed-in replay, real phones and Safari remain unchecked.
