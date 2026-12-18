@@ -15,6 +15,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 
 import { useMemo, useState } from 'react';
 import { useFinanceData } from '../FinanceDataContext';
+import { describeTables, SPENDING_ANSWERS } from '../unloaded-tables';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { formatGBP } from '@/features/finance/utils/calculations';
@@ -51,7 +52,7 @@ const SIGNAL_LABEL: Record<Exclude<TransferSignal, 'exact_amount'>, string> = {
 export function TransferReviewSection() {
   const {
     mockTransactions, bankAccounts,
-    transferLinks, transferExclusionsFailed, saveTransferLink, deleteTransferLink,
+    transferLinks, unloaded, saveTransferLink, deleteTransferLink,
     transferDismissals, dismissTransferPair, restoreTransferPair,
     transferSingleLegs, decideTransferSingleLeg, undoTransferSingleLeg,
     autoTransferLinks, autoInternalSingleLegs,
@@ -182,13 +183,14 @@ export function TransferReviewSection() {
     [mockTransactions],
   );
   const accountOf = (id: string): string | null => accountByTxId.get(id) ?? null;
+  const missing = unloaded.filter(name => SPENDING_ANSWERS.has(name));
 
   if (
     pending.length === 0 && fxPending.length === 0 && autoCount === 0
     && transferLinks.length === 0 && transferDismissals.length === 0
     && singleLegs.length === 0 && transferSingleLegs.length === 0
     && refundCandidates.length === 0 && transactionNetting.length === 0
-    && !transferExclusionsFailed
+    && missing.length === 0
   ) return null;
 
   return (
@@ -201,9 +203,9 @@ export function TransferReviewSection() {
             <p>Confirm a pair and it stops counting as income or spending.</p>
           </InfoTip>
         </div>
-        {transferExclusionsFailed && (
+        {missing.length > 0 && (
           <p role="alert" className="text-xs text-destructive font-mono mt-2">
-            Confirmed transfers could not load. Income and spending include them until they do.
+            Not loaded: {describeTables(missing)}. Income and spending may be off. Close this window to try again.
           </p>
         )}
       </div>

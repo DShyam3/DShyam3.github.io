@@ -3,6 +3,7 @@ import {
   PROFILE_COLLECTIONS,
   coversAllProfileData,
   describeTables,
+  SPENDING_ANSWERS,
   planFailedLoad,
   type FailedLoadInput,
 } from './unloaded-tables';
@@ -90,6 +91,8 @@ describe('describeTables', () => {
 
   it('names the lists loaded on their own', () => {
     expect(describeTables(['payslips', 'net_worth_history'])).toBe('payslips, net worth history');
+    expect(describeTables([...SPENDING_ANSWERS]))
+      .toBe('confirmed transfers, dismissed transfer pairs, one-sided transfers, matched refunds');
   });
 
   it('falls back to the table name with spaces', () => {

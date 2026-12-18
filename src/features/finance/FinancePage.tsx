@@ -965,7 +965,7 @@ function FinanceView() {
           {/* Keyed, so a section that failed does not leave its error on every
               other one, and a slow one says so instead of leaving the last
               section on screen (the router's transition would hold it). */}
-          {/* Nothing is drawn before the first main load: state starts at
+          {/* Nothing is drawn before the first load: state starts at
               its defaults, which a section would state as fact (£0.00, "No
               transactions yet"). A read may take two 25 s tries before the
               notice above can name it, so a reload is offered only after. */}
