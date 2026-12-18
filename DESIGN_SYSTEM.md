@@ -509,6 +509,7 @@ brands, in portrait and landscape.
   grow rules never stretch it into a large empty box; a table cell holding one
   grows to `2.75rem` so adjacent rows' targets do not overlap. Give any new
   small button-based control the same class.
+- Text inputs are covered by the shared `Input`, which is at least 44px high on coarse pointers (`[@media(pointer:coarse)]:min-h-11`). An icon inside one is centred with `top-1/2 -translate-y-1/2`, not pinned to a fixed offset, so it stays centred whatever the input's height. A section menu with too many entries for a phone is a `Select` that names the open section, not a scrolling row.
 - A row of Buttons wraps (`flex-wrap`). A Button is `min-w-0`, so in a row
   that cannot wrap it shrinks below its label instead of overflowing, and on
   touch the grow rules stop it at `2.75rem` with the label spilling out. A

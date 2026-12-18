@@ -21,6 +21,7 @@ import {
   scoresOf,
   transactionFromRow,
   transactionRow,
+  withReviewed,
 } from './finance-rows';
 import { changedColumns } from './save-safety';
 import type { Goal } from './finance-types';
@@ -86,6 +87,22 @@ describe('a stored row compared as the page shows it', () => {
     const shown = holidayFromRow(stored);
     expect(changedColumns(holidayRow(holidayFromRow(stored), PROFILE), holidayRow(shown, PROFILE))).toEqual({});
     expect(holidayRow({ ...shown, halfDay: 'am' }, PROFILE).half_day).toBe('am');
+  });
+});
+
+describe('marking a row reviewed', () => {
+  const row = { id: 't1', name: 'TESCO', amount: 12.5, date: '2026-09-20', isReviewed: false };
+
+  it('saves the category on screen when a rule or the brand list chose it', () => {
+    const shown = { ...row, category: 'Food & Drink', storedCategory: 'Wants' };
+    expect(transactionRow(withReviewed(shown, true), PROFILE)).toMatchObject({ category: 'Food & Drink', is_reviewed: true });
+  });
+
+  it('changes nothing but the mark on an unfiled row, so a category set elsewhere survives', () => {
+    const shown = { ...row, category: 'Uncategorised', storedCategory: 'Wants' };
+    const before = transactionRow(shown, PROFILE);
+    expect(changedColumns(before, transactionRow(withReviewed(shown, true), PROFILE))).toEqual({ is_reviewed: true });
+    expect(changedColumns(before, transactionRow(withReviewed(shown, false), PROFILE))).toEqual({});
   });
 });
 

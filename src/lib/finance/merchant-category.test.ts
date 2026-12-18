@@ -92,8 +92,18 @@ describe('applyReadTimeCategories', () => {
       tx({ id: 'b', name: 'TESCO', category: 'Wants', userModified: true }),
       tx({ id: 'c', name: 'Skiving Scholar', category: 'Wants' }),
     ], []);
-    expect(out.map(t => t.category)).toEqual(['Gifts', 'Wants', 'Wants']);
-    expect(out.every(t => t.storedCategory === undefined)).toBe(true);
+    expect(out.map(t => t.category)).toEqual(['Gifts', 'Wants', 'Uncategorised']);
+    expect(out.map(t => t.storedCategory)).toEqual([undefined, undefined, 'Wants']);
+  });
+
+  it('shows every unfiled label under one name, and leaves a blank blank', () => {
+    const out = applyReadTimeCategories(
+      ['Wants', 'needs', 'General', 'To review', 'Uncategorised', ''].map((category, i) => tx({ id: String(i), name: 'Skiving Scholar', category })),
+      [],
+    );
+    expect(out.map(t => t.category)).toEqual(['Uncategorised', 'Uncategorised', 'Uncategorised', 'Uncategorised', 'Uncategorised', '']);
+    // Shown, not saved.
+    expect(transactionRow(out[0]!, 'p').category).toBe('Wants');
   });
 
   it('lets a rule win over the brand list, and over a row reviewed while unfiled', () => {
@@ -104,7 +114,7 @@ describe('applyReadTimeCategories', () => {
   });
 
   it('hands back the same object for a row it does not change', () => {
-    const row = tx({ id: 'a', name: 'Skiving Scholar', category: 'Wants' });
+    const row = tx({ id: 'a', name: 'Skiving Scholar', category: 'Uncategorised' });
     expect(applyReadTimeCategories([row], [])[0]).toBe(row);
   });
 

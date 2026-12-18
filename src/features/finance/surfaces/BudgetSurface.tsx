@@ -866,6 +866,8 @@ return (
                         ...expandedCategories,
                         [category.id]: !isExpanded
                       })}
+                      aria-label={`${category.name} items`}
+                      aria-expanded={isExpanded}
                       className="text-muted-foreground hover:text-foreground transition-colors shrink-0"
                     >
                       {isExpanded ? (

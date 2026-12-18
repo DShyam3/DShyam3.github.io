@@ -119,6 +119,7 @@ export default function MembershipsSection() {
                           setActiveMembership(membership);
                           setIsEditMembershipOpen(true);
                         }}
+                        aria-label={`Edit ${membership.name}`}
                         className="h-8 w-8 text-muted-foreground hover:text-foreground"
                       >
                         <Edit2 className="h-3.5 w-3.5" />
@@ -127,6 +128,7 @@ export default function MembershipsSection() {
                         variant="ghost"
                         size="icon"
                         onClick={() => handleDeleteMembership(membership.id)}
+                        aria-label={`Delete ${membership.name}`}
                         className="h-8 w-8 text-destructive hover:text-destructive"
                       >
                         <Trash2 className="h-3.5 w-3.5" />

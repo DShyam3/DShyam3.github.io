@@ -207,7 +207,7 @@ export function SyncDetailDialog({ entry, open, onOpenChange }: SyncDetailDialog
                 </span>
                 {parsedErrors.titles.length > 6 && (
                   <div className="relative w-48">
-                    <Search className="h-3 w-3 absolute left-2 top-2 text-muted-foreground" />
+                    <Search className="h-3 w-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
                     <Input
                       placeholder="Filter failed titles..."
                       value={filterQuery}

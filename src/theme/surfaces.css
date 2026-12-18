@@ -98,24 +98,9 @@
   font-weight: 700;
 }
 
-.finance-navigation .nav-link,
-.finance-navigation nav > button {
-  padding: 0.5rem 0.75rem;
-  border: 1px solid transparent;
-  border-radius: 0.25rem;
-}
-
 .finance-navigation button:hover {
   background-color: hsl(var(--card));
   border-color: hsl(var(--border));
-}
-
-.finance-navigation .nav-link-active,
-.finance-navigation button[aria-current='page'] {
-  color: hsl(var(--ribbon-foreground));
-  background: hsl(var(--ribbon));
-  border-color: hsl(var(--brass));
-  font-weight: 700;
 }
 
 .surface-card,

@@ -70,6 +70,7 @@ import { TransactionFixesCard } from '@/features/finance/components/TransactionF
 import { MerchantDossierDialog } from '@/features/finance/components/MerchantDossierDialog';
 import { CategoryRulesDialog } from '@/features/finance/components/CategoryRulesDialog';
 import { useFinanceData } from '@/features/finance/FinanceDataContext';
+import { withReviewed } from '@/features/finance/finance-rows';
 import { canonicalMerchantName, resolveMerchant, matchesCategoryRule, calculateRuleImpact, findPayslipReimbursementCandidates, isUncategorisedTransaction } from '@/lib/finance';
 import { MerchantTriageDialog } from '@/features/finance/components/MerchantTriageDialog';
 import {
@@ -114,11 +115,6 @@ interface TransactionsTabProps {
 // thinks are roomy. Category gets a column only when there is room for one.
 const TX_GRID = 'grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 [@container(min-width:34rem)]:grid-cols-[auto_auto_minmax(0,1fr)_9rem_7rem]';
 const TX_CATEGORY_CELL = 'hidden min-w-0 [@container(min-width:34rem)]:flex';
-
-// Reviewing signs off the category on screen, so one a rule or the brand
-// list chose is saved with it and no later rule re-files the row.
-const withReviewed = (tx: MockTransaction, isReviewed: boolean): MockTransaction =>
-  isReviewed ? { ...tx, isReviewed, storedCategory: undefined } : { ...tx, isReviewed };
 
 export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   transactions,
@@ -218,7 +214,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
     const options: { id: string; name: string; group?: string }[] = [];
     const taken = new Set<string>();
     const add = (name: string, group?: string) => {
-      if (!name || taken.has(name)) return;
+      // A group named "Wants" reads back as Uncategorised, so nothing files there.
+      if (taken.has(name) || isUncategorisedTransaction({ category: name })) return;
       taken.add(name);
       options.push({ id: name, name, group });
     };
@@ -761,7 +758,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           <Label className="text-xs text-muted-foreground font-mono">Category</Label>
           <div className="col-span-2">
             <Select
-              value={selectedTx.category}
+              value={isUncategorisedTransaction(selectedTx) ? '' : selectedTx.category}
               onValueChange={(val) => updateSelectedField('category', val)}
             >
               <SelectTrigger className="h-9 bg-background/50 border-border/40 rounded-lg text-xs font-mono">
@@ -782,7 +779,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         {/* Category Rule Helper */}
         {(() => {
           const merchantCandidate = (selectedTx.merchant || resolveMerchant(selectedTx.name).label || selectedTx.name).trim();
-          if (!merchantCandidate || !selectedTx.category) return null;
+          if (!merchantCandidate || isUncategorisedTransaction(selectedTx)) return null;
           const activeRule = categoryRules.find(r => matchesCategoryRule(selectedTx, r));
           const ruleMatchesSameCategory = activeRule && activeRule.category.toLowerCase() === selectedTx.category.toLowerCase();
           const quickImpact = calculateRuleImpact(transactions, {
@@ -1231,8 +1228,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           {/* Exception progress: settled bank rows are trusted by default, so
               only uncategorised rows surface here. Hidden once everything is categorised. */}
           {reviewProgress.remaining > 0 && (
-            <div className="flex items-center gap-3 font-mono">
-              <div role="progressbar" aria-label="Transaction categorisation" aria-valuemin={0} aria-valuemax={100} aria-valuenow={reviewProgress.percent} aria-valuetext={`${reviewProgress.reviewed} of ${reviewProgress.total} categorised`} className="h-2 flex-1 bg-muted rounded-full overflow-hidden">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 font-mono">
+              <div role="progressbar" aria-label="Transaction categorisation" aria-valuemin={0} aria-valuemax={100} aria-valuenow={reviewProgress.percent} aria-valuetext={`${reviewProgress.reviewed} of ${reviewProgress.total} categorised`} className="h-2 min-w-24 flex-1 bg-muted rounded-full overflow-hidden">
                 <div
                   className="h-full bg-positive rounded-full transition-[width] duration-300"
                   style={{ width: `${reviewProgress.percent}%` }}

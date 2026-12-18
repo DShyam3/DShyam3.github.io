@@ -362,9 +362,9 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
                         </button>
                       </div>
 
-                      <span className={cn("px-2 rounded-sm text-xs leading-5 font-mono uppercase border border-border/30 bg-muted/20 text-muted-foreground flex items-center gap-1")}>
+                      <span className={cn("min-w-0 px-2 rounded-sm text-xs leading-5 font-mono uppercase border border-border/30 bg-muted/20 text-muted-foreground flex items-center gap-1")}>
                         {bill.emoji && <span>{bill.emoji}</span>}
-                        {bill.tag || bill.category || 'BILL'}
+                        <span className="truncate">{bill.tag || bill.category || 'BILL'}</span>
                       </span>
 
                       <span className={cn("font-mono font-bold text-xs w-20 text-right", effectivelyPaid ? "text-muted-foreground line-through" : "text-foreground")}>
@@ -465,9 +465,9 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
                         </button>
                       </div>
 
-                      <span className={cn("px-2 rounded-sm text-xs leading-5 font-mono uppercase border border-border/30 bg-muted/20 text-muted-foreground flex items-center gap-1")}>
+                      <span className={cn("min-w-0 px-2 rounded-sm text-xs leading-5 font-mono uppercase border border-border/30 bg-muted/20 text-muted-foreground flex items-center gap-1")}>
                         {bill.emoji && <span>{bill.emoji}</span>}
-                        {bill.tag || bill.category || 'BILL'}
+                        <span className="truncate">{bill.tag || bill.category || 'BILL'}</span>
                       </span>
 
                       <span className="font-mono font-bold text-xs text-foreground w-20 text-right">

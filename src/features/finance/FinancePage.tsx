@@ -741,30 +741,34 @@ function FinanceView() {
      Monarch-style flat left sidebar inside the workspace grid. */
   const toolbar = (
     <div className="finance-navigation lg:hidden flex flex-col border-b border-border/40">
-      <div className="flex items-center justify-between gap-2 px-4 py-2">
-        <nav aria-label="Finance" className="flex items-center gap-1 overflow-x-auto py-1 flex-1">
-          {FINANCE_NAV.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeNavItem.id === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActiveTab(item.tabs[0])}
-                onPointerEnter={() => sectionChunks[item.tabs[0]]?.()}
-                aria-current={isActive ? 'page' : undefined}
-                className={cn(
-                  'inline-flex items-center gap-2 rounded-xl px-3 min-h-11 text-xs font-sans whitespace-nowrap shrink-0 transition-colors',
-                  isActive
-                    ? 'bg-card text-foreground font-semibold shadow-sm border border-border/40'
-                    : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {item.label}
-              </button>
-            );
-          })}
+      <div className="flex items-center justify-between gap-2 py-2">
+        {/* A picker, not a row of links: eight sections do not fit beside the
+            profile, and a scrolling row hid which one was open. */}
+        <nav aria-label="Finance" className="min-w-0 flex-1 sm:max-w-64">
+          <Select
+            value={activeNavItem.id}
+            onValueChange={id => {
+              const next = FINANCE_NAV.find(item => item.id === id);
+              if (next) setActiveTab(next.tabs[0]);
+            }}
+          >
+            <SelectTrigger aria-label={`Finance section: ${activeNavItem.label}`} className="h-11 rounded-xl border-border/40 bg-background/60 text-sm font-sans font-semibold max-[359px]:px-2">
+              <SelectValue>{activeNavItem.label}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {FINANCE_NAV.map(item => {
+                const Icon = item.icon;
+                return (
+                  <SelectItem key={item.id} value={item.id} className="text-sm font-sans" onPointerEnter={() => sectionChunks[item.tabs[0]]?.()}>
+                    <span className="flex items-center gap-2">
+                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      {item.label}
+                    </span>
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
         </nav>
         <div className="flex items-center gap-2 shrink-0">
           {figures.supported && (
@@ -780,7 +784,7 @@ function FinanceView() {
           )}
           {profiles.length > 1 && (
             <Select value={profileId ?? undefined} onValueChange={setProfileId}>
-              <SelectTrigger className="h-11 w-auto gap-2 rounded-xl border border-border/40 bg-background/60 px-3 text-xs font-sans shrink-0">
+              <SelectTrigger className="h-11 w-auto gap-2 rounded-xl border border-border/40 bg-background/60 px-3 text-xs font-sans shrink-0 max-[359px]:[&_[data-profile-name]]:sr-only">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -788,7 +792,7 @@ function FinanceView() {
                   <SelectItem key={p.id} value={p.id} className="text-sm font-sans">
                     <span className="flex items-center gap-2">
                       <ProfileAvatar profile={p} size="md" />
-                      {p.name}
+                      <span data-profile-name>{p.name}</span>
                     </span>
                   </SelectItem>
                 ))}
@@ -953,7 +957,10 @@ function FinanceView() {
               profile's: the notice stands alone until a load lands. */}
           {!nothingLoaded && showsSurfaceHero(activeTab) ? surfaceHero : null}
 
-          {!nothingLoaded && <FinanceSectionBoundary>
+          {/* Keyed, so a section that failed does not leave its error on every
+              other one, and a slow one says so instead of leaving the last
+              section on screen (the router's transition would hold it). */}
+          {!nothingLoaded && <FinanceSectionBoundary key={activeTab}>
             <Suspense fallback={<FinanceSectionLoading />}>
               {activeTab === 'dashboard' && <DashboardSurface toggleRecurringPaid={toggleRecurringPaid} />}
               {activeTab === 'tax-income' && <IncomeSurface onMoreSettings={() => setIsSettingsOpen(true)} />}
