@@ -77,6 +77,15 @@ describe('employerLogo', () => {
     expect(employerLogo('Beacon', withAliases)).toBe('/org-logos/apex.png');
   });
 
+  it("uses a payroll company's own saved logo, and no one else's", () => {
+    const rows = [{ name: 'Apex Aerospace', aliases: ['Beacon Staffing'], logoUrl: '/apex.png' }];
+    const saved = (name: string) => (/beacon|apex/i.test(name) ? '/saved.webp' : undefined);
+    expect(employerLogo('Beacon Staffing', rows, saved)).toBe('/saved.webp');
+    expect(employerLogo('Beacon Staffing', rows, () => undefined)).toBe('/apex.png');
+    expect(employerLogo('Apex Aerospace Ltd', rows, saved)).toBe('/apex.png');
+    expect(employerLogo('Unknown Ltd', rows, saved)).toBeNull();
+  });
+
   it('prefers an employer name over another role sharing that name as an alias', () => {
     const rows = [
       { name: 'Apex Aerospace', aliases: ['Beacon Staffing'], logoUrl: '/apex.png' },
