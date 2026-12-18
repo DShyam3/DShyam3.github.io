@@ -1,7 +1,8 @@
-import { discoveryDate, type DiscoveryItem, type DiscoverySource } from './discovery';
+import { curateDiscovery, discoveryDate, discoveryKey, keepFirstSeenOrder, type DiscoveryItem, type DiscoverySource } from './discovery';
 import { yearOf } from './discovery-answers';
 import type { LibraryType } from './library-state';
-import { recommendationFitScore, tasteGenres, type TasteProfiles } from './taste-profile';
+import { avoidedGenres, recommendationFitScore, tasteGenres, type TasteProfile, type TasteProfiles } from './taste-profile';
+import { ALL_SERIES_GENRE_IDS, SERIES_FORMAT_IDS } from './wildcards';
 
 const RELEASE_DAYS = 30;
 
@@ -29,6 +30,65 @@ export function currentSources(type: LibraryType, today: string, includeRecent =
       },
     ];
   });
+}
+
+export function seriesMatchSources(profile: TasteProfile, week: number): DiscoverySource[] {
+  const avoided = new Set(avoidedGenres(profile));
+  const excluded: number[] = [];
+  const liked: { id: number; weight: number }[] = [];
+  for (const id of ALL_SERIES_GENRE_IDS) {
+    const genres = tasteGenres([id]);
+    const weight = Math.max(...genres.map(genre => profile.genre.get(genre) ?? 0));
+    if (genres.some(genre => avoided.has(genre))) excluded.push(id);
+    else if (weight > 0.05) {
+      if (id !== 10762) liked.push({ id, weight }); // Family alone doesn't imply Kids.
+    } else if (SERIES_FORMAT_IDS.includes(id)) excluded.push(id); // A liked Comedy would bring in talk shows.
+  }
+  if (!liked.length) return [];
+  const top = liked.sort((a, b) => b.weight - a.weight).slice(0, 4)
+    .map(g => g.id).sort((a, b) => a - b); // The same genres keep one cache key.
+  const language = [...profile.language].filter(([code, weight]) => code !== 'xx' && weight > 0)
+    .sort(([, a], [, b]) => b - a)[0]?.[0];
+  const cutoff = new Date(week * 7 * 86_400_000).toISOString().slice(0, 10);
+  return [1, 2 + week % 19, 2 + (week + 1) % 19].map(page => ({
+    endpoint: 'discover/tv', media: 'tv', kind: 'recommendation',
+    seedKey: 'series:popular', shortReason: 'Popular in your genres',
+    reason: 'Popular on TMDB in genres you like',
+    params: {
+      sort_by: 'popularity.desc', include_adult: 'false', page: String(page),
+      'first_air_date.lte': cutoff, 'vote_count.gte': '100', with_genres: top.join('|'),
+      ...(excluded.length ? { without_genres: excluded.join(',') } : {}),
+      ...(language ? { with_original_language: language } : {}),
+    },
+  }));
+}
+
+// Fill only gaps. A later page can add direct matches without evicting a visible pick.
+export function fillSeries(
+  direct: DiscoveryItem[], pool: DiscoveryItem[], taste: TasteProfile,
+  known: ReadonlySet<string>, excluded: ReadonlySet<string>, seen: Map<string, number>,
+  target: number, today: string,
+) {
+  const keyOf = (item: DiscoveryItem) => discoveryKey(item.media, item.id);
+  const blocked = new Set([...excluded, ...direct.map(keyOf)]);
+  const held: DiscoveryItem[] = [];
+  const ranked: { item: DiscoveryItem; score: number }[] = [];
+  const avoided = new Set(avoidedGenres(taste));
+  for (const item of curateDiscovery(pool, [], [], known, blocked)) {
+    const date = item.first_air_date;
+    if (item.media !== 'tv' || !date || date > today || !Number.isFinite(Date.parse(date))) continue;
+    if (seen.has(keyOf(item))) {
+      held.push(item);
+      continue;
+    }
+    const genres = tasteGenres(item.genre_ids);
+    if (genres.some(id => avoided.has(id)) || !genres.some(id => (taste.genre.get(id) ?? 0) > 0)) continue;
+    const score = recommendationFitScore(taste, { ...item, year: yearOf(date) });
+    if (score > 0) ranked.push({ item, score });
+  }
+  const room = Math.max(0, target - direct.length - held.length);
+  const fresh = ranked.sort((a, b) => b.score - a.score).slice(0, room).map(row => row.item);
+  return keepFirstSeenOrder([...direct, ...held, ...fresh], keyOf, seen);
 }
 
 type Shown = ReadonlyMap<string, ReadonlySet<number>>;
