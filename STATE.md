@@ -2,6 +2,7 @@
 Updated 2026-12-19. Branch `main`. `origin/main` is at `b4eafbf2` (Pages run `50373370041`). Hosted migration `20261215080000` verified.
 ## Travel, Income and Watchlist — live in `73b1de00` via Pages run `50342509838`
 - **Travel wheel zoom & Vite dev deps — pushed 2026-12-18.** Raised `WHEEL_ZOOM_PER_PX` (`0.0007` → `0.0022`) for responsive 3D/2D scroll-wheel zoom and pre-bundled `h3-js`, `@mapbox/vector-tile`, and `pbf` in `vite.config.ts` to stop dev `504 (Outdated Optimize Dep)` errors mid-zoom. Open: live physical scroll-wheel feel after Pages deploys, and Safari trackpad pinch (`gesturechange` not wired).
+- **Travel hex zoom — pushed 2026-12-19, live check still open.** Finer grids load ahead of the zoom, a level change waits only for the patches on screen, and a fast zoom steps through every size in between. Local Chrome, idle machine, share of a zoom in spent on a too-coarse grid, old to new: normal 45% to 0%, fast 48% to 0%, very fast 63% to 16–18%, fast in 2D 28% to 0%, fast on the expanded map 51% to 5%; the biggest hex on a very fast zoom fell from 59,942 to 65 px. On a busy machine a very fast zoom can still outrun the loading for a moment. Zoom buttons, fixed sizes and 2D all settled on the right size. Reviewed twice by the `reviewer` agent (Opus); findings fixed except one kept on purpose: a zoom out can show coarser hexes at the edges for a moment. Open: Safari, a phone, a real trackpad and a signed-in check.
 - **Recorded tracks (Travel).** A bad track falls back to the great-circle route. No hosted row holds a track yet, so this is a precaution: the fallback, owner notice and Clear track error are covered by tests and code review only.
 - **Payslip and Income percentages.** Live at 375 px: shares add up to 100% and the pay tiles stay on one line. A refund was seen only with a local sample payslip.
 - **Watchlist Discover, Series fill.** Signed out, 3 direct matches became 12 cards. Signed in and live: 13 cards, 11 of them fill. Open: the fill can reach twelve before later pages of closer matches are read; Show more still reads them.
@@ -51,6 +52,7 @@ Updated 2026-12-19. Branch `main`. `origin/main` is at `b4eafbf2` (Pages run `50
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| Travel hex zoom | 2026-12-19 | Lint 0, typecheck, 3,963 tests, build, Impeccable 0 issues with 3 advisories. |
 | Leave plan clarity + bar sync | 2026-12-18 | Lint 0, typecheck, 49 leave tests, build, Impeccable 0 issues (regex). Pushed to `main`. |
 | Travel wheel zoom + Vite deps | 2026-12-18 | Lint 0, typecheck, 86 dot-matrix tests, build, Impeccable 0 issues (3 advisories). |
 | Travel, Income, Watchlist items | 2026-12-18 | Lint 0 errors and warnings, typecheck, 3,935 tests, build, Impeccable 0 issues with 3 advisories. Reviewed by the `reviewer` agent. Typecheck:functions not recorded for this set. |

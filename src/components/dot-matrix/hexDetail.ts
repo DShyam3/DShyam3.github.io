@@ -195,13 +195,13 @@ export function decodeFineVectorsBin(buffer: ArrayBuffer): HexFineVectors {
 /** What the worker needs as well: the level cut into patches. */
 export interface HexDetailLevel extends HexDetailLookup {
     /** Source patch to its compacted cells and countries. Levels 7 and 8 share level 6’s resolution-2 index. */
-    patches: Map<string, [string, string][]>;
+    patches: Pick<ReadonlyMap<string, ReadonlyMap<string, string>>, 'get' | 'keys' | 'size'>;
     /**
      * Pre-baked directed border edges per patch from `hex-map-v2-r{4,5,6}.bin`,
      * 4 uint32 words per edge: `[edgeLo, edgeHi, cellIdx | (localNbIdx << 16), countryA | (countryB << 16)]`.
      * When present, `buildPatch` skips `gridDisk` and `codeOf` completely.
      */
-    prebakedEdges?: Map<string, Uint32Array>;
+    prebakedEdges?: Pick<ReadonlyMap<string, Uint32Array>, 'get'>;
     /** Decoded 1:10m country vector chunks when `res >= 7`. */
     vectors?: HexFineVectors;
 }
@@ -214,58 +214,13 @@ export function buildDetailLookup(json: HexLevelJson): HexDetailLookup {
     return { res: json.res as DetailRes, compact };
 }
 
-/** Index patch headers immediately and decode only the countries queried by a city or pointer. */
-export function decodeDetailLookupBin(buffer: ArrayBuffer): HexDetailLookup {
-    const header = new Uint32Array(buffer, 0, 5);
-    if (header[0] !== 0x44584548) throw new Error('Invalid hex detail binary header');
-    const res = header[1] as DetailRes;
-    const patchCount = header[2];
-    const compactCount = header[3];
-
-    const offPatchH3 = 20;
-    const offPatchStart = offPatchH3 + patchCount * 8;
-    const offEdgeStart = offPatchStart + (patchCount + 1) * 4;
-    const offCompactH3 = offEdgeStart + (patchCount + 1) * 4;
-    const offCompactCountry = offCompactH3 + compactCount * 8;
-
-    const compactH3 = new Uint32Array(buffer, offCompactH3, compactCount * 2);
-    const compactCountry = new Uint16Array(buffer, offCompactCountry, compactCount);
-    const patchH3 = new Uint32Array(buffer, offPatchH3, patchCount * 2);
-    const patchStart = new Uint32Array(buffer, offPatchStart, patchCount + 1);
-    const patchIndices = new Map<string, number>();
-    for (let p = 0; p < patchCount; p++) {
-        patchIndices.set(splitLongToHex(patchH3[p * 2], patchH3[p * 2 + 1]), p);
-    }
-    const patchRes = patchResFor(res);
-    const decoded = new Map<string, Map<string, string>>();
-    return {
-        res,
-        compact: {
-            size: compactCount,
-            get(cell) {
-                const r = getResolution(cell);
-                // The binary has already expanded coarser entries to the patch level.
-                if (r < patchRes) return undefined;
-                const home = r === patchRes ? cell : cellToParent(cell, patchRes);
-                const p = patchIndices.get(home);
-                if (p === undefined) return undefined;
-                let countries = decoded.get(home);
-                if (!countries) {
-                    countries = new Map();
-                    for (let i = patchStart[p]; i < patchStart[p + 1]; i++) {
-                        const code = codeFromStyleIndex(compactCountry[i]);
-                        if (code) countries.set(splitLongToHex(compactH3[i * 2], compactH3[i * 2 + 1]), code);
-                    }
-                    decoded.set(home, countries);
-                }
-                return countries.get(cell);
-            },
-        },
-    };
-}
-
-/** Decodes a full `hex-map-v2-r{4,5}.bin` buffer with pre-grouped patches and pre-baked border edges. */
-export function decodeDetailLevelBin(buffer: ArrayBuffer): HexDetailLevel {
+/**
+ * A `hex-map-v2-r{4,5,6}.bin` file. Only the patch headers are read up front:
+ * level 6 holds ~400,000 compacted cells, and decoding them all held up the
+ * first zoom into it by half a second. A patch's own cells are decoded when
+ * something first asks for them.
+ */
+function readDetailBin(buffer: ArrayBuffer) {
     const header = new Uint32Array(buffer, 0, 5);
     if (header[0] !== 0x44584548) throw new Error('Invalid hex detail binary header');
     const res = header[1] as DetailRes;
@@ -287,28 +242,65 @@ export function decodeDetailLevelBin(buffer: ArrayBuffer): HexDetailLevel {
     const compactCountry = new Uint16Array(buffer, offCompactCountry, compactCount);
     const edges = new Uint32Array(buffer, offEdges, edgeCount * 4);
 
-    const compact = new Map<string, string>();
-    const patches = new Map<string, [string, string][]>();
-    const prebakedEdges = new Map<string, Uint32Array>();
-
+    const patchIndices = new Map<string, number>();
     for (let p = 0; p < patchCount; p++) {
-        const pKey = splitLongToHex(patchH3[p * 2], patchH3[p * 2 + 1]);
-        const cStart = patchStart[p];
-        const cEnd = patchStart[p + 1];
-        const list: [string, string][] = new Array(cEnd - cStart);
-        for (let i = cStart; i < cEnd; i++) {
-            const cell = splitLongToHex(compactH3[i * 2], compactH3[i * 2 + 1]);
-            const code = codeFromStyleIndex(compactCountry[i]) ?? 'ZZ';
-            compact.set(cell, code);
-            list[i - cStart] = [cell, code];
-        }
-        patches.set(pKey, list);
-        const eStart = edgeStart[p];
-        const eEnd = edgeStart[p + 1];
-        prebakedEdges.set(pKey, edges.subarray(eStart * 4, eEnd * 4));
+        patchIndices.set(splitLongToHex(patchH3[p * 2], patchH3[p * 2 + 1]), p);
     }
+    const patchRes = patchResFor(res);
+    const decoded = new Map<string, Map<string, string>>();
+    const cellsOf = (home: string): Map<string, string> | undefined => {
+        const p = patchIndices.get(home);
+        if (p === undefined) return undefined;
+        let countries = decoded.get(home);
+        if (!countries) {
+            countries = new Map();
+            for (let i = patchStart[p]; i < patchStart[p + 1]; i++) {
+                const code = codeFromStyleIndex(compactCountry[i]);
+                if (code) countries.set(splitLongToHex(compactH3[i * 2], compactH3[i * 2 + 1]), code);
+            }
+            decoded.set(home, countries);
+        }
+        return countries;
+    };
+    return {
+        res,
+        patchIndices,
+        cellsOf,
+        compact: {
+            size: compactCount,
+            get(cell: string) {
+                const r = getResolution(cell);
+                // The binary has already expanded coarser entries to the patch level.
+                if (r < patchRes) return undefined;
+                return cellsOf(r === patchRes ? cell : cellToParent(cell, patchRes))?.get(cell);
+            },
+        },
+        edgesOf(key: string) {
+            const p = patchIndices.get(key);
+            return p === undefined ? undefined : edges.subarray(edgeStart[p] * 4, edgeStart[p + 1] * 4);
+        },
+    };
+}
 
-    return { res, compact, patches, prebakedEdges };
+/** Only what the page needs of a binary level: which country a city's or pointer's cell is in. */
+export function decodeDetailLookupBin(buffer: ArrayBuffer): HexDetailLookup {
+    const { res, compact } = readDetailBin(buffer);
+    return { res, compact };
+}
+
+/** A binary level for the worker, with its patches and pre-baked border edges. */
+export function decodeDetailLevelBin(buffer: ArrayBuffer): HexDetailLevel {
+    const { res, compact, patchIndices, cellsOf, edgesOf } = readDetailBin(buffer);
+    return {
+        res,
+        compact,
+        patches: {
+            size: patchIndices.size,
+            keys: () => patchIndices.keys(),
+            get: cellsOf,
+        },
+        prebakedEdges: { get: edgesOf },
+    };
 }
 
 export interface HexPatch {
@@ -325,14 +317,14 @@ export function buildDetailLevel(json: HexLevelJson): HexDetailLevel {
     const res = json.res as DetailRes;
     const patchRes = patchResFor(res);
     const compact = new Map<string, string>();
-    const patches = new Map<string, [string, string][]>();
+    const patches = new Map<string, Map<string, string>>();
     const add = (key: string, cell: string, code: string) => {
-        let list = patches.get(key);
-        if (!list) {
-            list = [];
-            patches.set(key, list);
+        let cells = patches.get(key);
+        if (!cells) {
+            cells = new Map();
+            patches.set(key, cells);
         }
-        list.push([cell, code]);
+        cells.set(cell, code);
     };
     for (const code of Object.keys(json.countries)) {
         for (const cell of json.countries[code]) {

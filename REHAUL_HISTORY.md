@@ -4079,3 +4079,13 @@ Reason: these lists decide which rows count as spending. Drawing before they arr
 Rejected: a failure flag per list. The shared notice already warns on every page and offers a retry, so the per-list flags were removed.
 
 Boundary: bill matching stays switched off only when confirmed transfers or one-sided transfers fail, because only those can make a transfer look like a bill payment.
+
+### A hex level change waits only for what is on screen — 2026-12-19
+
+Decision: the travel map changes hex level as soon as the patches on screen are built. The next level in the direction of the zoom is fetched and built ahead, and a fast zoom shows the nearest level that is ready. On the way out the finer level stays until a coarser one is built or its cells are too small to draw. The 220 ms cross-fade stays, but runs in half that while another level is already waiting, because queued fades had become the limit on a very fast zoom.
+
+Reason: the frame rate was already about 60 fps. The slowness was finer grids arriving late: each level waited for a full file decode and a wide off-screen margin, and a fast zoom threw away every half-built level.
+
+Rejected: building the in-between levels first when the view is several levels behind. In a simulation it made some zooms better and others worse.
+
+Rejected: hiding the coarse patches that show at newly exposed edges during a fast zoom out. The alternative is gaps that look like sea. Coarse patches are left out only in the off-screen margin, where they would cover finer ones.

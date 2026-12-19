@@ -176,7 +176,7 @@ describe('level files', () => {
 
     it('cuts every level-5 cell into exactly one patch', () => {
         let total = 0;
-        for (const entries of level5.patches.values()) total += entries.length;
+        for (const key of level5.patches.keys()) total += level5.patches.get(key)!.size;
         const compacted = Object.values(read(5).countries).reduce((n, cells) => n + cells.length, 0);
         expect(total).toBeGreaterThanOrEqual(compacted);
     });

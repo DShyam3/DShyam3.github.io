@@ -1,4 +1,4 @@
-import { cellToBoundary, cellToChildren, cellToLatLng, cellToParent, getResolution, latLngToCell } from 'h3-js';
+import { cellToBoundary, cellToChildren, cellToLatLng, cellToParent, latLngToCell } from 'h3-js';
 import type { FlatPoint, MapProjection } from '@/lib/mapProjections';
 import { projectToGlobe, type GlobeView } from './globeProjection';
 import { PATCH_RES, loadDetailLookup, patchResFor, type DetailRes, type HexDetailLookup } from './hexDetail';
@@ -13,10 +13,10 @@ import type { LevelPrepare, LevelReady, PatchBuilt, PatchFailed, PatchForget, Pa
  * The map is cut into patches, one per resolution-1 cell (~700 km). A finer
  * level comes in when its cells would be at least `SHOW_PX` across, and goes
  * when they shrink under `HIDE_PX`, so a zoom that stops on the line does not
- * flicker between the two. Each patch on screen shows the finest level it has
- * built, up to the one asked for, and cross-fades when a finer one arrives --
- * so nothing goes blank while the worker catches up, and a patch never shows
- * two levels on top of each other for longer than the fade.
+ * flicker between the two. The whole view changes level at once, cross-fading
+ * as soon as the patches on screen are built. They are fetched and built ahead
+ * of the zoom, in and out; where a fast one still outruns the worker, the view
+ * steps through the nearest level that is ready (see `levelToShow`).
  *
  * At the whole-world view, with every patch on the base level, the base level
  * is drawn as one piece, as it always was: two draw calls, not hundreds.
@@ -61,8 +61,16 @@ const LOCKED_LEVEL10_HIDE_PX = 3.6;
 const SHOW_PX = 8;
 /** ...and goes once they are under this. */
 const HIDE_PX = 6.5;
-/** Its file is fetched once its cells reach this, a little before it is needed. */
+/** Its file is fetched once its cells reach this, a little before it is needed... */
 const PREFETCH_PX = 4;
+/** ...or this while zooming in, nearly two levels ahead: level 6's file is 6.5 MB. */
+const PREFETCH_ZOOMING_PX = 1.5;
+/** While zooming in, its patches start building once its cells reach this. */
+const AHEAD_PX = 4;
+/** At most this many patches of a level not yet due are asked for, nearest the middle first. */
+const AHEAD_MAX = 48;
+/** Zooming out, a finer level is kept on screen down to this size while the coarser one builds. */
+const HOLD_PX = 2.5;
 /** Duration of the synchronized fluid resolution transition, in milliseconds. */
 const TRANSITION_MS = 220;
 /** At most this many built patches of a level are kept, GPU and all; the longest off screen go first. */
@@ -73,6 +81,29 @@ interface PatchAnchor {
     unit: UnitVector;
     flat: FlatPoint;
     flatPad?: { x: number; y: number };
+}
+
+/** Whether a level could be put on screen this frame, and if not, why not. */
+export type LevelState = 'ready' | 'building' | 'too small';
+
+/**
+ * The level to show when the zoom calls for `want` and `shown` is on screen.
+ *
+ * The one wanted, once built. Until then, the nearest to it that is ready, so a
+ * zoom that outruns the worker steps through the sizes between rather than
+ * stretching one hex across the screen. With none ready, what is showing stays:
+ * on the way out its cells only shrink, where dropping it would leave giant hexes
+ * across the view rather than only behind its newly exposed edges. Once they are
+ * too small to draw, it gives way.
+ */
+export function levelToShow(want: ShownRes, shown: ShownRes, stateOf: (level: ShownRes) => LevelState): ShownRes {
+    const out = shown > want;
+    for (let level = want; level !== shown; level = (level + (out ? 1 : -1)) as ShownRes) {
+        const state = stateOf(level);
+        if (state === 'ready') return level;
+        if (state === 'too small') return want;
+    }
+    return out && stateOf(shown) === 'too small' ? want : shown;
 }
 
 export interface LevelStyles {
@@ -94,6 +125,14 @@ interface StoredPatch {
 
 interface PatchState {
     shown: ShownRes;
+}
+
+interface VisiblePatch {
+    key: string;
+    /** Truly on screen, rather than in the margin kept ready around it. */
+    inView: boolean;
+    /** From the middle of the view, squared. */
+    distance: number;
 }
 
 export class HexLevels {
@@ -121,10 +160,14 @@ export class HexLevels {
     private anchors2 = new Map<string, PatchAnchor>();
     private anchors3 = new Map<string, PatchAnchor>();
     private anchors4 = new Map<string, PatchAnchor>();
-    private visible: string[] = [];
-    private visiblePatchRes = PATCH_RES;
+    /** The land patches in `visibleView`, by patch resolution. */
+    private visible = new Map<number, VisiblePatch[]>();
     private visibleView = '';
-    private wantSent = '';
+    /** Patches this frame is waiting on or has ahead, which must not be evicted. */
+    private needed = new Set<string>();
+    private lastPxPerRad = 0;
+    /** The list the worker was last sent, or null if it has to be sent again. */
+    private wantSent: string | null = null;
     private current: ShownRes = 3;
     private displayed: ShownRes = 3;
     private prevDisplayed: ShownRes | null = null;
@@ -142,7 +185,7 @@ export class HexLevels {
     reset(gl: HexGlRenderer | null, tier: HexTierData, projection: MapProjection) {
         // The GPU is new, so every built patch has to be built again.
         this.store.clear();
-        this.wantSent = '';
+        this.wantSent = null;
         this.worker?.postMessage({ type: 'forget' } satisfies PatchForget);
         this.gl = gl;
         this.tier = tier;
@@ -169,11 +212,12 @@ export class HexLevels {
         this.worker?.terminate();
         clearTimeout(this.workerRetry);
         this.worker = undefined;
-        this.wantSent = '';
+        this.wantSent = null;
         // A new worker has to be asked to prepare its levels again.
         this.prepared.clear();
         this.patchKeys = {};
         this.rootKeys = new Set(this.baseCells.keys());
+        this.visibleView = '';
         for (const timer of this.retryTimers.values()) clearTimeout(timer);
         this.retryTimers.clear();
     }
@@ -246,7 +290,7 @@ export class HexLevels {
                 const message = event.data;
                 if (message.type === 'failed') {
                     this.prepared.delete(message.res);
-                    this.wantSent = '';
+                    this.wantSent = null;
                     this.retryLevel(message.res);
                     this.onChange();
                     return;
@@ -277,7 +321,7 @@ export class HexLevels {
             worker.onerror = () => {
                 this.worker?.terminate();
                 this.worker = null;
-                this.wantSent = '';
+                this.wantSent = null;
                 this.prepared.clear();
                 this.workerRetry = setTimeout(() => {
                     this.worker = undefined;
@@ -293,7 +337,7 @@ export class HexLevels {
     }
 
     /** The level to show at this scale, given pixels per radian on the map. */
-    private chooseRes(pxPerRad: number): ShownRes {
+    private chooseRes(pxPerRad: number, zoomingIn: boolean): ShownRes {
         const px = (res: ShownRes) => hexSpacingRad(res) * pxPerRad;
         let res: ShownRes = 3;
         if (this.lock !== null) {
@@ -323,13 +367,10 @@ export class HexLevels {
         }
         // Never fetched past a held size: holding 45 km never loads level 5+.
         const ceiling = this.lock ?? 10;
-        if (ceiling >= 4 && (res >= 4 || px(4) >= PREFETCH_PX)) this.ensureLevel(4);
-        if (ceiling >= 5 && (res >= 5 || px(5) >= PREFETCH_PX)) this.ensureLevel(5);
-        if (ceiling >= 6 && (res >= 6 || px(6) >= PREFETCH_PX)) this.ensureLevel(6);
-        if (ceiling >= 7 && (res >= 7 || px(7) >= PREFETCH_PX)) this.ensureLevel(7);
-        if (ceiling >= 8 && (res >= 8 || px(8) >= PREFETCH_PX)) this.ensureLevel(8);
-        if (ceiling >= 9 && (res >= 9 || px(9) >= PREFETCH_PX)) this.ensureLevel(9);
-        if (ceiling >= 10 && (res >= 10 || px(10) >= PREFETCH_PX)) this.ensureLevel(10);
+        const lead = zoomingIn ? PREFETCH_ZOOMING_PX : PREFETCH_PX;
+        for (const level of [4, 5, 6, 7, 8, 9, 10] as DetailRes[]) {
+            if (level <= ceiling && (res >= level || px(level) >= lead)) this.ensureLevel(level);
+        }
         // Without a worker, or with a level that would not load, stay coarser.
         if (res > 3 && !this.ensureWorker()) res = 3;
         while (res > 3 && this.retryTimers.has(res as DetailRes) && !this.patchKeys[res as DetailRes]) {
@@ -371,68 +412,127 @@ export class HexLevels {
     }
 
     /**
-     * All land patches visible in `view`, nearest the middle first, tested by
-     * projecting each patch's 3D/2D centre with a full patch-radius horizon
-     * and viewport margin so spinning the globe never clips patches at the limb.
+     * The land patches of a resolution in `view`, nearest the middle first,
+     * tested by projecting each patch's centre with a margin of more than its
+     * own radius, so spinning the globe never clips one at the limb. Kept
+     * until the view moves; a finer resolution is cut from the coarser one.
      */
-    private patchesOnScreen(view: GlobeView, _pxPerRad: number, patchRes: number): string[] | null {
-        if (view.progress > 0 && view.progress < 1) return null;
-
+    private visibleAt(view: GlobeView, pRes: number): VisiblePatch[] {
+        const kept = this.visible.get(pRes);
+        if (kept) return kept;
+        const candidates = pRes === PATCH_RES
+            ? [...this.rootKeys]
+            : this.visibleAt(view, pRes - 1).flatMap((patch) => cellToChildren(patch.key, pRes));
         const cx = view.width / 2;
         const cy = view.height / 2;
-        const isGlobe = view.progress >= 0.5;
-        const filterLevel = (candidates: string[], pRes: number): [string, number][] => {
-            // Includes the children that extend beyond their H3 parent's outline.
-            const angularPad = hexSpacingRad(pRes) * 1.5;
-            const out: [string, number][] = [];
-            for (const key of candidates) {
-                if (!this.hasLand(key, pRes)) continue;
-                const a = this.getAnchor(key, pRes);
-                let x: number;
-                let y: number;
-                let padX: number;
-                let padY: number;
-                if (isGlobe) {
-                    const g = projectToGlobe(view, a.unit);
-                    if (g.z < -angularPad) continue;
-                    padX = padY = view.radius * angularPad + 4;
-                    x = g.x;
-                    y = g.y;
-                } else {
-                    if (!a.flatPad) {
-                        let dx = 0;
-                        let dy = 0;
-                        for (const [lat, lon] of cellToBoundary(key)) {
-                            const v = this.projection!.project(lon * Math.PI / 180, lat * Math.PI / 180);
-                            dx = Math.max(dx, Math.abs(v.nx - a.flat.nx));
-                            dy = Math.max(dy, Math.abs(v.ny - a.flat.ny));
-                        }
-                        a.flatPad = { x: dx * 1.65, y: dy * 1.65 };
+        // A patch's cells reach 0.66 of the spacing from its centre on the
+        // globe, and up to 1.21x its outline on a flat map (Mercator).
+        const spacing = hexSpacingRad(pRes);
+        const out: VisiblePatch[] = [];
+        for (const key of candidates) {
+            if (!this.hasLand(key, pRes)) continue;
+            const a = this.getAnchor(key, pRes);
+            let x: number;
+            let y: number;
+            let reachX: number;
+            let reachY: number;
+            let margin: number;
+            let facing = true;
+            if (view.progress >= 0.5) {
+                const g = projectToGlobe(view, a.unit);
+                if (g.z < -spacing * 1.5) continue;
+                facing = g.z >= -spacing * 0.7;
+                reachX = reachY = view.radius * spacing * 0.7;
+                margin = 1.5 / 0.7;
+                x = g.x;
+                y = g.y;
+            } else {
+                if (!a.flatPad) {
+                    let dx = 0;
+                    let dy = 0;
+                    for (const [lat, lon] of cellToBoundary(key)) {
+                        const v = this.projection!.project(lon * Math.PI / 180, lat * Math.PI / 180);
+                        dx = Math.max(dx, Math.abs(v.nx - a.flat.nx));
+                        dy = Math.max(dy, Math.abs(v.ny - a.flat.ny));
                     }
-                    padX = view.flatW * a.flatPad.x + 4;
-                    padY = view.flatH * a.flatPad.y + 4;
-                    x = view.flatX + a.flat.nx * view.flatW;
-                    y = view.flatY + a.flat.ny * view.flatH;
+                    a.flatPad = { x: dx * 1.25, y: dy * 1.25 };
                 }
-                if (x < -padX || x > view.width + padX || y < -padY || y > view.height + padY) continue;
-                out.push([key, (x - cx) ** 2 + (y - cy) ** 2]);
+                reachX = view.flatW * a.flatPad.x;
+                reachY = view.flatH * a.flatPad.y;
+                margin = 1.65 / 1.25;
+                x = view.flatX + a.flat.nx * view.flatW;
+                y = view.flatY + a.flat.ny * view.flatH;
             }
-            out.sort((a, b) => a[1] - b[1]);
-            return out;
-        };
-
-        let current = filterLevel([...this.rootKeys], 1);
-        for (let r = 2; r <= patchRes; r++) {
-            current = filterLevel(
-                current.flatMap(([k]) => cellToChildren(k, r)),
-                r,
-            );
+            // How far the centre lies outside the view, on each axis.
+            const outX = Math.max(-x, x - view.width);
+            const outY = Math.max(-y, y - view.height);
+            if (outX > reachX * margin + 12 || outY > reachY * margin + 12) continue;
+            out.push({
+                key,
+                // The view may have moved up to 8 px since (see `viewKey`).
+                inView: facing && outX <= reachX + 12 && outY <= reachY + 12,
+                distance: (x - cx) ** 2 + (y - cy) ** 2,
+            });
         }
-        return current.map(([k]) => k);
+        out.sort((a, b) => a.distance - b.distance);
+        this.visible.set(pRes, out);
+        return out;
+    }
+
+    /** Whether every patch of a level on screen is built, so the view can change to it. */
+    private ready(view: GlobeView, res: ShownRes): boolean {
+        if (res === 3) return true;
+        const level = res as DetailRes;
+        if (!this.patchKeys[level]) return false;
+        return this.visibleAt(view, patchResFor(level)).every(
+            ({ key, inView }) => !inView || this.store.has(`${res}:${key}`) || !this.covers(level, key),
+        );
+    }
+
+    /**
+     * Asks the worker for what this view lacks: the level due first, then
+     * whatever the camera needs soonest. Mid-zoom that is the next level that
+     * way; at rest or panning it is the margin around the view.
+     */
+    private request(view: GlobeView, pxPerRad: number, want: ShownRes, zooming: number) {
+        if (!this.worker) return;
+        const gl = this.gl!;
+        const ceiling = this.lock ?? 10;
+        const patches: [DetailRes, string][] = [];
+        this.needed.clear();
+        const add = (res: number, inView: boolean | null, limit = Infinity) => {
+            const level = res as DetailRes;
+            // A level the worker failed to load is not `prepared` until its retry is due.
+            if (res < 4 || res > ceiling || !this.patchKeys[level] || !this.prepared.has(level)) return;
+            let taken = 0;
+            for (const patch of this.visibleAt(view, patchResFor(level))) {
+                if (inView !== null && patch.inView !== inView) continue;
+                if (taken++ >= limit) return;
+                const gpuKey = `${res}:${patch.key}`;
+                this.needed.add(gpuKey);
+                if (this.store.has(gpuKey) && !gl.hasPatch(gpuKey)) {
+                    this.drop(gpuKey);
+                    this.forget(level, [patch.key]);
+                }
+                if (!this.store.has(gpuKey) && this.covers(level, patch.key)) patches.push([level, patch.key]);
+            }
+        };
+        const margin = () => add(want, false);
+        const coarser = () => add(want - 1, true, AHEAD_MAX);
+        const finer = () => {
+            if (hexSpacingRad(want + 1) * pxPerRad >= AHEAD_PX) add(want + 1, true, AHEAD_MAX);
+        };
+        add(want, true);
+        for (const next of zooming > 0 ? [finer, margin, coarser] : zooming < 0 ? [coarser, margin] : [margin, coarser, finer]) next();
+
+        const sent = patches.map(([res, key]) => `${res}:${key}`).join(',');
+        if (sent === this.wantSent) return;
+        // Sent empty too, so the worker stops building for a view that has gone.
+        this.wantSent = sent;
+        this.worker.postMessage({ type: 'want', projection: this.projection!.id, patches } satisfies PatchWant);
     }
 
     private evict(now: number) {
-        const active = new Set([...this.visible, ...this.states.keys()]);
         for (const res of [4, 5, 6, 7, 8, 9, 10] as DetailRes[]) {
             const mine = [...this.store.entries()].filter(([, p]) => p.res === res);
             let excess = mine.length - CAP[res];
@@ -441,9 +541,9 @@ export class HexLevels {
             const dropped: string[] = [];
             for (const [key, patch] of mine) {
                 const patchKey = key.slice(key.indexOf(':') + 1);
-                // Never evict an on-screen patch or one seen in the last second.
+                // Never evict an on-screen patch, one built ahead or one seen in the last second.
                 if (excess <= 0) break;
-                if (active.has(patchKey) || now - patch.lastSeen < 1000) continue;
+                if (this.needed.has(key) || this.states.has(patchKey) || now - patch.lastSeen < 1000) continue;
                 this.drop(key);
                 dropped.push(patchKey);
                 excess--;
@@ -462,22 +562,16 @@ export class HexLevels {
     private forget(res: DetailRes, keys: string[]) {
         if (keys.length === 0 || !this.worker || !this.projection) return;
         this.worker.postMessage({ type: 'forget', res, projection: this.projection.id, keys } satisfies PatchForget);
-        this.wantSent = '';
-    }
-
-    /** Clears the worker's queue once no finer level is wanted, so it stops building for nothing. */
-    private stopWanting() {
-        if (!this.wantSent || !this.worker || !this.projection) return;
-        this.worker.postMessage({ type: 'want', res: 4, projection: this.projection.id, keys: [] } satisfies PatchWant);
-        this.wantSent = '';
+        this.wantSent = null;
     }
 
     /**
-     * This frame's draws. Zooming in waits until the visible patches of the
-     * finer resolution are built on the GPU, then runs one synchronized
-     * viewport-wide fluid transition (`transition`: 0 -> 1 over 220 ms) where
-     * only the active resolution's borders and `u_base` land footprint are
-     * drawn while the hex cells smoothly cross-fade and bloom into place.
+     * This frame's draws. A change of level waits until its patches on screen
+     * are built on the GPU, then runs one synchronized viewport-wide fluid
+     * transition (`transition`: 0 -> 1 over 220 ms, or 110 ms once another
+     * level is waiting) where only the active resolution's borders and `u_base`
+     * land footprint are drawn while the hex cells smoothly cross-fade and
+     * bloom into place.
      */
     frame(
         view: GlobeView,
@@ -488,9 +582,10 @@ export class HexLevels {
     ): { draws: HexGlDraw[]; fading: boolean } {
         const gl = this.gl;
         if (!gl || !this.tier) return { draws: [], fading: false };
-        const want = this.chooseRes(pxPerRad);
+        const zooming = this.lastPxPerRad > 0 ? pxPerRad - this.lastPxPerRad : 0;
+        this.lastPxPerRad = pxPerRad;
+        const want = this.chooseRes(pxPerRad, zooming > 0);
         const now = performance.now();
-        if (want === 3) this.stopWanting();
 
         const startTransition = (next: ShownRes) => {
             if (next === this.displayed) return;
@@ -523,62 +618,31 @@ export class HexLevels {
             return { draws: [{ key: 'base', alpha: 1 }], fading: false };
         }
 
-        if (want === 3) {
-            startTransition(3);
-            if (this.displayed === 3 && (this.transition >= 1 || this.prevDisplayed === null)) {
-                this.states.clear();
-                this.prevDisplayed = null;
-                this.transition = 1;
-                this.restyle('base', styles);
-                return { draws: [{ key: 'base', alpha: 1 }], fading: false };
-            }
-        }
-
-        const activeDetailRes = (want > 3 ? want : (this.prevDisplayed && this.prevDisplayed > 3 ? this.prevDisplayed : this.displayed)) as DetailRes;
-        const targetPatchRes = patchResFor(activeDetailRes);
-        const viewKey = `${targetPatchRes}|${!!this.patchKeys[4]}${!!this.patchKeys[5]}${!!this.patchKeys[6]}${!!this.patchKeys[7]}${!!this.patchKeys[8]}${!!this.patchKeys[9]}${!!this.patchKeys[10]}|${view.width}|${view.height}|${view.radius.toFixed(1)}|${view.cosRot.toFixed(4)}|${view.sinRot.toFixed(4)}|${view.sinLat.toFixed(4)}|${view.flatX.toFixed(0)}|${view.flatY.toFixed(0)}|${view.flatW.toFixed(0)}|${view.progress}`;
+        // To 8 px, so a drag at street scale counts as a move.
+        const turn = view.radius / 8;
+        const viewKey = [
+            view.width, view.height, view.progress, pxPerRad,
+            view.cosRot * turn, view.sinRot * turn, view.cosLat * turn, view.sinLat * turn, view.flatX / 8, view.flatY / 8,
+        ].map(Math.round).join('|');
         if (viewKey !== this.visibleView) {
-            const onScreen = this.patchesOnScreen(view, pxPerRad, targetPatchRes);
-            if (onScreen) {
-                this.visible = onScreen;
-                this.visiblePatchRes = targetPatchRes;
-                this.visibleView = viewKey;
-            }
+            this.visible.clear();
+            this.visibleView = viewKey;
         }
+        this.request(view, pxPerRad, want, zooming);
 
-        const missing: string[] = [];
-        if (want > 3) {
-            for (const key of this.visible) {
-                const gpuKey = `${want}:${key}`;
-                const stored = this.store.get(gpuKey);
-                if (stored && !gl.hasPatch(gpuKey)) {
-                    this.drop(gpuKey);
-                    this.forget(want as DetailRes, [key]);
-                }
-                if (this.covers(want as DetailRes, key) && !this.store.has(gpuKey)) {
-                    missing.push(key);
-                }
-            }
-        }
-
-        if (missing.length > 0) {
-            const worker = this.ensureWorker();
-            const sent = `${want}|${this.projection!.id}|${missing.join(',')}`;
-            if (worker && sent !== this.wantSent) {
-                this.wantSent = sent;
-                worker.postMessage({ type: 'want', res: want as DetailRes, projection: this.projection!.id, keys: missing } satisfies PatchWant);
-            }
-        } else {
-            this.stopWanting();
-        }
-
-        const wantReady = want === 3 || (!!this.patchKeys[want as DetailRes] && missing.length === 0);
-        if (want < this.displayed || wantReady) {
-            startTransition(want);
-        }
+        const target = levelToShow(want, this.displayed, (res) => {
+            // Asked first: a level this small would be thousands of patches to look through.
+            if (hexSpacingRad(res) * pxPerRad < HOLD_PX) return 'too small';
+            return this.ready(view, res) ? 'ready' : 'building';
+        });
+        startTransition(target);
 
         if (this.transition < 1) {
-            this.transition = Math.min(1, this.transition + dt / TRANSITION_MS);
+            // Twice as fast when the zoom has already called up another level, so fades do not queue.
+            const pace = target === this.displayed ? 1 : 2;
+            this.transition = Math.min(1, this.transition + (pace * dt) / TRANSITION_MS);
+            // A fast zoom out can shrink the outgoing cells to nothing before their fade ends.
+            if (this.prevDisplayed && hexSpacingRad(this.prevDisplayed) * pxPerRad < HOLD_PX) this.transition = 1;
             if (this.transition >= 1) this.prevDisplayed = null;
         }
 
@@ -589,14 +653,11 @@ export class HexLevels {
         if (ceiling === 3 && !transitioning) {
             this.states.clear();
             this.restyle('base', styles);
-            return { draws: [{ key: 'base', alpha: 1 }], fading: wantReady && ceiling !== want };
+            return { draws: [{ key: 'base', alpha: 1 }], fading: ceiling !== target };
         }
 
         const draws: HexGlDraw[] = [];
-        const onScreen = new Set(this.visible);
-        for (const key of this.states.keys()) {
-            if (!onScreen.has(key)) this.states.delete(key);
-        }
+        this.states.clear();
 
         const appendLevelDraws = (res: ShownRes, cellAlpha: number, backdropAlpha: number, morph: number, recordState: boolean) => {
             if (res === 3) {
@@ -604,17 +665,12 @@ export class HexLevels {
                 draws.push({ key: 'base', alpha: cellAlpha, backdropAlpha, morph });
                 return;
             }
-            const resPatchRes = patchResFor(res as DetailRes);
-            const keysForRes = this.visiblePatchRes > resPatchRes
-                ? [...new Set(this.visible.map((k) => cellToParent(k, resPatchRes)))]
-                : this.visiblePatchRes < resPatchRes
-                    ? this.visible.flatMap((k) => cellToChildren(k, resPatchRes))
-                    : this.visible;
-            for (const key of keysForRes) {
+            const keyRes = patchResFor(res as DetailRes);
+            for (const { key, inView } of this.visibleAt(view, keyRes)) {
                 let avail: ShownRes = 3;
                 for (let r = res; r > 3; r--) {
                     const pRes = patchResFor(r as DetailRes);
-                    const checkKey = getResolution(key) > pRes ? cellToParent(key, pRes) : key;
+                    const checkKey = keyRes > pRes ? cellToParent(key, pRes) : key;
                     // If level `r`'s patch index is loaded and `checkKey` has no land at `r`,
                     // this sub-patch is pure sea at `r` — never fall back to a coarser parent
                     // patch whose borders and cells overlap sibling sub-patches of `r`.
@@ -633,8 +689,11 @@ export class HexLevels {
                     avail = r as ShownRes;
                     break;
                 }
+                // A coarser patch reaches back over finer ones on screen, so an unbuilt
+                // one in the margin is left out: nobody can see that it is missing.
+                if (avail !== res && !inView) continue;
                 const availPatchRes = avail === 3 ? PATCH_RES : patchResFor(avail as DetailRes);
-                const drawKey = getResolution(key) > availPatchRes ? cellToParent(key, availPatchRes) : key;
+                const drawKey = keyRes > availPatchRes ? cellToParent(key, availPatchRes) : key;
                 if (avail > 3 && this.covers(avail as DetailRes, drawKey) === false) {
                     continue;
                 }
@@ -671,7 +730,7 @@ export class HexLevels {
             pushDeduped();
         }
 
-        return { draws: dedupedDraws, fading: transitioning || (wantReady && ceiling !== want) || viewKey !== this.visibleView };
+        return { draws: dedupedDraws, fading: transitioning || ceiling !== target };
     }
 
     private drawPatch(draws: HexGlDraw[], key: string, res: ShownRes, alpha: number, styles: LevelStyles, backdropAlpha = alpha, morph = 1) {
