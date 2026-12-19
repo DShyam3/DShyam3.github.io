@@ -4,18 +4,18 @@
  * of milliseconds, and a view needs dozens, which on the main thread would
  * stall every frame while the map fills in.
  *
- * The page sends the whole list it wants, nearest first, every time the view
- * moves. The worker builds one patch at a time from the newest list, so
- * patches that scrolled off before their turn are never built.
+ * The page sends the whole list it wants, most needed first, every time the
+ * view moves: the level it is due to show, then the one it is heading for. The
+ * worker builds one patch at a time from the newest list, so patches that
+ * scrolled off before their turn are never built.
  */
 import { getMapProjection, type MapProjectionId } from '@/lib/mapProjections';
 import { buildPatch, loadDetailLevel, type DetailRes } from './hexDetail';
 
 export interface PatchWant {
     type: 'want';
-    res: DetailRes;
     projection: MapProjectionId;
-    keys: string[];
+    patches: [res: DetailRes, key: string][];
 }
 
 export interface PatchBuilt {
@@ -69,9 +69,9 @@ async function run() {
     running = true;
     try {
         let sliceStart = performance.now();
-        while (wanted && wanted.keys.length > 0) {
-            const { res, projection } = wanted;
-            const key = wanted.keys.shift()!;
+        while (wanted && wanted.patches.length > 0) {
+            const { projection } = wanted;
+            const [res, key] = wanted.patches.shift()!;
             if (built.has(idOf(res, projection, key))) continue;
             let level;
             try {
@@ -122,6 +122,6 @@ scope.onmessage = (event: MessageEvent<PatchWant | LevelPrepare | PatchForget>) 
         return;
     }
     if (message?.type !== 'want') return;
-    wanted = { ...message, keys: message.keys.filter((key) => !built.has(idOf(message.res, message.projection, key))) };
+    wanted = { ...message, patches: message.patches.filter(([res, key]) => !built.has(idOf(res, message.projection, key))) };
     void run();
 };
