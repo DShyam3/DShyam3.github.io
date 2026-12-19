@@ -27,7 +27,9 @@ export function useFinanceTotals() {
     debts,
     bankHolidaysList,
     breakdownRateMode,
+    unloaded,
   } = useFinanceData();
+  const budgetFailed = unloaded.includes('budget_categories');
 
   return useMemo(() => {
     const { isItemActive, getCategoryBudget, getCategorySpent } = makeBudgetMath(
@@ -69,6 +71,8 @@ export function useFinanceTotals() {
       .filter(r => isDueThisMonth(r, currentMonth) && !r.isPaid)
       .reduce((sum, r) => sum + r.amount, 0);
     const hasBudget = totalBudget > 0;
+    /** Why there is no budget to measure against; null when there is one. */
+    const budgetNote = hasBudget ? null : budgetFailed ? 'Budget did not load' : 'No budget set';
     const freeToSpend = (hasBudget ? totalBudget : monthlyIncome) - totalSpent - unpaidRecurrings;
     const todayDateObj = new Date();
     const currentYear = todayDateObj.getFullYear();
@@ -81,6 +85,8 @@ export function useFinanceTotals() {
       allBudgetItems,
       breakdownRates,
       breakdownWorkingDays,
+      budgetFailed,
+      budgetNote,
       currentMonth,
       currentMonthIdx,
       currentYear,
@@ -117,5 +123,6 @@ export function useFinanceTotals() {
     debts,
     bankHolidaysList,
     breakdownRateMode,
+    budgetFailed,
   ]);
 }

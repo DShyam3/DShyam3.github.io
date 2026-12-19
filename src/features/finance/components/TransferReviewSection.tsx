@@ -32,6 +32,7 @@ import {
   type TransferCandidateTransaction,
   type TransferSignal,
 } from '@/lib/finance/transfer-detection';
+import { refundFingerprint } from '@/lib/finance/tx-fixes';
 import { findRefundCandidates } from '@/lib/finance/tx-netting';
 import { RotateCcw, X } from 'lucide-react';
 
@@ -58,6 +59,7 @@ export function TransferReviewSection() {
     autoTransferLinks, autoInternalSingleLegs,
     transactionNetting, transactionNettingAvailable,
     saveTransactionNetting, deleteTransactionNetting,
+    dismissedSuggestions, hiddenSuggestionsFailed,
   } = useFinanceData();
   const [showAutoLinked, setShowAutoLinked] = useState(false);
   const [showDismissed, setShowDismissed] = useState(false);
@@ -163,6 +165,8 @@ export function TransferReviewSection() {
   }, [candidateTransactions, autoExcludedIds, pending, fxPending, transferSingleLegs]);
 
   const refundCandidates = useMemo(() => {
+    // Without the hidden list, a refund already dismissed would be offered again.
+    if (hiddenSuggestionsFailed) return [];
     const skip = new Set(autoExcludedIds);
     for (const decision of transferSingleLegs) {
       if (decision.verdict === 'internal') skip.add(decision.transactionId);
@@ -170,8 +174,9 @@ export function TransferReviewSection() {
     for (const net of transactionNetting) {
       skip.add(net.inflowTransactionId);
     }
-    return findRefundCandidates(mockTransactions, skip);
-  }, [mockTransactions, autoExcludedIds, transferSingleLegs, transactionNetting]);
+    return findRefundCandidates(mockTransactions, skip)
+      .filter(refund => !dismissedSuggestions.has(refundFingerprint(refund)));
+  }, [mockTransactions, autoExcludedIds, transferSingleLegs, transactionNetting, dismissedSuggestions, hiddenSuggestionsFailed]);
 
   const internalLegs = transferSingleLegs.filter(decision => decision.verdict === 'internal');
   const externalLegs = transferSingleLegs.filter(decision => decision.verdict === 'external');

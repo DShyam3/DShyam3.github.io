@@ -401,7 +401,7 @@ function FinanceView() {
     dailyFreeToSpend,
     daysInMonth,
     daysRemainingInMonth,
-    hasBudget,
+    budgetNote,
     freeToSpend,
     incomeFlowPercent,
     netCashFlow,
@@ -667,7 +667,7 @@ function FinanceView() {
           detail={
             totalBudget > 0
               ? `of ${formatGBP(totalBudget)} budgeted · ${formatGBP(Math.max(0, totalBudget - totalSpent))} left`
-              : 'No budget set'
+              : budgetNote
           }
           tone={totalBudget > 0 && totalSpent > totalBudget ? 'negative' : 'neutral'}
           aside={
@@ -696,7 +696,7 @@ function FinanceView() {
           // number is the overspend itself.
           detail={
             freeToSpend >= 0
-              ? `${formatGBP(dailyFreeToSpend)} a day across the ${daysRemainingInMonth} days left${hasBudget ? '' : ' · against take-home (no budget)'}`
+              ? `${formatGBP(dailyFreeToSpend)} a day across the ${daysRemainingInMonth} days left${budgetNote ? ` · against take-home (${budgetNote.toLowerCase()})` : ''}`
               : `Over by ${formatGBP(Math.abs(freeToSpend))} with ${daysRemainingInMonth} days left`
           }
           aside={

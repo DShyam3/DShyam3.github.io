@@ -134,7 +134,8 @@ export const cashRateOf = (
 };
 
 export interface AlertInput {
-  hasBudget: boolean;
+  /** Null when the budget did not load, so whether one is set is unknown. */
+  hasBudget: boolean | null;
   totalBudget: number;
   totalSpent: number;
   liquidAssets: number;
@@ -362,7 +363,7 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
     }
   }
 
-  if (!input.hasBudget) {
+  if (input.hasBudget === false) {
     alerts.push({ code: 'no_budget', severity: 'info' });
   }
 

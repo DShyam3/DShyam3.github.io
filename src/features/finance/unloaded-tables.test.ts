@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   PROFILE_COLLECTIONS,
   coversAllProfileData,
   describeTables,
   isSharedTable,
   SPENDING_ANSWERS,
+  createReadOrder,
+  unansweredAfter,
   planFailedLoad,
   type FailedLoadInput,
 } from './unloaded-tables';
@@ -104,7 +106,7 @@ describe('describeTables', () => {
 
 describe('lists read beside the main load', () => {
   const source = readFileSync(new URL('./FinanceDataContext.tsx', import.meta.url), 'utf8');
-  const waitedFor = source.match(/const readSideLists = [\s\S]*?\n {2}\]\), \[/)?.[0] ?? '';
+  const waitedFor = source.match(/const readSideLists = [\s\S]*?SIDE_LIST_WAIT_MS\)/)?.[0] ?? '';
   const reads = [...source.matchAll(/\n {2}const (fetch\w+) = useCallback\(([\s\S]*?)\n {2}\}, \[/g)]
     .map(([, name, body]) => ({ name, body }));
 
@@ -117,9 +119,73 @@ describe('lists read beside the main load', () => {
     expect(reads.filter(r => !r.body.includes('sideReadFailed(')).map(r => r.name)).toEqual([]);
   });
 
+  it('are waited for under the name their own failure uses, so a late one clears', () => {
+    const failsAs = new Map(reads.map(r => [r.name, r.body.match(/sideReadFailed\('(\w+)'/)?.[1]]));
+    const waitsAs = new Map([...waitedFor.matchAll(/\n {4}(\w+): .*?(fetch\w+)\(/g)].map(([, list, name]) => [name, list]));
+    expect(Object.fromEntries(waitsAs)).toEqual(Object.fromEntries(failsAs));
+    for (const { name, body } of reads) {
+      const used = [...body.matchAll(/(?:sideReadFailed|sideReadLoaded|isOld)\('(\w+)'/g)].map(([call, list]) => [call.split('(')[0], list]);
+      expect(new Set(used.map(([, list]) => list)), name).toEqual(new Set([failsAs.get(name)]));
+      expect(new Set(used.map(([call]) => call)), name).toEqual(new Set(['isOld', 'sideReadFailed', 'sideReadLoaded']));
+    }
+  });
+
   it('are named in plain words when they do not load', () => {
     expect(describeTables(['dismissed_suggestions', 'student_loan_rates'])).toBe('hidden suggestions, student loan rates');
     expect(isSharedTable('student_loan_rates')).toBe(true);
     expect(isSharedTable('dismissed_suggestions')).toBe(false);
+  });
+});
+
+describe('createReadOrder', () => {
+  it('drops a read that lands after a newer one', () => {
+    const order = createReadOrder();
+    const first = order.start(), second = order.start();
+    order.landed('payslips', second);
+    expect(order.isOld('payslips', first)).toBe(true);
+    expect(order.isOld('payslips', second)).toBe(false);
+    expect(order.isOld('transfers', first)).toBe(false);
+  });
+
+  it('keeps an older read while the newer one is still out, or failed', () => {
+    const order = createReadOrder();
+    const first = order.start();
+    order.start();
+    expect(order.isOld('payslips', first)).toBe(false);
+  });
+
+  it('drops a read that started before a save, even if the read after it fails', () => {
+    const order = createReadOrder();
+    const before = order.start();
+    order.saved('transfer_links');
+    const after = order.start();
+    expect(order.isOld('transfer_links', before)).toBe(true);
+    expect(order.isOld('transfer_links', after)).toBe(false);
+  });
+});
+
+describe('unansweredAfter', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+  const after = (ms: number, fails = false) => new Promise<void>((resolve, reject) => {
+    setTimeout(() => (fails ? reject(new Error('x')) : resolve()), ms);
+  });
+
+  it('answers as soon as every read has, failed ones included', async () => {
+    const seen = vi.fn();
+    void unansweredAfter({ a: after(100), b: after(300, true) }, 1000).then(seen);
+    await vi.advanceTimersByTimeAsync(299);
+    expect(seen).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(seen).toHaveBeenCalledWith([]);
+  });
+
+  it('names only the reads still out when the wait ends', async () => {
+    const seen = vi.fn();
+    void unansweredAfter({ a: after(100), slow: after(5000), slower: after(9000, true) }, 1000).then(seen);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(seen).toHaveBeenCalledWith(['slow', 'slower']);
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(seen).toHaveBeenCalledTimes(1);
   });
 });
