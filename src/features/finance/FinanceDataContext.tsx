@@ -144,7 +144,7 @@ import {
   scopeToProfile,
   type StoredRow,
 } from './save-safety';
-import { PROFILE_COLLECTIONS, describeTables, planFailedLoad } from './unloaded-tables';
+import { PROFILE_COLLECTIONS, SIDE_LIST_WAIT_MS, createReadOrder, describeTables, planFailedLoad, unansweredAfter } from './unloaded-tables';
 import { resolvePayslipWrite } from '@/lib/finance/payslip-save';
 import {
   bankAccountFromRow,
@@ -543,6 +543,8 @@ function useProvideFinanceData() {
   // would be the previous profile's rows under the new profile's name, so it
   // is emptied and reported instead.
   const sideRowsForRef = useRef(new Map<string, string>());
+  // A slow first read can land after a save or a newer read, with older rows.
+  const sideReadOrderRef = useRef(createReadOrder());
   const sideReadFailed = (list: string, forProfile: string, clear: () => void) => {
     if (sideRowsForRef.current.get(list) === forProfile) return;
     sideRowsForRef.current.delete(list);
@@ -552,7 +554,8 @@ function useProvideFinanceData() {
       lists: prev.profileId === forProfile ? [...new Set([...prev.lists, list])] : [list],
     }));
   };
-  const sideReadLoaded = (list: string, forProfile: string) => {
+  const sideReadLoaded = (list: string, forProfile: string, read: number) => {
+    sideReadOrderRef.current.landed(list, read);
     sideRowsForRef.current.set(list, forProfile);
     setUnloadedLists(prev => (prev.profileId === forProfile && prev.lists.includes(list)
       ? { profileId: forProfile, lists: prev.lists.filter(name => name !== list) }
@@ -560,7 +563,11 @@ function useProvideFinanceData() {
   };
   // The rows on screen predate the save, so a failed read must not keep them:
   // the list is emptied and reported instead of showing the old answer.
-  const rereadAfterSave = (list: string, read: (forProfile: string | null) => Promise<void>) => {
+  const rereadAfterSave = async (list: string, read: (forProfile: string | null) => Promise<void>) => {
+    // The save was for a profile since left. Going on would drop the read the
+    // new profile already has out, and leave its list empty and unnamed.
+    if (profileId !== currentProfileRef.current) return;
+    sideReadOrderRef.current.saved(list);
     if (sideRowsForRef.current.get(list) === profileId) sideRowsForRef.current.delete(list);
     return read(profileId);
   };
@@ -753,6 +760,7 @@ function useProvideFinanceData() {
 
   const fetchTransfers = useCallback(async (forProfile: string | null) => {
     if (!isAdmin || !forProfile) return;
+    const read = sideReadOrderRef.current.start();
     const { data, error } = await selectAllPages((from, to) => supabase
       .from('finance_profile_transfers')
       .select('id, from_profile_id, to_profile_id, from_transaction_id, to_transaction_id, amount, date, note', { count: 'exact' })
@@ -761,13 +769,13 @@ function useProvideFinanceData() {
       .order('id', { ascending: true })
       .range(from, to), row => row.id);
     // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current) return;
+    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('transfers', read)) return;
     if (error) {
       console.warn('transfers unavailable', error.message);
       sideReadFailed('transfers', forProfile, () => setTransfers([]));
       return;
     }
-    sideReadLoaded('transfers', forProfile);
+    sideReadLoaded('transfers', forProfile, read);
     setTransfers(
       (data ?? []).map(r => ({
         id: r.id,
@@ -810,6 +818,7 @@ function useProvideFinanceData() {
       setPayslips([]);
       return;
     }
+    const read = sideReadOrderRef.current.start();
     const { data, error } = await selectAllPages((from, to) => supabase
       .from('finance_payslips')
       .select('id, pay_date, employer, gross, income_tax, national_insurance, pension_employee, pension_employer, student_loan, other_deductions, net, storage_path, notes, lines', { count: 'exact' })
@@ -818,13 +827,13 @@ function useProvideFinanceData() {
       .order('id', { ascending: true })
       .range(from, to), row => row.id);
     // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current) return;
+    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('payslips', read)) return;
     if (error) {
       console.warn('payslips unavailable', error.message);
       sideReadFailed('payslips', forProfile, () => setPayslips([]));
       return;
     }
-    sideReadLoaded('payslips', forProfile);
+    sideReadLoaded('payslips', forProfile, read);
     setPayslips((data ?? []).map(r => ({
       id: r.id,
       payDate: r.pay_date,
@@ -851,10 +860,12 @@ function useProvideFinanceData() {
   const [studentLoanRates, setStudentLoanRates] = useState<StoredStudentLoanRate[]>([]);
   const fetchStudentLoanRates = useCallback(async () => {
     if (!isAdmin) return;
+    const read = sideReadOrderRef.current.start();
     const { data, error } = await supabase
       .from('finance_student_loan_rates')
       .select('id, is_default, effective_from, rpi_percent, cap_percent, plan2_lower_threshold, plan2_upper_threshold, bank_rate_percent, source')
       .order('effective_from', { ascending: true });
+    if (sideReadOrderRef.current.isOld('student_loan_rates', read)) return;
     // Shared rows, so they suit whichever profile is on screen by now.
     const shownFor = currentProfileRef.current;
     if (error) {
@@ -876,7 +887,7 @@ function useProvideFinanceData() {
     // A row you entered for a date replaces the shipped row for the same date.
     const own = new Set(rows.filter(r => !r.isDefault).map(r => r.effectiveFrom));
     studentLoanRatesLoadedRef.current = true;
-    if (shownFor) sideReadLoaded('student_loan_rates', shownFor);
+    if (shownFor) sideReadLoaded('student_loan_rates', shownFor, read);
     setStudentLoanRates(rows.filter(r => !r.isDefault || !own.has(r.effectiveFrom)));
   }, [isAdmin]);
 
@@ -920,6 +931,7 @@ function useProvideFinanceData() {
       setPayslipReconciliations([]);
       return;
     }
+    const read = sideReadOrderRef.current.start();
     const { data, error } = await selectAllPages((from, to) => supabase
       .from('finance_payslip_transaction_reconciliations')
       .select('id, payslip_id, transaction_id, confirmed_at', { count: 'exact' })
@@ -928,13 +940,13 @@ function useProvideFinanceData() {
       .order('id', { ascending: true })
       .range(from, to), row => row.id);
     // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current) return;
+    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('payslip_reconciliations', read)) return;
     if (error) {
       console.warn('payslip reconciliations unavailable');
       sideReadFailed('payslip_reconciliations', forProfile, () => setPayslipReconciliations([]));
       return;
     }
-    sideReadLoaded('payslip_reconciliations', forProfile);
+    sideReadLoaded('payslip_reconciliations', forProfile, read);
     setPayslipReconciliations((data ?? []).map(row => ({
       id: row.id,
       payslipId: row.payslip_id,
@@ -950,6 +962,7 @@ function useProvideFinanceData() {
       return;
     }
     setPayslipReimbursementsAvailable(false);
+    const read = sideReadOrderRef.current.start();
     const { data, error } = await selectAllPages((from, to) => supabase
       .from('finance_payslip_reimbursement_links')
       .select('id, payslip_id, line_index, line_label, line_amount, transaction_id, confirmed_at', { count: 'exact' })
@@ -957,14 +970,14 @@ function useProvideFinanceData() {
       .order('confirmed_at', { ascending: true })
       .order('id', { ascending: true })
       .range(from, to), row => row.id);
-    if (forProfile !== currentProfileRef.current) return;
+    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('payslip_reimbursement_links', read)) return;
     if (error) {
       console.warn('payslip reimbursement links unavailable');
       setPayslipReimbursementsAvailable(false);
       sideReadFailed('payslip_reimbursement_links', forProfile, () => setPayslipReimbursementLinks([]));
       return;
     }
-    sideReadLoaded('payslip_reimbursement_links', forProfile);
+    sideReadLoaded('payslip_reimbursement_links', forProfile, read);
     setPayslipReimbursementsAvailable(true);
     setPayslipReimbursementLinks((data ?? []).map(row => ({
       id: row.id,
@@ -993,6 +1006,7 @@ function useProvideFinanceData() {
       setTransferLinks([]);
       return;
     }
+    const read = sideReadOrderRef.current.start();
     const { data, error } = await selectAllPages((from, to) => supabase
       .from('finance_transfer_links')
       .select('id, outflow_transaction_id, inflow_transaction_id, confirmed_at', { count: 'exact' })
@@ -1001,13 +1015,13 @@ function useProvideFinanceData() {
       .order('id', { ascending: true })
       .range(from, to), row => row.id);
     // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current) return;
+    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('transfer_links', read)) return;
     if (error) {
       console.warn('transfer links unavailable');
       sideReadFailed('transfer_links', forProfile, () => setTransferLinks([]));
       return;
     }
-    sideReadLoaded('transfer_links', forProfile);
+    sideReadLoaded('transfer_links', forProfile, read);
     setTransferLinks((data ?? []).map((row: {
       id: string;
       outflow_transaction_id: string;
@@ -1027,6 +1041,7 @@ function useProvideFinanceData() {
       setTransactionNettingAvailable(false);
       return;
     }
+    const read = sideReadOrderRef.current.start();
     const { data, error } = await selectAllPages((from, to) => supabase
       .from('finance_transaction_netting')
       .select('id, parent_transaction_id, inflow_transaction_id, kind, created_at', { count: 'exact' })
@@ -1034,7 +1049,7 @@ function useProvideFinanceData() {
       .order('created_at', { ascending: true })
       .order('id', { ascending: true })
       .range(from, to), row => row.id);
-    if (forProfile !== currentProfileRef.current) return;
+    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('transaction_netting', read)) return;
     if (error) {
       const clear = () => {
         setTransactionNetting([]);
@@ -1043,11 +1058,11 @@ function useProvideFinanceData() {
       // With no table yet, no refund was ever matched, so nothing is missing.
       if (isMissingRelation(error)) {
         clear();
-        sideReadLoaded('transaction_netting', forProfile);
+        sideReadLoaded('transaction_netting', forProfile, read);
       } else sideReadFailed('transaction_netting', forProfile, clear);
       return;
     }
-    sideReadLoaded('transaction_netting', forProfile);
+    sideReadLoaded('transaction_netting', forProfile, read);
     setTransactionNettingAvailable(true);
     setTransactionNetting((data ?? []).map(row => ({
       id: row.id,
@@ -1063,18 +1078,19 @@ function useProvideFinanceData() {
       setDismissedSuggestions(new Set());
       return;
     }
+    const read = sideReadOrderRef.current.start();
     const { data, error } = await selectAllPages((from, to) => supabase
       .from('finance_dismissed_suggestions')
       .select('id, fingerprint', { count: 'exact' })
       .eq('profile_id', forProfile)
       .order('id', { ascending: true })
       .range(from, to), row => row.id);
-    if (forProfile !== currentProfileRef.current) return;
+    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('dismissed_suggestions', read)) return;
     if (error) {
       sideReadFailed('dismissed_suggestions', forProfile, () => setDismissedSuggestions(new Set()));
       return;
     }
-    sideReadLoaded('dismissed_suggestions', forProfile);
+    sideReadLoaded('dismissed_suggestions', forProfile, read);
     setDismissedSuggestions(new Set((data ?? []).map(row => row.fingerprint)));
   }, [isAdmin]);
 
@@ -1085,6 +1101,7 @@ function useProvideFinanceData() {
       setTransferDismissals([]);
       return;
     }
+    const read = sideReadOrderRef.current.start();
     const { data, error } = await selectAllPages((from, to) => supabase
       .from('finance_transfer_dismissals')
       .select('id, outflow_transaction_id, inflow_transaction_id, dismissed_at', { count: 'exact' })
@@ -1093,13 +1110,13 @@ function useProvideFinanceData() {
       .order('id', { ascending: true })
       .range(from, to), row => row.id);
     // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current) return;
+    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('transfer_dismissals', read)) return;
     if (error) {
       console.warn('transfer dismissals unavailable');
       sideReadFailed('transfer_dismissals', forProfile, () => setTransferDismissals([]));
       return;
     }
-    sideReadLoaded('transfer_dismissals', forProfile);
+    sideReadLoaded('transfer_dismissals', forProfile, read);
     setTransferDismissals((data ?? []).map((row: {
       id: string;
       outflow_transaction_id: string;
@@ -1420,11 +1437,16 @@ function useProvideFinanceData() {
       });
       return false;
     }
+    if (profileId !== currentProfileRef.current) return true;
+    // A read already out predates this and would bring the suggestion back.
+    sideReadOrderRef.current.saved('dismissed_suggestions');
     setDismissedSuggestions(prev => {
       const next = new Set(prev);
       for (const fp of fingerprints) next.add(fp);
       return next;
     });
+    // That read may have been the first, so the list still needs one.
+    if (sideRowsForRef.current.get('dismissed_suggestions') !== profileId) void fetchDismissedSuggestions(profileId);
     return true;
   };
 
@@ -1464,6 +1486,7 @@ function useProvideFinanceData() {
       setTransferSingleLegs([]);
       return;
     }
+    const read = sideReadOrderRef.current.start();
     const { data, error } = await selectAllPages((from, to) => supabase
       .from('finance_transfer_single_legs')
       .select('id, transaction_id, verdict, decided_at', { count: 'exact' })
@@ -1472,13 +1495,13 @@ function useProvideFinanceData() {
       .order('id', { ascending: true })
       .range(from, to), row => row.id);
     // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current) return;
+    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('transfer_single_legs', read)) return;
     if (error) {
       console.warn('single-leg transfer decisions unavailable');
       sideReadFailed('transfer_single_legs', forProfile, () => setTransferSingleLegs([]));
       return;
     }
-    sideReadLoaded('transfer_single_legs', forProfile);
+    sideReadLoaded('transfer_single_legs', forProfile, read);
     setTransferSingleLegs((data ?? []).map((row: {
       id: string;
       transaction_id: string;
@@ -1768,6 +1791,7 @@ function useProvideFinanceData() {
     if (!isAdmin || !forProfile) return;
     // Keyed by day: the column list carries no id, and a profile has one
     // snapshot per day (idx_finance_net_worth_snapshots_day).
+    const read = sideReadOrderRef.current.start();
     const { data, error } = await selectAllPages((from, to) => supabase
       .from('finance_net_worth_snapshots')
       .select('captured_on, net_worth, assets, liabilities', { count: 'exact' })
@@ -1776,7 +1800,7 @@ function useProvideFinanceData() {
       .order('id', { ascending: true })
       .range(from, to), row => row.captured_on);
     // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current) return;
+    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('net_worth_history', read)) return;
     if (error) {
       // A missing series is not worth a toast: every other figure on the page
       // is current state and still correct without it.
@@ -1784,7 +1808,7 @@ function useProvideFinanceData() {
       sideReadFailed('net_worth_history', forProfile, () => setNetWorthHistory([]));
       return;
     }
-    sideReadLoaded('net_worth_history', forProfile);
+    sideReadLoaded('net_worth_history', forProfile, read);
     setNetWorthHistory(
       (data ?? []).map(r => ({
         capturedOn: r.captured_on,
@@ -1796,23 +1820,23 @@ function useProvideFinanceData() {
   }, [isAdmin]);
 
   /**
-   * Every list read beside the main load. A read that fails still settles:
-   * waiting longer would not help, and the not-loaded notice names it.
+   * Every list read beside the main load, under the name the not-loaded notice
+   * uses. Answers with the ones still out when the wait ends.
    */
-  const readSideLists = useCallback((forProfile: string) => Promise.allSettled([
-    fetchTransfers(forProfile),
-    fetchPayslips(forProfile),
-    fetchPayslipReconciliations(forProfile),
-    fetchPayslipReimbursementLinks(forProfile),
-    fetchTransferLinks(forProfile),
-    fetchTransferDismissals(forProfile),
-    fetchTransferSingleLegs(forProfile),
-    fetchTransactionNetting(forProfile),
-    fetchDismissedSuggestions(forProfile),
-    fetchNetWorthHistory(forProfile),
+  const readSideLists = useCallback((forProfile: string) => unansweredAfter({
+    transfers: fetchTransfers(forProfile),
+    payslips: fetchPayslips(forProfile),
+    payslip_reconciliations: fetchPayslipReconciliations(forProfile),
+    payslip_reimbursement_links: fetchPayslipReimbursementLinks(forProfile),
+    transfer_links: fetchTransferLinks(forProfile),
+    transfer_dismissals: fetchTransferDismissals(forProfile),
+    transfer_single_legs: fetchTransferSingleLegs(forProfile),
+    transaction_netting: fetchTransactionNetting(forProfile),
+    dismissed_suggestions: fetchDismissedSuggestions(forProfile),
+    net_worth_history: fetchNetWorthHistory(forProfile),
     // Shared by every profile, so once is enough.
-    studentLoanRatesLoadedRef.current ? undefined : fetchStudentLoanRates(),
-  ]), [
+    student_loan_rates: studentLoanRatesLoadedRef.current ? Promise.resolve() : fetchStudentLoanRates(),
+  }, SIDE_LIST_WAIT_MS), [
     fetchTransfers, fetchPayslips, fetchPayslipReconciliations, fetchPayslipReimbursementLinks, fetchTransferLinks,
     fetchTransferDismissals, fetchTransferSingleLegs, fetchTransactionNetting, fetchDismissedSuggestions,
     fetchNetWorthHistory, fetchStudentLoanRates,
@@ -1821,7 +1845,13 @@ function useProvideFinanceData() {
   useEffect(() => {
     if (!profileId) return;
     let current = true;
-    void readSideLists(profileId).then(() => { if (current) setSideListsProfileId(profileId); });
+    void readSideLists(profileId).then(late => {
+      if (!current) return;
+      // One slow list must not hold back every section: it is named as not
+      // loaded, and its own read takes the name off again when it lands.
+      for (const list of late) sideReadFailed(list, profileId, () => {});
+      setSideListsProfileId(profileId);
+    });
     return () => { current = false; };
   }, [readSideLists, profileId]);
 

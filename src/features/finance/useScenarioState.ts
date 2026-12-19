@@ -24,7 +24,7 @@ export interface ScenarioAssumption {
 
 export function useScenarioState(): { state: ScenarioState; assumptions: ScenarioAssumption[] } {
   const { bankAccounts, goals } = useFinanceData();
-  const { freeToSpend, daysRemainingInMonth, netCashFlow, hasBudget } = useFinanceTotals();
+  const { freeToSpend, daysRemainingInMonth, netCashFlow, budgetNote } = useFinanceTotals();
 
   // Cash you could actually spend today. Investments are excluded on purpose:
   // selling to cover a takeaway is not what "can I afford this" means.
@@ -66,9 +66,9 @@ export function useScenarioState(): { state: ScenarioState; assumptions: Scenari
     {
       label: 'Left this month',
       value: gbp(freeToSpend),
-      note: hasBudget
-        ? 'Budget less spending and unpaid bills.'
-        : 'No budget set; measured against take-home.',
+      note: budgetNote
+        ? `${budgetNote}; measured against take-home.`
+        : 'Budget less spending and unpaid bills.',
     },
     {
       label: 'Emergency fund target',

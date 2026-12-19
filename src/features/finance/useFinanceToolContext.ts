@@ -16,7 +16,7 @@ import { monthsToTarget, toISODate, type FinanceToolContext } from '@/lib/financ
 export function useFinanceToolContext(): FinanceToolContext {
   const { goals } = useFinanceData();
   const {
-    freeToSpend, hasBudget, totalBudget, totalSpent, monthlyIncome,
+    freeToSpend, hasBudget, budgetFailed, totalBudget, totalSpent, monthlyIncome,
     netWorth, totalAssets, totalDebt, daysRemainingInMonth, nextPayday,
   } = useFinanceTotals();
   const { state } = useScenarioState();
@@ -26,7 +26,7 @@ export function useFinanceToolContext(): FinanceToolContext {
   return {
     position: {
       freeToSpend,
-      hasBudget,
+      hasBudget: hasBudget || (budgetFailed ? null : false),
       totalBudget,
       totalSpent,
       monthlyIncome,

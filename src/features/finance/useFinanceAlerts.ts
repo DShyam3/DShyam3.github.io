@@ -17,7 +17,7 @@ import { usePeople } from './next/income/usePeople';
 export function useFinanceAlerts(today: string): FinanceAlert[] {
   const { recurrings, spendingLedger, goals, bankAccounts, debts, creditBureaus, creditScores } =
     useFinanceData();
-  const { hasBudget, totalBudget, totalSpent, currentMonth } = useFinanceTotals();
+  const { hasBudget, budgetFailed, totalBudget, totalSpent, currentMonth } = useFinanceTotals();
   const recurringEvidence = useRecurringEvidence(true);
   const { suggestions, openShares } = usePeople(today);
 
@@ -38,7 +38,7 @@ export function useFinanceAlerts(today: string): FinanceAlert[] {
 
   return deriveAlerts(
     {
-      hasBudget,
+      hasBudget: hasBudget || (budgetFailed ? null : false),
       totalBudget,
       totalSpent,
       liquidAssets,

@@ -100,6 +100,10 @@ describe('budget', () => {
     const a = deriveAlerts({ ...base, hasBudget: false, totalBudget: 0, totalSpent: 1200 }, '2026-09-15');
     expect(codes(a)).toEqual(['no_budget']);
   });
+
+  it('says nothing about the budget when it did not load', () => {
+    expect(deriveAlerts({ ...base, hasBudget: null, totalBudget: 0, totalSpent: 1200 }, '2026-09-15')).toEqual([]);
+  });
 });
 
 describe('goals', () => {

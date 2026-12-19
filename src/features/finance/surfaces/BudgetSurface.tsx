@@ -63,7 +63,9 @@ export default function BudgetSurface({ totalSpent }: { totalSpent: number }) {
     saveDataToSupabase,
     setBudgetCategories,
     settings,
+    unloaded,
   } = useFinanceData();
+  const budgetFailed = unloaded.includes('budget_categories');
   // Spending history sums this: confirmed transfers are not spending.
   const { ledger, exclusionsUnreliable } = useSpendingLedger();
 
@@ -420,10 +422,10 @@ return (
       {/* Right: Total Budget Limit */}
       <div className="text-center md:text-right space-y-1">
         <span className="text-3xl md:text-4xl font-bold font-mono text-foreground block">
-          {formatGBP(totalBudgetLimit)}
+          {budgetFailed ? '—' : formatGBP(totalBudgetLimit)}
         </span>
         <span className="text-xs text-muted-foreground block font-sans font-medium">
-          total budget
+          {budgetFailed ? 'budget did not load' : 'total budget'}
         </span>
       </div>
 
@@ -623,8 +625,8 @@ return (
                             </span>
                           )}
                           {budgetStatus === 'unset' && (
-                            <span className="inline-flex items-center text-muted-foreground gap-1 font-sans" title="Set a budget limit on a category to track this.">
-                              No budget set
+                            <span className="inline-flex items-center text-muted-foreground gap-1 font-sans" title={budgetFailed ? undefined : 'Set a budget limit on a category to track this.'}>
+                              {budgetFailed ? 'Budget did not load' : 'No budget set'}
                             </span>
                           )}
                         </td>

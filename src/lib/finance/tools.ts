@@ -18,7 +18,8 @@ import { runSpendScenario, type ScenarioResult, type ScenarioState } from './sce
 
 export interface FinancialPosition {
   freeToSpend: number;
-  hasBudget: boolean;
+  /** Null when the budget did not load, so whether one is set is unknown. */
+  hasBudget: boolean | null;
   totalBudget: number;
   totalSpent: number;
   monthlyIncome: number;

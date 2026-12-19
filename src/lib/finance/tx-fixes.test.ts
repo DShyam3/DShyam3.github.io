@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { trainTransactionClassifier } from './tx-classifier';
-import { buildMerchantDossier, buildTransactionFixes } from './tx-fixes';
+import { buildMerchantDossier, buildTransactionFixes, refundFingerprint } from './tx-fixes';
 
 describe('buildTransactionFixes', () => {
+  it('names a refund the way dismissed ones are already stored', () => {
+    expect(refundFingerprint({ parentTransactionId: 'buy', inflowTransactionId: 'back' })).toBe('refund:buy:back');
+  });
+
   it('surfaces refund matches and bank-vs-history category disagreements, respecting dismissals', () => {
     const txs = [
       { id: 'u1', name: 'Uber Eats', category: 'Restaurants', amount: 25, date: '2026-09-01', userModified: true },

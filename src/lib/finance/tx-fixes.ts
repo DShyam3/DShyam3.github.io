@@ -43,6 +43,10 @@ export type TransactionFix =
       confidence: number;
     };
 
+/** Names a refund match in the dismissed list, wherever it is offered. */
+export const refundFingerprint = (refund: { parentTransactionId: string; inflowTransactionId: string }): string =>
+  `refund:${refund.parentTransactionId}:${refund.inflowTransactionId}`;
+
 export interface FixableTransaction extends ClassifiableTransaction, NettingCandidateTransaction {
   isReviewed?: boolean;
   /** Set when the shown category was chosen at read time (see applyReadTimeCategories). */
@@ -82,7 +86,7 @@ export function buildTransactionFixes({
   for (const id of alreadyNettedInflowIds) refundSkip.add(id);
   const refunds = findRefundCandidates(transactions, refundSkip);
   for (const refund of refunds) {
-    const fingerprint = `refund:${refund.parentTransactionId}:${refund.inflowTransactionId}`;
+    const fingerprint = refundFingerprint(refund);
     if (dismissedFingerprints.has(fingerprint)) continue;
     const parent = txById.get(refund.parentTransactionId);
     fixes.push({

@@ -99,6 +99,44 @@ export const SPENDING_ANSWERS: ReadonlySet<string> = new Set([
   'transfer_links', 'transfer_dismissals', 'transfer_single_legs', 'transaction_netting',
 ]);
 
+/** How long a section waits for the lists read beside the main load. */
+export const SIDE_LIST_WAIT_MS = 10_000;
+
+/**
+ * Waits until every read has answered, or for `limitMs`, and returns the names
+ * still unanswered. A read that failed has answered: it reports itself.
+ */
+export function unansweredAfter(reads: Readonly<Record<string, Promise<unknown>>>, limitMs: number): Promise<string[]> {
+  const waiting = new Set(Object.keys(reads));
+  return new Promise(resolve => {
+    const timer = setTimeout(() => resolve([...waiting]), limitMs);
+    for (const [name, read] of Object.entries(reads)) {
+      const answered = () => {
+        waiting.delete(name);
+        if (waiting.size > 0) return;
+        clearTimeout(timer);
+        resolve([]);
+      };
+      read.then(answered, answered);
+    }
+  });
+}
+
+/**
+ * Numbers the reads of each list, so one that started before the rows on
+ * screen were read, or before a save, cannot put older rows back.
+ */
+export function createReadOrder() {
+  let last = 0;
+  const oldestKept = new Map<string, number>();
+  return {
+    start: () => (last += 1),
+    isOld: (list: string, read: number) => read < (oldestKept.get(list) ?? 0),
+    landed: (list: string, read: number) => { oldestKept.set(list, read); },
+    saved: (list: string) => { oldestKept.set(list, last + 1); },
+  };
+}
+
 export interface FailedLoadInput {
   /** Tables whose read failed in this load. */
   failed: readonly string[];
