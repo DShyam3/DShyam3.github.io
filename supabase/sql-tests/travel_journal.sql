@@ -149,4 +149,41 @@ SELECT pg_temp.assert_true(NOT EXISTS(SELECT 1 FROM public.travel_memories WHERE
 SELECT pg_temp.assert_true(NOT EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='travel-photos' AND name LIKE '10000000-%'), 'unpublishing parent hides photo objects');
 RESET ROLE;
 SELECT pg_temp.assert_true(NOT has_column_privilege('anon', 'public.travel_itinerary', 'source_key', 'SELECT') AND NOT has_column_privilege('anon', 'public.travel_itinerary', 'source_name', 'SELECT') AND has_column_privilege('anon', 'public.travel_itinerary', 'title', 'SELECT'), 'anon cannot read itinerary source columns but can read title');
+-- Declined import keys are owner-only: RLS on, no anon access, admin owner only.
+SELECT pg_temp.assert_true((SELECT relrowsecurity FROM pg_class WHERE oid='public.travel_import_declined'::regclass), 'declined imports have RLS enabled');
+SELECT pg_temp.assert_true(NOT has_table_privilege('anon','public.travel_import_declined','SELECT') AND NOT has_table_privilege('anon','public.travel_import_declined','INSERT'), 'anon holds no declined-import grant');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+INSERT INTO public.travel_import_declined(source_key) VALUES ('test:declined:1');
+INSERT INTO public.travel_import_declined(source_key) VALUES ('test:declined:1') ON CONFLICT DO NOTHING;
+SELECT pg_temp.assert_true((SELECT count(*)=1 FROM public.travel_import_declined WHERE source_key='test:declined:1'), 'owner inserts and reads a declined key; duplicate is ignored');
+SELECT set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+SELECT pg_temp.assert_true((SELECT count(*)=0 FROM public.travel_import_declined), 'nonadmin sees no declined keys');
+DO $$ BEGIN
+  BEGIN
+    INSERT INTO public.travel_import_declined(source_key) VALUES ('test:declined:2');
+    RAISE EXCEPTION 'Nonadmin declined insert unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+DELETE FROM public.travel_import_declined WHERE source_key='test:declined:1';
+SELECT set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+SELECT pg_temp.assert_true((SELECT count(*)=0 FROM public.travel_import_declined), 'other admin cannot see the owner declined keys');
+SELECT set_config('request.jwt.claims','{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+SELECT pg_temp.assert_true((SELECT count(*)=1 FROM public.travel_import_declined), 'nonadmin delete removed nothing');
+DELETE FROM public.travel_import_declined WHERE source_key='test:declined:1';
+SELECT pg_temp.assert_true((SELECT count(*)=0 FROM public.travel_import_declined), 'owner deletes own declined key');
+RESET ROLE;
+SET LOCAL ROLE anon;
+SELECT set_config('request.jwt.claims','{}',true);
+DO $$ BEGIN
+  BEGIN
+    PERFORM 1 FROM public.travel_import_declined;
+    RAISE EXCEPTION 'Anon declined select unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    INSERT INTO public.travel_import_declined(owner_id,source_key) VALUES ('10000000-0000-4000-8000-000000000001','test:declined:3');
+    RAISE EXCEPTION 'Anon declined insert unexpectedly succeeded';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
 ROLLBACK;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTravelBackup, enrichmentPatch, importedRowMatches, parseTravelCsv, parseTravelIcs, validateTravelBackup } from './journal-import';
+import { buildTravelBackup, enrichmentPatch, importedRowMatches, parseTravelCsv, parseTravelIcs, planImportChoice, validateTravelBackup } from './journal-import';
 import type { TravelJournal, TravelItinerary } from './journal-types';
 
 const owner = '11111111-1111-4111-8111-111111111111';
@@ -160,5 +160,44 @@ describe('portable travel metadata', () => {
     const data = JSON.parse(buildTravelBackup(backup())); data.trips[0].booking_secret = 'excluded';
     expect(JSON.stringify(validateTravelBackup(JSON.stringify(data)))).not.toContain('excluded');
     data.version = 2; expect(() => validateTravelBackup(JSON.stringify(data))).toThrow('version');
+  });
+});
+
+describe('import choice with flights left out before', () => {
+  const draft = (source_key: string) => ({ source_key } as Parameters<typeof planImportChoice>[0][number]['row']);
+  const ordered = ['saved', 'new-a', 'new-b', 'old-out'].map((key, index) => ({ row: draft(key), index }));
+  const saved = new Set<string | null>(['saved']);
+  const declined = new Set(['old-out', 'saved']);
+  const keysOf = (items: { row: { source_key: string | null } }[]) => items.map(({ row }) => row.source_key);
+
+  it('ticks new rows, leaves rows left out before unticked and records nothing new', () => {
+    const choice = planImportChoice(ordered, saved, declined, new Map());
+    expect(keysOf(choice.available)).toEqual(['new-a', 'new-b', 'old-out']);
+    expect([...choice.leftOut]).toEqual([3]);
+    expect(keysOf(choice.chosen)).toEqual(['new-a', 'new-b']);
+    expect(choice.decline).toEqual([]);
+    expect(choice.undecline).toEqual([]);
+  });
+
+  it('remembers a new row the owner unticks, and forgets one they tick again', () => {
+    const choice = planImportChoice(ordered, saved, declined, new Map([[2, false], [3, true]]));
+    expect(keysOf(choice.chosen)).toEqual(['new-a', 'old-out']);
+    expect(choice.decline).toEqual(['new-b']);
+    expect(choice.undecline).toEqual(['old-out']);
+  });
+
+  it('never offers or records a row that is already saved, even if it was once left out', () => {
+    const choice = planImportChoice(ordered, saved, declined, new Map([[0, true]]));
+    expect(keysOf(choice.chosen)).not.toContain('saved');
+    expect(choice.decline).not.toContain('saved');
+    expect(choice.undecline).not.toContain('saved');
+  });
+
+  it("keeps the owner's ticks when the left-out list reloads after a failed save", () => {
+    const choices = new Map([[2, false], [3, true]]);
+    const reloaded = planImportChoice(ordered, saved, new Set(['new-b']), choices);
+    expect(keysOf(reloaded.chosen)).toEqual(['new-a', 'old-out']);
+    expect(reloaded.decline).toEqual([]);
+    expect(reloaded.undecline).toEqual([]);
   });
 });

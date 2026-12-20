@@ -623,12 +623,14 @@ Later:
 - Add a `travel-photo` delete route for reviewed, unmatched photos. Restrict it
   to the caller's prefix and recheck that no memory references the path
   immediately before removal.
-- Thumbnails (blueprint): tiles load the full derivative, each signing its own
-  URL; `createSignedUrls` would batch them.
+- Thumbnails (blueprint): tiles load the full 2,400 px file; their links are
+  already signed in one batch. No photo was stored on 2026-12-20, so this waits
+  until there are photos. It needs the upload function to write a second, small
+  file, and the storage read policy to allow it: that policy matches a memory's
+  `photo_path` exactly.
 - One CSV parser (`journal-import.ts` duplicates `parseDelimitedRows` in
   `statement-import.ts`) and one link validator (four copies disagree; the
   editor accepts a bare `/` that the database rejects).
-- Declined import rows are not remembered: a flight the owner leaves unticked in the import preview is offered again as new on every re-import, since an export always repeats the whole history. Record declined source keys (owner-only) so the preview can hide them too.
 
 From the blueprint: a keyboard-accessible photo lightbox;
 typed links to existing records (a book read on the trip, a recipe tried

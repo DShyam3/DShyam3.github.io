@@ -395,3 +395,42 @@ export function enrichmentPatch(
   }
   return changed ? patch : null;
 }
+
+/** What the import preview offers and what saving it records, given rows in display order. */
+export interface ImportChoice<T> {
+  /** Rows not saved yet: the only ones that can be ticked. */
+  available: T[];
+  /** Positions in the file of available rows left out of an earlier import. */
+  leftOut: ReadonlySet<number>;
+  chosen: T[];
+  /** Source keys to remember as left out: available, unticked and not remembered yet. */
+  decline: string[];
+  /** Source keys left out before that are being saved now. */
+  undecline: string[];
+}
+
+/**
+ * A row starts ticked if it is new, unticked if it was left out before. `choices`
+ * holds the owner's own ticks by file position, kept as given so a reloaded
+ * left-out list cannot turn them over.
+ */
+export function planImportChoice<T extends { row: JournalDraft<TravelItinerary>; index: number }>(
+  ordered: T[],
+  saved: ReadonlySet<string | null>,
+  declined: ReadonlySet<string>,
+  choices: ReadonlyMap<number, boolean>,
+): ImportChoice<T> {
+  const available = ordered.filter(({ row }) => !saved.has(row.source_key));
+  const wasDeclined = ({ row }: T) => row.source_key != null && declined.has(row.source_key);
+  const leftOut = new Set(available.filter(wasDeclined).map(({ index }) => index));
+  const chosen = available.filter(({ index }) => choices.get(index) ?? !leftOut.has(index));
+  const chosenAt = new Set(chosen.map(({ index }) => index));
+  const keys = (items: T[]) => items.map(({ row }) => row.source_key).filter((key): key is string => !!key);
+  return {
+    available,
+    leftOut,
+    chosen,
+    decline: keys(available.filter(item => !chosenAt.has(item.index) && !leftOut.has(item.index))),
+    undecline: keys(chosen.filter(item => leftOut.has(item.index))),
+  };
+}

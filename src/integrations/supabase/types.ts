@@ -3060,6 +3060,25 @@ export type Database = {
         }
         Relationships: []
       }
+      travel_import_declined: {
+        Row: {
+          declined_at: string
+          owner_id: string
+          source_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          declined_at?: string
+          owner_id?: string
+          source_key: string
+        }
+        Update: {
+          declined_at?: string
+          owner_id?: string
+          source_key?: string
+        }
+        Relationships: []
+      }
       travel_itinerary: {
         Row: {
           arrival_time_zone: string | null

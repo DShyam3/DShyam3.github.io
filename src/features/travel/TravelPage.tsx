@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
-import { useTravelJournal } from './useTravelJournal';
+import { useTravelImportDeclined, useTravelJournal } from './useTravelJournal';
 import { TravelJournalPanel } from './TravelJournalPanel';
 import { TravelJournalWorkspace } from './TravelJournalWorkspace';
 import { TravelImportDialog } from './TravelImportDialog';
@@ -203,6 +203,7 @@ const TravelContent = () => {
     }, [clearSelection]);
     const selectItem = useCallback((item: TravelItinerary) => { setCitySelection(null); setSelectedItemId(item.id); }, []);
     const [importOpen, setImportOpen] = useState(false);
+    const declinedImports = useTravelImportDeclined(importOpen);
     const [backupOpen, setBackupOpen] = useState(false);
     const [flagsOpen, setFlagsOpen] = useState(false);
     const [countryError, setCountryError] = useState('');
@@ -902,7 +903,7 @@ const TravelContent = () => {
                     </>}
                 </div>
             </div>
-            <TravelImportDialog open={importOpen} onOpenChange={setImportOpen} existing={journal.data.itinerary} trips={journal.data.trips} onImport={journal.importItinerary} onEnrich={journal.enrichItinerary} />
+            <TravelImportDialog open={importOpen} onOpenChange={setImportOpen} existing={journal.data.itinerary} trips={journal.data.trips} declined={declinedImports} onImport={journal.importItinerary} onEnrich={journal.enrichItinerary} />
             <TravelBackupDialog open={backupOpen} onOpenChange={setBackupOpen} journal={journal} />
             <CountryFlagsDialog open={flagsOpen} onOpenChange={setFlagsOpen} visitedCodes={visitedCodeSet} onSelectVisitedCountry={handleCountryClick} />
             {deleteDialog}

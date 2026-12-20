@@ -4183,3 +4183,15 @@ Rejected: holding only when zoomed in. A country tapped on the whole globe still
 Rejected: a longer wait. It moves the problem and slows the return to the overview that 26.52 wanted.
 
 Boundary: a zoomed-in globe with nothing named still returns to the overview after 12 s. On a phone a tapped name stays until the sea is tapped, so the globe stays still until then.
+
+### Journeys left out of an import are remembered — 2026-12-20
+
+Decision: when the owner saves an itinerary import, the source keys of new rows they unticked go into `travel_import_declined`, owner-only like the keys themselves. The next import of the same history shows those rows unticked and hidden behind a count, and ticking one saves it and forgets the record. The record is written before the journeys, so a failed save can be retried from the same preview.
+
+Reason: an export repeats the whole history, so a flight the owner chose not to keep (a friend's, a booking never taken) came back as new on every import.
+
+Rejected: the browser's own storage. The record would differ per device and vanish when site data is cleared.
+
+Rejected: a saved itinerary row marked as declined. Every Travel read, count and public query would then have to filter it out.
+
+Boundary: the record is not part of the portable backup, so a restore offers those rows again. A key changes if the CSV column mapping changes, and the row is then new again.

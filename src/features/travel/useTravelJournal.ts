@@ -143,17 +143,38 @@ export function useTravelJournal() {
     });
   }, [mutateAsync, patchCache, userId]);
 
-  const importItinerary = useCallback(async (rows: JournalDraft<TravelItinerary>[]) => {
-    if (!rows.length || rows.length > 2000) throw new Error('Choose between 1 and 2,000 rows.');
-    await mutateAsync(async () => {
-      if (!userId) throw new Error('Sign in as the owner to edit travel.');
-      // One statement: either the entire reviewed batch saves, or none does.
-      const { error } = await supabase
-        .from('travel_itinerary')
-        .insert(rows.map(row => ({ ...row, owner_id: userId, is_public: false })));
-      if (error) throw new Error('Import was not saved. Refresh and check for duplicate journeys before retrying.');
-    });
-  }, [mutateAsync, userId]);
+  const importItinerary = useCallback(async (rows: JournalDraft<TravelItinerary>[], leftOut: ImportLeftOut = NOTHING_LEFT_OUT) => {
+    if (rows.length > 2000 || leftOut.decline.length > 2000 || (!rows.length && !leftOut.decline.length)) throw new Error('Choose between 1 and 2,000 rows.');
+    try {
+      await mutateAsync(async () => {
+        if (!userId) throw new Error('Sign in as the owner to edit travel.');
+        // Written before the journeys, so a retry after a failed insert still knows what was left out.
+        if (leftOut.decline.length) {
+          const { error } = await supabase
+            .from('travel_import_declined')
+            .upsert(leftOut.decline.map(source_key => ({ owner_id: userId, source_key })), { onConflict: 'owner_id,source_key', ignoreDuplicates: true });
+          if (error) throw new Error('Import was not saved. Try again.');
+        }
+        // One key per request, six at a time: a CSV key holds commas, which an `in` list would split.
+        for (let at = 0; at < leftOut.undecline.length; at += 6) {
+          const results = await Promise.all(leftOut.undecline.slice(at, at + 6).map(key => supabase
+            .from('travel_import_declined')
+            .delete()
+            .eq('owner_id', userId)
+            .eq('source_key', key)));
+          if (results.some(({ error }) => error)) throw new Error('Import was not saved. Try again.');
+        }
+        if (!rows.length) return false;
+        // One statement: either the entire reviewed batch saves, or none does.
+        const { error } = await supabase
+          .from('travel_itinerary')
+          .insert(rows.map(row => ({ ...row, owner_id: userId, is_public: false })));
+        if (error) throw new Error('Import was not saved. Refresh and check for duplicate journeys before retrying.');
+      });
+    } finally {
+      void client.invalidateQueries({ queryKey: ['travel-import-declined'] });
+    }
+  }, [mutateAsync, userId, client]);
 
   const enrichItinerary = useCallback(async (updates: { id: string; updated_at: string; patch: Partial<TravelItinerary> }[]) => {
     if (updates.length > 2000) throw new Error('Too many journeys.');
@@ -246,3 +267,36 @@ export function useTravelJournal() {
 }
 
 export type JournalController = ReturnType<typeof useTravelJournal>;
+
+export interface ImportLeftOut { decline: string[]; undecline: string[] }
+const NOTHING_LEFT_OUT: ImportLeftOut = { decline: [], undecline: [] };
+
+/** Source keys the owner left out of an earlier import; read only while the import window is open. */
+export function useTravelImportDeclined(enabled: boolean) {
+  const { session, isAdmin } = useAuth();
+  const userId = session?.user.id;
+  const query = useQuery({
+    queryKey: ['travel-import-declined', userId ?? 'none'] as const,
+    enabled: enabled && !!userId && isAdmin,
+    queryFn: async ({ signal }) => {
+      const result = await selectAllPages<{ source_key: string }>(
+        async (from, to) => {
+          const { data, error, count } = await supabase
+            .from('travel_import_declined')
+            .select('source_key', { count: 'exact' })
+            .order('source_key')
+            .range(from, to)
+            .abortSignal(signal);
+          return { data, error, count };
+        },
+        row => row.source_key,
+      );
+      if (result.error) throw new Error('Flights left out before could not be loaded.');
+      return new Set(result.data.map(row => row.source_key));
+    },
+  });
+  const { refetch } = query;
+  const retry = useCallback(() => { void refetch(); }, [refetch]);
+  // While a retry runs, show the check as under way rather than still failed.
+  return { keys: query.data, failed: query.isError && !query.isFetching, retry };
+}
