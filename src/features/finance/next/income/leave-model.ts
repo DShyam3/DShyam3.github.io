@@ -34,7 +34,7 @@ import {
   type UserHoliday,
 } from '@/lib/finance';
 import { summarizeLeaveYear, type LeaveBreak, type LeaveInsightOptions, type LeaveIssue } from '@/lib/finance/leave-insights';
-import type { BuyLeaveCostModel, OptimalHolidayPlan, OptimalLeaveObjective } from '@/lib/finance/holiday-planner';
+import { SPARE_EXTENSION, type BuyLeaveCostModel, type OptimalHolidayPlan, type OptimalLeaveObjective } from '@/lib/finance/holiday-planner';
 import { plannerPrefs, type PlanPrefs } from './plan-prefs';
 
 // --- Display ---------------------------------------------------------------
@@ -129,7 +129,7 @@ const KIND_LABEL: Record<Exclude<DayKind, 'free'>, string> = {
   sick: 'sick day',
 };
 
-export function buildCalendar(input: CalendarInput): { months: CalendarMonth[]; booked: Set<string> } {
+export function buildCalendar(input: CalendarInput): { months: CalendarMonth[] } {
   const { year, today } = input;
   const startMonth = input.leaveYearStartMonth ?? 1;
   const bounds = getLeaveYearBounds(year, startMonth);
@@ -166,7 +166,6 @@ export function buildCalendar(input: CalendarInput): { months: CalendarMonth[]; 
       if (!current || RANK[kind] > RANK[current.kind]) marks.set(d.iso, { kind, ...(kind === 'half' ? { halfDay: h.halfDay } : {}) });
     }
   }
-  const booked = new Set([...marks].filter(([, m]) => m.kind === 'leave' || m.kind === 'half').map(([iso]) => iso));
   for (const iso of input.planned) if (iso >= first && iso <= last && !marks.has(iso)) marks.set(iso, { kind: 'planned' });
 
   const around = new Set<string>();
@@ -207,7 +206,7 @@ export function buildCalendar(input: CalendarInput): { months: CalendarMonth[]; 
     }
     return { name, pad, days, used, ...(boundary ? { boundary } : {}) };
   });
-  return { months, booked };
+  return { months };
 }
 
 // --- Plan your year --------------------------------------------------------
@@ -276,7 +275,12 @@ export interface BreakRow {
   leave: number;
   /** Days drawn from next leave year when a break crosses the year boundary. */
   nextYearLeave?: number;
+  /** Days off. For an open row, only those no booked break or other open row already gives. */
   off: number;
+  /** The open row joins days off that come from elsewhere, so `off` is extra. */
+  extra?: boolean;
+  /** The open breaks this row joins on to. Without them booked too, the dates shown do not hold. */
+  needs?: string;
   ratio: string;
   strip: StripCell['kind'][];
   state: 'booked' | 'open';
@@ -305,25 +309,36 @@ export interface BreakRowsInput {
   /** Every candidate the planner weighed, recommended or not. */
   bridges: readonly OptimalHolidayBridge[];
   bankHolidays: Readonly<Record<string, string>>;
-  /** Working days already booked as leave. */
-  booked: ReadonlySet<string>;
-  /** Optional region & holidays so upcoming booked breaks can check ±7-day improvements. */
+  /** Every booking, in this leave year or beside it. */
+  existingHolidays: readonly UserHoliday[];
+  /** So upcoming booked breaks can check ±7-day improvements. */
   region?: UkHolidayRegion;
   fetchedBankHolidays?: string[];
-  existingHolidays?: readonly UserHoliday[];
 }
+
+/** "3 off", or "3 more off" when the rest of the break is already counted elsewhere. */
+export const offLabel = (off: number, extra = false): string => `${off}${extra ? ' more' : ''} off`;
+
+const altLabel = (a: OptimalHolidayBridge, off: number): string => {
+  const nextYear = a.nextYearLeaveDays ? ` + ${fmtDays(a.nextYearLeaveDays)} next yr` : '';
+  const leave = daysLabel(a.workingDaysBooked - (a.nextYearLeaveDays ?? 0));
+  return `${dateSpan(a.breakStartDate, a.breakEndDate)}: ${leave}${nextYear} → ${offLabel(off, off < a.totalDaysOff)} (${ratio(off, a.workingDaysBooked)})`;
+};
 
 export function buildBreakRows({
   breaks,
   bridges,
   bankHolidays,
-  booked,
+  existingHolidays,
   region,
   fetchedBankHolidays,
-  existingHolidays,
 }: BreakRowsInput): BreakRow[] {
   const bank = new Map(Object.entries(bankHolidays));
   const isOff = (iso: string) => weekdayIndex(iso) >= 5 || bank.has(iso);
+  const workingDays = (list: readonly UserHoliday[]) =>
+    new Set(list.flatMap(h => [...calendarDays(h.startDate, h.endDate)].map(d => d.iso)).filter(iso => !isOff(iso)));
+  const bookings = existingHolidays.filter(h => h.type !== 'sick');
+  const booked = workingDays(bookings);
   const strip = (start: string, end: string): BreakRow['strip'] => {
     const s = calendarParts(start);
     const e = calendarParts(end);
@@ -361,24 +376,66 @@ export function buildBreakRows({
     };
   });
 
-  const open = bridges.filter(b => b.recommended);
-  for (const b of open) {
-    const overlapping = bridges.filter(
-      a =>
-        !a.recommended &&
-        a.workingDaysBooked > 0 &&
-        a.breakStartDate <= b.breakEndDate &&
-        a.breakEndDate >= b.breakStartDate,
-    );
+  // The planner gives each suggestion the length of the whole break it joins. A row counts only the days off that
+  // booking it adds, so the rows add up to the plan's headline and a one-day extension does not look like a week off.
+  // As in the headline, a booked half day is not a day off.
+  const bookedInFull = workingDays(bookings.filter(h => !isHalfDay(h)));
+  /** Every day off in the breaks that `days` fall in, when `leave` and `days` are both booked. */
+  const daysOffAround = (days: Iterable<string>, leave: ReadonlySet<string>): Set<string> => {
+    const own = new Set(days);
+    const off = new Set<string>();
+    for (const day of own) {
+      const epoch = calendarParts(day)?.epoch;
+      if (epoch === undefined || off.has(day)) continue;
+      off.add(day);
+      for (const step of [-1, 1]) {
+        for (let at = epoch + step; ; at += step) {
+          const iso = isoOfEpochDay(at);
+          if (!own.has(iso) && !leave.has(iso) && !isOff(iso)) break;
+          off.add(iso);
+        }
+      }
+    }
+    return off;
+  };
+  /** Counts the days off a suggestion adds once `leave` is booked. */
+  const gainOver = (leave: ReadonlySet<string>) => {
+    const before = daysOffAround(leave, leave);
+    return (b: OptimalHolidayBridge) => [...daysOffAround(b.datesToBook, leave)].filter(iso => !before.has(iso)).length;
+  };
+
+  const isExtension = (b: OptimalHolidayBridge) => b.tierLabel === SPARE_EXTENSION;
+  /** Whether break `a` runs over days that `b` books. */
+  const joins = (a: OptimalHolidayBridge, b: OptimalHolidayBridge) =>
+    b.datesToBook.some(iso => iso >= a.breakStartDate && iso <= a.breakEndDate);
+  const open = bridges.filter(b => b.recommended).sort((a, b) => Number(isExtension(a)) - Number(isExtension(b)));
+  const leave = new Set(bookedInFull);
+  open.forEach((b, index) => {
+    const off = gainOver(leave)(b);
+    for (const iso of b.datesToBook) leave.add(iso);
+    const needs = open.slice(0, index).filter(o => joins(b, o)).map(o => o.label);
+
+    // An alternative replaces this row, and any extension of it; the other open rows stay. A row that builds on
+    // another suggestion offers none: the other ways to book around it are that suggestion's alternatives.
+    const others = open.filter(o => o !== b);
+    const taken = new Set(others.flatMap(o => o.datesToBook));
+    const gain = gainOver(new Set([...bookedInFull, ...others.filter(o => !(isExtension(o) && joins(o, b))).flatMap(o => o.datesToBook)]));
+    const overlapping = needs.length > 0 ? [] : bridges
+      .filter(
+        a =>
+          !a.recommended &&
+          a.workingDaysBooked > 0 &&
+          a.breakStartDate <= b.breakEndDate &&
+          a.breakEndDate >= b.breakStartDate &&
+          !a.datesToBook.some(iso => taken.has(iso)),
+      )
+      .map(bridge => ({ bridge, off: gain(bridge) }));
+    const value = (a: (typeof overlapping)[number]) => a.off / a.bridge.workingDaysBooked;
     const cheaper = overlapping
-      .filter(a => a.workingDaysBooked < b.workingDaysBooked)
-      .sort((x, y) => y.efficiency - x.efficiency || x.workingDaysBooked - y.workingDaysBooked)[0];
-    const longer = !cheaper
-      ? overlapping
-          .filter(a => a.totalDaysOff > b.totalDaysOff)
-          .sort((x, y) => y.totalDaysOff - x.totalDaysOff || y.efficiency - x.efficiency)[0]
-      : undefined;
-    const alt = cheaper ?? longer;
+      .filter(a => a.bridge.workingDaysBooked < b.workingDaysBooked)
+      .sort((x, y) => value(y) - value(x) || x.bridge.workingDaysBooked - y.bridge.workingDaysBooked)[0];
+    const own = gain(b);
+    const alt = cheaper ?? overlapping.filter(a => a.off > own).sort((x, y) => y.off - x.off || value(y) - value(x))[0];
     rows.push({
       key: `open-${b.id}`,
       label: b.usesBirthdayDay ? `${b.label} (uses your birthday day)` : b.label,
@@ -386,17 +443,17 @@ export function buildBreakRows({
       back: shortWeekday(b.returnToWorkDate),
       leave: b.leaveDaysRequired + (b.usesBirthdayDay ? 1 : 0),
       ...(b.nextYearLeaveDays && b.nextYearLeaveDays > 0 ? { nextYearLeave: b.nextYearLeaveDays } : {}),
-      off: b.totalDaysOff,
-      ratio: ratio(b.totalDaysOff, b.workingDaysBooked),
+      off,
+      ...(off < b.totalDaysOff ? { extra: true } : {}),
+      ...(needs.length > 0 ? { needs: needs.join(' and ') } : {}),
+      ratio: ratio(off, b.workingDaysBooked),
       strip: strip(b.breakStartDate, b.breakEndDate),
       state: 'open',
       bridge: b,
-      alt: alt
-        ? `${dateSpan(alt.breakStartDate, alt.breakEndDate)}: ${daysLabel(alt.workingDaysBooked - (alt.nextYearLeaveDays ?? 0))}${alt.nextYearLeaveDays ? ` + ${fmtDays(alt.nextYearLeaveDays)} next yr` : ''} → ${alt.totalDaysOff} off (${ratio(alt.totalDaysOff, alt.workingDaysBooked)})`
-        : undefined,
-      ...(alt ? { altBridge: alt } : {}),
+      alt: alt ? altLabel(alt.bridge, alt.off) : undefined,
+      ...(alt ? { altBridge: alt.bridge } : {}),
     });
-  }
+  });
   return rows.sort((a, b) => (a.bridge?.breakStartDate ?? a.key.slice(7)).localeCompare(b.bridge?.breakStartDate ?? b.key.slice(7)));
 }
 

@@ -15,7 +15,7 @@ import { useRef, useState } from 'react';
 import { useFinanceData } from '../FinanceDataContext';
 import { extractPayslipFromPdf } from '../payslip-pdf';
 import { uploadFinanceDocument } from '../finance-storage';
-import { matchEmployerOrg } from '../employer-logo';
+import { payslipEmployerName } from '../employer-logo';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { checkPayslip, findDuplicatePayslip, findMissingPayslipMonths, parsePayslipFilename, parsedFieldCount, type Payslip } from '@/lib/finance';
+import { mergeImportedPayslip, payslipInTheWay, payslipToReplace, samePay } from '@/lib/finance/payslip-save';
 import { cn } from '@/lib/utils';
 import { formatDate } from '@/lib/format-date';
 import { AlertTriangle, Ban, Check, FolderOpen, Upload } from 'lucide-react';
@@ -35,13 +36,20 @@ interface Row {
   slip: Payslip;
   /** Money fields the PDF yielded, out of seven. */
   found: number;
+  /** The payslip fields the file itself gave; only these go over a saved payslip. */
+  read: ReadonlySet<string>;
   /** True when the pay date came from the filename rather than the document. */
   dateFromName: boolean;
+  /** The filename gave a month and no day, so the pay date is a stand-in for it: the 1st. */
+  monthOnly: boolean;
   include: boolean;
   error?: string;
   retry?: string;
   stagedPath?: string;
 }
+
+/** Saving this file would overwrite a payslip it may not be. */
+const ANOTHER_HAS_DATE = 'Another payslip has this date. Use Type one in to add this one';
 
 const rowFrom = async (file: File, orgs: readonly OrgRef[]): Promise<Row> => {
   const fromName = parsePayslipFilename(file.name);
@@ -55,13 +63,11 @@ const rowFrom = async (file: File, orgs: readonly OrgRef[]): Promise<Row> => {
 
   try {
     const parsed = await extractPayslipFromPdf(file);
-    const rawEmployer = parsed.employer ?? base.employer;
-    const matchedEmployer = matchEmployerOrg(rawEmployer, orgs)?.name ?? rawEmployer;
     const slip: Payslip = {
       ...base,
       // The document outranks the filename wherever it produced something.
       payDate: parsed.payDate ?? base.payDate,
-      employer: matchedEmployer,
+      employer: payslipEmployerName(parsed.employer ?? base.employer, orgs),
       gross: parsed.gross ?? 0,
       incomeTax: parsed.incomeTax ?? 0,
       nationalInsurance: parsed.nationalInsurance ?? 0,
@@ -72,21 +78,30 @@ const rowFrom = async (file: File, orgs: readonly OrgRef[]): Promise<Row> => {
       net: parsed.net ?? 0,
       lines: parsed.lines,
     };
+    const read = new Set(Object.entries(parsed).filter(([, value]) => value !== undefined).map(([key]) => key));
+    // A filename is a label someone typed, so it names the employer only where it names a known one.
+    if (orgs.some(org => [org.name, ...(org.aliases ?? [])].includes(slip.employer ?? ''))) read.add('employer');
     return {
       file,
       slip,
       found: parsedFieldCount(parsed),
+      read,
       dateFromName: !parsed.payDate && !!fromName.payDate,
+      monthOnly: !parsed.payDate && !!fromName.monthOnly,
       // Nothing readable is not worth importing as a row of zeroes.
       include: parsedFieldCount(parsed) > 0 && !!slip.payDate,
     };
   } catch (err) {
     return {
-      file, slip: base, found: 0, dateFromName: !!fromName.payDate, include: false,
+      file, slip: base, found: 0, read: new Set(), dateFromName: !!fromName.payDate, monthOnly: !!fromName.monthOnly, include: false,
       error: err instanceof Error ? err.message : 'Could not read this file',
     };
   }
 };
+
+/** A payslip that may be this one: the same employer or pay in the month the filename gave. */
+const sameMonth = (payslips: readonly Payslip[], row: Row) =>
+  row.dateFromName ? findDuplicatePayslip(payslips, { ...row.slip, monthFallback: true }) : undefined;
 
 export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
   open: boolean;
@@ -113,18 +128,12 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
     // twenty at once makes the tab unresponsive on the machine doing the work.
     for (const file of pdfs) {
       const row = await rowFrom(file, orgs);
-      const duplicate = findDuplicatePayslip(payslips, {
-        payDate: row.slip.payDate,
-        employer: row.slip.employer,
-        gross: row.slip.gross,
-        net: row.slip.net,
-        monthFallback: row.dateFromName,
-      });
+      const existing = payslipToReplace(payslips, row.slip, row.monthOnly);
       // Backfill automatically if the existing row is missing its PDF or figures.
       const needsBackfill = Boolean(
-        duplicate && (!duplicate.storagePath || ((duplicate.gross === 0 && duplicate.net === 0) && row.found > 0)),
+        existing && (!existing.storagePath || ((existing.gross === 0 && existing.net === 0) && row.found > 0)),
       );
-      parsed.push(duplicate && !needsBackfill ? { ...row, include: false } : row);
+      parsed.push((existing || sameMonth(payslips, row)) && !needsBackfill ? { ...row, include: false } : row);
       setProgress({ done: parsed.length, total: pdfs.length });
     }
     setRows(parsed.sort((a, b) => a.slip.payDate.localeCompare(b.slip.payDate)));
@@ -145,11 +154,25 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
     setProgress({ done: 0, total: chosen.length });
     const unresolved: Row[] = [];
     // A second file in the batch can refer to the first file's pay date.
-    const savedSlips = [...payslips];
+    let savedSlips = [...payslips];
+    const written = new Set<string>();
+    // The surest match goes first, whatever the file order: the same date and pay, then the date, then only the month.
+    const sureness = (row: Row) => {
+      if (row.monthOnly) return 0;
+      const saved = payslipToReplace(payslips, row.slip, false);
+      return saved && samePay(saved, row.slip) ? 2 : 1;
+    };
+    const ordered = [...chosen].sort((a, b) => sureness(b) - sureness(a));
     try {
-      for (const [index, row] of chosen.entries()) {
-        const existing = savedSlips.find(p => p.payDate === row.slip.payDate && (p.employer ?? '') === (row.slip.employer ?? ''));
-        const figures = row.found === 0 && existing ? existing : row.slip;
+      for (const [index, row] of ordered.entries()) {
+        // A file that gives only a month never replaces a payslip another file here has just written.
+        const candidates = row.monthOnly ? savedSlips.filter(p => !written.has(p.id)) : savedSlips;
+        const existing = payslipToReplace(candidates, row.slip, row.monthOnly);
+        if (payslipInTheWay(savedSlips, mergeImportedPayslip(row.slip, row.read, existing))) {
+          unresolved.push({ ...row, include: false, retry: `${ANOTHER_HAS_DATE}.` });
+          setProgress({ done: index + 1, total: chosen.length });
+          continue;
+        }
         let path = row.stagedPath?.startsWith(`${profileId}/`) ? row.stagedPath : undefined;
         try {
           path ??= (await uploadFinanceDocument(row.file, profileId)).path;
@@ -161,13 +184,17 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
             continue;
           }
         }
-        const slip = { ...figures, id: existing?.id ?? row.slip.id, payDate: row.slip.payDate, employer: row.slip.employer, storagePath: path ?? existing?.storagePath };
+        const slip = mergeImportedPayslip(row.slip, row.read, existing, path);
+        // A retry goes to the same payslip.
+        const again = { ...row, slip: { ...row.slip, id: slip.id } };
         const outcome = await savePayslip(slip, false).catch(() => 'unknown');
         if (outcome !== 'saved') {
-          unresolved.push({ ...row, stagedPath: path, retry: outcome === 'unknown' ? 'Save unconfirmed. Check before retrying.' : 'Save failed. Retry this file.' });
+          unresolved.push({ ...again, stagedPath: path, retry: outcome === 'unknown' ? 'Save unconfirmed. Check before retrying.' : 'Save failed. Retry this file.' });
         } else {
-          savedSlips.unshift(slip);
-          if (!path) unresolved.push({ ...row, retry: 'Figures saved. Retry to attach the PDF.' });
+          // Without the copy it replaced, which another file here could still match.
+          savedSlips = [slip, ...savedSlips.filter(p => p.id !== slip.id)];
+          written.add(slip.id);
+          if (!path) unresolved.push({ ...again, retry: 'Figures saved. Retry to attach the PDF.' });
           if (path && existing?.storagePath && existing.storagePath !== path) {
             await removeUnusedDocument(existing.storagePath);
           }
@@ -275,13 +302,16 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
             <div className="space-y-1 max-h-[45dvh] overflow-y-auto pr-1">
               {rows.map((row, i) => {
                 const check = checkPayslip(row.slip);
-                const duplicate = findDuplicatePayslip(payslips, {
-                  payDate: row.slip.payDate,
-                  employer: row.slip.employer,
-                  gross: row.slip.gross,
-                  net: row.slip.net,
-                  monthFallback: row.dateFromName,
-                });
+                const existing = payslipToReplace(payslips, row.slip, row.monthOnly);
+                const added = [
+                  'Already added',
+                  existing && existing.payDate !== row.slip.payDate && `on ${formatDate(existing.payDate)}`,
+                  existing?.employer && existing.employer !== row.slip.employer && `as ${existing.employer}`,
+                ].filter(Boolean).join(' ');
+                const blocked = !existing && !!payslipInTheWay(payslips, row.slip);
+                const note = existing
+                  ? `${added} (check to replace) · `
+                  : sameMonth(payslips, row) ? 'One already added this month (check to add another) · ' : '';
                 // A file that yielded nothing is not a file that balances.
                 // Zero minus zero reconciles arithmetically and means nothing,
                 // and a tick against £0.00 is a pass claimed from no data.
@@ -292,7 +322,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
                 const usable = !row.error && !!row.slip.payDate;
                 return (
                   <div
-                    key={row.slip.id}
+                    key={`${row.file.webkitRelativePath || row.file.name}:${row.slip.id}`}
                     className={cn(
                       'flex items-center gap-3 rounded-lg border px-3 py-2',
                       usable ? 'border-border/40 bg-card/40' : 'border-destructive/30 bg-destructive/10',
@@ -311,14 +341,14 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
                         {row.slip.employer ? ` · ${row.slip.employer}` : ''}
                       </div>
                       {row.retry && <p className="text-xs text-destructive break-words" role="status">{row.file.name} · {row.retry}</p>}
-                      <div className="text-xs text-muted-foreground truncate">
-                        {row.error
-                          ? row.error
+                      <div className="text-xs text-muted-foreground break-words">
+                        {row.error || blocked
+                          ? row.error ?? (row.retry ? null : ANOTHER_HAS_DATE)
                           : !readAnything
-                            ? duplicate
-                              ? 'Already added — check to attach this PDF'
-                              : 'No text layer — archive it and type the figures in'
-                            : `${duplicate ? 'Already added (check to replace) · ' : ''}${row.found}/7 read${row.dateFromName ? ', date from filename' : ''}${
+                            ? existing
+                              ? `${added} — check to attach this PDF`
+                              : `${note}No text layer — archive it and type the figures in`
+                            : `${note}${row.found}/7 read${row.dateFromName ? ', date from filename' : ''}${
                                 check.reconciles ? '' : ` · off by ${formatGBP(check.difference)}`}`}
                       </div>
                     </div>
@@ -346,7 +376,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
               <InfoTip title="Importing payslips">
                 <ul className="list-disc space-y-1 pl-4">
                   <li>Unreadable files are unticked. Import them as an archive and type the figures in later.</li>
-                  <li>A payslip already held for the same date is replaced, so importing twice is safe.</li>
+                  <li>A payslip you already have is replaced, so importing twice is safe. Anything the file does not show stays as it was.</li>
                 </ul>
               </InfoTip>
             </div>

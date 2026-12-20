@@ -34,6 +34,7 @@ import {
   draftFromHoliday,
   fmtDays,
   lastYearLine,
+  offLabel,
   planHeadline,
   shortDate,
   type BookingDraft,
@@ -195,12 +196,11 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
       breaks: insight?.breaks ?? [],
       bridges: plan?.bridges ?? [],
       bankHolidays: bank.map,
-      booked: calendar.booked,
       region,
       fetchedBankHolidays,
       existingHolidays: holidays,
     }),
-    [insight, plan, bank, calendar, region, fetchedBankHolidays, holidays],
+    [insight, plan, bank, region, fetchedBankHolidays, holidays],
   );
 
   if (!insight || !lastYear) {
@@ -443,7 +443,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
                   {r.strip.map((k, i) => <span key={i} className={cn('h-4 w-4 rounded-sm', STRIP_CLASS[k])} />)}
                 </div>
                 <span className="text-xs sm:w-44">
-                  <b>{fmtDays(r.leave)}{r.nextYearLeave ? ` + ${fmtDays(r.nextYearLeave)} next yr` : ''}</b> → {r.off} off{r.ratio && ` · ${r.ratio}`}
+                  <b>{fmtDays(r.leave)}{r.nextYearLeave ? ` + ${fmtDays(r.nextYearLeave)} next yr` : ''}</b> → {offLabel(r.off, r.extra)}{r.ratio && ` · ${r.ratio}`}
                 </span>
                 <span className="flex sm:w-24 sm:justify-end">
                   {r.state === 'booked' ? (
@@ -460,6 +460,9 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
                     </button>
                   )}
                 </span>
+                {r.needs && (
+                  <span className="basis-full text-xs text-muted-foreground sm:pl-4">Adds to {r.needs}. These dates need that booked too.</span>
+                )}
                 {r.alt && (
                   <span className="flex basis-full flex-wrap items-center gap-2 text-xs text-muted-foreground sm:pl-4">
                     <span>Or {r.alt}</span>

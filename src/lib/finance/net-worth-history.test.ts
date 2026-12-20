@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeUkTaxWrappers, reconstructNetWorthHistory } from './net-worth-history';
+import { computeUkTaxWrappers, missingEmployerPensionNote, reconstructNetWorthHistory } from './net-worth-history';
 
 describe('reconstructNetWorthHistory', () => {
   it('walks backwards from anchored balances and toggles student loan cleanly', () => {
@@ -90,5 +90,27 @@ describe('computeUkTaxWrappers', () => {
     expect(used('net_pay', 200, 500)).toBe(700);
     // An employer figure below the sacrifice cannot include it.
     expect(used('salary_sacrifice', 200, 150)).toBe(350);
+  });
+
+  it('adds the tax relief the provider claims under relief at source', () => {
+    const res = computeUkTaxWrappers({
+      accounts: [], allTransactions: [], pensionType: 'relief_at_source', today: '2026-12-09',
+      payslips: [{ payDate: '2026-11-27', pensionEmployee: 80, pensionEmployer: 60 }],
+    });
+    // £80 from pay and £20 from HMRC, and the employer's £60.
+    expect(res.pensionUsed).toBe(160);
+  });
+
+  it('counts the payslips this tax year that show no employer share', () => {
+    const slip = (payDate: string, pensionEmployee: number, pensionEmployer: number) => ({ payDate, pensionEmployee, pensionEmployer });
+    const res = computeUkTaxWrappers({
+      accounts: [], allTransactions: [], pensionType: 'salary_sacrifice', today: '2026-12-09',
+      payslips: [slip('2026-03-27', 200, 0), slip('2026-04-28', 200, 0), slip('2026-05-28', 200, 0), slip('2026-06-28', 0, 0), slip('2026-07-28', 200, 500)],
+    });
+    expect(res.payslipsWithoutEmployerPension).toBe(2);
+    expect(res.pensionUsed).toBe(900);
+    expect(missingEmployerPensionNote(2)).toBe('2 payslips have no employer pension, so this may read low. Edit a payslip to add it.');
+    expect(missingEmployerPensionNote(1)).toMatch(/^1 payslip has no/);
+    expect(missingEmployerPensionNote(0)).toBeNull();
   });
 });

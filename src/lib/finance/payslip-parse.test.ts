@@ -173,12 +173,14 @@ describe('parsePayslipFilename', () => {
   it('reads a year-month name, dating it to the first as a placeholder', () => {
     expect(parsePayslipFilename('2026-06_Acme_Payslip.pdf')).toEqual({
       payDate: '2026-06-01',
+      monthOnly: true,
       employer: 'Acme',
     });
   });
 
   it('prefers a full date when the name carries one', () => {
     expect(parsePayslipFilename('2026-06-28_Acme_Payslip.pdf').payDate).toBe('2026-06-28');
+    expect(parsePayslipFilename('2026-06-01_Acme_Payslip.pdf')).toEqual({ payDate: '2026-06-01', employer: 'Acme' });
   });
 
   it('keeps a multi-word employer together', () => {

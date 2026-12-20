@@ -451,8 +451,8 @@ export const parsedFieldCount = (parsed: ParsedPayslip): number =>
  * Used only as a fallback. The document is the better authority when it
  * yields anything, and a filename is a label someone typed.
  */
-export function parsePayslipFilename(name: string): Pick<ParsedPayslip, 'payDate' | 'employer'> {
-  const out: Pick<ParsedPayslip, 'payDate' | 'employer'> = {};
+export function parsePayslipFilename(name: string): Pick<ParsedPayslip, 'payDate' | 'employer'> & { monthOnly?: true } {
+  const out: ReturnType<typeof parsePayslipFilename> = {};
   const stem = name.replace(/\.[a-z0-9]+$/i, '');
 
   // A full date wins over a bare month.
@@ -464,6 +464,7 @@ export function parsePayslipFilename(name: string): Pick<ParsedPayslip, 'payDate
     // No day in the name, so the month is all that is known. The first is a
     // placeholder to be corrected, not a claim about when it was paid.
     out.payDate = `${month[1]}-${month[2].padStart(2, '0')}-01`;
+    out.monthOnly = true;
   }
 
   // Words that are neither the date nor the kind of document.

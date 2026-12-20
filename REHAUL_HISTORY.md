@@ -4103,3 +4103,13 @@ Rejected: a plain 3 s limit per file. On a slow but working link it fetched near
 Rejected: retrying the import in the page. A second `import()` of the same address joins the first one's pending request, and a changed address would load a second copy of the module.
 
 Boundary: it needs the worker to be running, and only Chrome was measured.
+
+### A payslip keeps the company that paid it as its employer — 2026-12-20
+
+Why: importing a payslip from a payroll company linked to a job filed it under the place worked at. The same payslip then looked new beside an older copy, and repairing it could add a second one.
+
+Decision: a job's other names count as names of their own on a payslip. They still lend the job's logo, but the printed company stays the employer. An import replaces a saved payslip with the same date and either the same employer or the same gross and net, and takes over only the fields the file gave. Where the file's figures add up on their own, a deduction it does not show becomes zero. A filename with a month and no day replaces a payslip only when exactly one in that month fits, because equal weekly pay is normal.
+
+Rejected: changing the payslips already saved under the other name. Which company paid is printed on the PDF, so importing it again is the safe repair.
+
+Boundary: another name that is only a short form of the job's name is kept as printed too, so it groups apart from payslips saved under the full name.

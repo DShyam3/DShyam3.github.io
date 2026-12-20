@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeLeavePolicy, type OptimalHolidayBridge, type UserHoliday } from '@/lib/finance';
+import { calendarParts, isoOfEpochDay, normalizeLeavePolicy, type OptimalHolidayBridge, type UserHoliday } from '@/lib/finance';
 import { DEFAULT_PLAN_PREFS } from './plan-prefs';
-import type { LeaveBreak } from '@/lib/finance/leave-insights';
+import { summarizeLeaveYear, type LeaveBreak } from '@/lib/finance/leave-insights';
 import {
+  bankHolidaysAround,
   bookingPreview,
   buildBooking,
   canEditEntry,
@@ -57,7 +58,6 @@ describe('buildCalendar', () => {
     const c = cal();
     expect(c.months.flatMap(m => m.days).every(d => d.kind === 'free')).toBe(true);
     expect(c.months.every(m => m.used === 0)).toBe(true);
-    expect(c.booked.size).toBe(0);
   });
 
   it('covers a leap year with 366 days', () => {
@@ -114,7 +114,7 @@ describe('buildCalendar', () => {
   it('ignores a booking in another year', () => {
     const c = cal({ holidays: [hol('x', '2026-12-28', '2027-01-04')] });
     expect(dayOf(c, '2027-01-04').kind).toBe('leave');
-    expect(c.booked.size).toBe(2); // 1 Jan is a Friday: 1 and 4 Jan
+    expect(c.months.reduce((sum, m) => sum + m.used, 0)).toBe(2); // 1 Jan is a Friday: 1 and 4 Jan
   });
 });
 
@@ -266,7 +266,7 @@ describe('plan numbers', () => {
 describe('buildBreakRows', () => {
   const bridge = (id: string, o: Partial<OptimalHolidayBridge>): OptimalHolidayBridge => ({
     id, label: id, startDate: '2027-08-31', endDate: '2027-09-03', breakStartDate: '2027-08-28', breakEndDate: '2027-09-05',
-    datesToBook: [], returnToWorkDate: '2027-09-06', leaveDaysRequired: 4, workingDaysBooked: 4, totalDaysOff: 9, efficiency: 2.25,
+    datesToBook: ['2027-08-31', '2027-09-01', '2027-09-02', '2027-09-03'], returnToWorkDate: '2027-09-06', leaveDaysRequired: 4, workingDaysBooked: 4, totalDaysOff: 9, efficiency: 2.25,
     usesBirthdayDay: false, bankHolidayNames: [], recommended: true, ...o,
   });
   const booked: LeaveBreak = {
@@ -276,14 +276,43 @@ describe('buildBreakRows', () => {
   it('lists booked and open breaks in date order with strips and an alternative', () => {
     const rows = buildBreakRows({
       breaks: [booked],
-      bridges: [bridge('Summer', {}), bridge('cheaper', { recommended: false, workingDaysBooked: 2, totalDaysOff: 5, breakStartDate: '2027-08-28', breakEndDate: '2027-09-01' })],
+      bridges: [bridge('Summer', {}), bridge('cheaper', { recommended: false, datesToBook: ['2027-08-31', '2027-09-01'], workingDaysBooked: 2, totalDaysOff: 5, breakStartDate: '2027-08-28', breakEndDate: '2027-09-01' })],
       bankHolidays: { '2027-08-30': 'Summer bank holiday' },
-      booked: new Set(['2027-03-30']),
+      existingHolidays: [hol('Easter', '2027-03-30', '2027-04-02')],
     });
     expect(rows.map(r => [r.label, r.state])).toEqual([['Easter', 'booked'], ['Summer', 'open']]);
     expect(rows[0]).toMatchObject({ dates: '26 Mar – 4 Apr', back: 'Mon 5 Apr', ratio: '2.0×' });
     expect(rows[1].strip).toEqual(['off', 'off', 'bank', 'planned', 'planned', 'planned', 'planned', 'off', 'off']);
     expect(rows[1].alt).toBe('28 Aug – 1 Sep: 2 days → 5 off (2.5×)');
+  });
+
+  it('counts only what an extension adds to booked leave', () => {
+    // Friday off after a Monday-to-Thursday trip: the weekend before is already that trip's.
+    const friday = bridge('Extend Geneva', {
+      startDate: '2027-07-09', endDate: '2027-07-09', datesToBook: ['2027-07-09'], breakStartDate: '2027-07-03', breakEndDate: '2027-07-11',
+      leaveDaysRequired: 1, workingDaysBooked: 1, totalDaysOff: 9, efficiency: 9,
+    });
+    const [row] = buildBreakRows({
+      breaks: [], bridges: [friday], bankHolidays: {}, existingHolidays: [hol('Geneva', '2027-07-05', '2027-07-08')],
+    });
+    expect(row).toMatchObject({ off: 3, extra: true, ratio: '3.0×' });
+    expect(row.needs).toBeUndefined();
+  });
+
+  it('counts an extension of an open break as extra, names the break, and offers no alternative to it', () => {
+    const summer = bridge('Summer', {});
+    const monday = bridge('Extend Summer', {
+      startDate: '2027-09-06', endDate: '2027-09-06', datesToBook: ['2027-09-06'], breakEndDate: '2027-09-06',
+      leaveDaysRequired: 1, workingDaysBooked: 1, totalDaysOff: 10, tierLabel: 'Spare Allowance Extension',
+    });
+    const other = bridge('other', { recommended: false, datesToBook: ['2027-08-23', '2027-08-24'], breakStartDate: '2027-08-21', breakEndDate: '2027-09-12', totalDaysOff: 23 });
+    // The extension comes first here, as it does when it starts the break.
+    const rows = buildBreakRows({ breaks: [], bridges: [monday, summer, other], bankHolidays: { '2027-08-30': 'Summer bank holiday' }, existingHolidays: [] });
+    const row = (label: string) => rows.find(r => r.label === label);
+    expect(row('Summer')).toMatchObject({ off: 9, ratio: '2.3×' });
+    expect(row('Summer')?.extra).toBeUndefined();
+    expect(row('Extend Summer')).toMatchObject({ off: 1, extra: true, needs: 'Summer', ratio: '1.0×' });
+    expect(row('Extend Summer')?.alt).toBeUndefined();
   });
 
   it('adds prev/next boundary months to the calendar so cross-year plans line up visually', () => {
@@ -318,6 +347,9 @@ describe('carryInFrom', () => {
   });
 });
 
+/** Random leave years to check. */
+const YEARS = 60;
+
 describe('neighbouring leave years', () => {
   const inputs = (over: Partial<LeavePlanInputs> = {}): LeavePlanInputs => ({
     asOf: '2027-02-01', thisLeaveYear: 2027, allowance: 25, holidays: [], region: 'england-and-wales',
@@ -330,6 +362,48 @@ describe('neighbouring leave years', () => {
     const own = planLeaveYear(2028, inputs()).bridges.filter(b => b.recommended);
     expect(own.length).toBeGreaterThan(0);
     expect(neighbourBreaks(2027, inputs())).toEqual(own);
+  });
+
+  it('shows rows whose days off add up to the headline, whatever is already booked', () => {
+    // Seeded, so a failure repeats. Bookings land on any weekday, and can touch, overlap and cross the year end.
+    let seed = 7;
+    const pick = (n: number) => { seed = (seed * 48271) % 2147483647; return seed % n; };
+    const seen = { joinsBooked: 0, joinsOpen: 0, birthday: 0, half: 0 };
+    for (let i = 0; i < YEARS; i++) {
+      const year = 2026 + pick(5);
+      const from = calendarParts(`${year}-01-01`)!.epoch + pick(360);
+      const holidays: UserHoliday[] = [];
+      for (let n = pick(4); n > 0; n--) {
+        const start = calendarParts(`${year}-01-01`)!.epoch + pick(370);
+        const kind = pick(6);
+        const end = kind <= 2 ? start + pick(9) : start;
+        const extra: Partial<UserHoliday> = kind === 3 ? { halfDay: 'am', count: 0.5 } : kind === 4 ? { type: 'birthday' } : kind === 5 ? { type: 'sick' } : {};
+        seen.half += Number(kind === 3);
+        seen.birthday += Number(kind === 4);
+        holidays.push(hol(`b${n}`, isoOfEpochDay(start), isoOfEpochDay(end), extra));
+      }
+      const given = inputs({
+        holidays, allowance: 20 + pick(26), optimizeFor: pick(2) ? 'best_value' : 'max_days',
+        asOf: isoOfEpochDay(from), thisLeaveYear: year, birthdayLeaveEnabled: pick(2) === 0, birthdayLeaveRule: 'exact_or_nearest',
+        birthday: { month: 1 + pick(12), day: 1 + pick(28) }, policy: normalizeLeavePolicy({ maxCarryOverDays: pick(2) * 5 }),
+      });
+      const plan = planLeaveYear(year, given);
+      const projected = summarizeLeaveYear({ ...given, year, plan }).projected;
+      const rows = buildBreakRows({
+        breaks: [], bridges: plan.bridges, existingHolidays: holidays,
+        bankHolidays: bankHolidaysAround(year, year, 'england-and-wales', [], {}).map,
+      });
+      expect({ i, off: rows.reduce((sum, r) => sum + r.off, 0) }).toEqual({ i, off: projected?.daysOff ?? 0 });
+      const booking = rows.flatMap(r => r.bridge?.datesToBook ?? []);
+      for (const r of rows) {
+        seen.joinsBooked += Number(Boolean(r.extra && !r.needs));
+        seen.joinsOpen += Number(Boolean(r.needs));
+        // Booking an alternative instead never books a day another row already books.
+        const rest = booking.filter(d => !r.bridge?.datesToBook.includes(d));
+        expect(r.altBridge?.datesToBook.some(d => rest.includes(d)) ?? false).toBe(false);
+      }
+    }
+    expect(Math.min(...Object.values(seen))).toBeGreaterThan(0);
   });
 
   it('plans the next year with the days this one carries over', () => {

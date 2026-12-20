@@ -7,7 +7,7 @@ import { toISODate } from '@/lib/finance/dates';
 import { describeMilestone, netWorthMilestones } from '@/lib/finance/net-worth-milestones';
 import { holdingsMarketValue } from '@/lib/finance/net-worth';
 import { MONTH_NAMES } from '../finance-defaults';
-import { computeUkTaxWrappers, reconstructNetWorthHistory } from '@/lib/finance/net-worth-history';
+import { computeUkTaxWrappers, missingEmployerPensionNote, reconstructNetWorthHistory } from '@/lib/finance/net-worth-history';
 import { cn } from '@/lib/utils';
 
 export function HistoricalNetWorthCard() {
@@ -54,6 +54,7 @@ export function HistoricalNetWorthCard() {
   );
 
   const isaPct = Math.min(100, (taxWrappers.isaUsed / taxWrappers.isaLimit) * 100);
+  const pensionNote = missingEmployerPensionNote(taxWrappers.payslipsWithoutEmployerPension);
   const pensionPct = Math.min(100, (taxWrappers.pensionUsed / taxWrappers.pensionLimit) * 100);
 
   const recentMilestones = useMemo(() => netWorthMilestones(nw.series).slice(-5).reverse(), [nw.series]);
@@ -223,6 +224,7 @@ export function HistoricalNetWorthCard() {
           <div className="h-2 w-full rounded-full bg-muted/40 overflow-hidden">
             <div className="h-full rounded-full bg-chart-4" style={{ width: `${pensionPct}%` }} />
           </div>
+          {pensionNote && <p className="font-sans text-xs text-muted-foreground">{pensionNote}</p>}
         </div>
       </div>
     </section>

@@ -46,6 +46,8 @@ export interface UkTaxWrapperProgress {
   pensionUsed: number;
   pensionLimit: number;
   pensionRemaining: number;
+  /** Payslips this tax year with your pension on them but no employer share, which `pensionUsed` is missing. */
+  payslipsWithoutEmployerPension: number;
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -236,6 +238,12 @@ export function reconstructNetWorthHistory(params: {
   };
 }
 
+/** Says that the pension figure is missing employer shares, or null when no payslip lacks one. */
+export const missingEmployerPensionNote = (payslips: number): string | null =>
+  payslips > 0
+    ? `${payslips === 1 ? '1 payslip has' : `${payslips} payslips have`} no employer pension, so this may read low. Edit a payslip to add it.`
+    : null;
+
 /**
  * Current UK tax year (6 April -> 5 April) ISA (£20,000) & Pension (£60,000)
  * allowance progress derived from ISA transfers/contributions and payslips.
@@ -274,13 +282,17 @@ export function computeUkTaxWrappers(params: {
   }
 
   let pensionUsed = 0;
+  let payslipsWithoutEmployerPension = 0;
   for (const slip of payslips) {
     if (slip.payDate < taxYearStart || slip.payDate > taxYearEnd) continue;
     // Under salary sacrifice the employer figure includes the sacrificed amount, as in `jobPackage`.
-    // shortcut: reads low under relief at source (no tax relief added), for payslips from before a move to sacrifice,
-    // and where a sacrifice payslip prints only the employer's own share; store the method per payslip to fix these.
+    // shortcut: one method for every payslip, so it is off for those from before a change of method, and it reads
+    // low where a sacrifice payslip prints only the employer's own share; store the method per payslip to fix these.
     const sacrificed = pensionType === 'salary_sacrifice' && slip.pensionEmployer >= slip.pensionEmployee;
-    pensionUsed += slip.pensionEmployer + (sacrificed ? 0 : slip.pensionEmployee);
+    // Under relief at source 80% leaves your pay and the provider adds the other 20% from HMRC. The allowance counts both.
+    const own = pensionType === 'relief_at_source' ? slip.pensionEmployee / 0.8 : slip.pensionEmployee;
+    pensionUsed += slip.pensionEmployer + (sacrificed ? 0 : own);
+    if (slip.pensionEmployee > 0 && slip.pensionEmployer === 0) payslipsWithoutEmployerPension++;
   }
 
   const isaLimit = 20_000;
@@ -297,5 +309,6 @@ export function computeUkTaxWrappers(params: {
     pensionUsed,
     pensionLimit,
     pensionRemaining: round2(Math.max(0, pensionLimit - pensionUsed)),
+    payslipsWithoutEmployerPension,
   };
 }

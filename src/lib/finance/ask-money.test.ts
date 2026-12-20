@@ -57,6 +57,12 @@ describe('answerFinanceQuestion', () => {
     const a = answerFinanceQuestion('ISA & Pension', { ...ctx, taxWrappers });
     expect(a.headline).toContain('£700.00 / £60,000 Pension');
     expect(a.detail).toContain('£59,300.00 Pension headroom');
+    expect(a.detail).not.toContain('no employer pension');
+
+    const partial = computeUkTaxWrappers({
+      accounts: [], allTransactions: [], payslips: [{ payDate: '2026-11-27', pensionEmployee: 400, pensionEmployer: 0 }], pensionType: 'net_pay', today: '2026-12-09',
+    });
+    expect(answerFinanceQuestion('ISA & Pension', { ...ctx, taxWrappers: partial }).detail).toContain('1 payslip has no employer pension');
   });
 
   describe('top merchants', () => {

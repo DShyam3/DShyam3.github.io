@@ -96,6 +96,9 @@ export const OPTIMAL_LEAVE_BIAS_LABELS: Record<
   },
 };
 
+/** Marks a suggestion that lengthens another suggested or booked break with spare days. */
+export const SPARE_EXTENSION = 'Spare Allowance Extension';
+
 /** Formats a single `YYYY-MM-DD` date in UK format (`4 Jan 27` or `Mon 4 Jan 27`). */
 export const formatUkDate = (iso: string, includeWeekday = false): string => {
   if (!calendarParts(iso)) return '';
@@ -1425,7 +1428,7 @@ export function planOptimalHolidays(options: PlanOptimalHolidaysOptions): Optima
         extendsBookedHoliday: !overlapsSelected,
         bankHolidayNames,
         label,
-        tierLabel: 'Spare Allowance Extension',
+        tierLabel: SPARE_EXTENSION,
         usesBirthdayDay: false,
         leaveDaysRequired: workDays.length,
       });

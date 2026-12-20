@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { employerLogo } from './employer-logo';
+import { employerLogo, payslipEmployerName } from './employer-logo';
 
 const orgs = [
   { name: 'Acme Robotics', logoUrl: '/org-logos/acme-robotics.svg' },
@@ -118,5 +118,29 @@ describe('employerLogo', () => {
       { name: 'University College London', logoUrl: '/ucl.png' },
       { name: 'University College London', logoUrl: '/ucl.png' },
     ])).toBe('/ucl.png');
+  });
+});
+
+describe('payslipEmployerName', () => {
+  const orgs = [
+    { name: 'Apex Aerospace', aliases: ['Beacon Staffing'], logoUrl: '/apex.png' },
+    { name: 'Apex Aerospace', aliases: ['Beacon Staffing'], logoUrl: '/apex-old.png' },
+    { name: 'Acme Robotics' },
+  ];
+
+  it('keeps a payroll company as the employer instead of the place worked at', () => {
+    expect(payslipEmployerName('Beacon Staffing', orgs)).toBe('Beacon Staffing');
+    expect(payslipEmployerName('Beacon Staffing UK Ltd', orgs)).toBe('Beacon Staffing');
+  });
+
+  it("tidies a longer legal name to the job's own name, and leaves the rest as printed", () => {
+    expect(payslipEmployerName('ACME ROBOTICS UK LTD', orgs)).toBe('Acme Robotics');
+    expect(payslipEmployerName('Someone Else Ltd', orgs)).toBe('Someone Else Ltd');
+    expect(payslipEmployerName(undefined, orgs)).toBeUndefined();
+  });
+
+  it('leaves the printed name when two different names match it equally well', () => {
+    const rows = [{ name: 'University College London' }, { name: 'United Construction Limited' }];
+    expect(payslipEmployerName('UCL', rows)).toBe('UCL');
   });
 });

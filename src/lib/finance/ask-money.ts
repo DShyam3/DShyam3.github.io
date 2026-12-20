@@ -9,7 +9,7 @@
 
 import { merchantSpendByYear, type MerchantSpendRow } from './merchant-spend';
 import type { SubscriptionRadarSummary } from './subscription-lifecycle';
-import type { HistoricalNetWorthResult, UkTaxWrapperProgress } from './net-worth-history';
+import { missingEmployerPensionNote, type HistoricalNetWorthResult, type UkTaxWrapperProgress } from './net-worth-history';
 import type { SafeToSpendUntilPayday } from './pacing';
 
 export interface AskMoneyAnswer {
@@ -61,12 +61,13 @@ export function answerFinanceQuestion(rawQuery: string, ctx: AskMoneyContext): A
   // 2. ISA / Pension / Tax wrappers
   if (/\b(isa|pension|allowance|tax wrapper)\b/.test(lower)) {
     const tw = ctx.taxWrappers;
+    const missing = missingEmployerPensionNote(tw.payslipsWithoutEmployerPension);
     return {
       headline: `Tax year ${tw.taxYearLabel}: ${gbp(tw.isaUsed)} / £20,000 ISA · ${gbp(tw.pensionUsed)} / £60,000 Pension`,
-      detail: `${gbp(tw.isaRemaining)} ISA headroom and ${gbp(tw.pensionRemaining)} Pension headroom remaining (since ${tw.taxYearStart}).`,
+      detail: `${gbp(tw.isaRemaining)} ISA headroom and ${gbp(tw.pensionRemaining)} Pension headroom remaining (since ${tw.taxYearStart}).${missing ? ` ${missing}` : ''}`,
       rows: [
         { label: 'ISA used', value: `${gbp(tw.isaUsed)} of ${gbp(tw.isaLimit)}` },
-        { label: 'Pension used (EE + ER)', value: `${gbp(tw.pensionUsed)} of ${gbp(tw.pensionLimit)}` },
+        { label: 'Pension used (yours + employer)', value: `${gbp(tw.pensionUsed)} of ${gbp(tw.pensionLimit)}` },
       ],
     };
   }

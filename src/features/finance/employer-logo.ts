@@ -107,3 +107,17 @@ export function employerLogo(
   const onlyByAlias = !matchEmployerOrg(employer, [{ name: org.name }]);
   return (onlyByAlias && savedLogo?.(employer)) || (org.logoUrl ?? null);
 }
+
+/**
+ * The name to file a payslip under: a job's own name, or whichever of its
+ * other names matched. Those are payroll and agency companies, so a payslip
+ * from one keeps its name and is not filed under the place worked at.
+ */
+export function payslipEmployerName(
+  employer: string | undefined,
+  orgs: readonly { name: string; aliases?: readonly string[] }[],
+): string | undefined {
+  // Each name stands for itself here, so two different names that match equally well settle nothing.
+  const names = orgs.flatMap(org => [org.name, ...(org.aliases ?? [])]).map(name => ({ name, logoUrl: name }));
+  return matchEmployerOrg(employer, names)?.name ?? employer;
+}
