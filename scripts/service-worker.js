@@ -1,4 +1,4 @@
-/* global self, caches, URL, fetch, setTimeout, performance, AbortController */
+/* global self, caches, URL, Request, fetch, setTimeout, performance, AbortController */
 /**
  * The site's service worker, emitted as /sw.js by `serviceWorkerPlugin` in
  * vite.config.ts, which fills in the two constants below at build time.
@@ -15,8 +15,8 @@
  *   right, whatever its Vary header says (a module import sends an Origin
  *   the precache request did not); one not stored is fetched and kept.
  * - Any same-origin file with no answer while nothing arrives for 3 s is
- *   asked for again, see `fetchFile`. A connection that died during a pause is
- *   found before it is needed, see `checkWhileResting`.
+ *   asked for again, see `fetchFile`. Files move to a new connection before
+ *   GitHub Pages can drop the old one, see `chooseConnection`.
  * - Each build precaches its own index and files, copying any already held
  *   by an earlier build. The previous build's cache stays one more version,
  *   so a tab still running it can lazy-load its files.
@@ -28,16 +28,22 @@ const PREFIX = 'site-';
 const SHELL = '/';
 const NAVIGATION_TIMEOUT_MS = 4000;
 const STALL_MS = 3000;
-const REST_MS = 20000;
-const CHECK_MS = 1000;
-const CHECKS = 3;
+const LIFE_MS = 17000;
+const DEAD_BY_MS = 20500;
+const QUIET_MS = 10500;
+const ANSWER_MS = 1000;
+const DISCARD_MS = 10500;
+const FOLLOW_MS = 120000;
 
 self.addEventListener('install', (event) => {
+  // The page opened this one before this worker, so its age is not known: too old for other files.
+  follow('same-origin');
+  openedAt['same-origin'] = -Infinity;
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     await Promise.all(PRECACHE.map(async (path) => {
       const held = path.startsWith('/assets/') ? await caches.match(path, { ignoreVary: true }) : undefined;
-      const response = held ?? await fetch(path, { cache: 'no-cache' });
+      const response = held ?? await ask(new Request(path, { cache: 'no-cache' }), 'same-origin');
       if (!response.ok) throw new Error(`Precache failed: ${path} ${response.status}`);
       await cache.put(path, response);
     }));
@@ -52,10 +58,6 @@ self.addEventListener('activate', (event) => {
     await Promise.all(names.slice(0, -1).map((name) => caches.delete(name)));
     await self.clients.claim();
   })());
-  // The page opened this one before there was a worker. Not waited for: files would wait too.
-  open.add('same-origin');
-  lastUse = performance.now();
-  watchConnections();
 });
 
 async function fromNetworkOrShell(request) {
@@ -71,88 +73,106 @@ async function fromNetworkOrShell(request) {
   return shell ?? network;
 }
 
+// The browser keeps 250 request timings unless asked; `noteOpening` reads the newest.
+performance.setResourceTimingBufferSize(10000);
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * The two connections, by the `credentials` that pick them: Chrome keeps
- * requests without credentials on a connection of their own. Files use one
- * until it dies, then the other, which is new by then.
+ * requests without credentials on a connection of their own.
  */
 const OTHER = { 'same-origin': 'omit', omit: 'same-origin' };
-let current = 'same-origin';
-/** Connections to check in the next pause: used, and not found dead since. */
-const open = new Set();
+/** When each was opened, in `performance.now()` time; nothing while none is open. */
+const openedAt = {};
 /** When each last delivered anything: a slow one keeps going, a dead one does not. */
 const lastArrival = { 'same-origin': 0, omit: 0 };
-let lastUse = 0;
+const following = {};
 
-/** Files go to the other connection from now on, unless they already do. */
-function leave(connection) {
-  if (current === connection) current = OTHER[connection];
+/**
+ * Picks the connection for a file: one in its first LIFE_MS, else one not
+ * open, else the younger.
+ *
+ * On some networks a connection to GitHub Pages over IPv6 stops answering 19 to
+ * 20 s after it opened, used or not, and nothing says so (measured 2026-12-20
+ * on one network; IPv4 and other sites were fine). So files move to the other
+ * connection in time, and `follow` has the browser drop the old one before it
+ * is needed again.
+ *
+ * shortcut: under steady loading both can be too old for a few seconds in every
+ * 40, and a connection that dies sooner costs the STALL_MS wait; shorten
+ * LIFE_MS if that is ever seen.
+ */
+function chooseConnection() {
+  const all = Object.keys(OTHER);
+  return all.find((connection) => performance.now() - openedAt[connection] < LIFE_MS)
+    ?? all.find((connection) => openedAt[connection] === undefined)
+    ?? (openedAt.omit > openedAt['same-origin'] ? 'omit' : 'same-origin');
 }
 
-function answers(connection) {
+/** Corrects `openedAt` from the browser's own timings: only the first request over a connection has a connect time. */
+async function noteOpening(connection, url) {
+  await sleep(100); // The browser lists a request just after it ends.
+  const timing = performance.getEntriesByName(url, 'resource').at(-1);
+  if (!(timing?.connectEnd > timing?.connectStart) || timing.connectStart <= openedAt[connection]) return;
+  follow(connection);
+  openedAt[connection] = timing.connectStart;
+}
+
+/** Whether the connection answers. Asking is also what makes Chrome find out that it does not. */
+async function answers(connection) {
   const stop = new AbortController();
-  setTimeout(() => stop.abort(), CHECK_MS);
-  return fetch(SHELL, { method: 'HEAD', cache: 'no-store', credentials: connection, signal: stop.signal }).then(() => true, () => false);
+  setTimeout(() => stop.abort(), ANSWER_MS);
+  const url = `${self.location.origin}/?${connection}`;
+  try {
+    await fetch(url, { method: 'HEAD', cache: 'no-store', credentials: connection, signal: stop.signal });
+  } catch {
+    return false;
+  }
+  await noteOpening(connection, url);
+  return true;
 }
 
 /**
- * Checks the connections in use after each REST_MS without use.
+ * Keeps `openedAt` right from a connection's first file until the browser has
+ * dropped it, or it has answered past DEAD_BY_MS. The next file starts again.
  *
- * Over IPv6, GitHub Pages drops a connection left alone for about 18 s and
- * does not tell the browser (measured 2026-12-20). Chrome finds out only by
- * using it, and discards it 10 s later. Checking during the pause means the
- * next file does not wait for that. One good answer is not enough: the check
- * itself may have opened a new connection.
- *
- * shortcut: a network that takes longer than CHECKS rests to drop a connection,
- * or a file asked for between the drop and the check, still costs the STALL_MS
- * wait; check for longer if that is ever seen. A slow link can use both
- * connections and lose both in one pause, which can cost the 10 s.
+ * Chrome tests a connection only on a request sent 10 s (QUIET_MS) after its
+ * last answer, and drops it 10 s (DISCARD_MS) later.
  */
-async function checkWhileResting() {
-  for (let check = 0; check < CHECKS;) {
-    const used = lastUse;
-    await sleep(Math.max(0, used + REST_MS - performance.now()));
-    if (lastUse !== used) {
-      check = 0;
-      continue;
+function follow(connection) {
+  following[connection] ??= (async () => {
+    const started = performance.now();
+    openedAt[connection] = started;
+    while (performance.now() - started < FOLLOW_MS) {
+      const wait = Math.max(openedAt[connection] + DEAD_BY_MS, lastArrival[connection] + QUIET_MS) - performance.now();
+      if (wait > 0) {
+        await sleep(wait);
+        continue;
+      }
+      const opened = openedAt[connection];
+      const checked = performance.now();
+      if (!await answers(connection)) await sleep(checked + DISCARD_MS - performance.now());
+      // Opened again meanwhile, by the check or by a file waiting on it.
+      if (!(openedAt[connection] > opened)) break;
     }
-    if (open.size === 0) return;
-    await Promise.all([...open].map(async (connection) => {
-      if (await answers(connection)) return;
-      open.delete(connection);
-      leave(connection);
-    }));
-    // A file loaded during the check starts the count again.
-    check = lastUse === used ? check + 1 : 0;
-    lastUse = performance.now();
-  }
-  open.clear();
+    delete openedAt[connection];
+    delete following[connection];
+  })();
 }
-
-let watching;
-/** Settles in time for one full pause: steady use keeps the checks going, and Chrome stops a worker whose event takes 5 minutes. */
-const watchConnections = () => Promise.race([
-  watching ??= checkWhileResting().finally(() => { watching = undefined; }),
-  sleep(CHECKS * (REST_MS + CHECK_MS)),
-]);
 
 /** Asks over the given connection, and notes each piece of the answer as it arrives. */
 async function ask(request, connection, signal, cache = request.cache) {
-  open.add(connection);
-  const arrived = () => { lastUse = performance.now(); };
-  arrived();
+  follow(connection);
   // By address for a page load: some browsers take no options beside its own request.
   const response = await fetch(request.mode === 'navigate' ? request.url : request, { credentials: connection, cache, redirect: request.redirect, signal });
-  const noteArrival = () => {
-    arrived();
-    lastArrival[connection] = lastUse;
-  };
+  const noteArrival = () => { lastArrival[connection] = performance.now(); };
   noteArrival();
   const reader = response.clone().body?.getReader();
-  const read = async () => { while (reader && !(await reader.read()).done) noteArrival(); };
+  const read = async () => {
+    while (reader && !(await reader.read()).done) noteArrival();
+    await noteOpening(connection, request.url);
+  };
   read().catch(() => {});
   return response;
 }
@@ -173,20 +193,21 @@ async function connectionStalls(first, connection) {
  *
  * Files that stall do so together, on a connection that has died, and the
  * browser can take from 10 s to over a minute to notice. Asking again as usual
- * waits on the same connection, so the second request uses the other one;
- * index.html keeps that one unopened at first. It skips the HTTP cache, where
- * it would queue behind the first. The first answer that is not a server
+ * waits on the same connection, so the second request uses the other one. It
+ * skips the HTTP cache, where it would queue behind the first. The first answer that is not a server
  * error wins.
  *
  * shortcut: a file that stalls after its headers arrive is not asked for
  * again; time the body too if that is ever seen.
  */
 async function fetchFile(request) {
-  const connection = current;
+  const connection = chooseConnection();
   const firstStop = new AbortController();
   const first = ask(request, connection, firstStop.signal);
   if (!await connectionStalls(first, connection)) return first;
-  leave(connection);
+  // Too old for other files, whatever its age.
+  follow(connection);
+  openedAt[connection] = -Infinity;
   const secondStop = new AbortController();
   const second = ask(request, OTHER[connection], secondStop.signal, 'no-store');
   const answerThenStop = (other) => (response) => {
@@ -226,7 +247,8 @@ self.addEventListener('fetch', (event) => {
     : stored ? fromCacheOrNetwork(event)
     : fetchFile(request);
   event.respondWith(answer);
-  // Keeps the worker running through the checks. After the answer: until then
-  // a file being looked up has not said which connection it uses.
-  event.waitUntil(answer.then(watchConnections, watchConnections));
+  // Keeps the worker running while it follows a connection. After the answer:
+  // until then a file being looked up has not said which connection it uses.
+  const followed = () => Promise.all(Object.values(following));
+  event.waitUntil(answer.then(followed, followed));
 });

@@ -4104,19 +4104,19 @@ Rejected: retrying the import in the page. A second `import()` of the same addre
 
 Boundary: it needs the worker to be running, and only Chrome was measured.
 
-### A resting connection is checked before it is needed — 2026-12-20
+### No connection is used for longer than 17 seconds — 2026-12-20
 
-Why: the cause of the stalled files turned up. Over IPv6, GitHub Pages drops a connection left unused for about 18 to 20 s and does not say so. Chrome notices only on the next request, then takes 10 s to give the connection up. This happened every time from the owner's network; IPv4 was fine for 90 s, and so were Cloudflare, Google and Wikipedia over IPv6. The 3 s retry was also weaker than first reported. After repeated pauses the spare connection was dead too, and a file still took 10 s.
+Why: the cause of the stalled files turned up. From the owner's network, every IPv6 connection to GitHub Pages stops answering 19 to 20 s after it opened, even when used every second, and nothing says so. Plain Python sockets show it too, so it is not Chrome. IPv4 to GitHub, and IPv6 to Cloudflare and Wikipedia, were fine. Chrome tests a connection only on a request sent 10 s or more after its last answer, and drops it 10 s later. Under steady use it kept a dead connection for 97 to 177 s. The 3 s retry alone was weaker than first reported: with both connections dead, a file still took 10 s.
 
-Decision: 20 s after the last file, the service worker asks for the front page's headers and waits 1 s. No answer means the connection is dead, and files move to the other one. It checks up to three times, because an answered check may itself have opened a new connection that then dies. Only one connection is kept in use, so the other is new when it is needed. Page loads and data files go the same way as `/assets/` files.
+Decision: the service worker uses a connection for its first 17 s, then the other one. Once the old one is 20.5 s old and 10.5 s quiet, the worker asks for a page's headers over it, which makes Chrome find out and drop it, ready for its next turn. The browser's own request timings say when a connection really opened. A connection that answers at that age is fine, so other networks pay about one small request for every 20 s of loading. The browser's check for a new worker uses its 10-minute copy (`updateViaCache: 'all'`), because asking the server opened a connection the worker did not know about.
 
-Reason: the check starts Chrome's 10 s during the pause instead of when someone clicks.
+Reason: an earlier version, live for a few hours in `521154ff`, took the cause for rest and checked 20 s into a pause. Files after a pause were fast, but some page loads, and clicks after them, still waited 3 s.
 
-Rejected: keeping the connection open with a request every 15 s. It costs traffic and battery for as long as a tab is open.
+Rejected: keeping a connection open with regular requests. It dies of age, so that cannot work.
 
-Rejected: a shorter wait than 3 s for the first file after a pause. It would fetch files twice on a slow link.
+Rejected: a shorter wait than 3 s before asking again. It would fetch files twice on a slow link.
 
-Boundary: a click between about 18 and 20 s into a pause can still wait 3 s. Only Chrome on one network was measured.
+Boundary: two page loads within about 20 s, or new files without a break for more than 35 s, can leave both connections too old for a few seconds. Only Chrome on one network was measured.
 
 ### A payslip keeps the company that paid it as its employer — 2026-12-20
 

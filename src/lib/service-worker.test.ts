@@ -10,7 +10,7 @@ interface Call { url: string; init: RequestInit; answer: (response: Response) =>
 
 /**
  * The real worker file, with a network answered by hand and an empty cache.
- * Its checks of a resting connection are kept apart from files, in `checks`.
+ * Its checks of a connection are kept apart from files, in `checks`.
  */
 function startWorker({ lookupMs = 0, shell = undefined as Response | undefined } = {}) {
   const listeners = new Map<string, (event: unknown) => void>();
@@ -21,6 +21,7 @@ function startWorker({ lookupMs = 0, shell = undefined as Response | undefined }
   const self = {
     location: { origin: 'https://site.test' },
     addEventListener: (type: string, listener: (event: unknown) => void) => { listeners.set(type, listener); },
+    skipWaiting: () => Promise.resolve(),
   };
   const caches = { match: async (key: unknown) => {
       if (lookupMs) await new Promise((done) => setTimeout(done, lookupMs));
@@ -32,7 +33,17 @@ function startWorker({ lookupMs = 0, shell = undefined as Response | undefined }
     const url = typeof request === 'string' ? request : request.url;
     (init.method === 'HEAD' ? checks : calls).push({ url, init, answer, fail });
   });
-  new Function('self', 'caches', 'fetch', SOURCE)(self, caches, fetch);
+  // The browser's list of requests; one that opened a connection has a connect time.
+  const opened = new Map<string, number>();
+  const timings = {
+    now: () => performance.now(),
+    setResourceTimingBufferSize: () => {},
+    getEntriesByName: (url: string) => (opened.has(url) ? [{ connectStart: opened.get(url)!, connectEnd: opened.get(url)! + 20 }] : []),
+  };
+  class SiteRequest extends Request {
+    constructor(path: string, init?: RequestInit) { super(new URL(path, self.location.origin), init); }
+  }
+  new Function('self', 'caches', 'fetch', 'performance', 'Request', SOURCE)(self, caches, fetch, timings, SiteRequest);
   const ask = (request: Partial<Request> = new Request(FILE)) => {
     let answer: Promise<Response> | undefined;
     listeners.get('fetch')!({
@@ -53,7 +64,14 @@ function startWorker({ lookupMs = 0, shell = undefined as Response | undefined }
     return calls[before].init.credentials;
   };
   const openPage = () => ask({ url: 'https://site.test/finance', method: 'GET', mode: 'navigate', cache: 'default', redirect: 'manual' });
-  return { ask, load, openPage, calls, checks, put, waits };
+  const install = async () => {
+    let installed: Promise<unknown> | undefined;
+    listeners.get('install')!({ waitUntil: (wait: Promise<unknown>) => { installed = wait; } });
+    await vi.advanceTimersByTimeAsync(0);
+    calls[0].answer(new Response('index'));
+    await installed;
+  };
+  return { ask, load, openPage, install, calls, checks, put, waits, opened };
 }
 
 describe('service worker: a page file that stalls', () => {
@@ -191,112 +209,149 @@ describe('service worker: a page file that stalls', () => {
   });
 });
 
-describe('service worker: a connection that dies during a pause', () => {
+describe('service worker: a connection that dies of age', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
+  const seconds = (s: number) => vi.advanceTimersByTimeAsync(s * 1_000);
 
-  it('checks the connection in use after 20 s of rest, three times at most', async () => {
+  it('moves files to the other connection after 17 s, and back once the first is dropped', async () => {
     const { load, checks } = startWorker();
-    await load();
-    await vi.advanceTimersByTimeAsync(19_900);
-    expect(checks).toHaveLength(0);
-    for (const count of [1, 2, 3]) {
-      await vi.advanceTimersByTimeAsync(count === 1 ? 100 : 20_000);
-      expect(checks).toHaveLength(count);
-      expect(checks[count - 1]).toMatchObject({ url: '/', init: { credentials: 'same-origin', cache: 'no-store' } });
-      checks[count - 1].answer(new Response(null));
-    }
-    await vi.advanceTimersByTimeAsync(120_000);
-    expect(checks).toHaveLength(3);
     expect(await load()).toBe('same-origin');
+    await seconds(16);
+    expect(await load()).toBe('same-origin');
+    await seconds(1.1);
+    expect(await load()).toBe('omit'); // 17.1 s
+    await seconds(18);
+    expect(await load()).toBe('omit'); // 35.1 s: both too old, and this is the younger
+    expect(checks).toHaveLength(1); // 26.5 s, unanswered: Chrome drops it at 36.5 s
+    await seconds(3);
+    expect(await load()).toBe('same-origin'); // 38.1 s
+    await seconds(18);
+    expect(await load()).toBe('omit'); // 56.1 s
   });
 
-  it('counts the 20 s from the last file, not the first', async () => {
+  it('checks a connection once it is too old, and 10.5 s after its last answer', async () => {
     const { load, checks } = startWorker();
     await load();
-    await vi.advanceTimersByTimeAsync(15_000);
-    await load();
-    await vi.advanceTimersByTimeAsync(19_900);
+    await seconds(20.4);
     expect(checks).toHaveLength(0);
-    await vi.advanceTimersByTimeAsync(100);
+    await seconds(0.2);
     expect(checks).toHaveLength(1);
+    expect(checks[0]).toMatchObject({ url: 'https://site.test/?same-origin', init: { credentials: 'same-origin', cache: 'no-store' } });
+    await seconds(1);
+    expect(checks[0].init.signal?.aborted).toBe(true);
+
+    const later = startWorker();
+    await later.load();
+    await seconds(16);
+    await later.load();
+    await seconds(10.4);
+    expect(later.checks).toHaveLength(0);
+    await seconds(0.2);
+    expect(later.checks).toHaveLength(1);
   });
 
-  it('asks for the next file over the other connection at once when a check gets no answer in 1 s', async () => {
-    const { load, calls, checks } = startWorker();
+  it('leaves a connection alone once it has outlived that age', async () => {
+    const { load, checks } = startWorker();
     await load();
-    await vi.advanceTimersByTimeAsync(21_000);
-    expect(checks[0].init.signal?.aborted).toBe(true);
-    expect(await load()).toBe('omit');
-    expect(calls).toHaveLength(2);
-    // And back again, when that one dies in the next pause.
-    await vi.advanceTimersByTimeAsync(21_000);
-    expect(checks.map((c) => c.init.credentials)).toEqual(['same-origin', 'omit']);
+    await seconds(20.5);
+    checks[0].answer(new Response(null));
+    await seconds(300);
+    expect(checks).toHaveLength(1);
     expect(await load()).toBe('same-origin');
   });
 
-  it('keeps checking when an answered check was itself a new connection that then dies', async () => {
-    const { load, checks } = startWorker();
+  it('checks again when the answered check had opened a new connection', async () => {
+    const { load, checks, opened } = startWorker();
     await load();
-    await vi.advanceTimersByTimeAsync(20_000);
+    await seconds(20.5);
+    opened.set(checks[0].url, performance.now());
     checks[0].answer(new Response(null));
-    await vi.advanceTimersByTimeAsync(40_000);
+    await seconds(16);
+    expect(await load()).toBe('same-origin');
+    await seconds(2);
+    expect(await load()).toBe('omit');
+    await seconds(10);
     expect(checks).toHaveLength(2);
+  });
+
+  it('counts the age from when the browser says the connection opened', async () => {
+    const { load, opened } = startWorker();
+    await load();
+    await seconds(10);
+    opened.set(FILE, performance.now());
+    await load();
+    await seconds(16);
+    expect(await load()).toBe('same-origin');
+    await seconds(2);
     expect(await load()).toBe('omit');
   });
 
-  it('stays off a connection that stalled, and checks both in the next pause', async () => {
-    const { ask, load, calls, checks } = startWorker();
+  it('keeps following a connection that a waiting file opened again while Chrome was dropping it', async () => {
+    const { ask, load, calls, checks, opened } = startWorker();
+    await load();
+    await seconds(24); // Checked at 20.5 s, unanswered: dropped at 31 s.
     const answer = ask();
-    await vi.advanceTimersByTimeAsync(3_000);
+    await seconds(3); // Stalls on the other connection, so it is asked for over this one.
+    expect(calls.at(-1)!.init.credentials).toBe('same-origin');
+    await seconds(1);
+    opened.set(FILE, performance.now());
+    calls.at(-1)!.answer(new Response('second'));
+    await answer;
+    await seconds(21);
+    expect(checks.filter((c) => c.init.credentials === 'same-origin')).toHaveLength(2);
+  });
+
+  it('keeps files off the connection a first visit opened before there was a worker', async () => {
+    const { install, load, calls, checks } = startWorker();
+    await install();
+    expect(calls[0]).toMatchObject({ url: 'https://site.test/', init: { credentials: 'same-origin', cache: 'no-cache' } });
+    expect(await load()).toBe('omit');
+    await seconds(20.6);
+    expect(checks[0].init.credentials).toBe('same-origin');
+  });
+
+  it('stays off a connection that stalled, whatever its age', async () => {
+    const { ask, load, calls } = startWorker();
+    const answer = ask();
+    await seconds(3);
     calls[1].answer(new Response('second'));
     await answer;
     expect(await load()).toBe('omit');
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(checks.map((c) => c.init.credentials).sort()).toEqual(['omit', 'same-origin']);
   });
 
-  it('counts again from a file that loads during a check', async () => {
-    const { load, checks } = startWorker();
-    await load();
-    for (const count of [1, 2, 3]) {
-      await vi.advanceTimersByTimeAsync(20_000);
-      if (count === 3) {
-        await vi.advanceTimersByTimeAsync(500);
-        await load();
-      }
-      checks[count - 1].answer(new Response(null));
-    }
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(checks).toHaveLength(4);
-  });
-
-  it('lets each event end while files keep coming, so the browser does not stop the worker', async () => {
-    const { load, waits } = startWorker();
+  it('follows a file whose lookup in the cache takes a while, so the browser keeps the worker running', async () => {
+    const { load, waits } = startWorker({ lookupMs: 50 });
     let ended = false;
     await load();
     void waits[0].then(() => { ended = true; });
-    for (let file = 0; file < 10; file += 1) {
-      await vi.advanceTimersByTimeAsync(10_000);
-      await load();
-    }
+    await seconds(30);
+    expect(ended).toBe(false);
+    await seconds(2);
     expect(ended).toBe(true);
   });
 
-  it('checks again after a long rest, though looking a file up in the cache takes a while', async () => {
-    const { load, checks } = startWorker({ lookupMs: 50 });
+  it('lets each event end within 5 minutes while files keep coming, or Chrome stops the worker', async () => {
+    const { load, waits, checks, opened } = startWorker();
+    let ended = false;
     await load();
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(checks).toHaveLength(1);
-    await load();
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(checks).toHaveLength(2);
+    void waits[0].then(() => { ended = true; });
+    // Every check finds a new connection, so there is always one to follow.
+    for (let half = 1; half <= 560; half += 1) {
+      await seconds(0.5);
+      if (half % 20 === 0) await load();
+      for (const check of checks.splice(0)) {
+        opened.set(check.url, performance.now());
+        check.answer(new Response(null));
+      }
+    }
+    expect(ended).toBe(true);
   });
 
   it('asks again for a page that stalls before settling for the stored copy', async () => {
     const { openPage, calls } = startWorker({ shell: new Response('stored') });
     const answer = openPage();
-    await vi.advanceTimersByTimeAsync(3_000);
+    await seconds(3);
     expect(calls.map((c) => [c.url, c.init.credentials, c.init.redirect])).toEqual([
       ['https://site.test/finance', 'same-origin', 'manual'],
       ['https://site.test/finance', 'omit', 'manual'],
@@ -317,7 +372,7 @@ describe('service worker: a connection that dies during a pause', () => {
   it('shows the stored copy of a page when neither connection answers in 4 s', async () => {
     const { openPage } = startWorker({ shell: new Response('stored') });
     const answer = openPage();
-    await vi.advanceTimersByTimeAsync(4_000);
+    await seconds(4);
     await expect(answer.then((r) => r.text())).resolves.toBe('stored');
   });
 });

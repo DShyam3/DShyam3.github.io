@@ -10,7 +10,9 @@ export function registerServiceWorker(): void {
   window.addEventListener('load', () => {
     // Keep offline Watchlist available on a direct visit, including on Data Saver.
     if (prefersSavedData() && !location.pathname.startsWith('/watchlist')) return;
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    // 'all' lets the browser look for a new worker in its 10-minute copy, as it does for index.html.
+    // Asking the server on every page load opens a connection the worker does not know about.
+    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'all' }).catch(() => {
       // Unsupported or blocked (private mode): the site works as before, online.
     });
   }, { once: true });
