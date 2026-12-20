@@ -4,7 +4,7 @@ import { cellToParent, getResolution } from 'h3-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getMapProjection } from '@/lib/mapProjections';
 import type { GlobeView } from './globeProjection';
-import { decodeDetailLevelBin, type DetailRes } from './hexDetail';
+import { decodeDetailLevelBin, FINEST_RES, type DetailRes } from './hexDetail';
 import type { HexGlRenderer } from './hexGlRenderer';
 import { HexLevels, levelToShow, type LevelState, type ShownRes } from './hexLevels';
 import { decodeHexTierBin, hexSpacingRad } from './hexMapData';
@@ -131,6 +131,14 @@ describe('HexLevels over a zoom in and out', () => {
         const back = await zoom(4 / hexSpacingRad(4), 0.94, 1000);
         expect(back.settled).toBe(true);
         expect(levels.shownRes).toBe(3);
+
+        // All the way in, it ends on the finest level there is; held at a size, it stops there.
+        const finest = await zoom(10 / hexSpacingRad(FINEST_RES), 1.2, 1500);
+        expect(finest).toMatchObject({ overlapping: false, settled: true, queue: 0 });
+        expect(levels.shownRes).toBe(FINEST_RES);
+        levels.setLock(9);
+        expect((await zoom(10 / hexSpacingRad(FINEST_RES), 1.2, 300)).settled).toBe(true);
+        expect(levels.shownRes).toBe(9);
         levels.dispose();
     }, 20_000);
 });

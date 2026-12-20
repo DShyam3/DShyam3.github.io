@@ -1,4 +1,3 @@
-import { latLngToCell } from 'h3-js';
 import type { MapProjection } from '@/lib/mapProjections';
 import type { TravelTransportKind } from '@/features/travel/journal-types';
 import { vehicleMarker } from './vehicleMarker';
@@ -161,8 +160,8 @@ export interface PreparedStop {
   ux: number;
   uy: number;
   uz: number;
-  /** Precomputed H3 cell index at each zoom resolution (3 = 120 km .. 8 = 1 km). */
-  h3ByRes: Record<ShownRes, string>;
+  /** Lazily populated H3 cell per zoom resolution. */
+  h3ByRes: Partial<Record<ShownRes, string>>;
 }
 
 export interface ProjectedRouteFrame {
@@ -294,16 +293,7 @@ export function prepareRouteGeometry(routes: MapRouteArc[], stops: MapRouteStop[
   const preparedStops: PreparedStop[] = stops.map(stop => ({
     stop,
     ...toUnit(stop.lat, stop.lon),
-    h3ByRes: {
-      3: latLngToCell(stop.lat, stop.lon, 3),
-      4: latLngToCell(stop.lat, stop.lon, 4),
-      5: latLngToCell(stop.lat, stop.lon, 5),
-      6: latLngToCell(stop.lat, stop.lon, 6),
-      7: latLngToCell(stop.lat, stop.lon, 7),
-      8: latLngToCell(stop.lat, stop.lon, 8),
-      9: latLngToCell(stop.lat, stop.lon, 9),
-      10: latLngToCell(stop.lat, stop.lon, 10),
-    },
+    h3ByRes: {},
   }));
 
   return { routes: preparedRoutes, stops: preparedStops };

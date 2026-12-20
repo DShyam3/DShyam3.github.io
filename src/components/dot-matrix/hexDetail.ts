@@ -10,6 +10,7 @@ import {
     latLngToCell,
 } from 'h3-js';
 import type { MapProjection } from '@/lib/mapProjections';
+import { COAST_RES, withCoast } from './hexCoast';
 import {
     HIDE_ACROSS_ANTIMERIDIAN,
     HIDE_BEYOND_CUT,
@@ -23,27 +24,40 @@ import {
 } from './hexMapData';
 
 /**
- * The finer hex levels, 4 (~45 km apart), 5 (~17 km), 6 (~6 km), 7 (~2 km)
- * and 8 (~1 km), shown as the map zooms in. Finer levels have hundreds of
- * thousands to hundreds of millions of land cells, far too many to build or
- * hold at once, so they are cut into patches (resolution-1 cells for levels 4
- * and 5, resolution-2 for level 6, resolution-3 for level 7, and resolution-4
- * for level 8) and only the patches on screen are built. Levels 7 and 8 are
- * synthesized on demand from level 6's compacted interior hierarchy plus
- * `hex-vector-10m.bin` along coastlines and borders.
+ * The finer hex levels, shown as the map zooms in. They have hundreds of
+ * thousands to billions of land cells, far too many to build or hold at once,
+ * so they are cut into patches and only the patches on screen are built.
+ * Levels 7 and finer are synthesized on demand from level 6's compacted
+ * interior hierarchy plus `hex-vector-10m.bin` along coastlines and borders.
+ *
+ * A new level is a new row here. Per H3 resolution: about how far apart its
+ * cells are, the resolution of the cells its patches are cut to, how many
+ * built patches are kept (GPU and all; the longest off screen go first), and,
+ * where its size is held, how many pixels across its cells must be to come in
+ * and to stay.
  */
+export const DETAIL_LEVELS = {
+    4: { km: 45, patchRes: 1, keep: 480, heldPx: [4.5, 3.8] },
+    5: { km: 17, patchRes: 1, keep: 120, heldPx: [5, 4] },
+    6: { km: 6, patchRes: 2, keep: 140, heldPx: [4.5, 3.6] },
+    7: { km: 2, patchRes: 3, keep: 160, heldPx: [4.5, 3.6] },
+    8: { km: 1, patchRes: 4, keep: 180, heldPx: [4.5, 3.6] },
+    9: { km: 0.35, patchRes: 6, keep: 180, heldPx: [4.5, 3.6] },
+    10: { km: 0.13, patchRes: 7, keep: 180, heldPx: [4.5, 3.6] },
+    11: { km: 0.05, patchRes: 8, keep: 180, heldPx: [4.5, 3.6] },
+} as const;
 
-export type DetailRes = 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export type DetailRes = keyof typeof DETAIL_LEVELS;
 
-/** Default patch resolution for levels 4 and 5; finer levels scale patchRes so each patch holds ~300-600 cells. */
+/** Coarsest first: an object's whole-number keys always come in order. */
+export const DETAIL_RES = Object.keys(DETAIL_LEVELS).map(Number) as DetailRes[];
+export const FINEST_RES = DETAIL_RES[DETAIL_RES.length - 1];
+
+/** The coarsest patches, those of levels 4 and 5. */
 export const PATCH_RES = 1;
 
 export function patchResFor(res: DetailRes): number {
-    if (res >= 10) return 7;
-    if (res === 9) return 6;
-    if (res === 8) return 4;
-    if (res === 7) return 3;
-    return res === 6 ? 2 : 1;
+    return DETAIL_LEVELS[res].patchRes;
 }
 
 /** What the page needs of a level: which country any cell belongs to. */
@@ -51,7 +65,7 @@ export interface HexDetailLookup {
     res: DetailRes;
     /** Compacted cell (any resolution up to `res`) to country. */
     compact: Pick<ReadonlyMap<string, string>, 'get' | 'size'>;
-    /** Optional direct country resolver for vector-synthesized levels (7 and 8). */
+    /** Optional direct country resolver for vector-synthesized levels (7 and finer). */
     countryAt?(cell: string): string | undefined;
 }
 
@@ -60,7 +74,14 @@ export interface HexFineVectors {
     countryAtLatLon(latDeg: number, lonDeg: number): string | undefined;
     polysInBbox(minLonDeg: number, minLatDeg: number, maxLonDeg: number, maxLatDeg: number): number[];
     countryAtLatLonInPolys(latDeg: number, lonDeg: number, polyIndices: readonly number[]): string | undefined;
+    /** The country whose outline passes nearest, within `NEAR_DEG`. */
+    nearestCountry(latDeg: number, lonDeg: number, polyIndices?: readonly number[]): string | undefined;
 }
+
+/** About 11 km: as far off as Palm Jumeirah or an island airport, short of claiming remote reefs. */
+const NEAR_DEG = 0.1;
+/** The degrees of longitude that cover as much ground as `deg` of latitude. */
+const lonReach = (deg: number, lat: number) => deg / Math.max(0.05, Math.cos((lat * Math.PI) / 180));
 
 function align4(bytes: number): number {
     return (bytes + 3) & ~3;
@@ -137,7 +158,7 @@ export function decodeFineVectorsBin(buffer: ArrayBuffer): HexFineVectors {
         }
     }
 
-    return {
+    const vectors: HexFineVectors = {
         countryAtLatLon(latDeg, lonDeg) {
             const qx = quantLon(lonDeg);
             const qy = quantLat(latDeg);
@@ -189,12 +210,43 @@ export function decodeFineVectorsBin(buffer: ArrayBuffer): HexFineVectors {
             }
             return undefined;
         },
+        nearestCountry(latDeg, lonDeg, polyIndices) {
+            // Measured in steps of latitude, of which a step of longitude is two at the equator.
+            const wide = 2 * Math.cos((latDeg * Math.PI) / 180);
+            const reach = (NEAR_DEG / 90) * 32767;
+            const qx = (lonDeg / 180) * 32767;
+            const qy = (latDeg / 90) * 32767;
+            const padLon = lonReach(NEAR_DEG, latDeg);
+            let least = reach * reach;
+            let nearest = 0;
+            for (const p of polyIndices ?? vectors.polysInBbox(lonDeg - padLon, latDeg - NEAR_DEG, lonDeg + padLon, latDeg + NEAR_DEG)) {
+                const b = p * 4;
+                const offX = Math.max(polyBboxes[b] - qx, qx - polyBboxes[b + 2], 0) * wide;
+                const offY = Math.max(polyBboxes[b + 1] - qy, qy - polyBboxes[b + 3], 0);
+                if (offX * offX + offY * offY >= least) continue;
+                const ring = polyRingStarts[p];
+                for (let i = ringPointStarts[ring] + 1; i < ringPointStarts[ring + 1]; i++) {
+                    const ax = (coords[i * 2 - 2] - qx) * wide;
+                    const ay = coords[i * 2 - 1] - qy;
+                    const dx = (coords[i * 2] - coords[i * 2 - 2]) * wide;
+                    const dy = coords[i * 2 + 1] - coords[i * 2 - 1];
+                    const along = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+                    const away = (ax + along * dx) ** 2 + (ay + along * dy) ** 2;
+                    if (away < least) {
+                        least = away;
+                        nearest = polyCountries[p];
+                    }
+                }
+            }
+            return codeFromStyleIndex(nearest);
+        },
     };
+    return vectors;
 }
 
 /** What the worker needs as well: the level cut into patches. */
 export interface HexDetailLevel extends HexDetailLookup {
-    /** Source patch to its compacted cells and countries. Levels 7 and 8 share level 6’s resolution-2 index. */
+    /** Source patch to its compacted cells and countries. Levels 7 and finer share level 6’s resolution-2 index. */
     patches: Pick<ReadonlyMap<string, ReadonlyMap<string, string>>, 'get' | 'keys' | 'size'>;
     /**
      * Pre-baked directed border edges per patch from `hex-map-v2-r{4,5,6}.bin`,
@@ -399,11 +451,12 @@ export function loadFineVectors(): Promise<HexFineVectors> {
 }
 
 /**
- * Builds a dynamic lookup for level 7 (~2.4 km) or 8 (~900 m) from level 6's
+ * Builds a dynamic lookup for level 7 (~2.4 km) or finer from level 6's
  * compacted hierarchy plus 1:10m country vector polygons along coastlines and borders.
  */
-export function buildFineDetailLookup(res: 7 | 8, level6: HexDetailLookup, vectors: HexFineVectors): HexDetailLookup {
+export function buildFineDetailLookup(res: DetailRes, level6: HexDetailLookup, vectors: HexFineVectors): HexDetailLookup {
     const cache = new Map<string, string | null>();
+    const outlines = res >= COAST_RES ? withCoast(vectors) : vectors;
     const countryAt = (cell: string): string | undefined => {
         const hit = cache.get(cell);
         if (hit !== undefined) return hit ?? undefined;
@@ -416,8 +469,9 @@ export function buildFineDetailLookup(res: 7 | 8, level6: HexDetailLookup, vecto
             }
         }
         const [lat, lon] = cellToLatLng(cell);
-        const code = vectors.countryAtLatLon(lat, lon);
-        cache.set(cell, code ?? null);
+        const code = outlines.countryAtLatLon(lat, lon);
+        // A map tile yet to load can still turn sea into land.
+        if (code || res < COAST_RES) cache.set(cell, code ?? null);
         return code;
     };
     return {
@@ -428,8 +482,12 @@ export function buildFineDetailLookup(res: 7 | 8, level6: HexDetailLookup, vecto
 }
 
 /** Fine tiers share level 6's source patches. Only a requested patch is subdivided. */
-export function buildFineDetailLevel(res: 7 | 8, level6: HexDetailLevel, vectors: HexFineVectors): HexDetailLevel {
-    return { ...buildFineDetailLookup(res, level6, vectors), patches: level6.patches, vectors };
+export function buildFineDetailLevel(res: DetailRes, level6: HexDetailLevel, vectors: HexFineVectors): HexDetailLevel {
+    return {
+        ...buildFineDetailLookup(res, level6, vectors),
+        patches: level6.patches,
+        vectors: res >= COAST_RES ? withCoast(vectors) : vectors,
+    };
 }
 
 /** The whole level, patches and all: for the worker. */
@@ -438,7 +496,7 @@ export function loadDetailLevel(res: DetailRes): Promise<HexDetailLevel> {
         let promise = levelPromises.get(res);
         if (!promise) {
             promise = Promise.all([loadDetailLevel(6), loadFineVectors()])
-                .then(([l6, vectors]) => buildFineDetailLevel(res as 7 | 8, l6, vectors))
+                .then(([l6, vectors]) => buildFineDetailLevel(res, l6, vectors))
                 .catch((error) => {
                     levelPromises.delete(res);
                     throw error;
@@ -456,7 +514,7 @@ export function loadDetailLookup(res: DetailRes): Promise<HexDetailLookup> {
         let promise = lookupPromises.get(res);
         if (!promise) {
             promise = Promise.all([loadDetailLookup(6), loadFineVectors()])
-                .then(([l6, vectors]) => buildFineDetailLookup(res as 7 | 8, l6, vectors))
+                .then(([l6, vectors]) => buildFineDetailLookup(res, l6, vectors))
                 .catch((error) => {
                     lookupPromises.delete(res);
                     throw error;
@@ -552,8 +610,9 @@ export function buildPatch(level: HexDetailLevel, key: string, projection: MapPr
                 if (lon < minLon) minLon = lon;
                 if (lon > maxLon) maxLon = lon;
             }
-            const padLat = res === 7 ? 0.35 : res === 8 ? 0.18 : 0.08;
-            const padLon = res === 7 ? 0.65 : res === 8 ? 0.35 : 0.15;
+            // Finer than 1 km, as far as `nearestCountry` looks, so the page and the worker agree.
+            const padLat = res === 7 ? 0.35 : res === 8 ? 0.18 : NEAR_DEG + 0.01;
+            const padLon = res === 7 ? 0.65 : res === 8 ? 0.35 : lonReach(padLat, Math.max(-minLat, maxLat) + padLat);
             localPolys = level.vectors.polysInBbox(minLon - padLon, minLat - padLat, maxLon + padLon, maxLat + padLat);
             if (localPolys.length > 0) {
                 for (const src of fringeSources) {

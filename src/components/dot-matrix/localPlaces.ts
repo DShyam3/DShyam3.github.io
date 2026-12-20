@@ -1,12 +1,11 @@
 import { useQueries, type UseQueryResult } from '@tanstack/react-query';
 import type { MapProjection } from '@/lib/mapProjections';
-import { haversineKm, type GeoPoint } from '@/features/travel/travel-routes';
+import type { GeoPoint } from '@/features/travel/travel-routes';
 import { mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
+import { readCoast } from './hexCoast';
 import { degToUnit } from './hexMapData';
+import { placesIn, type Place } from './placeNames';
 import { latToMercatorY, lonToMercatorX } from './slippyTileAtlas';
-
-const ranks = ['capital', 'state_capital', 'city', 'town', 'suburb', 'village', 'quarter', 'neighbourhood', 'hamlet', 'locality'];
-export interface Place extends GeoPoint { name: string; rank: number }
 
 // Shortbread adds neighbourhoods at z10. Reuse that level at street scale.
 export function placeTiles(view: GlobeView, projection: MapProjection, zoom: number) {
@@ -40,27 +39,15 @@ export function placeTiles(view: GlobeView, projection: MapProjection, zoom: num
     return keys.join(',');
 }
 
-async function loadPlaces(key: string, signal: AbortSignal): Promise<Place[]> {
-    const [Z, x, y] = key.split('/').map(Number);
+export async function loadPlaces(key: string, signal: AbortSignal): Promise<Place[]> {
     const [response, { VectorTile }, { PbfReader }] = await Promise.all([
         fetch(`https://vector.openstreetmap.org/shortbread_v1/${key}.mvt`, { signal }),
         import('@mapbox/vector-tile'), import('pbf'),
     ]);
     if (!response.ok) throw new Error('Local place names unavailable');
-    const layer = new VectorTile(new PbfReader(await response.arrayBuffer())).layers.place_labels;
-    const places: Place[] = [];
-    for (let i = 0; layer && i < layer.length; i++) {
-        const feature = layer.feature(i);
-        const { kind, name_en, name } = feature.properties;
-        const rank = ranks.indexOf(String(kind));
-        const label = name_en || name;
-        if (feature.type !== 1 || rank < 0 || typeof label !== 'string' || !label || label.length > 100) continue;
-        const geometry = feature.toGeoJSON(x, y, Z).geometry;
-        if (geometry.type !== 'Point') continue;
-        const [lon, lat] = geometry.coordinates;
-        if (Number.isFinite(lon) && Number.isFinite(lat)) places.push({ name: label, rank, lat, lon });
-    }
-    return places;
+    const tile = new VectorTile(new PbfReader(await response.arrayBuffer()));
+    readCoast(tile, key);
+    return placesIn(tile, key);
 }
 
 function combine(results: UseQueryResult<Place[]>[]) {
@@ -77,20 +64,6 @@ export function useLocalPlaces(keys: string) {
         })) : [],
         combine,
     });
-}
-
-// A place label is a point, so avoid treating it as a neighbourhood boundary.
-export function nearbyPlace(places: Place[], point: GeoPoint) {
-    let nearest: string | undefined;
-    let limit = 1.5;
-    for (const place of places) {
-        const distance = haversineKm(point, place);
-        if (distance < limit) {
-            limit = distance;
-            nearest = place.name;
-        }
-    }
-    return nearest;
 }
 
 export function mapPosition(point: GeoPoint, view: GlobeView, projection: MapProjection) {

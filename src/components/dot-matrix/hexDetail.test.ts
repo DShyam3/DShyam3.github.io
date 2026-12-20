@@ -4,6 +4,7 @@ import { cellToChildren, cellToParent, latLngToCell, uncompactCells } from 'h3-j
 import { beforeAll, describe, expect, it } from 'vitest';
 import { getMapProjection } from '@/lib/mapProjections';
 import {
+    DETAIL_RES,
     PATCH_RES,
     buildDetailLevel,
     buildFineDetailLevel,
@@ -105,7 +106,7 @@ describe('buildPatch', () => {
         }
     });
 
-    it('synthesizes level 7 (~2 km) and level 8 (~900 m) patches on demand from level 6 and 1:10m vectors', () => {
+    it('synthesizes levels 7 (~2 km) and finer, patch by patch, on demand from level 6 and 1:10m vectors', () => {
         const buf6 = readFileSync(resolve(__dirname, '../../../public/data/hex-map-v2-r6.bin'));
         const level6 = decodeDetailLevelBin(buf6.buffer.slice(buf6.byteOffset, buf6.byteOffset + buf6.byteLength));
         const vBuf = readFileSync(resolve(__dirname, '../../../public/data/hex-vector-10m.bin'));
@@ -116,7 +117,7 @@ describe('buildPatch', () => {
 
         expect(level7.patches).toBe(level6.patches);
         expect(level8.patches).toBe(level6.patches);
-        for (const level of [level7, level8]) {
+        for (const level of DETAIL_RES.filter(res => res >= 7).map(res => buildFineDetailLevel(res, level6, vectors))) {
             const inside = latLngToCell(60, 100, patchResFor(level.res));
             const patch = buildPatch(level, inside, equalEarth);
             expect(new Set(patch.h3)).toEqual(new Set(cellToChildren(inside, level.res)));

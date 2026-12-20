@@ -31,7 +31,8 @@ import {
 } from './hexMapData';
 import { atlasZoom, drawAtlasLabels, drawCityBrackets, tileBlend, useAtlasLabels } from './atlasLabels';
 import { shadeGlobe } from './daylight';
-import { drawLocalPlaces, mapPosition, nearbyPlace, placeTiles, useLocalPlaces } from './localPlaces';
+import { drawLocalPlaces, mapPosition, placeTiles, useLocalPlaces } from './localPlaces';
+import { DOOR_RES, placeAt, STREET_RES } from './placeNames';
 import { flatPanAt, switchMapCamera, globeZoomAnchor, zoomFrame, mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
 import { createHexGlRenderer, type HexGlRenderer } from './hexGlRenderer';
 import {
@@ -47,6 +48,8 @@ import { SlippyTileAtlas, type TileLook } from './slippyTileAtlas';
 import {
     cellHideBelow,
     codeOf,
+    DETAIL_LEVELS,
+    DETAIL_RES,
     detailHexAtPoint,
     hexCellOf,
     resolveDetailCityHex,
@@ -58,13 +61,6 @@ import type { PlaceRequest, PlaceResult } from './hexRegionWorker';
 import {
     formatHexSize,
     HexLevels,
-    LOCKED_LEVEL4_MIN_PX,
-    LOCKED_LEVEL5_MIN_PX,
-    LOCKED_LEVEL6_MIN_PX,
-    LOCKED_LEVEL7_MIN_PX,
-    LOCKED_LEVEL8_MIN_PX,
-    LOCKED_LEVEL9_MIN_PX,
-    LOCKED_LEVEL10_MIN_PX,
     type HexSizeLock,
     type ShownRes,
 } from './hexLevels';
@@ -76,7 +72,6 @@ import {
     DRAG_RAD_PER_PX,
     FOCUS_ZOOM,
     HEX_SIZE_CHOICES,
-    HEX_SIZE_STORAGE_KEY,
     HIT_SLOP_PX,
     HOVER_OUTLINE_MIN_PX,
     IDLE_SPIN_DELAY_MS,
@@ -245,6 +240,9 @@ export function DotMatrixGlobe({
     // every listener below; now a hover only rewrites the cell styles.
     const hoveredCountryRef = useRef<string | null>(null);
     const lastHoverRef = useRef('');
+    const hoverLabelRef = useRef<string | null>(null);
+    /** Where the pointer is, in degrees, over a fine hex. */
+    const hoverPointRef = useRef<[number, number]>();
     const placeWorkerRef = useRef<Worker | null>();
     // One byte per cell (see CELL_STYLE), rebuilt only when what it depends on changes.
     const stylesRef = useRef(new Uint8Array(0));
@@ -529,21 +527,8 @@ export function DotMatrixGlobe({
         const base = mode === '3d' ? Math.min(view.width, view.height) * 0.45 : fitFlatMap(view.width, view.height, projection.aspect).mapW / (2 * Math.PI);
         if (base <= 0) return;
         const drag = dragRef.current;
-        const minPx = targetRes === 10
-            ? LOCKED_LEVEL10_MIN_PX
-            : targetRes === 9
-                ? LOCKED_LEVEL9_MIN_PX
-                : targetRes === 8
-                    ? LOCKED_LEVEL8_MIN_PX
-                    : targetRes === 7
-                        ? LOCKED_LEVEL7_MIN_PX
-                        : targetRes === 6
-                            ? LOCKED_LEVEL6_MIN_PX
-                            : targetRes === 5
-                                ? LOCKED_LEVEL5_MIN_PX
-                                : LOCKED_LEVEL4_MIN_PX;
         // A manually chosen local level should reveal neighbourhoods on arrival.
-        const needed = (targetRes >= 8 ? 24 : minPx * 1.5) / (hexSpacingRad(targetRes) * base);
+        const needed = (targetRes >= 8 ? 24 : DETAIL_LEVELS[targetRes].heldPx[0] * 1.5) / (hexSpacingRad(targetRes) * base);
         if (drag.targetZoom >= needed) return;
         drag.targetZoom = Math.min(MAX_ZOOM, needed);
         drag.zoomCursorX = 0;
@@ -557,11 +542,6 @@ export function DotMatrixGlobe({
         const next: HexSizeChoice = value === 'auto' ? 'auto' : (Number(value) as ShownRes);
         cancelFollow();
         setHexSize(next);
-        try {
-            window.localStorage.setItem(HEX_SIZE_STORAGE_KEY, String(next));
-        } catch {
-            // Storage refused (a private window): the choice lasts the visit.
-        }
         if (next !== 'auto' && next !== 3) zoomToFineLevel(next);
         requestDraw();
     }, [cancelFollow, requestDraw, zoomToFineLevel]);
@@ -1178,7 +1158,7 @@ export function DotMatrixGlobe({
             // from the base cell, over the next patch.
             let cell = baseTier.cells[selectedIndex];
             let res = 3;
-            for (const r of gl ? ([10, 9, 8, 7, 6, 5, 4] as DetailRes[]) : []) {
+            for (const r of gl ? [...DETAIL_RES].reverse() : []) {
                 const key = detailInfo(r)?.selected;
                 if (!key) continue;
                 const kept = selectedCellRef.current;
@@ -1284,11 +1264,7 @@ export function DotMatrixGlobe({
                 zoom: curZoom,
                 resolveHubHex: (item) => {
                     const activeRes: ShownRes = gl ? levels.shownAt(item.latRad, item.lonRad) : 3;
-                    let h3 = item.h3ByRes[activeRes];
-                    if (!h3) {
-                        h3 = latLngToCell(item.hub.lat, item.hub.lon, activeRes);
-                        item.h3ByRes[activeRes] = h3;
-                    }
+                    const h3 = item.h3ByRes[activeRes] ??= latLngToCell(item.hub.lat, item.hub.lon, activeRes);
                     let cell: HexCell | undefined;
                     if (activeRes === 3) {
                         const baseIdx = baseTier.cellIndexByH3.get(h3);
@@ -1316,7 +1292,7 @@ export function DotMatrixGlobe({
                 replay: routeReplayRef.current,
                 resolveStopHex: (item) => {
                     const activeRes: ShownRes = gl ? levels.shownAt(item.latRad, item.lonRad) : 3;
-                    const h3 = item.h3ByRes[activeRes];
+                    const h3 = item.h3ByRes[activeRes] ??= latLngToCell(item.stop.lat, item.stop.lon, activeRes);
                     let cell: HexCell | undefined;
                     if (activeRes === 3) {
                         const baseIdx = baseTier.cellIndexByH3.get(h3);
@@ -1589,7 +1565,7 @@ export function DotMatrixGlobe({
                 }
                 : (cell: string) => cellHideBelow(projection, cell) === 0;
             const key = detailHexAtPoint(latDeg, lonDeg, level, reach, shown);
-            return key ? { code: codeOf(level, key) ?? null, dotKey: key } : NO_HIT;
+            return key ? { code: codeOf(level, key) ?? null, dotKey: key, at: [latDeg, lonDeg] as typeof NO_HIT.at } : NO_HIT;
         }
 
         const cellPx = hexSpacing * pxPerRad;
@@ -1601,7 +1577,7 @@ export function DotMatrixGlobe({
             : (cell: HexCell) => cell.hideBelow === 0;
         const dotKey = hexAtPoint(latDeg, lonDeg, tier, ring, drawn);
         if (!dotKey) return NO_HIT;
-        return { code: tier.cellCodes.get(dotKey) ?? null, dotKey };
+        return { code: tier.cellCodes.get(dotKey) ?? null, dotKey, at: undefined };
     }, [baseTier, hexSpacing, levels, projection]);
 
     /**
@@ -1615,23 +1591,37 @@ export function DotMatrixGlobe({
         const visitedNames = dotKey
             ? (res === 3 ? visitedCityNames.get(dotKey) : detailInfo(res as DetailRes)?.cityNames.get(dotKey))
             : undefined;
-        const [lat, lon] = dotKey && res >= 8 ? cellToLatLng(dotKey) : [];
-        const nearby = lat !== undefined && lon !== undefined ? nearbyPlace(places, { lat, lon }) : undefined;
+        let area: string | undefined;
+        // Neighbourhoods and suburbs are only in the zoom 10 tiles; the worker looks them up otherwise.
+        if (dotKey && res >= 7 && placeKeys.startsWith('10/')) {
+            const [lat, lon] = cellToLatLng(dotKey);
+            area = placeAt(places, { lat, lon }, dotKey);
+        }
         const label = code && name
-            ? (visitedNames?.length ? visitedNames.join(', ') : nearby ? `Near ${nearby}, ${name}` : getRegionHoverLabel(code, dotKey, name))
+            ? (visitedNames?.length ? visitedNames.join(', ') : area ? `${area}, ${name}` : getRegionHoverLabel(code, dotKey, name))
             : null;
         const key = `${code ?? ''}|${label ?? ''}|${dotKey ?? ''}`;
-        if (key === lastHoverRef.current) return;
-        lastHoverRef.current = key;
+        const at = res >= DOOR_RES ? hoverPointRef.current : undefined;
         const flag = code ? `https://flagcdn.com/w80/${code.toLowerCase()}.png` : null;
-        onCountryHover?.(code, label, flag, dotKey);
-        if (!dotKey || !name || visitedNames?.length || nearby || !onCountryHover) return;
+        if (key !== lastHoverRef.current) {
+            lastHoverRef.current = key;
+            hoverLabelRef.current = label;
+            onCountryHover?.(code, label, flag, dotKey);
+        } else if (!at) return;
+        if (!dotKey || !name || visitedNames?.length || (area && res < STREET_RES) || !onCountryHover) {
+            placeWorkerRef.current?.postMessage(null);
+            return;
+        }
 
+        // With no better name, back to the map's own: another part of this hex may have had one.
         const refine = (place: string | null) => {
-            if (lastHoverRef.current === key && place && place !== label) onCountryHover(code, place, flag, dotKey);
+            const next = place ?? label;
+            if (lastHoverRef.current !== key || next === hoverLabelRef.current) return;
+            hoverLabelRef.current = next;
+            onCountryHover(code, next, flag, dotKey);
         };
         const fallback = () => {
-            void loadRegionLevel(res).then(level => refine(hexPlaceLabel(dotKey, name, level))).catch(() => {});
+            if (!area) void loadRegionLevel(res).then(level => refine(hexPlaceLabel(dotKey, name, level))).catch(() => {});
         };
         if (placeWorkerRef.current === undefined) {
             try {
@@ -1648,13 +1638,15 @@ export function DotMatrixGlobe({
             worker.onerror = () => {
                 worker.terminate();
                 placeWorkerRef.current = null;
-                if (lastHoverRef.current === key) fallback();
+                if (lastHoverRef.current !== key) return;
+                refine(null);
+                fallback();
             };
-            worker.postMessage({ cell: dotKey, country: name } satisfies PlaceRequest);
+            worker.postMessage({ cell: dotKey, country: name, area, at } satisfies PlaceRequest);
         } else {
             fallback();
         }
-    }, [countryNames, detailInfo, onCountryHover, places, visitedCityNames]);
+    }, [countryNames, detailInfo, onCountryHover, placeKeys, places, visitedCityNames]);
 
     useEffect(() => {
         if (hoveredCountryRef.current) emitHover(hoveredCountryRef.current, dragRef.current.hoveredDotKey);
@@ -1666,8 +1658,9 @@ export function DotMatrixGlobe({
         placeWorkerRef.current = undefined;
     }, []);
 
-    const setHover = useCallback((code: string | null, dotKey: string | null) => {
+    const setHover = useCallback((code: string | null, dotKey: string | null, at?: [number, number]) => {
         const drag = dragRef.current;
+        hoverPointRef.current = at;
         if (code !== hoveredCountryRef.current || dotKey !== drag.hoveredDotKey) {
             hoveredCountryRef.current = code;
             stylesDirtyRef.current = true;
@@ -1692,10 +1685,10 @@ export function DotMatrixGlobe({
             onRouteClick(routeHit);
             return;
         }
-        const { code, dotKey } = countryAtPoint(clientX, clientY);
+        const { code, dotKey, at } = countryAtPoint(clientX, clientY);
         if (!code) return;
 
-        setHover(code, dotKey);
+        setHover(code, dotKey, at);
         onCountryClick?.(code, countryNames[code] ?? code);
     }, [routeAtClientPoint, onRouteClick, countryAtPoint, countryNames, onCountryClick, setHover]);
 
@@ -1710,7 +1703,7 @@ export function DotMatrixGlobe({
             onRouteClick(routeHit);
             return;
         }
-        const { code, dotKey } = countryAtPoint(clientX, clientY);
+        const { code, dotKey, at } = countryAtPoint(clientX, clientY);
         if (!code) {
             setHover(null, null);
             return;
@@ -1720,7 +1713,7 @@ export function DotMatrixGlobe({
             onCountryClick?.(code, countryNames[code] ?? code);
             return;
         }
-        setHover(code, dotKey);
+        setHover(code, dotKey, at);
     }, [routeAtClientPoint, onRouteClick, countryAtPoint, countryNames, onCountryClick, setHover]);
 
     // Mouse events
@@ -1903,8 +1896,8 @@ export function DotMatrixGlobe({
         dragRef.current.isDragging = false;
         dragRef.current.lastInteractionTime = performance.now();
         // Hover waited out the drag; catch it up with what is under the pointer now.
-        const { code, dotKey } = countryAtPoint(e.clientX, e.clientY);
-        setHover(code, dotKey);
+        const { code, dotKey, at } = countryAtPoint(e.clientX, e.clientY);
+        setHover(code, dotKey, at);
         // Let go: momentum, or the flat map springing back inside its edge.
         requestDraw();
     }, [countryAtPoint, setHover, requestDraw]);
@@ -1958,10 +1951,11 @@ export function DotMatrixGlobe({
             return;
         }
 
-        const { code, dotKey } = countryAtPoint(e.clientX, e.clientY);
-        if (code === hoveredCountryRef.current && dotKey === drag.hoveredDotKey) return;
-        setHover(code, dotKey);
-    }, [activeTier, mode, cancelFollow, routeAtClientPoint, onRouteHover, countryAtPoint, setHover, requestDraw]);
+        const { code, dotKey, at } = countryAtPoint(e.clientX, e.clientY);
+        // In a hex named by door, a move inside it can change the name.
+        if (levels.shownRes < DOOR_RES && code === hoveredCountryRef.current && dotKey === drag.hoveredDotKey) return;
+        setHover(code, dotKey, at);
+    }, [activeTier, mode, cancelFollow, routeAtClientPoint, onRouteHover, countryAtPoint, setHover, requestDraw, levels]);
 
     const handleMouseLeave = useCallback(() => {
         dragRef.current.isDragging = false;
@@ -2015,7 +2009,7 @@ export function DotMatrixGlobe({
         : shownRes >= 6
             ? ['https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9', 'Esri World Imagery']
             : ['https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/', 'NASA Blue Marble'];
-    const locationName = userLocation && placeKeys.startsWith('10/') && nearbyPlace(places, userLocation);
+    const locationName = userLocation && placeKeys.startsWith('10/') && placeAt(places, userLocation);
     const legend = (
         <div className="dot-matrix-legend" role="group" aria-label="Visited places">
             <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: surface ? legendAccent : legendPalette.city }} />{visitedCities?.length ?? 0} {visitedCities?.length === 1 ? 'city' : 'cities'}</span>
@@ -2033,7 +2027,7 @@ export function DotMatrixGlobe({
                 );
             })}
             {userLocation && (
-                <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: '#1877e5', borderRadius: '50%' }} />You{locationName ? ` near ${locationName}` : ''} · ±{Math.ceil(userLocation.accuracy)} m</span>
+                <span><i aria-hidden="true" className="dot-matrix-legend-swatch" style={{ background: '#1877e5', borderRadius: '50%' }} />You{locationName ? ` · ${locationName}` : ''} · ±{Math.ceil(userLocation.accuracy)} m</span>
             )}
         </div>
     );
@@ -2209,7 +2203,7 @@ export function DotMatrixGlobe({
                     ))}
                     <div className="atlas-sources">
                         <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>
-                        {placeKeys && look !== 'classic' && look !== 'street' && <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>}
+                        {(placeKeys || shownRes >= 7) && look !== 'classic' && look !== 'street' && <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>}
                         {surface && <a href={source[0]} target="_blank" rel="noopener noreferrer">{source[1]}</a>}
                     </div>
                 </div>

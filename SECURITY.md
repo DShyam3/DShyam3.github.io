@@ -28,7 +28,7 @@ Current allowances worth knowing about:
 - `connect-src` allows Supabase (HTTPS + WSS), the Umami ingest endpoints,
   Google Books, Open Library, `www.gov.uk` (bank holidays) and
   `nominatim.openstreetmap.org` (Travel stop search for stations, ports and
-  bus stops) and `vector.openstreetmap.org` (local place labels in Travel). Not TMDB: the browser reaches it only through the `tmdb-proxy`
+  bus stops) and `vector.openstreetmap.org` (local place, street and building names, house numbers and coastline in Travel). Not TMDB: the browser reaches it only through the `tmdb-proxy`
   edge function.
 - `style-src` includes `'unsafe-inline'`: React inline style attributes require it.
 - `style-src` and `font-src` allow no third-party host. Doto and Space Mono are

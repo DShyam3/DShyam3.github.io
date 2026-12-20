@@ -1,10 +1,11 @@
 import { cellToBoundary, cellToChildren, cellToLatLng, cellToParent, latLngToCell } from 'h3-js';
 import type { FlatPoint, MapProjection } from '@/lib/mapProjections';
 import { projectToGlobe, type GlobeView } from './globeProjection';
-import { PATCH_RES, loadDetailLookup, patchResFor, type DetailRes, type HexDetailLookup } from './hexDetail';
+import { DETAIL_LEVELS, DETAIL_RES, FINEST_RES, PATCH_RES, loadDetailLookup, patchResFor, type DetailRes, type HexDetailLookup } from './hexDetail';
 import type { HexGlDraw, HexGlRenderer } from './hexGlRenderer';
+import { COAST_RES, onCoastTile } from './hexCoast';
 import { degToUnit, hexSpacingRad, tierPatchData, type HexTierData, type UnitVector } from './hexMapData';
-import type { LevelPrepare, LevelReady, PatchBuilt, PatchFailed, PatchForget, PatchWant } from './hexPatchWorker';
+import type { LevelPrepare, LevelReady, PatchBuilt, PatchCoast, PatchFailed, PatchForget, PatchWant } from './hexPatchWorker';
 
 /**
  * Which hex level each part of the map shows as it zooms, and the patches
@@ -22,40 +23,17 @@ import type { LevelPrepare, LevelReady, PatchBuilt, PatchFailed, PatchForget, Pa
  * is drawn as one piece, as it always was: two draw calls, not hundreds.
  */
 
-export type ShownRes = 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+/** The base level, or one of `DETAIL_LEVELS`. */
+export type ShownRes = 3 | DetailRes;
 
 /** A hex size held whatever the zoom, or null to follow the zoom. */
 export type HexSizeLock = ShownRes | null;
 
-/** About how far apart each level's cell centres are, for the size control. */
-export const HEX_KM: Record<ShownRes, number> = { 3: 120, 4: 45, 5: 17, 6: 6, 7: 2, 8: 1, 9: 0.35, 10: 0.13 };
-
-/** Human-readable hex size label (`120 km` .. `1 km`, `350 m`, `130 m`). */
+/** Human-readable hex size label (`120 km` .. `1 km`, `350 m` .. `50 m`). */
 export function formatHexSize(res: ShownRes): string {
-    const km = HEX_KM[res];
+    const km = res === 3 ? 120 : DETAIL_LEVELS[res].km;
     return km >= 1 ? `${km} km` : `${Math.round(km * 1000)} m`;
 }
-
-/**
- * Held at a fine size, the finer levels still wait until their cells are this
- * many pixels across: over the whole world level 4 is ~82,000 cells, level 5
- * is ~570,000, level 6 is ~3.9 million, level 7 is ~27 million and level 8 is
- * ~190 million, so the coarser level stands in when zoomed out.
- */
-export const LOCKED_LEVEL4_MIN_PX = 4.5;
-const LOCKED_LEVEL4_HIDE_PX = 3.8;
-export const LOCKED_LEVEL5_MIN_PX = 5;
-const LOCKED_LEVEL5_HIDE_PX = 4;
-export const LOCKED_LEVEL6_MIN_PX = 4.5;
-const LOCKED_LEVEL6_HIDE_PX = 3.6;
-export const LOCKED_LEVEL7_MIN_PX = 4.5;
-const LOCKED_LEVEL7_HIDE_PX = 3.6;
-export const LOCKED_LEVEL8_MIN_PX = 4.5;
-const LOCKED_LEVEL8_HIDE_PX = 3.6;
-export const LOCKED_LEVEL9_MIN_PX = 4.5;
-const LOCKED_LEVEL9_HIDE_PX = 3.6;
-export const LOCKED_LEVEL10_MIN_PX = 4.5;
-const LOCKED_LEVEL10_HIDE_PX = 3.6;
 
 /** A finer level comes in once its cells are this many pixels across... */
 const SHOW_PX = 8;
@@ -73,8 +51,6 @@ const AHEAD_MAX = 48;
 const HOLD_PX = 2.5;
 /** Duration of the synchronized fluid resolution transition, in milliseconds. */
 const TRANSITION_MS = 220;
-/** At most this many built patches of a level are kept, GPU and all; the longest off screen go first. */
-const CAP: Record<DetailRes, number> = { 4: 480, 5: 120, 6: 140, 7: 160, 8: 180, 9: 180, 10: 180 };
 
 interface PatchAnchor {
     key: string;
@@ -153,13 +129,11 @@ export class HexLevels {
     private retryTimers = new Map<DetailRes, ReturnType<typeof setTimeout>>();
     private worker: Worker | null | undefined;
     private workerRetry?: ReturnType<typeof setTimeout>;
+    private stopCoast?: () => void;
     private store = new Map<string, StoredPatch>();
     private states = new Map<string, PatchState>();
     private styled = new Map<string, number>();
-    private anchors1 = new Map<string, PatchAnchor>();
-    private anchors2 = new Map<string, PatchAnchor>();
-    private anchors3 = new Map<string, PatchAnchor>();
-    private anchors4 = new Map<string, PatchAnchor>();
+    private anchors = new Map<string, PatchAnchor>();
     /** The land patches in `visibleView`, by patch resolution. */
     private visible = new Map<number, VisiblePatch[]>();
     private visibleView = '';
@@ -192,10 +166,7 @@ export class HexLevels {
         this.projection = projection;
         this.states.clear();
         this.styled.clear();
-        this.anchors1.clear();
-        this.anchors2.clear();
-        this.anchors3.clear();
-        this.anchors4.clear();
+        this.anchors.clear();
         this.displayed = 3;
         this.prevDisplayed = null;
         this.transition = 1;
@@ -210,6 +181,7 @@ export class HexLevels {
     /** Stops the worker. A later frame that needs one starts it again (a remount, or StrictMode's double mount). */
     dispose() {
         this.worker?.terminate();
+        this.stopCoast?.();
         clearTimeout(this.workerRetry);
         this.worker = undefined;
         this.wantSent = null;
@@ -222,7 +194,7 @@ export class HexLevels {
         this.retryTimers.clear();
     }
 
-    /** Holds one hex size whatever the zoom (see `LOCKED_LEVEL5_MIN_PX`), or follows the zoom again with null. */
+    /** Holds one hex size whatever the zoom (once its cells are `heldPx` across), or follows the zoom again with null. */
     setLock(lock: HexSizeLock) {
         this.lock = lock;
     }
@@ -320,6 +292,7 @@ export class HexLevels {
             };
             worker.onerror = () => {
                 this.worker?.terminate();
+                this.stopCoast?.();
                 this.worker = null;
                 this.wantSent = null;
                 this.prepared.clear();
@@ -330,6 +303,17 @@ export class HexLevels {
                 this.onChange();
             };
             this.worker = worker;
+            // It knows nothing of patches another built, so it could not mend their coast: they are asked for again.
+            for (const [key, patch] of [...this.store]) if (patch.res >= COAST_RES) this.drop(key);
+            this.stopCoast = onCoastTile((key, tile) => {
+                worker.postMessage({ type: 'coast', key, tile } satisfies PatchCoast);
+                // New objects, so the cities and selection on them are placed again.
+                for (const [res, level] of Object.entries(this.detail)) {
+                    if (Number(res) >= COAST_RES) this.detail[Number(res) as DetailRes] = { ...level };
+                }
+                this.styled.clear();
+                this.onChange();
+            });
         } catch {
             this.worker = null;
         }
@@ -339,36 +323,18 @@ export class HexLevels {
     /** The level to show at this scale, given pixels per radian on the map. */
     private chooseRes(pxPerRad: number, zoomingIn: boolean): ShownRes {
         const px = (res: ShownRes) => hexSpacingRad(res) * pxPerRad;
-        let res: ShownRes = 3;
-        if (this.lock !== null) {
-            const showFour = px(4) >= (this.current >= 4 ? LOCKED_LEVEL4_HIDE_PX : LOCKED_LEVEL4_MIN_PX);
-            const showFive = px(5) >= (this.current >= 5 ? LOCKED_LEVEL5_HIDE_PX : LOCKED_LEVEL5_MIN_PX);
-            const showSix = px(6) >= (this.current >= 6 ? LOCKED_LEVEL6_HIDE_PX : LOCKED_LEVEL6_MIN_PX);
-            const showSeven = px(7) >= (this.current >= 7 ? LOCKED_LEVEL7_HIDE_PX : LOCKED_LEVEL7_MIN_PX);
-            const showEight = px(8) >= (this.current >= 8 ? LOCKED_LEVEL8_HIDE_PX : LOCKED_LEVEL8_MIN_PX);
-            const showNine = px(9) >= (this.current >= 9 ? LOCKED_LEVEL9_HIDE_PX : LOCKED_LEVEL9_MIN_PX);
-            const showTen = px(10) >= (this.current >= 10 ? LOCKED_LEVEL10_HIDE_PX : LOCKED_LEVEL10_MIN_PX);
-            if (this.lock === 10) res = showTen ? 10 : showNine ? 9 : showEight ? 8 : showSeven ? 7 : showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
-            else if (this.lock === 9) res = showNine ? 9 : showEight ? 8 : showSeven ? 7 : showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
-            else if (this.lock === 8) res = showEight ? 8 : showSeven ? 7 : showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
-            else if (this.lock === 7) res = showSeven ? 7 : showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
-            else if (this.lock === 6) res = showSix ? 6 : showFive ? 5 : showFour ? 4 : 3;
-            else if (this.lock === 5) res = showFive ? 5 : showFour ? 4 : 3;
-            else if (this.lock === 4) res = showFour ? 4 : 3;
-            else res = 3;
-        } else {
-            if (px(4) >= (this.current >= 4 ? HIDE_PX : SHOW_PX)) res = 4;
-            if (px(5) >= (this.current >= 5 ? HIDE_PX : SHOW_PX)) res = 5;
-            if (px(6) >= (this.current >= 6 ? HIDE_PX : SHOW_PX)) res = 6;
-            if (px(7) >= (this.current >= 7 ? HIDE_PX : SHOW_PX)) res = 7;
-            if (px(8) >= (this.current >= 8 ? HIDE_PX : SHOW_PX)) res = 8;
-            if (px(9) >= (this.current >= 9 ? HIDE_PX : SHOW_PX)) res = 9;
-            if (px(10) >= (this.current >= 10 ? HIDE_PX : SHOW_PX)) res = 10;
-        }
         // Never fetched past a held size: holding 45 km never loads level 5+.
-        const ceiling = this.lock ?? 10;
+        const ceiling = this.lock ?? FINEST_RES;
         const lead = zoomingIn ? PREFETCH_ZOOMING_PX : PREFETCH_PX;
-        for (const level of [4, 5, 6, 7, 8, 9, 10] as DetailRes[]) {
+        let res: ShownRes = 3;
+        for (const level of DETAIL_RES) {
+            if (level > ceiling) break;
+            // Held at a fine size, a coarser level still stands in until the cells are large
+            // enough: over the whole world level 5 is ~570,000 cells and level 8 ~190 million.
+            const [show, hide] = this.lock === null ? [SHOW_PX, HIDE_PX] : DETAIL_LEVELS[level].heldPx;
+            if (px(level) >= (this.current >= level ? hide : show)) res = level;
+        }
+        for (const level of DETAIL_RES) {
             if (level <= ceiling && (res >= level || px(level) >= lead)) this.ensureLevel(level);
         }
         // Without a worker, or with a level that would not load, stay coarser.
@@ -380,7 +346,7 @@ export class HexLevels {
         return res;
     }
 
-    /** The two finest tiers synthesize children inside the same resolution-2 coverage as 6 km. */
+    /** Levels finer than 6 synthesize children inside its resolution-2 coverage. */
     private covers(res: DetailRes, key: string): boolean | undefined {
         return this.patchKeys[res]?.has(res >= 7 ? cellToParent(key, 2) : key);
     }
@@ -393,20 +359,13 @@ export class HexLevels {
         return this.rootKeys.has(key);
     }
 
-    private getAnchor(key: string, patchRes: number): PatchAnchor {
-        const cache = patchRes === 4
-            ? this.anchors4
-            : patchRes === 3
-                ? this.anchors3
-                : patchRes === 2
-                    ? this.anchors2
-                    : this.anchors1;
-        let anchor = cache.get(key);
+    private getAnchor(key: string): PatchAnchor {
+        let anchor = this.anchors.get(key);
         if (!anchor) {
             const [lat, lon] = cellToLatLng(key);
             const c = degToUnit(lat, lon);
             anchor = { key, unit: c.unit, flat: this.projection!.project(c.lon, c.lat) };
-            cache.set(key, anchor);
+            this.anchors.set(key, anchor);
         }
         return anchor;
     }
@@ -431,7 +390,7 @@ export class HexLevels {
         const out: VisiblePatch[] = [];
         for (const key of candidates) {
             if (!this.hasLand(key, pRes)) continue;
-            const a = this.getAnchor(key, pRes);
+            const a = this.getAnchor(key);
             let x: number;
             let y: number;
             let reachX: number;
@@ -497,7 +456,7 @@ export class HexLevels {
     private request(view: GlobeView, pxPerRad: number, want: ShownRes, zooming: number) {
         if (!this.worker) return;
         const gl = this.gl!;
-        const ceiling = this.lock ?? 10;
+        const ceiling = this.lock ?? FINEST_RES;
         const patches: [DetailRes, string][] = [];
         this.needed.clear();
         const add = (res: number, inView: boolean | null, limit = Infinity) => {
@@ -533,9 +492,9 @@ export class HexLevels {
     }
 
     private evict(now: number) {
-        for (const res of [4, 5, 6, 7, 8, 9, 10] as DetailRes[]) {
+        for (const res of DETAIL_RES) {
             const mine = [...this.store.entries()].filter(([, p]) => p.res === res);
-            let excess = mine.length - CAP[res];
+            let excess = mine.length - DETAIL_LEVELS[res].keep;
             if (excess <= 0) continue;
             mine.sort((a, b) => a[1].lastSeen - b[1].lastSeen);
             const dropped: string[] = [];

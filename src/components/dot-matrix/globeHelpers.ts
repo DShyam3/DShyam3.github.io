@@ -1,6 +1,6 @@
 import { cellToParent, getResolution } from 'h3-js';
 import { loadCountriesJson } from '@/features/travel/useContinentMap';
-import { patchResFor, type DetailRes } from './hexDetail';
+import { DETAIL_RES, patchResFor, type DetailRes } from './hexDetail';
 import {
     DEFAULT_MAP_PROJECTION,
     isMapProjectionId,
@@ -18,7 +18,7 @@ import {
 } from './hexMapData';
 import { projectToGlobe, type GlobeView } from './globeProjection';
 import type { HexGlPalette } from './hexGlRenderer';
-import { HEX_KM, type ShownRes } from './hexLevels';
+import { formatHexSize, type ShownRes } from './hexLevels';
 import { surfaceRows } from './surfaceColors';
 
 /** The selected cell, placed for this frame, for the glow drawn over the map. */
@@ -590,32 +590,24 @@ export function readStoredProjection(): MapProjectionId {
     }
 }
 
-/** Where the chosen hex size is remembered, per browser. */
-export const HEX_SIZE_STORAGE_KEY = 'travel-map-hex-size';
-
 export type HexSizeChoice = 'auto' | ShownRes;
+
+const HEX_SIZE_NOTES: Record<ShownRes, string> = {
+    3: 'The whole-world size, at any zoom.',
+    4: 'At any zoom; the whole world is about 82,000 hexes.',
+    5: 'Towns a few miles apart get their own. Zooms in to where these show.',
+    6: 'Neighbourhoods and small islands get their own. Zooms in to where these show.',
+    7: 'Harbours, peninsulas and boroughs get their own. Zooms in to where these show.',
+    8: 'Streets, parks and small coves (~900 m). Zooms in to where these show.',
+    9: 'Airport runways, campuses and neighbourhoods (~350 m). Zooms in to where these show.',
+    10: 'City blocks and airport terminals (~130 m). Zooms in to where these show.',
+    11: 'Single buildings, named by door where the map has it (~50 m). Zooms in to where these show.',
+};
 
 export const HEX_SIZE_CHOICES: readonly { value: HexSizeChoice; label: string; note: string }[] = [
     { value: 'auto', label: 'Auto', note: 'Finer hexes as you zoom in.' },
-    { value: 3, label: `${HEX_KM[3]} km`, note: 'The whole-world size, at any zoom.' },
-    { value: 4, label: `${HEX_KM[4]} km`, note: 'At any zoom; the whole world is about 82,000 hexes.' },
-    { value: 5, label: `${HEX_KM[5]} km`, note: 'Towns a few miles apart get their own. Zooms in to where these show.' },
-    { value: 6, label: `${HEX_KM[6]} km`, note: 'Neighbourhoods and small islands get their own. Zooms in to where these show.' },
-    { value: 7, label: `${HEX_KM[7]} km`, note: 'Harbours, peninsulas and boroughs get their own. Zooms in to where these show.' },
-    { value: 8, label: `${HEX_KM[8]} km`, note: 'Streets, parks and small coves (~900 m). Zooms in to where these show.' },
-    { value: 9, label: '350 m', note: 'Airport runways, campuses and neighbourhoods (~350 m). Zooms in to where these show.' },
-    { value: 10, label: '130 m', note: 'City blocks and airport terminals (~130 m). Zooms in to where these show.' },
+    ...([3, ...DETAIL_RES] as const).map((value) => ({ value, label: formatHexSize(value), note: HEX_SIZE_NOTES[value] })),
 ];
-
-export function readStoredHexSize(): HexSizeChoice {
-    try {
-        const stored = window.localStorage.getItem(HEX_SIZE_STORAGE_KEY);
-        if (stored === '3' || stored === '4' || stored === '5' || stored === '6' || stored === '7' || stored === '8' || stored === '9' || stored === '10') return Number(stored) as ShownRes;
-    } catch {
-        // Storage refused: the default.
-    }
-    return 'auto';
-}
 
 /** Each press of the zoom buttons. */
 export const ZOOM_BUTTON_STEP = 1.6;
@@ -703,5 +695,5 @@ export const WHEEL_ZOOM_PER_PX = 0.0022;
 /** One wheel event moves at most this far, so a free-spinning wheel cannot leap. */
 export const WHEEL_MAX_PX = 240;
 
-export const NO_HIT = { code: null as string | null, dotKey: null as string | null };
+export const NO_HIT = { code: null as string | null, dotKey: null as string | null, at: undefined as [number, number] | undefined };
 export const NO_CELLS: ReadonlySet<string> = new Set();

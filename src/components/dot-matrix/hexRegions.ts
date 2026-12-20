@@ -1,4 +1,4 @@
-import { cellToParent, getResolution, gridRing } from 'h3-js';
+import { cellToParent, getResolution, gridDisk } from 'h3-js';
 
 /**
  * What the city view calls a hex: the state or province of its country that
@@ -90,59 +90,37 @@ function regionIndexOf(level: HexRegionLevel, cell: string): number | undefined 
     return undefined;
 }
 
-/** The state or province a cell of this level is mostly in. */
-export function regionOf(level: HexRegionLevel, cell: string): string | undefined {
-    const index = regionIndexOf(level, cell);
-    return index === undefined ? undefined : level.names[index][0];
-}
-
 /**
- * How many rings out a hex with no town of its own looks for the nearest:
- * about 20 km at 6 km hexes, 35 km at 17 km hexes, 45 km at 45 km ones, and
- * not at all at 120 km, where the next hex's town is too far off to call near.
+ * The state or province a cell is mostly in. One finer than the level has only
+ * its parent's to go by, so it needs the land all round to agree: inner London's
+ * boroughs are smaller than a 6 km cell, and some have none to their name.
  */
-const NEAR_RINGS: Record<number, number> = { 3: 0, 4: 1, 5: 2, 6: 3 };
-
-/** The nearest town to an empty cell, within `NEAR_RINGS`, in the same country. */
-function nearTown(level: HexRegionLevel, cell: string): [string, number] | undefined {
-    const home = regionIndexOf(level, cell);
-    if (home === undefined) return undefined;
-    const country = level.names[home][1];
-    for (let ring = 1; ring <= (NEAR_RINGS[level.res] ?? 0); ring++) {
-        let cells: string[];
-        try {
-            cells = gridRing(cell, ring);
-        } catch {
-            return undefined;
-        }
-        for (const other of cells) {
-            const town = level.towns.get(other);
-            if (town && town[1] >= 0 && level.names[town[1]][1] === country) return town;
-        }
-    }
-    return undefined;
+export function regionOf(level: HexRegionLevel, cell: string): string | undefined {
+    const own = regionIndexOf(level, cell);
+    if (own === undefined) return undefined;
+    if (getResolution(cell) > level.res && gridDisk(cellToParent(cell, level.res), 1).some((other) => {
+        const index = regionIndexOf(level, other);
+        return index !== undefined && index !== own;
+    })) return undefined;
+    return level.names[own][0];
 }
 
 /**
  * A hex's name for the city view, or null where its level has not loaded:
- * "Bengaluru, Karnataka" with a town in it; "near Lewistown, Montana" with
- * one close by; else "Karnataka, India". A town is named with its own
- * state, which at a coarse level need not be the one most of the hex is in.
+ * "Bengaluru, Karnataka" with a town in it, else "Karnataka, India". A town is
+ * named with its own state, which at a coarse level need not be the one most
+ * of the hex is in.
  */
 export function hexPlaceLabel(cell: string, countryName: string, level = loaded.get(Math.min(6, getResolution(cell)))): string | null {
     if (!level) return null;
-    const cellRes = getResolution(cell);
-    const lookupCell = cellRes > level.res ? cellToParent(cell, level.res) : cell;
     // A state named as its country (Luxembourg, Puerto Rico, Antarctica) adds nothing.
     const named = (state: string | undefined) => (state && state !== countryName ? state : undefined);
-    const own = level.towns.get(lookupCell);
-    const town = own ?? nearTown(level, lookupCell);
+    const town = level.towns.get(cell);
     if (town) {
         const [name, index] = town;
-        const state = named(index >= 0 ? level.names[index][0] : regionOf(level, lookupCell));
-        const place = state && state !== name ? `${name}, ${state}` : `${name}, ${countryName}`;
-        return own ? place : `near ${place}`;
+        const state = named(index >= 0 ? level.names[index][0] : regionOf(level, cell));
+        return `${name}, ${state && state !== name ? state : countryName}`;
     }
-    const region = named(regionOf(level, lookupCell));
+    const region = named(regionOf(level, cell));
     return region ? `${region}, ${countryName}` : null;
 }

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import type { MapProjection } from '@/lib/mapProjections';
 import type { GlobeView } from './globeProjection';
-import { mapPosition, type Place } from './localPlaces';
+import { mapPosition } from './localPlaces';
+import type { Place } from './placeNames';
 import type { MapSurface } from './mapSurface';
 
 type Kind = 'continent' | 'ocean' | 'range' | 'country' | 'city' | 'peak' | 'visited';

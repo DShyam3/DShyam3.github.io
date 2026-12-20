@@ -17,23 +17,24 @@ describe('hex regions', () => {
         expect(regionOf(r5, latLngToCell(36.17, -115.14, 5))).toBe('Nevada');
     });
 
-    it('leads with the largest town in the hex, then its state, including at finer sub-6km cells', () => {
+    it('leads with the largest town in the hex, then its state', () => {
         const label = hexPlaceLabel(latLngToCell(12.97, 77.59, 5), 'India', r5);
         expect(label).toMatch(/, Karnataka$/);
         expect(label?.split(', ')[0]).not.toBe('Karnataka');
-        const r6 = level(6);
-        expect(hexPlaceLabel(latLngToCell(52.3676, 4.9041, 7), 'Netherlands', r6)).toMatch(/^Amsterdam(-Oost)?, North Holland$/);
-        expect(hexPlaceLabel(latLngToCell(52.3676, 4.9041, 8), 'Netherlands', r6)).toMatch(/^Amsterdam(-Oost)?, North Holland$/);
     });
 
-    it('falls back to the nearest town, then the state and country', () => {
-        // A hex with no town of its own but one a ring or two away.
-        const empty = [...r5.compact.keys()].length > 0
-            ? latLngToCell(47.0, -109.2, 5) // central Montana, near Lewistown
-            : '';
-        const near = hexPlaceLabel(empty, 'United States', r5);
-        expect(near).toMatch(/^(near )?.+, Montana$/);
-        // The Gibson Desert: no town for 35 km in any direction.
+    it('gives a hex finer than the catalogue only a state that all the land round it shares', () => {
+        const r6 = level(6);
+        for (const res of [7, 8, 10]) {
+            expect(hexPlaceLabel(latLngToCell(51.2363, -0.5703, res), 'United Kingdom', r6)).toBe('Surrey, United Kingdom');
+            // Camden has no 6 km cell of its own: most of the one it is in is Westminster.
+            expect(hexPlaceLabel(latLngToCell(51.539, -0.1426, res), 'United Kingdom', r6)).toBeNull();
+        }
+    });
+
+    it('names a hex with no town by its state and country, never by a town outside it', () => {
+        // Central Montana, a hex or two from Lewistown.
+        expect(hexPlaceLabel(latLngToCell(47.0, -109.2, 5), 'United States', r5)).toBe('Montana, United States');
         expect(hexPlaceLabel(latLngToCell(-24.0, 126.0, 5), 'Australia', r5)).toBe('Western Australia, Australia');
     });
 

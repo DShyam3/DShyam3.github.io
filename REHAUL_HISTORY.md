@@ -4113,3 +4113,47 @@ Decision: a job's other names count as names of their own on a payslip. They sti
 Rejected: changing the payslips already saved under the other name. Which company paid is printed on the PDF, so importing it again is the safe repair.
 
 Boundary: another name that is only a short form of the job's name is kept as printed too, so it groups apart from payslips saved under the full name.
+
+### Small hexes are named by the street inside them — 2026-12-19
+
+Decision: a 350 m or 130 m hex takes the street with the most length inside it, measured against the lines in OpenStreetMap's zoom 14 tiles, followed by the place it is in. Roads count for more than footpaths, a river or a tunnel counts only when nothing else crosses the hex, and railways never count. No label says "near" any more: a hex with no named place shows its region and country, or the country alone where the region is uncertain.
+
+Reason: place labels are single points, so they could only ever say what was close by, and dozens of neighbouring hexes shared one name. The same tile source, already allowed by the content policy and credited on the map, has the real line of every named street. A tile of about 160 to 320 KB in a city covers about 2 km. It loads only once the pointer has rested for 150 ms, and stays in the worker.
+
+Rejected: Nominatim reverse geocoding. It returns a full address, but its usage policy forbids reverse queries in a grid.
+
+Rejected: naming hexes by shops and landmarks. The points in the tiles are mostly information boards, pitches and vending machines, and a park is one point, so only one of its hexes would get the name.
+
+Rejected: adding the region or the 6 km catalogue's town to small hexes. Its cells are too coarse: Camden has none of its own, so Camden Town read "Westminster". A region is used only when the land all round agrees on it.
+
+Boundary: neighbourhoods have no outline in this source. The second half of the name is the best match by distance, so a hex on the edge of two can show the other one, and beside a border it can show the neighbouring country's. Parks and airports without named paths show only that place. The tiles do not mark tunnels, so one is spotted by its name.
+
+### The finest hex is 50 m, named by the door nearest the pointer — 2026-12-20
+
+Decision: add one level below 130 m, at 50 m, and stop there. Such a hex holds several doors, so the pointer's own position picks between them: the nearest building, business or house number inside the hex, else the nearest street. Every size is now a row in one table (`DETAIL_LEVELS` in `hexDetail.ts`), so another level is another row.
+
+Reason: the tile already loaded for street names also holds house numbers and named places, so the level costs no extra service and almost no extra download. Only hexes on screen are built, so a finer level draws no more of them than a coarser one.
+
+A house number comes without its street. Taking the nearest street was wrong for about one in six of OpenStreetMap's own addresses in London, Paris and Berlin, mostly on corners. Asking that street to be at least 10 m nearer than any other makes the numbers shown right for 97% in London, 96% in Paris, 92% in Phoenix, 91% in Bengaluru (counting "12th Cross" and "12th Cross Road" as one street), 89% in Berlin and 86% in Sydney, and leaves the number off otherwise. A bigger lead, favouring main roads and guessing from neighbouring numbers were tried; none was clearly better. Japan numbers buildings by block, so no house numbers are shown there.
+
+Rejected: a 19 m level. In one sample tile per city, 73% of built-up 19 m hexes had a name in New York, 13% in Tokyo and none in Lagos. Hex corners are stored as plain 32-bit numbers, which drift by up to 0.8 px on a 17 px hex, and phones would need a deeper maximum zoom.
+
+Rejected: Overture's address files (no UK or India, and far too large to host here) and Google's geocoder (paid per lookup, with limits on storing what it returns).
+
+Boundary: coverage is OpenStreetMap's. In the same tiles, half or more of built-up 50 m hexes had a door or a named place in New York, Paris, Phoenix, Berlin, London, Cairo, São Paulo, Bengaluru and Sydney, a third in Tokyo and almost none in Bulawayo or Lagos, where the street shows instead. Venice numbers by district, so a number there can show with the wrong street. Built-up coast that the 1:10m outlines leave in the sea is filled in as the next section describes.
+
+### Small hexes take missing coast from the place name tiles — 2026-12-20
+
+Decision: at 350 m and finer, a hex that Natural Earth's 1:10m outlines put in the sea is land if its centre is dry in OpenStreetMap, and belongs to the country whose outline is nearest, within about 11 km. The water comes from the zoom 10 tiles the page already loads for place names, so it costs no request, no data file and no upkeep. It only ever adds land. Without a tile the outlines stand. Each tile's water is kept for the whole visit, because the page never loads the same tile twice.
+
+Reason: the outlines left built-up coast with no hexes and so no names. Share of doors lost in one zoom 14 tile each, at 130 m, before and after: Copenhagen's old centre 86.5% to 0.5%, South Mumbai 81.1% to 0.8%, Hong Kong Central 29.5% to 1.3%, Brighton 13.9% to 0%, Lower Manhattan 10.0% to 1.1%. Venice, Istanbul, Canary Wharf, Geneva and Southampton stay at 0.2% or less.
+
+Rejected: sharper Natural Earth data. Its full-precision outlines still lose 73% of South Mumbai.
+
+Rejected: a coastline file of our own. The source is a 933 MB download that has to be fetched and cut again by hand, it adds megabytes to the site, and it brings the Open Database Licence into the repository.
+
+Rejected: water from the zoom 14 tile under the pointer. It is no more accurate than zoom 10 here, and could only fill in hexes around the pointer.
+
+Rejected: land where any corner is dry. It saves a few more doors but puts hexes over open water along every coast.
+
+Boundary: OpenStreetMap's `ocean` layer leaves out lagoons and dammed seas such as the IJsselmeer, so `water_polygons` counts as water too. Sea that the outlines call land keeps its hexes: Mumbai's Back Bay is the clearest case. The new hexes appear when the tile arrives, after the zoom has settled. An island split by canals can still lose its 350 m hex: 16% of doors in one Copenhagen harbour tile, down from 27%, and 1.8% at 130 m.
