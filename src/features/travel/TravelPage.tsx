@@ -191,6 +191,8 @@ const TravelContent = () => {
     const changeSection = (next: typeof section) => {
         if (section === next) return;
         clearSelection();
+        // The globe comes back with nothing under the pointer.
+        setHovered(null);
         setSection(next);
     };
 

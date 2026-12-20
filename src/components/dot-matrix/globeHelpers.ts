@@ -32,7 +32,7 @@ export interface SelectedHex {
 }
 
 /**
- * After this long untouched, with nothing selected, the globe turns on its own
+ * After this long untouched, with nothing selected or named, the globe turns on its own
  * again -- easing up to speed over the ramp rather than lurching off.
  */
 export const IDLE_SPIN_DELAY_MS = 12000;

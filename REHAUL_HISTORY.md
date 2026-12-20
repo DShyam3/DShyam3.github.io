@@ -4171,3 +4171,15 @@ Rejected: water from the zoom 14 tile under the pointer. It is no more accurate 
 Rejected: land where any corner is dry. It saves a few more doors but puts hexes over open water along every coast.
 
 Boundary: OpenStreetMap's `ocean` layer leaves out lagoons and dammed seas such as the IJsselmeer, so `water_polygons` counts as water too. Sea that the outlines call land keeps its hexes: Mumbai's Back Bay is the clearest case. The new hexes appear when the tile arrives, after the zoom has settled. An island split by canals can still lose its 350 m hex: 16% of doors in one Copenhagen harbour tile, down from 27%, and 1.8% at 130 m.
+
+### The idle spin waits while a place is named — 2026-12-20
+
+Decision: the globe's idle spin, and the zoom out that comes with it (Section 26.52), does not start while a country, hex, route or stop is named above the globe or open beside it. The 12 s wait runs from when the name goes. At any zoom, and for a mouse resting on land as well as a tapped hex.
+
+Reason: 12 s after the last touch the globe zoomed out and turned away from the street someone had just tapped, on a phone with no way to hold it but the two-minute padlock. Under a resting mouse it also turned a different country under the pointer while the name stayed the same.
+
+Rejected: holding only when zoomed in. A country tapped on the whole globe still turned out of sight with its name showing.
+
+Rejected: a longer wait. It moves the problem and slows the return to the overview that 26.52 wanted.
+
+Boundary: a zoomed-in globe with nothing named still returns to the overview after 12 s. On a phone a tapped name stays until the sea is tapped, so the globe stays still until then.

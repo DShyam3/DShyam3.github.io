@@ -57,7 +57,7 @@ import {
     type HexDetailLookup,
 } from './hexDetail';
 import { hexPlaceLabel, loadRegionLevel } from './hexRegions';
-import type { PlaceRequest, PlaceResult } from './hexRegionWorker';
+import { PlaceLookup } from './placeLookup';
 import {
     formatHexSize,
     HexLevels,
@@ -243,7 +243,7 @@ export function DotMatrixGlobe({
     const hoverLabelRef = useRef<string | null>(null);
     /** Where the pointer is, in degrees, over a fine hex. */
     const hoverPointRef = useRef<[number, number]>();
-    const placeWorkerRef = useRef<Worker | null>();
+    const [placeLookup] = useState(() => new PlaceLookup());
     // One byte per cell (see CELL_STYLE), rebuilt only when what it depends on changes.
     const stylesRef = useRef(new Uint8Array(0));
     const stylesDirtyRef = useRef(true);
@@ -313,6 +313,8 @@ export function DotMatrixGlobe({
         // True while a country or city is selected: the globe stays on it
         // rather than drifting off on the idle spin.
         holding: false,
+        // Whether anything held the globe still last frame.
+        wasHeld: false,
         // The fitted map width last frame. Pan is held in pixels, so a resize
         // has to scale it or the view slides off what it was showing.
         lastMapW: 0,
@@ -793,6 +795,15 @@ export function DotMatrixGlobe({
         // With reduced motion every easing lands in one step.
         const step = reduced ? 1 : easeOver(routeReplayRef.current?.follow ? 0.17 : 0.08, dt);
         const gl = glRef.current;
+        // A place or route named above the globe, or open beside it, is being read: turning would take it away.
+        const reading = hoveredCountryRef.current || hoveredRouteRef.current || selectedStopKeyRef.current || selectedRouteKeyRef.current;
+        const held = !!(reading || drag.isDragging || drag.holding || routeReplayRef.current);
+        // The idle wait runs from when the last of these lets go.
+        if (drag.wasHeld && !held) drag.lastInteractionTime = time;
+        drag.wasHeld = held;
+        // WebGL only: on the canvas 2D path every frame of a spin that never ends
+        // is the 40ms path rebuild, for ever.
+        const maySpin = gl && progress > 0 && !reduced && !held;
         let spinning = false;
 
         // Apply momentum / velocity if not dragging
@@ -816,9 +827,7 @@ export function DotMatrixGlobe({
             } else if (Math.abs(drag.velocityX) > 0.0001) {
                 anim.rotation += drag.velocityX;
                 drag.velocityX *= 0.95; // friction
-            } else if (gl && !reduced && !drag.holding && !routeReplayRef.current && performance.now() >= spinLockUntilRef.current && time - drag.lastInteractionTime > IDLE_SPIN_DELAY_MS) {
-                // WebGL only: on the canvas 2D path every frame of a spin
-                // that never ends is the 40ms path rebuild, for ever.
+            } else if (maySpin && performance.now() >= spinLockUntilRef.current && time - drag.lastInteractionTime > IDLE_SPIN_DELAY_MS) {
                 spinning = true;
                 // The slow spin comes up to speed over the ramp, so it
                 // drifts off rather than lurching away at full speed.
@@ -1353,7 +1362,7 @@ export function DotMatrixGlobe({
             return;
         }
         anim.lastTime = -1;
-        if (gl && progress > 0 && !reduced && !drag.holding && !routeReplayRef.current) {
+        if (maySpin) {
             // At rest on the globe: wake when the idle spin is due to start,
             // or when the lock runs out, whichever is later.
             const wait = Math.max(
@@ -1609,7 +1618,7 @@ export function DotMatrixGlobe({
             onCountryHover?.(code, label, flag, dotKey);
         } else if (!at) return;
         if (!dotKey || !name || visitedNames?.length || (area && res < STREET_RES) || !onCountryHover) {
-            placeWorkerRef.current?.postMessage(null);
+            placeLookup.cancel();
             return;
         }
 
@@ -1621,32 +1630,13 @@ export function DotMatrixGlobe({
             onCountryHover(code, next, flag, dotKey);
         };
         const fallback = () => {
-            if (!area) void loadRegionLevel(res).then(level => refine(hexPlaceLabel(dotKey, name, level))).catch(() => {});
+            if (!area) void loadRegionLevel(res).then(level => {
+                // It can arrive after a better name, once the worker is back.
+                if (hoverLabelRef.current === label) refine(hexPlaceLabel(dotKey, name, level));
+            }).catch(() => {});
         };
-        if (placeWorkerRef.current === undefined) {
-            try {
-                placeWorkerRef.current = new Worker(new URL('./hexRegionWorker.ts', import.meta.url), { type: 'module' });
-            } catch {
-                placeWorkerRef.current = null;
-            }
-        }
-        const worker = placeWorkerRef.current;
-        if (worker) {
-            worker.onmessage = ({ data }: MessageEvent<PlaceResult>) => {
-                if (data.cell === dotKey && data.country === name) refine(data.label);
-            };
-            worker.onerror = () => {
-                worker.terminate();
-                placeWorkerRef.current = null;
-                if (lastHoverRef.current !== key) return;
-                refine(null);
-                fallback();
-            };
-            worker.postMessage({ cell: dotKey, country: name, area, at } satisfies PlaceRequest);
-        } else {
-            fallback();
-        }
-    }, [countryNames, detailInfo, onCountryHover, placeKeys, places, visitedCityNames]);
+        placeLookup.ask({ cell: dotKey, country: name, area, at }, refine, fallback);
+    }, [countryNames, detailInfo, onCountryHover, placeKeys, placeLookup, places, visitedCityNames]);
 
     useEffect(() => {
         if (hoveredCountryRef.current) emitHover(hoveredCountryRef.current, dragRef.current.hoveredDotKey);
@@ -1654,9 +1644,8 @@ export function DotMatrixGlobe({
 
     useEffect(() => () => {
         lastHoverRef.current = '';
-        placeWorkerRef.current?.terminate();
-        placeWorkerRef.current = undefined;
-    }, []);
+        placeLookup.dispose();
+    }, [placeLookup]);
 
     const setHover = useCallback((code: string | null, dotKey: string | null, at?: [number, number]) => {
         const drag = dragRef.current;
