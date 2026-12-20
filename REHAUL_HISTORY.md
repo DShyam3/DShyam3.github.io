@@ -4104,6 +4104,20 @@ Rejected: retrying the import in the page. A second `import()` of the same addre
 
 Boundary: it needs the worker to be running, and only Chrome was measured.
 
+### A resting connection is checked before it is needed — 2026-12-20
+
+Why: the cause of the stalled files turned up. Over IPv6, GitHub Pages drops a connection left unused for about 18 to 20 s and does not say so. Chrome notices only on the next request, then takes 10 s to give the connection up. This happened every time from the owner's network; IPv4 was fine for 90 s, and so were Cloudflare, Google and Wikipedia over IPv6. The 3 s retry was also weaker than first reported. After repeated pauses the spare connection was dead too, and a file still took 10 s.
+
+Decision: 20 s after the last file, the service worker asks for the front page's headers and waits 1 s. No answer means the connection is dead, and files move to the other one. It checks up to three times, because an answered check may itself have opened a new connection that then dies. Only one connection is kept in use, so the other is new when it is needed. Page loads and data files go the same way as `/assets/` files.
+
+Reason: the check starts Chrome's 10 s during the pause instead of when someone clicks.
+
+Rejected: keeping the connection open with a request every 15 s. It costs traffic and battery for as long as a tab is open.
+
+Rejected: a shorter wait than 3 s for the first file after a pause. It would fetch files twice on a slow link.
+
+Boundary: a click between about 18 and 20 s into a pause can still wait 3 s. Only Chrome on one network was measured.
+
 ### A payslip keeps the company that paid it as its employer — 2026-12-20
 
 Why: importing a payslip from a payroll company linked to a job filed it under the place worked at. The same payslip then looked new beside an older copy, and repairing it could add a second one.

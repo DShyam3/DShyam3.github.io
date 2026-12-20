@@ -1164,7 +1164,7 @@ both typechecks, tests and a clean build.
 
 A tab left open across a deploy reloads itself when a page it opens has been replaced: the page's file is gone, and the site now serves a newer build. It reloads once per build, and not at all when the file failed for another reason, such as being offline. A page that still fails, offline, partway through a deploy, or from a bug, shows a plain screen saying so, with Reload page and, away from the home page, Back to home. Opening another page clears it.
 
-When a page file is due and nothing arrives for 3 seconds, it is asked for once more, in Chrome usually over a new connection, so a dropped connection costs about 3 seconds per step instead of 10 or more. On a slow connection that is still delivering files, files are usually asked for only once. This works once the site's offline worker is running, which it is not in a first visit's opening moments or on a direct visit with Data Saver on (outside the Watchlist).
+After 20 seconds without loading anything, the site checks that its connection still works, up to three times, and moves to a new one if not, so in Chrome the next page or file after a pause usually loads straight away. When a page or file is due and nothing arrives for 3 seconds, it is asked for once more over another connection. On a slow connection that is still delivering files, files are usually asked for only once. This works once the site's offline worker is running, which it is not in a first visit's opening moments or on a direct visit with Data Saver on (outside the Watchlist).
 
 The current page and saves take priority over automatic loading. For the
 signed-in owner, the site prepares the selected Finance profile and Overview,
