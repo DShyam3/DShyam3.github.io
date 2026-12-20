@@ -1,4 +1,4 @@
-/* global self, caches, URL, fetch, setTimeout */
+/* global self, caches, URL, fetch, setTimeout, performance, AbortController */
 /**
  * The site's service worker, emitted as /sw.js by `serviceWorkerPlugin` in
  * vite.config.ts, which fills in the two constants below at build time.
@@ -13,7 +13,9 @@
  *   index, so any response counts as the page.
  * - /assets/ files are hashed and never change, so a stored copy is always
  *   right, whatever its Vary header says (a module import sends an Origin
- *   the precache request did not); one not stored is fetched and kept.
+ *   the precache request did not); one not stored is fetched and kept. One
+ *   with no answer while nothing arrives for 3 s is asked for again, see
+ *   `fetchAsset`.
  * - Each build precaches its own index and files, copying any already held
  *   by an earlier build. The previous build's cache stays one more version,
  *   so a tab still running it can lazy-load its files.
@@ -24,6 +26,7 @@ const CACHE = `site-${VERSION}`;
 const PREFIX = 'site-';
 const SHELL = '/';
 const NAVIGATION_TIMEOUT_MS = 4000;
+const ASSET_STALL_MS = 3000;
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -60,11 +63,66 @@ async function fromNetworkOrShell(request) {
   return shell ?? network;
 }
 
+/** When the main connection last delivered anything: a slow one keeps going, a dead one does not. */
+let lastArrival = 0;
+
+/** Passes a response on, noting each piece of its body as it arrives. */
+function noteArrivals(response) {
+  lastArrival = performance.now();
+  const reader = response.clone().body?.getReader();
+  const read = async () => { while (reader && !(await reader.read()).done) lastArrival = performance.now(); };
+  read().catch(() => {});
+  return response;
+}
+
+/** True once the main connection has delivered nothing for ASSET_STALL_MS; false if `first` settles before that. */
+async function connectionStalls(first) {
+  const started = performance.now();
+  const settled = first.then(() => true, () => true);
+  for (;;) {
+    const left = Math.max(started, lastArrival) + ASSET_STALL_MS - performance.now();
+    if (left <= 0) return true;
+    if (await Promise.race([settled, new Promise((resolve) => setTimeout(resolve, left, false))])) return false;
+  }
+}
+
+/**
+ * Fetches a file, asking once more if the connection stalls.
+ *
+ * Files that stall do so together, on a connection that has died, and the
+ * browser can take from 10 s to over a minute to notice. Asking again as usual
+ * waits on the same connection. Chrome keeps requests without credentials on a
+ * connection of their own, and index.html keeps that one unopened, so the
+ * second request starts a new one. It skips the HTTP cache, where it would
+ * queue behind the first. The first answer that is not a server error wins.
+ *
+ * shortcut: a file that stalls after its headers arrive is not asked for
+ * again; time the body too if that is ever seen.
+ */
+async function fetchAsset(request) {
+  const firstStop = new AbortController();
+  // Not the second: a busy spare connection says nothing about the main one.
+  const first = fetch(request, { signal: firstStop.signal }).then(noteArrivals);
+  if (!await connectionStalls(first)) return first;
+  const secondStop = new AbortController();
+  const second = fetch(request.url, { credentials: 'omit', cache: 'no-store', signal: secondStop.signal });
+  const answerThenStop = (other) => (response) => {
+    if (response.status >= 500) throw new Error(`Server error ${response.status}`);
+    other.abort();
+    return response;
+  };
+  try {
+    return await Promise.any([first.then(answerThenStop(secondStop)), second.then(answerThenStop(firstStop))]);
+  } catch {
+    return first;
+  }
+}
+
 async function fromCacheOrNetwork(event) {
   const { request } = event;
   const held = await caches.match(request, { ignoreVary: true });
   if (held) return held;
-  const response = await fetch(request);
+  const response = await fetchAsset(request);
   // Kept in the background: a full disk or quota must not fail the page's request.
   if (response.ok) {
     const copy = response.clone();

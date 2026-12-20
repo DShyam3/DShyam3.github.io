@@ -4089,3 +4089,17 @@ Reason: the frame rate was already about 60 fps. The slowness was finer grids ar
 Rejected: building the in-between levels first when the view is several levels behind. In a simulation it made some zooms better and others worse.
 
 Rejected: hiding the coarse patches that show at newly exposed edges during a fast zoom out. The alternative is gaps that look like sea. Coarse patches are left out only in the off-screen margin, where they would cover finer ones.
+
+### A stalled page file is asked for again on a spare connection — 2026-12-20
+
+Why: on the live site, five `/assets/` files froze together for 18 s, then loaded at once on the app's retry. The app could only retry after the browser gave up.
+
+Decision: the service worker asks once more for a file that has no answer once nothing has arrived for 3 s, without credentials. Chrome keeps such requests on a connection of their own, and the manifest link uses `crossorigin="use-credentials"` so that connection is not already open.
+
+Reason: in headless Chrome over HTTP/2 with every open connection frozen, the old worker took from 10 s to over 60 s, and an ordinary second request also took 10 s or more, because it joined the frozen connection. With the spare connection unopened the files arrived at 3 s. With it already open, the retry froze too.
+
+Rejected: a plain 3 s limit per file. On a slow but working link it fetched nearly every file twice (470 KB became 838 to 955 KB) and the slowest case finished later. Other files still arriving is what tells slow from dead.
+
+Rejected: retrying the import in the page. A second `import()` of the same address joins the first one's pending request, and a changed address would load a second copy of the module.
+
+Boundary: it needs the worker to be running, and only Chrome was measured.
