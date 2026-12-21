@@ -6,6 +6,7 @@
  */
 
 import { calendarParts, isoOfEpochDay } from './dates';
+import { formatShortDate } from '@/lib/format-date';
 import {
   computeUkBankHolidaysForYear,
   resolveBankHolidaysForYear,
@@ -100,18 +101,8 @@ export const OPTIMAL_LEAVE_BIAS_LABELS: Record<
 export const SPARE_EXTENSION = 'Spare Allowance Extension';
 
 /** Formats a single `YYYY-MM-DD` date in UK format (`4 Jan 27` or `Mon 4 Jan 27`). */
-export const formatUkDate = (iso: string, includeWeekday = false): string => {
-  if (!calendarParts(iso)) return '';
-  return utcMidnight(iso)
-    .toLocaleDateString('en-GB', {
-      ...(includeWeekday ? { weekday: 'short' } : {}),
-      day: 'numeric',
-      month: 'short',
-      year: '2-digit',
-      timeZone: 'UTC',
-    })
-    .replace(/,\s*/g, ' ');
-};
+export const formatUkDate = (iso: string, includeWeekday = false): string =>
+  calendarParts(iso) ? formatShortDate(iso, { withWeekday: includeWeekday }) : '';
 
 export interface OptimalHolidayBridge {
   id: string;

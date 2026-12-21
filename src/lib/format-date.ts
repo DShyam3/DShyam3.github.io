@@ -63,6 +63,29 @@ export const formatDayMonth = (
   return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: withYear ? 'numeric' : undefined });
 };
 
+/**
+ * 22 Dec 25, or Mon 22 Dec 25 with `withWeekday`, for dense lists.
+ *
+ * The year is written by hand: CLDR 49 (ICU 79) prints en-GB `year: '2-digit'`
+ * as ’25 and older data as 25, so the text would depend on the browser.
+ */
+export const formatShortDate = (
+  value: string | number | Date | null | undefined,
+  { withWeekday }: { withWeekday?: boolean } = {},
+): string => {
+  const date = asDate(value);
+  if (!date) return '';
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    weekday: withWeekday ? 'short' : undefined,
+    day: 'numeric',
+    month: 'short',
+  })
+    .formatToParts(date)
+    .filter((part) => part.type !== 'literal')
+    .map((part) => part.value);
+  return [...parts, String(date.getFullYear() % 100).padStart(2, '0')].join(' ');
+};
+
 /** "just now" / "12m ago" / "2h ago" / "3d ago", then a plain date. */
 export const formatRelativeTime = (
   value: string | number | Date | null | undefined,

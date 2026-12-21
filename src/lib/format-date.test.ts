@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatDateLong, formatDayMonth, formatMonthYear } from './format-date';
+import { formatDate, formatDateLong, formatDayMonth, formatMonthYear, formatShortDate } from './format-date';
 
 describe('formatDate', () => {
   it('writes day first, zero-padded', () => {
@@ -75,6 +75,22 @@ describe('formatDayMonth', () => {
     expect(formatDayMonth(new Date(2026, 7, 7), { withYear: true })).toBe('7 Aug 2026');
     for (const bad of [null, undefined, '', 'not a date', '2026-02-30']) {
       expect(formatDayMonth(bad)).toBe('');
+    }
+  });
+});
+
+describe('formatShortDate', () => {
+  it('writes a bare two-digit year, whatever ICU version formats it', () => {
+    // ICU 79 (CLDR 49) prints en-GB `year: '2-digit'` as ’25; the text must not change with it.
+    expect(formatShortDate('2025-12-22')).toBe('22 Dec 25');
+    expect(formatShortDate('2005-03-04')).toBe('4 Mar 05');
+    expect(formatShortDate('2027-01-04', { withWeekday: true })).toBe('Mon 4 Jan 27');
+  });
+
+  it('reads a bare date as that calendar day and is empty for a bad value', () => {
+    expect(formatShortDate('2026-01-01')).toBe('1 Jan 26');
+    for (const bad of [null, undefined, '', 'not a date', '2026-02-30']) {
+      expect(formatShortDate(bad)).toBe('');
     }
   });
 });

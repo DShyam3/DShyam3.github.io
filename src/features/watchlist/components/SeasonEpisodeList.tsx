@@ -3,6 +3,7 @@ import { PersonalRating } from './PersonalRating';
 import { Button } from '@/components/ui/button';
 import { CheckCircle2, Circle, Eye, EyeOff, Star } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatMonthYear, formatShortDate } from '@/lib/format-date';
 import type { Season } from '@/features/watchlist/useWatchlist';
 import { currentSeasonNumber, daysUntil } from '@/features/watchlist/watchlist-utils';
 import type { WatchedWhen } from '@/features/watchlist/watched-when';
@@ -90,19 +91,9 @@ export function SeasonEpisodeList({
     ? currentSeason.episodes.reduce((sum, ep) => sum + (ep.runtime ?? 0), 0)
     : 0;
 
-  const formatSeasonDate = (dateString?: string) => {
-    if (!dateString) return 'TBA';
-    const date = new Date(dateString);
-    if (Number.isNaN(date.getTime())) return 'TBA';
-    return date.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
-  };
+  const formatSeasonDate = (dateString?: string) => formatMonthYear(dateString) || 'TBA';
 
-  const formatEpisodeDate = (dateString?: string) => {
-    if (!dateString) return 'TBA';
-    const date = new Date(dateString);
-    if (Number.isNaN(date.getTime())) return 'TBA';
-    return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: '2-digit' });
-  };
+  const formatEpisodeDate = (dateString?: string) => formatShortDate(dateString) || 'TBA';
 
   const formatRuntime = (minutes?: number) => {
     if (!minutes) return '';
@@ -267,7 +258,7 @@ export function SeasonEpisodeList({
                       <span>{formatEpisodeDate(episode.release_date)}</span>
                       {episode.runtime ? <span>· {formatRuntime(episode.runtime)}</span> : null}
                       {watched && episode.watched_at ? (
-                        <span>· Watched {formatEpisodeDate(episode.watched_at.slice(0, 10))}</span>
+                        <span>· Watched {formatEpisodeDate(episode.watched_at)}</span>
                       ) : null}
                       {nextUp && (
                         <span className="font-sans text-[10px] font-medium uppercase tracking-wider text-primary">

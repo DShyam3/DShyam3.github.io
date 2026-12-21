@@ -6,6 +6,7 @@
  */
 
 import { calendarParts, getDaysInMonth, isoOfEpochDay } from './dates';
+import { formatDayMonth, formatShortDate } from '@/lib/format-date';
 
 export type LeaveType = 'holiday' | 'sick' | 'birthday';
 
@@ -421,19 +422,9 @@ export const formatHolidayDates = (startStr: string, endStr: string): string => 
   const first = calendarParts(startStr);
   const last = calendarParts(endStr);
   if (!first || !last) return '';
-  const start = utcMidnight(startStr);
-  const end = utcMidnight(endStr);
-
-  // `timeZone: 'UTC'` because the dates are UTC midnights: formatting them in
-  // the local zone would print the previous day anywhere west of Greenwich.
-  const withoutYear: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', timeZone: 'UTC' };
-  const withYear: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: '2-digit', timeZone: 'UTC' };
-
-  if (startStr === endStr) return start.toLocaleDateString('en-GB', withYear);
-  if (first.year === last.year) {
-    return `${start.toLocaleDateString('en-GB', withoutYear)} - ${end.toLocaleDateString('en-GB', withYear)}`;
-  }
-  return `${start.toLocaleDateString('en-GB', withYear)} - ${end.toLocaleDateString('en-GB', withYear)}`;
+  if (startStr === endStr) return formatShortDate(startStr);
+  const start = first.year === last.year ? formatDayMonth(startStr) : formatShortDate(startStr);
+  return `${start} - ${formatShortDate(endStr)}`;
 };
 
 /** The pre-`UserHoliday` storage shape: a map of month index to day shorthand. */
