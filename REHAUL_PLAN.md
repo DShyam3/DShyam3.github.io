@@ -28,7 +28,7 @@ number is not below.
 Audit date: 2026-09-04. Plan cut back to what is left on 2026-09-12; Phase 8
 added the same day.
 Supabase project: `yvtiybyuifkiwyrnjebe` (Personal_Website, eu-west-2,
-Postgres 17.11.0.003, upgraded in place from 15.8.1.030 on 2026-10-25).
+Postgres 17, upgraded in place from 15 on 2026-10-25).
 
 ---
 
@@ -252,11 +252,27 @@ What was checked, and how, is in `SECURITY.md`.
 **Owner, outside the code:**
 
 - Enrol the administrator's authenticator on `/auth` (signed in, "Set up two-factor"). Hosted TOTP was already enabled on 2026-10-25; until a verified factor exists the second step does not apply (REHAUL_HISTORY.md, 2026-10-25).
-- Local stack reset, then `major_version` 15 → 17 in `supabase/config.toml`. The local stack is still Postgres 15, and a 17 config cannot start on the existing PG15 volume, so the bump goes in the same change as the reset, once the owner decides on the reset.
+- Apply Supabase's Postgres minor upgrades from the dashboard (Settings, Infrastructure, "Upgrade project") as they appear. No dump and restore is needed; the database is down for a few minutes, so take a copy first. Then link and rebuild the local stack (`supabase/README.md`).
 - Delete the `VITE_TMDB_BASE_URL` GitHub Actions secret; no workflow reads it.
 
 **Code:**
 
+- `supabase/schemas/` and `supabase/migrations/` have drifted both ways; hosted and
+  a rebuilt local stack agree with each other (compared 2026-12-21).
+  - Missing from the schema files: `finance_debts.final_payment` and `rate_periods`,
+    `finance_credit_scores.storage_path`, `finance_debts_final_payment_check`,
+    `finance_profiles_birth_year_check`, `finance_profiles_retirement_age_check`, the
+    name `travel_itinerary_flight_public_check`, about 30 comments, and the narrower
+    grants on `uk_bank_holidays` and `watchlist_subscriptions`.
+  - Only in the schema files, never shipped or dropped by a later migration, so each
+    needs a decision and probably a migration: `capture_finance_snapshots` counting
+    priced investment holdings (no hosted profile has any yet; once one does, stored
+    net worth months leave them out and reconstructed months include them), and
+    `import_watch_history` turning null arguments into empty arrays and ignoring
+    watch dates more than a day ahead or on unreleased titles.
+  - Five other function bodies differ only in comments or whitespace.
+  - Done when `supabase db schema declarative sync --schema public --exit-code` finds
+    nothing.
 - `file-signature.ts` reads 32 bytes. A HEIC with a generic major brand (`mif1`
   or `msf1`) is refused when its HEVC brand is fifth or later in the compatible
   list, or when its `ftyp` box size is 0. It fails safe; widen the read only if a
@@ -303,15 +319,6 @@ priority.
 ### Income & tax — what the old page had that the new one lacks
 
 Nothing is left: the old Tax & Pay page is deleted (`REHAUL_HISTORY.md`, 2026-12-12).
-
-### CI runtime
-
-GitHub's two runner changes are done, and the workflows already run on both:
-every pinned action uses `node24`, and `ubuntu-latest` is Ubuntu 26.04 (seen in
-the 2026-11-26 deploy). What is left is the build's own Node, 22 in both
-workflows and locally. Node 22 reaches end of life on 2027-04-30. Move
-`setup-node` and local development to 24 together before then, not CI alone, so
-the deploy keeps testing what was tested locally.
 
 ### Watchlist News and Library — what is left
 

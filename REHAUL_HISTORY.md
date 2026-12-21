@@ -4205,3 +4205,19 @@ Reason: three copies of the same reader disagreed about broken quoting. A lenien
 Rejected: strict for Finance too. A bank file with quote marks inside a description imports today and would be refused.
 
 Boundary: the readers in `supabase/functions/news-sync` and `scripts/build-airport-countries.mjs` run outside the site and keep their own.
+
+### The local stack follows hosted, and is rebuilt rather than patched — 2026-12-21
+
+Decision: the local stack was wiped and rebuilt from `migrations/` and `seed.sql` on Postgres 17, on the versions hosted runs (Postgres, API, sign-in, storage). From now on a stack that falls behind is rebuilt, not given migrations by hand. The Supabase CLI moved from v2 to v3.
+
+Reason: the old stack was still on 15 two months after hosted moved to 17, and hand-applied migrations had left two SQL tests needing workarounds. All seven now pass as written.
+
+What was learned: the version comes from `supabase/.temp`, written by `supabase link`, and beats `major_version`. The first rebuild came up on 15 again for that reason. In v3, `db push` without `--remote` goes to the local stack, and `db diff` no longer reads `schemas/`.
+
+One applied migration was edited for replay only: the guard in `20261024140000` ignores `MAINTAIN`, a privilege Postgres 17 adds, which stopped a from-empty build. Hosted is unaffected.
+
+### Node 24 for build and tests — 2026-12-21
+
+Decision: both workflows, the Node types and the `engines` field moved from 22 to 24. TypeScript's `lib` moved from ES2020 to ES2022, because the older Node types had been supplying `Array.prototype.at` unnoticed; the code already used it.
+
+Rejected: Node 26, which is also in long-term support. 24 was the planned step and is supported until April 2028.
