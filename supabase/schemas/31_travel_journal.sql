@@ -131,8 +131,10 @@ CREATE TABLE public.travel_itinerary (
     UNIQUE (id, owner_id),
     UNIQUE (owner_id, source_key),
     FOREIGN KEY (trip_id, owner_id) REFERENCES public.travel_trips(id, owner_id) ON DELETE RESTRICT,
-    CHECK (kind <> 'flight' OR status = 'completed' OR NOT is_public),
-    CHECK (kind = 'flight' OR start_date IS NULL OR end_date IS NULL OR end_date >= start_date)
+    CONSTRAINT travel_itinerary_flight_public_check
+        CHECK (kind <> 'flight' OR status = 'completed' OR NOT is_public),
+    CONSTRAINT travel_itinerary_check1
+        CHECK (kind = 'flight' OR start_date IS NULL OR end_date IS NULL OR end_date >= start_date)
 );
 CREATE INDEX travel_itinerary_trip_idx ON public.travel_itinerary(trip_id, owner_id);
 CREATE INDEX travel_itinerary_owner_kind_status_idx ON public.travel_itinerary(owner_id, kind, status);

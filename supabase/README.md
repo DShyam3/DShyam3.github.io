@@ -153,10 +153,10 @@ The draft needs a running Docker daemon. It starts a throwaway Postgres, replays
 never touches it. CLI v3 took this job away from `db diff`, which now compares
 `migrations/` with a live database and ignores `schemas/`.
 
-**The draft is not safe to push as it stands.** `schemas/` and `migrations/` have
-drifted (found 2026-12-21, full list in `REHAUL_PLAN.md`), so every draft also
-proposes changes you did not make: dropping three columns and three checks,
-replacing function bodies and widening some grants. Keep only your own lines.
+**Every draft also replaces two functions you did not touch**,
+`capture_finance_snapshots` and `import_watch_history`, until the decision on them
+in `REHAUL_PLAN.md` is made. Delete both from the draft. Anything else you did not
+change means `schemas/` has fallen behind again: fix the schema file, not the draft.
 
 ### Always pass `--schema public`
 
@@ -180,8 +180,8 @@ grant select on table "public"."finance_truelayer_connection" to "anon";
 but never `REVOKE`, so the schema files did not record privileges this database
 had deliberately taken away, and the differ "helpfully" tried to restore them.
 Those revokes are now stated explicitly: each table's `anon` `REVOKE` sits
-beside its grants (`40_finance.sql`, `30_travel.sql`, `10_`–`19_`), and
-`20_watchlist.sql` keeps its block at the bottom.
+beside its grants (`40_finance.sql`, `30_travel.sql`, `20_watchlist.sql`,
+`10_`–`19_`); `20_watchlist.sql` keeps `sync_log` and the sequences further down.
 
 The lesson generalises: **the differ proposes, you dispose.** Two known limits
 that matter for this schema in particular:

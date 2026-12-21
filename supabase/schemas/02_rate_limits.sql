@@ -67,7 +67,7 @@ BEGIN
     DO UPDATE SET count = rate_limits.count + 1
     RETURNING count INTO v_count;
 
-    -- Sweep old windows on roughly 1% of calls. Deleting on every call would
+    -- Sweep old windows on roughly 1% of calls. A DELETE on every call would
     -- double the write cost to tidy rows nobody reads; a cron job would be
     -- another moving part for one small table.
     IF random() < 0.01 THEN

@@ -87,6 +87,8 @@ CREATE OR REPLACE FUNCTION "public"."update_episodes_watched_status"() RETURNS "
     SET "search_path" TO 'public', 'pg_temp'
     AS $$
 BEGIN
+  -- Depth 1 is this trigger fired by a direct UPDATE of tv_show_seasons.
+  -- Deeper means the UPDATE came from an episode trigger: do not cascade back.
   IF pg_trigger_depth() > 1 THEN
     RETURN NEW;
   END IF;
@@ -185,7 +187,8 @@ ALTER FUNCTION "public"."update_season_watched_status"() OWNER TO "postgres";
 -- update (release_date, runtime, title) or a same-value rewrite of `watched`
 -- must leave the date alone. An earlier cron that rewrote `watched` on every
 -- episode would otherwise have reset the entire watch history to now() on its
--- first run.
+-- first run. There is deliberately no ELSE for that case: adding one would be
+-- the bug.
 --
 -- A row whose release_date is in the future is never stamped (watched_at stays
 -- NULL, "watched, date unknown"): it cannot have been watched today.
@@ -211,8 +214,6 @@ BEGIN
         NEW.watched_at := NULL;
       END IF;
     END IF;
-    -- watched unchanged: fall through and leave watched_at exactly as it
-    -- arrived. No branch here is deliberate -- adding one would be the bug.
   END IF;
   RETURN NEW;
 END;
@@ -405,6 +406,12 @@ BEGIN
       USING ERRCODE = 'check_violation';
   END IF;
 
+  -- Only finance_budget_categories and finance_budget_items carry
+  -- is_template; finance_recurring_bills has no such column. Gating on
+  -- TG_TABLE_NAME before touching NEW.is_template means that reference is
+  -- never resolved when this fires on finance_recurring_bills -- the same
+  -- pattern public.log_watchlist_event() uses to guard NEW.status, which
+  -- movies also lacks (01_functions.sql).
   IF TG_TABLE_NAME IN ('finance_budget_categories', 'finance_budget_items') THEN
     IF NEW.is_template IS DISTINCT FROM OLD.is_template THEN
       RAISE EXCEPTION '% % belongs to a different profile or the shared defaults; save it under a new id',

@@ -22,6 +22,12 @@ CREATE TABLE IF NOT EXISTS "public"."finance_bank_accounts" (
 
 ALTER TABLE "public"."finance_bank_accounts" OWNER TO "postgres";
 
+COMMENT ON COLUMN "public"."finance_bank_accounts"."opened_on" IS
+    'Date the account or card was opened (YYYY-MM-DD). Optional; when NULL, tenure falls back to the earliest recorded transaction on the account.';
+
+COMMENT ON COLUMN "public"."finance_bank_accounts"."closed_on" IS
+    'YYYY-MM-DD date the account or card was closed. When non-null, the account is hidden from active account lists while keeping linked transactions and historical net worth intact.';
+
 COMMENT ON COLUMN "public"."finance_bank_accounts"."credit_limit" IS
     'The card''s credit limit in GBP. For bank-synced cards, truelayer-sync writes it from TrueLayer''s card balance `credit_limit` whenever the bank returns one; otherwise the owner enters it. NULL means the limit is unknown, not zero -- a card with no known limit is left out of credit utilisation rather than counted as fully used. Meaningful only for type ''credit''.';
 
@@ -107,11 +113,15 @@ CREATE TABLE IF NOT EXISTS "public"."finance_credit_scores" (
     "bureau" "text" NOT NULL,
     "date" "date" NOT NULL,
     "score" integer NOT NULL,
+    "storage_path" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
 );
 
 ALTER TABLE "public"."finance_credit_scores" OWNER TO "postgres";
+
+COMMENT ON COLUMN "public"."finance_credit_scores"."storage_path" IS
+    'Optional path in the private finance-documents bucket to the PDF or image used to record this score. The row remains complete without an archive.';
 
 CREATE TABLE IF NOT EXISTS "public"."finance_debts" (
     "id" "text" NOT NULL,
@@ -132,11 +142,14 @@ CREATE TABLE IF NOT EXISTS "public"."finance_debts" (
     "course_end_date" "date",
     "write_off_years" integer,
     "draws" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
+    "rate_periods" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
+    "final_payment" numeric DEFAULT 0 NOT NULL,
     "notes" "text",
     "emoji" "text",
     "color" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "finance_debts_final_payment_check" CHECK ("final_payment" >= 0)
 );
 
 ALTER TABLE "public"."finance_debts" OWNER TO "postgres";
@@ -177,6 +190,12 @@ CREATE TABLE IF NOT EXISTS "public"."finance_goals" (
 );
 
 ALTER TABLE "public"."finance_goals" OWNER TO "postgres";
+
+COMMENT ON COLUMN "public"."finance_goals"."is_emergency_fund" IS
+    'The goal that represents this profile''s emergency reserve. Scenario runs treat its target as the floor cash should not fall below.';
+
+COMMENT ON COLUMN "public"."finance_goals"."monthly_contribution" IS
+    'What this goal is intended to receive each month. Used to work out how far a hypothetical spend pushes the goal back; 0 means unfunded.';
 
 CREATE TABLE IF NOT EXISTS "public"."finance_holiday_defaults" (
     "id" "text" DEFAULT ("gen_random_uuid"())::"text" NOT NULL,
@@ -312,6 +331,9 @@ CREATE TABLE IF NOT EXISTS "public"."finance_settings" (
 
 ALTER TABLE "public"."finance_settings" OWNER TO "postgres";
 
+COMMENT ON COLUMN "public"."finance_settings"."leave_policy" IS
+    'Employer annual-leave policy: leaveYearStartMonth (1..12), maxCarryOverDays, carryOverExpiryMonth, canBuyLeave, maxBuyDays, buyLeaveWindow, buyLeaveWindowMonth, buyLeaveSalarySacrifice.';
+
 COMMENT ON COLUMN "public"."finance_settings"."pension_type_since" IS
     'The first pay date on pension_type, where the method changed. Payslips paid before it use pension_type_before. NULL when one method applies throughout.';
 
@@ -382,9 +404,10 @@ CREATE TABLE IF NOT EXISTS "public"."finance_transactions" (
 ALTER TABLE "public"."finance_transactions" OWNER TO "postgres";
 
 COMMENT ON COLUMN "public"."finance_transactions"."merchant" IS
-  'Merchant as the bank reported it, from TrueLayer''s merchant_name. Written '
-  'by the sync only -- `name` is the editable display label and may diverge. '
-  'NULL on manually entered rows.';
+    'Who the bank said was paid: TrueLayer''s merchant_name where the provider supplies one, otherwise the raw transaction description. Written by the sync only -- `name` is the editable display label and may diverge. NULL on manually entered rows.';
+
+COMMENT ON COLUMN "public"."finance_transactions"."provider_transaction_id" IS
+    'The provider-issued transaction ID. It is unique only within account_id; the app row ID is an independent stable key.';
 
 COMMENT ON COLUMN "public"."finance_transactions"."provider_category" IS
     'The bank''s own classification of this row (TrueLayer''s transaction_category, lowercased), used only as evidence for transfer detection. Left null for every row synced before this column existed: null means the provider''s classification is unknown for this row, not that the row is not a transfer.';
@@ -408,6 +431,24 @@ CREATE TABLE IF NOT EXISTS "public"."finance_truelayer_connection" (
 
 ALTER TABLE "public"."finance_truelayer_connection" OWNER TO "postgres";
 
+COMMENT ON COLUMN "public"."finance_truelayer_connection"."provider_id" IS
+    'TrueLayer provider identifier (e.g. "mock-bank", "ob-monzo", "ob-barclays").';
+
+COMMENT ON COLUMN "public"."finance_truelayer_connection"."provider_name" IS
+    'Human-readable provider display name.';
+
+COMMENT ON COLUMN "public"."finance_truelayer_connection"."consent_expires_at" IS
+    'When the ~90-day Open Banking customer consent lapses and must be renewed.';
+
+COMMENT ON COLUMN "public"."finance_truelayer_connection"."last_synced_at" IS
+    'When transactions and balances were last synchronized from this provider.';
+
+COMMENT ON COLUMN "public"."finance_truelayer_connection"."backfilled_from" IS
+    'Oldest date a transaction fetch has asked for. NULL means the walk has not started; the next sync seeds it from the oldest row already held.';
+
+COMMENT ON COLUMN "public"."finance_truelayer_connection"."backfill_complete" IS
+    'True once the provider returned nothing for consecutive older windows, which is how its retention limit is discovered rather than assumed.';
+
 CREATE TABLE IF NOT EXISTS "public"."finance_truelayer_source_sync" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
     "connection_id" "uuid" NOT NULL,
@@ -421,6 +462,9 @@ CREATE TABLE IF NOT EXISTS "public"."finance_truelayer_source_sync" (
 );
 
 ALTER TABLE "public"."finance_truelayer_source_sync" OWNER TO "postgres";
+
+COMMENT ON TABLE "public"."finance_truelayer_source_sync" IS
+    'Resumable TrueLayer history cursor per consented account or card.';
 
 -- Durable log of each TrueLayer bank sync run, nightly (pg_cron) or manual
 -- (an admin action), so the finance UI can show sync history and a missed
@@ -515,6 +559,9 @@ CREATE TABLE IF NOT EXISTS "public"."finance_truelayer_oauth_states" (
 
 ALTER TABLE "public"."finance_truelayer_oauth_states" OWNER TO "postgres";
 
+COMMENT ON TABLE "public"."finance_truelayer_oauth_states" IS
+    'One-time, SHA-256-hashed TrueLayer OAuth states. Rows are consumed before token exchange.';
+
 CREATE TABLE IF NOT EXISTS "public"."finance_user_holidays" (
     "id" "text" NOT NULL,
     "is_default" boolean DEFAULT false NOT NULL,
@@ -555,10 +602,24 @@ CREATE TABLE IF NOT EXISTS "public"."finance_profiles" (
     "pension_growth_percent" numeric DEFAULT 4.5 NOT NULL,
     "emoji" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    CONSTRAINT "finance_profiles_retirement_age_check" CHECK ("retirement_age" BETWEEN 40 AND 100),
+    CONSTRAINT "finance_profiles_birth_year_check" CHECK ("birth_year" IS NULL OR "birth_year" BETWEEN 1900 AND 2100)
 );
 
 ALTER TABLE "public"."finance_profiles" OWNER TO "postgres";
+
+COMMENT ON COLUMN "public"."finance_profiles"."is_public" IS
+    'Marks a profile as safe to show publicly. Carries no privilege on its own: no RLS policy reads it yet, and anon holds no SELECT on any finance table.';
+
+COMMENT ON COLUMN "public"."finance_profiles"."birth_year" IS
+    'Year of birth. A year is all the pension projection needs, and profiles may hold family members, so nothing more precise is stored.';
+
+COMMENT ON COLUMN "public"."finance_profiles"."retirement_age" IS
+    'Age the pension is projected to. Defaults to the UK state pension age.';
+
+COMMENT ON COLUMN "public"."finance_profiles"."pension_growth_percent" IS
+    'Assumed annual growth AFTER inflation, so projections are in today''s money. Long-run global equity returns sit around 4-5% real.';
 
 CREATE TABLE IF NOT EXISTS "public"."finance_profile_transfers" (
     "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
@@ -2216,7 +2277,10 @@ DROP POLICY IF EXISTS "Admin delete uk_bank_holidays" ON "public"."uk_bank_holid
 CREATE POLICY "Admin delete uk_bank_holidays" ON "public"."uk_bank_holidays"
     FOR DELETE TO "authenticated" USING ((SELECT "public"."is_admin"()));
 
-GRANT SELECT ON TABLE "public"."uk_bank_holidays" TO "anon", "authenticated";
+REVOKE ALL ON TABLE "public"."uk_bank_holidays" FROM PUBLIC, "anon";
+GRANT SELECT ON TABLE "public"."uk_bank_holidays" TO "anon";
+REVOKE ALL ON TABLE "public"."uk_bank_holidays" FROM "authenticated";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."uk_bank_holidays" TO "authenticated";
 GRANT ALL ON TABLE "public"."uk_bank_holidays" TO "service_role";
 
 CREATE TABLE IF NOT EXISTS "public"."finance_transaction_netting" (

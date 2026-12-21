@@ -276,6 +276,27 @@ CREATE TABLE IF NOT EXISTS "public"."tv_shows" (
 
 ALTER TABLE "public"."tv_shows" OWNER TO "postgres";
 
+COMMENT ON COLUMN "public"."movies"."platforms" IS
+    'All matched UK streaming platforms from TMDB watch/providers in allowlist order. Null until synced; platform remains the primary display value.';
+
+COMMENT ON COLUMN "public"."tv_shows"."platforms" IS
+    'All matched UK streaming platforms from TMDB watch/providers in allowlist order. Null until synced; platform remains the primary display value.';
+
+COMMENT ON COLUMN "public"."movies"."watch_links" IS
+    'Map of tracked UK platform display names to verified https deep-link URLs (from TMDB homepage and Wikidata streaming IDs). Falls back to provider search URL when absent.';
+
+COMMENT ON COLUMN "public"."tv_shows"."watch_links" IS
+    'Map of tracked UK platform display names to verified https deep-link URLs (from TMDB homepage and Wikidata streaming IDs). Falls back to provider search URL when absent.';
+
+COMMENT ON COLUMN "public"."movies"."franchise" IS
+    'Optional custom franchise name assigned in the library (e.g. "Marvel Cinematic Universe"). Null means not assigned.';
+
+COMMENT ON COLUMN "public"."tv_shows"."franchise" IS
+    'Optional custom franchise name assigned in the library (e.g. "Taylor Sheridan Universe"). Null means not assigned.';
+
+COMMENT ON COLUMN "public"."tv_shows"."tmdb_episode_group_id" IS
+    'Optional TMDB episode group id used instead of default TMDB seasons (e.g. anime whose seasons are merged into S1). Set to ''none'' to force default TMDB seasons.';
+
 COMMENT ON COLUMN "public"."movies"."additional_franchises" IS
     'Extra owner-chosen Library Franchise groups, alongside the primary franchise.';
 
@@ -329,6 +350,12 @@ CREATE TABLE IF NOT EXISTS "public"."weekly_schedule" (
 );
 
 ALTER TABLE "public"."weekly_schedule" OWNER TO "postgres";
+
+COMMENT ON COLUMN "public"."weekly_schedule"."scheduled_date" IS
+    'Optional one-off calendar date. NULL is used by recurring weekly entries.';
+
+COMMENT ON COLUMN "public"."weekly_schedule"."schedule_mode" IS
+    'weekly keeps a title on its release weekday; date places it on scheduled_date once.';
 
 CREATE SEQUENCE IF NOT EXISTS "public"."weekly_schedule_id_seq"
     AS integer
@@ -613,6 +640,8 @@ CREATE TRIGGER "tr_log_movie_watchlist_event" AFTER UPDATE OF "platform" ON "pub
 
 -- Grants
 
+REVOKE ALL ON TABLE "public"."favourites" FROM PUBLIC, "anon";
+
 GRANT SELECT ON TABLE "public"."favourites" TO "anon";
 
 REVOKE ALL ON TABLE "public"."favourites" FROM "authenticated";
@@ -649,6 +678,8 @@ GRANT ALL ON SEQUENCE "public"."sync_log_id_seq" TO "authenticated";
 
 GRANT ALL ON SEQUENCE "public"."sync_log_id_seq" TO "service_role";
 
+REVOKE ALL ON TABLE "public"."tv_show_episodes" FROM PUBLIC, "anon";
+
 GRANT SELECT ON TABLE "public"."tv_show_episodes" TO "anon";
 
 REVOKE ALL ON TABLE "public"."tv_show_episodes" FROM "authenticated";
@@ -660,6 +691,8 @@ GRANT ALL ON TABLE "public"."tv_show_episodes" TO "service_role";
 GRANT ALL ON SEQUENCE "public"."tv_show_episodes_id_seq" TO "authenticated";
 
 GRANT ALL ON SEQUENCE "public"."tv_show_episodes_id_seq" TO "service_role";
+
+REVOKE ALL ON TABLE "public"."tv_show_seasons" FROM PUBLIC, "anon";
 
 GRANT SELECT ON TABLE "public"."tv_show_seasons" TO "anon";
 
@@ -686,6 +719,8 @@ GRANT ALL ON TABLE "public"."tv_shows" TO "service_role";
 GRANT ALL ON SEQUENCE "public"."tv_shows_id_seq" TO "authenticated";
 
 GRANT ALL ON SEQUENCE "public"."tv_shows_id_seq" TO "service_role";
+
+REVOKE ALL ON TABLE "public"."weekly_schedule" FROM PUBLIC, "anon";
 
 GRANT SELECT ON TABLE "public"."weekly_schedule" TO "anon";
 
@@ -1242,17 +1277,8 @@ GRANT EXECUTE ON FUNCTION "public"."reorder_viewing_order"(integer, integer[]) T
 -- reasoning is there); 20261024150000 has since narrowed it on these tables to
 -- SELECT, INSERT, UPDATE and DELETE. `service_role` keeps ALL, and so does
 -- `authenticated` on the sequences.
-
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON TABLE
-  "public"."favourites",
-  "public"."movies",
-  "public"."tv_show_episodes",
-  "public"."tv_show_seasons",
-  "public"."tv_shows",
-  "public"."weekly_schedule",
-  "public"."viewing_orders",
-  "public"."viewing_order_entries"
-FROM "anon";
+-- Each table states this beside its own grants, as REVOKE ALL then GRANT SELECT:
+-- a list of verbs would miss a privilege Postgres adds later (17 added MAINTAIN).
 
 -- anon holds no INSERT on any of these tables, so it needs neither USAGE nor
 -- the UPDATE that nextval()/setval() require on their id counters.
@@ -1606,6 +1632,9 @@ ALTER TABLE "public"."watchlist_ratings" OWNER TO "postgres";
 COMMENT ON TABLE "public"."watchlist_ratings" IS
     'The owner''s scores for films, shows, seasons and episodes; publicly readable since 2026-11-18 (the owner''s choice), written only by the admin; exactly one target per row.';
 
+COMMENT ON COLUMN "public"."watchlist_ratings"."rated_at" IS
+    'When the score was first given (or imported from Trakt). Preserved when the rating is later edited, unlike updated_at.';
+
 ALTER TABLE "public"."watchlist_ratings" ENABLE ROW LEVEL SECURITY;
 
 -- Public read, deliberately: the owner chose to publish their scores. Writes
@@ -1826,6 +1855,9 @@ CREATE OR REPLACE FUNCTION "public"."prune_unowned_tv_seasons"(p_ids integer[])
 DECLARE
   v_deleted integer[];
 BEGIN
+  -- Lock child episodes then parent seasons in id order, matching
+  -- tr_update_season_watched's lock order to prevent deadlocks while
+  -- serialising against concurrent watches and FK FOR KEY SHARE inserts.
   PERFORM 1
   FROM public.tv_show_episodes e
   WHERE e.season_id = ANY (p_ids)
@@ -2088,7 +2120,9 @@ CREATE POLICY "Admin delete watchlist_subscriptions"
     USING ((SELECT "public"."is_admin"()));
 
 REVOKE ALL ON TABLE "public"."watchlist_subscriptions" FROM PUBLIC, "anon";
-GRANT SELECT, INSERT, DELETE ON TABLE "public"."watchlist_subscriptions" TO "authenticated", "service_role";
+REVOKE ALL ON TABLE "public"."watchlist_subscriptions" FROM "authenticated";
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."watchlist_subscriptions" TO "authenticated";
+GRANT ALL ON TABLE "public"."watchlist_subscriptions" TO "service_role";
 
 CREATE OR REPLACE FUNCTION "public"."set_watch_links"(
     p_movies jsonb,
