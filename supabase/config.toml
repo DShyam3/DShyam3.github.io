@@ -26,10 +26,11 @@ max_rows = 1000
 [db]
 port = 54322
 shadow_port = 54320
-# Production runs Postgres 15 (supabase-postgres-15.8.x). Matching it locally is
-# the point of pinning this -- a 17 shadow database will happily accept SQL that
-# production rejects.
-major_version = 15
+# Production runs Postgres 17. Matching it locally is the point of pinning this --
+# a different major will happily accept SQL that
+# production rejects. The exact version comes from `supabase link`, not from here:
+# see "Running a local stack" in supabase/README.md before changing it.
+major_version = 17
 
 [db.pooler]
 enabled = false
@@ -70,16 +71,11 @@ refresh_token_reuse_interval = 10
 enable_signup = false
 
 [auth.email]
-# Turns the email provider on. The CLI maps this key to
-# GOTRUE_EXTERNAL_EMAIL_ENABLED, which gates sign-IN as well as sign-up, so
-# setting it false disables the site's password box entirely -- the local stack
-# rejected every attempt with `email_provider_disabled`, which reads like a bad
-# password rather than a missing setting.
-#
-# Registration is still closed: `enable_signup = false` under [auth] above sets
-# GOTRUE_DISABLE_SIGNUP, which is the global switch. The two keys share a name
-# and do different jobs.
-enable_signup = true
+# The whole email provider, sign-in included: with it off the site's password box
+# fails with `email_provider_disabled`, which reads like a bad password.
+# Registration is closed by `enable_signup = false` under [auth] above. Needs
+# CLI v3; v2 called this key `enable_signup`.
+enabled = true
 double_confirm_changes = true
 enable_confirmations = false
 

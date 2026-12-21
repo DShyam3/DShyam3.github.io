@@ -1,6 +1,6 @@
 # Supabase directory
 
-Project ref: `yvtiybyuifkiwyrnjebe` (Personal_Website, eu-west-2, Postgres 15).
+Project ref: `yvtiybyuifkiwyrnjebe` (Personal_Website, eu-west-2, Postgres 17).
 
 ## Layout
 
@@ -18,9 +18,9 @@ supabase/
   config.toml     Project link config. Committed -- holds only project_id.
 ```
 
-The repo can rebuild this database from empty. `supabase db diff --linked`
-reports **no schema changes**, meaning `migrations/` reproduces production
-exactly.
+The repo can rebuild this database from empty. Compared on 2026-12-21, a rebuilt
+stack matched production in every table, check, index, policy, grant and
+trigger; three functions differ only in their comments.
 
 ## Schema files
 
@@ -56,7 +56,7 @@ the list; the database itself is one command.
 ### 1. Create the project and link it
 
 ```bash
-npx supabase link --project-ref <your-ref>
+npx supabase link <your-ref>
 ```
 
 `config.toml` holds the project ref for the current project. Change it if you
@@ -65,12 +65,13 @@ are pointing at a new one.
 ### 2. Build the database
 
 ```bash
-npx supabase db push
+npx supabase db push --remote
 ```
 
-This replays `migrations/` from empty and produces the schema, RLS policies,
-grants, triggers and the storage bucket policies. No Docker needed -- only
-`db diff` wants Docker, and only to generate new migrations.
+These commands need CLI v3 or later, where `db push` without `--remote` goes to
+the local stack. This replays `migrations/` from empty and produces the schema,
+RLS policies, grants, triggers and the storage bucket policies. No Docker needed:
+only the local stack and drafting a migration want it.
 
 ### 3. Create the storage buckets
 
@@ -139,16 +140,23 @@ service role key to the vault -- neither goes in `.env`.
 
 ```bash
 # 1. edit the relevant file in supabase/schemas/
-# 2. generate the migration -- ALWAYS pass --schema public
-npx supabase db diff -f describe_the_change --schema public
-# 3. READ the generated SQL. See the warning below.
-# 4. apply
-npx supabase db push
+# 2. write the migration by hand, or generate a draft -- ALWAYS pass --schema public
+npx supabase db schema declarative sync --schema public --no-apply -f describe_the_change
+# 3. READ the generated SQL and delete what you did not change. See the warnings below.
+# 4. preview, then apply to the hosted project
+npx supabase db push --remote --dry-run
+npx supabase db push --remote
 ```
 
-`db diff` needs a running Docker daemon. It starts a throwaway Postgres
-matching your remote's version, replays `migrations/` into it, and compares
-that against your `schemas/` files. Your data never touches it.
+The draft needs a running Docker daemon. It starts a throwaway Postgres, replays
+`migrations/` into it, and compares that against your `schemas/` files. Your data
+never touches it. CLI v3 took this job away from `db diff`, which now compares
+`migrations/` with a live database and ignores `schemas/`.
+
+**The draft is not safe to push as it stands.** `schemas/` and `migrations/` have
+drifted (found 2026-12-21, full list in `REHAUL_PLAN.md`), so every draft also
+proposes changes you did not make: dropping three columns and three checks,
+replacing function bodies and widening some grants. Keep only your own lines.
 
 ### Always pass `--schema public`
 
@@ -195,7 +203,7 @@ sort after it:
 
 ### Migration timestamps
 
-The baseline is stamped `20260904130000`. `db diff` names new migrations with
+The baseline is stamped `20260904130000`. Generated migrations are named with
 the current wall-clock time, so anything generated before 13:00 on 2026-09-04
 sorted *before* the baseline and `db push` refused it. If that happens, rename
 the file to a later timestamp rather than passing `--include-all`.
@@ -295,9 +303,20 @@ that: it has its own account, and the synthetic `Demo` profile that migration
 `20260907090000_demo_profile.sql` creates gives it something to render.
 
 ```bash
-supabase start          # first run pulls images
-supabase db reset       # migrations, then seed.sql
+supabase start          # first run pulls images, runs the migrations, then seed.sql
+supabase db reset       # later, to wipe the data and rebuild
 npm run dev:test        # vite against localhost:54321
+```
+
+The stack copies the hosted project's exact versions (Postgres, API, sign-in,
+storage) from `supabase/.temp`, which only `supabase link` refreshes. After a
+hosted upgrade, link again and rebuild, or the old version comes back whatever
+`major_version` in `config.toml` says:
+
+```bash
+supabase link yvtiybyuifkiwyrnjebe
+supabase stop --no-backup   # deletes the local data
+supabase start
 ```
 
 `npm run dev:test` generates `.env.localstack.local` from `supabase status`, so

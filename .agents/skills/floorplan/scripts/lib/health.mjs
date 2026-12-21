@@ -1596,7 +1596,7 @@ export function buildHealth({ graph, scan, arch, root }) {
             `1. Read how the app uses each table: which pages read or write it, and whether rows belong to a user (for example a user_id column that should match auth.uid()).`,
             `2. Write one new migration (don't edit the old ones) that runs \`alter table <table> enable row level security;\` for each table, plus policies so the app keeps working: usually signed-in users can read and change only their own rows (\`using (auth.uid() = user_id)\`), and tables meant to be public get a read-only policy. Server code that uses the service-role key isn't affected by these rules.`,
             `3. Explain the policies to me in plain words before applying anything, and don't loosen any existing policy.`,
-            `4. Tell me how to apply the migration (for example \`supabase db push\`) and how to check, while signed out, that I can't read other people's rows.`,
+            `4. Tell me how to apply the migration (for example \`supabase db push --remote\`) and how to check, while signed out, that I can't read other people's rows.`,
           ].join('\n'),
         });
       }

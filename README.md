@@ -143,19 +143,22 @@ To set this up on a fresh project (one-time, run directly in the Supabase SQL Ed
 select vault.create_secret('<service role key from Project Settings > API>', 'service_role_key');
 ```
 
-Then apply the migrations with `supabase db push`.
+Then apply the migrations with `supabase db push --remote`.
 
 To check it's actually running: query `sync_log` (`sync_type = 'auto'`) or `cron.job_run_details` in the SQL Editor after the scheduled time passes. Known caveat: the schedule is UTC, so it drifts an hour relative to UK local time across the BST/GMT boundary — not worth over-engineering for a "keep it roughly fresh" job.
 
 ### Applying SQL migrations
 
 ```bash
-supabase db push
+supabase db push --remote --dry-run   # preview
+supabase db push --remote
 ```
 
+CLI v3 or later. Without `--remote` it pushes to the local stack, not the hosted project.
+
 Migration history is reconciled: everything lives in `supabase/migrations/`,
-starting from a baseline that reproduces production, and `supabase db diff
---linked` reports no drift. There are no loose `.sql` files at the top of
+starting from a baseline that reproduces production, and hosted
+matches it apart from comments inside three functions (compared 2026-12-21). There are no loose `.sql` files at the top of
 `supabase/` any more, and nothing needs pasting into the SQL Editor. See
 `supabase/README.md` for the directory layout and the declarative schema
 files.
@@ -164,9 +167,9 @@ files.
 
 **Frontend** (GitHub Pages): pushing to `main` triggers `.github/workflows/deploy.yml` — installs, runs lint plus application and Edge Function typechecks, tests, builds, and deploys `dist/` to Pages. Required repo secrets: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_TMDB_IMAGE_BASE_URL`, `VITE_ADMIN_EMAIL`.
 
-**Edge functions**: CI typechecks them, but deployment remains manual. Deploy `truelayer-sync` with the OAuth-state migration as one change (`supabase db push` followed by `supabase functions deploy truelayer-sync`).
+**Edge functions**: CI typechecks them, but deployment remains manual. Deploy `truelayer-sync` with the OAuth-state migration as one change (`supabase db push --remote` followed by `supabase functions deploy truelayer-sync`).
 
-**Database changes**: not part of CI either. Run `supabase db push` after adding a migration to `supabase/migrations/`.
+**Database changes**: not part of CI either. Run `supabase db push --remote` after adding a migration to `supabase/migrations/`.
 
 ## 🔡 Dot-matrix text system
 

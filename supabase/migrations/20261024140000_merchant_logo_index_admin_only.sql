@@ -107,7 +107,10 @@ BEGIN
     FROM pg_catalog.pg_class c
     CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) a
     WHERE c.oid = 'public.finance_merchant_logos'::pg_catalog.regclass
-      AND a.grantee = 'anon'::pg_catalog.regrole;
+      AND a.grantee = 'anon'::pg_catalog.regrole
+      -- Added after it was applied, for a from-empty replay: Postgres 17 has this
+      -- privilege and 15 did not. The REVOKE ALL below takes it away either way.
+      AND a.privilege_type <> 'MAINTAIN';
 
     IF v_privs IS DISTINCT FROM 'REFERENCES, SELECT, TRIGGER, TRUNCATE' THEN
         RAISE EXCEPTION 'Refusing to run: anon holds [%] on finance_merchant_logos, expected [REFERENCES, SELECT, TRIGGER, TRUNCATE]', v_privs;

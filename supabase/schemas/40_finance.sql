@@ -449,10 +449,6 @@ ALTER TABLE ONLY "public"."finance_sync_log"
     ADD CONSTRAINT "finance_sync_log_pkey" PRIMARY KEY ("id");
 
 ALTER TABLE ONLY "public"."finance_sync_log"
-    ADD CONSTRAINT "finance_sync_log_profile_id_fkey"
-    FOREIGN KEY ("profile_id") REFERENCES "public"."finance_profiles"("id") ON DELETE CASCADE;
-
-ALTER TABLE ONLY "public"."finance_sync_log"
     ADD CONSTRAINT "finance_sync_log_trigger_check"
     CHECK (("trigger" = ANY (ARRAY['scheduled'::"text", 'manual'::"text"])));
 
@@ -987,6 +983,10 @@ CREATE UNIQUE INDEX "idx_finance_profiles_self" ON "public"."finance_profiles" (
 -- auth user would otherwise scan every profile to find the owner_user_id to null.
 CREATE INDEX IF NOT EXISTS "idx_finance_profiles_owner_user_id"
     ON "public"."finance_profiles" ("owner_user_id");
+
+ALTER TABLE ONLY "public"."finance_sync_log"
+    ADD CONSTRAINT "finance_sync_log_profile_id_fkey"
+    FOREIGN KEY ("profile_id") REFERENCES "public"."finance_profiles"("id") ON DELETE CASCADE;
 
 ALTER TABLE ONLY "public"."finance_profile_transfers"
     ADD CONSTRAINT "finance_profile_transfers_pkey" PRIMARY KEY ("id");
