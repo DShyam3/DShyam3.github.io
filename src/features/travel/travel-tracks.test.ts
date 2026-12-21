@@ -44,6 +44,15 @@ describe('travel-tracks', () => {
     expect(parsed.points).toHaveLength(3);
   });
 
+  it('skips rows with no coordinates, falling back from an empty Position to lat and lon', () => {
+    const parsed = parseTrackFile('ts,lat,lon,position\n1,51,1, \n2,,,\n3,52,1,\n4,,,"53,1"', 'track.csv');
+    expect(parsed.points).toEqual([[51, 1], [52, 1], [53, 1]]);
+  });
+
+  it('refuses a CSV with a stray quote rather than losing the rows after it', () => {
+    expect(() => parseTrackFile('lat,lon,note\n51,0,ok\n52,1,5" hail\n53,2,ok\n54,3,ok', 'track.csv')).toThrow('Malformed CSV quoting');
+  });
+
   it('simplifies dense tracks down to <= 160 points while preserving endpoints', () => {
     const dense = Array.from({ length: 600 }, (_, i) => ({
       lat: 51.47 + (i / 599) * -10 + Math.sin(i / 25) * 0.4,

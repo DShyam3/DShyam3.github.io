@@ -7,12 +7,12 @@
  * cost basis or valuation as unknown rather than manufacturing a return.
  */
 
+import { parseDelimitedRows } from '@/lib/csv';
 import {
   cellAt,
   chooseDelimiter,
   findColumn,
   normaliseHeader,
-  parseDelimitedRows,
   parseStatementAmount,
 } from './statement-import';
 

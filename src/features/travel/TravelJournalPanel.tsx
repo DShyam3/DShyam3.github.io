@@ -4,11 +4,10 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
-import { safeHref } from '@/lib/safe-url';
 import { citySummary } from './journal-summary';
 import { useTravelPhoto, useTravelPhotos } from './journal-media';
 import { TravelJournalEditor, type JournalEdit } from './TravelJournalEditor';
-import type { CityIdentity, TravelMemory, TravelVisit } from './journal-types';
+import { isMemoryLink, type CityIdentity, type TravelMemory, type TravelVisit } from './journal-types';
 import type { JournalController } from './useTravelJournal';
 
 const ALL = '__all';
@@ -68,9 +67,8 @@ export function TravelJournalPanel({ city, journal, isAdmin, legacyVisited }: Pr
   }
 
   const memoryItem = (memory: TravelMemory) => {
-    const external = safeHref(memory.link_url);
-    const local = memory.link_url && /^\/(?!\/)[^\s\\]*$/.test(memory.link_url) ? memory.link_url : undefined;
-    const link = local ?? external;
+    const link = memory.link_url && isMemoryLink(memory.link_url) ? memory.link_url : undefined;
+    const local = link?.startsWith('/');
     return <article key={memory.id} className="space-y-2 rounded-xl border border-border/60 bg-background/40 p-3">
       <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h3 className="text-sm font-medium break-words">{memory.title}</h3>{memory.category && <p className="text-xs text-muted-foreground">{memory.category}</p>}</div>{isAdmin && <span className="text-xs text-muted-foreground">{memory.is_public ? 'Published' : 'Private'}</span>}</div>
       {memory.body && <p className="text-sm whitespace-pre-wrap break-words">{memory.body}</p>}

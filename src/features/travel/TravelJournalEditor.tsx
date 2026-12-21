@@ -13,7 +13,7 @@ import { formatRangeSummary, isoToEpochDay, type DateRangeValue } from '@/lib/mo
 import { uploadTravelPhoto } from './journal-media';
 import { StopSearchInput } from './StopSearchInput';
 import type { JournalController } from './useTravelJournal';
-import { MAX_SORT_ORDER, MIN_SORT_ORDER, type CityIdentity, TravelItinerary, TravelMemory, TravelTrip, TravelVisit } from './journal-types';
+import { isMemoryLink, MAX_SORT_ORDER, MIN_SORT_ORDER, type CityIdentity, TravelItinerary, TravelMemory, TravelTrip, TravelVisit } from './journal-types';
 
 export type JournalEdit =
   | { table: 'trips'; row?: TravelTrip }
@@ -90,8 +90,9 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
     }
     const city = cityOptions.find(option => option.city_key === cityKey);
     if ((edit.table === 'visits' || isMemory) && !city) { setError('Choose a city first.'); return; }
-    const link = optional('link_url');
-    if (link && (link.includes('\\') || !(/^https:\/\/[^\s]+$/i.test(link) || /^\/(?!\/)[^\s]*$/.test(link)))) { setError('Use an https link or a page path beginning with /.'); return; }
+    // A phone keyboard starts a typed link with a capital H.
+    const link = optional('link_url')?.replace(/^https:/i, 'https:') ?? null;
+    if (link && !isMemoryLink(link)) { setError('Use an https link, or a page path such as /books.'); return; }
     setSaving(true);
     setError('');
     try {

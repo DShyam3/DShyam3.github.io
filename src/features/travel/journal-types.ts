@@ -1,5 +1,12 @@
+import { safeHref } from '@/lib/safe-url';
+
 export const MIN_SORT_ORDER = 0;
 export const MAX_SORT_ORDER = 1_000_000;
+
+/** An https link or a page path. Never looser than the travel_memories.link_url check in 31_travel_journal.sql. */
+export const isMemoryLink = (link: string): boolean =>
+  link.length <= 2048 && !/[\s\\\p{Cc}]/u.test(link)
+  && (/^\/[^/]/.test(link) || (/^https:\/\/[^/]/.test(link) && safeHref(link) !== undefined));
 
 export interface JournalRow {
   id: string;

@@ -1,4 +1,4 @@
-import { parseDelimitedRows } from '@/lib/finance/statement-import';
+import { parseDelimitedRows } from '@/lib/csv';
 import { isCalendarDate, todayLocal } from './watched-when';
 
 export const LETTERBOXD_MAX_BYTES = 10 * 1024 * 1024; // per file

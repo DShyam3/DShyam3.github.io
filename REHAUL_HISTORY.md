@@ -4195,3 +4195,13 @@ Rejected: the browser's own storage. The record would differ per device and vani
 Rejected: a saved itinerary row marked as declined. Every Travel read, count and public query would then have to filter it out.
 
 Boundary: the record is not part of the portable backup, so a restore offers those rows again. A key changes if the CSV column mapping changes, and the row is then new again.
+
+### One CSV reader, strict only where it was — 2026-12-21
+
+Decision: Travel, Finance and Letterboxd imports read CSV through one function, `src/lib/csv.ts`. A `strict` flag refuses a stray or unclosed quote. Travel itineraries and recorded tracks set it; Finance and Letterboxd do not.
+
+Reason: three copies of the same reader disagreed about broken quoting. A lenient reader carries a stray quote across lines, which in a recorded track would store a shorter route with no error.
+
+Rejected: strict for Finance too. A bank file with quote marks inside a description imports today and would be refused.
+
+Boundary: the readers in `supabase/functions/news-sync` and `scripts/build-airport-countries.mjs` run outside the site and keep their own.

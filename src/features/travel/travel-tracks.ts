@@ -1,3 +1,4 @@
+import { parseDelimitedRows } from '@/lib/csv';
 import { haversineKm, validCoord, type GeoPoint } from './travel-routes';
 
 export const TRACK_FILE_MAX_BYTES = 10 * 1024 * 1024;
@@ -136,46 +137,20 @@ function parseGpx(text: string): GeoPoint[] {
   return points;
 }
 
-function splitCsvLine(line: string): string[] {
-  const out: string[] = [];
-  let cur = '';
-  let quoted = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (quoted) {
-      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; }
-      else if (ch === '"') quoted = false;
-      else cur += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') { out.push(cur.trim()); cur = ''; }
-    else cur += ch;
-  }
-  out.push(cur.trim());
-  return out;
-}
-
 function parseTrackCsv(text: string): GeoPoint[] {
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
-  if (lines.length < 3) return [];
-  const headers = splitCsvLine(lines[0]).map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  // Strict: a stray quote would otherwise swallow the rows after it and store a shorter route.
+  const rows = parseDelimitedRows(text.replace(/^\uFEFF/, ''), ',', true);
+  if (rows.length < 3) return [];
+  const headers = rows[0].map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
   const posIdx = headers.indexOf('position');
   const latIdx = headers.findIndex(h => h === 'lat' || h === 'latitude');
   const lonIdx = headers.findIndex(h => h === 'lon' || h === 'lng' || h === 'longitude');
   if (posIdx < 0 && (latIdx < 0 || lonIdx < 0)) return [];
 
   const points: GeoPoint[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const cols = splitCsvLine(lines[i]);
-    let lat = NaN;
-    let lon = NaN;
-    if (posIdx >= 0 && cols[posIdx]) {
-      const [a, b] = cols[posIdx].split(',');
-      lat = Number(a);
-      lon = Number(b);
-    } else if (latIdx >= 0 && lonIdx >= 0) {
-      lat = Number(cols[latIdx]);
-      lon = Number(cols[lonIdx]);
-    }
+  for (const cols of rows.slice(1)) {
+    const [lat, lon] = (cols[posIdx]?.trim() ? cols[posIdx].split(',') : [cols[latIdx], cols[lonIdx]])
+      .map(value => value?.trim() ? Number(value) : NaN);
     if (validCoord(lat, lon)) points.push({ lat, lon });
   }
   return points;

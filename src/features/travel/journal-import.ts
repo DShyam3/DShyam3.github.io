@@ -1,4 +1,5 @@
-import { MAX_SORT_ORDER, MIN_SORT_ORDER, type JournalDraft, type TravelItinerary, type TravelJournal, type TravelMemory, type TravelTrip, type TravelVisit } from './journal-types';
+import { parseDelimitedRows } from '@/lib/csv';
+import { isMemoryLink, MAX_SORT_ORDER, MIN_SORT_ORDER, type JournalDraft, type TravelItinerary, type TravelJournal, type TravelMemory, type TravelTrip, type TravelVisit } from './journal-types';
 
 export const TRAVEL_IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 export const TRAVEL_IMPORT_MAX_ROWS = 2000;
@@ -53,36 +54,10 @@ function assertSize(text: string) {
   if (new TextEncoder().encode(text).length > TRAVEL_IMPORT_MAX_BYTES) throw new Error('Choose a file smaller than 5 MB.');
 }
 
-/** Quoted commas/newlines are supported; malformed quoting never silently changes columns. */
-function csvRows(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [], cell = '', quoted = false, closed = false;
-  const finishRow = () => {
-    row.push(cell);
-    if (row.some(value => value.trim())) rows.push(row);
-    if (rows.length > TRAVEL_IMPORT_MAX_ROWS + 1) throw new Error('Import at most 2,000 rows at a time.');
-    row = []; cell = ''; closed = false;
-  };
-  for (let i = 0; i < text.length; i++) {
-    const char = text[i];
-    if (quoted) {
-      if (char === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-      else if (char === '"') { quoted = false; closed = true; }
-      else cell += char;
-    } else if (char === ',' ) { row.push(cell); cell = ''; closed = false; }
-    else if (char === '\r' || char === '\n') { if (char === '\r' && text[i + 1] === '\n') i++; finishRow(); }
-    else if (char === '"' && cell === '' && !closed) quoted = true;
-    else if (char === '"' || (closed && char.trim())) throw new Error('Malformed CSV quoting. Export the file again.');
-    else if (!closed) cell += char;
-  }
-  if (quoted) throw new Error('Unclosed quoted field in CSV.');
-  finishRow();
-  return rows;
-}
-
 export function parseTravelCsv(text: string, mapping?: TravelColumnMapping, sourceName = 'CSV import'): TravelImportResult {
   assertSize(text);
-  const [rawHeaders = [], ...records] = csvRows(text.replace(/^\uFEFF/, ''));
+  const [rawHeaders = [], ...records] = parseDelimitedRows(text.replace(/^\uFEFF/, ''), ',', true);
+  if (records.length > TRAVEL_IMPORT_MAX_ROWS) throw new Error('Import at most 2,000 rows at a time.');
   const headers = rawHeaders.map(value => value.trim());
   if (new Set(headers).size !== headers.length || headers.some(header => !header)) throw new Error('CSV headers must be unique and nonempty.');
   const columns = { ...inferTravelColumns(headers), ...mapping };
@@ -299,8 +274,7 @@ export function validateTravelBackup(text: string): TravelBackup {
     const record = { ...base(row), ...city(row), trip_id: idField(row, 'trip_id', true), visit_id: idField(row, 'visit_id', true), kind: enumField(row, 'kind', ['note', 'favourite', 'photo']), title: stringField(row, 'title'), body: stringField(row, 'body', 20000), category: stringField(row, 'category', 100), link_url: stringField(row, 'link_url', 2048, true), photo_path: stringField(row, 'photo_path', 100, true), is_cover: booleanField(row, 'is_cover'), sort_order: row.sort_order as number };
     if (!Number.isSafeInteger(record.sort_order) || record.sort_order < MIN_SORT_ORDER || record.sort_order > MAX_SORT_ORDER) throw new Error(`Photo ordering must be between ${MIN_SORT_ORDER} and ${MAX_SORT_ORDER}.`);
     if (record.is_cover && record.kind !== 'photo') throw new Error('Only photos may be covers.');
-    if (record.link_url && !(/^https:\/\/[^\s\\]+$/.test(record.link_url) || /^\/(?!\/)[^\s\\]+$/.test(record.link_url))) throw new Error('Invalid memory link.');
-    if (record.link_url?.startsWith('https://')) { try { if (new URL(record.link_url).protocol !== 'https:') throw new Error(); } catch { throw new Error('Invalid memory link.'); } }
+    if (record.link_url !== null && !isMemoryLink(record.link_url)) throw new Error('Invalid memory link.');
     if (record.kind === 'photo') {
       const [owner, filename, extra] = (record.photo_path ?? '').split('/');
       if (owner !== record.owner_id || extra || !filename?.endsWith('.jpg') || !uuid.test(filename.slice(0, -4))) throw new Error('Invalid private photo path.');

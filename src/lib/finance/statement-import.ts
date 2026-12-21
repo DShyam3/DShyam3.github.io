@@ -7,6 +7,8 @@
  * here. The import dialog decides what to persist; this module only parses.
  */
 
+import { parseDelimitedRows } from '@/lib/csv';
+
 export type StatementFormat = 'csv' | 'ofx';
 export type NumericDateOrder = 'day-first' | 'month-first';
 export type AmountConvention = 'bank-signed' | 'outflow-positive';
@@ -148,40 +150,6 @@ export const parseStatementAmount = (value: string): number | undefined => {
 const cleanDescription = (value: string) => {
   const cleaned = value.replace(/\s+/g, ' ').trim();
   return cleaned.slice(0, MAX_DESCRIPTION_LENGTH) || 'Statement transaction';
-};
-
-/** RFC 4180-style rows, including quoted commas and newlines. */
-export const parseDelimitedRows = (text: string, delimiter: string): string[][] => {
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = '';
-  let quoted = false;
-
-  for (let index = 0; index < text.length; index += 1) {
-    const char = text[index];
-    if (char === '"') {
-      if (quoted && text[index + 1] === '"') {
-        cell += '"';
-        index += 1;
-      } else {
-        quoted = !quoted;
-      }
-    } else if (char === delimiter && !quoted) {
-      row.push(cell);
-      cell = '';
-    } else if ((char === '\n' || char === '\r') && !quoted) {
-      if (char === '\r' && text[index + 1] === '\n') index += 1;
-      row.push(cell);
-      if (row.some(value => value.trim())) rows.push(row);
-      row = [];
-      cell = '';
-    } else {
-      cell += char;
-    }
-  }
-  row.push(cell);
-  if (row.some(value => value.trim())) rows.push(row);
-  return rows;
 };
 
 export const chooseDelimiter = (text: string) => {
