@@ -1339,7 +1339,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."finance_account_balance_
  * Records today's position for every profile.
  *
  * Mirrors what the app derives on screen: assets are the positive bank
- * balances, liabilities are the overdrawn ones plus the outstanding debt
+ * balances plus investment holdings with a known price, liabilities are
+ * the overdrawn ones plus the outstanding debt
  * balances. Template rows (profile_id IS NULL) are excluded -- they are
  * seed data, not anyone's money.
  */

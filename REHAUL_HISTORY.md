@@ -4221,3 +4221,9 @@ One applied migration was edited for replay only: the guard in `20261024140000` 
 Decision: both workflows, the Node types and the `engines` field moved from 22 to 24. TypeScript's `lib` moved from ES2020 to ES2022, because the older Node types had been supplying `Array.prototype.at` unnoticed; the code already used it.
 
 Rejected: Node 26, which is also in long-term support. 24 was the planned step and is supported until April 2028.
+
+### The schema files' versions of two functions win — 2026-12-21
+
+Decision: `capture_finance_snapshots` and `import_watch_history` take the bodies `supabase/schemas/` held, in migration `20261221205705`, rather than the schema files taking the database's.
+
+Reason: both were the intended behaviour. The import's guards shipped in `20261118190243` and were lost when `20261125210500` replaced the whole function to add `rated_at`; nothing tested them, so nothing noticed. The snapshot had been written to count priced holdings, matching the net worth the app works out, but never shipped. Each now has a SQL test that fails on the old body; those tests and the drift check are run by hand, not in CI.

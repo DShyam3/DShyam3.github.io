@@ -257,19 +257,10 @@ What was checked, and how, is in `SECURITY.md`.
 
 **Code:**
 
-- Two functions hold logic in `supabase/schemas/` that the database does not run.
-  Everything else in the `public` schema matches the migrations (compared 2026-12-21).
-  Each needs a decision: ship the schema version in a new migration, or put the
-  database's version in the schema file.
-  - `capture_finance_snapshots` counts priced investment holdings. No hosted profile
-    has any yet; once one does, stored net worth months leave them out and
-    reconstructed months include them.
-  - `import_watch_history` ignores watch dates more than a day ahead or on
-    unreleased titles, and also marks an episode whose `watched` is NULL.
-    `20261118190243` shipped this; `20261125210500` replaced the function without it.
-    The schema version keeps the later `rated_at` handling.
-  - Done when `supabase db schema declarative sync --schema public --exit-code` finds
-    nothing; then drop the note about both from `supabase/README.md`.
+- Apply `20261221205705` to hosted (`supabase db push --remote`, preview with
+  `--dry-run`). Until then the nightly net worth snapshot leaves out investment
+  holdings and the watch history import keeps future dates. Check first that no
+  hosted holding has a known price, or its stored months stay without it.
 - `file-signature.ts` reads 32 bytes. A HEIC with a generic major brand (`mif1`
   or `msf1`) is refused when its HEVC brand is fifth or later in the compatible
   list, or when its `ftyp` box size is 0. It fails safe; widen the read only if a

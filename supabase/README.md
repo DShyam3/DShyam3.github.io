@@ -153,10 +153,10 @@ The draft needs a running Docker daemon. It starts a throwaway Postgres, replays
 never touches it. CLI v3 took this job away from `db diff`, which now compares
 `migrations/` with a live database and ignores `schemas/`.
 
-**Every draft also replaces two functions you did not touch**,
-`capture_finance_snapshots` and `import_watch_history`, until the decision on them
-in `REHAUL_PLAN.md` is made. Delete both from the draft. Anything else you did not
-change means `schemas/` has fallen behind again: fix the schema file, not the draft.
+A draft should hold only your change. Anything else in it means `schemas/` and
+`migrations/` disagree, and either can be the wrong one. Where a migration lost
+logic the schema file still holds, ship it in a new migration (as
+`20261221205705` did); otherwise fix the schema file. Never just delete the line.
 
 ### Always pass `--schema public`
 
