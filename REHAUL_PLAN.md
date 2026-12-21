@@ -257,10 +257,6 @@ What was checked, and how, is in `SECURITY.md`.
 
 **Code:**
 
-- Apply `20261221205705` to hosted (`supabase db push --remote`, preview with
-  `--dry-run`). Until then the nightly net worth snapshot leaves out investment
-  holdings and the watch history import keeps future dates. Check first that no
-  hosted holding has a known price, or its stored months stay without it.
 - `file-signature.ts` reads 32 bytes. A HEIC with a generic major brand (`mif1`
   or `msf1`) is refused when its HEVC brand is fifth or later in the compatible
   list, or when its `ftyp` box size is 0. It fails safe; widen the read only if a
