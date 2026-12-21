@@ -97,6 +97,31 @@ describe('parsePayee', () => {
     expect(parsePayee({ name: 'From Chase Brown', amount: -5 }, false)?.key).toBe('BROWN C');
   });
 
+  it('reads a brand that is also a surname, with lone initials, as the person', () => {
+    expect(parsePayee({ name: 'COSTA J', amount: 5 }, false)).toEqual({ key: 'COSTA J', name: 'J Costa', reference: '' });
+    // The same key as the person's other rows, so they add up in one place.
+    expect(parsePayee({ name: 'COSTA J A Dinner', amount: 5 }, false)?.key).toBe('COSTA J');
+    expect(parsePayee({ name: 'From Jamie Costa', amount: -5 }, false)?.key).toBe('COSTA J');
+    for (const name of ['COSTA', 'COSTA COFFEE', 'COSTA LEEDS', 'COSTA 4 LEEDS']) {
+      expect(parsePayee({ name, amount: 5 }, false), name).toBeNull();
+    }
+    expect(parsePayee({ name: 'COSTA J', amount: 5 }, true)).toBeNull();
+  });
+
+  it('never reads a trade as a surname', () => {
+    for (const name of [
+      'A B HARDWARE', 'A J WINES', 'A J WINES Leeds', 'J J FOOD SERVICE', 'KEBAB K', 'CAFE J', 'HILL TAXIS A', 'NEXT A LUNCH', 'To Hill Motors',
+    ]) {
+      expect(parsePayee({ name, amount: 5 }, false), name).toBeNull();
+    }
+    // The reference is the payer's own words, so a trade there says nothing about who was paid.
+    expect(parsePayee({ name: 'RIVERA S Pizza', amount: 5 }, false)?.key).toBe('RIVERA S');
+    expect(parsePayee({ name: 'S RIVERA Taxis', amount: 5 }, false)?.key).toBe('RIVERA S');
+    // Trades that are common surnames stay people.
+    expect(parsePayee({ name: 'BAKER J', amount: 5 }, false)?.key).toBe('BAKER J');
+    expect(parsePayee({ name: 'J BARBER', amount: 5 }, false)?.key).toBe('BARBER J');
+  });
+
   it('falls back to merchant and collapses spaces', () => {
     expect(parsePayee({ name: '', merchant: 'To   Jo   Park', amount: 5 }, false)?.key).toBe('PARK J');
   });
@@ -119,7 +144,7 @@ describe('fingerprints', () => {
 
 describe('summarisePeople: people', () => {
   it('empty input gives empty arrays', () => {
-    expect(run([])).toEqual({ people: [], suggestions: [], openShares: [] });
+    expect(run([])).toEqual({ people: [], hidden: [], suggestions: [], openShares: [] });
   });
 
   it('single row, totals, and display name from the longest first-name-first form', () => {
@@ -173,6 +198,26 @@ describe('summarisePeople: people', () => {
     const hidden = run(rows, { dismissed: new Set([hideFingerprint('PARK J')]) });
     expect(hidden.people).toEqual([]);
     expect(hidden.suggestions).toEqual([]);
+    expect(hidden.hidden).toEqual([{ key: 'PARK J', name: 'Jo Park', recent: true }]);
+  });
+
+  it('lists everyone hidden by name, even with no recent or no loaded payment', () => {
+    const s = run([
+      tx('a', 'To Sam Rivera - Chase', 20, '2026-12-01'),
+      tx('b', 'PARK J rent', 20, '2026-12-01'),
+      tx('old', 'To Priya Nair', 10, '2025-01-05'),
+    ], {
+      dismissed: new Set([
+        hideFingerprint('RIVERA S'), hideFingerprint('NAIR P'), hideFingerprint('COX M'),
+        settledFingerprint('a'), matchFingerprint('a', 'b'),
+      ]),
+    });
+    expect(s.people.map(p => p.key)).toEqual(['PARK J']);
+    expect(s.hidden).toEqual([
+      { key: 'COX M', name: 'COX M', recent: false },
+      { key: 'NAIR P', name: 'Priya Nair', recent: false },
+      { key: 'RIVERA S', name: 'Sam Rivera', recent: true },
+    ]);
   });
 });
 

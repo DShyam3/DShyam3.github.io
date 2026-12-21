@@ -571,6 +571,17 @@ function useProvideFinanceData() {
     if (sideRowsForRef.current.get(list) === profileId) sideRowsForRef.current.delete(list);
     return read(profileId);
   };
+  /**
+   * Shows a saved change straight away, then reads the list again. That read
+   * may fail: the rows on screen already hold the save, so they are kept.
+   */
+  const showSavedChange = (list: string, show: () => void, read: (forProfile: string | null) => Promise<void>) => {
+    if (profileId !== currentProfileRef.current) return;
+    // A read already out predates the save and would undo the change.
+    sideReadOrderRef.current.saved(list);
+    show();
+    void read(profileId);
+  };
   // The selected profile, current as of the last render. A load started from
   // an older closure -- a bank sync's refresh bound to the profile it began
   // on -- is dropped once another profile is selected.
@@ -1329,14 +1340,20 @@ function useProvideFinanceData() {
     /* onConflict names the composite unique index exactly. The single-column
        form is what broke the payslip confirm above with Postgres 42P10, after
        a later migration made that index profile-scoped. */
+    const link: StoredTransferLink = {
+      id: `transfer_link_${outflowTransactionId}_${inflowTransactionId}`,
+      outflowTransactionId,
+      inflowTransactionId,
+      confirmedAt: new Date().toISOString(),
+    };
     const { error } = await supabase
       .from('finance_transfer_links')
       .upsert({
-        id: `transfer_link_${outflowTransactionId}_${inflowTransactionId}`,
+        id: link.id,
         profile_id: profileId,
         outflow_transaction_id: outflowTransactionId,
         inflow_transaction_id: inflowTransactionId,
-        confirmed_at: new Date().toISOString(),
+        confirmed_at: link.confirmedAt,
       }, { onConflict: 'profile_id,outflow_transaction_id' });
     if (error) {
       toast({
@@ -1346,7 +1363,8 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await rereadAfterSave('transfer_links', fetchTransferLinks);
+    // Each side has one link, so this one replaces any that either had.
+    showSavedChange('transfer_links', () => setTransferLinks(prev => [...prev.filter(l => l.outflowTransactionId !== outflowTransactionId && l.inflowTransactionId !== inflowTransactionId), link]), fetchTransferLinks);
     toast({ title: 'Marked as an internal transfer' });
     return true;
   };
@@ -1366,7 +1384,7 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await rereadAfterSave('transfer_links', fetchTransferLinks);
+    showSavedChange('transfer_links', () => setTransferLinks(prev => prev.filter(l => l.id !== id)), fetchTransferLinks);
     toast({ title: 'No longer counted as a transfer' });
     return true;
   };
@@ -1377,21 +1395,30 @@ function useProvideFinanceData() {
   ): Promise<boolean> => {
     if (!isAdmin || !profileId || !transactionNettingAvailable || profileId !== currentProfileRef.current) return false;
     const byInflow = new Map(matches.map(m => [m.inflowTransactionId, m.parentTransactionId]));
+    const saved = Array.from(byInflow, ([inflowTransactionId, parentTransactionId]): StoredTransactionNetting => ({
+      id: `tx_netting_${parentTransactionId}_${inflowTransactionId}`,
+      parentTransactionId,
+      inflowTransactionId,
+      kind,
+      createdAt: new Date().toISOString(),
+    }));
     const { error } = await supabase
       .from('finance_transaction_netting')
-      .upsert(Array.from(byInflow, ([inflowTransactionId, parentTransactionId]) => ({
-        id: `tx_netting_${parentTransactionId}_${inflowTransactionId}`,
+      .upsert(saved.map(n => ({
+        id: n.id,
         profile_id: profileId,
-        parent_transaction_id: parentTransactionId,
-        inflow_transaction_id: inflowTransactionId,
+        parent_transaction_id: n.parentTransactionId,
+        inflow_transaction_id: n.inflowTransactionId,
         kind,
       })), { onConflict: 'profile_id,inflow_transaction_id' });
     if (profileId !== currentProfileRef.current) return false;
-    await rereadAfterSave('transaction_netting', fetchTransactionNetting);
     if (error) {
+      // It may still have saved, so the list is read back rather than assumed.
+      await rereadAfterSave('transaction_netting', fetchTransactionNetting);
       toast({ title: 'Could not confirm transaction matches', description: 'Check the refreshed matches before retrying.', variant: 'destructive' });
       return false;
     }
+    showSavedChange('transaction_netting', () => setTransactionNetting(prev => [...prev.filter(n => !byInflow.has(n.inflowTransactionId)), ...saved]), fetchTransactionNetting);
     toast({ title: byInflow.size > 1 ? `${byInflow.size} refunds matched` : kind === 'refund' ? 'Matched as a refund' : 'Linked as a reimbursement' });
     return true;
   };
@@ -1414,24 +1441,17 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await rereadAfterSave('transaction_netting', fetchTransactionNetting);
+    showSavedChange('transaction_netting', () => setTransactionNetting(prev => prev.filter(n => n.id !== id)), fetchTransactionNetting);
     toast({ title: 'Netting removed' });
     return true;
   };
 
-  /** Shows a saved change to the dismissed list straight away. Reading it back instead could fail and empty the list. */
-  const showDismissedChange = (change: (list: Set<string>) => void) => {
-    if (profileId !== currentProfileRef.current) return;
-    // A read already out predates the save and would undo the change.
-    sideReadOrderRef.current.saved('dismissed_suggestions');
-    setDismissedSuggestions(prev => {
+  const showDismissedChange = (change: (list: Set<string>) => void) =>
+    showSavedChange('dismissed_suggestions', () => setDismissedSuggestions(prev => {
       const next = new Set(prev);
       change(next);
       return next;
-    });
-    // That read may have been the first, so the list still needs one.
-    if (sideRowsForRef.current.get('dismissed_suggestions') !== profileId) void fetchDismissedSuggestions(profileId);
-  };
+    }), fetchDismissedSuggestions);
 
   const dismissSuggestions = async (fingerprints: readonly string[]): Promise<boolean> => {
     if (!isAdmin || !profileId || fingerprints.length === 0) return false;
@@ -1458,7 +1478,7 @@ function useProvideFinanceData() {
   const dismissSuggestion = async (fingerprint: string): Promise<boolean> =>
     dismissSuggestions([fingerprint]);
 
-  const restoreSuggestion = async (fingerprint: string): Promise<boolean> => {
+  const restoreSuggestion = async (fingerprint: string, done = 'Back in suggestions'): Promise<boolean> => {
     if (!isAdmin || !profileId) return false;
     const { error } = await supabase
       .from('finance_dismissed_suggestions')
@@ -1467,14 +1487,14 @@ function useProvideFinanceData() {
       .eq('fingerprint', fingerprint);
     if (error) {
       toast({
-        title: 'Could not restore the suggestion',
+        title: 'Could not bring it back',
         description: 'Please try again.',
         variant: 'destructive',
       });
       return false;
     }
     showDismissedChange(list => list.delete(fingerprint));
-    toast({ title: 'Back in suggestions' });
+    toast({ title: done });
     return true;
   };
 
@@ -1484,14 +1504,20 @@ function useProvideFinanceData() {
   ): Promise<boolean> => {
     if (!isAdmin || !profileId) return false;
     // onConflict matches idx_finance_transfer_dismissals_profile_pair exactly.
+    const dismissal: StoredTransferDismissal = {
+      id: `transfer_dismissal_${outflowTransactionId}_${inflowTransactionId}`,
+      outflowTransactionId,
+      inflowTransactionId,
+      dismissedAt: new Date().toISOString(),
+    };
     const { error } = await supabase
       .from('finance_transfer_dismissals')
       .upsert({
-        id: `transfer_dismissal_${outflowTransactionId}_${inflowTransactionId}`,
+        id: dismissal.id,
         profile_id: profileId,
         outflow_transaction_id: outflowTransactionId,
         inflow_transaction_id: inflowTransactionId,
-        dismissed_at: new Date().toISOString(),
+        dismissed_at: dismissal.dismissedAt,
       }, { onConflict: 'profile_id,outflow_transaction_id,inflow_transaction_id' });
     if (error) {
       toast({
@@ -1501,7 +1527,7 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await rereadAfterSave('transfer_dismissals', fetchTransferDismissals);
+    showSavedChange('transfer_dismissals', () => setTransferDismissals(prev => [...prev.filter(d => d.id !== dismissal.id), dismissal]), fetchTransferDismissals);
     toast({ title: 'Pair dismissed' });
     return true;
   };
@@ -1546,14 +1572,20 @@ function useProvideFinanceData() {
   ): Promise<boolean> => {
     if (!isAdmin || !profileId) return false;
     // onConflict matches idx_finance_transfer_single_legs_profile_transaction.
+    const decision: StoredSingleLegDecision = {
+      id: `transfer_single_${transactionId}`,
+      transactionId,
+      verdict,
+      decidedAt: new Date().toISOString(),
+    };
     const { error } = await supabase
       .from('finance_transfer_single_legs')
       .upsert({
-        id: `transfer_single_${transactionId}`,
+        id: decision.id,
         profile_id: profileId,
         transaction_id: transactionId,
         verdict,
-        decided_at: new Date().toISOString(),
+        decided_at: decision.decidedAt,
       }, { onConflict: 'profile_id,transaction_id' });
     if (error) {
       toast({
@@ -1563,7 +1595,7 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await rereadAfterSave('transfer_single_legs', fetchTransferSingleLegs);
+    showSavedChange('transfer_single_legs', () => setTransferSingleLegs(prev => [...prev.filter(d => d.transactionId !== transactionId), decision]), fetchTransferSingleLegs);
     toast({
       title: verdict === 'internal'
         ? 'Counted as a move between your own accounts'
@@ -1587,7 +1619,7 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await rereadAfterSave('transfer_single_legs', fetchTransferSingleLegs);
+    showSavedChange('transfer_single_legs', () => setTransferSingleLegs(prev => prev.filter(d => d.id !== id)), fetchTransferSingleLegs);
     toast({ title: 'Back up for review' });
     return true;
   };
@@ -1607,7 +1639,7 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    await rereadAfterSave('transfer_dismissals', fetchTransferDismissals);
+    showSavedChange('transfer_dismissals', () => setTransferDismissals(prev => prev.filter(d => d.id !== id)), fetchTransferDismissals);
     toast({ title: 'Pair restored for review' });
     return true;
   };
@@ -2008,7 +2040,7 @@ function useProvideFinanceData() {
           selfProfileRes,
           categoryRulesRes
         ] = await Promise.all([
-          scoped(supabase.from('finance_settings').select('id, is_default, gross_salary, pension_type, personal_pension_percent, employer_pension_percent, student_loan_plan, tax_code, personal_allowance, weekends, bank_holidays, work_holidays, working_hours_per_day, tax_year, uk_region, pay_day_of_month, payday_schedule, payday_weekday, payday_biweekly_anchor, active_savings_types, birthday_leave_enabled, birthday_leave_rule, birthday_month, birthday_day, package_benefits, leave_policy, updated_at')),
+          scoped(supabase.from('finance_settings').select('id, is_default, gross_salary, pension_type, pension_type_before, pension_type_since, personal_pension_percent, employer_pension_percent, student_loan_plan, tax_code, personal_allowance, weekends, bank_holidays, work_holidays, working_hours_per_day, tax_year, uk_region, pay_day_of_month, payday_schedule, payday_weekday, payday_biweekly_anchor, active_savings_types, birthday_leave_enabled, birthday_leave_rule, birthday_month, birthday_day, package_benefits, leave_policy, updated_at')),
           selectAllPages((from, to) => scoped(supabase.from('finance_user_holidays').select('id, is_default, start_date, end_date, occasion, count, type, half_day', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_goals').select('id, is_default, name, target_amount, current_amount, target_date, is_emergency_fund, monthly_contribution, start_date, status, emoji', { count: 'exact' }))
@@ -2172,6 +2204,8 @@ function useProvideFinanceData() {
           const loadedSettings: FinanceSettings = {
             grossSalary: Number(activeSettings.gross_salary) || 0,
             pensionType: asPensionType(activeSettings.pension_type),
+            pensionTypeBefore: activeSettings.pension_type_before ? asPensionType(activeSettings.pension_type_before) : null,
+            pensionTypeSince: activeSettings.pension_type_since,
             personalPensionPercent: Number(activeSettings.personal_pension_percent) || 0,
             employerPensionPercent: Number(activeSettings.employer_pension_percent) || 0,
             studentLoanPlan: asStudentLoanPlan(activeSettings.student_loan_plan),
@@ -2584,6 +2618,8 @@ function useProvideFinanceData() {
           defaultsMap['settings'] = {
             grossSalary: Number(defaultSettings.gross_salary) || 0,
             pensionType: asPensionType(defaultSettings.pension_type),
+            pensionTypeBefore: defaultSettings.pension_type_before ? asPensionType(defaultSettings.pension_type_before) : null,
+            pensionTypeSince: defaultSettings.pension_type_since,
             personalPensionPercent: Number(defaultSettings.personal_pension_percent) || 0,
             employerPensionPercent: Number(defaultSettings.employer_pension_percent) || 0,
             studentLoanPlan: asStudentLoanPlan(defaultSettings.student_loan_plan),
@@ -3205,6 +3241,8 @@ function useProvideFinanceData() {
           profile_id: profileId,
           gross_salary: settingsObj.grossSalary,
           pension_type: settingsObj.pensionType,
+          pension_type_before: settingsObj.pensionTypeBefore ?? null,
+          pension_type_since: settingsObj.pensionTypeSince ?? null,
           personal_pension_percent: settingsObj.personalPensionPercent,
           employer_pension_percent: settingsObj.employerPensionPercent,
           student_loan_plan: settingsObj.studentLoanPlan,

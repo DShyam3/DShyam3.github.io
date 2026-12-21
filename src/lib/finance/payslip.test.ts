@@ -308,6 +308,12 @@ describe('studentLoanExpectedInTaxYear', () => {
     expect(studentLoanExpectedInTaxYear([owner[5]], 2026, { ...plan2, pensionType: 'net_pay' })).toBe(111);
   });
 
+  it('keeps payslips from before a change of pension method on the old one', () => {
+    // August and September after pension (111 each), October on gross (111).
+    const changed = { ...plan2, pensionType: 'net_pay' as const, pensionTypeBefore: 'salary_sacrifice' as const, pensionTypeSince: '2026-10-31' };
+    expect(studentLoanExpectedInTaxYear(owner.slice(5), 2026, changed)).toBe(111 * 2 + 111);
+  });
+
   it('counts only the tax year asked for', () => {
     expect(studentLoanExpectedInTaxYear(owner, 2025, plan2)).toBe(0);
   });

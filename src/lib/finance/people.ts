@@ -97,8 +97,18 @@ export interface OpenShare {
   daysOpen: number;
 }
 
+/** Someone hidden by hand, listed so they can be brought back. */
+export interface HiddenPerson {
+  key: string;
+  /** As their bank rows name them, or the stored key when no loaded row does. */
+  name: string;
+  /** A row from the last year still reads as theirs, so unhiding puts them back in `people`. */
+  recent: boolean;
+}
+
 export interface PeopleSummary {
   people: Person[];
+  hidden: HiddenPerson[];
   suggestions: PersonMatch[];
   openShares: OpenShare[];
 }
@@ -110,22 +120,36 @@ export interface PeopleSummary {
  */
 export const answeredOnly = (summary: PeopleSummary): PeopleSummary => ({
   people: summary.people.map(p => ({ ...p, matches: p.matches.filter(m => m.confirmed) })),
+  hidden: summary.hidden,
   suggestions: [],
   openShares: [],
 });
 
 const toPence = (amount: number): number => Math.round(amount * 100);
 
-/** Words that mark an own account or a company rather than a person. */
+/** Words that mark an own account rather than a person. */
 const OWN_WORDS = new Set([
   'account', 'accounts', 'savings', 'saver', 'isa', 'pot', 'pots', 'vault',
-  'round', 'roundup', 'round-up', 'boosted', 'card', 'bank', 'ltd', 'limited',
-  'plc', 'llp', 'inc', 'services', 'payments', 'payment',
-  // Organisations, not people: hidden by hand when one still gets through.
-  'group', 'medical', 'practice', 'surgery', 'clinic', 'hospital', 'club', 'centre', 'center',
+  'round', 'roundup', 'round-up', 'boosted', 'card', 'bank', 'payments', 'payment',
+]);
+
+/**
+ * Words that mark an organisation: hidden by hand when one still gets through.
+ * Left out on purpose: trades that are common surnames, such as Barber, Baker,
+ * Butcher, Mason, Flowers and Kitchen.
+ */
+const TRADE_WORDS = new Set([
+  'ltd', 'limited', 'plc', 'llp', 'inc', 'services', 'group', 'medical', 'practice', 'surgery', 'clinic', 'hospital', 'club', 'centre', 'center',
   'school', 'college', 'university', 'academy', 'council', 'trust', 'society', 'association',
   'shop', 'store', 'cafe', 'restaurant', 'hotel', 'gym', 'fitness', 'golf', 'golfing', 'studio',
+  'stores', 'supermarket', 'market', 'express', 'news', 'newsagents', 'hardware', 'furniture', 'pharmacy', 'dental',
+  'food', 'foods', 'wines', 'bakery', 'butchers', 'brewers', 'brewery', 'kebab', 'pizza', 'catering', 'takeaway',
+  'taxis', 'cars', 'motors', 'garage', 'tyres', 'autos', 'travel', 'tours', 'energy', 'next',
+  'electrical', 'plumbing', 'heating', 'roofing', 'builders', 'construction', 'contractors', 'cleaners', 'laundry',
+  'trading', 'traders', 'holdings', 'solutions', 'enterprises', 'solicitors', 'accountants', 'insurance',
+  'property', 'properties', 'lettings', 'estates', 'salon', 'barbers',
 ]);
+const isTradeWord = (word: string): boolean => TRADE_WORDS.has(word.toLowerCase().replace(/[^\p{L}]/gu, ''));
 
 // A title is part of how a bank prints a person, not part of their name.
 const TITLES = /^(?:mr|mrs|ms|miss|mx|dr)\.?\s+/i;
@@ -163,7 +187,7 @@ const isNameLike = (payee: string): boolean => {
   return words.every(w => {
     const lower = w.toLowerCase();
     return /^\p{L}/u.test(w) && !/\d/.test(w)
-      && !OWN_WORDS.has(lower) && !OWN_WORDS.has(lower.replace(/[^\p{L}]/gu, ''));
+      && !OWN_WORDS.has(lower) && !OWN_WORDS.has(lower.replace(/[^\p{L}]/gu, '')) && !isTradeWord(w);
   });
 };
 
@@ -217,7 +241,7 @@ const parseInternal = (
   const m3 = P3.exec(text);
   if (m3) {
     const tokens = m3[1].trim().split(' ');
-    if (tokens.some(t => t.length === 1)) {
+    if (tokens.some(t => t.length === 1) && !isTradeWord(m3[2])) {
       return {
         key: `${m3[2]} ${tokens[0][0]}`,
         name: `${tokens.join(' ')} ${titleCase(m3[2])}`,
@@ -227,7 +251,7 @@ const parseInternal = (
     }
   }
   const m2 = P2.exec(text);
-  if (m2) {
+  if (m2 && !m2[1].split(' ').some(isTradeWord)) {
     const initials = m2[2].trim().split(' ');
     return {
       key: `${m2[1]} ${initials[0]}`,
@@ -257,7 +281,8 @@ export const cardAccountIdsOf = (accounts: readonly { id: string; type?: string 
   new Set(accounts.filter(a => a.type === 'credit' || a.id.startsWith('tl_card_')).map(a => a.id));
 
 export const matchFingerprint = (inflowId: string, parentId: string): string => `people-match:${inflowId}>${parentId}`;
-export const hideFingerprint = (personKey: string): string => `people-hide:${personKey}`;
+const HIDE_PREFIX = 'people-hide:';
+export const hideFingerprint = (personKey: string): string => `${HIDE_PREFIX}${personKey}`;
 export const settledFingerprint = (parentId: string): string => `people-settled:${parentId}`;
 
 /**
@@ -304,7 +329,7 @@ interface PersonRow extends Row { payee: InternalPayee }
  */
 export const summarisePeople = (input: PeopleInput): PeopleSummary => {
   const todayDay = epochDay(input.today);
-  if (todayDay === undefined) return { people: [], suggestions: [], openShares: [] };
+  if (todayDay === undefined) return { people: [], hidden: [], suggestions: [], openShares: [] };
 
   const rows = new Map<string, Row>();
   for (const tx of input.transactions) {
@@ -331,10 +356,10 @@ export const summarisePeople = (input: PeopleInput): PeopleSummary => {
     byKey.set(payee.key, list);
   }
 
+  const inTotals = (r: Row): boolean => r.day > todayDay - PEOPLE_TOTALS_DAYS && r.day <= todayDay;
   const visibleKeys = new Set<string>();
   for (const [key, list] of byKey) {
-    if (input.dismissed.has(hideFingerprint(key))) continue;
-    if (list.some(r => r.day > todayDay - PEOPLE_TOTALS_DAYS && r.day <= todayDay)) visibleKeys.add(key);
+    if (!input.dismissed.has(hideFingerprint(key)) && list.some(inTotals)) visibleKeys.add(key);
   }
 
   const makeMatch = (inflow: PersonRow, parent: Row, confirmed: boolean, nettingId?: string): PersonMatch => {
@@ -462,24 +487,26 @@ export const summarisePeople = (input: PeopleInput): PeopleSummary => {
   const dayOf = (id: string): number => rows.get(id)?.day ?? 0;
   const matchOrder = (a: PersonMatch, b: PersonMatch): number =>
     dayOf(b.inflowId) - dayOf(a.inflowId) || a.inflowId.localeCompare(b.inflowId);
+  // The longest first-name-first form, else however the newest row writes it.
+  const displayName = (list: readonly PersonRow[]): string =>
+    list.filter(r => r.payee.firstNameFirst)
+      .reduce<string | undefined>((best, r) => (best === undefined || r.payee.name.length > best.length ? r.payee.name : best), undefined)
+      ?? [...list].sort(newestFirst)[0].payee.name;
   const people: Person[] = [];
   for (const key of visibleKeys) {
     const list = byKey.get(key) ?? [];
-    const inWindow = list.filter(r => r.day > todayDay - PEOPLE_TOTALS_DAYS && r.day <= todayDay).sort(newestFirst);
+    const inWindow = list.filter(inTotals).sort(newestFirst);
     let inPence = 0;
     let outPence = 0;
     for (const r of inWindow) {
       if (r.pence < 0) inPence -= r.pence;
       else outPence += r.pence;
     }
-    const byRecent = [...list].sort(newestFirst);
-    const longest = list.filter(r => r.payee.firstNameFirst)
-      .reduce<string | undefined>((best, r) => (best === undefined || r.payee.name.length > best.length ? r.payee.name : best), undefined);
     const matches = [...confirmed, ...suggestions].filter(m => m.personKey === key).sort(matchOrder);
     const days = matches.filter(m => m.confirmed).map(m => m.daysToRepay);
     people.push({
       key,
-      name: longest ?? byRecent[0].payee.name,
+      name: displayName(list),
       paidIn: inPence / 100,
       paidOut: outPence / 100,
       payments: inWindow.map(r => ({
@@ -495,6 +522,13 @@ export const summarisePeople = (input: PeopleInput): PeopleSummary => {
   }
   people.sort((a, b) =>
     (b.paidIn + b.paidOut) - (a.paidIn + a.paidOut) || a.name.localeCompare(b.name));
+
+  // Read from the stored answers, not the rows: someone with no recent row can still be brought back.
+  const hidden = [...input.dismissed].filter(f => f.startsWith(HIDE_PREFIX)).map((f): HiddenPerson => {
+    const key = f.slice(HIDE_PREFIX.length);
+    const list = byKey.get(key);
+    return { key, name: list ? displayName(list) : key, recent: list?.some(inTotals) ?? false };
+  }).sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
 
   // Open shares on confirmed splits.
   const openShares: OpenShare[] = [];
@@ -519,5 +553,5 @@ export const summarisePeople = (input: PeopleInput): PeopleSummary => {
   openShares.sort((a, b) => b.parentDate.localeCompare(a.parentDate) || a.parentId.localeCompare(b.parentId));
 
   suggestions.sort(matchOrder);
-  return { people, suggestions, openShares };
+  return { people, hidden, suggestions, openShares };
 };

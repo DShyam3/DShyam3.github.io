@@ -497,6 +497,7 @@ export function TaxIncomeSettingsDialog({
                         <SelectItem value="relief_at_source">Relief at source (post-tax)</SelectItem>
                       </SelectContent>
                     </Select>
+                    <p className="text-xs text-muted-foreground">Changed part-way? Set the date under Income &amp; tax, Edit setup, so older payslips keep the old method.</p>
                   </div>
 
                   <div className="space-y-2">

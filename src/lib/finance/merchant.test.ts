@@ -121,6 +121,18 @@ describe('resolveMerchant', () => {
  * `merchant_name` at all and the sync falls back to the description. These are
  * the shapes the normaliser actually has to survive.
  */
+describe('brands that are also surnames', () => {
+  it('leaves a surname and initials out of the brand', () => {
+    for (const name of ['COSTA J', 'costa j a', 'CHASE M Rent', 'BOLT K']) expect(resolveMerchant(name).known, name).toBe(false);
+  });
+
+  it('keeps every other form of the brand', () => {
+    expect(resolveMerchant('COSTA COFFEE 43021').slug).toBe('costa');
+    expect(resolveMerchant('COSTA LEEDS GB').slug).toBe('costa');
+    expect(resolveMerchant('WAITROSE A').known).toBe(true);
+  });
+});
+
 describe('bank descriptions, where no merchant name was given', () => {
   it('holds two visits to one shop on the same key', () => {
     expect(merchantSlug('CANAL 54 Geneve CH')).toBe(merchantSlug('CANAL 12 Geneve CH'));

@@ -7,6 +7,7 @@ import {
   compareToModel, studentLoanExpectedInTaxYear, studentLoanPaidInTaxYear, taxYearOf, type Payslip,
 } from '@/lib/finance/payslip';
 import { findPayslipTransactionCandidates, unambiguousPayslipMatches } from '@/lib/finance/payslip-reconciliation';
+import { pensionTypeOn } from '@/lib/finance/student-loan';
 import { cn } from '@/lib/utils';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { CareerGapRow, JobDialog, useCareer } from '../../components/EmploymentHistory';
@@ -64,6 +65,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
   const { education } = useEducation();
   const career = useCareer(payslips, experience, education);
   const [jobKey, setJobKey] = useState<string | null>(null);
+  const openJob = jobKey === null ? null : career.jobFor(jobKey);
   const scope = useMemo(() => headlineScope(groups, grouping), [groups, grouping]);
   const matchOf = useMemo(() => new Map(payslipReconciliations.map(r => [r.payslipId, r.transactionId])), [payslipReconciliations]);
   // Deposits of exactly each take-home near its pay date, from those not already matched to a payslip.
@@ -109,9 +111,11 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
           annualThreshold: repaymentThreshold(plan),
           ratePercent: planRules(plan).repaymentRate,
           pensionType: settings.pensionType,
+          pensionTypeBefore: settings.pensionTypeBefore,
+          pensionTypeSince: settings.pensionTypeSince,
         }) ?? null;
     return { taken, owed: compareToModel(taken, owed).modelled };
-  }, [payslips, currentTaxYear, settings.studentLoanPlan, settings.pensionType, planRules, repaymentThreshold]);
+  }, [payslips, currentTaxYear, settings.studentLoanPlan, settings.pensionType, settings.pensionTypeBefore, settings.pensionTypeSince, planRules, repaymentThreshold]);
 
   const flip = (set: ReadonlySet<string>, update: (s: ReadonlySet<string>) => void, key: string) => {
     const next = new Set(set);
@@ -374,10 +378,11 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
       <PayslipImportDialog open={importOpen} onOpenChange={setImportOpen} orgs={orgs} />
       <PayslipRescanDialog open={rescanOpen} onOpenChange={setRescanOpen} />
       <JobDialog
-        job={jobKey === null ? null : career.jobFor(jobKey)}
+        job={openJob}
         orgs={orgs}
         thisMonth={career.thisMonth}
-        salarySacrifice={settings.pensionType === 'salary_sacrifice'}
+        // The method on the job's latest payslip, which is where its pension figures come from.
+        salarySacrifice={pensionTypeOn(settings, openJob?.record.lastPayDate ?? todayIso) === 'salary_sacrifice'}
         benefitsAnnual={(settings.packageBenefits ?? []).reduce((sum, b) => sum + benefitValueOf(b, settings.grossSalary), 0)}
         onOpenChange={o => { if (!o) setJobKey(null); }}
       />

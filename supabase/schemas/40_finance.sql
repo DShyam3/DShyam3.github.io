@@ -278,6 +278,8 @@ CREATE TABLE IF NOT EXISTS "public"."finance_settings" (
     "profile_id" "uuid",
     "gross_salary" numeric DEFAULT 0 NOT NULL,
     "pension_type" "text" DEFAULT 'net_pay'::"text" NOT NULL,
+    "pension_type_before" "text",
+    "pension_type_since" "date",
     "personal_pension_percent" numeric DEFAULT 0 NOT NULL,
     "employer_pension_percent" numeric DEFAULT 0 NOT NULL,
     "student_loan_plan" "text" DEFAULT 'none'::"text" NOT NULL,
@@ -301,10 +303,17 @@ CREATE TABLE IF NOT EXISTS "public"."finance_settings" (
     "package_benefits" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
     "leave_policy" "jsonb" DEFAULT '{}'::"jsonb" NOT NULL,
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    CONSTRAINT "finance_settings_leave_policy_object" CHECK (jsonb_typeof("leave_policy") = 'object')
+    CONSTRAINT "finance_settings_leave_policy_object" CHECK (jsonb_typeof("leave_policy") = 'object'),
+    CONSTRAINT "finance_settings_pension_type_before_check"
+        CHECK ("pension_type_before" IN ('net_pay', 'salary_sacrifice', 'relief_at_source')),
+    CONSTRAINT "finance_settings_pension_change_pair_check"
+        CHECK (("pension_type_before" IS NULL) = ("pension_type_since" IS NULL))
 );
 
 ALTER TABLE "public"."finance_settings" OWNER TO "postgres";
+
+COMMENT ON COLUMN "public"."finance_settings"."pension_type_since" IS
+    'The first pay date on pension_type, where the method changed. Payslips paid before it use pension_type_before. NULL when one method applies throughout.';
 
 COMMENT ON COLUMN "public"."finance_settings"."birthday_leave_enabled" IS
     'Whether the profile receives an extra paid Birthday Day Off benefit on top of standard work_holidays.';

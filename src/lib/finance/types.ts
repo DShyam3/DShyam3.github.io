@@ -17,6 +17,10 @@ export type { BirthdayDate, BirthdayLeaveRule, BuyLeaveWindow, DebtObservation, 
 export interface FinanceSettings {
   grossSalary: number;
   pensionType: 'net_pay' | 'salary_sacrifice' | 'relief_at_source';
+  /** How it was taken before `pensionTypeSince`. Both are set, or neither: one method throughout. */
+  pensionTypeBefore?: FinanceSettings['pensionType'] | null;
+  /** The first pay date, YYYY-MM-DD, on `pensionType`. */
+  pensionTypeSince?: string | null;
   personalPensionPercent: number;
   employerPensionPercent: number;
   studentLoanPlan: 'none' | 'plan1' | 'plan2' | 'plan4' | 'plan5' | 'postgrad';

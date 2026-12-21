@@ -9,6 +9,7 @@ import {
   hideFingerprint,
   matchFingerprint,
   settledFingerprint,
+  type HiddenPerson,
   type OpenShare,
   type Person,
   type PersonMatch,
@@ -231,13 +232,50 @@ function PersonPanel({ person, onLink, panelRef }: { person: Person; onLink: (p:
   );
 }
 
+/** People hidden by hand, each with a way back. */
+function HiddenPeople({ hidden, pageRef }: { hidden: HiddenPerson[]; pageRef: React.RefObject<HTMLElement> }) {
+  const { restoreSuggestion } = useFinanceData();
+  const [open, setOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const unhide = async (p: HiddenPerson, button: HTMLElement) => {
+    if (!(await restoreSuggestion(hideFingerprint(p.key), `${p.name} is no longer hidden`))) return;
+    // Their row goes, and the focus with it, unless it has already moved on. The last row takes this list too.
+    if (document.activeElement !== button && document.activeElement !== document.body) return;
+    ((hidden.length > 1 && toggleRef.current) || pageRef.current)?.focus({ preventScroll: true });
+  };
+  if (hidden.length === 0) return null;
+  return (
+    <section aria-label="Hidden people" className="flex max-w-3xl flex-col items-start gap-2">
+      <button ref={toggleRef} type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className={cn('-mx-2 inline-flex min-h-11 items-center rounded-md px-2 text-sm text-muted-foreground underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:underline', FOCUS)}>
+        {hidden.length} hidden {hidden.length === 1 ? 'person' : 'people'} · {open ? 'hide' : 'show'}
+      </button>
+      {open && (
+        <ul className={cn(CARD, 'w-full divide-y divide-border')}>
+          {hidden.map(p => (
+            <li key={p.key} className="flex items-center gap-3 px-4 py-2 text-sm">
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate">{p.name}</span>
+                {!p.recent && <span className="text-xs text-muted-foreground">Nothing to show from the last year</span>}
+              </span>
+              <button type="button" aria-label={`Unhide ${p.name}`} onClick={e => void unhide(p, e.currentTarget)} className={TEXT_BTN}>
+                Unhide
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 /** People: money between you and the people you share costs with, matched on this device. */
 export function People() {
   const today = toISODate(new Date());
-  const { people, suggestions, openShares } = usePeople(today);
+  const { people, hidden, suggestions, openShares } = usePeople(today);
   const [selected, setSelected] = useState<string | null>(null);
   const [linking, setLinking] = useState<PersonPayment | null>(null);
   const panelRef = useRef<HTMLElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
   const pick = (key: string) => {
     setSelected(key);
     // Above the table on a narrow page, so bring it into view; beside it, this does nothing.
@@ -262,7 +300,7 @@ export function People() {
   const person = people.find(p => p.key === selected) ?? people[0] ?? null;
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div ref={pageRef} tabIndex={-1} className="flex min-w-0 flex-col gap-6 focus:outline-none">
       {(groups.length > 0 || openShares.length > 0) && (
         <div className="flex flex-col gap-3">
           <DotMatrixText text="TO MATCH" size="xs" />
@@ -271,7 +309,9 @@ export function People() {
       )}
 
       {people.length === 0 ? (
-        <p className={cn(CARD, 'p-6 text-sm text-muted-foreground')}>No payments to or from people in the last year.</p>
+        <p className={cn(CARD, 'p-6 text-sm text-muted-foreground')}>
+          {hidden.some(p => p.recent) ? 'Everyone with a payment in the last year is hidden.' : 'No payments to or from people in the last year.'}
+        </p>
       ) : (
         // Panel first in the DOM: above the table when narrow, beside it from 58rem.
         <div className="grid items-start gap-4 [container-type:inline-size] [@container(min-width:58rem)]:grid-cols-[minmax(0,1fr)_22rem]">
@@ -313,6 +353,7 @@ export function People() {
           </section>
         </div>
       )}
+      <HiddenPeople hidden={hidden} pageRef={pageRef} />
       <LinkSheet payment={linking} person={person} onClose={() => setLinking(null)} />
     </div>
   );

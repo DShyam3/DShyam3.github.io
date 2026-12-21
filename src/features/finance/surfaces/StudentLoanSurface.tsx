@@ -39,6 +39,7 @@ import {
   inferCourseEnd,
   payslipLoanBasis,
   payslipLoanPay,
+  pensionTypeOn,
   simulateStudentLoan,
   studentLoanBorrowed,
   studentLoanBorrowedGap,
@@ -172,8 +173,8 @@ export default function StudentLoanSurface() {
   // payslips say more than today's salary does: actual sums for past years,
   // this year's pay so far plus today's salary for the months left.
   const incomes = useMemo(
-    () => incomeByTaxYear(payslips.map(p => ({ payDate: p.payDate, gross: payslipLoanPay(p, settings.pensionType) })), loanPay, today),
-    [payslips, settings.pensionType, loanPay, today],
+    () => incomeByTaxYear(payslips.map(p => ({ payDate: p.payDate, gross: payslipLoanPay(p, pensionTypeOn(settings, p.payDate)) })), loanPay, today),
+    [payslips, settings, loanPay, today],
   );
   const taxYearNow = today >= `${today.slice(0, 4)}-04-06` ? Number(today.slice(0, 4)) : Number(today.slice(0, 4)) - 1;
   const incomeNow = incomes.find(i => i.taxYear === taxYearNow)?.income ?? loanPay;
@@ -322,9 +323,11 @@ export default function StudentLoanSurface() {
   const slipBasis = latestLoanSlip && latestLoanSlip.payDate >= `${taxYearNow}-04-06`
     ? payslipLoanBasis(latestLoanSlip, loanThreshold, planRules(minePlan).repaymentRate)
     : undefined;
-  const sacrifice = settings.pensionType === 'salary_sacrifice';
+  // The settings' own answer for that payslip's date, which a later change of method does not alter.
+  const slipMethod = latestLoanSlip ? pensionTypeOn(settings, latestLoanSlip.payDate) : settings.pensionType;
+  const sacrifice = slipMethod === 'salary_sacrifice';
   const payBasisNote = slipBasis === 'after_pension' && !sacrifice
-    ? `Payslips take student loan after pension (salary sacrifice); pay settings say ${settings.pensionType === 'net_pay' ? 'net pay' : 'relief at source'}. Fix the pension type in Tax & Income.`
+    ? `Payslips take student loan after pension (salary sacrifice); pay settings say ${slipMethod === 'net_pay' ? 'net pay' : 'relief at source'}. Fix the pension type in Tax & Income.`
     : slipBasis === 'gross' && sacrifice
       ? 'Payslips take student loan on full pay; pay settings say salary sacrifice. Fix the pension type in Tax & Income.'
       : null;

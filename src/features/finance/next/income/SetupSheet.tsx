@@ -9,6 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import { beginSave } from '@/lib/load-metrics';
 import { cn } from '@/lib/utils';
 import { BIRTHDAY_LEAVE_RULES, BIRTHDAY_LEAVE_RULE_LABELS, allowanceFromTaxCode, getDaysInMonth } from '@/lib/finance';
+import { toISODate } from '@/lib/finance/dates';
 import { MAX_BUY_DAYS, MAX_CARRY_OVER_DAYS, normalizeLeavePolicy } from '@/lib/finance/holiday-core';
 import { calculateUkTax } from '@/lib/finance/uk-tax-calculator';
 import { UK_TAX_YEAR_LABEL } from '@/lib/finance/uk-tax-core';
@@ -196,6 +197,11 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
   const [taxCode, setTaxCode] = useState(settings.taxCode);
   const [region, setRegion] = useState(settings.ukRegion || 'england-and-wales');
   const [pensionType, setPensionType] = useState(settings.pensionType);
+  // The same method either side of the date is no change, which the other settings dialog can leave behind.
+  const savedSince = settings.pensionTypeBefore === settings.pensionType ? '' : settings.pensionTypeSince ?? '';
+  const [pensionSince, setPensionSince] = useState(savedSince);
+  // Null until picked here, so the suggestion below can follow the other two fields.
+  const [pensionBefore, setPensionBefore] = useState<FinanceSettings['pensionType'] | null>(null);
   const [pension, setPension] = useState(String(settings.personalPensionPercent));
   const [employer, setEmployer] = useState(String(settings.employerPensionPercent));
   const [loan, setLoan] = useState(settings.studentLoanPlan);
@@ -226,9 +232,18 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
   const dayNum = bdayDay.trim() ? parseInt(bdayDay, 10) : null;
   const monthNum = bdayMonth.trim() ? parseInt(bdayMonth, 10) : null;
 
+  // Another method from another date is a new change, so the saved method came before it.
+  // shortcut: one change is kept, so a second forgets the first; keep a dated list if that happens.
+  const methodChanged = pensionType !== settings.pensionType;
+  const methodBefore = pensionBefore
+    ?? (methodChanged && pensionSince !== savedSince ? settings.pensionType : settings.pensionTypeBefore ?? null);
+
   const errors: Record<string, string> = {};
   if (!(gross >= 0)) errors.salary = 'Enter a salary of 0 or more.';
   if (!inRange(personal, 0, 100) || !inRange(employerPct, 0, 100)) errors.pension = 'Use 0 to 100.';
+  // "Taken by" is how it is taken now, and take-home already uses it.
+  if (pensionSince > toISODate(new Date())) errors.pensionSince = 'Use today or an earlier date.';
+  if (pensionSince && (!methodBefore || methodBefore === pensionType)) errors.pensionBefore = 'Pick how it was taken before that date.';
   if (!inRange(hoursNum, 0.1, 24)) errors.hours = 'Use 0.1 to 24 hours.';
   if (!isWhole(leaveNum, 0, 365)) errors.leave = 'Use a whole number, 0 to 365.';
   // The same limits the leave policy is stored under, so what is typed is what is kept.
@@ -260,6 +275,8 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
     personalAllowance: codeChanged && allowance !== undefined ? allowance : settings.personalAllowance,
     ukRegion: region,
     pensionType,
+    pensionTypeBefore: pensionSince ? methodBefore : null,
+    pensionTypeSince: pensionSince || null,
     personalPensionPercent: personal,
     employerPensionPercent: employerPct,
     studentLoanPlan: loan,
@@ -357,6 +374,16 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
           <Row label="Taken by">
             <Segmented<FinanceSettings['pensionType']> label="How your pension is taken" value={pensionType} options={PENSION_TYPES} onChange={setPensionType} />
           </Row>
+          <Row label="Changed on" htmlFor="setup-pension-since" error={!!errors.pensionSince} msg={errors.pensionSince ?? (methodChanged && (!pensionSince || pensionSince === savedSince)
+            ? 'If your pension really changed, set the date it did, or older payslips move to the new method. Leave this as it is if you are correcting a mistake.'
+            : 'Only if the method changed. Payslips before this date use the old one.')}>
+            <Input {...aria('setup-pension-since', 'msg', errors.pensionSince)} type="date" value={pensionSince} onChange={e => setPensionSince(e.target.value)} className="min-h-11 w-auto" />
+          </Row>
+          {pensionSince && (
+            <Row label="Before that" msg={errors.pensionBefore} error>
+              <Segmented<FinanceSettings['pensionType'] | ''> label="How your pension was taken before" value={methodBefore ?? ''} options={PENSION_TYPES} onChange={v => { if (v) setPensionBefore(v); }} />
+            </Row>
+          )}
           <Row label="Student loan" htmlFor="setup-loan">
             <Pick a={{ id: 'setup-loan', 'aria-invalid': false }} value={loan} options={LOANS} onChange={v => setLoan(v as typeof loan)} />
           </Row>

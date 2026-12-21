@@ -189,10 +189,14 @@ export function buildMerchantDossier(
   transactions: readonly MerchantDossierTransaction[],
   merchantRawOrSlug: string,
 ): MerchantDossier {
-  const resolved = resolveMerchant(merchantRawOrSlug);
-  const targetSlug = resolved.slug;
-  const matched = transactions
-    .filter(tx => resolveMerchant((tx.merchant || tx.name || '').trim()).slug === targetSlug)
+  const rawNameOf = (tx: MerchantDossierTransaction): string => (tx.merchant || tx.name || '').trim();
+  const slugged = transactions.map(tx => ({ tx, slug: resolveMerchant(rawNameOf(tx)).slug }));
+  // A slug a row already has is taken as it is: resolving it again turns "costa-j", a person, into the shop.
+  const ownSlug = slugged.find(r => r.slug === merchantRawOrSlug);
+  const targetSlug = ownSlug ? merchantRawOrSlug : resolveMerchant(merchantRawOrSlug).slug;
+  const matched = slugged
+    .filter(r => r.slug === targetSlug)
+    .map(r => r.tx)
     .sort((a, b) => b.date.localeCompare(a.date));
 
   let totalSpend = 0;
@@ -219,7 +223,7 @@ export function buildMerchantDossier(
 
   return {
     slug: targetSlug,
-    canonicalName: canonicalMerchantName(merchantRawOrSlug),
+    canonicalName: canonicalMerchantName(ownSlug ? rawNameOf(ownSlug.tx) : merchantRawOrSlug),
     totalSpend: round2(totalSpend),
     totalRefunds: round2(totalRefunds),
     netSpend: round2(Math.max(0, totalSpend - totalRefunds)),

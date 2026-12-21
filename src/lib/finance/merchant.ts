@@ -150,6 +150,13 @@ export interface MerchantVisual {
 }
 
 /**
+ * Brands that are also ordinary surnames. A bank prints a person as "COSTA J",
+ * and none of these shops prints lone initials after its name, so that form is
+ * the person. Other brands stay shops: nobody is called Waitrose.
+ */
+const SURNAME_THEN_INITIALS = /^(?:costa|chase|bolt)(?:\s+[a-z]){1,3}(?:\s|$)/i;
+
+/**
  * Resolve a merchant string down to what the UI draws.
  *
  * The directory supplies a canonical slug and the brand's own spelling; when
@@ -162,7 +169,7 @@ export interface MerchantVisual {
  */
 export const resolveMerchant = (raw: string): MerchantVisual => {
   const alias = merchantSlug(raw);
-  const entry = directoryEntryFor(alias);
+  const entry = SURNAME_THEN_INITIALS.test(raw.trim()) ? undefined : directoryEntryFor(alias);
   const slug = entry?.slug ?? alias;
   return {
     slug,

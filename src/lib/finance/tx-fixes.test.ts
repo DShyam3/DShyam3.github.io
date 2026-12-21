@@ -57,4 +57,13 @@ describe('buildMerchantDossier', () => {
     expect(dossier.averageBasket).toBe(30);
     expect(dossier.monthlySeries).toEqual([{ month: '2025-11', spend: 60 }]);
   });
+
+  it('opens a row by its own slug, so a person named Costa is not shown as the shop', () => {
+    const rows = [
+      { id: '1', name: 'COSTA J', amount: 40, date: '2026-11-05' },
+      { id: '2', name: 'COSTA COFFEE LEEDS', amount: 4, date: '2026-11-06' },
+    ];
+    expect(buildMerchantDossier(rows, 'costa-j')).toMatchObject({ slug: 'costa-j', canonicalName: 'Costa J', totalSpend: 40 });
+    expect(buildMerchantDossier(rows, 'costa')).toMatchObject({ canonicalName: 'Costa Coffee', totalSpend: 4 });
+  });
 });

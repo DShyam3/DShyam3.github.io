@@ -101,6 +101,20 @@ describe('computeUkTaxWrappers', () => {
     expect(res.pensionUsed).toBe(160);
   });
 
+  it('works each payslip out on the method used when it was paid', () => {
+    const payslips = [
+      { payDate: '2026-06-26', pensionEmployee: 200, pensionEmployer: 500 },
+      { payDate: '2026-11-27', pensionEmployee: 80, pensionEmployer: 60 },
+    ];
+    const used = (change: object) => computeUkTaxWrappers({
+      accounts: [], allTransactions: [], pensionType: 'relief_at_source', today: '2026-12-09', payslips, ...change,
+    }).pensionUsed;
+    // June's £500 holds the £200 given up; November is £80 and £20 from HMRC, and the employer's £60.
+    expect(used({ pensionTypeBefore: 'salary_sacrifice', pensionTypeSince: '2026-11-01' })).toBe(660);
+    // No date: one method throughout, as before.
+    expect(used({})).toBe(910);
+  });
+
   it('counts the payslips this tax year that show no employer share', () => {
     const slip = (payDate: string, pensionEmployee: number, pensionEmployer: number) => ({ payDate, pensionEmployee, pensionEmployer });
     const res = computeUkTaxWrappers({

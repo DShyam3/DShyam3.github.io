@@ -11,6 +11,7 @@ import {
   normaliseRatePercent,
   payslipLoanBasis,
   payslipLoanPay,
+  pensionTypeOn,
   rateRowInForce,
   simulateStudentLoan,
   studentLoanBorrowed,
@@ -2449,6 +2450,20 @@ describe('studentLoanPay', () => {
   it('scales a negative gross the same way rather than flooring it at 0', () => {
     expect(studentLoanPay(-1000, 'salary_sacrifice', 10)).toBe(-900);
     expect(studentLoanPay(-1000, 'net_pay', 10)).toBe(-1000);
+  });
+});
+
+describe('pensionTypeOn', () => {
+  const method = { pensionType: 'net_pay', pensionTypeBefore: 'salary_sacrifice', pensionTypeSince: '2026-09-01' } as const;
+
+  it('uses the old method before the date and the new one from it', () => {
+    expect(pensionTypeOn(method, '2026-08-31')).toBe('salary_sacrifice');
+    expect(pensionTypeOn(method, '2026-09-01')).toBe('net_pay');
+  });
+
+  it('uses one method throughout when no change is recorded', () => {
+    expect(pensionTypeOn({ pensionType: 'net_pay' }, '2020-01-31')).toBe('net_pay');
+    expect(pensionTypeOn({ pensionType: 'net_pay', pensionTypeBefore: null, pensionTypeSince: null }, '2020-01-31')).toBe('net_pay');
   });
 });
 

@@ -57,6 +57,8 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
       allTransactions: mockTransactions,
       payslips,
       pensionType: settings.pensionType,
+      pensionTypeBefore: settings.pensionTypeBefore,
+      pensionTypeSince: settings.pensionTypeSince,
       today,
     });
     // Same gate as the card: before the bills load the forecast would leave them out.
@@ -72,7 +74,7 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
       safeToSpend,
       today,
     });
-  }, [submitted, mockTransactions, spendingLedger, bankAccounts, dismissedSuggestions, debts, investmentHoldings, netWorthHistory, payslips, settings.pensionType, forecast, ready, today]);
+  }, [submitted, mockTransactions, spendingLedger, bankAccounts, dismissedSuggestions, debts, investmentHoldings, netWorthHistory, payslips, settings.pensionType, settings.pensionTypeBefore, settings.pensionTypeSince, forecast, ready, today]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

@@ -1832,6 +1832,8 @@ export type Database = {
           payday_schedule: string | null
           payday_weekday: number | null
           pension_type: string
+          pension_type_before: string | null
+          pension_type_since: string | null
           personal_allowance: number
           personal_pension_percent: number
           profile_id: string | null
@@ -1863,6 +1865,8 @@ export type Database = {
           payday_schedule?: string | null
           payday_weekday?: number | null
           pension_type?: string
+          pension_type_before?: string | null
+          pension_type_since?: string | null
           personal_allowance?: number
           personal_pension_percent?: number
           profile_id?: string | null
@@ -1893,6 +1897,8 @@ export type Database = {
           payday_schedule?: string | null
           payday_weekday?: number | null
           pension_type?: string
+          pension_type_before?: string | null
+          pension_type_since?: string | null
           personal_allowance?: number
           personal_pension_percent?: number
           profile_id?: string | null

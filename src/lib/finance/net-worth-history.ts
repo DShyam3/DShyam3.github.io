@@ -8,9 +8,10 @@
  * vs. valuation attribution, and tracks UK £20k ISA & £60k Pension allowances.
  */
 
-import type { BankAccount, FinanceSettings, MockTransaction } from './types';
+import type { BankAccount, MockTransaction } from './types';
 import type { NetWorthPoint } from './history';
 import type { Payslip } from './payslip';
+import { pensionTypeOn, type PensionMethod } from './student-loan';
 
 export interface NetWorthHistoryPoint {
   /** YYYY-MM */
@@ -252,10 +253,9 @@ export function computeUkTaxWrappers(params: {
   accounts: readonly Pick<BankAccount, 'id' | 'name' | 'type'>[];
   allTransactions: readonly Pick<MockTransaction, 'name' | 'amount' | 'date' | 'bankAccountId' | 'accountId'>[];
   payslips: readonly Pick<Payslip, 'payDate' | 'pensionEmployee' | 'pensionEmployer'>[];
-  pensionType: FinanceSettings['pensionType'];
   today: string;
-}): UkTaxWrapperProgress {
-  const { accounts, allTransactions, payslips, pensionType, today } = params;
+} & PensionMethod): UkTaxWrapperProgress {
+  const { accounts, allTransactions, payslips, today } = params;
   const year = Number(today.slice(0, 4)) || 2026;
   const monthDay = today.slice(5, 10);
   const startYear = monthDay >= '04-06' ? year : year - 1;
@@ -285,9 +285,10 @@ export function computeUkTaxWrappers(params: {
   let payslipsWithoutEmployerPension = 0;
   for (const slip of payslips) {
     if (slip.payDate < taxYearStart || slip.payDate > taxYearEnd) continue;
+    const pensionType = pensionTypeOn(params, slip.payDate);
     // Under salary sacrifice the employer figure includes the sacrificed amount, as in `jobPackage`.
-    // shortcut: one method for every payslip, so it is off for those from before a change of method, and it reads
-    // low where a sacrifice payslip prints only the employer's own share; store the method per payslip to fix these.
+    // shortcut: reads low where a sacrifice payslip prints only the employer's own share, and that share is the
+    // larger; ask what the figure covers, per employer, if one ever does.
     const sacrificed = pensionType === 'salary_sacrifice' && slip.pensionEmployer >= slip.pensionEmployee;
     // Under relief at source 80% leaves your pay and the provider adds the other 20% from HMRC. The allowance counts both.
     const own = pensionType === 'relief_at_source' ? slip.pensionEmployee / 0.8 : slip.pensionEmployee;

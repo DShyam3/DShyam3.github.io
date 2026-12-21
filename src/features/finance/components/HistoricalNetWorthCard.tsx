@@ -48,9 +48,11 @@ export function HistoricalNetWorthCard() {
       allTransactions: mockTransactions,
       payslips,
       pensionType: settings.pensionType,
+      pensionTypeBefore: settings.pensionTypeBefore,
+      pensionTypeSince: settings.pensionTypeSince,
       today,
     }),
-    [bankAccounts, mockTransactions, payslips, settings.pensionType, today],
+    [bankAccounts, mockTransactions, payslips, settings.pensionType, settings.pensionTypeBefore, settings.pensionTypeSince, today],
   );
 
   const isaPct = Math.min(100, (taxWrappers.isaUsed / taxWrappers.isaLimit) * 100);

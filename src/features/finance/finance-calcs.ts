@@ -34,7 +34,7 @@ import type {
   UserHoliday,
 } from '@/features/finance/finance-types';
 
-const PENSION_METHOD: Record<FinanceSettings['pensionType'], UkPensionMethod> = {
+export const PENSION_METHOD: Record<FinanceSettings['pensionType'], UkPensionMethod> = {
   net_pay: 'net-pay',
   salary_sacrifice: 'salary-sacrifice',
   relief_at_source: 'relief-at-source',

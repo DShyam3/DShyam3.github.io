@@ -12,7 +12,7 @@
  */
 
 import { localCalendarDay } from './dates';
-import { payslipLoanPay, studentLoanPayslipDeduction, type StudentLoanPensionType } from './student-loan';
+import { payslipLoanPay, pensionTypeOn, studentLoanPayslipDeduction, type PensionMethod } from './student-loan';
 import { ukBenefitInKindTax, type UkPensionMethod, type UkTaxRegion } from './uk-tax-core';
 
 export interface Payslip {
@@ -298,11 +298,11 @@ export const studentLoanPaidInTaxYear = (slips: readonly Payslip[], taxYear: num
 export const studentLoanExpectedInTaxYear = (
   slips: readonly Payslip[],
   taxYear: number,
-  rules: { annualThreshold: number; ratePercent: number; pensionType: StudentLoanPensionType },
+  rules: { annualThreshold: number; ratePercent: number } & PensionMethod,
 ): number | undefined => {
   let total = 0;
   for (const p of inTaxYear(slips, taxYear)) {
-    const due = studentLoanPayslipDeduction(payslipLoanPay(p, rules.pensionType), rules.annualThreshold, rules.ratePercent);
+    const due = studentLoanPayslipDeduction(payslipLoanPay(p, pensionTypeOn(rules, p.payDate)), rules.annualThreshold, rules.ratePercent);
     if (!Number.isFinite(due)) return undefined;
     total += due;
   }

@@ -5,8 +5,10 @@ import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { formatDate } from '@/lib/format-date';
 import type { Payslip } from '@/lib/finance/payslip';
 import { findPayslipTransactionCandidates } from '@/lib/finance/payslip-reconciliation';
+import { pensionTypeOn } from '@/lib/finance/student-loan';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
+import { PENSION_METHOD } from '../../finance-calcs';
 import { signedDocumentUrl } from '../../finance-storage';
 import { Calculator } from './Calculator';
 import { useEmployerOrgs } from './EmployerMark';
@@ -128,7 +130,7 @@ export default function IncomePage({ onMoreSettings }: { onMoreSettings: () => v
         onMatch={transactionId => (detail ? savePayslipReconciliation(detail.id, transactionId) : Promise.resolve(false))}
         onUnmatch={() => (detail ? deletePayslipReconciliation(detail.id) : Promise.resolve(false))}
         taxRegion={settings.ukRegion === 'scotland' ? 'scotland' : 'rUK'}
-        pensionMethod={settings.pensionType === 'salary_sacrifice' ? 'salary-sacrifice' : settings.pensionType === 'relief_at_source' ? 'relief-at-source' : 'net-pay'}
+        pensionMethod={PENSION_METHOD[pensionTypeOn(settings, detail?.payDate ?? '')]}
       />
       <PayslipSheet
         target={sheet}

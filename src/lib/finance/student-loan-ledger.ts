@@ -284,6 +284,20 @@ export const studentLoanWalk = (
 /** How a pension contribution is taken from pay: before tax and NI, or after. */
 export type StudentLoanPensionType = 'net_pay' | 'salary_sacrifice' | 'relief_at_source';
 
+/** How the pension is taken now and, where it changed, how it was taken before that date. */
+export interface PensionMethod {
+  pensionType: StudentLoanPensionType;
+  pensionTypeBefore?: StudentLoanPensionType | null;
+  /** The first pay date, YYYY-MM-DD, on the method used now. */
+  pensionTypeSince?: string | null;
+}
+
+/** How the pension was taken on a payslip's pay date. */
+export const pensionTypeOn = (method: PensionMethod, payDate: string): StudentLoanPensionType =>
+  method.pensionTypeBefore && method.pensionTypeSince && payDate < method.pensionTypeSince
+    ? method.pensionTypeBefore
+    : method.pensionType;
+
 /**
  * The annual pay a student loan is charged on. Salary sacrifice comes off
  * before payroll works out the deduction, so it is gross less the sacrificed
