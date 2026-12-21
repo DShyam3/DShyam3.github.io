@@ -82,8 +82,8 @@ The public scan only reads response headers and the served HTML. The real
 attack surface of this site is Supabase, and it was audited separately
 (2026-09-04):
 
-- **RLS**: enabled on all 59 public tables (hosted, 2026-10-24; the public schema
-  also holds one view). Every `finance_*` table, including
+- **RLS**: enabled on all 83 public tables (hosted, 2026-12-21; the public schema
+  also holds three views, all `security_invoker`). Every `finance_*` table, including
   `finance_truelayer_connection` (live bank tokens), is `is_admin()`-only at the
   policy layer. Since `20261024150000` (applied to hosted 2026-10-24), that table
   has no `authenticated` grant either, so only `service_role` (the `truelayer-sync`
@@ -102,7 +102,7 @@ attack surface of this site is Supabase, and it was audited separately
   `watchlist-cron-sync` also accept the service role, for their
   Vault-authenticated scheduled runs. `tmdb-proxy` is deliberately public but
   restricted to an endpoint allowlist so it cannot be used as a generic TMDB
-  proxy. All four use an origin allowlist for CORS. Two changes are live on
+  proxy. All use an origin allowlist for CORS. Two changes are live on
   hosted as of 2026-10-25: `tmdb-proxy` keys its rate limit with a `tmdb-proxy:`
   prefix, and `truelayer-sync` and `watchlist-cron-sync` refuse a service-role
   request when the key is missing (`_shared/service-role.ts`). A real
@@ -131,7 +131,8 @@ attack surface of this site is Supabase, and it was audited separately
 - **TrueLayer OAuth (deploy migration and function together)**: the callback
   state is generated with 256 bits of server-side randomness, stored only as a
   SHA-256 hash with a ten-minute expiry, and bound to the exact redirect URI
-  and finance profile. The browser verifies its tab-scoped copy first; the
+  and finance profile. The browser checks its own copy first (kept in
+  `localStorage`, since a bank's app returns to a new tab); the
   function atomically consumes the matching state before exchanging a code.
 - **Outbound fetches (SSRF)**: two functions, `links-check` and
   `links-metadata`, request a host that data rather than code chooses; they
@@ -341,6 +342,34 @@ re-deriving the reasoning.
 Not accepted, still open, and only fixable from the dashboard:
 
 Nothing dashboard-only is open as of 2026-10-25, except enrolment, which is done in the app on `/auth`. Project ref: `yvtiybyuifkiwyrnjebe`.
+
+## Audit (2026-12-21)
+
+Run after the 2026-12-13 dependency updates, over all 17 categories of
+`security/AI-CHECKLIST.md`. Nothing critical or high, and no code or database fix
+was needed. The one MEDIUM is an account setting, tracked in REHAUL_PLAN.md.
+
+| Category | Result |
+| --- | --- |
+| Secrets, frontend secrets | PASS. No key pattern in tracked files, `.env` untracked, four `VITE_` values, all public. |
+| Database access | PASS. RLS on all 83 public tables; `anon` can write to none and reads no `finance_*` table. Every write policy asks `is_admin()`; the three on `travel-photos` that do not are restrictive, so they only take access away. |
+| Auth middleware, access control | PASS in code; the MEDIUM is the account setting above. Nine of the ten functions refused a call with no sign-in (401; `tmdb-proxy` is public by design), and `truelayer-sync`, `links-metadata` and `news-sync` also refused the publishable key. |
+| SSRF | PASS. `item-image`, `links-check`, `links-metadata` and the feeds in `news-sync` go through `_shared/public-fetch.ts`; every other request has a host fixed in code. The rebinding gap above stays accepted. |
+| CSRF, CORS | PASS. Sessions are bearer tokens, not cookies. An unknown origin is answered with the site's own origin. |
+| Security headers | LOW, a limit of GitHub Pages (see above). The live CSP is present. |
+| Rate limiting | PASS. Supabase Auth limits sign-in; signup is off. |
+| SQL injection | PASS. The one function with dynamic SQL takes its identifiers from a closed list and its values as parameters. |
+| XSS | PASS. No raw HTML in `src`. Links from stored rows go through `safeHref`, or `isMemoryLink` for a Travel memory. |
+| File uploads | PASS. `travel-photo` checks the bytes, the size and the administrator, and names the file itself. The browser-only checks noted above stay accepted. |
+| Error handling | PASS. Functions answer with a generic message and keep the detail in their log. |
+| Dependencies | LOW. `npm audit` reports nothing; versions are exact and every locked package has an integrity hash from the npm registry. The functions still load `supabase-js` 2.39.8, whose auth package matches the low-severity GHSA-8r88-6cj9-9fh5. No function calls the admin methods it concerns. |
+| Payments, password hashing | N/A. No payments; Supabase Auth holds the password. |
+
+`npm run ship-check` raised four high findings, all in the agent tooling under
+`.agents/`, none in code the site ships. Its CORS finding in `site-origins.ts` is
+the false positive described below.
+
+Not checked: anything that needs the administrator's session, and a real upload.
 
 ## Audit and scan (2026-10-24)
 

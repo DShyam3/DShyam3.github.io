@@ -243,12 +243,11 @@ extract in the browser.
 
 All previously missing composite keys (`finance_bank_accounts_id_profile_id_key`, `idx_finance_transactions_profile_id_id`) are now declared in `supabase/schemas/40_finance.sql`. Full empty-DB rebuild against `supabase/schemas/` has not been executed locally yet.
 
-### Security audit and scan, 2026-10-24 — what is left
+### Security audits, 2026-10-24 and 2026-12-21 — what is left
 
-The audit (`security/AI-CHECKLIST.md`) found nothing critical or high; its
-MEDIUM comes from dashboard auth alone. The scan on `9568b7d4` reports no
-dependency advisory. The LOWs below are the audit's unless marked. What was
-checked, and how, is in `SECURITY.md`.
+Both audits (`security/AI-CHECKLIST.md`) found nothing critical or high. The one
+MEDIUM left is the first owner item below. The LOWs are the audit's unless marked.
+What was checked, and how, is in `SECURITY.md`.
 
 **Owner, outside the code:**
 
@@ -262,17 +261,15 @@ checked, and how, is in `SECURITY.md`.
   or `msf1`) is refused when its HEVC brand is fifth or later in the compatible
   list, or when its `ftyp` box size is 0. It fails safe; widen the read only if a
   real file trips it (`553b08e3`).
+- The edge functions load `supabase-js` 2.39.8, whose auth package matches the
+  low-severity GHSA-8r88-6cj9-9fh5. No function calls the methods it concerns, so
+  raise the version the next time all ten are redeployed.
 
 **Unverified.** Not checked, and not to be read as passed: a real authenticated
 run of `truelayer-sync` v48 and `watchlist-cron-sync` v14 (the 2026-10-25 probes
-had no admin session); the `verify_jwt` setting on `truelayer-sync` v48 (read
-back before v48 was deployed; the deploy flags keep it false); live response
-headers; a signed-in upload or
+had no admin session); a signed-in upload or
 saved link on the live site (checked on the local stack only); a real HEIC file
-(the tests use synthetic `ftyp` boxes). Since the Postgres 17 upgrade
-(2026-10-25): the first scheduled cron runs (the next is 02:10 UTC), the edge
-functions and their pg_net calls, and a signed-in admin session. The cron jobs
-were checked in the catalogue only.
+(the tests use synthetic `ftyp` boxes).
 
 ### Public version (UK-only) — what is left
 
@@ -628,9 +625,6 @@ Later:
   until there are photos. It needs the upload function to write a second, small
   file, and the storage read policy to allow it: that policy matches a memory's
   `photo_path` exactly.
-- One CSV parser (`journal-import.ts` duplicates `parseDelimitedRows` in
-  `statement-import.ts`) and one link validator (four copies disagree; the
-  editor accepts a bare `/` that the database rejects).
 
 From the blueprint: a keyboard-accessible photo lightbox;
 typed links to existing records (a book read on the trip, a recipe tried
