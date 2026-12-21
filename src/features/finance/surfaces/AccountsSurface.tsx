@@ -43,7 +43,7 @@ export default function AccountsSurface() {
         </div>
         <Link
           to={pathForTab('retirement')}
-          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border border-border px-4 font-sans text-xs font-medium text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border px-4 font-sans text-xs font-medium text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Open Retirement
           <ArrowRight className="h-3.5 w-3.5" aria-hidden />

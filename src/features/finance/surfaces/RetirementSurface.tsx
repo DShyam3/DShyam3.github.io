@@ -315,7 +315,7 @@ export default function RetirementSurface() {
         </div>
 
         {preAccessYears > 0 && (
-          <p className="rounded-lg border border-chart-4/30 bg-chart-4/5 px-3.5 py-2.5 font-sans text-xs text-foreground">
+          <p className="rounded-lg border border-chart-4/30 bg-chart-4/5 px-4 py-3 font-sans text-xs text-foreground">
             Retiring at <b className="tabular-nums">{retireAgeNum}</b> is{' '}
             <b className="tabular-nums">{preAccessYears}</b> year{preAccessYears === 1 ? '' : 's'} before the UK
             minimum private pension age (<b className="tabular-nums">{privateAccessAge}</b>). You would need ISAs or
@@ -324,7 +324,7 @@ export default function RetirementSurface() {
         )}
 
         {bridgeYears > 0 && (
-          <p className="rounded-lg border border-border/50 bg-muted/40 px-3.5 py-2.5 font-sans text-xs text-muted-foreground">
+          <p className="rounded-lg border border-border/50 bg-muted/40 px-4 py-3 font-sans text-xs text-muted-foreground">
             Retiring at <b className="tabular-nums text-foreground">{retireAgeNum}</b> leaves{' '}
             <b className="tabular-nums text-foreground">{bridgeYears}</b> bridge year{bridgeYears === 1 ? '' : 's'}{' '}
             before your State Pension starts at <b className="tabular-nums text-foreground">{stateAge}</b> — your
@@ -357,7 +357,7 @@ export default function RetirementSurface() {
               </InfoTip>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex items-baseline justify-between gap-2 text-xs">
                 <span className="font-semibold text-foreground">Annual Allowance</span>
                 <span className="font-mono tabular-nums text-foreground">
@@ -372,7 +372,7 @@ export default function RetirementSurface() {
               </p>
             </div>
 
-            <div className="space-y-1.5 border-t border-border/40 pt-3">
+            <div className="space-y-2 border-t border-border/40 pt-3">
               <div className="flex items-baseline justify-between gap-2 text-xs">
                 <span className="font-semibold text-foreground">25% Tax-Free Lump Sum</span>
                 <span className="font-mono tabular-nums text-foreground">
@@ -405,7 +405,7 @@ export default function RetirementSurface() {
               </InfoTip>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <div className="flex items-baseline justify-between gap-2 text-xs">
                 <span className="font-semibold text-foreground">NI qualifying years</span>
                 <span className="font-mono tabular-nums text-foreground">
@@ -448,9 +448,9 @@ export default function RetirementSurface() {
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-border/40 text-muted-foreground">
-                <th scope="col" className="w-1/4 px-4 py-2.5 font-normal" />
-                <th scope="col" className="w-[37.5%] px-4 py-2.5 font-semibold text-foreground">UK State Pension</th>
-                <th scope="col" className="w-[37.5%] px-4 py-2.5 font-semibold text-foreground">Private &amp; Workplace</th>
+                <th scope="col" className="w-1/4 px-4 py-3 font-normal" />
+                <th scope="col" className="w-[37.5%] px-4 py-3 font-semibold text-foreground">UK State Pension</th>
+                <th scope="col" className="w-[37.5%] px-4 py-3 font-semibold text-foreground">Private &amp; Workplace</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">
@@ -462,9 +462,9 @@ export default function RetirementSurface() {
                 ['On death', 'Stops', 'Passes to nominated beneficiaries'],
               ].map(([label, stateText, privateText]) => (
                 <tr key={label}>
-                  <th scope="row" className="px-4 py-2.5 font-medium text-muted-foreground">{label}</th>
-                  <td className="px-4 py-2.5 text-foreground">{stateText}</td>
-                  <td className="px-4 py-2.5 text-foreground">{privateText}</td>
+                  <th scope="row" className="px-4 py-3 font-medium text-muted-foreground">{label}</th>
+                  <td className="px-4 py-3 text-foreground">{stateText}</td>
+                  <td className="px-4 py-3 text-foreground">{privateText}</td>
                 </tr>
               ))}
             </tbody>
