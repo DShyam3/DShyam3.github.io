@@ -15,6 +15,8 @@ CREATE FUNCTION pg_temp.movie_stamp() RETURNS timestamptz
 LANGUAGE sql AS $$ SELECT last_activity_at FROM public.movies WHERE id = 990000001 $$;
 CREATE FUNCTION pg_temp.show_stamp() RETURNS timestamptz
 LANGUAGE sql AS $$ SELECT last_activity_at FROM public.tv_shows WHERE id = 990000001 $$;
+GRANT EXECUTE ON FUNCTION pg_temp.assert_true(boolean, text), pg_temp.movie_stamp(), pg_temp.show_stamp()
+  TO authenticated, service_role;
 
 -- Fixtures. The inserts stamp both rows; clearing it afterwards does not fire
 -- the triggers, whose column lists leave last_activity_at out.

@@ -236,19 +236,20 @@ it('sends a built patch again only when its coast changed and the page still has
         const fort = latLngToCell(...FORT[0], detail.patchResFor(9));
         const sea = latLngToCell(...OPEN_SEA, detail.patchResFor(9));
         const inland = latLngToCell(21.15, 79.09, detail.patchResFor(9));
-        const post = async (data: unknown) => {
+        const post = async (data: unknown, expected = 0) => {
             sent.length = 0;
             scope.onmessage({ data });
-            await vi.waitFor(() => expect(sent.length).toBeGreaterThan(0), { timeout: 500 }).catch(() => {});
+            await vi.waitFor(() => expect(sent.length).toBeGreaterThanOrEqual(expected), { timeout: 5_000 });
+            // Long enough for one that should not have been sent to arrive.
             await new Promise(done => setTimeout(done, 50));
             return sent.map(({ key }) => key);
         };
         const want = { type: 'want', projection: 'equal-earth', patches: [[9, fort], [9, sea], [9, inland]] };
         const tile = coast.coastIn(mumbai)!;
 
-        expect(await post(want)).toEqual([fort, sea, inland]);
+        expect(await post(want, 3)).toEqual([fort, sea, inland]);
         const cells = sent[0].h3.length;
-        expect(await post({ type: 'coast', key: MUMBAI, tile })).toEqual([fort]);
+        expect(await post({ type: 'coast', key: MUMBAI, tile }, 1)).toEqual([fort]);
         expect(sent[0].h3.length).toBeGreaterThan(cells);
         expect(sent[0].h3.every(cell => cellToParent(cell, detail.patchResFor(9)) === fort)).toBe(true);
         expect(await post({ type: 'coast', key: MUMBAI, tile })).toEqual([]);
@@ -256,7 +257,7 @@ it('sends a built patch again only when its coast changed and the page still has
         // Dropped by the page: not sent until it is asked for.
         await post({ type: 'forget', res: 9, projection: 'equal-earth', keys: [fort] });
         expect(await post({ type: 'coast', key: MUMBAI, tile })).toEqual([]);
-        expect(await post(want)).toEqual([fort]);
+        expect(await post(want, 1)).toEqual([fort]);
     } finally {
         vi.unstubAllGlobals();
     }

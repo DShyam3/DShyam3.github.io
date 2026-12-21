@@ -5,6 +5,7 @@ CREATE FUNCTION pg_temp.assert_true(value boolean, description text) RETURNS voi
 LANGUAGE plpgsql AS $$ BEGIN
   IF value IS DISTINCT FROM true THEN RAISE EXCEPTION 'Assertion failed: %', description; END IF;
 END $$;
+GRANT EXECUTE ON FUNCTION pg_temp.assert_true(boolean, text) TO anon, authenticated;
 
 INSERT INTO auth.users (id) VALUES
  ('10000000-0000-4000-8000-000000000001'),
