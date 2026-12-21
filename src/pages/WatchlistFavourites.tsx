@@ -25,6 +25,7 @@ import { useTMDB, type TMDBResult } from '@/features/watchlist/useTMDB';
 import { LibrarySubNav, WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { TmdbSearchDialog } from '@/features/watchlist/components/TmdbSearchDialog';
+import { findExistingFavourite } from '@/features/watchlist/existing-title';
 import { WatchlistDetailDialog } from '@/features/watchlist/components/WatchlistDetailDialog';
 import {
   LIBRARY_CATEGORIES,
@@ -118,9 +119,15 @@ export default function WatchlistFavourites() {
     [libraryLookup],
   );
 
+  const existingFavouriteFor = useCallback(
+    (result: TMDBResult) => findExistingFavourite(favourites, result),
+    [favourites],
+  );
+
   const handleAddFavourite = useCallback(
     async (result: TMDBResult) => {
       const resultKey = `${result.media_type}-${result.id}`;
+      if (findExistingFavourite(favourites, result)) return;
       try {
         await addFavourite({
           title: result.title || result.name || '',
@@ -136,7 +143,7 @@ export default function WatchlistFavourites() {
         // addFavourite has already shown the failure.
       }
     },
-    [addFavourite, getPosterUrl],
+    [addFavourite, favourites, getPosterUrl],
   );
 
   // Reset favourites dialog when it closes
@@ -262,23 +269,31 @@ export default function WatchlistFavourites() {
               resultKey={(r) => `${r.media_type}-${r.id}`}
               isDisabled={(r) =>
                 favAddedItems.has(`${r.media_type}-${r.id}`)
+                || Boolean(existingFavouriteFor(r))
               }
               onSelect={handleAddFavourite}
-              renderStatus={(r) => (
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex min-h-5 items-center text-xs px-2 rounded font-medium bg-secondary text-muted-foreground">
-                    {r.media_type === 'movie' ? 'Movie' : 'TV Show'}
-                  </span>
-                  <span className="inline-flex min-h-5 items-center text-xs px-2 rounded font-medium bg-muted text-muted-foreground border border-border">
-                    Auto: {resolveFavouriteCategory(factsFor(r))}
-                  </span>
-                  {favAddedItems.has(`${r.media_type}-${r.id}`) && (
-                    <span className="text-xs font-bold text-foreground uppercase tracking-wider">
-                      Added
+              renderStatus={(r) => {
+                const key = `${r.media_type}-${r.id}`;
+                return (
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="inline-flex min-h-5 items-center text-xs px-2 rounded font-medium bg-secondary text-muted-foreground">
+                      {r.media_type === 'movie' ? 'Movie' : 'TV Show'}
                     </span>
-                  )}
-                </div>
-              )}
+                    <span className="inline-flex min-h-5 items-center text-xs px-2 rounded font-medium bg-muted text-muted-foreground border border-border">
+                      Auto: {resolveFavouriteCategory(factsFor(r))}
+                    </span>
+                    {favAddedItems.has(key) ? (
+                      <span className="whitespace-nowrap text-xs font-bold text-foreground uppercase tracking-wider">
+                        Added
+                      </span>
+                    ) : existingFavouriteFor(r) ? (
+                      <span className="whitespace-nowrap text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                        Already in favourites
+                      </span>
+                    ) : null}
+                  </div>
+                );
+              }}
             />
           </div>
         )}

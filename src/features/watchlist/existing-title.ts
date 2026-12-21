@@ -1,4 +1,4 @@
-import type { WatchlistItem } from './WatchlistContext';
+import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
 import type { TMDBResult } from './useTMDB';
 
 /** Match by TMDB identity, then the same exact title fallback as the add mutation. */
@@ -9,5 +9,15 @@ export function findExistingTitle(items: WatchlistItem[], result: TMDBResult): W
   const storedTitle = year ? `${name} (${year})` : name;
   return items.find((item) => item.category === category && item.tmdb_id === result.id)
     ?? items.find((item) => item.category === category && item.title.toLowerCase() === storedTitle.toLowerCase());
+}
+
+/** Match a favourite by TMDB identity, then the add mutation's legacy title fallback. */
+export function findExistingFavourite(
+  favourites: FavouriteItem[],
+  result: TMDBResult,
+): FavouriteItem | undefined {
+  const name = (result.title || result.name || '').toLowerCase();
+  return favourites.find((fav) => fav.media_type === result.media_type && fav.tmdb_id === result.id)
+    ?? favourites.find((fav) => !fav.tmdb_id && fav.media_type === result.media_type && fav.title.toLowerCase() === name);
 }
 

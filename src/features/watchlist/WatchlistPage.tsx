@@ -7,6 +7,7 @@ import { useWatchlist, WatchlistItem } from '@/features/watchlist/useWatchlist';
 import { useSchedule } from '@/features/watchlist/useSchedule';
 import { useTMDB, type TMDBResult } from '@/features/watchlist/useTMDB';
 import { newItemFromDetails } from '@/features/watchlist/new-item';
+import { findExistingTitle } from '@/features/watchlist/existing-title';
 import { LibrarySubNav, WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { LibraryFiltersPopover } from '@/features/watchlist/components/LibraryFiltersPopover';
 import { ServicesPopover } from '@/features/watchlist/components/ServicesPopover';
@@ -300,11 +301,17 @@ const Watchlist = () => {
     loading: searchLoading,
   } = useTMDB();
 
+  const existingFor = useCallback(
+    (result: TMDBResult) => findExistingTitle(watchlist, result),
+    [watchlist],
+  );
+
   const handleAddWatchlistItem = useCallback(
     async (result: TMDBResult) => {
       // pendingResultIds covers the whole click-to-completion span, including
       // the getMovieDetails fetch before addWatchlistItem is even called.
       const resultKey = `${result.media_type}-${result.id}`;
+      if (pendingResultIds.has(resultKey) || findExistingTitle(watchlist, result)) return;
       setPendingResultIds((prev) => new Set(prev).add(resultKey));
       try {
         const details = await getMovieDetails(result.id, result.media_type);
@@ -325,7 +332,7 @@ const Watchlist = () => {
         });
       }
     },
-    [addWatchlistItem, getMovieDetails],
+    [addWatchlistItem, getMovieDetails, pendingResultIds, watchlist],
   );
 
   /**
@@ -589,21 +596,28 @@ const Watchlist = () => {
             getPosterUrl={getPosterUrl}
             resultKey={(r) => `${r.media_type}-${r.id}`}
             isDisabled={(r) =>
-              addedItems.has(`${r.media_type}-${r.id}`) || pendingResultIds.has(`${r.media_type}-${r.id}`)
+              addedItems.has(`${r.media_type}-${r.id}`)
+              || pendingResultIds.has(`${r.media_type}-${r.id}`)
+              || Boolean(existingFor(r))
             }
             onSelect={handleAddWatchlistItem}
-            renderStatus={(r) =>
-              pendingResultIds.has(`${r.media_type}-${r.id}`) ? (
-                <span className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider">
+            renderStatus={(r) => {
+              const key = `${r.media_type}-${r.id}`;
+              return pendingResultIds.has(key) ? (
+                <span className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-bold text-muted-foreground uppercase tracking-wider">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   Adding...
                 </span>
-              ) : addedItems.has(`${r.media_type}-${r.id}`) ? (
-                <span className="text-xs font-bold text-foreground uppercase tracking-wider">
+              ) : addedItems.has(key) ? (
+                <span className="shrink-0 whitespace-nowrap text-xs font-bold text-foreground uppercase tracking-wider">
                   Item Added
                 </span>
-              ) : null
-            }
+              ) : existingFor(r) ? (
+                <span className="shrink-0 whitespace-nowrap text-xs font-bold text-muted-foreground uppercase tracking-wider">
+                  Already in watchlist
+                </span>
+              ) : null;
+            }}
           />
         )}
 
