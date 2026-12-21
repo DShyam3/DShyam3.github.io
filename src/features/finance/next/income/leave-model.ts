@@ -275,6 +275,8 @@ export interface BreakRow {
   leave: number;
   /** Days drawn from next leave year when a break crosses the year boundary. */
   nextYearLeave?: number;
+  /** Days a booked break that began last leave year took from that year. Its days off count there too. */
+  lastYearLeave?: number;
   /** Days off. For an open row, only those no booked break or other open row already gives. */
   off: number;
   /** The open row joins days off that come from elsewhere, so `off` is extra. */
@@ -306,6 +308,8 @@ const nextWorkingDay = (iso: string, isOff: (iso: string) => boolean): string =>
 
 export interface BreakRowsInput {
   breaks: readonly LeaveBreak[];
+  /** Booked breaks from an earlier leave year that run into this one. */
+  continuing?: readonly LeaveBreak[];
   /** Every candidate the planner weighed, recommended or not. */
   bridges: readonly OptimalHolidayBridge[];
   bankHolidays: Readonly<Record<string, string>>;
@@ -327,6 +331,7 @@ const altLabel = (a: OptimalHolidayBridge, off: number): string => {
 
 export function buildBreakRows({
   breaks,
+  continuing = [],
   bridges,
   bankHolidays,
   existingHolidays,
@@ -351,9 +356,12 @@ export function buildBreakRows({
     return out;
   };
 
-  const rows: BreakRow[] = breaks.map(b => {
+  // One that takes no leave from this year has nothing to explain here.
+  const carriedOn = new Set(continuing.filter(b => b.leaveDaysInYear > 0));
+  const rows: BreakRow[] = [...carriedOn, ...breaks].map(b => {
+    const otherYearLeave = b.leaveDays - b.leaveDaysInYear;
     const nearbyTip =
-      b.status === 'upcoming' && b.leaveDays >= 1
+      b.status === 'upcoming' && b.leaveDays >= 1 && !carriedOn.has(b)
         ? suggestBetterNearbyDates({
             startDate: b.startDate,
             endDate: b.endDate,
@@ -367,7 +375,8 @@ export function buildBreakRows({
       label: tripName(b.occasions),
       dates: dateSpan(b.startDate, b.endDate),
       back: shortWeekday(nextWorkingDay(b.endDate, isOff)),
-      leave: b.leaveDays,
+      leave: b.leaveDaysInYear,
+      ...(otherYearLeave > 0 && (carriedOn.has(b) ? { lastYearLeave: otherYearLeave } : { nextYearLeave: otherYearLeave })),
       off: b.daysOff,
       ratio: ratio(b.daysOff, b.leaveDays),
       strip: strip(b.startDate, b.endDate),

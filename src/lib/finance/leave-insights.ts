@@ -30,6 +30,8 @@ export interface LeaveBreak {
   startDate: string;
   endDate: string;
   leaveDays: number;
+  /** The part of `leaveDays` that falls in the summarised leave year. */
+  leaveDaysInYear: number;
   daysOff: number;
   efficiency: number;
   occasions: string[];
@@ -58,6 +60,8 @@ export interface LeaveYearInsight {
   remaining: number;
   sickDays: number;
   breaks: LeaveBreak[];
+  /** Breaks from an earlier leave year that run into this one. Left out of `leaveDays` and `daysOff`: they count where they began. */
+  continuing: LeaveBreak[];
   leaveDays: number;
   daysOff: number;
   efficiency: number | null;
@@ -148,10 +152,12 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
   const status = (start: string, end: string): LeaveBreak['status'] =>
     end < asOf ? 'taken' : start > asOf ? 'upcoming' : 'in-progress';
 
-  const makeBreak = (start: string, end: string, bookings: UserHoliday[], leaveDays: number, daysOff: number): LeaveBreak => ({
+  const isInYear = (iso: string): boolean => iso >= yearStartIso && iso <= yearEndIso;
+  const makeBreak = (start: string, end: string, bookings: UserHoliday[], leaveDays: number, leaveDaysInYear: number, daysOff: number): LeaveBreak => ({
     startDate: start,
     endDate: end,
     leaveDays,
+    leaveDaysInYear,
     daysOff,
     efficiency: round2(daysOff / leaveDays),
     occasions: [...new Set(bookings.map(h => h.occasion))],
@@ -167,7 +173,7 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
   for (const h of nonSick) {
     if (isHalfDay(h)) {
       if (isWorking(h.startDate) && h.startDate >= lo && h.startDate <= hi) {
-        allBreaks.push(makeBreak(h.startDate, h.startDate, [h], HALF_DAY, HALF_DAY));
+        allBreaks.push(makeBreak(h.startDate, h.startDate, [h], HALF_DAY, isInYear(h.startDate) ? HALF_DAY : 0, HALF_DAY));
       }
       continue;
     }
@@ -202,16 +208,14 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
   const sortedBooked = [...booked.keys()].sort();
   for (const r of mergeRuns(sortedBooked)) {
     const bookings = [...new Set(r.days.flatMap(d => booked.get(d)!))];
-    allBreaks.push(makeBreak(r.start, r.end, bookings, r.days.length, r.daysOff));
+    allBreaks.push(makeBreak(r.start, r.end, bookings, r.days.length, r.days.filter(isInYear).length, r.daysOff));
   }
 
-  const breaks = allBreaks
-    .filter(b => {
-      // A break belongs to the leave year of its first booked working day; a lone half day is that day.
-      const firstBooked = sortedBooked.find(d => d >= b.startDate && d <= b.endDate) ?? b.startDate;
-      return firstBooked >= yearStartIso && firstBooked <= yearEndIso;
-    })
-    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+  allBreaks.sort((a, b) => a.startDate.localeCompare(b.startDate));
+  // A break belongs to the leave year of its first booked working day; a lone half day is that day.
+  const firstBooked = (b: LeaveBreak): string => sortedBooked.find(d => d >= b.startDate && d <= b.endDate) ?? b.startDate;
+  const breaks = allBreaks.filter(b => isInYear(firstBooked(b)));
+  const continuing = allBreaks.filter(b => firstBooked(b) < yearStartIso && b.endDate >= yearStartIso);
   const leaveDays = breaks.reduce((s, b) => s + b.leaveDays, 0);
   const daysOff = breaks.reduce((s, b) => s + b.daysOff, 0);
 
@@ -322,6 +326,7 @@ export function summarizeLeaveYear(options: LeaveInsightOptions): LeaveYearInsig
     remaining,
     sickDays,
     breaks,
+    continuing,
     leaveDays,
     daysOff,
     efficiency: leaveDays > 0 ? round2(daysOff / leaveDays) : null,

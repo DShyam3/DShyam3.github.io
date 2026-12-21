@@ -55,6 +55,30 @@ describe('summarizeLeaveYear', () => {
     expect(y27.allowanceUsed).toBe(0);
   });
 
+  it('splits a break that takes leave from both years, and counts its days off once', () => {
+    // 28 Dec 2026 is the Boxing Day substitute, so 3 working days fall in 2026 and 5 in 2027.
+    const holidays = [hol('a', '2026-12-28', '2027-01-08', 8)];
+    const y26 = summarizeLeaveYear({ ...base, holidays });
+    const y27 = summarizeLeaveYear({ ...base, year: 2027, holidays });
+    expect(y26.breaks[0]).toMatchObject({ leaveDays: 8, leaveDaysInYear: y26.allowanceUsed });
+    expect(y26.allowanceUsed).toBe(3);
+    expect(y26.continuing).toEqual([]);
+    expect(y27.breaks).toEqual([]);
+    expect(y27.continuing).toHaveLength(1);
+    expect(y27.continuing[0]).toMatchObject({ leaveDays: 8, leaveDaysInYear: y27.allowanceUsed, startDate: y26.breaks[0].startDate });
+    expect(y27.allowanceUsed).toBe(5);
+    expect(y27.daysOff).toBe(0);
+  });
+
+  it('splits by the leave year of the policy, not the calendar year', () => {
+    const holidays = [hol('a', '2027-03-30', '2027-04-02', 4)];
+    const policy = { leaveYearStartMonth: 4 };
+    const started = summarizeLeaveYear({ ...base, year: 2026, holidays, policy });
+    const next = summarizeLeaveYear({ ...base, year: 2027, holidays, policy });
+    expect(started.breaks[0]).toMatchObject({ leaveDays: 4, leaveDaysInYear: 2 });
+    expect(next.continuing[0]).toMatchObject({ leaveDays: 4, leaveDaysInYear: 2 });
+  });
+
   it('merges a birthday day on a holiday without charging the allowance twice', () => {
     const r = summarizeLeaveYear({
       ...base,

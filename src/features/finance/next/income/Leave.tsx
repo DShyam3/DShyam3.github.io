@@ -182,7 +182,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
       bankHolidays: bank.map,
       planned,
       windows: [
-        ...(insight?.breaks ?? []).map(b => ({ start: b.startDate, end: b.endDate })),
+        ...[...(insight?.continuing ?? []), ...(insight?.breaks ?? [])].map(b => ({ start: b.startDate, end: b.endDate })),
         ...open.map(b => ({ start: b.breakStartDate, end: b.breakEndDate })),
         ...adjacentOpen
           .filter(b => b.breakEndDate < bounds.startIso || b.breakStartDate > bounds.endIso || b.breakStartDate < bounds.startIso || b.breakEndDate > bounds.endIso)
@@ -194,6 +194,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
   const rows = useMemo(
     () => buildBreakRows({
       breaks: insight?.breaks ?? [],
+      continuing: insight?.continuing,
       bridges: plan?.bridges ?? [],
       bankHolidays: bank.map,
       region,
@@ -443,7 +444,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
                   {r.strip.map((k, i) => <span key={i} className={cn('h-4 w-4 rounded-sm', STRIP_CLASS[k])} />)}
                 </div>
                 <span className="text-xs sm:w-44">
-                  <b>{fmtDays(r.leave)}{r.nextYearLeave ? ` + ${fmtDays(r.nextYearLeave)} next yr` : ''}</b> → {offLabel(r.off, r.extra)}{r.ratio && ` · ${r.ratio}`}
+                  <b>{fmtDays(r.leave)}{r.nextYearLeave ? ` + ${fmtDays(r.nextYearLeave)} next yr` : ''}{r.lastYearLeave ? ` + ${fmtDays(r.lastYearLeave)} last yr` : ''}</b> → {offLabel(r.off, r.extra)}{r.ratio && ` · ${r.ratio}`}
                 </span>
                 <span className="flex sm:w-24 sm:justify-end">
                   {r.state === 'booked' ? (
@@ -460,6 +461,9 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
                     </button>
                   )}
                 </span>
+                {r.lastYearLeave && (
+                  <span className="basis-full text-xs text-muted-foreground sm:pl-4">Began last leave year, so its days off count there.</span>
+                )}
                 {r.needs && (
                   <span className="basis-full text-xs text-muted-foreground sm:pl-4">Adds to {r.needs}. These dates need that booked too.</span>
                 )}

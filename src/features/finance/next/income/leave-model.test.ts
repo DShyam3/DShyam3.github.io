@@ -264,13 +264,34 @@ describe('plan numbers', () => {
 });
 
 describe('buildBreakRows', () => {
+  it('shows each year its own share of a booked break over New Year', () => {
+    const booked = [hol('Ski trip', '2026-12-28', '2027-01-08', { count: 8 })];
+    const rowsOf = (year: number) => {
+      const insight = summarizeLeaveYear({ year, asOf: '2026-12-01', allowance: 25, holidays: booked, region: 'england-and-wales' });
+      const bankHolidays = bankHolidaysAround(year, year, 'england-and-wales').map;
+      return buildBreakRows({ breaks: insight.breaks, continuing: insight.continuing, bridges: [], bankHolidays, existingHolidays: booked });
+    };
+    expect(rowsOf(2026)).toMatchObject([{ leave: 3, nextYearLeave: 5, off: 17 }]);
+    const [next, ...rest] = rowsOf(2027);
+    expect(next).toMatchObject({ label: 'Ski trip', leave: 5, lastYearLeave: 3, off: 17 });
+    expect(next.nearbyTip).toBeUndefined();
+    expect(rest).toEqual([]);
+  });
+
+  it('leaves out a break that only its bank holidays and weekend carry into this year', () => {
+    const booked = [hol('Christmas', '2026-12-21', '2027-01-01', { count: 7 })];
+    const { continuing, breaks } = summarizeLeaveYear({ year: 2027, asOf: '2026-12-01', allowance: 25, holidays: booked, region: 'england-and-wales' });
+    expect(continuing).toHaveLength(1);
+    expect(buildBreakRows({ breaks, continuing, bridges: [], bankHolidays: {}, existingHolidays: booked })).toEqual([]);
+  });
+
   const bridge = (id: string, o: Partial<OptimalHolidayBridge>): OptimalHolidayBridge => ({
     id, label: id, startDate: '2027-08-31', endDate: '2027-09-03', breakStartDate: '2027-08-28', breakEndDate: '2027-09-05',
     datesToBook: ['2027-08-31', '2027-09-01', '2027-09-02', '2027-09-03'], returnToWorkDate: '2027-09-06', leaveDaysRequired: 4, workingDaysBooked: 4, totalDaysOff: 9, efficiency: 2.25,
     usesBirthdayDay: false, bankHolidayNames: [], recommended: true, ...o,
   });
   const booked: LeaveBreak = {
-    startDate: '2027-03-26', endDate: '2027-04-04', leaveDays: 5, daysOff: 10, efficiency: 2, occasions: ['Easter'], usesBirthday: false, status: 'upcoming',
+    startDate: '2027-03-26', endDate: '2027-04-04', leaveDays: 5, leaveDaysInYear: 5, daysOff: 10, efficiency: 2, occasions: ['Easter'], usesBirthday: false, status: 'upcoming',
   };
 
   it('lists booked and open breaks in date order with strips and an alternative', () => {

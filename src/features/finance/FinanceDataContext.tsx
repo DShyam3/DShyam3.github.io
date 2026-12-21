@@ -1419,6 +1419,20 @@ function useProvideFinanceData() {
     return true;
   };
 
+  /** Shows a saved change to the dismissed list straight away. Reading it back instead could fail and empty the list. */
+  const showDismissedChange = (change: (list: Set<string>) => void) => {
+    if (profileId !== currentProfileRef.current) return;
+    // A read already out predates the save and would undo the change.
+    sideReadOrderRef.current.saved('dismissed_suggestions');
+    setDismissedSuggestions(prev => {
+      const next = new Set(prev);
+      change(next);
+      return next;
+    });
+    // That read may have been the first, so the list still needs one.
+    if (sideRowsForRef.current.get('dismissed_suggestions') !== profileId) void fetchDismissedSuggestions(profileId);
+  };
+
   const dismissSuggestions = async (fingerprints: readonly string[]): Promise<boolean> => {
     if (!isAdmin || !profileId || fingerprints.length === 0) return false;
     const rows = fingerprints.map(fingerprint => ({
@@ -1437,21 +1451,32 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    if (profileId !== currentProfileRef.current) return true;
-    // A read already out predates this and would bring the suggestion back.
-    sideReadOrderRef.current.saved('dismissed_suggestions');
-    setDismissedSuggestions(prev => {
-      const next = new Set(prev);
-      for (const fp of fingerprints) next.add(fp);
-      return next;
-    });
-    // That read may have been the first, so the list still needs one.
-    if (sideRowsForRef.current.get('dismissed_suggestions') !== profileId) void fetchDismissedSuggestions(profileId);
+    showDismissedChange(list => fingerprints.forEach(fp => list.add(fp)));
     return true;
   };
 
   const dismissSuggestion = async (fingerprint: string): Promise<boolean> =>
     dismissSuggestions([fingerprint]);
+
+  const restoreSuggestion = async (fingerprint: string): Promise<boolean> => {
+    if (!isAdmin || !profileId) return false;
+    const { error } = await supabase
+      .from('finance_dismissed_suggestions')
+      .delete()
+      .eq('profile_id', profileId)
+      .eq('fingerprint', fingerprint);
+    if (error) {
+      toast({
+        title: 'Could not restore the suggestion',
+        description: 'Please try again.',
+        variant: 'destructive',
+      });
+      return false;
+    }
+    showDismissedChange(list => list.delete(fingerprint));
+    toast({ title: 'Back in suggestions' });
+    return true;
+  };
 
   const dismissTransferPair = async (
     outflowTransactionId: string,
@@ -3615,6 +3640,7 @@ function useProvideFinanceData() {
     hiddenSuggestionsFailed,
     dismissSuggestion,
     dismissSuggestions,
+    restoreSuggestion,
     updateProfile,
     netWorthHistory,
     profiles,

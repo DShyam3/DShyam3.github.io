@@ -59,7 +59,7 @@ export function TransferReviewSection() {
     autoTransferLinks, autoInternalSingleLegs,
     transactionNetting, transactionNettingAvailable,
     saveTransactionNetting, deleteTransactionNetting,
-    dismissedSuggestions, hiddenSuggestionsFailed,
+    dismissedSuggestions, hiddenSuggestionsFailed, restoreSuggestion,
   } = useFinanceData();
   const [showAutoLinked, setShowAutoLinked] = useState(false);
   const [showDismissed, setShowDismissed] = useState(false);
@@ -68,6 +68,7 @@ export function TransferReviewSection() {
   const [showAllLinks, setShowAllLinks] = useState(false);
   const [showExternalLegs, setShowExternalLegs] = useState(false);
   const [showAllRefunds, setShowAllRefunds] = useState(false);
+  const [showDismissedRefunds, setShowDismissedRefunds] = useState(false);
 
   const accountName = (id: string | null | undefined): string =>
     (id && bankAccounts.find(account => account.id === id)?.name) || 'Unknown account';
@@ -164,9 +165,9 @@ export function TransferReviewSection() {
     return findSingleLegTransferCandidates(candidateTransactions, answered);
   }, [candidateTransactions, autoExcludedIds, pending, fxPending, transferSingleLegs]);
 
-  const refundCandidates = useMemo(() => {
+  const [refundCandidates, dismissedRefunds] = useMemo(() => {
     // Without the hidden list, a refund already dismissed would be offered again.
-    if (hiddenSuggestionsFailed) return [];
+    if (hiddenSuggestionsFailed) return [[], []];
     const skip = new Set(autoExcludedIds);
     for (const decision of transferSingleLegs) {
       if (decision.verdict === 'internal') skip.add(decision.transactionId);
@@ -174,8 +175,9 @@ export function TransferReviewSection() {
     for (const net of transactionNetting) {
       skip.add(net.inflowTransactionId);
     }
-    return findRefundCandidates(mockTransactions, skip)
-      .filter(refund => !dismissedSuggestions.has(refundFingerprint(refund)));
+    const refunds = findRefundCandidates(mockTransactions, skip);
+    const isDismissed = (refund: (typeof refunds)[number]) => dismissedSuggestions.has(refundFingerprint(refund));
+    return [refunds.filter(refund => !isDismissed(refund)), refunds.filter(isDismissed)];
   }, [mockTransactions, autoExcludedIds, transferSingleLegs, transactionNetting, dismissedSuggestions, hiddenSuggestionsFailed]);
 
   const internalLegs = transferSingleLegs.filter(decision => decision.verdict === 'internal');
@@ -194,7 +196,7 @@ export function TransferReviewSection() {
     pending.length === 0 && fxPending.length === 0 && autoCount === 0
     && transferLinks.length === 0 && transferDismissals.length === 0
     && singleLegs.length === 0 && transferSingleLegs.length === 0
-    && refundCandidates.length === 0 && transactionNetting.length === 0
+    && refundCandidates.length === 0 && dismissedRefunds.length === 0 && transactionNetting.length === 0
     && missing.length === 0
   ) return null;
 
@@ -564,7 +566,7 @@ export function TransferReviewSection() {
         </div>
       )}
 
-      {transactionNettingAvailable && (refundCandidates.length > 0 || transactionNetting.length > 0) && (
+      {transactionNettingAvailable && (refundCandidates.length > 0 || dismissedRefunds.length > 0 || transactionNetting.length > 0) && (
         <div className="space-y-2 pt-3 border-t border-border/20">
           <div className="flex min-w-0 items-center gap-2">
             <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground font-mono">
@@ -624,6 +626,36 @@ export function TransferReviewSection() {
                 aria-label="Remove refund netting"
               >
                 <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+          {dismissedRefunds.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowDismissedRefunds(open => !open)}
+              aria-expanded={showDismissedRefunds}
+              className="block text-xs font-mono text-muted-foreground hover:text-foreground"
+            >
+              {dismissedRefunds.length} dismissed {dismissedRefunds.length === 1 ? 'refund' : 'refunds'}
+              {showDismissedRefunds ? ' · hide' : ' · show'}
+            </button>
+          )}
+          {showDismissedRefunds && dismissedRefunds.map(refund => (
+            <div
+              key={refundFingerprint(refund)}
+              className="flex items-center gap-3 rounded-lg border border-border/20 bg-card/20 min-h-8 px-3 py-1 text-muted-foreground"
+            >
+              <div className="min-w-0 flex-1 text-xs font-mono">
+                <div className="truncate">{refund.merchantName}</div>
+                <div>+{formatGBP(refund.refundAmount)} refund of {formatGBP(refund.parentAmount)}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void restoreSuggestion(refundFingerprint(refund))}
+                className="text-muted-foreground hover:text-foreground shrink-0"
+                aria-label={`Suggest the ${refund.merchantName} refund again`}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
               </button>
             </div>
           ))}
