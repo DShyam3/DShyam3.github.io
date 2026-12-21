@@ -58,6 +58,18 @@ function phrase(alert: FinanceAlert): string {
       return `${plural(alert.count, 'payment', 'payments')} from people to match, ${formatGBP(alert.total)}.`;
     case 'people_share_open':
       return `${formatGBP(alert.total)} of shared costs still out.`;
+    case 'payslips_to_match':
+      return `${plural(alert.count, 'payslip matches', 'payslips match')} a bank deposit (${formatGBP(alert.total)}).`;
+    case 'tax_code_check': {
+      const direction = alert.monthlyDiff !== null && alert.monthlyDiff > 0 ? 'more' : 'less';
+      if (alert.isEmergencyCode && alert.monthlyDiff !== null && alert.actualMonthlyTax !== null && alert.expectedMonthlyTax !== null) {
+        return `Tax code ${alert.taxCode} is non-cumulative (emergency), and your latest payslip took ${formatGBP(Math.abs(alert.monthlyDiff))}/mo ${direction} income tax than expected (${formatGBP(alert.actualMonthlyTax)} vs ${formatGBP(alert.expectedMonthlyTax)}). Check with HR/payroll or HMRC.`;
+      }
+      if (alert.isEmergencyCode) {
+        return `Tax code ${alert.taxCode} is non-cumulative (emergency) — PAYE taxes each month in isolation. Check with HR/payroll or HMRC if it should be updated.`;
+      }
+      return `Latest payslip took ${formatGBP(Math.abs(alert.monthlyDiff ?? 0))}/mo ${direction} income tax than expected (${formatGBP(alert.actualMonthlyTax ?? 0)} vs ${formatGBP(alert.expectedMonthlyTax ?? 0)}). Check your tax code (${alert.taxCode || 'unset'}) with HR/payroll or HMRC.`;
+    }
   }
 }
 
@@ -67,6 +79,8 @@ const actionOf = (alert: FinanceAlert): { to: string; label: string } | null => 
   if (alert.code === 'unreviewed_transactions') return { to: pathForTab('transactions'), label: 'Categorise' };
   if (alert.code === 'people_paid_back') return { to: pathForIncome('people'), label: 'Match' };
   if (alert.code === 'people_share_open') return { to: pathForIncome('people'), label: 'See people' };
+  if (alert.code === 'payslips_to_match') return { to: pathForIncome('payslips'), label: 'Match' };
+  if (alert.code === 'tax_code_check') return { to: pathForIncome('payslips'), label: 'Check payslips' };
   return null;
 };
 

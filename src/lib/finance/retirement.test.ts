@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { annualPensionContribution, projectPension, SAFE_WITHDRAWAL_PERCENT } from './retirement';
+import {
+  annualPensionContribution,
+  projectPension,
+  qualifyingNiYearsFromPayslips,
+  SAFE_WITHDRAWAL_PERCENT,
+  UK_NI_LOWER_EARNINGS_LIMIT,
+  UK_PENSION_LUMP_SUM_ALLOWANCE,
+  UK_STATE_PENSION_ANNUAL,
+  UK_STATE_PENSION_WEEKLY,
+  ukPrivatePensionAccessAge,
+  ukStatePensionAge,
+  ukStatePensionEstimate,
+  ukTaxFreeLumpSum,
+} from './retirement';
 
 describe('projectPension', () => {
   it('returns just today when there are no years to project', () => {
@@ -79,5 +92,56 @@ describe('annualPensionContribution', () => {
 
   it('is zero when nothing is contributed', () => {
     expect(annualPensionContribution(50000, 0, 0)).toBe(0);
+  });
+});
+
+describe('UK State Pension & private pension rules', () => {
+  it('derives State Pension age and private access age from birth year', () => {
+    expect(ukStatePensionAge(1958)).toBe(66);
+    expect(ukStatePensionAge(1970)).toBe(67);
+    expect(ukStatePensionAge(1998)).toBe(68);
+    expect(ukStatePensionAge(null)).toBe(68);
+    expect(ukPrivatePensionAccessAge(1970)).toBe(55);
+    expect(ukPrivatePensionAccessAge(1971)).toBe(55);
+    expect(ukPrivatePensionAccessAge(1972)).toBe(57);
+    expect(ukPrivatePensionAccessAge(null)).toBe(57);
+  });
+
+  it('calculates new State Pension pro-rata between 10 and 35 NI years', () => {
+    expect(ukStatePensionEstimate(9)).toMatchObject({ eligible: false, annual: 0, weekly: 0 });
+    expect(ukStatePensionEstimate(35)).toMatchObject({
+      eligible: true,
+      full: true,
+      weekly: UK_STATE_PENSION_WEEKLY,
+      annual: UK_STATE_PENSION_ANNUAL,
+    });
+    expect(ukStatePensionEstimate(40).qualifyingYears).toBe(35);
+    const half = ukStatePensionEstimate(17.9);
+    expect(half.qualifyingYears).toBe(17);
+    expect(half.eligible).toBe(true);
+    expect(half.full).toBe(false);
+    expect(half.annual).toBeCloseTo((17 / 35) * UK_STATE_PENSION_ANNUAL, 2);
+  });
+
+  it('caps the 25% tax-free lump sum at the UK Lump Sum Allowance', () => {
+    expect(ukTaxFreeLumpSum(400_000)).toBe(100_000);
+    expect(ukTaxFreeLumpSum(2_000_000)).toBe(UK_PENSION_LUMP_SUM_ALLOWANCE);
+    expect(ukTaxFreeLumpSum(-100)).toBe(0);
+  });
+
+  it('counts distinct UK tax years in payslips meeting the NI Lower Earnings Limit', () => {
+    const slips = [
+      // 2025/26: two slips summing above LEL -> counts as 1 year
+      { payDate: '2025-11-30', gross: 4000 },
+      { payDate: '2026-03-31', gross: 3000 },
+      // 2026/27: single slip above LEL -> counts as 1 year
+      { payDate: '2026-06-30', gross: UK_NI_LOWER_EARNINGS_LIMIT },
+      // 2024/25: below LEL -> does not count
+      { payDate: '2024-08-31', gross: 1200 },
+      // Malformed date -> ignored
+      { payDate: '', gross: 10000 },
+    ];
+    expect(qualifyingNiYearsFromPayslips(slips)).toBe(2);
+    expect(qualifyingNiYearsFromPayslips([])).toBe(0);
   });
 });

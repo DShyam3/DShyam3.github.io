@@ -135,6 +135,7 @@ describe('payslipEmployerName', () => {
 
   it("tidies a longer legal name to the job's own name, and leaves the rest as printed", () => {
     expect(payslipEmployerName('ACME ROBOTICS UK LTD', orgs)).toBe('Acme Robotics');
+    expect(payslipEmployerName('AcmeRobotics', orgs)).toBe('Acme Robotics');
     expect(payslipEmployerName('Someone Else Ltd', orgs)).toBe('Someone Else Ltd');
     expect(payslipEmployerName(undefined, orgs)).toBeUndefined();
   });

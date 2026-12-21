@@ -11,12 +11,17 @@ import { useFinanceTotals } from './useFinanceTotals';
 import { useRecurringEvidence } from './useRecurringEvidence';
 import { cashRateOf, countTransactionExceptions, deriveAlerts, rateInForce, type FinanceAlert } from '@/lib/finance';
 import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
+import { taxYearOf } from '@/lib/finance/payslip';
+import { findPayslipTransactionCandidates, unambiguousPayslipMatches } from '@/lib/finance/payslip-reconciliation';
+import { calculateFinance } from './finance-calcs';
 import { isDueThisMonth } from './finance-defaults';
 import { usePeople } from './next/income/usePeople';
 
 export function useFinanceAlerts(today: string): FinanceAlert[] {
-  const { recurrings, spendingLedger, goals, bankAccounts, debts, creditBureaus, creditScores } =
-    useFinanceData();
+  const {
+    recurrings, spendingLedger, goals, bankAccounts, debts, creditBureaus, creditScores,
+    payslips, payslipReconciliations, mockTransactions, settings,
+  } = useFinanceData();
   const { hasBudget, budgetFailed, totalBudget, totalSpent, currentMonth } = useFinanceTotals();
   const recurringEvidence = useRecurringEvidence(true);
   const { suggestions, openShares } = usePeople(today);
@@ -28,6 +33,45 @@ export function useFinanceAlerts(today: string): FinanceAlert[] {
     }
     return settledBillIdsForCurrentMonth(recurrings, today, evidenceDates);
   }, [recurrings, today, recurringEvidence]);
+
+  const payslipsToMatch = useMemo(() => {
+    if (payslips.length === 0) return { count: 0, total: 0 };
+    const matchedSlipIds = new Set(payslipReconciliations.map(r => r.payslipId));
+    const matchedTxIds = new Set(payslipReconciliations.map(r => r.transactionId));
+    const openTxs = mockTransactions.filter(t => !matchedTxIds.has(t.id));
+    const candidates = new Map(
+      payslips
+        .filter(p => !matchedSlipIds.has(p.id))
+        .map(p => [p.id, findPayslipTransactionCandidates(p, openTxs)]),
+    );
+    const clear = unambiguousPayslipMatches(candidates, matchedSlipIds);
+    const slipById = new Map(payslips.map(p => [p.id, p]));
+    const total = clear.reduce((sum, m) => sum + (slipById.get(m.payslipId)?.net ?? 0), 0);
+    return { count: clear.length, total };
+  }, [payslips, payslipReconciliations, mockTransactions]);
+
+  const taxCheck = useMemo(() => {
+    const taxCode = settings.taxCode ?? '';
+    if (settings.grossSalary <= 0) {
+      return taxCode.trim() ? { taxCode, actualMonthlyTax: null, expectedMonthlyTax: null } : undefined;
+    }
+    const calc = calculateFinance(settings);
+    const expectedMonthlyTax = (calc.incomeTax + calc.benefitTaxDeduction) / 12;
+    const expectedMonthlyGross = settings.grossSalary / 12;
+    const currentTaxYear = taxYearOf(today);
+    const latestRegular = payslips
+      .filter(
+        p =>
+          taxYearOf(p.payDate) === currentTaxYear &&
+          Math.abs(p.gross - expectedMonthlyGross) / expectedMonthlyGross <= 0.05,
+      )
+      .sort((a, b) => b.payDate.localeCompare(a.payDate))[0];
+    return {
+      taxCode,
+      actualMonthlyTax: latestRegular ? latestRegular.incomeTax : null,
+      expectedMonthlyTax,
+    };
+  }, [settings, payslips, today]);
 
   const liquidAssets = bankAccounts
     .filter(a => (a.type === 'checking' || a.type === 'savings') && a.balance > 0)
@@ -84,6 +128,8 @@ export function useFinanceAlerts(today: string): FinanceAlert[] {
         openCount: openShares.length,
         openTotal: openShares.reduce((n, o) => n + o.shareAmount * (o.split - 1 - o.paidShares), 0),
       },
+      payslipsToMatch,
+      taxCheck,
     },
     today,
   );

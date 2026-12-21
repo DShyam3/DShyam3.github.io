@@ -7,10 +7,12 @@ import { checkPayslip, findDuplicatePayslip, totalDeductions, type Payslip } fro
 import { parsedFieldCount, parsePayslipFilename, type ParsedPayslip } from '@/lib/finance/payslip-parse';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
+import { payslipEmployerName } from '../../employer-logo';
 import { uploadFinanceDocument } from '../../finance-storage';
 import { extractPayslipFromPdf } from '../../payslip-pdf';
 import { formatGBP } from '../../utils/calculations';
 import { ShowFiguresButton } from '../../components/ShowFiguresButton';
+import type { EmployerOrg } from './EmployerMark';
 import {
   PAYSLIP_MONEY, canBeNegative, draftOf, fillDraftFromRead, parseMoney, payslipFromDraft, type PayslipDraft, type PayslipMoneyKey,
 } from './payslips-model';
@@ -25,8 +27,9 @@ const LABEL = Object.fromEntries(PAYSLIP_MONEY.map(f => [f.key, f.label])) as Re
 /** What the sheet edits: a stored payslip, or a new one typed in. */
 export type PayslipTarget = Payslip | 'new';
 
-function PayslipBody({ target, reveal, onReveal, onClose, onSwitch, onDelete, onOpenPdf }: {
+function PayslipBody({ target, orgs, reveal, onReveal, onClose, onSwitch, onDelete, onOpenPdf }: {
   target: PayslipTarget;
+  orgs: readonly EmployerOrg[];
   /** Figures shown in this sheet while Finance hides them; kept across Edit that one, reset on close. */
   reveal: boolean;
   onReveal: (reveal: boolean) => void;
@@ -116,7 +119,11 @@ function PayslipBody({ target, reveal, onReveal, onClose, onSwitch, onDelete, on
       if (readingFile.current !== next) return;
       // The document outranks the filename wherever it found something.
       const fromName = parsePayslipFilename(next.name);
-      const read = { ...parsed, payDate: parsed.payDate ?? fromName.payDate, employer: parsed.employer ?? fromName.employer };
+      const read = {
+        ...parsed,
+        payDate: parsed.payDate ?? fromName.payDate,
+        employer: payslipEmployerName(parsed.employer ?? fromName.employer, orgs),
+      };
       const fill = fillDraftFromRead(latest.current, read, typed.current, editing ? null : blank);
       setDraft(fill.draft);
       setDiffer(fill.differ);
@@ -336,8 +343,9 @@ function PayslipBody({ target, reveal, onReveal, onClose, onSwitch, onDelete, on
 }
 
 /** Add a payslip by hand, or correct one: the figures, its date and employer. */
-export function PayslipSheet({ target, onOpenChange, onSwitch, onDelete, onOpenPdf, onCloseAutoFocus }: {
+export function PayslipSheet({ target, orgs = [], onOpenChange, onSwitch, onDelete, onOpenPdf, onCloseAutoFocus }: {
   target: PayslipTarget | null;
+  orgs?: readonly EmployerOrg[];
   onOpenChange: (open: boolean) => void;
   /** Where focus goes on close, when what opened the sheet has gone (the detail panel's Edit button). */
   onCloseAutoFocus?: (event: Event) => void;
@@ -361,7 +369,7 @@ export function PayslipSheet({ target, onOpenChange, onSwitch, onDelete, onOpenP
     <Sheet open={target !== null} onOpenChange={onOpenChange}>
       <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus} className="flex w-full flex-col gap-4 sm:max-w-lg">
         {shown !== null && (
-          <PayslipBody key={seen.key} target={shown} reveal={reveal} onReveal={setReveal} onClose={() => onOpenChange(false)} onSwitch={onSwitch} onDelete={onDelete} onOpenPdf={onOpenPdf} />
+          <PayslipBody key={seen.key} target={shown} orgs={orgs} reveal={reveal} onReveal={setReveal} onClose={() => onOpenChange(false)} onSwitch={onSwitch} onDelete={onDelete} onOpenPdf={onOpenPdf} />
         )}
       </SheetContent>
     </Sheet>

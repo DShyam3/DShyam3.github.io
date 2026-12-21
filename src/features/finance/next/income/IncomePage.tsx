@@ -134,6 +134,7 @@ export default function IncomePage({ onMoreSettings }: { onMoreSettings: () => v
       />
       <PayslipSheet
         target={sheet}
+        orgs={orgs}
         onOpenChange={open => { if (!open) setSheet(null); }}
         onSwitch={setSheet}
         onDelete={removePayslip}

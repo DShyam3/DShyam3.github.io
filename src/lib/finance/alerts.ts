@@ -67,7 +67,22 @@ export type FinanceAlert =
   /** Payments from people that look like paying back a spend, waiting on a yes. Counts only: no names reach a model. */
   | { code: 'people_paid_back'; severity: 'info'; count: number; total: number }
   /** Shares of confirmed shared spends nobody has paid back yet. */
-  | { code: 'people_share_open'; severity: 'info'; count: number; total: number };
+  | { code: 'people_share_open'; severity: 'info'; count: number; total: number }
+  /** Unmatched payslips that each have one clear deposit of their take-home. */
+  | { code: 'payslips_to_match'; severity: 'info'; count: number; total: number }
+  /** Tax code is non-cumulative/emergency or latest regular payslip tax drifts from expected. */
+  | {
+      code: 'tax_code_check';
+      severity: 'warning';
+      taxCode: string;
+      isEmergencyCode: boolean;
+      /** Income tax taken on the latest regular-gross payslip, or null when not drifted. */
+      actualMonthlyTax: number | null;
+      /** Expected monthly income tax from settings, or null when not drifted. */
+      expectedMonthlyTax: number | null;
+      /** actualMonthlyTax - expectedMonthlyTax (positive = more tax taken than expected), or null. */
+      monthlyDiff: number | null;
+    };
 
 export interface AlertBill {
   id: string;
@@ -150,6 +165,14 @@ export interface AlertInput {
   cashRatePercent: number | null;
   /** From the People matcher; absent where it is not run. */
   people?: { paidBackCount: number; paidBackTotal: number; openCount: number; openTotal: number };
+  /** Unmatched payslips with one clear bank deposit of their take-home. */
+  payslipsToMatch?: { count: number; total: number };
+  /** Tax code and latest regular payslip income tax vs expected, for spotting emergency codes or tax drift. */
+  taxCheck?: {
+    taxCode: string;
+    actualMonthlyTax: number | null;
+    expectedMonthlyTax: number | null;
+  };
 }
 
 /** A bill falling due within this many days counts as imminent. */
@@ -171,6 +194,16 @@ export const CREDIT_UTILISATION_THRESHOLD_PERCENT = 30;
 /** Months a bureau can go unlogged and still be reminded about. Past this it
  *  reads as a service no longer used, and goes quiet until logged again. */
 export const CREDIT_SCORE_LAPSE_MONTHS = 2;
+
+/** GBP/month. Below this, a monthly income tax difference is PAYE rounding noise. */
+export const TAX_CODE_DRIFT_MONTHLY_THRESHOLD = 25;
+
+/** True for UK non-cumulative (W1/M1/X) or flat-rate emergency codes (0T/BR/D0/D1). */
+export const isEmergencyTaxCode = (code: string): boolean => {
+  const clean = code.trim().toUpperCase();
+  if (!clean) return false;
+  return /^(?:0T|BR|D0|D1)(?:\b|$)|(?:W1|M1|X)$/.test(clean);
+};
 
 const SEVERITY_ORDER: Record<AlertSeverity, number> = { critical: 0, warning: 1, info: 2 };
 
@@ -396,6 +429,41 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
   }
   if (people && people.openCount > 0) {
     alerts.push({ code: 'people_share_open', severity: 'info', count: people.openCount, total: round2(people.openTotal) });
+  }
+
+  if (input.payslipsToMatch && input.payslipsToMatch.count > 0) {
+    alerts.push({
+      code: 'payslips_to_match',
+      severity: 'info',
+      count: input.payslipsToMatch.count,
+      total: round2(input.payslipsToMatch.total),
+    });
+  }
+
+  if (input.taxCheck) {
+    const taxCode = input.taxCheck.taxCode.trim().toUpperCase();
+    const emergency = isEmergencyTaxCode(taxCode);
+    const { actualMonthlyTax, expectedMonthlyTax } = input.taxCheck;
+    const diff =
+      actualMonthlyTax !== null &&
+      expectedMonthlyTax !== null &&
+      Number.isFinite(actualMonthlyTax) &&
+      Number.isFinite(expectedMonthlyTax) &&
+      expectedMonthlyTax > 0
+        ? round2(actualMonthlyTax - expectedMonthlyTax)
+        : null;
+    const hasDrift = diff !== null && Math.abs(diff) >= TAX_CODE_DRIFT_MONTHLY_THRESHOLD;
+    if (emergency || hasDrift) {
+      alerts.push({
+        code: 'tax_code_check',
+        severity: 'warning',
+        taxCode,
+        isEmergencyCode: emergency,
+        actualMonthlyTax: hasDrift ? round2(actualMonthlyTax as number) : null,
+        expectedMonthlyTax: hasDrift ? round2(expectedMonthlyTax as number) : null,
+        monthlyDiff: hasDrift ? diff : null,
+      });
+    }
   }
 
   return alerts.sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity]);

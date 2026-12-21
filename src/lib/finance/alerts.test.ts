@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
   cashRateOf,
   deriveAlerts,
+  isEmergencyTaxCode,
   COSTLY_DEBT_APR_PERCENT,
   CREDIT_UTILISATION_THRESHOLD_PERCENT,
   CREDIT_SCORE_LAPSE_MONTHS,
   MIN_ANNUAL_INTEREST_WORTH_NOTING,
+  TAX_CODE_DRIFT_MONTHLY_THRESHOLD,
   type AlertInput,
   type AlertDebt,
   type AlertCreditCard,
@@ -526,5 +528,92 @@ describe('cashRateOf', () => {
   it('is unknown with no cash at all, or a rate that is not a number', () => {
     expect(cashRateOf([])).toBeNull();
     expect(cashRateOf([acct('savings', 5_000, Number.NaN)])).toBeNull();
+  });
+});
+
+describe('payslips to match', () => {
+  it('surfaces clear payslip-to-bank matches as an info alert', () => {
+    const a = deriveAlerts({ ...base, payslipsToMatch: { count: 2, total: 1111.111 } }, '2026-12-21');
+    expect(a).toEqual([{ code: 'payslips_to_match', severity: 'info', count: 2, total: 1111.11 }]);
+  });
+
+  it('stays quiet when no payslips wait to be matched', () => {
+    expect(deriveAlerts({ ...base, payslipsToMatch: { count: 0, total: 0 } }, '2026-12-21')).toEqual([]);
+  });
+});
+
+describe('tax code check', () => {
+  it('detects UK emergency and non-cumulative tax codes without false positives', () => {
+    expect(isEmergencyTaxCode('1111LX')).toBe(true);
+    expect(isEmergencyTaxCode('1257L W1')).toBe(true);
+    expect(isEmergencyTaxCode('1257LM1')).toBe(true);
+    expect(isEmergencyTaxCode('0T')).toBe(true);
+    expect(isEmergencyTaxCode('BR')).toBe(true);
+    expect(isEmergencyTaxCode('1257L')).toBe(false);
+    expect(isEmergencyTaxCode('S1257L')).toBe(false);
+    expect(isEmergencyTaxCode('K475')).toBe(false);
+    expect(isEmergencyTaxCode('')).toBe(false);
+  });
+
+  it('warns on an emergency tax code together with monthly tax drift', () => {
+    const a = deriveAlerts(
+      { ...base, taxCheck: { taxCode: '1111LX', actualMonthlyTax: 111.11, expectedMonthlyTax: 111 } },
+      '2026-12-21',
+    );
+    expect(a).toEqual([
+      {
+        code: 'tax_code_check',
+        severity: 'warning',
+        taxCode: '1111LX',
+        isEmergencyCode: true,
+        actualMonthlyTax: 111.11,
+        expectedMonthlyTax: 111,
+        monthlyDiff: 11.11,
+      },
+    ]);
+  });
+
+  it('warns on an emergency code even without a payslip comparison', () => {
+    const a = deriveAlerts(
+      { ...base, taxCheck: { taxCode: '1257L M1', actualMonthlyTax: null, expectedMonthlyTax: 111 } },
+      '2026-12-21',
+    );
+    expect(a).toEqual([
+      {
+        code: 'tax_code_check',
+        severity: 'warning',
+        taxCode: '1257L M1',
+        isEmergencyCode: true,
+        actualMonthlyTax: null,
+        expectedMonthlyTax: null,
+        monthlyDiff: null,
+      },
+    ]);
+  });
+
+  it('warns on material tax drift even on a standard cumulative tax code', () => {
+    const a = deriveAlerts(
+      { ...base, taxCheck: { taxCode: '1257L', actualMonthlyTax: 111 + TAX_CODE_DRIFT_MONTHLY_THRESHOLD, expectedMonthlyTax: 111 } },
+      '2026-12-21',
+    );
+    expect(a).toEqual([
+      {
+        code: 'tax_code_check',
+        severity: 'warning',
+        taxCode: '1257L',
+        isEmergencyCode: false,
+        actualMonthlyTax: 111,
+        expectedMonthlyTax: 111,
+        monthlyDiff: 25,
+      },
+    ]);
+  });
+
+  it('stays quiet for a standard code when monthly tax is within tolerance', () => {
+    const a = deriveAlerts(
+      { ...base, taxCheck: { taxCode: '1257L', actualMonthlyTax: 111, expectedMonthlyTax: 111 } },
+      '2026-12-21',
+    );
+    expect(a).toEqual([]);
   });
 });
