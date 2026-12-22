@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -32,8 +32,8 @@ interface CategoryRulesDialogProps {
   onDeleteRule: (id: string) => Promise<{ error: Error | null }>;
   transactions: MockTransaction[];
   allCategoryOptions: Array<{ id: string; name: string; group?: string }>;
-  initialPattern?: string;
-  initialCategory?: string;
+  /** The rule to open on; without one the form adds a new rule. */
+  initialRule?: CategoryRule | null;
 }
 
 export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
@@ -44,12 +44,11 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
   onDeleteRule,
   transactions,
   allCategoryOptions,
-  initialPattern = '',
-  initialCategory = '',
+  initialRule = null,
 }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [pattern, setPattern] = useState(initialPattern);
-  const [category, setCategory] = useState(initialCategory || (allCategoryOptions[0]?.name ?? 'General'));
+  const [pattern, setPattern] = useState('');
+  const [category, setCategory] = useState(allCategoryOptions[0]?.name ?? 'General');
   const [renameTo, setRenameTo] = useState('');
   const [direction, setDirection] = useState<'any' | 'spend' | 'income'>('any');
   const [minAmount, setMinAmount] = useState('');
@@ -57,20 +56,16 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  // Sync initial props when opened with initial values
-  React.useEffect(() => {
-    if (open) {
-      if (initialPattern) setPattern(initialPattern);
-      if (initialCategory) setCategory(initialCategory);
-    } else {
-      setEditingId(null);
-      setPattern('');
-      setRenameTo('');
-      setDirection('any');
-      setMinAmount('');
-      setMaxAmount('');
-    }
-  }, [open, initialPattern, initialCategory]);
+  const fill = useCallback((rule: CategoryRule | null) => {
+    setEditingId(rule?.id ?? null);
+    setPattern(rule?.merchant_pattern ?? '');
+    if (rule) setCategory(rule.category);
+    setRenameTo(rule?.rename_to || '');
+    setDirection(rule?.direction === 'spend' || rule?.direction === 'income' ? rule.direction : 'any');
+    setMinAmount(rule?.min_amount != null ? String(rule.min_amount) : '');
+    setMaxAmount(rule?.max_amount != null ? String(rule.max_amount) : '');
+  }, []);
+  React.useEffect(() => fill(open ? initialRule : null), [fill, open, initialRule]);
 
   const parsedMin = minAmount.trim() !== '' && Number.isFinite(Number(minAmount)) ? Number(minAmount) : null;
   const parsedMax = maxAmount.trim() !== '' && Number.isFinite(Number(maxAmount)) ? Number(maxAmount) : null;
@@ -89,25 +84,6 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
     });
   }, [transactions, pattern, category, renameTo, direction, parsedMin, parsedMax]);
 
-  const handleStartEdit = (rule: CategoryRule) => {
-    setEditingId(rule.id);
-    setPattern(rule.merchant_pattern);
-    setCategory(rule.category);
-    setRenameTo(rule.rename_to || '');
-    setDirection(rule.direction === 'spend' || rule.direction === 'income' ? rule.direction : 'any');
-    setMinAmount(rule.min_amount != null ? String(rule.min_amount) : '');
-    setMaxAmount(rule.max_amount != null ? String(rule.max_amount) : '');
-  };
-
-  const handleCancelEdit = () => {
-    setEditingId(null);
-    setPattern('');
-    setRenameTo('');
-    setDirection('any');
-    setMinAmount('');
-    setMaxAmount('');
-  };
-
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pattern.trim() || !category.trim()) return;
@@ -116,6 +92,8 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
     try {
       const res = await onSaveRule({
         id: editingId || undefined,
+        // The form does not show it, so saving must not drop it.
+        account_id: rules.find(rule => rule.id === editingId)?.account_id ?? null,
         merchant_pattern: pattern.trim(),
         category: category.trim(),
         rename_to: renameTo.trim() || null,
@@ -124,7 +102,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
         max_amount: parsedMax,
       });
       if (!res.error) {
-        handleCancelEdit();
+        fill(null);
       }
     } finally {
       setSaving(false);
@@ -136,7 +114,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
     try {
       await onDeleteRule(id);
       if (editingId === id) {
-        handleCancelEdit();
+        fill(null);
       }
     } finally {
       setDeletingId(null);
@@ -170,7 +148,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={handleCancelEdit}
+                onClick={() => fill(null)}
                 className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3 w-3 mr-1" />
@@ -342,7 +320,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      onClick={() => handleStartEdit(rule)}
+                      onClick={() => fill(rule)}
                       className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
                       aria-label={`Edit rule for ${rule.merchant_pattern}`}
                     >

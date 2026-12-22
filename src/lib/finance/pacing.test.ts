@@ -303,6 +303,14 @@ describe('largestPayment', () => {
   it('finds the biggest payment out in the window, the earliest on a tie', () => {
     expect(largestPayment(rows, '2026-12-01', '2026-12-21')?.name).toBe('Rent');
   });
+  it('counts a split payment whole', () => {
+    const split = [
+      { date: '2026-12-03', amount: 160.1, name: 'Shop A', partOf: 's' },
+      { date: '2026-12-03', amount: 139.9, name: 'Shop A', partOf: 's' },
+      { date: '2026-12-04', amount: 200, name: 'Shop B' },
+    ];
+    expect(largestPayment(split, '2026-12-01', '2026-12-21')).toMatchObject({ name: 'Shop A', amount: 300 });
+  });
   it('is null when nothing was spent', () => {
     expect(largestPayment(rows, '2026-12-02', '2026-12-04')).toBeNull();
   });

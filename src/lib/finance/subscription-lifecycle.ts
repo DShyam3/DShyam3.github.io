@@ -71,6 +71,28 @@ const NON_SUBSCRIPTION_SLUGS = new Set([
   'pret-a-manger', 'starbucks', 'costa', 'caffe-nero', 'greggs', 'mcdonalds', 'boots', 'amazon',
 ]);
 
+/** Categories whose regular payments are bills or habits: rent, power, food, fares. */
+const LIVING_COST_CATEGORIES = new Set([
+  'housing', 'home', 'home & bills', 'rent', 'mortgage', 'utilities', 'bills', 'bills & utilities', 'council tax', 'insurance',
+  'groceries', 'food & drink', 'eating out', 'dining', 'transport', 'transportation', 'debt', 'savings',
+]);
+
+/**
+ * The payments that could be subscriptions. Rent repeats every month too, but nobody would look for it there.
+ * A shop is in or out by its newest payment: dropping only some would read as a cancelled subscription.
+ */
+export function subscriptionPayments<T extends SubscriptionInputTransaction & { category?: string | null }>(ledger: readonly T[]): T[] {
+  const slugOf = (tx: T) => resolveMerchant((tx.merchant || tx.name).trim()).slug;
+  const newest = new Map<string, T>();
+  for (const tx of ledger) {
+    if (tx.amount <= 0) continue;
+    const slug = slugOf(tx);
+    const seen = newest.get(slug);
+    if (!seen || tx.date > seen.date) newest.set(slug, tx);
+  }
+  return ledger.filter(tx => !LIVING_COST_CATEGORIES.has(((newest.get(slugOf(tx)) ?? tx).category ?? '').trim().toLowerCase()));
+}
+
 const CADENCE_SPECS: Array<{
   frequency: SubscriptionFrequency;
   minGap: number;

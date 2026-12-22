@@ -42,9 +42,11 @@ export {
   type TabKey,
 };
 
-export const CashFlowSurface = lazy(sectionChunks['cash-flow']);
-export const MerchantsSurface = lazy(sectionChunks.merchants);
-export const YearReviewSurface = lazy(sectionChunks['year-review']);
+export const ActivityPage = lazy(sectionChunks.transactions);
+export const ReviewPage = lazy(sectionChunks.review);
+export const BillsPage = lazy(sectionChunks.recurrings);
+export const CashFlowPage = lazy(sectionChunks['cash-flow']);
+export const MerchantsPage = lazy(sectionChunks.merchants);
 export const ForecastSurface = lazy(sectionChunks.forecast);
 export const GoalsSurface = lazy(sectionChunks.goals);
 export const ScenariosSurface = lazy(sectionChunks.scenarios);
@@ -56,8 +58,6 @@ export const DebtsSurface = lazy(sectionChunks.debts);
 export const StudentLoanSurface = lazy(sectionChunks['student-loan']);
 export const IncomeSurface = lazy(sectionChunks['tax-income']);
 export const TodaySurface = lazy(sectionChunks.dashboard);
-export const RecurringsTab = lazy(() => sectionChunks.recurrings().then(m => ({ default: m.RecurringsTab })));
-export const TransactionsTab = lazy(() => sectionChunks.transactions().then(m => ({ default: m.TransactionsTab })));
 export const InvestmentsTab = lazy(() => sectionChunks.investments().then(m => ({ default: m.InvestmentsTab })));
 
 export const INITIAL_NEW_RECURRING: Omit<RecurringBill, 'id' | 'amount'> & { amount: number | '' } = {

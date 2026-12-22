@@ -10,23 +10,26 @@ import { useFinanceData } from './FinanceDataContext';
 import { useFinanceTotals } from './useFinanceTotals';
 import { useRecurringEvidence } from './useRecurringEvidence';
 import { useEverydayLedger } from './useSpendingLedger';
-import { cashRateOf, countTransactionExceptions, deriveAlerts, deriveFinanceChangeSummary, rateInForce, type FinanceAlert } from '@/lib/finance';
+import { cashRateOf, deriveAlerts, deriveFinanceChangeSummary, rateInForce, type FinanceAlert } from '@/lib/finance';
 import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { taxYearOf } from '@/lib/finance/payslip';
 import { findPayslipTransactionCandidates, unambiguousPayslipMatches } from '@/lib/finance/payslip-reconciliation';
 import { calculateFinance } from './finance-calcs';
 import { isDueThisMonth } from './finance-defaults';
 import { usePeople } from './next/income/usePeople';
+import { useReviewLists } from './next/spending/useReviewLists';
 
 export function useFinanceAlerts(today: string): FinanceAlert[] {
   const {
-    recurrings, spendingLedger, goals, bankAccounts, debts, creditBureaus, creditScores,
+    recurrings, goals, bankAccounts, debts, creditBureaus, creditScores,
     payslips, payslipReconciliations, mockTransactions, settings, unloaded, recurringDataReady, transferExclusionsFailed,
   } = useFinanceData();
   const { budgetFailed, spendingBudget, currentMonth } = useFinanceTotals();
   const everydayLedger = useEverydayLedger();
   const recurringEvidence = useRecurringEvidence(true);
   const { suggestions, openShares } = usePeople(today);
+  // Review's own list, so its page never opens on a different number.
+  const { unfiled } = useReviewLists(true);
   // Month to date from the bank, against needs and wants: the same two figures Today's tiles show.
   const spentThisMonth = useMemo(() => deriveFinanceChangeSummary(everydayLedger, today).current.spending, [everydayLedger, today]);
 
@@ -93,7 +96,7 @@ export function useFinanceAlerts(today: string): FinanceAlert[] {
       cashRatePercent: cashRateOf(bankAccounts),
       // With no accounts loaded, cash reads as £0 and the fund as wholly missing.
       emergencyFundTarget: unloaded.includes('bank_accounts') ? 0 : emergency?.targetAmount ?? 0,
-      unreviewedCount: countTransactionExceptions(spendingLedger),
+      unreviewedCount: unfiled.payments,
       // With no bank evidence (useRecurringEvidence), a bill the bank has already taken would read as late.
       bills: !recurringDataReady || transferExclusionsFailed ? [] : recurrings.map(r => ({
         id: r.id,

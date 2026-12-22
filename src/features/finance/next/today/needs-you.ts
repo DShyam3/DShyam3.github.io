@@ -12,6 +12,7 @@ import { formatDayMonth } from '@/lib/format-date';
 import { formatGBP } from '../../utils/calculations';
 import { pathForTab } from '../../surfaces';
 import { pathForIncome } from '../income/paths';
+import { isFixToFiled } from '../spending/review-model';
 
 export interface NeedsYouItem {
   key: string;
@@ -19,8 +20,6 @@ export interface NeedsYouItem {
   title: string;
   detail: string;
   to: string;
-  /** Router state for the page the link opens. */
-  state?: { open: 'fixes' };
   action: string;
   /** Set when the row can be hidden for good. The others go once their cause does. */
   dismiss?: string;
@@ -28,6 +27,7 @@ export interface NeedsYouItem {
 
 const BILLS = pathForTab('recurrings');
 const ACTIVITY = pathForTab('transactions');
+const REVIEW = pathForTab('review');
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -62,7 +62,7 @@ const fromAlert = (alert: FinanceAlert): Omit<NeedsYouItem, 'key' | 'severity'> 
     case 'credit_utilisation_high':
       return { title: `Cards are ${alert.utilisationPercent}% used`, detail: `${formatGBP(alert.totalOwed)} of ${formatGBP(alert.totalLimit)}. Highest is ${alert.highestCardName}, ${alert.highestCardPercent}%`, to: pathForTab('accounts'), action: 'Accounts' };
     case 'unreviewed_transactions':
-      return { title: `${plural(alert.count, 'payment', 'payments')} with no category`, detail: 'Not counted under any category yet', to: `${ACTIVITY}?status=uncategorised`, action: 'Sort' };
+      return { title: `${plural(alert.count, 'payment', 'payments')} with no category`, detail: 'File them by shop, or accept a guess', to: `${REVIEW}?show=category`, action: 'Sort' };
     case 'credit_scores_due':
       return { title: 'No credit score this month', detail: listOf(alert.bureauNames), to: pathForTab('accounts'), action: 'Log it' };
     case 'people_paid_back':
@@ -96,13 +96,15 @@ const fromInsight = (insight: FinanceInsight): Omit<NeedsYouItem, 'key' | 'sever
 
 const ORDER: Record<AlertSeverity, number> = { critical: 0, warning: 1, info: 2 };
 
-export const needsYou = ({ alerts, fixes, rebalance, insights }: {
+export const needsYou = ({ alerts, fixes: suggested, rebalance, insights }: {
   alerts: readonly FinanceAlert[];
   fixes: readonly TransactionFix[];
   rebalance: BudgetRebalanceProposal | null;
   insights: readonly FinanceInsight[];
 }): NeedsYouItem[] => {
   const items: NeedsYouItem[] = [];
+  // A payment nobody filed is already counted by its alert.
+  const fixes = suggested.filter(isFixToFiled);
   for (const alert of alerts) {
     const words = fromAlert(alert);
     // One alert of each kind exists at a time, bar goals.
@@ -119,8 +121,7 @@ export const needsYou = ({ alerts, fixes, rebalance, insights }: {
         ...(refunds ? [plural(refunds, 'refund to match', 'refunds to match')] : []),
         ...(categories ? [plural(categories, 'category to change', 'categories to change')] : []),
       ]),
-      to: ACTIVITY,
-      state: { open: 'fixes' },
+      to: `${REVIEW}?show=fixes`,
       action: 'Review',
     });
   }

@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { detectSubscriptionLifecycles } from './subscription-lifecycle';
+import { detectSubscriptionLifecycles, subscriptionPayments } from './subscription-lifecycle';
+
+describe('subscriptionPayments', () => {
+  it('leaves out rent, food and fares, and keeps the rest and the unfiled', () => {
+    const rows = ['Housing', ' groceries ', 'Transport', 'Subscriptions', 'Entertainment', '', null]
+      .map((category, i) => ({ id: `${i}`, name: `Shop ${'abcdefg'[i]}`, amount: 5, date: '2026-12-01', category }));
+    expect(subscriptionPayments(rows).map(r => r.category)).toEqual(['Subscriptions', 'Entertainment', '', null]);
+  });
+
+  it('keeps or drops a whole shop by its newest payment, so a refiled one never reads as cancelled', () => {
+    const paid = (id: string, name: string, date: string, category: string) => ({ id, name, date, category, amount: 11.99 });
+    const rows = [
+      paid('1', 'Spotify', '2026-11-05', 'Home & Bills'), paid('2', 'SPOTIFY UK', '2026-12-05', 'Entertainment'),
+      paid('3', 'Netflix', '2026-11-08', 'Entertainment'), paid('4', 'Netflix', '2026-12-08', 'Bills'),
+    ];
+    expect(subscriptionPayments(rows).map(r => r.id)).toEqual(['1', '2']);
+  });
+});
 
 describe('detectSubscriptionLifecycles', () => {
   it('stitches a subscription across switched accounts and detects price creep', () => {

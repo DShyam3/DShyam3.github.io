@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countTransactionExceptions, isUncategorisedTransaction, reviewKeyAction } from './review';
+import { isUncategorisedTransaction, reviewKeyAction } from './review';
 
 const ids = ['a', 'b', 'c'];
 
@@ -72,10 +72,5 @@ describe('transaction exception helpers', () => {
     // The old statement import's buckets file nothing a budget can use.
     expect(isUncategorisedTransaction({ category: 'Wants' })).toBe(true);
     expect(isUncategorisedTransaction({ category: ' needs ' })).toBe(true);
-    expect(countTransactionExceptions([
-      { category: 'Groceries' },
-      { category: 'Uncategorised' },
-      { category: '' },
-    ])).toBe(2);
   });
 });

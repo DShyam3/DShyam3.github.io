@@ -67,7 +67,7 @@ export default function BudgetSurface({ totalSpent }: { totalSpent: number }) {
   } = useFinanceData();
   const budgetFailed = unloaded.includes('budget_categories');
   // Spending history sums this: confirmed transfers are not spending.
-  const { ledger, exclusionsUnreliable } = useSpendingLedger();
+  const { categoryLedger, exclusionsUnreliable } = useSpendingLedger();
 
   const { isItemActive, getCategoryBudget, getCategorySpent } = makeBudgetMath(
     settings.activeSavingsTypes,
@@ -330,7 +330,7 @@ const currentMonthName = new Date().toLocaleDateString('en-GB', { month: 'short'
 // arithmetic. What stays here is the part that is genuinely this page's: which
 // transactions and bills the current category filter admits.
 const today = new Date();
-const categoryTransactions = ledger.filter(tx => isTxInCategory(tx, activeFilterCategory));
+const categoryTransactions = categoryLedger.filter(tx => isTxInCategory(tx, activeFilterCategory));
 const recurringTotalForMonth = (month: number) =>
   calcRecurringTotalForMonth(recurrings, month, activeFilterCategory);
 

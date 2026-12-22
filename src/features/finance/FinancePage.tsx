@@ -15,19 +15,20 @@ import {
   AccountsSurface,
   BudgetSurface,
   buildAddedRecurringBill,
-  CashFlowSurface,
+  ActivityPage,
+  BillsPage,
+  CashFlowPage,
   TodaySurface,
   DebtsSurface,
   draftFromCandidate,
   ForecastSurface,
-  MerchantsSurface,
-  YearReviewSurface,
+  MerchantsPage,
+  ReviewPage,
   GoalsSurface,
   INITIAL_NEW_RECURRING,
   InvestmentsTab,
   mergeImportedHoldingsAndActivities,
   pathForTab,
-  RecurringsTab,
   RetirementSurface,
   ScenariosSurface,
   sectionChunks,
@@ -36,7 +37,6 @@ import {
   TAB_LABELS,
   tabFromPath,
   IncomeSurface,
-  TransactionsTab,
   TransfersSurface,
   SURFACES,
   type SurfaceKey,
@@ -50,6 +50,8 @@ import { detectRecurringPayments, candidateMatchesBill, isRecurringPaidForPeriod
 import { useFinanceTotals } from './useFinanceTotals';
 import { ProfileAvatar } from './components/ProfileAvatar';
 import { FinanceBottomNav, FinanceSideNav, FinanceSubNav, type SubTab } from './components/FinanceNav';
+import { HeadSlotsContext } from './next/PageHead';
+import { useReviewLists } from './next/spending/useReviewLists';
 import { INCOME_SUBTABS, INCOME_SUBTITLES, incomeSubFromPath, pathForIncome } from './next/income/paths';
 import { FinanceSectionBoundary, FinanceSectionLoading } from './components/FinanceSectionBoundary';
 import { Button } from '@/components/ui/button';
@@ -74,9 +76,8 @@ import type {
   InvestmentImportProvider,
 } from '@/lib/finance';
 
-/** The line under each section's title. Today and Income & tax word their own. */
+/** The line under each section's title. Today, Spending and Income & tax word their own. */
 const SUBTITLES: Partial<Record<SurfaceKey, string>> = {
-  spending: 'Where your money goes',
   wealth: 'What you own, less what you owe',
   plan: 'What you are saving for, and what comes next',
 };
@@ -94,12 +95,10 @@ function FinanceView() {
     budgetCategories,
     fetchSupabaseData,
     refreshAfterBankSync,
-    goals,
     investmentActivities,
     investmentHoldings,
     loadingDb,
     hasLoaded,
-    mockTransactions,
     profileId,
     profileLoadState,
     profileLoadError,
@@ -113,14 +112,12 @@ function FinanceView() {
     currentLoadGenerations,
     registerBeforeLoadFlush,
     refreshIfStale,
-    setBankAccounts,
     setBudgetCategories,
     setInvestmentHoldings,
     setInvestmentActivities,
     setMockTransactions,
     setProfileId,
     setRecurrings,
-    settings,
     profiles,
   } = useFinanceData();
 
@@ -161,8 +158,13 @@ function FinanceView() {
     ? profiles.find(p => p.id === profileId)?.name ?? 'this profile'
     : null;
   const nothingLoaded = coversAllProfileData(unloaded);
+  // The open page writes its own line and buttons into the header (PageHead).
+  const [headSubtitle, setHeadSubtitle] = useState<HTMLElement | null>(null);
+  const [headActions, setHeadActions] = useState<HTMLElement | null>(null);
+  const headSlots = useMemo(() => ({ subtitle: headSubtitle, actions: headActions }), [headSubtitle, headActions]);
   const surface = SURFACES.find(s => s.key === activeSurface)!;
   const incomeSub = incomeSubFromPath(pathname);
+  const review = useReviewLists(activeSurface === 'spending' && hasLoaded);
   const subTabs: SubTab[] = activeSurface === 'income'
     ? INCOME_SUBTABS.map(t => ({
         key: t.key || 'overview',
@@ -174,7 +176,7 @@ function FinanceView() {
         .filter(tab => tab !== 'transfers' || profiles.length > 1 || activeTab === 'transfers')
         .map(tab => ({
           key: tab,
-          label: TAB_LABELS[tab],
+          label: tab === 'review' && review.total > 0 ? `${TAB_LABELS.review} · ${review.total}` : TAB_LABELS[tab],
           to: pathForTab(tab),
           active: tab === activeTab,
           onPointerEnter: () => { void sectionChunks[tab](); },
@@ -189,11 +191,6 @@ function FinanceView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const [cfCustomStart, setCfCustomStart] = useState<string>(() => {
-    const today = new Date();
-    return `${today.getFullYear()}-01-01`;
-  });
-
   const { isAdmin, isAuthLoading } = useAuth();
   const { toast } = useToast();
   const { askDelete, deleteDialog } = useDeleteConfirm();
@@ -205,16 +202,20 @@ function FinanceView() {
     { registerFlush: registerBeforeLoadFlush },
   );
 
+  const updateTransactions = (list: MockTransaction[]) => {
+    setMockTransactions(list);
+    // Coalesced: the review queue runs on held keys, and each press rewrites the whole array.
+    saveTransactionsSoon({ list, builtAt: currentLoadGenerations() });
+  };
+
   // Connect/sync lives in a hook because both Home and Wealth offer it (7.2c-i).
   const {
     trueLayerStatus,
     isSyncingTrueLayer,
     syncAvailableAt,
-    isConnectingTrueLayer,
     setIsConnectingTrueLayer,
     checkTrueLayerConnection,
     connectTrueLayer,
-    disconnectTrueLayer,
     syncTrueLayer,
     callTrueLayerEdgeFunction,
   } = useTrueLayer(refreshAfterBankSync);
@@ -290,9 +291,6 @@ function FinanceView() {
       ...draftFromCandidate(candidate), id: crypto.randomUUID(), status: 'dismissed', lastPaidDate: undefined,
     }]);
   };
-
-  const [thisMonthCollapsed, setThisMonthCollapsed] = useState(false);
-  const [futureCollapsed, setFutureCollapsed] = useState(false);
 
   // ==========================================
   // SYNC & FETCH EFFECT
@@ -382,9 +380,7 @@ function FinanceView() {
   // can derive itself (7.2c-i).
   const {
     allBudgetItems,
-    breakdownRates,
     currentMonth,
-    todayDateObj,
     totalSpent,
   } = useFinanceTotals();
 
@@ -661,9 +657,11 @@ function FinanceView() {
           {/* Main Finance content column */}
           <div className="flex flex-col py-6 sm:py-8 w-full min-w-0">
             <header className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
                 <h1 className="min-w-0 text-2xl font-bold tracking-tight">{surface.label}</h1>
-                <div className="flex shrink-0 items-center gap-2">
+                {/* Cash flow's row of ranges is too long to sit beside the title on a phone. */}
+                <div ref={setHeadActions} className={cn('ml-auto flex min-w-0 items-center gap-2 empty:hidden', (activeTab === 'cash-flow' || activeTab === 'merchants') && 'max-lg:order-last max-lg:w-full')} />
+                <div className="flex shrink-0 items-center gap-2 empty:hidden">
                   {activeTab === 'dashboard' && (
                     <Button asChild className="h-11 rounded-xl max-sm:w-11 max-sm:px-0">
                       <Link to={pathForTab('transactions')} state={{ open: 'add' }} aria-label="Add payment">
@@ -703,12 +701,14 @@ function FinanceView() {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-                <p>
+                <p ref={setHeadSubtitle} className="min-h-5">
                   {activeSurface === 'home' ? dayFormat.format(new Date())
                     : activeSurface === 'income' ? INCOME_SUBTITLES[incomeSub]
+                    : activeTab === 'budget' ? 'What is planned and what is spent'
+                    : activeTab === 'transfers' ? 'Money moved between two profiles'
                     : SUBTITLES[activeSurface]}
                 </p>
-                {activeSurface === 'home' && syncStatus}
+                {(activeSurface === 'home' || activeTab === 'transactions') && syncStatus}
               </div>
             </header>
             <div className="pt-6">
@@ -768,16 +768,14 @@ function FinanceView() {
               its defaults, which a section would state as fact (£0.00, "No
               transactions yet"). A read may take two 25 s tries before the
               notice above can name it, so a reload is offered only after. */}
-          {!nothingLoaded && <FinanceSectionBoundary key={activeTab}>
+          {!nothingLoaded && <HeadSlotsContext.Provider value={headSlots}><FinanceSectionBoundary key={activeTab}>
             {!hasLoaded ? <FinanceSectionLoading slowAfterMs={60_000} /> : <Suspense fallback={<FinanceSectionLoading />}>
               {activeTab === 'dashboard' && <TodaySurface toggleRecurringPaid={toggleRecurringPaid} busy={recurringBusy || loadingDb || !recurringDataReady} />}
               {activeTab === 'tax-income' && <IncomeSurface onMoreSettings={() => setIsSettingsOpen(true)} />}
               {activeTab === 'budget' && <BudgetSurface totalSpent={totalSpent} />}
-              {activeTab === 'cash-flow' && (
-                <CashFlowSurface breakdownRates={breakdownRates} todayDateObj={todayDateObj} />
-              )}
-              {activeTab === 'merchants' && <MerchantsSurface />}
-              {activeTab === 'year-review' && <YearReviewSurface />}
+              {activeTab === 'cash-flow' && <CashFlowPage />}
+              {activeTab === 'merchants' && <MerchantsPage />}
+              {activeTab === 'review' && <ReviewPage key={profileId} lists={review} />}
               {activeTab === 'forecast' && <ForecastSurface />}
               {activeTab === 'goals' && <GoalsSurface />}
               {activeTab === 'scenarios' && <ScenariosSurface />}
@@ -787,7 +785,7 @@ function FinanceView() {
               {activeTab === 'debts' && <DebtsSurface />}
               {activeTab === 'student-loan' && <StudentLoanSurface />}
               {activeTab === 'recurrings' && (
-                <RecurringsTab
+                <BillsPage
                   recurrings={recurrings}
                   candidates={recurringCandidates}
                   onReviewCandidate={reviewRecurringCandidate}
@@ -813,20 +811,7 @@ function FinanceView() {
                 />
               )}
               {activeTab === 'transactions' && (
-                <TransactionsTab
-                  transactions={mockTransactions}
-                  onUpdateTransactions={(updated) => {
-                    setMockTransactions(updated);
-                    // Coalesced: the review queue runs on held keys, and each
-                    // press rewrites the whole array.
-                    saveTransactionsSoon({ list: updated, builtAt: currentLoadGenerations() });
-                  }}
-                  bankAccounts={bankAccounts}
-                  goals={goals}
-                  budgetCategories={budgetCategories}
-                  formatGBP={formatGBP}
-                  syncStatus={syncStatus}
-                />
+                <ActivityPage key={profileId} onUpdateTransactions={updateTransactions} possibleTransfers={review.transfers.ids} />
               )}
               {activeTab === 'investments' && (
                 <InvestmentsTab
@@ -841,7 +826,7 @@ function FinanceView() {
                 />
               )}
             </Suspense>}
-          </FinanceSectionBoundary>}
+          </FinanceSectionBoundary></HeadSlotsContext.Provider>}
           </>}
             </div>
           </div>

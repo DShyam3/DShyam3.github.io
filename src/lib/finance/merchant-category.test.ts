@@ -5,7 +5,6 @@ import {
   applyReadTimeCategories,
   merchantCategoryFor,
   merchantPatternFor,
-  spendingShareOf,
   unfiledMerchants,
   type DirectoryCategory,
 } from './merchant-category';
@@ -162,17 +161,5 @@ describe('merchantPatternFor', () => {
     expect(merchantPatternFor('AMAZON.CO.UK*AB1CD2EF3')).toBe('amazon');
     expect(merchantPatternFor('SUBWAY33931 SUBWAY')).toBe('subway');
     expect(merchantPatternFor('O2 UK')).toBe('o2 uk');
-  });
-});
-
-describe('spendingShareOf', () => {
-  const group = (direction: 'spend' | 'income', total: number) =>
-    ({ pattern: 'x', label: 'X', direction, count: 1, total, example: 'X' });
-
-  it('counts spending only, as a whole percent of all unfiled spending', () => {
-    const groups = [group('income', 111), group('spend', 60), group('spend', 30), group('spend', 10)];
-    expect(spendingShareOf(groups, 2)).toBe(60);
-    expect(spendingShareOf(groups, 4)).toBe(111);
-    expect(spendingShareOf([group('income', 5)], 1)).toBe(0);
   });
 });

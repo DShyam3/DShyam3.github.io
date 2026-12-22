@@ -22,7 +22,7 @@ export function BudgetRebalanceCard() {
     budgetCategories,
     setBudgetCategories,
     saveDataToSupabase,
-    spendingLedger,
+    categoryLedger,
     dismissedSuggestions,
     hiddenSuggestionsFailed,
     dismissSuggestion,
@@ -31,8 +31,8 @@ export function BudgetRebalanceCard() {
 
   const today = toISODate(new Date());
   const proposal = useMemo(
-    () => detectBudgetDrift(budgetCategories, spendingLedger, today, dismissedSuggestions),
-    [budgetCategories, spendingLedger, today, dismissedSuggestions],
+    () => detectBudgetDrift(budgetCategories, categoryLedger, today, dismissedSuggestions),
+    [budgetCategories, categoryLedger, today, dismissedSuggestions],
   );
 
   const chartData = useMemo(() => {

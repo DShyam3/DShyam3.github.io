@@ -12,7 +12,6 @@
 
 import type { Json, Tables, TablesInsert } from '@/integrations/supabase/types';
 import type { StudentLoanPlanKey } from '@/lib/finance';
-import { isUncategorisedTransaction } from '@/lib/finance/review';
 import type {
   BankAccount,
   BudgetCategory,
@@ -80,16 +79,6 @@ export const transactionRow = (t: MockTransaction, profileId: string) => ({
   tags: t.tags || null,
   is_recurring: t.isRecurring || false,
 }) satisfies TablesInsert<'finance_transactions'>;
-
-/**
- * Reviewing signs off the category on screen, so one a rule or the brand list
- * chose is saved with it and no later rule re-files the row. An unfiled row has
- * nothing to sign off: saving its label could undo a category set elsewhere.
- */
-export const withReviewed = (tx: MockTransaction, isReviewed: boolean): MockTransaction =>
-  isReviewed && !isUncategorisedTransaction(tx)
-    ? { ...tx, isReviewed, storedCategory: undefined }
-    : { ...tx, isReviewed };
 
 // ─── Bank accounts ──────────────────────────────────────────────────────────
 

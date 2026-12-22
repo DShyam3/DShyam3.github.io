@@ -20,6 +20,8 @@ export interface AskMoneyAnswer {
 
 export interface AskMoneyContext {
   spendingLedger: readonly MerchantSpendRow[];
+  /** The same money with a split payment as its parts, for a question about a category. */
+  categoryLedger?: readonly (MerchantSpendRow & { partOf?: string })[];
   /** Card account ids and the People page's hidden fingerprints, so Top merchants agrees with Merchants. */
   cardAccountIds?: ReadonlySet<string>;
   dismissed?: ReadonlySet<string>;
@@ -145,16 +147,18 @@ export function answerFinanceQuestion(rawQuery: string, ctx: AskMoneyContext): A
 
   if (keyword.length >= 2) {
     let spend = 0;
-    let count = 0;
-    for (const tx of ctx.spendingLedger) {
+    const payments = new Set<string>();
+    const rows: readonly (MerchantSpendRow & { partOf?: string })[] = ctx.categoryLedger ?? ctx.spendingLedger;
+    for (const tx of rows) {
       if (tx.amount <= 0) continue;
       if (yearFilter && !tx.date.startsWith(`${yearFilter}-`)) continue;
       const hay = `${tx.merchant ?? ''} ${tx.name} ${tx.category ?? ''}`.toLowerCase();
       if (hay.includes(keyword)) {
         spend += tx.amount;
-        count += 1;
+        payments.add(tx.partOf ?? tx.id);
       }
     }
+    const count = payments.size;
     const scope = yearFilter ? `in ${yearFilter}` : 'across your ledger';
     if (count > 0) {
       return {

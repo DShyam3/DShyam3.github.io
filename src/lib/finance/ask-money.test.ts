@@ -43,6 +43,21 @@ describe('answerFinanceQuestion', () => {
     expect(nw.headline).toContain('Safe to spend is not available yet.');
   });
 
+  it('asks a split payment by its parts for a category, and once and whole for the shop', () => {
+    const categoryLedger = [
+      ledger[0]!,
+      { ...ledger[1]!, id: 'l2#1', category: 'Groceries', amount: 40, partOf: 'l2' },
+      { ...ledger[1]!, id: 'l2#2', category: 'Household', amount: 15, partOf: 'l2' },
+      ledger[2]!,
+    ];
+    const split = { ...ctx, categoryLedger };
+    expect(answerFinanceQuestion('Household 2026', split).headline).toContain('£15.00');
+    expect(answerFinanceQuestion('Groceries 2026', split).headline).toContain('£40.00');
+    const shop = answerFinanceQuestion('How much did I spend on Tesco in 2026?', split);
+    expect(shop.headline).toContain('£55.00');
+    expect(`${shop.headline} ${shop.detail}`).toMatch(/\b1 (payment|transaction|purchase)/);
+  });
+
   it('shows pension paid in this tax year against the allowance', () => {
     const taxWrappers = computeUkTaxWrappers({
       accounts: [],

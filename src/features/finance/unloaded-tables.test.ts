@@ -5,7 +5,6 @@ import {
   coversAllProfileData,
   describeTables,
   isSharedTable,
-  SPENDING_ANSWERS,
   createReadOrder,
   unansweredAfter,
   planFailedLoad,
@@ -95,8 +94,6 @@ describe('describeTables', () => {
 
   it('names the lists loaded on their own', () => {
     expect(describeTables(['payslips', 'net_worth_history'])).toBe('payslips, net worth history');
-    expect(describeTables([...SPENDING_ANSWERS]))
-      .toBe('confirmed transfers, dismissed transfer pairs, one-sided transfers, matched refunds');
   });
 
   it('falls back to the table name with spaces', () => {

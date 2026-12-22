@@ -1,6 +1,6 @@
 /**
- * Merchant spend by calendar year: who the money went to, what came back, and
- * how that moved against the year before.
+ * Merchant spend by calendar year (or over all years): who the money went to,
+ * what came back, and how that moved against the year before.
  *
  * Input is the app's spending ledger: confirmed transfers already removed and
  * refunds already netted into the rows (useSpendingLedger). Sign convention is
@@ -58,18 +58,28 @@ export interface MerchantSpend {
 }
 
 export interface MerchantYearSpend {
-  year: number;
+  /** A calendar year, or 'all': every row dated on or before `today`, with no previous period (previous figures are 0). */
+  year: number | 'all';
   /** Spend desc, then label asc. */
   merchants: MerchantSpend[];
   /** Sum of the kept merchants' spend. */
   total: number;
-  /** Sum over all merchants of their year - 1 spend. */
+  /**
+   * Sum over all merchants of their year - 1 spend. When `today` is passed and falls in `year`, this and every
+   * `previousSpend` count year - 1 only up to the same calendar day (29 Feb as 28 Feb); otherwise the whole year.
+   */
   previousTotal: number;
   merchantCount: number;
   /** Gross £ out to people (parsePayee rows) in the year; kept out of `merchants` and `total`. */
   peopleSpend: number;
   /** Distinct people paid in the year. */
   peopleCount: number;
+  /** Count of payments to people. */
+  peopleVisits: number;
+  /** total + peopleSpend. */
+  allSpend: number;
+  /** peopleSpend / allSpend * 100, 1dp. */
+  peopleSharePercent: number;
 }
 
 const toPence = (amount: number): number => Math.round(amount * 100);
@@ -119,19 +129,29 @@ export function spendYears(rows: readonly MerchantSpendRow[], today: string): nu
 
 export function merchantSpendByYear(
   rows: readonly MerchantSpendRow[],
-  year: number,
+  year: number | 'all',
   cardAccountIds?: ReadonlySet<string>,
   /** The People page's hidden fingerprints: a hidden payee stays a merchant. */
   dismissed?: ReadonlySet<string>,
+  /** YYYY-MM-DD: cuts the previous year to date (see `previousTotal`), and ends 'all'. */
+  today?: string,
 ): MerchantYearSpend {
+  const previousYear = year === 'all' ? undefined : year - 1;
+  // Like for like while the year is still under way.
+  const previousEnd = previousYear !== undefined && today?.startsWith(`${year}-`)
+    ? `${previousYear}-${today.slice(5) === '02-29' ? '02-28' : today.slice(5)}`
+    : undefined;
   let peopleP = 0;
+  let peopleVisits = 0;
   const peopleKeys = new Set<string>();
   const current = new Map<string, Bucket>();
   const previous = new Map<string, Bucket>();
 
   for (const row of rows) {
     const rowYear = yearOfDate(row.date);
-    if (rowYear !== year && rowYear !== year - 1) continue;
+    if (rowYear === undefined) continue;
+    const isCurrent = year === 'all' ? today === undefined || row.date <= today : rowYear === year;
+    if (!isCurrent && (rowYear !== previousYear || (previousEnd !== undefined && row.date > previousEnd))) continue;
     if (!Number.isFinite(row.amount)) continue;
     const name = groupingName(row);
     if (!name) continue;
@@ -143,11 +163,11 @@ export function merchantSpendByYear(
       || (row.bankAccountId !== undefined && cardAccountIds?.has(row.bankAccountId) === true);
     const person = parsePayee(row, isCard);
     if (person && !dismissed?.has(hideFingerprint(person.key))) {
-      if (rowYear === year) { peopleP += pence; peopleKeys.add(person.key); }
+      if (isCurrent) { peopleP += pence; peopleVisits += 1; peopleKeys.add(person.key); }
       continue;
     }
 
-    const target = rowYear === year ? current : previous;
+    const target = isCurrent ? current : previous;
     const bucket = target.get(slug) ?? emptyBucket();
     target.set(slug, bucket);
     bucket.spendP += pence;
@@ -193,5 +213,21 @@ export function merchantSpendByYear(
     merchantCount: merchants.length,
     peopleSpend: fromPence(peopleP),
     peopleCount: peopleKeys.size,
+    peopleVisits,
+    allSpend: fromPence(allSpendP),
+    peopleSharePercent: allSpendP > 0 ? round1((peopleP / allSpendP) * 100) : 0,
+  };
+}
+
+/** The merchants below the first `shown` rows, added up. */
+export function merchantRemainder(data: MerchantYearSpend, shown: number) {
+  const rest = data.merchants.slice(shown);
+  const spendP = rest.reduce((sum, m) => sum + toPence(m.spend), 0);
+  const allSpendP = toPence(data.allSpend);
+  return {
+    count: rest.length,
+    visits: rest.reduce((sum, m) => sum + m.visits, 0),
+    spend: fromPence(spendP),
+    sharePercent: allSpendP > 0 ? round1((spendP / allSpendP) * 100) : 0,
   };
 }

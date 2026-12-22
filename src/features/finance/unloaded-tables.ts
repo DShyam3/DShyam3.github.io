@@ -90,14 +90,10 @@ const LABELS: Readonly<Record<string, string>> = {
   transfer_dismissals: 'dismissed transfer pairs',
   transfer_single_legs: 'one-sided transfers',
   transaction_netting: 'matched refunds',
+  transaction_splits: 'split payments',
   dismissed_suggestions: 'hidden suggestions',
   student_loan_rates: 'student loan rates',
 };
-
-/** The lists that decide which rows count as spending. */
-export const SPENDING_ANSWERS: ReadonlySet<string> = new Set([
-  'transfer_links', 'transfer_dismissals', 'transfer_single_legs', 'transaction_netting',
-]);
 
 /** How long a section waits for the lists read beside the main load. */
 export const SIDE_LIST_WAIT_MS = 10_000;

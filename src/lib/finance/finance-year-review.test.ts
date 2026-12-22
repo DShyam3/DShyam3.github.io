@@ -47,6 +47,15 @@ describe('financeYearReview', () => {
     expect(r.net).toBe(s.net);
   });
 
+  it('counts a split payment by part in categories and whole at its shop', () => {
+    const whole = tx('2026-01-01', 60, 'Tesco');
+    const parts = [{ ...whole, id: 'p1', amount: 45 }, { ...whole, id: 'p2', amount: 15, category: 'Household' }];
+    const r = financeYearReview({ year: 2026, today: '2026-06-01', ledger: parts, payments: [whole], netWorthSeries: [], subscriptionSlugs: none });
+    expect(r.spend).toBe(60);
+    expect(r.topCategories.map(c => c.name)).toEqual(['Groceries', 'Household']);
+    expect(r.topMerchants[0]).toMatchObject({ spend: 60, visits: 1 });
+  });
+
   it('shares merchants and categories over one denominator that includes people', () => {
     const ledger = [
       tx('2026-01-01', 60, 'Tesco', 'Groceries'),

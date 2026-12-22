@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecurringBill } from '@/features/finance/finance-types';
-import { billOccurrences, occurrenceTotals, scheduleBills, settledBillIdsForCurrentMonth, type BillOccurrence } from './bill-schedule';
+import { billOccurrences, scheduleBills, settledBillIdsForCurrentMonth, type BillOccurrence } from './bill-schedule';
 import { epochDay, isoOfEpochDay } from './dates';
 
 const bill = (overrides: Partial<RecurringBill> = {}): RecurringBill => ({
@@ -361,28 +361,6 @@ describe('scheduleBills: weekly bills count from the bank payment', () => {
     expect(billOccurrences(weekly, '2026-10-01', '2026-10-21')).toEqual(['2026-10-07', '2026-10-14', '2026-10-21']);
     expect(billOccurrences(weekly, '2026-10-01', '2026-10-21', 'bad')).toEqual(['2026-10-07', '2026-10-14', '2026-10-21']);
     expect(billOccurrences(bill({ dueDate: 12 }), '2026-10-01', '2026-10-31', '2026-10-05')).toEqual(['2026-10-12']);
-  });
-});
-
-describe('occurrenceTotals', () => {
-  const occurrence = (amount: number, status: BillOccurrence['status']): BillOccurrence =>
-    ({ billId: `b${amount}${status}`, name: 'Bill', amount, date: '2026-10-01', status });
-
-  it('is zero for no occurrences', () => {
-    expect(occurrenceTotals([])).toEqual({ scheduled: 0, outstanding: 0 });
-  });
-  it('counts every status as scheduled and only due and overdue as outstanding', () => {
-    const totals = occurrenceTotals([
-      occurrence(10, 'paid'), occurrence(20, 'seen'), occurrence(30, 'overdue'), occurrence(40, 'due'),
-    ]);
-    expect(totals).toEqual({ scheduled: 100, outstanding: 70 });
-  });
-  it('sums in pence, so tenths and fifths add up exactly', () => {
-    expect(occurrenceTotals([occurrence(0.1, 'due'), occurrence(0.2, 'due')]))
-      .toEqual({ scheduled: 0.3, outstanding: 0.3 });
-  });
-  it('returns zero rather than negative zero when everything is settled', () => {
-    expect(Object.is(occurrenceTotals([occurrence(9.99, 'paid')]).outstanding, 0)).toBe(true);
   });
 });
 

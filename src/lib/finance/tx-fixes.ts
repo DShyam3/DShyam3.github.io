@@ -17,7 +17,7 @@ import {
   type ClassifiableTransaction,
   type TransactionClassifier,
 } from './tx-classifier';
-import { findRefundCandidates, type NettingCandidateTransaction } from './tx-netting';
+import { applyTransactionNetting, findRefundCandidates, type NettingCandidateTransaction, type StoredTransactionNetting } from './tx-netting';
 
 export type TransactionFix =
   | {
@@ -57,9 +57,9 @@ export interface BuildTransactionFixesOptions {
   transactions: readonly FixableTransaction[];
   classifier: TransactionClassifier;
   excludedTransferIds?: ReadonlySet<string>;
-  alreadyNettedInflowIds?: ReadonlySet<string>;
+  /** Refunds already matched: those are answered, and their payment has only the rest left to come back. */
+  netting?: readonly Pick<StoredTransactionNetting, 'parentTransactionId' | 'inflowTransactionId'>[];
   dismissedFingerprints?: ReadonlySet<string>;
-  maxFixes?: number;
 }
 
 /**
@@ -74,17 +74,14 @@ export function buildTransactionFixes({
   transactions,
   classifier,
   excludedTransferIds = new Set(),
-  alreadyNettedInflowIds = new Set(),
+  netting = [],
   dismissedFingerprints = new Set(),
-  maxFixes = 25,
 }: BuildTransactionFixesOptions): TransactionFix[] {
   const fixes: TransactionFix[] = [];
   const txById = new Map(transactions.map(tx => [tx.id, tx]));
 
   // 1. Refund matches
-  const refundSkip = new Set<string>(excludedTransferIds);
-  for (const id of alreadyNettedInflowIds) refundSkip.add(id);
-  const refunds = findRefundCandidates(transactions, refundSkip);
+  const refunds = findRefundCandidates(applyTransactionNetting(transactions, netting), excludedTransferIds);
   for (const refund of refunds) {
     const fingerprint = refundFingerprint(refund);
     if (dismissedFingerprints.has(fingerprint)) continue;
@@ -96,7 +93,7 @@ export function buildTransactionFixes({
       inflowTransactionId: refund.inflowTransactionId,
       merchantName: canonicalMerchantName(refund.merchantName),
       parentDate: parent?.date ?? '',
-      parentAmount: refund.parentAmount,
+      parentAmount: parent?.amount ?? refund.parentAmount,
       refundAmount: refund.refundAmount,
       daysApart: refund.daysApart,
     });
@@ -151,7 +148,7 @@ export function buildTransactionFixes({
     });
   }
 
-  return fixes.slice(0, maxFixes);
+  return fixes;
 }
 
 export interface MerchantDossierTransaction {

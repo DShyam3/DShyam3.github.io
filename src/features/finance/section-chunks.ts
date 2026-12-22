@@ -17,13 +17,13 @@ export const again = <T>(load: () => Promise<T>) => () => load().catch(load);
  */
 export const sectionChunks = {
   dashboard: again(() => import('./next/today/TodayPage')),
-  transactions: again(() => import('./tabs/TransactionsTab')),
+  transactions: again(() => import('./next/spending/ActivityPage')),
+  review: again(() => import('./next/spending/ReviewPage')),
   budget: again(() => import('./surfaces/BudgetSurface')),
-  recurrings: again(() => import('./tabs/RecurringsTab')),
+  recurrings: again(() => import('./next/spending/BillsPage')),
   transfers: again(() => import('./surfaces/TransfersSurface')),
-  'cash-flow': again(() => import('./surfaces/CashFlowSurface')),
-  merchants: again(() => import('./surfaces/MerchantsSurface')),
-  'year-review': again(() => import('./surfaces/YearReviewSurface')),
+  'cash-flow': again(() => import('./next/spending/CashFlowPage')),
+  merchants: again(() => import('./next/spending/MerchantsPage')),
   forecast: again(() => import('./surfaces/ForecastSurface')),
   goals: again(() => import('./surfaces/GoalsSurface')),
   scenarios: again(() => import('./surfaces/ScenariosSurface')),

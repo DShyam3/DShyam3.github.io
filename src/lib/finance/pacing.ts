@@ -248,14 +248,18 @@ export function computeSpendPacing(params: {
  * The biggest single payment between two dates, inclusive: usually the reason
  * the spending curve jumps. The earliest wins a tie; null when nothing was spent.
  */
-export function largestPayment<T extends { date: string; amount: number }>(
+export function largestPayment<T extends { date: string; amount: number; partOf?: string }>(
   transactions: readonly T[],
   from: string,
   to: string,
 ): T | null {
+  // The parts of a split payment are one payment again here.
+  const pence = new Map<string, number>();
+  for (const tx of transactions) if (tx.partOf) pence.set(tx.partOf, (pence.get(tx.partOf) ?? 0) + Math.round(tx.amount * 100));
   let largest: T | null = null;
-  for (const tx of transactions) {
-    if (!(tx.amount > 0) || tx.date < from || tx.date > to) continue;
+  for (const row of transactions) {
+    if (!(row.amount > 0) || row.date < from || row.date > to) continue;
+    const tx = row.partOf ? { ...row, amount: pence.get(row.partOf)! / 100 } : row;
     if (!largest || tx.amount > largest.amount || (tx.amount === largest.amount && tx.date < largest.date)) largest = tx;
   }
   return largest;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hideFingerprint } from './people';
-import { merchantSpendByYear, spendYears, type MerchantSpendRow } from './merchant-spend';
+import { merchantRemainder, merchantSpendByYear, spendYears, type MerchantSpendRow } from './merchant-spend';
 
 let n = 0;
 const row = (date: string, amount: number, merchant: string, category = 'Groceries'): MerchantSpendRow => ({
@@ -11,6 +11,7 @@ describe('merchantSpendByYear', () => {
   it('returns zeros for empty input', () => {
     expect(merchantSpendByYear([], 2026)).toEqual({
       year: 2026, merchants: [], total: 0, previousTotal: 0, merchantCount: 0, peopleSpend: 0, peopleCount: 0,
+      peopleVisits: 0, allSpend: 0, peopleSharePercent: 0,
     });
   });
 
@@ -152,6 +153,57 @@ describe('merchantSpendByYear', () => {
     expect(r.peopleCount).toBe(1);
     expect(r.total).toBe(20);
     expect(r.merchantCount).toBe(1);
+  });
+});
+
+describe('merchantSpendByYear: all years and to date', () => {
+  const person = (date: string, amount: number): MerchantSpendRow =>
+    ({ id: `a${++n}`, date, amount, name: 'To Jane Smith', category: 'Transfers' });
+
+  it("'all' counts every year up to today, with no previous period", () => {
+    const r = merchantSpendByYear([
+      row('2024-03-01', 10, 'Gym'), row('2025-03-01', 20, 'Gym'), row('2026-03-01', 30, 'Gym'),
+      row('2026-07-02', 99, 'Gym'), person('2024-05-01', 15), person('2026-05-01', 25),
+    ], 'all', undefined, undefined, '2026-07-01');
+    expect(r).toMatchObject({
+      year: 'all', total: 60, previousTotal: 0, peopleSpend: 40, peopleVisits: 2, peopleCount: 1,
+      allSpend: 100, peopleSharePercent: 40,
+    });
+    expect(r.merchants[0]).toMatchObject({ visits: 3, previousSpend: 0, changePercent: null, sharePercent: 60 });
+  });
+
+  it('cuts the previous year to the same day while the year is under way', () => {
+    const rows = [
+      row('2025-07-15', 100, 'Gym'), row('2025-07-16', 50, 'Gym'), row('2026-07-01', 150, 'Gym'),
+      person('2025-01-01', 5),
+    ];
+    const r = merchantSpendByYear(rows, 2026, undefined, undefined, '2026-07-15');
+    expect(r).toMatchObject({ previousTotal: 100, peopleVisits: 0 });
+    expect(r.merchants[0]).toMatchObject({ previousSpend: 100, changePercent: 50 });
+    expect(merchantSpendByYear(rows, 2026).previousTotal).toBe(150);
+    expect(merchantSpendByYear(rows, 2026, undefined, undefined, '2027-07-15').previousTotal).toBe(150);
+  });
+
+  it('reads 29 Feb as 28 Feb a year before', () => {
+    const r = merchantSpendByYear(
+      [row('2027-02-28', 10, 'Gym'), row('2027-03-01', 20, 'Gym'), row('2028-02-29', 10, 'Gym')],
+      2028, undefined, undefined, '2028-02-29',
+    );
+    expect(r.previousTotal).toBe(10);
+  });
+
+  it('a refund row does not add a visit or spend over all years', () => {
+    const r = merchantSpendByYear([row('2025-01-01', 10, 'Shop'), row('2026-01-01', -4, 'Shop')], 'all');
+    expect(r.merchants[0]).toMatchObject({ spend: 10, visits: 1 });
+  });
+
+  it('adds up the merchants below the shown rows, in pence', () => {
+    const r = merchantSpendByYear(
+      [row('2026-01-01', 1, 'Aa'), row('2026-01-01', 0.2, 'Bb'), row('2026-01-01', 0.1, 'Cc'), person('2026-01-01', 0.7)],
+      2026,
+    );
+    expect(merchantRemainder(r, 1)).toEqual({ count: 2, visits: 2, spend: 0.3, sharePercent: 15 });
+    expect(merchantRemainder(r, 10)).toEqual({ count: 0, visits: 0, spend: 0, sharePercent: 0 });
   });
 });
 

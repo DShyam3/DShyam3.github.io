@@ -19,16 +19,18 @@ import type { MockTransaction } from './finance-types';
 
 export function useSpendingLedger(): {
   ledger: MockTransaction[];
+  /** The same money, with a split payment as its parts: what every figure by category reads. */
+  categoryLedger: (MockTransaction & { partOf?: string })[];
   /** True when the exclusions could not load, so totals may count transfers. */
   exclusionsUnreliable: boolean;
 } {
-  const { spendingLedger, transferExclusionsFailed } = useFinanceData();
+  const { spendingLedger, categoryLedger, transferExclusionsFailed } = useFinanceData();
 
-  return { ledger: spendingLedger, exclusionsUnreliable: transferExclusionsFailed };
+  return { ledger: spendingLedger, categoryLedger, exclusionsUnreliable: transferExclusionsFailed };
 }
 
 /** The spending ledger less money put into savings: what to measure against the needs and wants budget. */
 export function useEverydayLedger(): MockTransaction[] {
-  const { spendingLedger, budgetCategories } = useFinanceData();
-  return useMemo(() => withoutSavings(spendingLedger, budgetCategories), [spendingLedger, budgetCategories]);
+  const { categoryLedger, budgetCategories } = useFinanceData();
+  return useMemo(() => withoutSavings(categoryLedger, budgetCategories), [categoryLedger, budgetCategories]);
 }

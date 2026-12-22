@@ -3,7 +3,7 @@ import type { FinanceAlert } from '@/lib/finance';
 import { needsYou } from './needs-you';
 
 const none = { alerts: [], fixes: [], rebalance: null, insights: [] };
-const fix = (kind: 'refund_match' | 'category_fix') => ({ kind, fingerprint: kind }) as never;
+const fix = (kind: 'refund_match' | 'category_fix', fromCategory = 'Travel') => ({ kind, fingerprint: kind, fromCategory }) as never;
 const suggestion = (categoryName: string, direction: 'up' | 'down' = 'up') => ({
   categoryId: categoryName, categoryName, currentBudget: 200, suggestedBudget: 260, delta: 60, threeMonthAvg: 258.4, direction, monthlyHistory: [],
 });
@@ -20,12 +20,12 @@ describe('needsYou', () => {
         { code: 'bills_overdue', severity: 'critical', count: 2, total: 39.9 },
         { code: 'over_budget', severity: 'warning', overBy: 22.99 },
       ],
-      fixes: [fix('refund_match'), fix('category_fix'), fix('category_fix')],
+      fixes: [fix('refund_match'), fix('category_fix'), fix('category_fix'), fix('category_fix', 'Uncategorised')],
       rebalance: { fingerprint: 'drift', suggestions: [suggestion('Groceries')], netMonthlyDelta: 60, months: [] },
       insights: [{ code: 'subscription_price_hike', fingerprint: 'hike', severity: 'warning', merchantName: 'Music', from: 10.99, to: 11.99, deltaPercent: 9, changedOn: '2026-12-01' }],
     });
     expect(items.map(i => i.key)).toEqual(['bills_overdue', 'over_budget', 'fixes', 'hike', 'no_budget', 'drift']);
-    expect(items[2]).toMatchObject({ title: '3 payments to fix', detail: '1 refund to match and 2 categories to change', state: { open: 'fixes' } });
+    expect(items[2]).toMatchObject({ title: '3 payments to fix', detail: '1 refund to match and 2 categories to change', to: '/finance/spending/review?show=fixes' });
     expect(items[5]).toMatchObject({ title: 'Groceries budget looks low', detail: '£258.40 a month lately, £200.00 set' });
   });
 

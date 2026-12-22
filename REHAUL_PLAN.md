@@ -167,28 +167,24 @@ calculator scenario; the wider pass below remains open.
 
 | Item | Why it is open |
 |---|---|
-| Signed-in pass over Finance | Income overview, compensation header, Transactions panes and released caps are covered by typecheck and tests only. Bills calendar, Forecast, recurring Paid and the Student Loan "You borrowed" figure were checked on the local stack on 2026-10-24, with test rows deleted after: tick, untick, due-day edit, Forecast at 375px, and an empty-date draw left out. Not checked: the early-payment button (its 7-day window cannot open for a monthly bill on 24 October; unit-tested only), and the wider live signed-in flows. Live Tax & Income and a synthetic calculator scenario with negative benefits cash impact render correctly; a 375px viewport has no document overflow. The category-rules loading error is cleared after migration and loader deployment, verified in a fresh signed-in tab on 2026-10-30. The full pass ran live on 2026-12-18: all 22 pages at 1280 and 375px in light and dark, plus the payslip, merchant, leave preferences and setup panels, opened and closed only. Still open: anything that saves, account AER and the costly-debt alert wording (no account has a rate saved), and the early-payment button |
+| Signed-in pass over Finance | Income overview, compensation header, Activity panes and released caps are covered by typecheck and tests only. Bills calendar, Forecast, recurring Paid and the Student Loan "You borrowed" figure were checked on the local stack on 2026-10-24, with test rows deleted after: tick, untick, due-day edit, Forecast at 375px, and an empty-date draw left out. Not checked: the early-payment button (its 7-day window cannot open for a monthly bill on 24 October; unit-tested only), and the wider live signed-in flows. Live Tax & Income and a synthetic calculator scenario with negative benefits cash impact render correctly; a 375px viewport has no document overflow. The category-rules loading error is cleared after migration and loader deployment, verified in a fresh signed-in tab on 2026-10-30. The full pass ran live on 2026-12-18: all 22 pages at 1280 and 375px in light and dark, plus the payslip, merchant, leave preferences and setup panels, opened and closed only. Still open: anything that saves, account AER and the costly-debt alert wording (no account has a rate saved), and the early-payment button |
 | Real devices | iPhone Safari toolbar and keyboard, iPad split view, Larger mode, 200% zoom. The pin rule re-measures on resize through `ResizeObserver`, which a hidden preview pane pauses, so only the on-load measurement is verified |
 | Further consolidation | Debts and Student loan each lead with a `SurfaceHero`. Where its figure repeats the first section's, keep one. The Today page no longer has a hero (Finance redesign, step 1). Audit each pair; remove nothing without a home for every figure and action |
-| Home View All | Expands inline. A capped preview linking to Transactions is a product decision, not containment work |
+| Home View All | Expands inline. A capped preview linking to Activity is a product decision, not containment work |
 | Extreme-height fallback | A document-flow shell for very short windows or high zoom is not built. Build it only if a measured failure needs it |
 
 ### Finance redesign — what is left
 
-Step 1 (five sections, and Today in place of the Dashboard) is in the tree and
-not committed. Each step below ships on its own, in this order:
+Each step below ships on its own, in this order:
 
-1. **Spending, with splitting a payment.** One bank row across several
-   categories, as in 8.H "Transaction splitting".
-2. **Budget carry-over.** A small database change. It also moves the Budget
+3. **Budget carry-over.** A small database change. It also moves the Budget
    page's "spent" total and the chat assistant's budget position from typed
    figures to the bank ledger.
-3. **Net worth with investment prices.** Blocked until the owner chooses a
+4. **Net worth with investment prices.** Blocked until the owner chooses a
    price source.
-4. **Plan.**
+5. **Plan.**
 
-Decisions still to confirm with the owner: overspending comes off next month;
-parts of a split are never transfers.
+Decision still to confirm with the owner: overspending comes off next month.
 
 ### Unblocked, and the only implementation items outstanding
 
@@ -661,18 +657,9 @@ arithmetic over rows already held.
 - **Subscription audit: unused for N months** — needs a usage signal the rows
   do not hold. Price rises and yearly cost are built.
 
-**Gaps against Copilot and Treasury.** Three more, from comparing the two
+**Gaps against Copilot and Treasury.** Two more, from comparing the two
 products' feature sets. Unlike the list above, not all are arithmetic over rows
-already held: two need a table or column, and one needs a data source.
-- **Transaction splitting** — one bank row across several categories (a shop
-  that is half groceries, half household). Child rows
-  `finance_transaction_splits(transaction_id, category, amount)` that sum to
-  the parent to the penny, enforced on save and covered by tests. Every figure
-  that reads a category — Home, Budget history, Cash Flow, merchant drilldown —
-  reads the splits when present, so this is calculation work across those
-  modules before it is UI. Bank sync upserts the parent and never touches its
-  splits; settled-only ingest (7.M) keeps the parent amount still under them.
-  *Decide:* whether a split line can itself be a transfer
+already held: one needs a column, and the other a table and a data source.
 - **Budget rollover** — per budget item, unspent money carries into next month.
   Derive it from history rather than storing a running balance, for the same
   reason debt balances are anchored rather than floating: a month's rollover is

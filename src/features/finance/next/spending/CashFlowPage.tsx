@@ -1,0 +1,297 @@
+import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Skeleton } from '@/components/ui/skeleton';
+import { formatGBP } from '@/features/finance/utils/calculations';
+import { cashFlowSankey, monthlyCashFlow, summariseCashFlow } from '@/lib/finance/cash-flow';
+import { toISODate } from '@/lib/finance/dates';
+import { formatDateLong } from '@/lib/format-date';
+import { cn } from '@/lib/utils';
+import { useFinanceData } from '../../FinanceDataContext';
+import { pathForTab } from '../../surfaces';
+import { useSpendingLedger } from '../../useSpendingLedger';
+import { PageHead } from '../PageHead';
+import { CARD, Seg, Tile } from '../ui';
+import {
+  cashRange, changePercent, chartColumns, foldPayers, monthCauses, ownMoneyMoved, payerShares,
+  spendBetween, spendRows, toCashRows, yearBefore, type RangeMode, type SpendRow,
+} from './cash-flow-model';
+import { InOutChart } from './InOutChart';
+import { YearCard } from './YearCard';
+
+// Lazy because it carries recharts.
+const CashFlowSankey = lazy(() => import('../../components/CashFlowSankey').then(m => ({ default: m.CashFlowSankey })));
+
+const SEG_BOX = 'flex max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1 [&>button]:shrink-0 [&>button]:whitespace-nowrap';
+const ROW_LINK = 'flex min-h-11 min-w-0 flex-col justify-center rounded-lg font-bold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const MONTH_INPUT = 'min-h-11 rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const WIDE = 'hidden [@container(min-width:34rem)]:table-cell';
+
+const percent = (n: number) => `${n.toFixed(1)}%`;
+const activityLink = (params: Record<string, string>) => `${pathForTab('transactions')}?${new URLSearchParams(params)}`;
+
+function Change({ now, earlier }: { now: number; earlier: number }) {
+  const change = changePercent(now, earlier);
+  if (change === null) return <span className="text-muted-foreground">{now > 0 ? 'new' : ''}</span>;
+  return (
+    <b className={cn(change > 5 && 'text-destructive', change < -5 && 'text-positive')}>
+      {change > 0 ? '+' : ''}{percent(change)}
+    </b>
+  );
+}
+
+function SpendTableRow({ row, href, compare, onExpand }: { row: SpendRow; href?: string; compare: boolean; onExpand?: () => void }) {
+  const name = (
+    <>
+      <span className="break-words">{row.name}</span>
+      <span className="text-xs font-normal text-muted-foreground [@container(min-width:34rem)]:hidden">{percent(row.share)} of spending</span>
+    </>
+  );
+  return (
+    <tr className="border-t border-border">
+      <th scope="row" className="py-1 text-left">
+        {href
+          ? <Link to={href} className={ROW_LINK}>{name}</Link>
+          : <button type="button" aria-expanded={false} onClick={onExpand} className={cn(ROW_LINK, 'w-full items-start text-left text-primary')}>{name}</button>}
+      </th>
+      <td className="py-1 pl-2 text-right">{formatGBP(row.amount)}</td>
+      <td className={cn(WIDE, 'py-1 pl-6')}>
+        <span className="flex items-center gap-3">
+          <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <span className="block h-full rounded-full bg-chart-4" style={{ width: `${Math.min(100, Math.max(0, row.share))}%` }} />
+          </span>
+          <span className="w-12 text-right">{percent(row.share)}</span>
+        </span>
+      </td>
+      <td className={cn(WIDE, 'py-1 pl-3 text-right')}>{formatGBP(row.aMonth)}</td>
+      {compare && <td className="py-1 pl-1 text-right"><Change now={row.amount} earlier={row.earlier} /></td>}
+    </tr>
+  );
+}
+
+export default function CashFlowPage() {
+  const { mockTransactions, transferExcludedIds, transferLinks, autoTransferLinks, hasLoaded, unloaded } = useFinanceData();
+  const { ledger, categoryLedger, exclusionsUnreliable } = useSpendingLedger();
+  const today = toISODate(new Date());
+  const thisYear = Number(today.slice(0, 4));
+
+  const [params] = useSearchParams();
+  const [picked, setPicked] = useState<{ mode: RangeMode; year: number }>(() => {
+    const asked = Number(params.get('range'));
+    return { mode: 'year', year: Number.isInteger(asked) && asked > 1900 && asked <= thisYear ? asked : thisYear };
+  });
+  const [custom, setCustom] = useState(() => ({ start: `${thisYear}-01`, end: today.slice(0, 7) }));
+  const [view, setView] = useState<'table' | 'flow'>('table');
+  const [allShown, setAllShown] = useState(false);
+  const { mode, year } = picked;
+  // The bar scrolls on a phone, and the page opens on the year, which is past its edge.
+  const showYear = useCallback((bar: HTMLDivElement | null) => {
+    if (bar) bar.scrollLeft = bar.querySelector<HTMLElement>('[role=combobox]')?.offsetLeft ?? 0;
+  }, []);
+  const pick = (next: RangeMode) => setPicked(p => ({ ...p, mode: next }));
+
+  const { startMonth, endMonth, from, to } = cashRange(mode, today, year, custom);
+  const rows = useMemo(() => toCashRows(categoryLedger), [categoryLedger]);
+  const months = useMemo(() => monthlyCashFlow(rows, startMonth, endMonth, today.slice(0, 7)), [rows, startMonth, endMonth, today]);
+  const summary = useMemo(() => summariseCashFlow(months), [months]);
+  const years = useMemo(() => {
+    const found = new Set([thisYear, year]);
+    for (const tx of ledger) {
+      const y = Number(tx.date.slice(0, 4));
+      if (y > 0 && y <= thisYear) found.add(y);
+    }
+    return [...found].sort((a, b) => b - a);
+  }, [ledger, thisYear, year]);
+  const pairs = useMemo(
+    () => [
+      ...transferLinks.map(l => ({ outflowId: l.outflowTransactionId, inflowId: l.inflowTransactionId })),
+      ...autoTransferLinks,
+    ],
+    [transferLinks, autoTransferLinks],
+  );
+  const columns = useMemo(() => chartColumns(months, summary.byYear), [months, summary]);
+  const causes = useMemo(() => (columns[0]?.month == null ? [] : monthCauses(months, rows)), [columns, months, rows]);
+  const payers = useMemo(() => foldPayers(payerShares(months, rows)), [months, rows]);
+  const before = yearBefore(from, to);
+  const earlier = useMemo(() => spendBetween(rows, before.from, before.to), [rows, before.from, before.to]);
+  const spent = spendRows(summary.categories, summary.spend, summary.months, earlier);
+  const moved = ownMoneyMoved(mockTransactions, transferExcludedIds, pairs, from, to);
+
+  const failed = unloaded.includes('transactions');
+  const empty = summary.income === 0 && summary.spend === 0;
+  const compare = earlier !== null;
+  const earlierName = before.from.slice(0, 4) === before.to.slice(0, 4) ? before.from.slice(0, 4) : 'year before';
+  // "1 January to 22 December 2026": the first year is said only when it differs.
+  const fromWords = from.slice(0, 4) === to.slice(0, 4) ? formatDateLong(from).slice(0, -5) : formatDateLong(from);
+  const subtitle = from > to ? 'No dates in this range' : `${fromWords} to ${formatDateLong(to)}`;
+  const span = { from, to };
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4 sm:gap-6 [container-type:inline-size]">
+      <PageHead subtitle={subtitle}>
+        <div ref={showYear} className={SEG_BOX} role="group" aria-label="Range">
+          <Seg on={mode === 'month'} onClick={() => pick('month')}>This month</Seg>
+          <Seg on={mode === '3m'} onClick={() => pick('3m')}>3 months</Seg>
+          <Seg on={mode === '12m'} onClick={() => pick('12m')}>12 months</Seg>
+          {/* No value while another range is on, so picking the year already named still switches to it. */}
+          <Select value={mode === 'year' ? String(year) : ''} onValueChange={v => setPicked({ mode: 'year', year: Number(v) })}>
+            <SelectTrigger
+              aria-label="Year"
+              className={cn('h-11 w-auto shrink-0 rounded-lg border-0 px-4 py-0 text-sm font-medium', mode === 'year' ? 'bg-card shadow-sm' : 'bg-transparent text-muted-foreground')}
+            >
+              <SelectValue placeholder={String(thisYear)} />
+            </SelectTrigger>
+            <SelectContent>
+              {years.map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Seg on={mode === 'custom'} onClick={() => pick('custom')}>Choose dates</Seg>
+        </div>
+      </PageHead>
+
+      {mode === 'custom' && (
+        <div className="flex flex-wrap gap-3">
+          {(['start', 'end'] as const).map(edge => (
+            <label key={edge} className="flex items-center gap-2 text-sm text-muted-foreground">
+              {edge === 'start' ? 'From' : 'To'}
+              <input type="month" value={custom[edge]} onChange={e => setCustom(c => ({ ...c, [edge]: e.target.value }))} className={cn(MONTH_INPUT, 'text-foreground')} />
+            </label>
+          ))}
+        </div>
+      )}
+
+      {exclusionsUnreliable && (
+        <p role="alert" className="text-xs text-destructive">
+          Confirmed transfers could not load, so own-account moves count as income and spending.
+        </p>
+      )}
+
+      {!hasLoaded ? (
+        <div className="flex flex-col gap-3" role="status" aria-label="Loading cash flow">
+          <Skeleton className="h-28 w-full rounded-2xl" />
+          <Skeleton className="h-64 w-full rounded-2xl" />
+        </div>
+      ) : failed ? (
+        <p className="text-sm text-muted-foreground">Transactions did not load. Reload to try again.</p>
+      ) : empty ? (
+        <p className="text-sm text-muted-foreground">
+          {from > to ? 'The first month is after the last.' : 'No income or spending recorded in this period.'}
+        </p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 [@container(min-width:56rem)]:grid-cols-4">
+            <Tile label="In" value={formatGBP(summary.income)} detail={`${formatGBP(summary.avgMonthlyIncome)} a month`} />
+            <Tile label="Out" value={formatGBP(summary.spend)} detail={`${formatGBP(summary.avgMonthlySpend)} a month`} />
+            <Tile
+              label="Kept"
+              value={formatGBP(summary.net)}
+              positive={summary.net >= 0}
+              detail={summary.net < 0
+                ? `${formatGBP(-summary.net)} more out than in`
+                : `${percent(summary.savingsRatePercent ?? 0)} of what came in`}
+            />
+            <Tile
+              label="Own money moved"
+              value={exclusionsUnreliable ? 'did not load' : formatGBP(moved)}
+              detail="left out: transfers"
+            />
+          </div>
+
+          {columns.length > 1 && <InOutChart columns={columns} causes={causes} />}
+
+          <div className="grid items-start gap-4 sm:gap-6 [@container(min-width:60rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            {/* The flow draws its own card and heading. */}
+            <section aria-label="Where it went" className={cn('flex min-w-0 flex-col gap-2 [container-type:inline-size]', view === 'table' && cn(CARD, 'p-4 sm:p-6'))}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className={cn('text-base font-bold', view === 'flow' && 'sr-only')}>Where it went</h2>
+                <div className={cn(SEG_BOX, 'ml-auto')} role="group" aria-label="Show as">
+                  <Seg on={view === 'table'} onClick={() => setView('table')}>Table</Seg>
+                  <Seg on={view === 'flow'} onClick={() => setView('flow')}>Flow</Seg>
+                </div>
+              </div>
+              {view === 'flow' ? (
+                <Suspense fallback={<Skeleton className="h-64 w-full rounded-2xl" />}>
+                  <CashFlowSankey sankey={cashFlowSankey(months, rows)} />
+                </Suspense>
+              ) : summary.spend === 0 ? (
+                <p className="text-sm text-muted-foreground">Nothing spent in this period.</p>
+              ) : (
+                <table className="w-full table-fixed text-sm tabular-nums">
+                  <thead>
+                    <tr className="text-right text-xs text-muted-foreground">
+                      <th scope="col" className="py-2 text-left font-normal">Category</th>
+                      <th scope="col" className="w-[6.25rem] py-2 pl-2 font-normal [@container(min-width:34rem)]:w-28">Spent</th>
+                      <th scope="col" className={cn(WIDE, 'py-2 pl-6 text-left font-normal')}>Share</th>
+                      <th scope="col" className={cn(WIDE, 'w-28 py-2 pl-3 font-normal')}>A month</th>
+                      {compare && <th scope="col" className="w-[4.5rem] py-2 pl-1 font-normal [@container(min-width:34rem)]:w-20">On {earlierName}</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {spent.top.map(row => (
+                      <SpendTableRow key={row.name} row={row} compare={compare} href={activityLink({ category: row.name, kind: 'out', ...span })} />
+                    ))}
+                    {spent.rest && (allShown ? spent.others.map(row => (
+                      <SpendTableRow key={row.name} row={row} compare={compare} href={activityLink({ category: row.name, kind: 'out', ...span })} />
+                    )) : <SpendTableRow row={spent.rest} compare={compare} onExpand={() => setAllShown(true)} />)}
+                    {spent.rest && allShown && (
+                      <tr className="border-t border-border">
+                        <td colSpan={compare ? 5 : 4}>
+                          <button type="button" aria-expanded onClick={() => setAllShown(false)} className={cn(ROW_LINK, 'text-primary')}>
+                            Show fewer
+                          </button>
+                        </td>
+                      </tr>
+                    )}
+                    <tr className="border-t-2 border-border font-bold">
+                      <th scope="row" className="py-3 text-left">Total</th>
+                      <td className="py-3 pl-3 text-right">{formatGBP(summary.spend)}</td>
+                      <td className={WIDE} />
+                      <td className={cn(WIDE, 'py-3 pl-3 text-right')}>{formatGBP(summary.avgMonthlySpend)}</td>
+                      {compare && <td className="py-3 pl-3 text-right"><Change now={summary.spend} earlier={earlier.total} /></td>}
+                    </tr>
+                  </tbody>
+                </table>
+              )}
+            </section>
+
+            <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
+              {summary.income > 0 && (
+                <section aria-label="Where it came from" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
+                  <h2 className="text-base font-bold">Where it came from</h2>
+                  <table className="w-full table-fixed text-sm tabular-nums">
+                    <thead>
+                      <tr className="text-right text-xs text-muted-foreground">
+                        <th scope="col" className="py-2 text-left font-normal">From</th>
+                        <th scope="col" className="w-28 py-2 pl-3 font-normal">Amount</th>
+                        <th scope="col" className="w-16 py-2 pl-3 font-normal">Share</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[...payers.shown, ...(payers.others ? [payers.others] : [])].map(p => (
+                        <tr key={p === payers.others ? '' : p.name} className="border-t border-border text-right">
+                          <th scope="row" className="py-1 text-left">
+                            {p === payers.others
+                              ? <span className="flex min-h-11 items-center">{p.name}</span>
+                              : <Link to={activityLink({ q: p.name, kind: 'in', ...span })} className={ROW_LINK}><span className="break-words">{p.name}</span></Link>}
+                          </th>
+                          <td className="py-1 pl-3">{formatGBP(p.amount)}</td>
+                          <td className="py-1 pl-3">{percent(p.share)}</td>
+                        </tr>
+                      ))}
+                      <tr className="border-t-2 border-border text-right font-bold">
+                        <th scope="row" className="py-3 text-left">Total</th>
+                        <td className="py-3 pl-3">{formatGBP(summary.income)}</td>
+                        <td className="py-3 pl-3">100%</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </section>
+              )}
+              {mode === 'year' && <YearCard year={year} months={months} today={today} />}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { useFinanceData } from '../FinanceDataContext';
 import type { BalanceForecastState } from '../useBalanceForecast';
 import { toISODate } from '@/lib/finance/dates';
-import { detectSubscriptionLifecycles } from '@/lib/finance/subscription-lifecycle';
+import { detectSubscriptionLifecycles, subscriptionPayments } from '@/lib/finance/subscription-lifecycle';
 import { computeUkTaxWrappers, reconstructNetWorthHistory } from '@/lib/finance/net-worth-history';
 import { safeToSpendUntilPayday } from '@/lib/finance/pacing';
 import { holdingsMarketValue } from '@/lib/finance/net-worth';
@@ -22,6 +22,7 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
   const {
     mockTransactions,
     spendingLedger,
+    categoryLedger,
     bankAccounts,
     debts,
     investmentHoldings,
@@ -41,7 +42,7 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
   const answer = useMemo(() => {
     if (!submitted.trim()) return null;
     const holdingsValue = holdingsMarketValue(investmentHoldings);
-    const subscriptions = detectSubscriptionLifecycles(spendingLedger, today);
+    const subscriptions = detectSubscriptionLifecycles(subscriptionPayments(spendingLedger), today);
     const netWorth = reconstructNetWorthHistory({
       accounts: bankAccounts,
       allTransactions: mockTransactions,
@@ -65,6 +66,7 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
     const safeToSpend = ready ? safeToSpendUntilPayday({ forecast, accounts: bankAccounts, today }) : null;
     return answerFinanceQuestion(submitted, {
       spendingLedger,
+      categoryLedger,
       // Same inputs usePeople gives summarisePeople, so Top merchants matches Merchants.
       cardAccountIds: cardAccountIdsOf(bankAccounts),
       dismissed: dismissedSuggestions,
@@ -74,7 +76,7 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
       safeToSpend,
       today,
     });
-  }, [submitted, mockTransactions, spendingLedger, bankAccounts, dismissedSuggestions, debts, investmentHoldings, netWorthHistory, payslips, settings.pensionType, settings.pensionTypeBefore, settings.pensionTypeSince, forecast, ready, today]);
+  }, [submitted, mockTransactions, spendingLedger, categoryLedger, bankAccounts, dismissedSuggestions, debts, investmentHoldings, netWorthHistory, payslips, settings.pensionType, settings.pensionTypeBefore, settings.pensionTypeSince, forecast, ready, today]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

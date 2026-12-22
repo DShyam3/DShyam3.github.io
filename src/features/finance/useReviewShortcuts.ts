@@ -17,9 +17,10 @@ export interface ReviewShortcutHandlers {
   orderedIds: string[];
   focusedId: string | null;
   setFocusedId: (id: string | null) => void;
-  toggleReviewed: (id: string) => void;
-  toggleSelected: (id: string) => void;
-  selectAll: () => void;
+  /** A list that leaves one of these out does not answer its key. */
+  toggleReviewed?: (id: string) => void;
+  toggleSelected?: (id: string) => void;
+  selectAll?: () => void;
   clearSelection: () => void;
   /** Enter with nothing in particular focused opens the highlighted row. */
   open?: (id: string) => void;
@@ -83,15 +84,18 @@ export function useReviewShortcuts({
 
       switch (action.kind) {
         case 'focus':
+          // Focus left on plain text or a row would swallow the Enter meant for the highlight.
+          if (e.target instanceof HTMLElement && e.target.tabIndex < 0) e.target.blur();
           return setFocusedId(action.id);
         case 'review':
+          if (!toggleReviewed) return;
           toggleReviewed(action.id);
           if (action.then) setFocusedId(action.then);
           return;
         case 'select':
-          return toggleSelected(action.id);
+          return toggleSelected?.(action.id);
         case 'selectAll':
-          return selectAll();
+          return selectAll?.();
         case 'clear':
           return clearSelection();
       }

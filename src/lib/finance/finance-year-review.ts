@@ -33,6 +33,8 @@ export interface FinanceYearReviewInput {
   ledger: readonly MockTransaction[];
   netWorthSeries: readonly NetWorthHistoryPoint[];
   subscriptionSlugs: ReadonlySet<string>;
+  /** Whole payments, for the shops: `ledger` may hold a split payment as its parts. */
+  payments?: readonly MockTransaction[];
   /** Card account ids, so card rows follow the people-parsing card rule. */
   cardAccountIds?: ReadonlySet<string>;
   /** People-page hidden fingerprints: a hidden payee counts as a merchant, as on Merchants. */
@@ -82,7 +84,7 @@ export function financeYearReview(input: FinanceYearReviewInput): FinanceYearRev
   const { year, today, ledger, netWorthSeries, subscriptionSlugs } = input;
   const todayMonth = today.slice(0, 7);
 
-  // Same mapping as CashFlowSurface, so the two agree to the penny.
+  // Same mapping as the Cash flow page, so the two agree to the penny.
   const rows: CashFlowTransaction[] = ledger.map(tx => ({
     id: tx.id,
     date: tx.date,
@@ -103,7 +105,7 @@ export function financeYearReview(input: FinanceYearReviewInput): FinanceYearRev
     if (!quietest || m.spend < quietest.spend) quietest = { key: m.key, spend: m.spend };
   }
 
-  const merchantYear = merchantSpendByYear(ledger, year, input.cardAccountIds, input.dismissed);
+  const merchantYear = merchantSpendByYear(input.payments ?? ledger, year, input.cardAccountIds, input.dismissed);
   const subscriptionPence = merchantYear.merchants
     .filter(m => subscriptionSlugs.has(m.slug))
     .reduce((sum, m) => sum + toPence(m.spend), 0);

@@ -29,6 +29,23 @@ describe('buildTransactionFixes', () => {
     expect(afterDismiss).toHaveLength(fixes.length - 1);
   });
 
+  it('offers a second refund only up to what has not come back yet', () => {
+    const shop = (id: string, amount: number, date: string) => ({ id, name: 'Thread and Loom', category: 'Shopping', amount, date });
+    const txs = [shop('buy', 100, '2026-10-01'), shop('first', -80, '2026-10-05'), shop('over', -50, '2026-10-08'), shop('fits', -20, '2026-10-20')];
+    const netting = [{ parentTransactionId: 'buy', inflowTransactionId: 'first' }];
+    expect(buildTransactionFixes({ transactions: txs, classifier: trainTransactionClassifier(txs), netting }).filter(f => f.kind === 'refund_match'))
+      .toMatchObject([{ inflowTransactionId: 'fits', parentAmount: 100, refundAmount: 20 }]);
+  });
+
+  it('returns every fix, so what a page leaves out never hides the rest', () => {
+    const shop = (id: string, category: string, rest = {}) => ({ id, name: 'Uber Eats', category, amount: 20, date: '2026-10-01', ...rest });
+    const txs = [
+      ...Array.from({ length: 200 }, (_, i) => shop(`ok${i}`, 'Restaurants', { userModified: true })),
+      ...Array.from({ length: 30 }, (_, i) => shop(`bad${i}`, 'Transport')),
+    ];
+    expect(buildTransactionFixes({ transactions: txs, classifier: trainTransactionClassifier(txs) })).toHaveLength(30);
+  });
+
   it('does not argue with a category the brand list or a rule chose', () => {
     const shop = (id: string) => ({ id, name: 'SAINSBURYS S/MKTS', category: 'Food & Drink', storedCategory: 'Wants', amount: 5, date: '2026-09-01' });
     const txs = [shop('s1'), shop('s2'), shop('s3'), shop('s4'),

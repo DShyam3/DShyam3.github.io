@@ -4239,3 +4239,17 @@ Decision: the student loan is shown apart on Today and left out of net worth, ma
 Decision: the usual pace is the average of the six real previous pay cycles or months, not fixed 30-day blocks. Fixed blocks slid rent paid on the 1st to the end of a block, and understated the usual pace by hundreds of pounds. A cycle the records start part-way through is not averaged in.
 
 Decision: a bill due soon is not repeated in Needs you, because Coming up shows it.
+
+### A split is child rows, saved whole through one function — 2026-12-22
+
+Decision: a payment split across categories is kept as child rows in `finance_transaction_splits` (payment id, category, amount). `save_finance_transaction_split` writes them whole. The parts must add up to the payment to the penny, and the function checks that as well as the form. The payment stays one row for everything except category figures: Budget and Cash flow read the parts, while shops, bills, subscriptions, transfers and payday read the whole amount. A part is never a transfer. A matched refund is shared over the parts in proportion. If the payment's amount later changes, the split stops counting until it is fixed.
+
+Reason: bank sync rewrites the parent row, so the split sits beside it and is never touched by it. Shop, bill and transfer matching all depend on one whole amount, so the parent stays whole. A sum checked only on screen could be saved wrong, so the database checks it too.
+
+Decision: the layout of Activity follows the page's own width, not the window's. The side menus take about half of a 1024px window, so a rule on the window's width left no room for the details beside the list.
+
+Rejected: replacing the payment with several rows. Every match, count and bank sync would have to treat a group of rows as one payment.
+
+Rejected: a category list on the payment row. It would hold no amounts and would need its own sum check.
+
+Boundary: without the split table on the server, splitting is not offered and the rest works as before.

@@ -39,7 +39,7 @@ const monthName = new Intl.DateTimeFormat('en-GB', { month: 'long' });
 /** Today: what is safe to spend, what needs a decision, and what lands next. */
 export default function TodayPage({ toggleRecurringPaid, busy }: { toggleRecurringPaid: (id: string, before?: PaidFields) => void; busy: boolean }) {
   const { settings, bankAccounts, budgetCategories, recurrings, transactionFixes, dismissedSuggestions, hiddenSuggestionsFailed, unloaded } = useFinanceData();
-  const { ledger, exclusionsUnreliable } = useSpendingLedger();
+  const { ledger, categoryLedger, exclusionsUnreliable } = useSpendingLedger();
   const everydayLedger = useEverydayLedger();
   const { nextPayday, currentMonth, spendingBudget, budgetFailed, daysRemainingInMonth, results } = useFinanceTotals();
   const today = toISODate(new Date());
@@ -66,8 +66,8 @@ export default function TodayPage({ toggleRecurringPaid, busy }: { toggleRecurri
   // Both read the whole ledger, and the alerts are a new list on every render, so they are kept apart from them.
   // Without the hidden list, a suggestion already dismissed would come back.
   const rebalance = useMemo(
-    () => (hiddenSuggestionsFailed ? null : detectBudgetDrift(budgetCategories, ledger, today, dismissedSuggestions)),
-    [hiddenSuggestionsFailed, budgetCategories, ledger, today, dismissedSuggestions],
+    () => (hiddenSuggestionsFailed ? null : detectBudgetDrift(budgetCategories, categoryLedger, today, dismissedSuggestions)),
+    [hiddenSuggestionsFailed, budgetCategories, categoryLedger, today, dismissedSuggestions],
   );
   const insights = useMemo(
     () => (hiddenSuggestionsFailed ? [] : deriveFinanceInsights(ledger, detectSubscriptionLifecycles(ledger, today).subscriptions, today, dismissedSuggestions)),
@@ -186,7 +186,7 @@ function NeedsYou({ items, incomplete }: { items: NeedsYouItem[]; incomplete: bo
                 <span className="text-xs text-muted-foreground">{item.detail}</span>
               </span>
               <span className="flex shrink-0 items-center">
-                <Link to={item.to} state={item.state} aria-label={`${item.action}: ${item.title}`} className={LINK}>{item.action}</Link>
+                <Link to={item.to} aria-label={`${item.action}: ${item.title}`} className={LINK}>{item.action}</Link>
                 {item.dismiss && (
                   <button
                     type="button"

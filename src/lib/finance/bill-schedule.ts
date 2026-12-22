@@ -182,27 +182,9 @@ export const scheduleBills = (
 };
 
 /**
- * What a set of occurrences adds up to: `scheduled` is all of them, `outstanding`
- * the part not yet settled (due or overdue). Summed in whole pence so 0.1 + 0.2
- * is exactly 0.3; an amount that is not a usable figure is left out of both.
- */
-export const occurrenceTotals = (occurrences: readonly BillOccurrence[]): { scheduled: number; outstanding: number } => {
-  let scheduled = 0;
-  let outstanding = 0;
-  for (const occurrence of occurrences) {
-    const pence = Math.round(occurrence.amount * 100);
-    if (!Number.isSafeInteger(pence)) continue;
-    scheduled += pence;
-    if (occurrence.status === 'due' || occurrence.status === 'overdue') outstanding += pence;
-  }
-  // `+ 0` turns a -0 into 0.
-  return { scheduled: scheduled / 100 + 0, outstanding: outstanding / 100 + 0 };
-};
-
-/**
  * Bill ids whose current-month occurrence is already settled — either confirmed
  * manually (`paid`) or matched to a settled bank transaction (`seen`).
- * Keeps Recurrings totals and overdue alerts in lockstep with BillsCalendar so
+ * Keeps the Bills totals, its calendar and overdue alerts in lockstep, so
  * bank-paid bills never require manual ticking.
  */
 export const settledBillIdsForCurrentMonth = (

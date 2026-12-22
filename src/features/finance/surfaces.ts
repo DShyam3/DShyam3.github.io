@@ -11,7 +11,7 @@
 
 export const SURFACES = [
   { key: 'home', label: 'Today', tabs: ['dashboard'] },
-  { key: 'spending', label: 'Spending', tabs: ['transactions', 'budget', 'recurrings', 'cash-flow', 'merchants', 'year-review', 'transfers'] },
+  { key: 'spending', label: 'Spending', tabs: ['transactions', 'review', 'budget', 'recurrings', 'cash-flow', 'merchants', 'transfers'] },
   { key: 'income', label: 'Income & tax', tabs: ['tax-income'] },
   { key: 'wealth', label: 'Net worth', tabs: ['accounts', 'investments', 'debts', 'student-loan'] },
   { key: 'plan', label: 'Plan', tabs: ['goals', 'forecast', 'scenarios', 'retirement'] },
@@ -24,12 +24,12 @@ export type TabKey = (typeof SURFACES)[number]['tabs'][number];
 export const TAB_LABELS: Record<TabKey, string> = {
   dashboard: 'Today',
   transactions: 'Activity',
+  review: 'Review',
   budget: 'Budget',
   recurrings: 'Bills',
   transfers: 'Between profiles',
   'cash-flow': 'Cash flow',
   merchants: 'Merchants',
-  'year-review': 'Year in review',
   forecast: 'Forecast',
   goals: 'Goals',
   scenarios: 'What if',
@@ -68,6 +68,7 @@ export const pathForSurface = (surface: SurfaceKey): string =>
 const LEGACY_SECTION_REDIRECTS: Partial<Record<string, TabKey>> = {
   'plan/cash-flow': 'cash-flow',
   'wealth/retirement': 'retirement',
+  'spending/year-review': 'cash-flow',
 };
 
 export const tabFromPath = (surfaceSeg?: string, sectionSeg?: string): TabKey => {

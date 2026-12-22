@@ -253,11 +253,3 @@ export function unfiledMerchants(
     .map(group => ({ ...group, total: group.total / 100 }))
     .sort((a, b) => b.total - a.total || a.pattern.localeCompare(b.pattern));
 }
-
-/** The share of unfiled spending, as a whole percent, that the first `shown` groups hold. Money in is left out. */
-export function spendingShareOf(groups: readonly UnfiledMerchant[], shown: number): number {
-  const spend = (list: readonly UnfiledMerchant[]) =>
-    list.reduce((pence, g) => pence + (g.direction === 'spend' ? Math.round(g.total * 100) : 0), 0);
-  const all = spend(groups);
-  return all === 0 ? 0 : Math.round((spend(groups.slice(0, shown)) / all) * 100);
-}

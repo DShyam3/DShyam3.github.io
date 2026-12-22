@@ -51,6 +51,7 @@ import {
   type TransactionFix,
   type TransactionNettingKind,
 } from '@/lib/finance';
+import { applyTransactionSplits, liveSplits, type SplitPart, type StoredSplitPart } from '@/lib/finance/tx-splits';
 import {
   findAutoInternalSingleLegs,
   findTransferPairCandidates,
@@ -516,6 +517,8 @@ function useProvideFinanceData() {
   const [transferSingleLegs, setTransferSingleLegs] = useState<StoredSingleLegDecision[]>([]);
   const [transactionNetting, setTransactionNetting] = useState<StoredTransactionNetting[]>([]);
   const [transactionNettingAvailable, setTransactionNettingAvailable] = useState(false);
+  const [storedSplits, setStoredSplits] = useState<StoredSplitPart[]>([]);
+  const [splitsAvailable, setSplitsAvailable] = useState(false);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<ReadonlySet<string>>(new Set());
   const [profileId, setProfileId] = useState<string | null>(null);
   // The profile whose separately read lists are in (readSideLists). Transfers and
@@ -607,6 +610,8 @@ function useProvideFinanceData() {
     setTransferSingleLegs([]);
     setTransactionNetting([]);
     setTransactionNettingAvailable(false);
+    setStoredSplits([]);
+    setSplitsAvailable(false);
     setDismissedSuggestions(new Set());
     setNetWorthHistory([]);
   }, [profileId]);
@@ -1084,6 +1089,43 @@ function useProvideFinanceData() {
     })));
   }, [isAdmin]);
 
+  const fetchTransactionSplits = useCallback(async (forProfile: string | null) => {
+    if (!isAdmin || !forProfile) {
+      setStoredSplits([]);
+      setSplitsAvailable(false);
+      return;
+    }
+    const read = sideReadOrderRef.current.start();
+    const { data, error } = await selectAllPages((from, to) => supabase
+      .from('finance_transaction_splits')
+      .select('id, transaction_id, position, category, amount', { count: 'exact' })
+      .eq('profile_id', forProfile)
+      .order('transaction_id', { ascending: true })
+      .order('position', { ascending: true })
+      .range(from, to), row => row.id);
+    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('transaction_splits', read)) return;
+    if (error) {
+      const clear = () => {
+        setStoredSplits([]);
+        setSplitsAvailable(false);
+      };
+      // With no table yet, no payment was ever split, so nothing is missing.
+      if (isMissingRelation(error)) {
+        clear();
+        sideReadLoaded('transaction_splits', forProfile, read);
+      } else sideReadFailed('transaction_splits', forProfile, clear);
+      return;
+    }
+    sideReadLoaded('transaction_splits', forProfile, read);
+    setSplitsAvailable(true);
+    setStoredSplits((data ?? []).map(row => ({
+      transactionId: row.transaction_id,
+      position: row.position,
+      category: row.category,
+      amount: Number(row.amount),
+    })));
+  }, [isAdmin]);
+
   const fetchDismissedSuggestions = useCallback(async (forProfile: string | null) => {
     if (!isAdmin || !forProfile) {
       setDismissedSuggestions(new Set());
@@ -1435,14 +1477,41 @@ function useProvideFinanceData() {
       .eq('id', id);
     if (error) {
       toast({
-        title: 'Could not undo netting',
+        title: 'Could not undo the refund match',
         description: 'Please try again.',
         variant: 'destructive',
       });
       return false;
     }
     showSavedChange('transaction_netting', () => setTransactionNetting(prev => prev.filter(n => n.id !== id)), fetchTransactionNetting);
-    toast({ title: 'Netting removed' });
+    toast({ title: 'Refund match removed' });
+    return true;
+  };
+
+  /** Replaces a payment's parts in one step; no parts puts it back under its own category. */
+  const savePaymentSplit = async (transactionId: string, parts: readonly SplitPart[]): Promise<boolean> => {
+    if (!isAdmin || !profileId || !splitsAvailable || profileId !== currentProfileRef.current) return false;
+    // The database checks the parts against the payment it holds, so an amount just edited goes first.
+    for (const flush of beforeLoadFlushesRef.current) flush();
+    await Promise.all(saveChains.values());
+    if (profileId !== currentProfileRef.current) return false;
+    const { error } = await supabase.rpc('save_finance_transaction_split', {
+      p_profile_id: profileId,
+      p_transaction_id: transactionId,
+      p_parts: parts.map(part => ({ category: part.category.trim(), amount: part.amount })),
+    });
+    if (profileId !== currentProfileRef.current) return false;
+    if (error) {
+      // It may still have saved, so the list is read back rather than assumed.
+      await rereadAfterSave('transaction_splits', fetchTransactionSplits);
+      toast({ title: 'Could not save the split', description: 'Check the payment, then try again.', variant: 'destructive' });
+      return false;
+    }
+    showSavedChange('transaction_splits', () => setStoredSplits(prev => [
+      ...prev.filter(part => part.transactionId !== transactionId),
+      ...parts.map((part, index) => ({ transactionId, position: index + 1, category: part.category.trim(), amount: part.amount })),
+    ]), fetchTransactionSplits);
+    toast({ title: parts.length > 0 ? `Split into ${parts.length} parts` : 'Split removed' });
     return true;
   };
 
@@ -1806,10 +1875,12 @@ function useProvideFinanceData() {
       return { error: new Error(error.message), countAffected: 0 };
     }
 
-    const nextRules = [
-      ...categoryRules.filter(r => r.id !== ruleId),
-      { ...payload, created_at: (rule as CategoryRule).created_at || payload.updated_at },
-    ];
+    if (profileId !== currentProfileRef.current) return { error: null, countAffected: 0 };
+
+    // The first rule that matches wins, so an edited one keeps its place.
+    const existing = categoryRules.find(r => r.id === ruleId);
+    const saved = { ...payload, created_at: existing?.created_at || payload.updated_at };
+    const nextRules = existing ? categoryRules.map(r => (r.id === ruleId ? saved : r)) : [...categoryRules, saved];
     setCategoryRules(nextRules);
 
     const impact = calculateRuleImpact(mockTransactions, payload);
@@ -1833,6 +1904,8 @@ function useProvideFinanceData() {
       toast({ title: 'Could not delete rule', description: error.message, variant: 'destructive' });
       return { error: new Error(error.message) };
     }
+
+    if (profileId !== currentProfileRef.current) return { error: null };
 
     const nextRules = categoryRules.filter(r => r.id !== id);
     setCategoryRules(nextRules);
@@ -1889,13 +1962,14 @@ function useProvideFinanceData() {
     transfer_dismissals: fetchTransferDismissals(forProfile),
     transfer_single_legs: fetchTransferSingleLegs(forProfile),
     transaction_netting: fetchTransactionNetting(forProfile),
+    transaction_splits: fetchTransactionSplits(forProfile),
     dismissed_suggestions: fetchDismissedSuggestions(forProfile),
     net_worth_history: fetchNetWorthHistory(forProfile),
     // Shared by every profile, so once is enough.
     student_loan_rates: studentLoanRatesLoadedRef.current ? Promise.resolve() : fetchStudentLoanRates(),
   }, SIDE_LIST_WAIT_MS), [
     fetchTransfers, fetchPayslips, fetchPayslipReconciliations, fetchPayslipReimbursementLinks, fetchTransferLinks,
-    fetchTransferDismissals, fetchTransferSingleLegs, fetchTransactionNetting, fetchDismissedSuggestions,
+    fetchTransferDismissals, fetchTransferSingleLegs, fetchTransactionNetting, fetchTransactionSplits, fetchDismissedSuggestions,
     fetchNetWorthHistory, fetchStudentLoanRates,
   ]);
 
@@ -2083,7 +2157,8 @@ function useProvideFinanceData() {
               .from('finance_profiles')
               .select(FINANCE_PROFILE_COLUMNS)
               .order('is_self', { ascending: false }),
-          scopedByProfile(supabase.from('finance_category_rules').select('id, profile_id, merchant_pattern, category, rename_to, account_id, min_amount, max_amount, direction, created_at, updated_at'))
+          // The first rule that matches wins, so the order must hold between loads.
+          scopedByProfile(supabase.from('finance_category_rules').select('id, profile_id, merchant_pattern, category, rename_to, account_id, min_amount, max_amount, direction, created_at, updated_at')).order('created_at').order('id')
         ]);
         if (loadSeq !== loadSeqRef.current || profileId !== currentProfileRef.current) return;
 
@@ -3520,6 +3595,7 @@ function useProvideFinanceData() {
     [visibleRecurrings],
   );
   // The site owner's name says "own money" only on the owner's own profile.
+  const paymentSplits = useMemo(() => liveSplits(mockTransactions, storedSplits), [mockTransactions, storedSplits]);
   const isSelfProfile = profiles.some(p => p.id === profileId && p.isSelf);
   const { autoTransferLinks, autoInternalSingleLegs, mlCategorised, classifier, excludedIds } = useMemo(() => {
     const accountsById = new Map(bankAccounts.map(a => [a.id, a]));
@@ -3548,12 +3624,13 @@ function useProvideFinanceData() {
       };
     });
     const allPendingPairs = findTransferPairCandidates(
-      candidateTxs.filter(tx => !linkedIds.has(tx.id)),
+      // A payment the owner split was spent on something, so it is never guessed to be a transfer.
+      candidateTxs.filter(tx => !linkedIds.has(tx.id) && !paymentSplits.has(tx.id)),
       TRANSFER_MATCH_WINDOW_DAYS,
       dismissedKeys,
     );
     const highConfidencePairs = allPendingPairs.filter(isHighConfidenceTransferPair);
-    const answeredIds = new Set(linkedIds);
+    const answeredIds = new Set([...linkedIds, ...paymentSplits.keys()]);
     for (const pair of highConfidencePairs) {
       answeredIds.add(pair.outflowId);
       answeredIds.add(pair.inflowId);
@@ -3579,23 +3656,24 @@ function useProvideFinanceData() {
     const classifier = trainTransactionClassifier(withoutTransfers);
     const mlCategorised = applyMlCategories(withoutTransfers, classifier, 0.85);
     return { autoTransferLinks: highConfidencePairs, autoInternalSingleLegs: autoInternals, mlCategorised, classifier, excludedIds };
-  }, [mockTransactions, bankAccounts, transferLinks, transferDismissals, transferSingleLegs, isSelfProfile]);
+  }, [mockTransactions, bankAccounts, transferLinks, transferDismissals, transferSingleLegs, isSelfProfile, paymentSplits]);
 
   const spendingLedger = useMemo(() => applyTransactionNetting(mlCategorised, transactionNetting), [mlCategorised, transactionNetting]);
+  /** The same money by category: a split payment as its parts, every other row as it is. */
+  const categoryLedger = useMemo(() => applyTransactionSplits(spendingLedger, paymentSplits), [spendingLedger, paymentSplits]);
   // Without this list a dismissed suggestion would be offered again, and "Apply
   // all" would make it, so no suggestion is offered until the list loads.
   const hiddenSuggestionsFailed = unloaded.includes('dismissed_suggestions');
   const transactionFixes = useMemo(() => {
     if (hiddenSuggestionsFailed) return [];
-    const alreadyNettedInflows = new Set(transactionNetting.map(n => n.inflowTransactionId));
     return buildTransactionFixes({
       transactions: mockTransactions,
       classifier,
       excludedTransferIds: excludedIds,
-      alreadyNettedInflowIds: alreadyNettedInflows,
+      netting: transactionNetting,
       dismissedFingerprints: dismissedSuggestions,
-    }).filter(fix => fix.kind !== 'refund_match' || transactionNettingAvailable);
-  }, [mockTransactions, classifier, excludedIds, transactionNetting, transactionNettingAvailable, dismissedSuggestions, hiddenSuggestionsFailed]);
+    }).filter(fix => fix.kind === 'refund_match' ? transactionNettingAvailable : !paymentSplits.has(fix.transactionId));
+  }, [mockTransactions, classifier, excludedIds, transactionNetting, transactionNettingAvailable, dismissedSuggestions, hiddenSuggestionsFailed, paymentSplits]);
 
   const applyAllTransactionFixes = async (fixes: readonly TransactionFix[]): Promise<boolean> => {
     if (!isAdmin || !profileId || fixes.length === 0) return false;
@@ -3669,6 +3747,10 @@ function useProvideFinanceData() {
     autoInternalSingleLegs,
     transactionNetting,
     transactionNettingAvailable,
+    storedSplits,
+    paymentSplits,
+    splitsAvailable,
+    savePaymentSplit,
     saveTransactionNetting,
     deleteTransactionNetting,
     transactionFixes,
@@ -3728,6 +3810,7 @@ function useProvideFinanceData() {
     recurrings: activeRecurrings,
     allRecurrings: visibleRecurrings,
     spendingLedger,
+    categoryLedger,
     recurringDataReady: recurringRowsLoaded(hasLoaded && lastLoadedProfileRef.current === profileId, blockedSaveKeysFor(profileId)),
     saveDataToSupabase,
     currentLoadGenerations,

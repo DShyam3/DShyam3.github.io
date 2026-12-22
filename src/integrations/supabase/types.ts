@@ -1440,6 +1440,52 @@ export type Database = {
           },
         ]
       }
+      finance_transaction_splits: {
+        Row: {
+          amount: number
+          category: string
+          created_at: string
+          id: string
+          position: number
+          profile_id: string
+          transaction_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          category: string
+          created_at?: string
+          id?: string
+          position: number
+          profile_id: string
+          transaction_id: string
+        }
+        Update: {
+          amount?: number
+          category?: string
+          created_at?: string
+          id?: string
+          position?: number
+          profile_id?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_transaction_splits_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "finance_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_transaction_splits_profile_transaction_fkey"
+            columns: ["profile_id", "transaction_id"]
+            isOneToOne: false
+            referencedRelation: "finance_transactions"
+            referencedColumns: ["profile_id", "id"]
+          },
+        ]
+      }
       finance_payslip_transaction_reconciliations: {
         Row: {
           confirmed_at: string
@@ -4170,6 +4216,14 @@ export type Database = {
       prune_unowned_tv_seasons: { Args: { p_ids: number[] }; Returns: number[] }
       reorder_viewing_order: {
         Args: { p_entry_ids: number[]; p_order_id: number }
+        Returns: undefined
+      }
+      save_finance_transaction_split: {
+        Args: {
+          p_parts: Json
+          p_profile_id: string
+          p_transaction_id: string
+        }
         Returns: undefined
       }
       set_critic_links: {

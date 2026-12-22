@@ -122,21 +122,18 @@
   }
 }
 
-/* Transactions is a master/detail view. The list always flows in the card's
-   scroll. From 1024px wide the inspector is a sticky sibling pane with its
-   own bounded scroll, so the selected row's details stay in view whatever the
-   list's length or the window's height; narrower, the details open in a
-   bottom sheet instead (TransactionsTab.tsx, TX_ROOMY_QUERY: keep the two
-   equal). */
-@media (min-width: 1024px) {
-  .tx-inspector-pane {
-    position: sticky;
-    top: calc(var(--toolbar-h, 0px) + 1rem);
-    max-height: calc(var(--frame-h, 100dvh) - var(--toolbar-h, 0px) - 2rem);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border-radius: 1.5rem;
-  }
+/* Spending's Activity is a master/detail view. The list always flows in the
+   card's scroll. Where the page has room for both (ActivityPage.tsx measures
+   it) the inspector is a sticky sibling pane with its own bounded scroll, so
+   the selected row's details stay in view whatever the list's length or the
+   window's height; without the room the details open in a bottom sheet. */
+.tx-inspector-pane {
+  position: sticky;
+  top: calc(var(--toolbar-h, 0px) + 1rem);
+  max-height: calc(var(--frame-h, 100dvh) - var(--toolbar-h, 0px) - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 1.5rem;
 }
 
 /* Section controls open the card. Where they fit -- from 768px, and taking
