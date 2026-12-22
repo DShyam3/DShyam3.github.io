@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { pathForTab } from '../../surfaces';
 import { axisMoney } from '../income/overview-model';
 import { pathForIncome } from '../income/paths';
+import { MARK_SHAPE } from '../../components/MerchantAvatar';
 import { FOCUS, PRESS, ThingFace, ThingLink } from '../links/pieces';
 import { keyOf, money } from '../links/things';
 import { CARD, LINK } from '../ui';
@@ -58,7 +59,7 @@ export function NextDays({ days, pay, unavailable }: { days: ForecastDay[]; pay:
               <span className="flex h-8 items-center">
                 {day.pay && <PayFace />}
                 {day.billIds.slice(0, day.pay ? 1 : 2).map((id, i) => (
-                  <span key={id} className={cn('rounded-full bg-card ring-2 ring-card', (i > 0 || day.pay) && '-ml-4')}><ThingFace thing={keyOf('bill', id)} className="size-7" /></span>
+                  <span key={id} className={cn(MARK_SHAPE, 'bg-card ring-2 ring-card', (i > 0 || day.pay) && '-ml-4')}><ThingFace thing={keyOf('bill', id)} className="size-7" /></span>
                 ))}
               </span>
               <span className="relative block h-16 w-full" aria-hidden="true">
@@ -99,5 +100,5 @@ export function NextDays({ days, pay, unavailable }: { days: ForecastDay[]; pay:
 }
 
 const PayFace = () => (
-  <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-chart-1/15 text-positive"><Wallet className="size-4" /></span>
+  <span aria-hidden="true" className={cn('grid size-8 shrink-0 place-items-center bg-chart-1/15 text-positive', MARK_SHAPE)}><Wallet className="size-4" /></span>
 );

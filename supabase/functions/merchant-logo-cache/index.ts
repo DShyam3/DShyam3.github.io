@@ -18,21 +18,14 @@ type UsageBatcher = ReturnType<typeof createUsageBatcher>
 // leaves the allowlist. Done here instead, an outside host learns only that
 // somebody once asked about a brand, with no user attached and no repeat.
 //
-// What DOES leave this server is a merchant name, sent to Brandfetch's search
-// endpoint to turn "tesco stores" into a domain. Two things bound it:
+// What DOES leave this server is a brand's public domain, from the table below.
+// A merchant that table does not name -- a person, or a one-off shop that says
+// something about its customer -- is never asked about, and nothing from the
+// bank's own description is sent.
 //
-//   - only merchants the directory already names are ever looked up, and that
-//     list is public brand names in our own source -- a person's name, or a
-//     one-off shop that says something about them, is never sent;
-//   - the *normalised slug* is sent, never the bank's raw description, so till
-//     references, store numbers and card fragments are stripped before the
-//     request is built rather than after.
-//
-// SSRF: BRANDFETCH_HOSTS is the entire universe of hosts this function will
-// touch. The domain that search returns is never fetched directly -- it is
-// handed back to Brandfetch's own CDN as a path. Nothing in the request body
-// names a host, a URL or a path; if it ever does, this becomes an open proxy
-// sitting on the service role key.
+// SSRF: BRANDFETCH_CDN_HOST is the only host this function will touch. Nothing
+// in the request body names a host, a URL or a path; if it ever does, this
+// becomes an open proxy sitting on the service role key.
 
 function buildCorsHeaders(req: Request) {
   return {
@@ -68,7 +61,7 @@ const MERCHANT_ALIASES: Record<string, string> = {
   'tesco-stores': 'tesco', 'tesco-express': 'tesco', 'tesco-metro': 'tesco',
   'tesco-superstore': 'tesco',
   'sainsbury-s': 'sainsburys', 'sainsburys-s-mkt': 'sainsburys',
-  'sainsburys-local': 'sainsburys', 'j-sainsbury': 'sainsburys',
+  'sainsburyss-mkts': 'sainsburys', 'sainsburys-local': 'sainsburys', 'j-sainsbury': 'sainsburys',
   'j-sainsbury-plc': 'sainsburys', 'j-sainsburys': 'sainsburys',
   'asda-stores': 'asda', 'asda-superstore': 'asda',
   'wm-morrisons': 'morrisons', 'morrisons-daily': 'morrisons',
@@ -84,7 +77,7 @@ const MERCHANT_ALIASES: Record<string, string> = {
   'amazon-co-uk': 'amazon', 'amznmktplace': 'amazon',
   'amazon-mktplace': 'amazon', 'amazon-marketplace': 'amazon',
   'amzn-mktp': 'amazon',
-  'johnlewis': 'john-lewis', 'boots-uk': 'boots', 'b-and-q': 'b-q',
+  'johnlewis': 'john-lewis', 'boots-uk': 'boots', 'b-and-q': 'b-q', 'bq-warehouse': 'b-q',
   'currys-pc-world': 'currys', 'h-and-m': 'h-m', 'hennes-mauritz': 'h-m',
   'apple-store': 'apple', 'apple-bill': 'apple',
   'justeat': 'just-eat', 'ubereats': 'uber-eats',
@@ -115,90 +108,69 @@ const MERCHANT_ALIASES: Record<string, string> = {
   'lloyds-no': 'wetherspoon', 'revolution-bar': 'revolution-bars',
   'papajohns': 'papa-johns', 'papajohn-s': 'papa-johns',
   'vue-cinemas': 'vue', 'myvue': 'vue', 'holidayextras': 'holiday-extras',
-  'lloyds-bank': 'lloyds', 'club-lloyds': 'lloyds', 'trading-uk': 'trading212',
+  'lloyds-bank': 'lloyds', 'club-lloyds': 'lloyds', 'b-card': 'barclaycard', 'trading-uk': 'trading212', 'trading-twoonetwo': 'trading212',
   'mytutorweb': 'mytutor', 'santandercards': 'santander', 'sei-master-trust': 'sei',
+  'tm-ticketmasteruk': 'ticketmaster', 'ticketmastr': 'ticketmaster', 'booking-com': 'booking', 'chatgpt': 'openai',
 }
 
-// Canonical slugs the directory knows. Needed here as well as in the aliases
-// because a brand with no alternative spellings still has to be recognised at
-// the front of a branch description. Mirror of the canonical column in
-// src/lib/finance/merchant-directory.ts -- same hand-maintained-copy rule.
-const MERCHANT_CANONICAL = new Set<string>([
-  'tesco', 'sainsburys', 'asda', 'morrisons', 'aldi', 'lidl', 'waitrose',
-  'co-op', 'marks-and-spencer', 'iceland', 'amazon', 'ebay', 'argos',
-  'john-lewis', 'ikea', 'boots', 'screwfix', 'b-q', 'currys', 'zara', 'h-m',
-  'uniqlo', 'apple', 'deliveroo', 'just-eat', 'uber-eats', 'uber', 'bolt',
-  'mcdonalds', 'greggs', 'pret-a-manger', 'costa', 'starbucks', 'nandos',
-  'wagamama', 'subway', 'kfc', 'burger-king', 'dominos', 'tfl', 'trainline',
-  'national-rail', 'lner', 'gwr', 'shell', 'bp', 'esso', 'ryanair', 'easyjet',
-  'british-airways', 'netflix', 'spotify', 'disney-plus', 'youtube', 'steam',
-  'playstation', 'nintendo', 'audible', 'vodafone', 'ee', 'o2', 'three', 'bt',
-  'sky', 'virgin-media', 'octopus-energy', 'british-gas', 'thames-water',
-  'tv-licensing', 'puregym', 'thegym', 'nhs', 'royal-mail', 'american-express',
-  'costco', 'londis', 'budgens', 'b-m', 'home-bargains', 'wilko', 'primark',
-  'tk-maxx', 'sports-direct', 'charles-tyrwhitt', 'wetherspoon', 'popworld',
-  'revolution-bars', 'papa-johns', 'cineworld', 'vue', 'hostelworld',
-  'holiday-extras', 'lloyds', 'barclaycard', 'trading212', 'freetrade',
-  'airbus', 'capgemini', 'mytutor', 'hsbc', 'santander', 'revolut', 'kraken',
-  'monzo', 'chase', 'vanguard', 'sei', 'whsmith', 'hmrc',
-])
-
 /**
- * Domains for brands whose NAME is ambiguous, searched or not.
+ * Every brand the directory names, with the domain that identifies it. The
+ * keys mirror the canonical column in src/lib/finance/merchant-directory.ts.
  *
- * Brand search matches on a name and never says "no such brand", so a short or
- * ordinary word finds a confident stranger: `co op` returned a Kenyan bank,
- * and `iceland` is a country before it is a freezer shop. For these the domain
- * is the identity, so it is stated rather than guessed and search is skipped
- * entirely -- which also spends one request instead of two.
- *
- * Only ambiguous brands belong here. A name that identifies its brand on its
- * own is better left to search, which stays current as companies move domain.
+ * Stated, never searched for. Brand search is fuzzy and never answers "no such
+ * brand": `co op` came back as a Kenyan bank, `hmrc` as a photo of a toy car.
+ * A stated domain can only be the brand's. A few are not the UK site: those
+ * hold the better icon.
  *
  * Server-side only: the browser resolves logos by slug and never needs a
- * domain, so unlike the alias table this is not mirrored in src/.
+ * domain, so unlike the alias table the domains are not mirrored in src/.
  */
-const MERCHANT_DOMAIN_HINTS: Record<string, string> = {
-  'co-op': 'coop.co.uk',
-  'iceland': 'iceland.co.uk',
-  'apple': 'apple.com',
-  'bp': 'bp.com',
-  'ee': 'ee.co.uk',
-  'o2': 'o2.co.uk',
-  'bt': 'bt.com',
-  'three': 'three.co.uk',
-  'sky': 'sky.com',
-  // shell.co.uk came back as Brandfetch's own mark: it holds no icon there.
-  'shell': 'shell.com',
-  'esso': 'esso.co.uk',
-  'boots': 'boots.com',
-  'lidl': 'lidl.co.uk',
-  'aldi': 'aldi.co.uk',
-  'asda': 'asda.com',
-  'subway': 'subway.com',
-  'nhs': 'nhs.uk',
-  'steam': 'store.steampowered.com',
-  'bolt': 'bolt.eu',
-  'uber': 'uber.com',
-  // Search found a Polish coffee chain and an Italian furniture maker.
-  'costa': 'costa.co.uk',
-  'b-q': 'diy.com',
-  'lloyds': 'lloydsbank.com',
-  'b-m': 'bmstores.co.uk',
-  'vue': 'myvue.com',
-  'costco': 'costco.co.uk',
-  'wetherspoon': 'jdwetherspoon.com',
-  'trading212': 'trading212.com',
-  'mytutor': 'mytutor.co.uk',
-  // Search found an unrelated app and the bar group's corporate mark.
-  'popworld': 'popworldparty.co.uk',
-  'revolution-bars': 'revolution-bars.co.uk',
-  // The exchange, not Kraken Technologies or the rum.
-  'kraken': 'kraken.com',
-  'hsbc': 'hsbc.co.uk',
-  'santander': 'santander.co.uk',
-  'revolut': 'revolut.com',
-  'sei': 'seic.com',
+const MERCHANT_DOMAINS: Record<string, string> = {
+  'tesco': 'tesco.com', 'sainsburys': 'sainsburys.co.uk', 'asda': 'asda.com',
+  'morrisons': 'morrisons.com', 'aldi': 'aldi.co.uk', 'lidl': 'lidl.co.uk', 'waitrose': 'waitrose.com',
+  'co-op': 'coop.co.uk', 'marks-and-spencer': 'marksandspencer.com', 'iceland': 'iceland.co.uk',
+  'amazon': 'amazon.com', 'ebay': 'ebay.com', 'argos': 'argos.co.uk', 'whsmith': 'whsmith.co.uk',
+  'john-lewis': 'johnlewis.com', 'ikea': 'ikea.com', 'boots': 'boots.com', 'screwfix': 'screwfix.com',
+  'b-q': 'diy.com', 'currys': 'currys.co.uk', 'zara': 'zara.com', 'h-m': 'hm.com',
+  'uniqlo': 'uniqlo.co.jp', 'apple': 'apple.com', 'deliveroo': 'deliveroo.co.uk',
+  'just-eat': 'just-eat.co.uk', 'uber-eats': 'ubereats.com', 'uber': 'uber.com', 'bolt': 'bolt.eu',
+  'mcdonalds': 'mcdonalds.com', 'greggs': 'greggs.co.uk', 'pret-a-manger': 'pret.com',
+  'costa': 'costa.co.uk', 'starbucks': 'starbucks.com', 'nandos': 'nandos.com',
+  'wagamama': 'wagamama.com', 'subway': 'subway.com', 'kfc': 'kfc.com',
+  'burger-king': 'bk.com', 'dominos': 'dominos.co.uk', 'tfl': 'tfl.gov.uk',
+  'trainline': 'trainline.com', 'national-rail': 'nationalrail.co.uk', 'lner': 'lner.co.uk',
+  'gwr': 'gwr.com', 'shell': 'shell.com', 'bp': 'bp.com', 'esso': 'esso.co.uk',
+  'ryanair': 'ryanair.com', 'easyjet': 'easyjet.com', 'british-airways': 'britishairways.com',
+  'netflix': 'netflix.com', 'spotify': 'spotify.com', 'disney-plus': 'disneyplus.com',
+  'youtube': 'youtube.com', 'steam': 'store.steampowered.com', 'playstation': 'playstation.com',
+  'nintendo': 'nintendo.com', 'audible': 'audible.co.uk', 'vodafone': 'vodafone.com',
+  'ee': 'ee.co.uk', 'o2': 'o2.co.uk', 'three': 'three.co.uk', 'bt': 'bt.com', 'sky': 'sky.com',
+  'virgin-media': 'virginmedia.com', 'octopus-energy': 'octopus.energy',
+  'british-gas': 'britishgas.co.uk', 'thames-water': 'thameswater.co.uk',
+  'tv-licensing': 'tvlicensing.co.uk', 'puregym': 'puregym.com', 'thegym': 'thegymgroup.com',
+  'nhs': 'nhs.uk', 'royal-mail': 'royalmail.com', 'american-express': 'americanexpress.com',
+  'costco': 'costco.co.uk', 'londis': 'londis.co.uk', 'budgens': 'budgens.co.uk',
+  'b-m': 'bmstores.co.uk', 'home-bargains': 'homebargains.co.uk', 'wilko': 'wilko.com',
+  'primark': 'primark.com', 'tk-maxx': 'tkmaxx.com', 'sports-direct': 'sportsdirect.com',
+  'charles-tyrwhitt': 'charlestyrwhitt.com', 'wetherspoon': 'jdwetherspoon.com',
+  'popworld': 'popworldparty.co.uk', 'revolution-bars': 'revolution-bars.co.uk',
+  'papa-johns': 'papajohns.com', 'cineworld': 'cineworld.ie', 'vue': 'myvue.com',
+  'hostelworld': 'hostelworld.com', 'holiday-extras': 'holidayextras.com', 'lloyds': 'lloydsbank.com',
+  'barclaycard': 'barclaycard.co.uk', 'trading212': 'trading212.com', 'freetrade': 'freetrade.io',
+  'airbus': 'airbus.com', 'capgemini': 'capgemini.com', 'mytutor': 'mytutor.co.uk',
+  'hsbc': 'hsbc.co.uk', 'santander': 'santander.co.uk', 'revolut': 'revolut.com',
+  'kraken': 'kraken.com', 'monzo': 'monzo.com', 'chase': 'chase.com', 'vanguard': 'vanguard.com',
+  'sei': 'seic.com', 'hmrc': 'gov.uk', 'taco-bell': 'tacobell.co.uk', 'pizza-hut': 'pizzahut.co.uk',
+  'franco-manca': 'francomanca.co.uk', 'turtle-bay': 'turtlebay.co.uk',
+  'walkabout': 'walkaboutbars.co.uk', 'o-neills': 'oneills.co.uk', 'specsavers': 'specsavers.co.uk',
+  'denplan': 'denplan.co.uk', 'everyone-active': 'everyoneactive.com', 'asos': 'asos.com',
+  'adidas': 'adidas.co.uk', 'vinted': 'vinted.co.uk', 'decathlon': 'decathlon.co.uk',
+  'go-outdoors': 'gooutdoors.co.uk', 'homebase': 'homebase.co.uk', 'card-factory': 'cardfactory.co.uk',
+  'world-duty-free': 'worlddutyfree.com', 'ticketmaster': 'ticketmaster.co.uk', 'fixr': 'fixr.co',
+  'wizz-air': 'wizzair.com', 'booking': 'booking.com', 'stagecoach': 'stagecoachbus.com',
+  'lothian-buses': 'lothianbuses.com', 'ringgo': 'ringgo.co.uk', 'apcoa': 'apcoa.co.uk',
+  'lebara': 'lebara.co.uk', 'openai': 'openai.com', 'anthropic': 'anthropic.com',
+  'cursor': 'cursor.com', 'google': 'google.com', 'cloudflare': 'cloudflare.com',
 }
 
 /**
@@ -211,34 +183,41 @@ const MERCHANT_DOMAIN_HINTS: Record<string, string> = {
  * is not BP.
  */
 function canonicalSlug(slug: string): string | null {
-  const direct = MERCHANT_ALIASES[slug] ?? (MERCHANT_CANONICAL.has(slug) ? slug : null)
+  const direct = MERCHANT_ALIASES[slug] ?? (Object.hasOwn(MERCHANT_DOMAINS, slug) ? slug : null)
   if (direct) return direct
 
   const words = slug.split('-').filter(Boolean)
   for (let take = words.length - 1; take > 0; take--) {
     const prefix = words.slice(0, take).join('-')
-    const hit = MERCHANT_ALIASES[prefix] ?? (MERCHANT_CANONICAL.has(prefix) ? prefix : null)
+    const hit = MERCHANT_ALIASES[prefix] ?? (Object.hasOwn(MERCHANT_DOMAINS, prefix) ? prefix : null)
     if (hit) return hit
   }
   return null
 }
 
-// The only hosts this function will talk to. Brandfetch's search turns a name
-// into a domain and its CDN turns a domain into an image, so we never fetch a
-// merchant's own site -- which means no walking redirects across the open web,
-// and an allowlist with two entries rather than seventy.
-const BRANDFETCH_SEARCH_HOST = 'api.brandfetch.io'
+// The only host this function will talk to. Its CDN turns a domain into an
+// image, so a merchant's own site is never fetched and there are no redirects
+// to walk across the open web.
 const BRANDFETCH_CDN_HOST = 'cdn.brandfetch.io'
-const BRANDFETCH_HOSTS = new Set([BRANDFETCH_SEARCH_HOST, BRANDFETCH_CDN_HOST])
+
+/**
+ * The square app-style icon, one size for every brand: 256px stays sharp in
+ * the largest mark (48px) on a 3x phone. `fallback/404` because the default for
+ * a brand with no icon is Brandfetch's own logo, served as a 200 -- which is
+ * how EE, Shell and Vue all came to wear the same black "B". A 404 is a miss,
+ * and a miss draws initials.
+ */
+const iconUrl = (domain: string, clientId: string): string =>
+  `https://${BRANDFETCH_CDN_HOST}/${encodeURIComponent(domain)}/w/256/h/256/fallback/404/type/icon?c=${encodeURIComponent(clientId)}`
 
 /**
  * Brandfetch allows 200 requests per 5 minutes per IP, and edge functions
- * share an egress IP with whatever else is running. Each merchant costs up to
- * two requests, so 40 per run stays under a quarter of that window's budget
- * and finishes well inside the function's wall clock. Whatever is left over is
- * reported back and picked up by the next run.
+ * share an egress IP with whatever else is running. Each merchant costs one,
+ * and the limiter lets two runs through a window, so 90 stays under it and
+ * finishes inside the function's wall clock. Whatever is left over is reported
+ * back and picked up by the next run.
  */
-const MAX_LOOKUPS_PER_RUN = 40
+const MAX_LOOKUPS_PER_RUN = 90
 const SPACING_MS = 250
 
 const MAX_BYTES = 256 * 1024
@@ -272,82 +251,12 @@ const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
  *  recording a wall of misses that are not misses. */
 class RateLimited extends Error {}
 
-/**
- * A merchant name to a brand domain, via Brandfetch's search.
- *
- * Returns the domain and, when search supplied one, the icon URL it already
- * knows -- which saves the second request. `null` means the brand is genuinely
- * not in their index; a rate limit throws instead, because "ask again later"
- * and "no such brand" must not be recorded the same way.
- */
-async function searchBrand(
-  query: string,
-  clientId: string,
-  usage: UsageBatcher,
-): Promise<{ domain: string; icon: string | null } | null> {
-  const url = `https://${BRANDFETCH_SEARCH_HOST}/v2/search/${encodeURIComponent(query)}?c=${encodeURIComponent(clientId)}`
-
-  let res: Response
-  const t0 = Date.now()
-  try {
-    res = await fetch(url, {
-      headers: { 'Accept': 'application/json' },
-      // Never follow a redirect from the search API. The default ('follow')
-      // would chase a 3xx to any host, from a function holding the service
-      // role key -- the hole fetchImage closes by re-checking every hop. A
-      // search has no reason to redirect, so a 3xx is treated like any other
-      // failed search rather than followed.
-      redirect: 'manual',
-      signal: AbortSignal.timeout(8000),
-    })
-    usage.record({
-      provider: 'brandfetch',
-      endpoint: 'v2/search',
-      statusCode: res.status,
-      durationMs: Date.now() - t0,
-    })
-  } catch {
-    usage.record({
-      provider: 'brandfetch',
-      endpoint: 'v2/search',
-      statusCode: null,
-      outcome: 'error',
-      durationMs: Date.now() - t0,
-    })
-    return null
-  }
-
-  if (res.status >= 300 && res.status <= 399) {
-    await res.body?.cancel()
-    return null
-  }
-  if (res.status === 429) {
-    await res.body?.cancel()
-    throw new RateLimited()
-  }
-  if (!res.ok) {
-    await res.body?.cancel()
-    return null
-  }
-
-  const results = await res.json().catch(() => null)
-  if (!Array.isArray(results) || results.length === 0) return null
-
-  // The first result is the best match. `domain` is the only non-nullable
-  // field in their schema, so anything without one is unusable.
-  const top = results[0] as { domain?: unknown; icon?: unknown }
-  if (typeof top.domain !== 'string' || !top.domain) return null
-
-  const icon = typeof top.icon === 'string' && top.icon ? top.icon : null
-  return { domain: top.domain, icon }
-}
+/** Raised when Brandfetch could not be reached or broke, which says nothing
+ *  about the brand: recorded as a miss, it would never be asked about again. */
+class Unavailable extends Error {}
 
 /**
  * Fetch image bytes from a Brandfetch URL.
- *
- * The URL is either built here or taken from a search response, so it is
- * checked against the host allowlist before use either way -- a third party's
- * JSON is untrusted input, and `icon` is a field they control.
  *
  * Redirects are followed by hand, one hop at a time, because the allowlist has
  * to be re-checked on every one. `redirect: 'follow'` checks only the URL we
@@ -359,7 +268,7 @@ async function searchBrand(
  */
 const MAX_IMAGE_REDIRECTS = 3
 
-/** https, and a host on the allowlist. The only URLs this function may fetch. */
+/** https, and the one allowed host. The only URLs this function may fetch. */
 const allowedImageUrl = (candidate: string, base?: URL): URL | null => {
   let url: URL
   try {
@@ -367,7 +276,7 @@ const allowedImageUrl = (candidate: string, base?: URL): URL | null => {
   } catch {
     return null
   }
-  if (url.protocol !== 'https:' || !BRANDFETCH_HOSTS.has(url.hostname)) return null
+  if (url.protocol !== 'https:' || url.hostname !== BRANDFETCH_CDN_HOST) return null
   return url
 }
 
@@ -402,7 +311,7 @@ async function fetchImage(
         outcome: 'error',
         durationMs: Date.now() - t0,
       })
-      return null
+      throw new Unavailable()
     }
 
     if (res.status < 300 || res.status > 399) break
@@ -422,6 +331,10 @@ async function fetchImage(
   if (res.status === 429) {
     await res.body?.cancel()
     throw new RateLimited()
+  }
+  if (res.status !== 404 && !res.ok) {
+    await res.body?.cancel()
+    throw new Unavailable()
   }
   if (!res.ok) {
     await res.body?.cancel()
@@ -482,7 +395,7 @@ serve(async (req) => {
 
     const supabaseAdmin = createClient(supabaseUrl, supabaseServiceKey)
 
-    // A run can spend up to 2 x MAX_LOOKUPS_PER_RUN of Brandfetch's 200 per
+    // A run can spend up to MAX_LOOKUPS_PER_RUN of Brandfetch's 200 per
     // five minutes. Two runs a window stays under it however the function is
     // called; after a bank sync, which has its own cooldown, it never binds.
     const { data: overLimit, error: limitError } = await supabaseAdmin.rpc('check_rate_limit', {
@@ -557,10 +470,8 @@ serve(async (req) => {
       const alias = merchantSlug(raw)
       if (!alias) continue
       // Unrecognised merchants are not counted, not queried and never sent.
-      // Brand search is fuzzy and never answers "no such brand" -- asked about
-      // a person's name it returns a real company with real confidence, which
-      // is how an account transfer ended up wearing a stranger's logo. The
-      // directory is the allowlist.
+      // The directory is the allowlist: a person, or a one-off shop that says
+      // something about its customer, is not in it.
       const slug = canonicalSlug(alias)
       if (!slug) continue
       occurrences.set(slug, (occurrences.get(slug) ?? 0) + 1)
@@ -580,28 +491,14 @@ serve(async (req) => {
     // Reconcile first: anything cached under a slug the directory no longer
     // names is removed, index row and stored object together.
     //
-    // This exists because an earlier version queried every merchant, not just
-    // known ones, and brand search answered confidently every time -- a
-    // transfer labelled with the account holder's name resolved to an
-    // unrelated company, whose logo then sat on the row. Those rows have to go
-    // rather than linger until something happens to overwrite them, and making
-    // it part of the normal run means the cache converges on whatever the
-    // directory currently says instead of accumulating.
-    //
-    // A row resolved before its brand had a domain hint is stale too, when the
-    // domain it came from is not the hint: `co-op` was cached from a Kenyan
-    // bank and `b-q` from an Italian furniture maker, and a cached file is
-    // otherwise never looked at again. Purged here, the slug is eligible again
-    // in this same run and resolves through the hint.
+    // So is a row whose image came from a domain other than the brand's stated
+    // one. Making this part of the normal run
+    // means the cache converges on whatever the table above says: purged here,
+    // the slug is eligible again in this same run.
     const stale = (known ?? [])
       .map(row => row as { slug: string; storage_path: string | null; source_domain: string | null })
-      .filter(row => {
-        if (!MERCHANT_CANONICAL.has(row.slug)) return true
-        const hint = MERCHANT_DOMAIN_HINTS[row.slug]
-        return hint !== undefined && row.source_domain !== hint
-      })
+      .filter(row => row.source_domain !== MERCHANT_DOMAINS[row.slug])
 
-    //
     // An index row goes only once its object is gone. Deleting the row
     // regardless would orphan the object: nothing else records the path, so
     // no later run could find it to retry. A remove() without an error means
@@ -666,27 +563,11 @@ serve(async (req) => {
     for (const [index, slug] of todo.entries()) {
       if (index > 0) await sleep(SPACING_MS)
 
-      // Always a canonical slug, so this is a brand name out of our own
-      // directory with the branch, town and store number already gone.
-      const query = slug.replace(/-/g, ' ')
-
-      let resolved: { domain: string; icon: string | null } | null = null
+      const domain = MERCHANT_DOMAINS[slug]
       let image: { bytes: Uint8Array; contentType: string } | null = null
 
       try {
-        // A hinted brand skips search: its domain is already known, and asking
-        // by name is exactly what goes wrong for these.
-        const hinted = MERCHANT_DOMAIN_HINTS[slug]
-        resolved = hinted ? { domain: hinted, icon: null } : await searchBrand(query, clientId, usage)
-        if (resolved) {
-          // `fallback/404` because the CDN's default for a brand with no icon
-          // is Brandfetch's own logo, served as a 200 -- which is how EE, Shell
-          // and Vue all came to wear the same black "B". A 404 is a miss, and a
-          // miss draws the monogram.
-          const iconUrl = resolved.icon
-            ?? `https://${BRANDFETCH_CDN_HOST}/${encodeURIComponent(resolved.domain)}/fallback/404/icon?c=${encodeURIComponent(clientId)}`
-          image = await fetchImage(iconUrl, usage)
-        }
+        image = await fetchImage(iconUrl(domain, clientId), usage)
       } catch (err) {
         if (err instanceof RateLimited) {
           // Stop cleanly. Nothing is recorded for this merchant, so the next
@@ -694,6 +575,7 @@ serve(async (req) => {
           rateLimited = true
           break
         }
+        if (err instanceof Unavailable) continue
         throw err
       }
 
@@ -703,7 +585,7 @@ serve(async (req) => {
         // have stored one, and nulling its path would orphan that object.
         const miss = {
           storage_path: null,
-          source_domain: resolved?.domain ?? null,
+          source_domain: domain,
           resolved_at: new Date().toISOString(),
         }
         const { data: marked } = await supabaseAdmin
@@ -746,7 +628,7 @@ serve(async (req) => {
       // or a write that fails, means this upload is removed again.
       const recorded = {
         storage_path: storagePath,
-        source_domain: resolved?.domain ?? null,
+        source_domain: domain,
         resolved_at: new Date().toISOString(),
       }
       const { data: filled, error: updateError } = await supabaseAdmin

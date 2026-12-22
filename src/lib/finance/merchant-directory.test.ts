@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { MERCHANT_DIRECTORY } from './merchant-directory';
+import { LOGO_DIRECTORY } from './merchant-directory';
 import { merchantSlug } from './merchant';
 
 /**
- * The merchant-logo-cache function carries its own copy of the alias map and,
- * separately, the domain allowlist -- Deno cannot import from `src/`, the same
+ * The merchant-logo-cache function carries its own copy of the alias map and
+ * of the canonical slugs, as the keys of its domain table -- Deno cannot import from `src/`, the same
  * constraint watchlist-cron-sync documents.
  *
  * A hand-maintained copy drifts silently, and the failure is invisible: a
@@ -29,26 +29,21 @@ const recordLiteral = (name: string): Record<string, string> => {
 
 const ALIASES = recordLiteral('MERCHANT_ALIASES');
 
-const FUNCTION_CANONICAL = (() => {
-  const start = FUNCTION_SOURCE.indexOf('const MERCHANT_CANONICAL = new Set<string>([');
-  expect(start, 'MERCHANT_CANONICAL not found in the function').toBeGreaterThan(-1);
-  const body = FUNCTION_SOURCE.slice(start, FUNCTION_SOURCE.indexOf('])', start));
-  return new Set([...body.matchAll(/'([^']+)'/g)].map(m => m[1]));
-})();
+const FUNCTION_CANONICAL = new Set(Object.keys(recordLiteral('MERCHANT_DOMAINS')));
 
 const canonicalSlugs = new Set(
-  Object.values(MERCHANT_DIRECTORY).map(entry => entry.slug),
+  Object.values(LOGO_DIRECTORY).map(entry => entry.slug),
 );
 
 describe('merchant directory', () => {
   it('resolves every key it holds to a canonical slug it also holds', () => {
-    for (const [key, entry] of Object.entries(MERCHANT_DIRECTORY)) {
+    for (const [key, entry] of Object.entries(LOGO_DIRECTORY)) {
       expect(canonicalSlugs.has(entry.slug), `${key} points at an unknown slug`).toBe(true);
     }
   });
 
   it('uses keys the normaliser can actually produce', () => {
-    for (const key of Object.keys(MERCHANT_DIRECTORY)) {
+    for (const key of Object.keys(LOGO_DIRECTORY)) {
       // A key that is not its own slug could never be looked up: the resolver
       // only ever asks with normaliser output.
       expect(merchantSlug(key), `${key} is not a normalised slug`).toBe(key);
@@ -59,7 +54,7 @@ describe('merchant directory', () => {
 describe('merchant-logo-cache, against the directory', () => {
   it('agrees with the directory on what each alias resolves to', () => {
     for (const [alias, canonical] of Object.entries(ALIASES)) {
-      const entry = MERCHANT_DIRECTORY[alias];
+      const entry = LOGO_DIRECTORY[alias];
       expect(entry, `${alias} is aliased in the function but not the directory`).toBeDefined();
       expect(entry.slug, `${alias} resolves differently either side`).toBe(canonical);
     }
@@ -78,11 +73,9 @@ describe('merchant-logo-cache, against the directory', () => {
     }
   });
 
-  it('hints domains only for brands the directory names', () => {
-    // A hint under an unknown slug is dead weight that reads as coverage: the
-    // brand is never looked up, so the domain is never used.
-    for (const slug of Object.keys(recordLiteral('MERCHANT_DOMAIN_HINTS'))) {
-      expect(canonicalSlugs.has(slug), `${slug} is hinted but not a directory brand`).toBe(true);
+  it('states a plain domain for every brand', () => {
+    for (const [slug, domain] of Object.entries(recordLiteral('MERCHANT_DOMAINS'))) {
+      expect(domain, `${slug} has no usable domain`).toMatch(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/);
     }
   });
 
@@ -91,7 +84,7 @@ describe('merchant-logo-cache, against the directory', () => {
     // worth looking up. An alias it does not recognise is counted as its own
     // merchant, so a brand paid five times under two spellings could fall
     // under the threshold on both and never resolve.
-    for (const [alias, entry] of Object.entries(MERCHANT_DIRECTORY)) {
+    for (const [alias, entry] of Object.entries(LOGO_DIRECTORY)) {
       if (alias === entry.slug) continue;
       expect(ALIASES[alias], `${alias} would be counted apart from ${entry.slug}`).toBe(entry.slug);
     }

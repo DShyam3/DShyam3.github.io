@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { resolveMerchant } from './merchant';
+import { bankMark, payeeMark, paymentBanks } from './payee-mark';
+
+const brandSlug = (raw: string) => {
+  const mark = payeeMark(raw);
+  return mark.kind === 'brand' ? mark.slug : null;
+};
+
+describe('payeeMark', () => {
+  it.each([
+    ['LIDL GB WOOLSTON LIDL GB WOOLS GB', 'lidl'],
+    ['(Refund) - AMZNMktplace amazon.co.uk', 'amazon'],
+    ['Apple / iTunes', 'apple'],
+    ['APPLE.COM/UK LONDON', 'apple'],
+    ['O2 - D1234567', 'o2'],
+    ['STEAM PURCHASE SEATTLE DE', 'steam'],
+    ['BOLT.EUO2512191403 Tallinn EE', 'bolt'],
+  ])('gives %s the logo of its brand', (raw, slug) => {
+    expect(brandSlug(raw)).toBe(slug);
+  });
+
+  it.each(['THREE GREYHOUNDS LONDON GB', 'O2 VICTORIA WAREHOUSE MANCHESTER GB', 'Apple Tree Cafe'])(
+    'does not lend %s a logo it only shares a word with',
+    raw => expect(brandSlug(raw)).toBeNull(),
+  );
+
+  it.each([
+    ['Round up', 'savings'],
+    ['Round-up to Round-up', 'savings'],
+    ['From Savings -', 'savings'],
+    ['To Chase Saver', 'savings'],
+    ["To Sam's Account", 'transfer'],
+    ['123456 12345678 INTERNET TRANSFER', 'transfer'],
+    ['Interest earned', 'interest'],
+    ['Cash withdrawal, Budgens, STEVENAGE', 'cash'],
+    ['PAYMENT RECEIVED - THANK YOU', 'card'],
+    ['Direct Debit Payment Received', 'card'],
+  ])('signs %s as %s', (raw, kind) => {
+    expect(payeeMark(raw).kind).toBe(kind);
+  });
+
+  it('signs a confirmed move of own money as a transfer, but keeps a bank’s logo', () => {
+    expect(payeeMark('SAM SMITH', true).kind).toBe('transfer');
+    expect(payeeMark('AMERICAN EXPRESS', true).kind).toBe('brand');
+  });
+
+  it('takes initials from the name, not the bank’s wording', () => {
+    expect(payeeMark('To Jane Doe - Bills')).toMatchObject({ kind: 'initials', initials: 'JD' });
+    expect(payeeMark('Payment from Jane Doe')).toMatchObject({ initials: 'JD' });
+    expect(payeeMark('')).toMatchObject({ initials: '?' });
+  });
+});
+
+describe('logo-only brands', () => {
+  it('give a logo without joining separate products into one merchant', () => {
+    expect(brandSlug('OPENAI *CHATGPT SUBSCR')).toBe('openai');
+    expect(brandSlug('OPENAI API')).toBe('openai');
+    expect(resolveMerchant('OPENAI *CHATGPT SUBSCR').slug).not.toBe(resolveMerchant('OPENAI API').slug);
+  });
+});
+
+describe('paymentBanks', () => {
+  const accounts = [
+    { id: 'c', name: 'Everyday', issuer: 'Chase' },
+    { id: 'h', name: 'Current', issuer: 'HSBC' },
+    { id: 'r', name: 'Revolut' },
+    { id: 's', name: 'Savings' },
+  ];
+  const row = (id: string, name: string, bankAccountId: string) => ({ id, name, bankAccountId });
+  const rows = [
+    row('out', 'To Sam Smith', 'c'), row('in', 'SAM SMITH', 'h'),
+    row('sent', 'From Sam Smith - Sent from Revolut', 'c'),
+    row('round', 'Round up', 'c'), row('lost', 'Round up', 'gone'),
+    row('saved', 'From Savings', 'c'), row('pot', 'Interest earned', 's'),
+  ];
+  const bankOf = paymentBanks(rows, accounts, [{ outflowTransactionId: 'out', inflowTransactionId: 'in' }]);
+
+  it.each([
+    ['the other end of a paired move', 0, 'HSBC'],
+    ['the other end, seen from the receiving account', 1, 'Chase'],
+    ['a bank the row names', 2, 'Revolut'],
+    ['the bank the row is on', 3, 'Chase'],
+    ['nothing for an unknown account', 4, undefined],
+    ['the row’s bank, not an account that is merely called Savings', 5, 'Chase'],
+    ['nothing for an account with no bank', 6, undefined],
+  ])('answers with %s', (_, index, bank) => {
+    expect(bankOf(rows[index]!)).toBe(bank);
+  });
+});
+
+describe('bankMark', () => {
+  it.each([['LLOYDS', 'lloyds'], ['SANTANDER-PERSONAL', 'santander'], ['AMEX', 'american-express'], ['Trading 212', 'trading212'], ['Chase', 'chase']])(
+    'knows %s', (issuer, slug) => expect(bankMark(issuer)).toMatchObject({ kind: 'brand', slug }),
+  );
+});

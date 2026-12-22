@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { toISODate } from '@/lib/finance/dates';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useFinanceTotals } from '../../useFinanceTotals';
+import { usePaymentBank } from '../../usePaymentBank';
 import { ThingsContext, type LinkActions } from './context';
 import { buildLinks, splitKey, type Links, type ThingKey } from './things';
 import { ThingCard } from './ThingCard';
@@ -31,6 +32,7 @@ export function LinksProvider({ actions, ready, children }: {
     budgetCategories, goals, debts, payslips, payslipReconciliations,
   } = useFinanceData();
   const { getCategoryBudget } = useFinanceTotals();
+  const bankOf = usePaymentBank();
   const today = toISODate(new Date());
 
   const links = useMemo(() => {
@@ -41,6 +43,7 @@ export function LinksProvider({ actions, ready, children }: {
       ledger: spendingLedger,
       categoryLedger,
       ownMoney: transferExcludedIds,
+      bankOf,
       accounts: bankAccounts,
       bills: allRecurrings,
       billsReady: recurringDataReady && !transferExclusionsFailed,
@@ -52,7 +55,7 @@ export function LinksProvider({ actions, ready, children }: {
       payslipPayments: new Map(payslipReconciliations.map(r => [r.payslipId, r.transactionId])),
     }));
   }, [
-    today, mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
+    today, mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankOf, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
     budgetCategories, getCategoryBudget, goals, debts, payslips, payslipReconciliations,
   ]);
 

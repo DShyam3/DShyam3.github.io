@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { INCOME_SUBTABS, pathForIncome } from '../income/paths';
 import { pathForTab, SURFACES, TAB_LABELS } from '../../surfaces';
 import { useThings } from '../links/context';
+import { MARK_SHAPE } from '../../components/MerchantAvatar';
 import { ThingFace } from '../links/pieces';
 import { splitKey, type ThingKind } from '../links/things';
 import { dayLabel } from '../today/today-model';
@@ -100,7 +101,7 @@ function FindBody({ onLeave, onExport }: { onLeave: () => void; onExport: () => 
         })}
         {!asked && pages.map(page => (
           <CommandItem key={page.to} value={page.to} onSelect={() => { onLeave(); navigate(page.to); }} className={ROW}>
-            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"><ArrowRight className="size-4" /></span>
+            <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center bg-muted text-muted-foreground', MARK_SHAPE)}><ArrowRight className="size-4" /></span>
             <span className="flex min-w-0 flex-col"><span className="font-medium">{page.label}</span><span className="text-xs text-muted-foreground">Page in {page.in}</span></span>
           </CommandItem>
         ))}
@@ -111,7 +112,7 @@ function FindBody({ onLeave, onExport }: { onLeave: () => void; onExport: () => 
         )}
         {query && !answer && (
           <CommandItem value="ask" onSelect={() => setAsked(query)} className={cn(ROW, 'min-h-11 text-muted-foreground')}>
-            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center"><MessageCircleQuestion className="size-4" /></span>
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center"><MessageCircleQuestion className="size-4" /></span>
             <span className="min-w-0 truncate">Ask “{query}”</span>
           </CommandItem>
         )}

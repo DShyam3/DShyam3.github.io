@@ -51,6 +51,8 @@ export interface LinkData {
   /** The same money, a split payment as its parts. */
   categoryLedger: readonly (MockTransaction & { partOf?: string })[];
   ownMoney: ReadonlySet<string>;
+  /** The bank a payment involves, worn when the money went to no shop. */
+  bankOf: (tx: MockTransaction) => string | undefined;
   accounts: readonly BankAccount[];
   bills: readonly RecurringBill[];
   /** False while bills or transfers have not loaded: payments then prove nothing about a bill. */
@@ -155,6 +157,8 @@ export interface Links {
   due: (billId: string) => string | undefined;
   /** What a logo is looked up by: a shop's bank text, a bill's provider, an account's bank. */
   mark: (key: string) => string | null;
+  /** What the picture of a payment, or of a shop's newest one, needs beside its name. */
+  money: (key: string) => { ownMoney: boolean; bank?: string };
 }
 
 export function buildLinks(data: LinkData): Links {
@@ -578,6 +582,11 @@ export function buildLinks(data: LinkData): Links {
     brief, view, find,
     payment: id => paymentById.get(id),
     due: id => nextDue.get(id),
+    money: key => {
+      const at = splitKey(key);
+      const tx = at?.kind === 'payment' ? paymentById.get(at.id) : at?.kind === 'shop' ? shops.get(at.id)?.[0] : undefined;
+      return tx ? { ownMoney: data.ownMoney.has(tx.id), bank: data.bankOf(tx) } : { ownMoney: false };
+    },
     mark: key => {
       const at = splitKey(key);
       if (at?.kind === 'shop') { const tx = shops.get(at.id)?.[0]; return tx ? shopNameOf(tx) : null; }

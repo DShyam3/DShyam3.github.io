@@ -4,12 +4,11 @@
  * Two jobs, both cheap. It fixes the label -- `SAINSBURYS S/MKT` is
  * Sainsbury's, and a person should read the second one -- and it collapses
  * aliases onto one canonical slug, so every spelling of Amazon shares a
- * colour, a bundled mark and a cache entry.
+ * bundled mark and a cache entry.
  *
  * Route B of the logo work reads the canonical slug and nothing else: drop
  * `src/assets/merchant-logos/<slug>.svg` in and that merchant has a mark, with
- * no code change. A row with no file still earns its place -- the label and
- * the shared colour are worth having on their own.
+ * no code change. A row with no file still earns its place for its label.
  *
  * Keys are `merchantSlug()` output: lowercase, hyphenated, digits stripped.
  * Deliberately UK-weighted, because the ledger is.
@@ -150,9 +149,58 @@ const ROWS: [string, string, ...string[]][] = [
   ['hmrc', 'HMRC', 'hmrc-self-assessment', 'hmrc-paye', 'hmrc-vat', 'hmrc-gov-uk'],
 ];
 
-export const MERCHANT_DIRECTORY: Record<string, MerchantDirectoryEntry> =
+/**
+ * Brands known for their logo alone (`brandOf`). Never in the list above: its
+ * slug groups payments, so `OPENAI *CHATGPT` and `OPENAI API` sharing one would
+ * read as a single merchant and drop out of the subscriptions total.
+ * Public brand names only, as above.
+ */
+const LOGO_ROWS: typeof ROWS = [
+  // More spellings of brands above, kept here for the same reason.
+  ['sainsburys', "Sainsbury's", 'sainsburyss-mkts'],
+  ['b-q', 'B&Q', 'bq-warehouse'],
+  ['trading212', 'Trading 212', 'trading-twoonetwo'],
+  ['barclaycard', 'Barclaycard', 'b-card'],
+  ['taco-bell', 'Taco Bell'],
+  ['pizza-hut', 'Pizza Hut'],
+  ['franco-manca', 'Franco Manca'],
+  ['turtle-bay', 'Turtle Bay'],
+  ['walkabout', 'Walkabout'],
+  ['o-neills', "O'Neill's"],
+  ['specsavers', 'Specsavers'],
+  ['denplan', 'Denplan'],
+  ['everyone-active', 'Everyone Active'],
+  ['asos', 'ASOS'],
+  ['adidas', 'adidas'],
+  ['vinted', 'Vinted'],
+  ['decathlon', 'Decathlon'],
+  ['go-outdoors', 'GO Outdoors'],
+  ['homebase', 'Homebase'],
+  ['card-factory', 'Card Factory'],
+  ['world-duty-free', 'World Duty Free'],
+  ['ticketmaster', 'Ticketmaster', 'tm-ticketmasteruk', 'ticketmastr'],
+  ['fixr', 'FIXR'],
+  ['wizz-air', 'Wizz Air'],
+  ['booking', 'Booking.com', 'booking-com'],
+  ['stagecoach', 'Stagecoach'],
+  ['lothian-buses', 'Lothian Buses'],
+  ['ringgo', 'RingGo'],
+  ['apcoa', 'APCOA'],
+  ['lebara', 'Lebara'],
+  ['openai', 'OpenAI', 'chatgpt'],
+  ['anthropic', 'Anthropic'],
+  ['cursor', 'Cursor'],
+  ['google', 'Google'],
+  ['cloudflare', 'Cloudflare'],
+];
+
+const expand = (rows: typeof ROWS): Record<string, MerchantDirectoryEntry> =>
   Object.fromEntries(
-    ROWS.flatMap(([slug, label, ...aliases]) =>
+    rows.flatMap(([slug, label, ...aliases]) =>
       [slug, ...aliases].map(key => [key, { slug, label }] as const),
     ),
   );
+
+export const MERCHANT_DIRECTORY = expand(ROWS);
+/** Every brand that can wear a logo. For pictures only, never for a figure. */
+export const LOGO_DIRECTORY = expand([...ROWS, ...LOGO_ROWS]);

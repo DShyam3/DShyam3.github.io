@@ -1,16 +1,7 @@
 /**
  * Merchant identity: turning what a bank calls a payee into something that can
- * be keyed, coloured and drawn. Pure; see REHAUL_PLAN.md 7.I.
- *
- * Three layers sit on top of this, in falling order of fidelity:
- *
- *   1. a bundled brand mark, when the merchant is in `merchant-directory.ts`;
- *   2. a logo cached in our own storage by the merchant-logo-cache function;
- *   3. a monogram -- initials on a colour derived from the name.
- *
- * Only the third is guaranteed, so it is the one that has to be good. It is a
- * pure function of the merchant string: the same shop is the same colour on
- * every device, every reload, with nothing fetched and nothing stored.
+ * be keyed and drawn. Pure. What picture a row wears is decided in
+ * `payee-mark.ts`, on top of this.
  */
 
 import { MERCHANT_DIRECTORY, type MerchantDirectoryEntry } from './merchant-directory';
@@ -35,8 +26,8 @@ export const NOISE_WORDS: ReadonlySet<string> = new Set([
  *
  * Store numbers, till references and payment-processor prefixes vary between
  * two visits to the same shop, so they cannot be part of the key: `TESCO
- * STORES 2891` and `Tesco Stores` have to land on the same colour, or the
- * whole point of a deterministic monogram is lost.
+ * STORES 2891` and `Tesco Stores` have to land on the same key, or one shop
+ * reads as many.
  */
 export const normaliseMerchant = (raw: string): string =>
   raw
@@ -57,7 +48,7 @@ export const normaliseMerchant = (raw: string): string =>
     .replace(/^\s*www\s+/, '')
     // Any run of digits is a store, till or reference number. No UK high
     // street brand is identified by one, and leaving them in would give every
-    // branch of the same shop its own colour.
+    // branch of the same shop its own key.
     .replace(/\b\d+\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -90,25 +81,6 @@ export const merchantInitials = (raw: string): string => {
 };
 
 /**
- * A hue in [0, 360) derived from the merchant key, by FNV-1a.
- *
- * FNV rather than a sum of char codes because a sum collides on anagrams and,
- * worse, clusters: short names would all land in the same corner of the wheel
- * and half the list would come out the same colour.
- */
-export const merchantHue = (raw: string): number => {
-  const key = normaliseMerchant(raw);
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < key.length; i++) {
-    hash ^= key.charCodeAt(i);
-    // The FNV-1a 32-bit prime, as shifts, because `* 16777619` overflows a
-    // double's exact-integer range and stops being reproducible.
-    hash = (hash + ((hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24))) >>> 0;
-  }
-  return hash % 360;
-};
-
-/**
  * The directory entry for a slug, matching on leading whole words.
  *
  * Exact matching was not enough once descriptions replaced merchant names. A
@@ -121,14 +93,14 @@ export const merchantHue = (raw: string): number => {
  * would too, and the branch noise after it is ignored. Whole words only,
  * because a raw prefix would read `bps-garage` as BP.
  */
-const directoryEntryFor = (slug: string): MerchantDirectoryEntry | undefined => {
-  const exact = MERCHANT_DIRECTORY[slug];
+const directoryEntryFor = (slug: string, directory: Record<string, MerchantDirectoryEntry>): MerchantDirectoryEntry | undefined => {
+  const exact = directory[slug];
   if (exact) return exact;
 
   const words = slug.split('-').filter(Boolean);
   // Longest first: `lidl-gb` should win over `lidl` where both are listed.
   for (let take = words.length - 1; take > 0; take--) {
-    const entry = MERCHANT_DIRECTORY[words.slice(0, take).join('-')];
+    const entry = directory[words.slice(0, take).join('-')];
     if (entry) return entry;
   }
   return undefined;
@@ -138,13 +110,12 @@ const directoryEntryFor = (slug: string): MerchantDirectoryEntry | undefined => 
 export interface MerchantVisual {
   /**
    * Canonical, storage-safe key. Every alias of a brand resolves to the same
-   * one, so the bundled mark, the cached logo and the colour agree.
+   * one, so the bundled mark and the cached logo agree.
    */
   slug: string;
   /** Brand-cased name where known, else the string the bank gave. */
   label: string;
   initials: string;
-  hue: number;
   /** True when the directory recognised the merchant, rather than guessing. */
   known: boolean;
 }
@@ -163,19 +134,15 @@ const SURNAME_THEN_INITIALS = /^(?:costa|chase|bolt)(?:\s+[a-z]){1,3}(?:\s|$)/i;
  * it has nothing, the monogram fields still stand on their own. Nothing here
  * touches the network -- the cached-logo layer is looked up separately,
  * because it is the only part that can be absent at first paint.
- *
- * The hue is taken from the canonical slug, not the raw string, so two
- * spellings of one shop cannot come out two colours.
  */
-export const resolveMerchant = (raw: string): MerchantVisual => {
+export const resolveMerchant = (raw: string, directory = MERCHANT_DIRECTORY): MerchantVisual => {
   const alias = merchantSlug(raw);
-  const entry = SURNAME_THEN_INITIALS.test(raw.trim()) ? undefined : directoryEntryFor(alias);
+  const entry = SURNAME_THEN_INITIALS.test(raw.trim()) ? undefined : directoryEntryFor(alias, directory);
   const slug = entry?.slug ?? alias;
   return {
     slug,
     label: entry?.label ?? raw.trim(),
     initials: entry ? merchantInitials(entry.label) : merchantInitials(raw),
-    hue: merchantHue(slug),
     known: entry !== undefined,
   };
 };

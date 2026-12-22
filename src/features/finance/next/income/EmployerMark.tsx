@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useEducation, useExperience } from '@/hooks/useResume';
 import { cn } from '@/lib/utils';
 import { resolveMerchant } from '@/lib/finance';
+import { MARK_SHAPE } from '../../components/MerchantAvatar';
 import { employerLogo } from '../../employer-logo';
 import { useMerchantLogos } from '../../useMerchantLogos';
 import { employerInitials } from './overview-model';
@@ -21,7 +22,7 @@ export function useEmployerOrgs(): EmployerOrg[] {
   );
 }
 
-/** An employer's logo in a white circle, or its initials when the site holds no logo for it or the logo fails to load twice. */
+/** An employer's logo on a white tile, or its initials when the site holds no logo for it or the logo fails to load twice. */
 export function EmployerMark({ employer, orgs, small = false }: { employer?: string; orgs: readonly EmployerOrg[]; small?: boolean }) {
   const savedLogos = useMerchantLogos();
   const logo = employerLogo(employer, orgs, name => savedLogos.get(resolveMerchant(name).slug));
@@ -31,13 +32,13 @@ export function EmployerMark({ employer, orgs, small = false }: { employer?: str
   const size = small ? 'size-6' : 'size-9';
   if (logo && tries < 2) {
     return (
-      <span aria-hidden="true" className={cn('grid shrink-0 place-items-center rounded-full bg-white ring-1 ring-black/10', small ? 'p-1' : 'p-2', size)}>
+      <span aria-hidden="true" className={cn('grid shrink-0 place-items-center bg-white ring-1 ring-black/10 dark:ring-white/15', MARK_SHAPE, small ? 'p-1' : 'p-2', size)}>
         <img key={`${logo} ${tries}`} src={logo} alt="" onError={() => setFailed(list => [...list, logo])} className="no-outline size-full object-contain" />
       </span>
     );
   }
   return (
-    <span aria-hidden="true" className={cn('grid shrink-0 place-items-center rounded-full bg-muted font-bold', small ? 'text-[10px]' : 'text-xs', size)}>
+    <span aria-hidden="true" className={cn('grid shrink-0 place-items-center bg-muted font-bold text-muted-foreground', MARK_SHAPE, small ? 'text-[10px]' : 'text-xs', size)}>
       {employerInitials(employer)}
     </span>
   );

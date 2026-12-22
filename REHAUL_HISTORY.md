@@ -4281,3 +4281,17 @@ Decision: every leave change shares one save lock, because each save writes the 
 Reason: the old pages held 160 to 826 words each, and 11 of the 19 linked to nothing except through the menu.
 
 Rejected: a search page of its own. Rejected: putting the open card in the address.
+
+### Every Finance row wears a logo it can stand behind — 2026-12-22
+
+Only 21% of 14,196 payments resolved to a brand. The rest were initials in a colour hashed from the name, and about half the ledger was round-ups, savings moves and transfers dressed as if they were shops.
+
+Decision (owner): a move between the owner's own accounts wears the bank's logo, not a generic sign. The bank is the other end of a paired transfer, else one the row names, else the bank the row is on.
+
+Decision: hashed colours are gone. Initials are grey, so only logos carry colour.
+
+Decision: a brand's domain is stated in the logo function, never searched for by name. Search gave HMRC a photo of a toy car. Domains that already gave a good icon are kept, even where they are not the UK site.
+
+Decision: newly recognised chains are known for their logo alone (`LOGO_DIRECTORY`), not added to the list that groups payments. Grouping by brand joined ChatGPT and the OpenAI API into one merchant and dropped both from the subscriptions total.
+
+Rejected: fetching every logo again at one size. All 82 cached were looked at; only HMRC and Three were wrong, and 128px is sharp at the size they are drawn.

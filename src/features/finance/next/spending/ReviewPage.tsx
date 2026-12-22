@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { calculateRuleImpact, canonicalMerchantName, resolveMerchant, type CategoryRule } from '@/lib/finance';
+import { calculateRuleImpact, canonicalMerchantName, type CategoryRule } from '@/lib/finance';
 import { refundFingerprint } from '@/lib/finance/tx-fixes';
 import { formatDate, formatDayMonth, formatShortDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
@@ -9,7 +9,6 @@ import { CategoryRulesDialog } from '../../components/CategoryRulesDialog';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
 import { useFinanceData } from '../../FinanceDataContext';
 import { pathForTab } from '../../surfaces';
-import { useMerchantLogos } from '../../useMerchantLogos';
 import { useReviewShortcuts } from '../../useReviewShortcuts';
 import { formatGBP } from '../../utils/calculations';
 import { PageHead } from '../PageHead';
@@ -122,7 +121,6 @@ function NoCategory({ lists, answering, short, onMore }: { lists: ReviewLists; a
   const { mockTransactions, saveCategoryRule } = useFinanceData();
   const { shops, payments, loose } = lists.unfiled;
   const categories = useCategoryOptions();
-  const logos = useMerchantLogos();
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [focused, setFocused] = useState<string | null>(null);
   const [limit, setLimit] = useState(short ? 4 : PAGE);
@@ -165,7 +163,7 @@ function NoCategory({ lists, answering, short, onMore }: { lists: ReviewLists; a
               return (
                 <li key={shop.key} className={cn(ROW, 'grid-cols-[minmax(0,1fr)_auto]', SHOP_COLUMNS, shop.key === focused && 'bg-primary/5')}>
                   <div className="flex min-w-0 items-center gap-3">
-                    <MerchantAvatar merchant={shop.example} fallbackName={shop.label} isIncome={shop.direction === 'income'} cachedLogo={logos.get(resolveMerchant(shop.example).slug)} />
+                    <MerchantAvatar merchant={shop.example} fallbackName={shop.label} />
                     <div className="min-w-0">
                       <div className="truncate font-bold">{shop.label}{shop.direction === 'income' && <span className="font-normal text-positive"> · money in</span>}</div>
                       <div className="truncate text-xs text-muted-foreground"><span className="[@container(min-width:48rem)]:hidden">{plural(shop.count, 'payment')} · </span>{shop.example}</div>

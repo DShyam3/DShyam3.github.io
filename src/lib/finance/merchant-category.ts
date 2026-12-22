@@ -12,8 +12,8 @@
  */
 
 import { applyCategoryRules, type CategoryRule } from './category-rules';
-import { canonicalMerchantName, merchantSlug, normaliseMerchant, resolveMerchant } from './merchant';
-import { MERCHANT_DIRECTORY } from './merchant-directory';
+import { canonicalMerchantName, merchantSlug, normaliseMerchant, resolveMerchant, type MerchantVisual } from './merchant';
+import { LOGO_DIRECTORY, MERCHANT_DIRECTORY } from './merchant-directory';
 import { isUncategorisedTransaction, UNCATEGORISED } from './review';
 import type { MockTransaction } from './types';
 
@@ -72,8 +72,8 @@ const BRAND_CATEGORY: Record<string, DirectoryCategory> = {
 
 // Matched on the bank's own spelling (`merchantSlug`), before the brand list:
 // the directory folds a forecourt onto its supermarket and the Apple Store
-// onto Apple's bills. Brands with no logo entry sit here too, so the list the
-// merchant-logo-cache function mirrors stays as it is.
+// onto Apple's bills. Brands the directory lists for their logo alone sit
+// here too.
 const BY_BANK_SPELLING: readonly (readonly [string, DirectoryCategory])[] = [
   ['sainsburys-petrol', 'Transportation'],
   ['tesco-petrol', 'Transportation'],
@@ -147,6 +147,22 @@ const categoryFromSpelling = (raw: string): DirectoryCategory | null => {
   if (!merchant.known) return null;
   if (EVERYDAY_WORD_BRANDS.has(merchant.slug) && !isPlainSpelling(alias)) return null;
   return BRAND_CATEGORY[merchant.slug] ?? null;
+};
+
+/**
+ * The brand a row belongs to, or null when it only shares the brand's word:
+ * `THREE GREYHOUNDS` is a pub, not the phone network, and must not wear its logo.
+ */
+export const brandOf = (raw: string): MerchantVisual | null => {
+  const merchant = resolveMerchant(raw, LOGO_DIRECTORY);
+  if (!merchant.known) return null;
+  if (!EVERYDAY_WORD_BRANDS.has(merchant.slug)) return merchant;
+  const alias = merchantSlug(raw);
+  const own = isPlainSpelling(alias)
+    || BY_BANK_SPELLING.some(([prefix]) => alias === prefix || alias.startsWith(`${prefix}-`))
+    // `APPLE.COM/UK LONDON`: the web address names the brand, whatever town follows.
+    || new RegExp(`\\b${merchant.slug}\\.(com|co\\.uk|eu)`, 'i').test(raw);
+  return own ? merchant : null;
 };
 
 /**

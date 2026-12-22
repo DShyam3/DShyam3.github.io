@@ -1,113 +1,55 @@
 import { useState } from 'react';
+import { ArrowLeftRight, Banknote, CreditCard, Percent, PiggyBank } from 'lucide-react';
+import { bankMark, payeeMark } from '@/lib/finance';
 import { cn } from '@/lib/utils';
-import { resolveMerchant } from '@/lib/finance';
 import { bundledMerchantLogo } from '../merchant-logo-assets';
+import { useMerchantLogos } from '../useMerchantLogos';
+
+/** The one shape every Finance mark is cut to. Brand icons are full squares, and a circle clips their corners. */
+export const MARK_SHAPE = 'rounded-[28%]';
+
+const SIGN = { transfer: ArrowLeftRight, savings: PiggyBank, interest: Percent, cash: Banknote, card: CreditCard };
 
 /**
- * The mark beside a transaction, in falling order of fidelity:
- *
- *   1. a brand mark bundled with the build (route B);
- *   2. a logo cached in our own storage (route C);
- *   3. a monogram -- initials on a colour derived from the merchant (route A).
- *
- * Only the third always exists, so it is the one that carries the design.
- * Colour is a pure function of the merchant name, which is what makes a list
- * scannable: Tesco is the same green-ish tile on every row, every device and
- * every reload, without a lookup table deciding so.
- *
- * A row with no merchant -- anything typed by hand -- keeps the older
- * category tile, tinted by direction. That is not a downgrade: nobody told us
- * who was paid, and inventing a brand identity for "rent" would be a lie the
- * eye reads as fact.
+ * The mark beside a payment: a brand's logo, the bank's for money that went to
+ * no shop, or quiet initials. Only logos carry colour, so they are what the
+ * eye picks out of a list (`payeeMark` decides which one a row gets).
  */
-export function MerchantAvatar({
-  merchant,
-  fallbackName,
-  category,
-  isIncome,
-  cachedLogo,
-  className,
-}: {
+export function MerchantAvatar({ merchant, fallbackName, ownMoney = false, bank, className }: {
   merchant?: string | null;
-  /**
-   * Used when the bank named no merchant -- the row's own label. Most UK
-   * issuers return no `merchant_name` on TrueLayer's unenriched Data API, so
-   * without this the great majority of rows would have no identity at all.
-   */
+  /** The row's own label, for when the bank named no merchant. */
   fallbackName?: string | null;
-  category?: string;
-  isIncome: boolean;
-  /** Public URL from `useMerchantLogos`, when the cache holds this merchant. */
-  cachedLogo?: string;
+  /** A confirmed move between the owner's own accounts. */
+  ownMoney?: boolean;
+  /** The bank to show when the money went to no shop (`usePaymentBank`). On its own, that bank's mark. */
+  bank?: string;
   className?: string;
 }) {
-  const [imageFailed, setImageFailed] = useState(false);
+  const logos = useMerchantLogos();
+  // The logo that failed, not a flag: a list reuses this element for another shop.
+  const [failed, setFailed] = useState<string>();
+  const name = merchant?.trim() || fallbackName?.trim() || '';
+  const payee = payeeMark(name, ownMoney);
+  const wearsBank = !name || payee.kind === 'transfer' || payee.kind === 'savings' || payee.kind === 'interest' || payee.kind === 'card';
+  const mark = bank && wearsBank ? bankMark(bank) : payee;
+  const base = cn('grid size-9 shrink-0 place-items-center overflow-hidden', MARK_SHAPE, className);
 
-  const base = cn(
-    'h-8 w-8 rounded-full shrink-0 flex items-center justify-center overflow-hidden',
-    'font-bold text-xs uppercase',
-    className,
-  );
-
-  // The merchant column survives a rename and the display name does not, so
-  // it is preferred where it exists -- but a name is a far better answer than
-  // a category initial, which is the same letter on half the ledger.
-  const source = merchant?.trim() || fallbackName?.trim() || '';
-
-  if (!source) {
-    return (
-      <div
-        aria-hidden
-        className={cn(
-          base,
-          isIncome
-            ? 'bg-positive/10 text-positive'
-            : 'bg-destructive/10 text-destructive',
-        )}
-      >
-        {category ? category.charAt(0) : 'T'}
-      </div>
-    );
+  if (mark.kind === 'brand') {
+    const logo = bundledMerchantLogo(mark.slug) ?? logos.get(mark.slug);
+    if (logo && logo !== failed) {
+      // Drawn slightly past the tile's edge, since some icon files carry a thin white frame.
+      return (
+        <span aria-hidden="true" title={mark.label} className={cn(base, 'bg-white ring-1 ring-black/10 dark:ring-white/15')}>
+          <img src={logo} alt="" className="no-outline size-full scale-105 object-contain" loading="lazy" decoding="async" onError={() => setFailed(logo)} />
+        </span>
+      );
+    }
   }
 
-  const { label, initials, hue, slug } = resolveMerchant(source);
-  const logo = bundledMerchantLogo(slug) ?? cachedLogo;
-
-  if (logo && !imageFailed) {
-    // Brand icons arrive as full-bleed squares carrying their own background,
-    // so the circle clips them to its own shape rather than padding a square
-    // inside it -- which read as two shapes fighting.
-    return (
-      <div className={cn(base, 'bg-background ring-1 ring-border')}>
-        <img
-          src={logo}
-          alt={label}
-          className="h-full w-full object-cover"
-          loading="lazy"
-          decoding="async"
-          // A cached logo can go stale -- an object deleted from the bucket,
-          // a bundled file renamed -- and a broken-image glyph is worse than
-          // the monogram it replaced.
-          onError={() => setImageFailed(true)}
-        />
-      </div>
-    );
-  }
-
-  // `--monogram-lightness` flips with the theme (src/index.css), so one hue
-  // reads on both grounds without the component knowing which is showing.
-  const ink = `hsl(${hue} 62% var(--monogram-lightness))`;
+  const Sign = mark.kind === 'brand' || mark.kind === 'initials' ? null : SIGN[mark.kind];
   return (
-    <div
-      aria-hidden
-      title={label}
-      className={base}
-      style={{
-        backgroundColor: `hsl(${hue} 62% var(--monogram-lightness) / 0.18)`,
-        color: ink,
-      }}
-    >
-      {initials}
-    </div>
+    <span aria-hidden="true" title={'label' in mark ? mark.label : undefined} className={cn(base, 'bg-muted text-xs font-bold text-muted-foreground')}>
+      {Sign ? <Sign className="size-1/2" /> : 'initials' in mark && mark.initials}
+    </span>
   );
 }

@@ -13,9 +13,8 @@ import { toISODate } from '@/lib/finance/dates';
 import { merchantRemainder, merchantSpendByYear, spendYears } from '@/lib/finance/merchant-spend';
 import { cardAccountIdsOf } from '@/lib/finance/people';
 import { cn } from '@/lib/utils';
-import { MerchantAvatar } from '../../components/MerchantAvatar';
+import { ThingFace } from '../links/pieces';
 import { useFinanceData } from '../../FinanceDataContext';
-import { useMerchantLogos } from '../../useMerchantLogos';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { formatGBP } from '../../utils/calculations';
 import { pathForIncome } from '../income/paths';
@@ -60,7 +59,6 @@ export default function MerchantsPage() {
   const { bankAccounts, hasLoaded, unloaded, dismissedSuggestions } = useFinanceData();
   const { ledger } = useSpendingLedger();
   const today = toISODate(new Date());
-  const merchantLogos = useMerchantLogos();
   const years = useMemo(() => spendYears(ledger, today), [ledger, today]);
   const [picked, setPicked] = useState<number | 'all' | null>(null);
   const [shown, setShown] = useState(FIRST_ROWS);
@@ -172,7 +170,7 @@ export default function MerchantsPage() {
                       className={cn('flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg text-left', focus)}
                     >
                       <span aria-hidden="true">
-                        <MerchantAvatar merchant={m.label} fallbackName={m.label} isIncome={false} cachedLogo={merchantLogos.get(m.slug)} className="size-9" />
+                        <ThingFace thing={keyOf('shop', m.slug)} />
                       </span>
                       <span className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
                         <span className="font-bold">{m.rank}. {m.label}</span>

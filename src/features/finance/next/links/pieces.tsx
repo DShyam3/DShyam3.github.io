@@ -1,10 +1,8 @@
 import type { ReactNode } from 'react';
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CreditCard, Gauge, Receipt, Tag, Target, Wallet } from 'lucide-react';
-import { resolveMerchant } from '@/lib/finance/merchant';
 import { cn } from '@/lib/utils';
 import { BankLogo } from '../../components/BankLogo';
-import { MerchantAvatar } from '../../components/MerchantAvatar';
-import { useMerchantLogos } from '../../useMerchantLogos';
+import { MARK_SHAPE, MerchantAvatar } from '../../components/MerchantAvatar';
 import { axisMoney } from '../income/overview-model';
 import { keptTicks } from '../today/today-model';
 import { useThings } from './context';
@@ -22,18 +20,17 @@ const TINT: Partial<Record<ThingKind, string>> = {
   category: 'bg-chart-2/15 text-chart-2', goal: 'bg-chart-1/15 text-positive', debt: 'bg-chart-5/15 text-chart-5', payslip: 'bg-chart-3/15 text-chart-3',
 };
 
-/** The round picture that stands for a thing: its logo, the owner's emoji, or a plain sign for its kind. */
+/** The picture that stands for a thing: its logo, the owner's emoji, or a plain sign for its kind. */
 export function ThingFace({ thing, className }: { thing: ThingKey; className?: string }) {
   const { links } = useThings();
-  const logos = useMerchantLogos();
   const { kind } = splitKey(thing)!;
   const mark = links().mark(thing);
   if (mark && kind === 'account') return <BankLogo name={mark} className={className} />;
-  if (mark) return <MerchantAvatar merchant={mark} isIncome={false} cachedLogo={logos.get(resolveMerchant(mark).slug)} className={className} />;
+  if (mark) return <MerchantAvatar merchant={mark} {...links().money(thing)} className={className} />;
   const emoji = links().brief(thing)?.emoji;
   const Icon = ICON[kind];
   return (
-    <span aria-hidden="true" className={cn('grid size-8 shrink-0 place-items-center rounded-full', TINT[kind] ?? 'bg-muted text-muted-foreground', className)}>
+    <span aria-hidden="true" className={cn('grid size-9 shrink-0 place-items-center', MARK_SHAPE, TINT[kind] ?? 'bg-muted text-muted-foreground', className)}>
       {emoji ? <span className="text-sm leading-none">{emoji}</span> : <Icon className="size-1/2" />}
     </span>
   );

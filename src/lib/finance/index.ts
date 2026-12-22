@@ -25,6 +25,7 @@ export * from './llm';
 export * from './merchant';
 export * from './merchant-category';
 export * from './merchant-directory';
+export * from './payee-mark';
 export * from './net-worth';
 export * from './net-worth-history';
 export * from './pacing';

@@ -21,5 +21,4 @@ Rules for a file that goes in:
   nominative use, altering it is not. Do not recolour or redraw.
 - **Under ~10KB.** Run it through SVGO first.
 
-A merchant with no file here still gets its directory label, its stable colour
-and its monogram, which is the honest default rather than a gap.
+A merchant with no file here wears its cached logo, or grey initials.

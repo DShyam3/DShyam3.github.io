@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  merchantHue,
   merchantInitials,
   merchantSlug,
   normaliseMerchant,
@@ -66,37 +65,12 @@ describe('merchantInitials', () => {
   });
 });
 
-describe('merchantHue', () => {
-  it('is stable for the same merchant', () => {
-    expect(merchantHue('Tesco')).toBe(merchantHue('Tesco'));
-  });
-
-  it('ignores the noise the key strips', () => {
-    expect(merchantHue('TESCO STORES 2891')).toBe(merchantHue('Tesco Stores'));
-  });
-
-  it('stays inside the colour wheel', () => {
-    for (const name of ['a', 'Tesco', 'John Lewis', 'x'.repeat(200), '']) {
-      const hue = merchantHue(name);
-      expect(hue).toBeGreaterThanOrEqual(0);
-      expect(hue).toBeLessThan(360);
-    }
-  });
-
-  it('separates names a character sum would collide', () => {
-    // Anagrams and one-letter neighbours are the cases a naive sum ruins.
-    expect(merchantHue('ab')).not.toBe(merchantHue('ba'));
-    expect(merchantHue('Costa')).not.toBe(merchantHue('Casto'));
-  });
-});
-
 describe('resolveMerchant', () => {
-  it('collapses aliases onto one slug, colour and label', () => {
+  it('collapses aliases onto one slug and label', () => {
     const a = resolveMerchant('AMZNMktplace');
     const b = resolveMerchant('AMAZON.CO.UK');
     expect(a.slug).toBe('amazon');
     expect(b.slug).toBe('amazon');
-    expect(a.hue).toBe(b.hue);
     expect(a.label).toBe('Amazon');
   });
 
@@ -169,11 +143,10 @@ describe('brand at the front of a branch description', () => {
     expect(m.known).toBe(true);
   });
 
-  it('puts two branches of one chain on the same key and colour', () => {
+  it('puts two branches of one chain on the same key', () => {
     const a = resolveMerchant('LIDL GB WOOLSTON LIDL GB WOOLS GB');
     const b = resolveMerchant('LIDL GB SOUTHAMPTON GB');
     expect(a.slug).toBe(b.slug);
-    expect(a.hue).toBe(b.hue);
   });
 
   it('matches whole words only, so a longer word is not the brand', () => {

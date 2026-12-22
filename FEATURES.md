@@ -759,9 +759,10 @@ Spending has six sub tabs: Activity, Review, Budget, Bills, Cash flow and Mercha
 
 **Budget.** Budgets build from preset groups
 rather than a blank form. Budget items and recurring bills can have an optional provider name (up to 60 characters), shown after the item name — for example, "Phone · O2". Logos come from a fixed list of public
-brands and chains found in the ledger, looked up once through a server-side cache; people,
-transfers and independent shops get a coloured monogram instead, and their names are never
-sent to the logo service. Confirmed transfers are left out of spending and income everywhere figures are shown: Today, Budget history and Cash flow. Activity still lists them.
+brands and chains found in the ledger, looked up once through a server-side cache. Money moved
+between your own accounts, interest and card payments wear the bank's logo: the bank at the other
+end of the transfer when it is known, otherwise the bank the row is on. Cash gets a plain sign.
+People and independent shops get grey initials, and their names are never sent to the logo service. Confirmed transfers are left out of spending and income everywhere figures are shown: Today, Budget history and Cash flow. Activity still lists them.
 
 **Bills** holds bills and subscriptions on one page. Its header shows what is left to pay this month, what is paid, subscriptions a year, and the dearest month ahead. Below come this month's bills, the months ahead, a calendar, subscriptions by yearly cost and suggestions. Recurring payments are suggested from repeated spending at the same shop and account in imported bank records, without an AI key. Weekly, monthly and quarterly patterns need at least three payment dates; annual patterns need two. Each suggestion shows its payment history and latest amount, and flags an older pattern as possibly stopped. Add makes it a bill; No dismisses it as not recurring, and a dismissed payment stays out of suggestions until it is shown again from Not active. You can add bills manually, edit them, and restore inactive or dismissed entries. A bill can name the open credit card it pays off ("Pays off a card" in the Add and Edit bill cards). The confirmed payment date stays separate from the latest payment seen in bank records. Only active bills count toward the totals. Adding, editing, deleting or marking a bill paid leaves bank balances unchanged.
 

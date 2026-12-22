@@ -35,7 +35,7 @@ const slip: Payslip = { id: 'p1', payDate: '2026-12-01', gross: 2600, incomeTax:
 
 const data = (more: Partial<LinkData> = {}): LinkData => ({
   today: '2026-12-22',
-  payments, ledger, ownMoney: new Set(['t5']),
+  payments, ledger, bankOf: () => undefined, ownMoney: new Set(['t5']),
   categoryLedger: applyTransactionSplits(ledger, new Map([['t4', [{ category: 'Gifts', amount: 60 }, { category: 'Groceries', amount: 40 }]]])),
   accounts: [account('everyday', 'checking', 900), account('card', 'credit', -150, { creditLimit: 1000 }), account('saver', 'savings', 400)],
   bills: [

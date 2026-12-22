@@ -9,15 +9,15 @@ import { Input } from '@/components/ui/input';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { canonicalMerchantName, isUncategorisedTransaction, resolveMerchant } from '@/lib/finance';
+import { canonicalMerchantName, isUncategorisedTransaction } from '@/lib/finance';
 import { toISODate } from '@/lib/finance/dates';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
+import { usePaymentBank } from '../../usePaymentBank';
 import { useFinanceData } from '../../FinanceDataContext';
 import type { MockTransaction } from '../../finance-types';
 import { pathForTab } from '../../surfaces';
-import { useMerchantLogos } from '../../useMerchantLogos';
 import { useReviewShortcuts } from '../../useReviewShortcuts';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { formatGBP } from '../../utils/calculations';
@@ -68,7 +68,7 @@ export default function ActivityPage({ possibleTransfers }: {
   } = useFinanceData();
   const { updateTransactions: onUpdateTransactions } = useThings();
   const { ledger, categoryLedger } = useSpendingLedger();
-  const logos = useMerchantLogos();
+  const bankOf = usePaymentBank();
   // The page's own width, since the menus beside it can take half the window.
   const [room, setRoom] = useState(0);
   const watcher = useRef<ResizeObserver | null>(null);
@@ -214,7 +214,7 @@ export default function ActivityPage({ possibleTransfers }: {
     </span>
   );
   const avatarOf = (tx: MockTransaction) => (
-    <MerchantAvatar merchant={tx.merchant} fallbackName={tx.name} category={tx.category} isIncome={tx.amount < 0} cachedLogo={logos.get(resolveMerchant(tx.merchant || tx.name).slug)} />
+    <MerchantAvatar merchant={tx.merchant} fallbackName={tx.name} ownMoney={transferExcludedIds.has(tx.id)} bank={bankOf(tx)} />
   );
   const nameOf = (tx: MockTransaction) => canonicalMerchantName(tx.merchant || tx.name);
   const pickBox = (tx: MockTransaction) => (

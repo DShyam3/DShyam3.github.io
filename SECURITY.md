@@ -139,15 +139,12 @@ attack surface of this site is Supabase, and it was audited separately
   are covered in the next two bullets, and share one redirect loop
   (`_shared/public-fetch.ts`) and one set of address rules
   (`_shared/public-address.ts`).
-  `merchant-logo-cache` talks to exactly two hosts, fixed in code:
-  `api.brandfetch.io` and `cdn.brandfetch.io`. No URL, host or path is ever
-  read from the request body, so it cannot be steered. The domain that brand
-  search returns is never fetched directly either — it is handed back to
-  Brandfetch's own CDN as a path — so a hostile search response cannot point us
-  at an internal address. Neither request follows a redirect on trust: the
-  brand search refuses redirects outright and treats a 3xx as a failed search,
-  and the image fetch follows at most 3, re-checking every hop against the
-  same two-host allowlist and refusing anything that is not `https`. What gets stored is decided by magic bytes, not by
+  `merchant-logo-cache` talks to exactly one host, fixed in code:
+  `cdn.brandfetch.io`. No URL, host or path is ever read from the request
+  body, so it cannot be steered. A brand's own site is never fetched: its
+  domain, stated in our source, is handed to that CDN as a path. A redirect is
+  never followed on trust: at most 3, each re-checked against the same host
+  and refused if it is not `https`. What gets stored is decided by magic bytes, not by
   the remote host's `Content-Type`, capped at 256 KB, and SVG is refused:
   served from our own storage origin it could execute script if opened
   directly.
@@ -215,19 +212,16 @@ attack surface of this site is Supabase, and it was audited separately
   objects from before the change; the bucket holds only random names, and the
   old URLs (`aldi.webp` and the rest) return 400, cache-busted or not, so a
   guessed brand can no longer be confirmed.
-- **What a merchant lookup discloses**: resolving a brand to a logo sends a
-  name to Brandfetch, so only names from `src/lib/finance/merchant-directory.ts`
-  are ever sent — public brand names committed to our own source. A merchant
-  the directory does not name is never queried, so the ledger cannot leak
+- **What a merchant lookup discloses**: fetching a logo sends Brandfetch a
+  brand's public domain, taken from a fixed table in the function that covers
+  exactly the brands in `src/lib/finance/merchant-directory.ts`. A merchant the
+  directory does not name is never asked about, so the ledger cannot leak
   through this path: not a counterparty, not an employer, not an account label,
   not the account holder's own name.
-  This replaced a frequency threshold, which was the wrong control. Brand
-  search is fuzzy and never answers "no such brand" — asked about a person's
-  name it returns a real company with real confidence — and a transfer labelled
-  with the account holder's name recurs happily, so it passed the threshold and
-  resolved to an unrelated business whose logo then rendered on the row. Rows
-  cached under a slug the directory no longer names are deleted, object and
-  all, at the start of every run.
+  This replaced a search by brand name, which never answers "no such brand": it
+  gave HMRC a photo of a toy car. Rows cached from any other domain, or under a
+  slug the directory no longer names, are deleted, object and all, at the start
+  of every run.
   Each brand is asked about once for the whole install, with no user, amount or
   date attached, and the answer is cached in our bucket so it is never asked
   again. `BRANDFETCH_CLIENT_ID` lives in the function's env and carries no

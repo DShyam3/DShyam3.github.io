@@ -1,7 +1,13 @@
 # State
-Updated 2026-12-22. Branch `claude/finance-five-tabs`. The Finance work below was committed and pushed to main on 2026-12-22; confirm the deploy ran.
+Updated 2026-12-22. Branch `claude/clever-cerf-j1k6pk`, from main `bf2430a`. Pushed to the branch only: not merged, not deployed.
 
-## Last closed: Finance linked cards, Today, Add, Find or ask, Export, days-off calendar
+## Last closed: Finance logos
+- One rounded-square mark everywhere in Finance; own transfers, interest and card payments wear the bank's logo; hashed colours gone; 31 more public chains recognised (`lib/finance/payee-mark.ts`, `MerchantAvatar`, `usePaymentBank`).
+- `merchant-logo-cache` states a domain per brand and no longer searches. Changed in the tree, NOT deployed. Until it is, and a bank sync has run, HMRC keeps its wrong picture and the new chains show initials.
+- Not checked: the signed-in pages with real data (marks were drawn in a harness with the real cached logos); whether Brandfetch holds an icon for each new domain (needs the server's client ID); the function was type-checked against npm copies of its two imports, as `deno.land` and `esm.sh` were blocked. No `graphify` or `floorplan/` here, so neither was refreshed. `ship-check` not run.
+- Another session is working on a calendar. `MerchantAvatar` no longer takes `cachedLogo`, `isIncome` or `category`.
+
+## Before that: Finance linked cards, Today, Add, Find or ask, Export, days-off calendar
 - Every payment, shop, category, account, bill, goal, debt, payslip and month opens one card (`src/features/finance/next/links/`). Today, Add, Find or ask, Export and the leave calendar are new (`next/today`, `next/add`, `next/find`, `next/export`, `next/income/LeaveYear.tsx`).
 - Shipped with it: the white-card look for Finance (`src/theme/look.ts`, `cards.css`) and the Spending pages with splitting.
 - Two reviews found 36 points. Fixed, bar three small ones: an added payment says "added" up to a second before its save is confirmed (a failed save then says so); Safe to spend is worked out a second time while its card is open; one month helper exists in three files.
@@ -12,6 +18,7 @@ Updated 2026-12-22. Branch `claude/finance-five-tabs`. The Finance work below wa
 Spending on one page, with budget carry-over. `REHAUL_PLAN.md`, "Finance redesign — what is left", items a to e.
 
 ## Blockers and owner decisions
+- Owner's yes to deploy `merchant-logo-cache`.
 - Owner's yes to apply the split migration to hosted.
 - Owner to confirm: overspending comes off next month (blocks budget carry-over).
 - Owner to pick the price source for investments (blocks Net worth).
@@ -51,3 +58,4 @@ Spending on one page, with budget carry-over. `REHAUL_PLAN.md`, "Finance redesig
 | Check | Date | Result |
 |---|---|---|
 | Finance linked cards and everything above | 2026-12-22 | Lint 0, typecheck, 4,308 tests, build, Impeccable on `src/` 0 issues with 3 advisories. Three heavy maths tests timed out once while everything ran together, and passed alone. |
+| Finance logos | 2026-12-22 | Lint 0, typecheck, 4,343 tests, build, Impeccable on `src/` 0 issues with the same 3 advisories. |

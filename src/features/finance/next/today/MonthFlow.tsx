@@ -4,6 +4,7 @@ import type { MonthMoney } from '@/lib/finance/month-money';
 import { cn } from '@/lib/utils';
 import { pathForTab } from '../../surfaces';
 import { useThings } from '../links/context';
+import { MARK_SHAPE } from '../../components/MerchantAvatar';
 import { FOCUS, ThingFace } from '../links/pieces';
 import { money, monthName, type ThingKey } from '../links/things';
 import { CARD, FIGURE } from '../ui';
@@ -127,7 +128,7 @@ function Faces({ faces }: { faces: FlowFace[] }) {
             onClick={() => openThing(thing)}
             className={cn('-mr-3 grid size-11 place-items-center rounded-full transition-transform duration-150 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-1', FOCUS)}
           >
-            <span className="rounded-full bg-card ring-2 ring-card"><ThingFace thing={thing} className={cn('size-8', done && 'opacity-40')} /></span>
+            <span className={cn(MARK_SHAPE, 'bg-card ring-2 ring-card')}><ThingFace thing={thing} className={cn('size-8', done && 'opacity-40')} /></span>
           </button>
         );
       })}
