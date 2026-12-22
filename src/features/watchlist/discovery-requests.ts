@@ -21,23 +21,10 @@ import type { TMDBSearchResponse } from './tmdb-types';
 import { detailRetry, detailRetryDelay } from './useTMDB';
 import { wildcardQuery, type WildcardQuery } from './wildcards';
 
-/**
- * Discover's own share of tmdb-proxy's per-minute allowance. Everything Discover
- * fetches by itself waits its turn here; the rest of the minute stays free for
- * the owner's adds, "Seen it" and searches, which do not.
- */
-const DISCOVER_CALLS_PER_MINUTE = 42;
-/**
- * How those are shared. Each share is a ceiling, so neither can take the
- * other's last places: pages keep at least 16 a minute (the most the first
- * page in All can be, so it goes at once even while the walk is running), and
- * the walk keeps at least 6 a minute. When the walk is cached or idle, pages
- * borrow the rest up to 36 a minute so "Show more" and "Skip these" do not
- * sleep a full minute right after the first load.
- */
-const PAGE_CALLS_PER_MINUTE = 36;
-/** Also carries Likely seen's people lookups: up to 16 calls, two a person. */
+// The hosted tmdb-proxy allows 120 general calls per minute. Keep 34 free outside Discover.
+const PAGE_CALLS_PER_MINUTE = 60;
 const WALK_CALLS_PER_MINUTE = 26;
+const DISCOVER_CALLS_PER_MINUTE = PAGE_CALLS_PER_MINUTE + WALK_CALLS_PER_MINUTE;
 const discoverSlot = createCallPacer(DISCOVER_CALLS_PER_MINUTE, 60_000);
 const pageSlot = () => discoverSlot({ kind: 'page', limit: PAGE_CALLS_PER_MINUTE });
 export const walkSlot = () => discoverSlot({ kind: 'walk', limit: WALK_CALLS_PER_MINUTE });
@@ -119,15 +106,16 @@ export function seedSources(seeds: DiscoverySeed[], page: number, media: Discove
 const MAX_UPCOMING_PAGES = 4;
 
 export function upcomingQuery(type: LibraryType, start: string, taste: TasteProfiles) {
+  const staleTime = 60 * 60 * 1000;
   const movieUpcomingGenres = upcomingGenreParams(taste.movie);
   const tvUpcomingGenres = upcomingGenreParams(taste.tv);
   const upcomingGenreKey = `${movieUpcomingGenres.with_genres ?? ''}/${movieUpcomingGenres.without_genres ?? ''}|${tvUpcomingGenres.with_genres ?? ''}/${tvUpcomingGenres.without_genres ?? ''}`;
   return infiniteQueryOptions({
     queryKey: ['watchlist', 'discovery', 'upcoming', type, start, upcomingGenreKey],
-    staleTime: 60 * 60 * 1000,
+    staleTime,
     retry: false,
     initialPageParam: 1,
-    queryFn: ({ pageParam }) => {
+    queryFn: ({ client, pageParam }) => {
       const sources: Source[] = [];
       if (type !== 'tv') {
         sources.push({
@@ -160,7 +148,14 @@ export function upcomingQuery(type: LibraryType, start: string, taste: TasteProf
           kind: 'upcoming' as const,
         });
       }
-      return loadSources(sources, request);
+      // Share raw pages across filters in memory. Only the combined query goes to disk.
+      return loadSources(sources, (endpoint, params) => client.fetchQuery({
+        queryKey: ['watchlist', 'discovery', 'upcoming-page', endpoint, params],
+        queryFn: () => request<TMDBSearchResponse>(endpoint, params),
+        staleTime,
+        gcTime: staleTime,
+        retry: false,
+      }));
     },
     getNextPageParam: (_lastPage, _pages, lastParam) => (
       lastParam < MAX_UPCOMING_PAGES ? lastParam + 1 : undefined

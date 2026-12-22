@@ -5,7 +5,8 @@ import { discoverySourceOptions, readDiscoverySource } from './discovery-source-
 import { restoreDiscoveryPages } from './useDiscoveryPages';
 import type { Task } from '@/hooks/site-queue';
 import { prepareDiscovery, recommendationTasks } from './discovery-warmup';
-import { historyFilmsQuery, personCreditsQuery } from './discovery-requests';
+import { historyFilmsQuery, personCreditsQuery, upcomingQuery } from './discovery-requests';
+import { buildTasteProfiles } from './taste-profile';
 import { watchlistLibraryQuery } from './library-query';
 import { watchlistRatingsQuery } from './ratings-query';
 import { dismissedSuggestionsQuery } from './useDismissedSuggestions';
@@ -66,6 +67,49 @@ it('works without storage, preparing both media and the default Upcoming query j
   expect(endpoints()).toEqual(['discover/movie', 'discover/tv', 'movie/10/recommendations', 'tv/40/recommendations']);
   for (const task of await plannedTasks()) await task();
   expect(invoke).toHaveBeenCalledTimes(4);
+});
+
+it('shares Upcoming pages across overlapping filters while keeping media and dates separate', async () => {
+  const taste = buildTasteProfiles([]);
+  const [all, series] = await Promise.all([
+    client.fetchInfiniteQuery(upcomingQuery('all', '2026-12-22', taste)),
+    client.fetchInfiniteQuery(upcomingQuery('tv', '2026-12-22', taste)),
+  ]);
+  const films = await client.fetchInfiniteQuery(upcomingQuery('movie', '2026-12-22', taste));
+  expect(all.pages[0].items.map(item => item.media)).toEqual(['movie', 'tv']);
+  expect(series.pages[0].items.map(item => item.media)).toEqual(['tv']);
+  expect(films.pages[0].items.map(item => item.media)).toEqual(['movie']);
+  expect(endpoints()).toEqual(['discover/movie', 'discover/tv']);
+  expect(buildPublicSnapshot(client).state.queries.some(q => q.queryKey[2] === 'upcoming-page')).toBe(false);
+  await client.fetchInfiniteQuery(upcomingQuery('tv', '2026-12-23', taste));
+  expect(endpoints()).toEqual(['discover/movie', 'discover/tv', 'discover/tv']);
+});
+
+it('retries a failed Upcoming source when its filter opens', async () => {
+  const taste = buildTasteProfiles([]);
+  invoke.mockResolvedValueOnce({ error: new Error('Unavailable') });
+  const all = await client.fetchInfiniteQuery(upcomingQuery('all', '2026-12-22', taste));
+  expect(all.pages[0].failed).toBe(true);
+  const films = await client.fetchInfiniteQuery(upcomingQuery('movie', '2026-12-22', taste));
+  expect(films.pages[0].failed).toBe(false);
+  expect(endpoints()).toEqual(['discover/movie', 'discover/tv', 'discover/movie']);
+});
+
+it('releases unused raw Upcoming pages after an hour even if the app keeps other queries', async () => {
+  vi.useFakeTimers();
+  const tab = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+  try {
+    const query = upcomingQuery('tv', '2026-12-22', buildTasteProfiles([]));
+    await tab.fetchInfiniteQuery(query);
+    const raw = () => tab.getQueriesData({ queryKey: ['watchlist', 'discovery', 'upcoming-page'] });
+    expect(raw()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(raw()).toHaveLength(0);
+    expect(tab.getQueryData(query.queryKey)).toBeDefined();
+  } finally {
+    tab.clear();
+    vi.useRealTimers();
+  }
 });
 
 it('queues only loved people after the film seeds and shares raw credits with For You', async () => {

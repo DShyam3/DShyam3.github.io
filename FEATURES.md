@@ -309,6 +309,8 @@ latest query without leaving earlier results on screen. Library's separate Add
 search saves titles as unwatched: released titles go to `To watch`, and future
 releases to `Upcoming`.
 
+In `Upcoming`, switching between `All`, `Films` and `Series` reuses matching release pages loaded in this tab within the past hour.
+
 Discover loads active feedback in one request. It groups skips together and keeps genre, language and year details for `Not interested` answers. While the answers are cached in this tab, a refresh downloads only the groups that changed.
 
 When you’re signed in as the owner, Discover uses idle time to prepare `For you` matches for your saved `All`, `Films` or `Series` filter. It uses your library, favourites, ratings and previous `Not interested` answers to rank matches. The first four titles it draws from for films and for series each include a recent watch when eligible. An unrated watch or one rated at least 8 can count as up to one extra watch for your genre, language and decade preferences. The extra weight fades over 90 days. Dismissing titles in a language you haven’t shown a preference for gives that language no advantage. When `For you` includes films, Discover also prepares matches from directors and leads in your favourites and highly rated films. Those connections help decide which films make the cut. Credits that arrive later leave the titles already on screen in place. If you last selected `Upcoming`, Discover prepares the first page of releases too. A full grid can prepare one more batch for `Show more`. Those extra titles stay out of the grid after a reload until needed, and `Skip these` only affects displayed titles. Background preparation is off for visitors and browsers with Data Saver enabled.

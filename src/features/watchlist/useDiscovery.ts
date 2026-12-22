@@ -137,22 +137,7 @@ export interface DiscoveryFranchiseGroup {
   touched: LastTouched;
 }
 
-// How much each section fetches by itself. All of it goes through
-// `discoverSlot`, so however much there is, it arrives at no more than
-// DISCOVER_CALLS_PER_MINUTE:
-// - FOR YOU's franchise cards walk the library's film collections in a fixed
-//   order, most recently touched first, a batch at a time, until it has
-//   enough with something unanswered; Show more asks for six more. It takes
-//   up to WALK_CALLS_PER_MINUTE, never fewer than 6. A collection
-//   is kept for a day, so the walk is paid for once a day (about 200 calls
-//   at most); a fresh cached one skips the queue.
-// - Every other section's pages share PAGE_CALLS_PER_MINUTE, never fewer
-//   than 16, so a tab's first pages (two of them FOR YOU's wildcards and up
-//   to four Likely seen's) go at once and subsequent clicks borrow unused
-//   walk budget up to 36 a minute.
-// - With the nightly collections cache, All fits three recommendation
-//   batches (30 calls), one Likely seen page (up to 4) and four people
-//   (8) inside the 42-call window. Single-media views have room to page on.
+// discovery-requests.ts budgets page loads separately from the collection and people lookups.
 const COLLECTIONS_PER_BATCH = 12;
 const FRANCHISES_PER_STEP = 6;
 const TARGET_UPCOMING = 12;
