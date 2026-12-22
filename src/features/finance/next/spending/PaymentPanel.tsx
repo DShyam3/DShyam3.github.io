@@ -20,6 +20,8 @@ const row = 'flex items-start justify-between gap-4 border-b border-border py-3 
 
 interface Props {
   payment: MockTransaction;
+  /** Inside a card that already names the shop, the amount and the account. */
+  bare?: boolean;
   /** The category the classifier filled in, when nobody has filed it. */
   guess?: string;
   reimbursed: boolean;
@@ -27,12 +29,12 @@ interface Props {
   onChange: (change: Partial<MockTransaction>) => void;
   onSplit: () => void;
   onDelete: () => void;
-  onShopHistory: (merchant: string) => void;
+  onShop: () => void;
   onEditRule: (rule: CategoryRule) => void;
 }
 
 /** One payment: what it was, where it counts, and what can be done with it. Mount it with a `key` of the payment's id. */
-export function PaymentPanel({ payment, guess, reimbursed, categories, onChange, onSplit, onDelete, onShopHistory, onEditRule }: Props) {
+export function PaymentPanel({ payment, bare, guess, reimbursed, categories, onChange, onSplit, onDelete, onShop, onEditRule }: Props) {
   const {
     mockTransactions, spendingLedger, bankAccounts, categoryRules, saveCategoryRule,
     paymentSplits, storedSplits, splitsAvailable,
@@ -82,19 +84,21 @@ export function PaymentPanel({ payment, guess, reimbursed, categories, onChange,
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <div className="flex min-w-0 flex-col gap-2">
-        <h2 className="break-words text-base font-bold">{shop}</h2>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className={cn('break-all text-3xl font-bold tabular-nums', payment.amount < 0 && 'text-positive')}>
-            {payment.amount < 0 && '+'}{formatGBP(Math.abs(payment.amount))}
-          </span>
-          <span className={cn(pill, fromBank ? 'bg-positive/10 text-positive' : 'bg-muted text-muted-foreground')}>{fromBank ? 'Settled' : 'Added by you'}</span>
+      {!bare && (
+        <div className="flex min-w-0 flex-col gap-2">
+          <h2 className="break-words text-base font-bold">{shop}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className={cn('break-all text-3xl font-bold tabular-nums', payment.amount < 0 && 'text-positive')}>
+              {payment.amount < 0 && '+'}{formatGBP(Math.abs(payment.amount))}
+            </span>
+            <span className={cn(pill, fromBank ? 'bg-positive/10 text-positive' : 'bg-muted text-muted-foreground')}>{fromBank ? 'Settled' : 'Added by you'}</span>
+          </div>
         </div>
-      </div>
+      )}
 
-      <dl>
-        <div className={row}><dt className="text-muted-foreground">Date</dt><dd className="text-right font-bold">{formatDate(payment.date)}</dd></div>
-        <div className={row}><dt className="text-muted-foreground">Account</dt><dd className="min-w-0 break-words text-right font-bold">{account?.name ?? 'None'}</dd></div>
+      <dl className="empty:hidden">
+        {!bare && <div className={row}><dt className="text-muted-foreground">Date</dt><dd className="text-right font-bold">{formatDate(payment.date)}</dd></div>}
+        {!bare && <div className={row}><dt className="text-muted-foreground">Account</dt><dd className="min-w-0 break-words text-right font-bold">{account?.name ?? 'None'}</dd></div>}
         {fromBank && <div className={row}><dt className="shrink-0 text-muted-foreground">Bank text</dt><dd className="min-w-0 break-words text-right font-bold">{bankText}</dd></div>}
         {ownMoney && <div className={row}><dt className="text-muted-foreground">Counts as</dt><dd className="text-right font-bold">Your own money moving, not spending</dd></div>}
       </dl>
@@ -151,8 +155,12 @@ export function PaymentPanel({ payment, guess, reimbursed, categories, onChange,
         </div>
       )}
 
-      {year && year.visits > 0 && <ShopYearChart year={year} month={Number(payment.date.slice(5, 7)) - 1} />}
-      <button type="button" onClick={() => onShopHistory(payment.merchant || payment.name)} className={cn(LINK, 'self-start')}>Full shop history →</button>
+      {!bare && year && year.visits > 0 && (
+        <>
+          <ShopYearChart year={year} month={Number(payment.date.slice(5, 7)) - 1} />
+          <button type="button" onClick={onShop} className={cn(LINK, 'self-start')}>Open {shop} →</button>
+        </>
+      )}
 
       {!unfiled && pattern && (rule ? (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

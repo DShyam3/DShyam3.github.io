@@ -25,6 +25,7 @@ import type { Debt } from '@/features/finance/finance-types';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { DEBT_TYPE_LABELS, calculateDebtDrift, projectDebtBalance, type DebtProjectionPoint } from '@/lib/finance';
 import { useFinanceData } from '../FinanceDataContext';
+import { useAskedToAdd } from '../next/add/useAskedToAdd';
 import { isStudentLoanDebt, useDebtMutations } from '../useDebtMutations';
 import { pathForTab } from '../surfaces';
 import { SurfaceHero } from '../components/SurfaceHero';
@@ -88,6 +89,7 @@ export default function DebtsSurface() {
     : null;
 
   const openAdd = () => { setEditing(null); setFormOpen(true); };
+  useAskedToAdd(openAdd);
   const openEdit = (debt: Debt) => { setEditing(debt); setFormOpen(true); };
 
   return (

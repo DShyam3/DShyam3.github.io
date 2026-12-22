@@ -18,7 +18,8 @@ import { useFinanceData } from '../../FinanceDataContext';
 import { buildHolidayEntriesForBridge, workingDaysIn } from '../../surfaces/tax-income-helpers';
 import { CARD, Label, SEG_BOX, SEG_OFF, SEG_ON } from '../ui';
 import { BookLeaveSheet } from './BookLeaveSheet';
-import { LeaveCalendar } from './LeaveCalendar';
+import { useAskedToAdd } from '../add/useAskedToAdd';
+import { LeaveYear } from './LeaveYear';
 import { PlanPrefsSheet } from './PlanPrefsSheet';
 import { parsePlanPrefs, planPrefsKey, planPrefsSummary, plannerPrefs, type PlanPrefs } from './plan-prefs';
 import {
@@ -28,17 +29,14 @@ import {
   checksLine,
   compareBars,
   bankHolidaysAround,
-  canEditEntry,
   carryInFrom,
   daysLabel,
   draftFromHoliday,
   fmtDays,
   lastYearLine,
-  offLabel,
   planHeadline,
   shortDate,
   type BookingDraft,
-  type BreakRow,
   neighbourBreaks,
   planLeaveYear,
   type LeavePlanInputs,
@@ -58,12 +56,6 @@ const loadPrefs = (year: number): PlanPrefs => {
   }
 };
 
-const STRIP_CLASS: Record<BreakRow['strip'][number], string> = {
-  leave: 'bg-primary',
-  planned: 'border-2 border-dashed border-primary',
-  bank: 'border border-positive bg-positive/15',
-  off: 'bg-primary/10',
-};
 const BAR_CLASS = { booked: 'bg-primary', plan: 'bg-positive', last: 'bg-muted-foreground' } as const;
 
 function Tile({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
@@ -80,7 +72,8 @@ function Tile({ label, value, children }: { label: string; value: string; childr
 export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
   const { settings, setSettings, saveDataToSupabase, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap } = useFinanceData();
   const { toast } = useToast();
-  const [saving, setSaving] = useState(false);
+  const lock = useState(false);
+  const [saving, setSaving] = lock;
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const today = toISODate(new Date());
   const policy = useMemo(() => normalizeLeavePolicy(settings.leavePolicy), [settings.leavePolicy]);
@@ -99,8 +92,11 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
   const [sheet, setSheet] = useState<{ key: number; open: boolean; initial: Partial<BookingDraft>; editing?: UserHoliday } | null>(null);
   const openSheet = (initial: Partial<BookingDraft>, editing?: UserHoliday) =>
     setSheet(s => ({ key: (s?.key ?? 0) + 1, open: true, initial, editing }));
-
   const bounds = useMemo(() => getLeaveYearBounds(year, policy.leaveYearStartMonth), [year, policy.leaveYearStartMonth]);
+  const bookable = (day: string): Partial<BookingDraft> => ({ start: day, end: day });
+  const startDay = year === thisLeaveYear ? today : bounds.startIso;
+  useAskedToAdd(() => (settings.workHolidays > 0 ? openSheet(bookable(startDay)) : onEditSetup()));
+
   const allowance = settings.workHolidays;
   const region = settings.ukRegion || 'england-and-wales';
   const birthdayEnabled = !!settings.birthdayLeaveEnabled;
@@ -239,15 +235,19 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
     .sort((a, b) => a.startDate.localeCompare(b.startDate));
   const removeEntry = (id: string) => {
     const target = holidays.find(h => h.id === id);
-    if (!target) return;
+    if (!target || saving) return;
     askDelete({
       name: `${target.occasion || 'leave'} on ${shortDate(target.startDate)}`,
       onConfirm: async () => {
         // A birthday day off inside other leave gives that day back to the leave it sat in.
         const updated = { ...settings, holidaysByUser: removeHolidayWithBirthdayRestoration(holidays, id) };
-        if (!await saveDataToSupabase('settings', updated)) return;
-        setSettings(current => current === settings ? updated : current);
+        setSaving(true);
+        const saved = await saveDataToSupabase('settings', updated);
+        setSaving(false);
+        if (saved) setSettings(current => current === settings ? updated : current);
       },
+      // The button goes with the entry.
+      returnFocusTo: () => document.querySelector<HTMLElement>(`[data-day="${target.startDate}"]`) ?? document.querySelector<HTMLElement>('[data-day][tabindex="0"]'),
     });
   };
   const openLeave = open.reduce((n, b) => n + b.leaveDaysRequired, 0);
@@ -262,8 +262,6 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
     lastOff: lastYear.daysOff, lastLeave: lastYear.leaveDays,
   });
   const bestValue = bestValueLine(insight.breaks);
-  const bookable = (day: string): Partial<BookingDraft> => ({ start: day, end: day });
-  const startDay = year === thisLeaveYear ? today : bounds.startIso;
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -307,7 +305,19 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
         </Tile>
       </div>
 
-      <LeaveCalendar months={calendar.months} />
+      <LeaveYear
+        months={calendar.months}
+        rows={rows}
+        entries={entries}
+        remaining={insight.remaining}
+        today={today}
+        lock={lock}
+        onYear={by => setYear(year + by)}
+        onOptions={openSheet}
+        onBookBridge={bridge => { void bookBridges([bridge]); }}
+        onEdit={h => openSheet(draftFromHoliday(h), h)}
+        onRemove={removeEntry}
+      />
 
       <section aria-label="Plan your year" className={cn(CARD, 'flex flex-col gap-5 p-4 sm:p-6')}>
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -427,109 +437,6 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
           ))}
         </ul>
 
-        {rows.length === 0 ? (
-          <p className="border-t border-border pt-4 text-sm text-muted-foreground">
-            {year < thisLeaveYear ? 'No leave was booked this year.' : 'No breaks yet. Book leave and the days around it show here.'}
-          </p>
-        ) : (
-          <ul className="flex flex-col">
-            {rows.map(r => (
-              <li key={r.key} className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-border py-4">
-                <div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
-                  <b className="break-words text-sm">{r.label}</b>
-                  <span className="text-xs text-muted-foreground">{r.dates} · back {r.back}</span>
-                </div>
-                <div aria-hidden="true" className="flex flex-wrap gap-1">
-                  {r.strip.map((k, i) => <span key={i} className={cn('h-4 w-4 rounded-sm', STRIP_CLASS[k])} />)}
-                </div>
-                <span className="text-xs sm:w-44">
-                  <b>{fmtDays(r.leave)}{r.nextYearLeave ? ` + ${fmtDays(r.nextYearLeave)} next yr` : ''}{r.lastYearLeave ? ` + ${fmtDays(r.lastYearLeave)} last yr` : ''}</b> → {offLabel(r.off, r.extra)}{r.ratio && ` · ${r.ratio}`}
-                </span>
-                <span className="flex sm:w-24 sm:justify-end">
-                  {r.state === 'booked' ? (
-                    <span className="rounded-full bg-positive/10 px-3 py-2 text-xs font-bold text-positive">Booked</span>
-                  ) : (
-                    <button
-                      type="button"
-                      aria-label={`Book ${r.label}`}
-                      disabled={saving}
-                      onClick={() => r.bridge && bookBridges([r.bridge])}
-                      className="inline-flex min-h-11 items-center rounded-full border border-primary px-4 text-xs font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      Book
-                    </button>
-                  )}
-                </span>
-                {r.lastYearLeave && (
-                  <span className="basis-full text-xs text-muted-foreground sm:pl-4">Began last leave year, so its days off count there.</span>
-                )}
-                {r.needs && (
-                  <span className="basis-full text-xs text-muted-foreground sm:pl-4">Adds to {r.needs}. These dates need that booked too.</span>
-                )}
-                {r.alt && (
-                  <span className="flex basis-full flex-wrap items-center gap-2 text-xs text-muted-foreground sm:pl-4">
-                    <span>Or {r.alt}</span>
-                    {r.altBridge && (
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => r.altBridge && bookBridges([r.altBridge])}
-                        className="inline-flex min-h-9 items-center font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        Book instead
-                      </button>
-                    )}
-                  </span>
-                )}
-                {r.nearbyTip && (
-                  <span className="basis-full text-xs text-primary sm:pl-4">
-                    Tip: {r.nearbyTip.reason} ({shortDate(r.nearbyTip.breakStartDate)} – {shortDate(r.nearbyTip.breakEndDate)}).
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {entries.length > 0 && (
-          <details className="border-t border-border pt-4">
-            <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              Booked entries ({entries.length})
-            </summary>
-            <ul className="flex flex-col">
-              {entries.map(h => (
-                <li key={h.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border py-2 text-sm first:border-t-0">
-                  <span className="min-w-0 flex-1 basis-40 break-words">
-                    {h.occasion || 'Leave'}
-                    {h.type && h.type !== 'holiday' && <span className="text-muted-foreground"> · {h.type === 'sick' ? 'sick' : 'birthday'}</span>}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {h.startDate === h.endDate ? shortDate(h.startDate) : `${shortDate(h.startDate)} – ${shortDate(h.endDate)}`}
-                    {h.halfDay ? ` · ${h.halfDay === 'am' ? 'morning' : 'afternoon'}` : ''} · {daysLabel(h.count)}
-                  </span>
-                  {canEditEntry(h) && <button
-                    type="button"
-                    disabled={saving}
-                    aria-haspopup="dialog"
-                    onClick={() => openSheet(draftFromHoliday(h), h)}
-                    className="inline-flex min-h-11 items-center rounded-full px-2 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    Edit<span className="sr-only"> {h.occasion || 'leave'} on {shortDate(h.startDate)}</span>
-                  </button>}
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => removeEntry(h.id)}
-                    className="inline-flex min-h-11 items-center rounded-full px-2 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    Remove<span className="sr-only"> {h.occasion || 'leave'} on {shortDate(h.startDate)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-
         <div className="flex flex-col gap-2 rounded-xl bg-muted p-4 text-xs leading-relaxed">
           <span>{lastYearLine(lastYear)}</span>
           {bestValue && <span>{bestValue}</span>}
@@ -545,6 +452,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
           initial={sheet.initial}
           editing={sheet.editing}
           remaining={remainingBefore}
+          lock={lock}
         />
       )}
       <PlanPrefsSheet open={prefsOpen} onOpenChange={setPrefsOpen} prefs={prefs} onChange={setPrefs} yearLabel={plan?.leaveYearLabel ?? String(year)} />

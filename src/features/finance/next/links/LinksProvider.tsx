@@ -1,0 +1,92 @@
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { toISODate } from '@/lib/finance/dates';
+import { useFinanceData } from '../../FinanceDataContext';
+import { useFinanceTotals } from '../../useFinanceTotals';
+import { ThingsContext, type LinkActions } from './context';
+import { buildLinks, splitKey, type Links, type ThingKey } from './things';
+import { ThingCard } from './ThingCard';
+
+/** The cards open now, oldest first. They live in the browser's history entry, not the address, so names and sums stay out of it. */
+const trailOf = (state: unknown): ThingKey[] => {
+  const cards = (state as { cards?: unknown } | null)?.cards;
+  return Array.isArray(cards) ? cards.filter((key): key is ThingKey => splitKey(key) !== null) : [];
+};
+
+/** A card's fields save when they are left, and taking the card away is not leaving them. */
+const leaveField = () => {
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.blur();
+};
+
+/** Lets anything in Finance open anything else as a card. Each card is a step in the browser's history, so Back closes the newest. */
+export function LinksProvider({ actions, ready, children }: {
+  actions: LinkActions;
+  /** False until this profile's rows are here: a card would add up nothing, or the profile before. */
+  ready: boolean;
+  children: ReactNode;
+}) {
+  const {
+    mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
+    budgetCategories, goals, debts, payslips, payslipReconciliations,
+  } = useFinanceData();
+  const { getCategoryBudget } = useFinanceTotals();
+  const today = toISODate(new Date());
+
+  const links = useMemo(() => {
+    let built: Links | null = null;
+    return () => (built ??= buildLinks({
+      today,
+      payments: mockTransactions,
+      ledger: spendingLedger,
+      categoryLedger,
+      ownMoney: transferExcludedIds,
+      accounts: bankAccounts,
+      bills: allRecurrings,
+      billsReady: recurringDataReady && !transferExclusionsFailed,
+      budgets: budgetCategories,
+      budgetOf: getCategoryBudget,
+      goals,
+      debts,
+      payslips,
+      payslipPayments: new Map(payslipReconciliations.map(r => [r.payslipId, r.transactionId])),
+    }));
+  }, [
+    today, mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
+    budgetCategories, getCategoryBudget, goals, debts, payslips, payslipReconciliations,
+  ]);
+
+  const { pathname, search, hash, state, key: entry } = useLocation();
+  const navigate = useNavigate();
+  const trail = useMemo(() => trailOf(state), [state]);
+  // The address changes a moment after it is asked to, so a second press goes by what was asked for:
+  // it must not stack the same card twice, or go back past the page the cards are over.
+  const asked = useRef({ trail, leaving: false });
+  useEffect(() => { asked.current = { trail, leaving: false }; }, [entry, trail]);
+  const openThing = useCallback((key: ThingKey) => {
+    const now = asked.current;
+    if (now.leaving || now.trail[now.trail.length - 1] === key) return;
+    leaveField();
+    const cards = [...now.trail, key];
+    asked.current = { trail: cards, leaving: false };
+    navigate({ pathname, search, hash }, { state: { ...(state as object | null), cards } });
+  }, [navigate, pathname, search, hash, state]);
+  const back = useCallback((steps: number) => {
+    if (asked.current.leaving) return;
+    asked.current.leaving = true;
+    navigate(-steps);
+  }, [navigate]);
+  // Every way of closing a card is a step back. Heard on the way down, so before the router takes the card away.
+  useEffect(() => {
+    window.addEventListener('popstate', leaveField, true);
+    return () => window.removeEventListener('popstate', leaveField, true);
+  }, []);
+
+  const value = useMemo(() => ({ ...actions, openThing, links }), [actions, openThing, links]);
+  return (
+    <ThingsContext.Provider value={value}>
+      {children}
+      <ThingCard trail={trail} ready={ready} onBack={back} />
+    </ThingsContext.Provider>
+  );
+}

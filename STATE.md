@@ -1,32 +1,33 @@
 # State
-Updated 2026-12-22. Branch `claude/finance-five-tabs`, head `7e4d303b`. Nothing since `7e4d303b` is committed or pushed.
+Updated 2026-12-22. Branch `claude/finance-five-tabs`. The Finance work below was committed and pushed to main on 2026-12-22; confirm the deploy ran.
 
-## Last closed: Finance white-card look, not committed
-- Finance pages: grey page, white cards, black pill buttons, grey chart wells. Dark mode has its own version. Switched by path in `src/theme/look.ts`; styles in `src/theme/cards.css`.
-- Forms and details a pill button opens grow out of it as a card (`src/components/ui/pill-card.tsx`). Escape or close returns focus to the button. Reduced motion only fades.
-- Behaviour changes: closed credit cards no longer count towards card use on Today or in the credit-use alert; the show/hide figures button's name says what it will do.
-- Open: on a phone, Today's keyboard and screen-reader order differs from the order seen (waits on the rethink, which replaces that page); a card's stand-in may briefly draw over a new card when one opens straight after another; no automated test for the pill card; Safari, a real iPhone and the owner's real data not checked.
-- Not committed. Also uncommitted: Finance redesign step 2 (Spending: Activity, Review, Budget, Bills, Cash flow, Merchants; Activity can split a payment across categories). Its open items: the owner's real data, Safari, a real iPhone, saving a statement import through the new page, recording a transfer on Between profiles.
-- Migration `20261222120000_finance_transaction_splits.sql` is on the local stack only, not hosted. It must reach hosted before or with this code, or splitting is not offered.
+## Last closed: Finance linked cards, Today, Add, Find or ask, Export, days-off calendar
+- Every payment, shop, category, account, bill, goal, debt, payslip and month opens one card (`src/features/finance/next/links/`). Today, Add, Find or ask, Export and the leave calendar are new (`next/today`, `next/add`, `next/find`, `next/export`, `next/income/LeaveYear.tsx`).
+- Shipped with it: the white-card look for Finance (`src/theme/look.ts`, `cards.css`) and the Spending pages with splitting.
+- Two reviews found 36 points. Fixed, bar three small ones: an added payment says "added" up to a second before its save is confirmed (a failed save then says so); Safe to spend is worked out a second time while its card is open; one month helper exists in three files.
+- Checked on a local test profile only, never with real data.
+- Migration `20261222120000_finance_transaction_splits.sql` is on the LOCAL stack only, NOT hosted. Splitting a payment stays hidden on the live site until it is applied (`supabase db push --remote`, dry run first).
 
 ## Next
-The owner's decision on the rethink mock-up (`REHAUL_PLAN.md`, "Finance redesign — what is left"). If no, step 3 of the Finance redesign: Budget carry-over. Steps 3 to 5 are in the plan.
+Spending on one page, with budget carry-over. `REHAUL_PLAN.md`, "Finance redesign — what is left", items a to e.
 
 ## Blockers and owner decisions
-- Before this ships: the split migration must reach hosted (`supabase db push --remote`, dry run first).
-- Owner to confirm: overspending comes off next month.
+- Owner's yes to apply the split migration to hosted.
+- Owner to confirm: overspending comes off next month (blocks budget carry-over).
+- Owner to pick the price source for investments (blocks Net worth).
 - Owner: Supabase's Postgres minor upgrade from the dashboard. Not offered on 2026-12-21; raise again from January 2027 with a fresh copy. Afterwards `supabase link`, then rebuild the local stack.
 - Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top merchants on Merchants.
 - Owner's yes needed to delete 19 unused Finance PDFs (1.75 MB, same MD5 as payslip PDFs in use). Nothing deleted.
 - Owner must supply the employer pension amounts for three hosted payslips this tax year; they are pictures with no employer share.
 
-## Findings
-- Open, older than step 2: matching a part refund to the newest payment of a subscription makes its price look lower, on Bills and in Today's price alerts.
-- Closed: the blank `/finance` load on the dev server came from the dev server serving two copies of `FinanceSession.tsx` after hot edits. A build has one copy. A reload clears it.
+## Not checked
+- The new Finance pages with the owner's real data, in Safari, or on a real iPhone (touch drag on the leave calendar, card animations).
+- Real payslip and broker files through Add; a half day or sick day saved from the new calendar; a statement import saved through Add; recording a transfer on Between profiles.
+- A card's stand-in may briefly draw over a new card opened straight after another. No automated test for the pill card.
+- `typecheck:functions` (no edge function changed) and `ship-check`. No `floorplan/` folder in this worktree, so its refresh was not run.
 
-## Finance step 1, still open
-- Not seen with the owner's real data.
-- A real iPhone.
+## Findings
+- Matching a part refund to the newest payment of a subscription makes its price look lower, on Bills and in Today's price alerts.
 
 ## Live sections: open items
 - Tools and local stack: `supabase/sql-tests` and the drift check run by hand, not in CI. Older worktrees still say `major_version = 15`.
@@ -49,6 +50,4 @@ The owner's decision on the rethink mock-up (`REHAUL_PLAN.md`, "Finance redesign
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| White-card look (Finance) | 2026-12-22 | Lint 0 errors 0 warnings, typecheck, 4,230 tests, build, Impeccable on `src/` 0 issues with 3 advisories; all rerun after the review fixes. Not run: `typecheck:functions` (no edge function changed), `ship-check`. |
-| Finance redesign step 2 | 2026-12-22 | Lint 0, typecheck, 4,224 tests, build, Impeccable on `src/` 0 issues with 3 advisories, split SQL test on the local stack. No edge function changed, so `typecheck:functions` was not run; nor was `ship-check`. |
-| Finance redesign step 1 | 2026-12-22 | On top of `582455f1`: lint 0, typecheck, 4,136 tests, build, Impeccable on `src/` 0 issues with 3 advisories. |
+| Finance linked cards and everything above | 2026-12-22 | Lint 0, typecheck, 4,308 tests, build, Impeccable on `src/` 0 issues with 3 advisories. Three heavy maths tests timed out once while everything ran together, and passed alone. |

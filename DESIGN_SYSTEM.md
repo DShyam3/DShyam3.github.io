@@ -498,6 +498,14 @@ an item's position in a list, so colours do not change whenever it is sorted.
   under "Why it steps". The £10k table repeats the split as a bar on each row.
   Why, in the owner's words: "it is not clear why the values step down" and
   "why each step up you keep less not very clear".
+- **A picture names its parts beside it.** The title says what is measured,
+  the middle gives the one figure, and a key gives every coloured part its
+  name and its amount. Nothing is written on or across the marks. Example: the
+  ring on Today (`src/features/finance/next/today/Dial.tsx`) is titled "Safe
+  to spend until Thursday" and lists bills, cards and what is left under it;
+  the days-off calendar (`next/income/LeaveYear.tsx`) keys only the colours in
+  the open month. Why, in the owner's words (December 2026): "Weird clipping
+  here and unsure what this widget actually shows?"
 
 - **A label sits beside the mark it names.** Put it at that mark's own edge, never in a legend or a corner.
 - **Charts take their colours from the theme tokens.** Use `positive`, `destructive`, `muted-foreground` and `chart-N` as classes or variables, never a hex value, so both themes follow.

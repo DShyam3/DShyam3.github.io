@@ -1,11 +1,8 @@
 import { useMemo, useState, type PointerEvent, type ReactNode } from 'react';
-import { InfoTip } from '@/components/ui/info-tip';
-import { canonicalMerchantName } from '@/lib/finance';
+import { canonicalMerchantName, isUncategorisedTransaction } from '@/lib/finance';
+import { deriveFinanceChangeSummary, topSpendingChanges } from '@/lib/finance/change-summary';
 import { epochDay, isoOfEpochDay } from '@/lib/finance/dates';
-import {
-  computeSpendPacing, inferPaydayFromRecords, largestPayment,
-  type SafeToSpendUntilPayday, type SpendCycleMode,
-} from '@/lib/finance/pacing';
+import { computeSpendPacing, inferPaydayFromRecords, largestPayment, type SpendCycleMode } from '@/lib/finance/pacing';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
@@ -13,19 +10,14 @@ import { useFinanceTotals } from '../../useFinanceTotals';
 import { useEverydayLedger } from '../../useSpendingLedger';
 import { formatGBP, formatWholeGBP } from '../../utils/calculations';
 import { axisMoney, moneyTicks } from '../income/overview-model';
-import { CARD, FIGURE, Seg, SEG_BOX } from '../ui';
-import { dayLabel, signedGBP, untilLabel } from './today-model';
+import { ThingName } from '../links/pieces';
+import { categoryKey } from '../links/things';
+import { dayLabel, signedGBP } from '../today/today-model';
+import { CARD, Seg, SEG_BOX } from '../ui';
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-/** What is free to spend before pay lands, and how this cycle's spending compares with the usual one. */
-export function SafeToSpend({ safe, unavailable, today }: {
-  safe: SafeToSpendUntilPayday | null;
-  /** Why there is no figure, when `safe` is null. */
-  unavailable: string;
-  today: string;
-}) {
-  const { mockTransactions, spendingLedger, payslips, settings, unloaded } = useFinanceData();
+/** This month as it goes: the pace of spending against the usual one, and which categories moved. */
+export function SoFar({ today }: { today: string }) {
+  const { mockTransactions, spendingLedger, payslips, settings } = useFinanceData();
   const everydayLedger = useEverydayLedger();
   const { spendingBudget } = useFinanceTotals();
   const [mode, setMode] = useState<SpendCycleMode>('payday');
@@ -53,90 +45,90 @@ export function SafeToSpend({ safe, unavailable, today }: {
     [everydayLedger, today, mode, payDay, spendingBudget, recordsStart],
   );
   const biggest = useMemo(() => largestPayment(everydayLedger, pacing.cycleStart, today), [everydayLedger, pacing.cycleStart, today]);
-
-  const until = safe ? untilLabel(safe.until, today) : null;
-  const cycle = pacing.cycleMode === 'payday' ? 'this pay cycle' : 'this month';
   const usual = pacing.deltaVsHistorical !== null;
   const delta = pacing.deltaVsHistorical ?? pacing.deltaVsBudget;
-  const leftOut = safe ? [
-    safe.overdueCount > 0 && `${plural(safe.overdueCount, 'late bill', 'late bills')} (${formatGBP(safe.overdueTotal)})`,
-    safe.unplacedCount > 0 && `${plural(safe.unplacedCount, 'bill', 'bills')} with no date or amount`,
-    safe.excludedCount > 0 && `${safe.excludedCount} paid from other accounts`,
-  ].filter(Boolean) : [];
 
   return (
-    <section aria-label="Safe to spend" className={cn(CARD, '-order-3 flex min-w-0 flex-col gap-4 p-5 sm:p-6 [container-type:inline-size]')}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-base font-bold">
-          Safe to spend{until && ` until ${until}`}
-          <InfoTip title="Safe to spend">
-            <p>What your current accounts hold today, less the bills due before you are next paid and what your credit cards owe. Day-to-day spending still to come is not taken off.</p>
-            <p>A bill marked as paying off a card is counted once: its amount comes off what that card owes.</p>
-          </InfoTip>
-        </h2>
-        {payDay !== null && (
-          <div role="group" aria-label="Chart period" className={cn(SEG_BOX, 'shrink-0')}>
-            <Seg on={mode === 'payday'} onClick={() => setMode('payday')}>Pay cycle</Seg>
-            <Seg on={mode === 'calendar'} onClick={() => setMode('calendar')}>Month</Seg>
-          </div>
-        )}
-      </div>
-
-      <div className="grid gap-6 [@container(min-width:36rem)]:grid-cols-[minmax(13rem,2fr)_minmax(0,3fr)]">
-        <div className="flex min-w-0 flex-col gap-3">
-          <span className={cn(FIGURE, 'text-4xl', safe && safe.safeToSpend < 0 && 'text-destructive')}>
-            {safe ? signedGBP(safe.safeToSpend) : '–'}
-          </span>
-          {safe ? (
-            <dl className="text-sm">
-              <Line label="Current accounts" value={signedGBP(safe.startBalance)} />
-              <Line label={`Bills before ${until}`} value={signedGBP(-safe.billsBeforePayday)} />
-              <Line
-                label="Owed on cards"
-                note={safe.cardDebtInBills > 0 ? `${formatGBP(safe.cardDebtInBills)} more is in the bills` : undefined}
-                value={signedGBP(-safe.cardDebtCounted)}
-              />
-              {safe.perDay !== null && <Line label={`A day until ${until}`} value={formatGBP(safe.perDay)} strong />}
-            </dl>
-          ) : (
-            <p className="text-sm text-muted-foreground">{unavailable}</p>
-          )}
-          {leftOut.length > 0 && <p className="text-xs text-muted-foreground">Not counted: {leftOut.join(', ')}.</p>}
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-3">
-          {unloaded.includes('transactions') ? (
-            <p className="text-sm text-muted-foreground">Payments did not load, so there is no spending to show.</p>
-          ) : (
-            <>
-              <p className="text-sm font-bold">
-                Spent {cycle}: {formatWholeGBP(pacing.actualToDate)}
-                {delta !== null && Math.abs(delta) >= 0.5 && `, ${formatWholeGBP(Math.abs(delta))} ${delta < 0 ? 'under' : 'over'} your ${usual ? 'usual pace' : 'budget pace'}`}
-              </p>
-              <SpendChart
-                days={pacing.series.map(p => ({ actual: p.actual, pace: usual ? p.historicalPace : p.budgetPace }))}
-                start={pacing.cycleStart}
-                todayIndex={pacing.currentDayIndex - 1}
-                paceName={usual ? 'usual pace' : 'budget pace'}
-                biggest={biggest && { name: canonicalMerchantName(biggest.merchant || biggest.name), amount: biggest.amount, date: biggest.date.slice(0, 10) }}
-              />
-            </>
+    <div className="grid items-start gap-4 sm:gap-6 [@container(min-width:60rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <section aria-label="Spending pace" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-bold">
+            {formatWholeGBP(pacing.actualToDate)} spent {pacing.cycleMode === 'payday' ? 'since payday' : 'this month'}
+            {delta !== null && Math.abs(delta) >= 0.5 && <span className="font-normal text-muted-foreground">, {formatWholeGBP(Math.abs(delta))} {delta < 0 ? 'under' : 'over'} your {usual ? 'usual pace' : 'budget pace'}</span>}
+          </h2>
+          {payDay !== null && (
+            <div role="group" aria-label="Chart period" className={cn(SEG_BOX, 'shrink-0')}>
+              <Seg on={mode === 'payday'} onClick={() => setMode('payday')}>Pay cycle</Seg>
+              <Seg on={mode === 'calendar'} onClick={() => setMode('calendar')}>Month</Seg>
+            </div>
           )}
         </div>
-      </div>
+        <SpendChart
+          days={pacing.series.map(p => ({ actual: p.actual, pace: usual ? p.historicalPace : p.budgetPace }))}
+          start={pacing.cycleStart}
+          todayIndex={pacing.currentDayIndex - 1}
+          paceName={usual ? 'usual pace' : 'budget pace'}
+          biggest={biggest && { name: canonicalMerchantName(biggest.merchant || biggest.name), amount: biggest.amount, date: biggest.date.slice(0, 10) }}
+        />
+      </section>
+      <WhatChanged today={today} />
+    </div>
+  );
+}
+
+const changeTone = (change: number) => change < 0 ? 'text-positive' : change > 0 ? 'text-destructive' : 'text-muted-foreground';
+
+/** The categories that moved most since last month. */
+function WhatChanged({ today }: { today: string }) {
+  const everydayLedger = useEverydayLedger();
+  const summary = useMemo(() => deriveFinanceChangeSummary(everydayLedger, today), [everydayLedger, today]);
+  const { top, rest } = topSpendingChanges(summary, 4);
+  const rows = rest ? [...top, rest] : top;
+  return (
+    <section aria-label="What changed" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
+      <h2 className="text-base font-bold">What changed</h2>
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nothing spent this month or last yet.</p>
+      ) : !summary.hasComparison ? (
+        <p className="text-sm text-muted-foreground">No payments for {summary.previousPeriod.label} to compare with. Import a statement for that month to see changes.</p>
+      ) : (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-xs text-muted-foreground">
+              <th scope="col" className="py-2 text-left font-normal">{summary.currentPeriod.label}</th>
+              <th scope="col" className="py-2 pl-3 text-right font-normal">Now, and change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(row => (
+              <ChangeRow key={row.category} name={isUncategorisedTransaction(row) ? 'No category' : <ThingName thing={categoryKey(row.category)}>{row.category}</ThingName>} was={row.previous} now={row.current} change={row.change} tone={changeTone(row.change)} />
+            ))}
+          </tbody>
+          <tfoot>
+            <ChangeRow name="All spending" was={summary.previous.spending} now={summary.current.spending} change={summary.deltas.spending} />
+          </tfoot>
+        </table>
+      )}
     </section>
   );
 }
 
-function Line({ label, value, note, strong }: { label: string; value: string; note?: string; strong?: boolean }) {
+function ChangeRow({ name, was, now, change, tone }: { name: ReactNode; was: number; now: number; change: number; tone?: string }) {
   return (
-    <div className={cn('flex items-baseline justify-between gap-3 border-b border-border py-3 last:border-b-0', strong && 'font-bold')}>
-      <dt className={cn('min-w-0', !strong && 'text-muted-foreground')}>
-        {label}
-        {note && <span className="block text-xs">{note}</span>}
-      </dt>
-      <dd className="shrink-0 font-bold tabular-nums">{value}</dd>
-    </div>
+    <tr className="border-t border-border align-top">
+      <th scope="row" className="py-3 text-left font-normal">
+        <span className="flex min-w-0 flex-col">
+          <span className="font-bold [overflow-wrap:anywhere]">{name}</span>
+          <span className="text-xs text-muted-foreground">was {formatGBP(was)}</span>
+        </span>
+      </th>
+      <td className="whitespace-nowrap py-3 pl-3 text-right tabular-nums">
+        <span className="flex flex-col">
+          <span className="font-bold">{formatGBP(now)}</span>
+          <span className={cn('text-xs', tone)}>{signedGBP(change, true)}</span>
+        </span>
+      </td>
+    </tr>
   );
 }
 

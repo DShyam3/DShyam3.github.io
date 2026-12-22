@@ -11,7 +11,7 @@ import { InfoTip } from '@/components/ui/info-tip';
  * exactly like a right one.
  */
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFinanceData } from '../FinanceDataContext';
 import { extractPayslipFromPdf } from '../payslip-pdf';
 import { uploadFinanceDocument } from '../finance-storage';
@@ -104,10 +104,11 @@ const rowFrom = async (file: File, orgs: readonly OrgRef[]): Promise<Row> => {
 const sameMonth = (payslips: readonly Payslip[], row: Row) =>
   row.dateFromName ? findDuplicatePayslip(payslips, { ...row.slip, monthFallback: true }) : undefined;
 
-export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
+export function PayslipImportDialog({ open, onOpenChange, orgs = [], files }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   orgs?: readonly OrgRef[];
+  files?: readonly File[];
 }) {
   const { payslips, savePayslip, fetchPayslips, removeUnusedDocument, profileId } = useFinanceData();
   const [rows, setRows] = useState<Row[]>([]);
@@ -117,7 +118,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
   const [revealFigures, setRevealFigures] = useState(false);
   const folderInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFiles = async (files: FileList | null) => {
+  const handleFiles = async (files: FileList | readonly File[] | null) => {
     if (!files?.length) return;
     const pdfs = Array.from(files).filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
     if (pdfs.length === 0) return;
@@ -141,6 +142,10 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
     setIsReading(false);
     setProgress(null);
   };
+
+  // Files handed over by the Add button, which mounts this afresh for each.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (files) void handleFiles(files); }, []);
 
   const chosen = rows.filter(r => r.include);
   const unreadable = rows.filter(r => r.found === 0).length;
@@ -215,7 +220,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
     setRows(rs => rs.map((r, i) => (i === index ? { ...r, include: !r.include } : r)));
 
   return (
-    <Dialog open={open} onOpenChange={next => { onOpenChange(next); if (!next) setRevealFigures(false); }}>
+    <Dialog open={open} onOpenChange={next => { if (isImporting) return; onOpenChange(next); if (!next) setRevealFigures(false); }}>
       <PillCardContent
         data-reveal-figures={revealFigures ? 'true' : undefined}
        className="sm:max-w-2xl">
@@ -230,39 +235,41 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
         </DialogHeader>
 
         <div className="space-y-3 py-2">
-          <div className="space-y-1">
-            <Label htmlFor="payslip-import-files" className="text-xs">Choose PDFs or a folder</Label>
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                id="payslip-import-files"
-                type="file"
-                accept="application/pdf"
-                multiple
-                disabled={isReading || isImporting}
-                onChange={e => void handleFiles(e.target.files)}
-                className="flex-1 min-w-0 border-primary/20 file:text-xs file:mr-2"
-              />
-              <input
-                ref={folderInputRef}
-                type="file"
-                className="hidden"
-                multiple
-                {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
-                onChange={e => void handleFiles(e.target.files)}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isReading || isImporting}
-                onClick={() => folderInputRef.current?.click()}
-                className="shrink-0"
-              >
-                <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
-                Choose folder
-              </Button>
+          {!files && (
+            <div className="space-y-1">
+              <Label htmlFor="payslip-import-files" className="text-xs">Choose PDFs or a folder</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  id="payslip-import-files"
+                  type="file"
+                  accept="application/pdf"
+                  multiple
+                  disabled={isReading || isImporting}
+                  onChange={e => void handleFiles(e.target.files)}
+                  className="flex-1 min-w-0 border-primary/20 file:text-xs file:mr-2"
+                />
+                <input
+                  ref={folderInputRef}
+                  type="file"
+                  className="hidden"
+                  multiple
+                  {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
+                  onChange={e => void handleFiles(e.target.files)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isReading || isImporting}
+                  onClick={() => folderInputRef.current?.click()}
+                  className="shrink-0"
+                >
+                  <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  Choose folder
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
 
           {progress && (
             <p className="text-xs text-muted-foreground">
@@ -384,7 +391,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
         </div>
 
         <DialogFooter className="pt-3">
-          <Button variant="outline" type="button" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="outline" type="button" disabled={isImporting} onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button
             type="button"
             disabled={chosen.length === 0 || isReading || isImporting}

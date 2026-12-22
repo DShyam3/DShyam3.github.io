@@ -10,6 +10,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { HistoricalNetWorthCard } from '../components/HistoricalNetWorthCard';
 import BankAccountsSection from '../components/BankAccountsSection';
+import { CardUse } from '../components/CardUse';
 import { CashbackSummaryCard } from '../components/CashbackSummaryCard';
 import MembershipsSection from '../components/MembershipsSection';
 import CreditReportsSection from '../components/CreditReportsSection';
@@ -28,6 +29,7 @@ export default function AccountsSurface() {
     <div className="space-y-6">
       <HistoricalNetWorthCard />
       <BankAccountsSection />
+      <CardUse />
       <section
         aria-label="Pensions and retirement"
         className="surface-card flex flex-wrap items-center justify-between gap-4 p-6"

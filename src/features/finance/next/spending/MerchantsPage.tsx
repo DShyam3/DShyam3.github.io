@@ -14,12 +14,13 @@ import { merchantRemainder, merchantSpendByYear, spendYears } from '@/lib/financ
 import { cardAccountIdsOf } from '@/lib/finance/people';
 import { cn } from '@/lib/utils';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
-import { MerchantDossierDialog } from '../../components/MerchantDossierDialog';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useMerchantLogos } from '../../useMerchantLogos';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { formatGBP } from '../../utils/calculations';
 import { pathForIncome } from '../income/paths';
+import { useThings } from '../links/context';
+import { keyOf } from '../links/things';
 import { PageHead } from '../PageHead';
 import { CARD, LINK, Seg, SEG_BOX } from '../ui';
 
@@ -56,7 +57,7 @@ function Share({ percent }: { percent: number }) {
 }
 
 export default function MerchantsPage() {
-  const { mockTransactions, bankAccounts, hasLoaded, unloaded, dismissedSuggestions } = useFinanceData();
+  const { bankAccounts, hasLoaded, unloaded, dismissedSuggestions } = useFinanceData();
   const { ledger } = useSpendingLedger();
   const today = toISODate(new Date());
   const merchantLogos = useMerchantLogos();
@@ -64,7 +65,7 @@ export default function MerchantsPage() {
   const [picked, setPicked] = useState<number | 'all' | null>(null);
   const [shown, setShown] = useState(FIRST_ROWS);
   const [search, setSearch] = useState('');
-  const [dossier, setDossier] = useState<string | null>(null);
+  const { openThing } = useThings();
   const year = picked === 'all' || (picked !== null && years.includes(picked)) ? picked : years[0];
   const cardIds = useMemo(() => cardAccountIdsOf(bankAccounts), [bankAccounts]);
   const data = useMemo(
@@ -167,7 +168,7 @@ export default function MerchantsPage() {
                   <th scope="row" className="py-2 text-left font-normal">
                     <button
                       type="button"
-                      onClick={() => setDossier(m.slug)}
+                      onClick={() => openThing(keyOf('shop', m.slug))}
                       className={cn('flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg text-left', focus)}
                     >
                       <span aria-hidden="true">
@@ -248,16 +249,9 @@ export default function MerchantsPage() {
         )}
 
         <p className="text-xs text-muted-foreground">
-          Pick a merchant for its full history. A split payment counts here in full; its parts count in Budget and Cash flow.
+          A split payment counts here in full; its parts count in Budget and Cash flow.
         </p>
       </section>
-
-      <MerchantDossierDialog
-        merchantName={dossier}
-        onOpenChange={open => { if (!open) setDossier(null); }}
-        transactions={mockTransactions}
-        bankAccounts={bankAccounts}
-      />
     </div>
   );
 }

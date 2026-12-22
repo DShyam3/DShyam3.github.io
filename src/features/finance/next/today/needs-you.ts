@@ -23,6 +23,8 @@ export interface NeedsYouItem {
   action: string;
   /** Set when the row can be hidden for good. The others go once their cause does. */
   dismiss?: string;
+  /** The goal it is about, to open. */
+  goalId?: string;
 }
 
 const BILLS = pathForTab('recurrings');
@@ -37,13 +39,13 @@ const listOf = (names: readonly string[]) =>
 
 const fromAlert = (alert: FinanceAlert): Omit<NeedsYouItem, 'key' | 'severity'> | null => {
   switch (alert.code) {
-    // Coming up lists these one by one, on the same page.
+    // The next 14 days show these, on the same page.
     case 'bills_due_soon':
       return null;
+    case 'bills_overdue':
+      return { title: `${plural(alert.count, 'bill looks', 'bills look')} late`, detail: `${formatGBP(alert.total)} in all`, to: BILLS, action: 'Bills' };
     case 'emergency_fund_short':
       return { title: 'Emergency fund is short', detail: `${formatGBP(alert.shortfall)} under its ${formatGBP(alert.target)} target`, to: pathForTab('goals'), action: 'Goals' };
-    case 'bills_overdue':
-      return { title: plural(alert.count, 'bill looks late', 'bills look late'), detail: `${formatGBP(alert.total)} not seen in the bank or ticked`, to: BILLS, action: 'Bills' };
     case 'over_budget':
       return { title: 'Spending is over budget', detail: `${formatGBP(alert.overBy)} past this month's budget`, to: pathForTab('budget'), action: 'Budget' };
     case 'no_budget':
@@ -96,19 +98,23 @@ const fromInsight = (insight: FinanceInsight): Omit<NeedsYouItem, 'key' | 'sever
 
 const ORDER: Record<AlertSeverity, number> = { critical: 0, warning: 1, info: 2 };
 
-export const needsYou = ({ alerts, fixes: suggested, rebalance, insights }: {
+export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBills }: {
   alerts: readonly FinanceAlert[];
   fixes: readonly TransactionFix[];
   rebalance: BudgetRebalanceProposal | null;
   insights: readonly FinanceInsight[];
+  /** Late bills are asked about one by one, so they need no line here. */
+  asksBills: boolean;
 }): NeedsYouItem[] => {
   const items: NeedsYouItem[] = [];
   // A payment nobody filed is already counted by its alert.
   const fixes = suggested.filter(isFixToFiled);
   for (const alert of alerts) {
+    if (alert.code === 'bills_overdue' && asksBills) continue;
     const words = fromAlert(alert);
     // One alert of each kind exists at a time, bar goals.
-    if (words) items.push({ key: alert.code === 'goal_off_track' ? `goal:${alert.goalId}` : alert.code, severity: alert.severity, ...words });
+    const goalId = alert.code === 'goal_off_track' ? alert.goalId : undefined;
+    if (words) items.push({ key: goalId ? `goal:${goalId}` : alert.code, goalId, severity: alert.severity, ...words });
   }
   if (fixes.length > 0) {
     const refunds = fixes.filter(fix => fix.kind === 'refund_match').length;

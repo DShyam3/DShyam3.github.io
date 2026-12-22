@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { toast as sonnerToast } from 'sonner';
 
-export type ToastActionElement = React.ReactElement;
+export type ToastActionElement = React.ReactElement | { label: string; onClick: () => void };
 
 export interface ToastProps {
   open?: boolean;
@@ -29,7 +29,8 @@ function toast({ title, description, variant, action, duration }: Toast) {
   const body = title && description ? description : undefined;
   const options = {
     description: body,
-    duration,
+    // One with something to press stays long enough to reach it.
+    duration: duration ?? (action ? 10_000 : undefined),
     ...(action ? { action } : {}),
   };
 

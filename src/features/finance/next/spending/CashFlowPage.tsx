@@ -17,6 +17,7 @@ import {
   spendBetween, spendRows, toCashRows, yearBefore, type RangeMode, type SpendRow,
 } from './cash-flow-model';
 import { InOutChart } from './InOutChart';
+import { SoFar } from './SoFar';
 import { YearCard } from './YearCard';
 
 // Lazy because it carries recharts.
@@ -291,6 +292,8 @@ export default function CashFlowPage() {
               {mode === 'year' && <YearCard year={year} months={months} today={today} />}
             </div>
           </div>
+
+          {to >= today && <SoFar today={today} />}
         </>
       )}
     </div>

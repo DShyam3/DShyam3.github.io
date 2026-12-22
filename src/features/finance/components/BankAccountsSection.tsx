@@ -4,6 +4,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useFinanceData } from '../FinanceDataContext';
 import { useSpendingLedger } from '../useSpendingLedger';
+import { useAskedToAdd } from '../next/add/useAskedToAdd';
 import { editedFields } from '../save-safety';
 import { useTrueLayer } from '../useTrueLayer';
 import { Button } from '@/components/ui/button';
@@ -88,6 +89,7 @@ export default function BankAccountsSection() {
   const [editRateText, setEditRateText] = useState('');
 
   const [isAddAccountOpen, setIsAddAccountOpen] = useState(false);
+  useAskedToAdd(() => setIsAddAccountOpen(true));
   const [isEditAccountOpen, setIsEditAccountOpen] = useState(false);
   const [isConnectionsOpen, setIsConnectionsOpen] = useState(false);
   const [showClosedAccounts, setShowClosedAccounts] = useState(false);

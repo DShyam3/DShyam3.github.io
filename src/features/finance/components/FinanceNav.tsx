@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Briefcase, Landmark, LayoutDashboard, Receipt, Target } from 'lucide-react';
+import { Briefcase, Landmark, LayoutDashboard, Plus, Receipt, Target } from 'lucide-react';
 import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
 import { SEG_BAR, SEG_OFF } from '../next/ui';
@@ -48,9 +48,15 @@ export function FinanceTopNav({ active }: { active: SurfaceKey }) {
   );
 }
 
-/** The same five along the bottom, where the top pill does not fit. */
-export function FinanceBottomNav({ active }: { active: SurfaceKey }) {
+/** The same five along the bottom, where the top pill does not fit, with Add under the thumb above them. */
+export function FinanceBottomNav({ active, onAdd }: { active: SurfaceKey; onAdd?: () => void }) {
   return (
+    <div className="relative">
+    {onAdd && (
+      <button type="button" aria-label="Add" onClick={onAdd} className={cn('absolute bottom-full right-4 mb-4 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-raised', FOCUS, 'focus-visible:ring-offset-2 focus-visible:ring-offset-background')}>
+        <Plus className="size-6" aria-hidden="true" />
+      </button>
+    )}
     <nav aria-label="Finance" className="grid grid-cols-5 bg-card shadow-card">
       {SURFACES.map(surface => {
         const Icon = ICON[surface.key];
@@ -73,6 +79,7 @@ export function FinanceBottomNav({ active }: { active: SurfaceKey }) {
         );
       })}
     </nav>
+    </div>
   );
 }
 

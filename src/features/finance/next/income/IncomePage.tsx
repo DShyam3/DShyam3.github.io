@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { formatDate } from '@/lib/format-date';
@@ -27,7 +27,7 @@ export default function IncomePage({ onMoreSettings }: { onMoreSettings: () => v
   const sub = incomeSubFromPath(pathname);
   const {
     deletePayslip, removeUnusedDocument, payslipReconciliations, mockTransactions,
-    savePayslipReconciliation, deletePayslipReconciliation, settings,
+    savePayslipReconciliation, deletePayslipReconciliation, settings, payslips,
   } = useFinanceData();
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const { toast } = useToast();
@@ -35,6 +35,15 @@ export default function IncomePage({ onMoreSettings }: { onMoreSettings: () => v
   const [setupOpen, setSetupOpen] = useState(false);
   const [detail, setDetail] = useState<Payslip | null>(null);
   const [sheet, setSheet] = useState<PayslipTarget | null>(null);
+  // A link to one payslip opens it once the list is here, and is then done.
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('slip');
+  useEffect(() => {
+    const slip = asked && payslips.find(p => p.id === asked);
+    if (!slip) return;
+    setDetail(slip);
+    setParams({}, { replace: true });
+  }, [asked, payslips, setParams]);
   // The row whose detail panel opened the edit sheet: the panel's Edit button is gone by the time the sheet closes.
   const returnRow = useRef<string | null>(null);
   const focusReturnRow = (event: Event) => {

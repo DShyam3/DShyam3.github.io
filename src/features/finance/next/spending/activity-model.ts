@@ -1,5 +1,6 @@
 /** The list, filters and small sums behind Spending, Activity. Pure: rows in, rows and pounds out. */
 
+import type { Cell } from '@/lib/csv';
 import { monthlyCashFlow } from '@/lib/finance/cash-flow';
 import { epochDay, getDaysInMonth } from '@/lib/finance/dates';
 import { canonicalMerchantName, resolveMerchant } from '@/lib/finance/merchant';
@@ -194,27 +195,27 @@ export function refundChoices(
     .map(({ tx }) => tx);
 }
 
-const csv = (value: string): string => `"${value.replace(/"/g, '""')}"`;
-
-export function paymentsCsv(
+/** Payments as rows for a spreadsheet, headings first. */
+export function paymentRows(
   transactions: readonly MockTransaction[],
   splits: Splits,
   bankAccounts: readonly BankAccount[],
   goals: readonly Goal[],
-): string {
+): Cell[][] {
   const accounts = new Map(bankAccounts.map(account => [account.id, account.name]));
   const goalNames = new Map(goals.map(goal => [goal.id, goal.name]));
-  const header = 'ID,Date,Name,Category,Amount,Account,Goal,Notes,Tags';
-  const rows = transactions.map(tx => [
-    tx.id,
-    tx.date,
-    csv(tx.name),
-    csv(splits.get(tx.id)?.map(part => `${part.category} ${part.amount.toFixed(2)}`).join('; ') ?? tx.category ?? ''),
-    tx.amount.toFixed(2),
-    csv(accounts.get(tx.bankAccountId || tx.accountId || '') ?? ''),
-    csv(goalNames.get(tx.goalId ?? '') ?? ''),
-    csv(tx.notes ?? ''),
-    csv((tx.tags ?? []).join(', ')),
-  ].join(','));
-  return [header, ...rows].join('\n');
+  return [
+    ['Date', 'Name', 'Category', 'Amount', 'Account', 'Goal', 'Notes', 'Tags', 'ID'],
+    ...transactions.map(tx => [
+      tx.date.slice(0, 10),
+      tx.name,
+      splits.get(tx.id)?.map(part => `${part.category} ${part.amount.toFixed(2)}`).join('; ') ?? tx.category ?? '',
+      tx.amount,
+      accounts.get(tx.bankAccountId || tx.accountId || '') ?? '',
+      goalNames.get(tx.goalId ?? '') ?? '',
+      tx.notes ?? '',
+      (tx.tags ?? []).join(', '),
+      tx.id,
+    ]),
+  ];
 }

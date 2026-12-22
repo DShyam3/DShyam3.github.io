@@ -300,15 +300,15 @@ const isEligiblePayment = (row: MockTransaction, todayDay: number, excludedIds: 
     && !isTransferLike(row);
 };
 
-/** Latest observed matching outflow, even when too few rows remain to infer cadence. */
-export const recurringPaymentEvidence = (
+/** Every observed outflow that matches a bill, newest first. */
+export const recurringPayments = (
   transactions: readonly MockTransaction[],
   bill: RecurringBill,
   today: string,
   excludedIds: ReadonlySet<string> = new Set(),
-): MockTransaction | undefined => {
+): MockTransaction[] => {
   const todayDay = epochDay(today);
-  if (todayDay === undefined) return undefined;
+  if (todayDay === undefined) return [];
   return transactions.filter(row => {
     if (!isEligiblePayment(row, todayDay, excludedIds)) return false;
     const name = row.merchant?.trim() || row.name.trim();
@@ -318,8 +318,12 @@ export const recurringPaymentEvidence = (
     if (bill.linkedAccountId && bill.linkedAccountId !== accountId) return false;
     return [bill.name, bill.provider].some(value => !!value && normalizeName(value) === normalizeName(name));
   }).sort((a, b) => compare(b.date, a.date) || compare(a.id, b.id)
-    || a.amount - b.amount || compare(a.merchant ?? '', b.merchant ?? '') || compare(a.name, b.name))[0];
+    || a.amount - b.amount || compare(a.merchant ?? '', b.merchant ?? '') || compare(a.name, b.name));
 };
+
+/** Latest observed matching outflow, even when too few rows remain to infer cadence. */
+export const recurringPaymentEvidence = (...args: Parameters<typeof recurringPayments>): MockTransaction | undefined =>
+  recurringPayments(...args)[0];
 
 const cadences: { frequency: RecurringBill['frequency']; min: number; max: number; days: number; support: number }[] = [
   { frequency: 'weekly', min: 5, max: 9, days: 7, support: 3 },

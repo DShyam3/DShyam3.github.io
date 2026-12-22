@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BankAccount, MockTransaction } from '../../finance-types';
 import {
-  axisStep, filterPayments, guessedCategories, monthRange, needsCategory, paymentDays, paymentMonths, paymentsCsv,
+  axisStep, filterPayments, guessedCategories, monthRange, needsCategory, paymentDays, paymentMonths, paymentRows,
   refundChoices, shopYear, spentInMonth, wholeMonth, type PaymentFilter,
 } from './activity-model';
 
@@ -135,12 +135,12 @@ describe('refundChoices', () => {
   });
 });
 
-describe('paymentsCsv', () => {
-  it('writes one line for a split payment, with its parts', () => {
+describe('paymentRows', () => {
+  it('writes one row for a split payment, with its parts', () => {
     const row = tx('a', '2026-12-01', 64.2, { name: 'Green "leaf", Market', accountId: 'x' });
     const splits = new Map([['a', [{ category: 'Groceries', amount: 41.7 }, { category: 'Home', amount: 22.5 }]]]);
-    expect(paymentsCsv([row], splits, [{ id: 'x', name: 'Everyday' } as BankAccount], []).split('\n')[1])
-      .toBe('a,2026-12-01,"Green ""leaf"", Market","Groceries 41.70; Home 22.50",64.20,"Everyday","","",""');
-    expect(paymentsCsv([], noSplits, [], [])).toBe('ID,Date,Name,Category,Amount,Account,Goal,Notes,Tags');
+    expect(paymentRows([row], splits, [{ id: 'x', name: 'Everyday' } as BankAccount], [])[1])
+      .toEqual(['2026-12-01', 'Green "leaf", Market', 'Groceries 41.70; Home 22.50', 64.2, 'Everyday', '', '', '', 'a']);
+    expect(paymentRows([], noSplits, [], [])).toHaveLength(1);
   });
 });

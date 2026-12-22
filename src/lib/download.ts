@@ -1,3 +1,18 @@
+/** Save bytes made or fetched here under the name given. */
+export function saveFile(blob: Blob, filename: string): void {
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+
+  // Safari reads the blob after the click returns, so hold the URL a moment
+  // rather than revoking it immediately.
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+}
+
 /**
  * Save a file the browser would otherwise just navigate to.
  *
@@ -16,18 +31,7 @@ async function saveBlob(url: string, filename: string): Promise<boolean> {
     const response = await fetch(url);
     if (!response.ok) return false;
 
-    const blob = await response.blob();
-    const objectUrl = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = objectUrl;
-    anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-
-    // Safari reads the blob after the click returns, so hold the URL a moment
-    // rather than revoking it immediately.
-    setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+    saveFile(await response.blob(), filename);
     return true;
   } catch {
     // Storage without CORS, an offline tab, a blocked request: the caller has

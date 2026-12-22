@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { trainTransactionClassifier } from './tx-classifier';
-import { buildMerchantDossier, buildTransactionFixes, refundFingerprint } from './tx-fixes';
+import { buildTransactionFixes, refundFingerprint } from './tx-fixes';
 
 describe('buildTransactionFixes', () => {
   it('names a refund the way dismissed ones are already stored', () => {
@@ -52,35 +52,5 @@ describe('buildTransactionFixes', () => {
       { id: 'fuel', name: 'SAINSBURYS PETROL', category: 'Transportation', storedCategory: 'Wants', amount: 60, date: '2026-11-01' }];
     const classifier = trainTransactionClassifier(txs);
     expect(buildTransactionFixes({ transactions: txs, classifier }).some(f => f.kind === 'category_fix' && f.transactionId === 'fuel')).toBe(false);
-  });
-});
-
-describe('buildMerchantDossier', () => {
-  it('aggregates lifetime spend, visits, refunds, and monthly series across variants', () => {
-    const dossier = buildMerchantDossier(
-      [
-        { id: '1', name: 'TESCO EXPRESS 2841', amount: 20, date: '2025-11-05' },
-        { id: '2', name: 'TESCO STORES 991', amount: 40, date: '2025-11-20' },
-        { id: '3', name: 'Tesco', amount: -10, date: '2025-12-01' },
-        { id: '4', name: 'Pret A Manger', amount: 5, date: '2025-12-02' },
-      ],
-      'TESCO EXPRESS 2841',
-    );
-    expect(dossier.canonicalName).toBe('Tesco');
-    expect(dossier.visitCount).toBe(2);
-    expect(dossier.totalSpend).toBe(60);
-    expect(dossier.totalRefunds).toBe(10);
-    expect(dossier.netSpend).toBe(50);
-    expect(dossier.averageBasket).toBe(30);
-    expect(dossier.monthlySeries).toEqual([{ month: '2025-11', spend: 60 }]);
-  });
-
-  it('opens a row by its own slug, so a person named Costa is not shown as the shop', () => {
-    const rows = [
-      { id: '1', name: 'COSTA J', amount: 40, date: '2026-11-05' },
-      { id: '2', name: 'COSTA COFFEE LEEDS', amount: 4, date: '2026-11-06' },
-    ];
-    expect(buildMerchantDossier(rows, 'costa-j')).toMatchObject({ slug: 'costa-j', canonicalName: 'Costa J', totalSpend: 40 });
-    expect(buildMerchantDossier(rows, 'costa')).toMatchObject({ canonicalName: 'Costa Coffee', totalSpend: 4 });
   });
 });

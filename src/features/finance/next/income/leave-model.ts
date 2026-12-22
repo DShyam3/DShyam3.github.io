@@ -263,13 +263,11 @@ export const planHeadline = ({
   return remaining > 0 ? `All planned. ${leaveDaysLabel(remaining)} left to use as you like.` : 'Your allowance is fully booked.';
 };
 
-export interface StripCell {
-  kind: 'leave' | 'planned' | 'bank' | 'off';
-}
-
 export interface BreakRow {
   key: string;
   label: string;
+  start: string;
+  end: string;
   dates: string;
   back: string;
   leave: number;
@@ -284,7 +282,6 @@ export interface BreakRow {
   /** The open breaks this row joins on to. Without them booked too, the dates shown do not hold. */
   needs?: string;
   ratio: string;
-  strip: StripCell['kind'][];
   state: 'booked' | 'open';
   /** The suggestion behind an open row. */
   bridge?: OptimalHolidayBridge;
@@ -321,7 +318,7 @@ export interface BreakRowsInput {
 }
 
 /** "3 off", or "3 more off" when the rest of the break is already counted elsewhere. */
-export const offLabel = (off: number, extra = false): string => `${off}${extra ? ' more' : ''} off`;
+export const offLabel = (off: number, extra = false): string => `${fmtDays(off)}${extra ? ' more' : ''} off`;
 
 const altLabel = (a: OptimalHolidayBridge, off: number): string => {
   const nextYear = a.nextYearLeaveDays ? ` + ${fmtDays(a.nextYearLeaveDays)} next yr` : '';
@@ -343,18 +340,6 @@ export function buildBreakRows({
   const workingDays = (list: readonly UserHoliday[]) =>
     new Set(list.flatMap(h => [...calendarDays(h.startDate, h.endDate)].map(d => d.iso)).filter(iso => !isOff(iso)));
   const bookings = existingHolidays.filter(h => h.type !== 'sick');
-  const booked = workingDays(bookings);
-  const strip = (start: string, end: string): BreakRow['strip'] => {
-    const s = calendarParts(start);
-    const e = calendarParts(end);
-    if (!s || !e) return [];
-    const out: BreakRow['strip'] = [];
-    for (let epoch = s.epoch; epoch <= e.epoch; epoch++) {
-      const iso = isoOfEpochDay(epoch);
-      out.push(!isOff(iso) ? (booked.has(iso) ? 'leave' : 'planned') : bank.has(iso) && weekdayIndex(iso) < 5 ? 'bank' : 'off');
-    }
-    return out;
-  };
 
   // One that takes no leave from this year has nothing to explain here.
   const carriedOn = new Set(continuing.filter(b => b.leaveDaysInYear > 0));
@@ -373,13 +358,14 @@ export function buildBreakRows({
     return {
       key: `booked-${b.startDate}`,
       label: tripName(b.occasions),
+      start: b.startDate,
+      end: b.endDate,
       dates: dateSpan(b.startDate, b.endDate),
       back: shortWeekday(nextWorkingDay(b.endDate, isOff)),
       leave: b.leaveDaysInYear,
       ...(otherYearLeave > 0 && (carriedOn.has(b) ? { lastYearLeave: otherYearLeave } : { nextYearLeave: otherYearLeave })),
       off: b.daysOff,
       ratio: ratio(b.daysOff, b.leaveDays),
-      strip: strip(b.startDate, b.endDate),
       state: 'booked',
       ...(nearbyTip ? { nearbyTip } : {}),
     };
@@ -448,6 +434,8 @@ export function buildBreakRows({
     rows.push({
       key: `open-${b.id}`,
       label: b.usesBirthdayDay ? `${b.label} (uses your birthday day)` : b.label,
+      start: b.breakStartDate,
+      end: b.breakEndDate,
       dates: dateSpan(b.breakStartDate, b.breakEndDate),
       back: shortWeekday(b.returnToWorkDate),
       leave: b.leaveDaysRequired + (b.usesBirthdayDay ? 1 : 0),
@@ -456,14 +444,13 @@ export function buildBreakRows({
       ...(off < b.totalDaysOff ? { extra: true } : {}),
       ...(needs.length > 0 ? { needs: needs.join(' and ') } : {}),
       ratio: ratio(off, b.workingDaysBooked),
-      strip: strip(b.breakStartDate, b.breakEndDate),
       state: 'open',
       bridge: b,
       alt: alt ? altLabel(alt.bridge, alt.off) : undefined,
       ...(alt ? { altBridge: alt.bridge } : {}),
     });
   });
-  return rows.sort((a, b) => (a.bridge?.breakStartDate ?? a.key.slice(7)).localeCompare(b.bridge?.breakStartDate ?? b.key.slice(7)));
+  return rows.sort((a, b) => a.start.localeCompare(b.start));
 }
 
 export interface CompareInput {
@@ -712,10 +699,10 @@ export function rebuildBooking(draft: BookingDraft, ctx: BookingContext, idSeed:
   if (stranded) {
     return fail('Birthday day off inside this leave', `Your birthday day off on ${shortDate(stranded.startDate)} is inside this leave. Move or remove it first.`);
   }
-  const result = buildBooking(draft, ctx, idSeed);
-  if (!result.ok) return result;
   const was = draftFromHoliday(editing);
   const same = draft.kind === was.kind && draft.start === was.start && end === was.end && (draft.kind !== 'half' || draft.halfDay === was.halfDay);
+  const result = buildBooking(draft, ctx, idSeed, same);
+  if (!result.ok) return result;
   return {
     ...result,
     holidays: result.holidays.map(h => (h.id === `hol_${idSeed}` ? { ...h, id: editing.id, ...(same ? { count: editing.count } : {}) } : h)),
@@ -724,7 +711,11 @@ export function rebuildBooking(draft: BookingDraft, ctx: BookingContext, idSeed:
 
 /** The saved list for a new booking: every existing entry kept, the booking
  *  added in the shape the old tracker saves, a birthday attached the same way. */
-export function buildBooking(draft: BookingDraft, ctx: BookingContext, idSeed: number): BookingResult {
+const bookingDaysBetween = (start: string, end: string, ctx: BookingContext): number =>
+  calculateWorkingDaysInRange(start, end, bankFor(start, end, ctx));
+
+/** `sameDays`: an entry keeping its days, which may already overlap another and must still take a new name. */
+export function buildBooking(draft: BookingDraft, ctx: BookingContext, idSeed: number, sameDays = false): BookingResult {
   const { kind, start } = draft;
   const end = kind === 'holiday' || kind === 'sick' ? draft.end : start;
   if (!start || !end) return fail('Missing dates', 'Start and end dates are required.');
@@ -737,6 +728,14 @@ export function buildBooking(draft: BookingDraft, ctx: BookingContext, idSeed: n
   const year = calendarParts(start)!.year;
   const type = kind === 'half' ? 'holiday' : kind;
   const halfDay = kind === 'half' ? draft.halfDay : undefined;
+
+  // Two halves of one day are two bookings; anything else on the same working day would be counted twice.
+  const twice = kind === 'birthday' || sameDays ? undefined : existing.find(h =>
+    h.type !== 'birthday' && (h.type === 'sick') === (kind === 'sick')
+    && !(halfDay && h.halfDay && h.halfDay !== halfDay)
+    && h.startDate <= end && h.endDate >= start
+    && bookingDaysBetween(h.startDate > start ? h.startDate : start, h.endDate < end ? h.endDate : end, ctx) > 0);
+  if (twice) return fail(kind === 'sick' ? 'Already recorded' : 'Already booked', `"${twice.occasion}" is on ${dateSpan(twice.startDate, twice.endDate)}. Edit or remove it, or pick other days.`);
 
   if (kind === 'birthday') {
     const taken = existing.find(h => h.type === 'birthday' && calendarParts(h.startDate)?.year === year);

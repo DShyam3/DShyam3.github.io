@@ -1,0 +1,177 @@
+import { describe, expect, it } from 'vitest';
+import { applyTransactionSplits } from '@/lib/finance/tx-splits';
+import type { BankAccount, BudgetCategory, Debt, Goal, MockTransaction, RecurringBill } from '../../finance-types';
+import type { Payslip } from '@/lib/finance/payslip';
+import { addMonths, buildLinks, categoryKey, keyOf, shopKey, splitKey, THING_KINDS, type LinkData } from './things';
+
+const tx = (id: string, date: string, name: string, amount: number, category = 'Groceries', more: Partial<MockTransaction> = {}): MockTransaction =>
+  ({ id, date, name, amount, category, isReviewed: true, bankAccountId: 'card', ...more });
+const account = (id: string, type: BankAccount['type'], balance: number, more: Partial<BankAccount> = {}): BankAccount =>
+  ({ id, name: id, type, issuer: 'Bank', balance, annualFee: 0, ...more });
+const bill = (id: string, name: string, amount: number, more: Partial<RecurringBill> = {}): RecurringBill =>
+  ({ id, name, amount, dueDate: 24, isPaid: false, frequency: 'monthly', ...more });
+
+const payments = [
+  tx('t1', '2026-12-20', 'Corner Shop', 40),
+  tx('t2', '2026-12-02', 'Corner Shop', 10.1),
+  tx('t3', '2026-11-05', 'Corner Shop', 25),
+  tx('t4', '2026-12-10', 'Big Store', 100, 'Shopping'),
+  tx('t5', '2026-12-18', 'To savings', 300, 'Transfer', { bankAccountId: 'everyday' }),
+  tx('t6', '2026-12-01', 'Northfield Ltd', -2000, 'Income', { bankAccountId: 'everyday' }),
+  tx('t7', '2026-12-03', 'Fibre Co', 30, 'Broadband', { bankAccountId: 'everyday' }),
+  tx('t8', '2026-12-29', 'Corner Shop', 999),
+];
+const ledger = payments.filter(p => p.id !== 't5');
+const budgets: BudgetCategory[] = [
+  { id: 'food', name: 'Food', budgeted: 45, group: 'needs', items: [{ id: 'groceries', name: 'Groceries', budgeted: 45, spent: 0 }] },
+  { id: 'home', name: 'Home', budgeted: 30, group: 'needs', items: [{ id: 'net', name: 'Broadband', budgeted: 30, spent: 0 }] },
+];
+const goal: Goal = { id: 'g1', name: 'Rainy day', targetAmount: 1000, currentAmount: 400, targetDate: '2027-12-01', monthlyContribution: 100, contributions: [{ id: 'c1', amount: 100, date: '2026-12-01', bankAccountId: 'saver' }] };
+const debts: Debt[] = [
+  { id: 'd1', name: 'Car loan', type: 'auto', lender: 'Motor Bank', originalAmount: 1000, balance: 600, interestRate: 5, minPayment: 50, repaymentType: 'amortising', draws: [] },
+  { id: 'd2', name: 'Student loan', type: 'student', lender: '', originalAmount: 5000, balance: 5400, interestRate: 5, minPayment: 0, repaymentType: 'income_contingent', draws: [] },
+];
+const slip: Payslip = { id: 'p1', payDate: '2026-12-01', gross: 2600, incomeTax: 300, nationalInsurance: 150, pensionEmployee: 100, pensionEmployer: 100, studentLoan: 50, otherDeductions: 0, net: 2000 };
+
+const data = (more: Partial<LinkData> = {}): LinkData => ({
+  today: '2026-12-22',
+  payments, ledger, ownMoney: new Set(['t5']),
+  categoryLedger: applyTransactionSplits(ledger, new Map([['t4', [{ category: 'Gifts', amount: 60 }, { category: 'Groceries', amount: 40 }]]])),
+  accounts: [account('everyday', 'checking', 900), account('card', 'credit', -150, { creditLimit: 1000 }), account('saver', 'savings', 400)],
+  bills: [
+    bill('b1', 'Fibre Co', 30, { dueDate: 3, linkedAccountId: 'everyday', category: 'Broadband' }),
+    bill('b2', 'Card payment', 150, { paysAccountId: 'card' }),
+    bill('b3', 'Car loan', 50, { dueDate: 20 }),
+    bill('b4', 'Boiler cover', 60, { frequency: 'annually', dueMonth: 3 }),
+    bill('b5', 'Old gym', 20, { status: 'inactive' }),
+  ],
+  billsReady: true,
+  budgets, budgetOf: b => b.budgeted, goals: [goal], debts, payslips: [slip], payslipPayments: new Map([['p1', 't6']]),
+  ...more,
+});
+const links = buildLinks(data());
+
+describe('keys', () => {
+  it('reads back what it writes, and nothing else', () => {
+    expect(splitKey(keyOf('category', 'Food: out'))).toEqual({ kind: 'category', id: 'Food: out' });
+    for (const bad of [undefined, 7, '', 'shop', 'nonsense:1', '__proto__:x']) expect(splitKey(bad)).toBeNull();
+  });
+  it('counts months across a year end', () => {
+    expect([addMonths('2026-12', 1), addMonths('2026-01', -1), addMonths('2026-03', -14)]).toEqual(['2027-01', '2025-12', '2025-01']);
+  });
+});
+
+describe('views', () => {
+  it('sums a shop for the month, and leaves out a payment dated ahead', () => {
+    const shop = links.view(keyOf('shop', 'corner-shop'))!;
+    expect([shop.figure, shop.note, shop.payments]).toEqual(['£50.10', 'in December, 2 payments', ['t1', 't2']]);
+    expect(shop.bars!.months).toHaveLength(12);
+    expect(shop.bars!.months.slice(-2).map(m => m.value)).toEqual([25, 50.1]);
+  });
+  it('moves the figure and the payments to a pressed month', () => {
+    const shop = links.view(keyOf('shop', 'corner-shop'), '2026-11')!;
+    expect([shop.figure, shop.note, shop.payments]).toEqual(['£25.00', 'in November, 1 payment', ['t3']]);
+  });
+  it('opens an old shop on its last month, not on twelve empty ones', () => {
+    const old = [tx('o1', '2023-05-04', 'Old Cafe', 8)];
+    const shop = buildLinks(data({ payments: old, ledger: old, categoryLedger: old })).view(keyOf('shop', 'old-cafe'))!;
+    expect([shop.bars!.on, shop.figure, shop.note]).toEqual(['2023-05', '£8.00', 'in May 2023, 1 payment']);
+  });
+  it('counts a budget group with its lines, a split payment as its part, and says when it is over', () => {
+    const food = links.view(categoryKey('food'))!;
+    expect([food.name, food.figure, food.note, food.bad]).toEqual(['Food', '£90.10', 'in December, £45.10 over £45.00', true]);
+    expect(food.payments).toEqual(['t1', 't4', 't2']);
+    expect(food.links).toContain('category:Groceries');
+    expect(links.view(categoryKey('Gifts'))!.figure).toBe('£60.00');
+  });
+  it('gives a split payment every category it was filed under', () => {
+    expect(links.view(keyOf('payment', 't4'))!.links).toEqual(expect.arrayContaining(['category:Gifts', 'category:Groceries', 'shop:big-store', 'account:card', 'month:2026-12']));
+  });
+  it('joins pay to its payslip, both ways', () => {
+    expect(links.view(keyOf('payment', 't6'))!.links[0]).toBe('payslip:p1');
+    const pay = links.view(keyOf('payslip', 'p1'))!;
+    expect(pay.links).toEqual(expect.arrayContaining(['payment:t6', 'account:everyday', 'month:2026-12']));
+    expect(pay.parts!.find(p => p.key === 'loan')!.to).toBe('debt:d2');
+    expect(links.view(keyOf('account', 'everyday'))!.links).toContain('payslip:p1');
+  });
+  it('says where a bill stands and what it pays', () => {
+    expect(links.view(keyOf('bill', 'b1'))).toMatchObject({ note: 'a month, paid', bad: false, payments: ['t7'] });
+    expect(links.view(keyOf('bill', 'b2'))).toMatchObject({ note: 'a month, due 24 Dec' });
+    expect(links.view(keyOf('bill', 'b3'))).toMatchObject({ note: 'a month, late, was due 20 Dec', bad: true });
+    expect(links.view(keyOf('bill', 'b3'))!.links).toContain('debt:d1');
+    expect(links.view(keyOf('account', 'card'))!.links[0]).toBe('bill:b2');
+    expect(links.view(keyOf('bill', 'b4'))).toMatchObject({ note: 'a year, due 24 Mar' });
+    expect(links.view(keyOf('bill', 'b5'))).toBeNull();
+    expect(links.view(keyOf('bills', 'all'))).toMatchObject({ figure: '£230.00', note: 'in December, £200.00 still to pay', share: { value: 30, of: 230 } });
+  });
+  it('does not read a payment as a bill paid until everything has loaded', () => {
+    expect(buildLinks(data({ billsReady: false })).view(keyOf('bill', 'b1'))!.note).toBe('a month, late, was due 3 Dec');
+  });
+  it('measures a card against its limit, a goal against its target, and a loan that grew against nothing', () => {
+    expect(links.view(keyOf('account', 'card'))).toMatchObject({ figure: '−£150.00', note: '15% of a £1,000 limit' });
+    expect(links.view(keyOf('goal', 'g1'))).toMatchObject({ note: 'of £1,000, there by June 2027', share: { value: 400, of: 1000 } });
+    expect(links.view(keyOf('debt', 'd1'))!.share).toEqual({ value: 400, of: 1000 });
+    expect(links.view(keyOf('debt', 'd2'))!.share).toBeUndefined();
+  });
+  it('keeps a month as Cash flow counts it, without the transfer', () => {
+    const december = links.view(keyOf('month', '2026-12'))!;
+    // 2,000 in; 40 + 10.10 + 100 + 30 out, and the payment dated the 29th is this month's too on Cash flow.
+    expect(december.links).toEqual(expect.arrayContaining(['payslip:p1', 'bills:all']));
+    expect(december.payments).not.toContain('t5');
+    expect(december.bars!.on).toBe('2026-12');
+  });
+});
+
+describe('every link', () => {
+  it('leads to a thing that opens', () => {
+    const seen = new Set<string>();
+    const walk = (key: string) => {
+      if (seen.has(key)) return;
+      seen.add(key);
+      const view = links.view(key);
+      expect(view, key).not.toBeNull();
+      expect(view!.page.to).toMatch(/^\/finance/);
+      for (const next of [...view!.links, ...view!.payments.map(id => keyOf('payment', id)), ...(view!.parts ?? []).flatMap(p => (p.to ? [p.to] : []))]) walk(next);
+    };
+    walk('month:2026-12');
+    const kinds = new Set([...seen].map(key => splitKey(key)!.kind));
+    expect([...THING_KINDS].filter(kind => kind !== 'safe' && !kinds.has(kind))).toEqual([]);
+  });
+  it('is null for something deleted', () => {
+    for (const key of ['shop:gone', 'bill:gone', 'account:', 'payment:t99', 'month:2026-13', 'month:2019-01', 'category:Nope']) expect(links.view(key), key).toBeNull();
+  });
+});
+
+describe('find', () => {
+  it('puts a name that starts with the words first', () => {
+    expect(links.find('car')).toEqual(['bill:b2', 'bill:b3', 'account:card', 'debt:d1']);
+    expect(links.find('loan')).toEqual(['bill:b3', 'debt:d1', 'debt:d2']);
+  });
+  it('finds a payment by its amount, a month, and nothing for nothing', () => {
+    expect(links.find('£100')[0]).toBe('payment:t4');
+    expect(links.find('dec')).toEqual(['month:2026-12', 'payslip:p1']);
+    expect(links.find('  ')).toEqual([]);
+  });
+});
+
+it('keeps a person apart from the shop that shares their name', () => {
+  const rows = [tx('a', '2026-12-05', 'COSTA J', 40), tx('b', '2026-12-06', 'COSTA COFFEE LEEDS', 4)];
+  const both = buildLinks(data({ payments: rows, ledger: rows, categoryLedger: rows }));
+  expect(both.view(keyOf('shop', 'costa-j'))).toMatchObject({ name: 'Costa J', figure: '£40.00' });
+  expect(both.view(keyOf('shop', 'costa'))).toMatchObject({ name: 'Costa Coffee', figure: '£4.00' });
+});
+
+it('goes by the next date for a weekly bill, whatever was paid earlier in the month', () => {
+  const weekly = buildLinks(data({ bills: [bill('w', 'Window cleaner', 15, { frequency: 'weekly', isPaid: false, lastPaidDate: '2026-12-15' })] }));
+  expect([weekly.brief(keyOf('bill', 'w'))!.figure, weekly.due('w')]).toEqual(['£15.00, due today', '2026-12-22']);
+});
+
+it('keeps shops apart when their names have no Latin letters', () => {
+  const far = [tx('a', '2026-12-02', '滴滴', 10), tx('b', '2026-12-03', '寿司屋', 20)];
+  const both = buildLinks(data({ payments: far, ledger: far, categoryLedger: far }));
+  expect([both.view(shopKey('滴滴'))?.figure, both.view(shopKey('寿司屋'))?.figure]).toEqual(['£10.00', '£20.00']);
+});
+
+it('says what each payment counts for, so an export adds up to the card', () => {
+  expect([...links.view(keyOf('category', 'Groceries'))!.counted!]).toEqual([['t1', 40], ['t4', 40], ['t2', 10.1]]);
+});

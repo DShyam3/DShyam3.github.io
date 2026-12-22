@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { FinanceAlert } from '@/lib/finance';
 import { needsYou } from './needs-you';
 
-const none = { alerts: [], fixes: [], rebalance: null, insights: [] };
+const none = { alerts: [], fixes: [], rebalance: null, insights: [], asksBills: true };
 const fix = (kind: 'refund_match' | 'category_fix', fromCategory = 'Travel') => ({ kind, fingerprint: kind, fromCategory }) as never;
 const suggestion = (categoryName: string, direction: 'up' | 'down' = 'up') => ({
   categoryId: categoryName, categoryName, currentBudget: 200, suggestedBudget: 260, delta: 60, threeMonthAvg: 258.4, direction, monthlyHistory: [],
@@ -15,6 +15,7 @@ describe('needsYou', () => {
 
   it('puts the worst first and keeps the given order within a severity', () => {
     const items = needsYou({
+      ...none,
       alerts: [
         { code: 'no_budget', severity: 'info' },
         { code: 'bills_overdue', severity: 'critical', count: 2, total: 39.9 },
@@ -24,13 +25,17 @@ describe('needsYou', () => {
       rebalance: { fingerprint: 'drift', suggestions: [suggestion('Groceries')], netMonthlyDelta: 60, months: [] },
       insights: [{ code: 'subscription_price_hike', fingerprint: 'hike', severity: 'warning', merchantName: 'Music', from: 10.99, to: 11.99, deltaPercent: 9, changedOn: '2026-12-01' }],
     });
-    expect(items.map(i => i.key)).toEqual(['bills_overdue', 'over_budget', 'fixes', 'hike', 'no_budget', 'drift']);
-    expect(items[2]).toMatchObject({ title: '3 payments to fix', detail: '1 refund to match and 2 categories to change', to: '/finance/spending/review?show=fixes' });
-    expect(items[5]).toMatchObject({ title: 'Groceries budget looks low', detail: '£258.40 a month lately, £200.00 set' });
+    expect(items.map(i => i.key)).toEqual(['over_budget', 'fixes', 'hike', 'no_budget', 'drift']);
+    expect(items[1]).toMatchObject({ title: '3 payments to fix', detail: '1 refund to match and 2 categories to change', to: '/finance/spending/review?show=fixes' });
+    expect(items[4]).toMatchObject({ title: 'Groceries budget looks low', detail: '£258.40 a month lately, £200.00 set' });
   });
 
   it('leaves out bills due soon, which Coming up already lists', () => {
     expect(needsYou({ ...none, alerts: [{ code: 'bills_due_soon', severity: 'warning', count: 1, total: 10, withinDays: 7 }] })).toEqual([]);
+  });
+
+  it('says bills are late when they cannot be asked about one by one', () => {
+    expect(needsYou({ ...none, asksBills: false, alerts: [{ code: 'bills_overdue', severity: 'critical', count: 1, total: 25 }] })).toMatchObject([{ title: '1 bill looks late', detail: '£25.00 in all' }]);
   });
 
   it('lets only spotted items be hidden', () => {

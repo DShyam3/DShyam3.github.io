@@ -1,0 +1,224 @@
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { matchesCategoryRule } from '@/lib/finance';
+import { toISODate } from '@/lib/finance/dates';
+import { resolveMerchant } from '@/lib/finance/merchant';
+import { tickIsForEarlierDate } from '@/lib/finance/recurring-detection';
+import { openAndDownload } from '@/lib/download';
+import { useFinanceData } from '../../FinanceDataContext';
+import type { Goal } from '../../finance-types';
+import { signedDocumentUrl } from '../../finance-storage';
+import { formatGBP } from '../../utils/calculations';
+import { CategorySelect, useCategoryOptions } from '../spending/CategorySelect';
+import { usePaymentEditor } from '../spending/usePaymentEditor';
+import { canTick } from '../today/today-model';
+import { useThings } from './context';
+import { splitKey, type ThingKey } from './things';
+
+/** What can be changed about a thing without leaving its card. Nothing for a thing that is only added up. */
+export function ThingEdits({ thing, onGone }: { thing: ThingKey; onGone: () => void }): ReactNode {
+  const { kind, id } = splitKey(thing)!;
+  switch (kind) {
+    case 'payment': return <PaymentEdits id={id} onGone={onGone} />;
+    case 'shop': return <ShopEdits slug={id} />;
+    case 'category': return <CategoryEdits name={id} />;
+    case 'account': return <AccountEdits id={id} />;
+    case 'bill': return <BillEdits id={id} />;
+    case 'goal': return <GoalEdits id={id} />;
+    case 'debt': return <DebtEdits id={id} />;
+    case 'payslip': return <PayslipFile id={id} />;
+    default: return null;
+  }
+}
+
+/** £1,234.50 as typed, or null for anything that is not an amount of nought or more. */
+const poundsOf = (text: string): number | null => {
+  const clean = text.replace(/[£,\s]/g, '');
+  return /^\d+(\.\d{0,2})?$|^\.\d{1,2}$/.test(clean) ? Math.round(Number(clean) * 100) / 100 : null;
+};
+
+/** One amount and its button. Saved by Enter or the button, never while half typed. */
+function MoneyField({ label, value, action = 'Save', onSave }: {
+  label: string;
+  /** The saved amount. Without one the field starts, and ends, empty. */
+  value?: number;
+  action?: string;
+  /** False when it did not save, which keeps what was typed. */
+  onSave: (amount: number) => unknown;
+}) {
+  const field = useId();
+  const saved = value === undefined ? '' : value.toFixed(2);
+  const [text, setText] = useState(saved);
+  const [was, setWas] = useState(saved);
+  const [busy, setBusy] = useState(false);
+  // A figure changed elsewhere, or by this save, replaces what is shown.
+  if (was !== saved) { setWas(saved); setText(saved); }
+  const amount = poundsOf(text);
+  const changed = amount !== null && (value === undefined ? amount > 0 : amount !== value);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!changed || busy) return;
+    setBusy(true);
+    try {
+      const saved = await onSave(amount);
+      if (value === undefined && saved !== false) setText('');
+    } finally { setBusy(false); }
+  };
+  return (
+    <form onSubmit={e => void submit(e)} className="flex min-w-0 flex-1 flex-col gap-1">
+      <label htmlFor={field} className="text-xs text-muted-foreground">{label}</label>
+      <span className="flex gap-2">
+        <Input id={field} inputMode="decimal" value={text} placeholder="0.00" onChange={e => setText(e.target.value)} className="min-h-11 min-w-0 flex-1 tabular-nums" />
+        {/* Not `disabled`: that would drop keyboard focus when a save puts it back. */}
+        <Button type="submit" variant={changed ? 'default' : 'secondary'} aria-disabled={!changed || busy} className="h-11 shrink-0 aria-disabled:opacity-50">{action}</Button>
+      </span>
+    </form>
+  );
+}
+
+function PaymentEdits({ id, onGone }: { id: string; onGone: () => void }) {
+  const { mockTransactions } = useFinanceData();
+  const { panel, dialogs } = usePaymentEditor(ids => { if (ids.has(id)) onGone(); });
+  const payment = mockTransactions.find(tx => tx.id === id);
+  return payment ? <>{panel(payment, true)}{dialogs}</> : null;
+}
+
+function ShopEdits({ slug }: { slug: string }) {
+  const { mockTransactions, categoryRules, saveCategoryRule } = useFinanceData();
+  const { links } = useThings();
+  const categories = useCategoryOptions();
+  const [busy, setBusy] = useState(false);
+  const text = links().mark(`shop:${slug}`);
+  const newest = mockTransactions.find(tx => (tx.merchant || tx.name) === text);
+  if (!text || !newest) return null;
+  const rule = categoryRules.find(r => matchesCategoryRule(newest, r));
+  const save = (category: string) => {
+    if (busy) return;
+    setBusy(true);
+    void saveCategoryRule({ ...rule, merchant_pattern: rule?.merchant_pattern ?? (newest.merchant || resolveMerchant(newest.name).label || newest.name).trim(), category }).finally(() => setBusy(false));
+  };
+  return (
+    <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+      <span>Always file under</span>
+      <CategorySelect label="Always file under" value={rule?.category ?? ''} onChange={save} options={categories} placeholder="No rule yet" className="!min-h-11 w-full rounded-lg text-sm text-foreground" />
+    </div>
+  );
+}
+
+function CategoryEdits({ name }: { name: string }) {
+  const { budgetCategories, setBudgetCategories, saveDataToSupabase } = useFinanceData();
+  const group = budgetCategories.find(b => b.name.trim().toLowerCase() === name.trim().toLowerCase());
+  // A savings budget is the sum of its lines, so it is set on them.
+  if (!group || group.group === 'savings') return null;
+  return (
+    <MoneyField
+      label="Budget each month"
+      value={group.budgeted || 0}
+      onSave={budgeted => {
+        const updated = budgetCategories.map(b => (b.id === group.id ? { ...b, budgeted } : b));
+        setBudgetCategories(updated);
+        return saveDataToSupabase('budget', updated);
+      }}
+    />
+  );
+}
+
+function AccountEdits({ id }: { id: string }) {
+  const { bankAccounts, setBankAccounts, saveDataToSupabase, currentLoadGenerations, fetchSupabaseData } = useFinanceData();
+  const account = bankAccounts.find(a => a.id === id);
+  // A linked bank sends its own balance, and would put it back.
+  if (!account || account.closedOn || /^tl_(acc|card)_/.test(id)) return null;
+  const card = account.type === 'credit';
+  if (!card && account.balance < 0) return null;
+  return (
+    <MoneyField
+      label={card ? 'Owed now' : 'Balance now'}
+      value={card ? Math.max(0, -account.balance) : account.balance}
+      onSave={async amount => {
+        const updated = bankAccounts.map(a => (a.id === id ? { ...a, balance: card ? -amount : amount } : a));
+        const builtAt = currentLoadGenerations();
+        const saved = await saveDataToSupabase('accounts', { bankAccounts: updated }, builtAt);
+        // A bank sync that landed meanwhile knows better than this list.
+        if (!saved || currentLoadGenerations().finance_bank_accounts !== builtAt.finance_bank_accounts) await fetchSupabaseData({ skipStaticReference: true });
+        else setBankAccounts(current => (current === bankAccounts ? updated : current));
+      }}
+    />
+  );
+}
+
+function BillEdits({ id }: { id: string }) {
+  const { allRecurrings } = useFinanceData();
+  const { toggleRecurringPaid, editBill, billsBusy, links } = useThings();
+  const bill = allRecurrings.find(b => b.id === id);
+  if (!bill) return null;
+  const today = toISODate(new Date());
+  const due = links().due(id);
+  const tick = !bill.isPaid && due !== undefined && canTick(bill, due, today);
+  // Until its day comes, a yearly bill still holds last year's tick, which is not this one's to undo.
+  const untick = bill.isPaid && !tickIsForEarlierDate(bill, today);
+  return (
+    <div className="flex gap-2">
+      {(tick || untick) && (
+        <Button type="button" variant={bill.isPaid ? 'outline' : 'default'} aria-disabled={billsBusy} className="h-11 flex-1 aria-disabled:opacity-50" onClick={() => { if (!billsBusy) toggleRecurringPaid(id); }}>
+          {bill.isPaid ? 'Not paid after all' : 'Mark paid'}
+        </Button>
+      )}
+      <Button type="button" variant="outline" className="h-11 flex-1" onClick={() => editBill(bill)}>Edit bill</Button>
+    </div>
+  );
+}
+
+function GoalEdits({ id }: { id: string }) {
+  const { goals, setGoals, saveDataToSupabase } = useFinanceData();
+  const { toast } = useToast();
+  const goal = goals.find(g => g.id === id);
+  if (!goal) return null;
+  const save = async (next: Partial<Goal>) => {
+    const updated = goals.map(g => (g.id === id ? { ...g, ...next } : g));
+    setGoals(updated);
+    const saved = await saveDataToSupabase('goals', updated);
+    // Left on screen it would look saved, and trying again would add the money twice.
+    if (!saved) setGoals(current => (current === updated ? goals : current));
+    return saved;
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <MoneyField
+        label="Add money"
+        action="Add"
+        onSave={async amount => {
+          const contribution = { id: `c_${Date.now()}`, amount, date: toISODate(new Date()) };
+          const saved = await save({ currentAmount: Math.round((goal.currentAmount + amount) * 100) / 100, contributions: [contribution, ...goal.contributions] });
+          if (saved) toast({ title: `${formatGBP(amount)} added to ${goal.name}`, description: 'Your bank balances have not changed.' });
+          return saved;
+        }}
+      />
+      <div className="flex gap-3">
+        <MoneyField label="Each month" value={goal.monthlyContribution ?? 0} onSave={monthlyContribution => save({ monthlyContribution })} />
+        <MoneyField label="Target" value={goal.targetAmount} onSave={targetAmount => (targetAmount > 0 ? save({ targetAmount }) : undefined)} />
+      </div>
+    </div>
+  );
+}
+
+function DebtEdits({ id }: { id: string }) {
+  const { debts, addDebtObservation } = useFinanceData();
+  const debt = debts.find(d => d.id === id);
+  if (!debt) return null;
+  return <MoneyField label="Balance today" value={debt.balance} onSave={balance => addDebtObservation({ debtId: id, balance, observedOn: toISODate(new Date()), source: 'manual' })} />;
+}
+
+function PayslipFile({ id }: { id: string }) {
+  const { payslips } = useFinanceData();
+  const { toast } = useToast();
+  const slip = payslips.find(p => p.id === id);
+  if (!slip?.storagePath) return null;
+  const open = async () => {
+    const url = await signedDocumentUrl(slip.storagePath!);
+    if (url) openAndDownload(url, `payslip-${slip.payDate}`);
+    else toast({ title: 'The file did not open', description: 'Try again in a moment.', variant: 'destructive' });
+  };
+  return <Button type="button" variant="outline" className="h-11 w-full" onClick={() => void open()}>Open the payslip file</Button>;
+}

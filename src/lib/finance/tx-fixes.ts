@@ -1,12 +1,10 @@
 /**
- * Copilot-style Transaction Fixes & Merchant Dossiers.
+ * Copilot-style transaction fixes.
  *
  * Pure, deterministic derivation over the ledger (works with 0 AI keys):
  *  - `buildTransactionFixes`: surfaces 1-click refund matches and ML/history
  *    category fixes (`Uber Eats: Transportation -> Restaurants`) with stable
  *    fingerprints so dismissed suggestions stay quiet.
- *  - `buildMerchantDossier`: aggregates 2020-now lifetime spend, visits,
- *    average basket, monthly series, and account split for any merchant.
  */
 
 import { canonicalMerchantName, resolveMerchant } from './merchant';
@@ -149,86 +147,4 @@ export function buildTransactionFixes({
   }
 
   return fixes;
-}
-
-export interface MerchantDossierTransaction {
-  id: string;
-  name: string;
-  merchant?: string | null;
-  amount: number;
-  date: string;
-  category?: string | null;
-  bankAccountId?: string;
-  accountId?: string;
-}
-
-export interface MerchantDossier {
-  slug: string;
-  canonicalName: string;
-  totalSpend: number;
-  totalRefunds: number;
-  netSpend: number;
-  visitCount: number;
-  averageBasket: number;
-  firstDate: string | null;
-  lastDate: string | null;
-  monthlySeries: Array<{ month: string; spend: number }>;
-  transactions: MerchantDossierTransaction[];
-}
-
-const round2 = (n: number): number => Math.round(n * 100) / 100;
-
-/**
- * Aggregates lifetime (2020-now) spending, visit count, average basket, and
- * monthly trend for all transactions sharing a canonical merchant slug.
- */
-export function buildMerchantDossier(
-  transactions: readonly MerchantDossierTransaction[],
-  merchantRawOrSlug: string,
-): MerchantDossier {
-  const rawNameOf = (tx: MerchantDossierTransaction): string => (tx.merchant || tx.name || '').trim();
-  const slugged = transactions.map(tx => ({ tx, slug: resolveMerchant(rawNameOf(tx)).slug }));
-  // A slug a row already has is taken as it is: resolving it again turns "costa-j", a person, into the shop.
-  const ownSlug = slugged.find(r => r.slug === merchantRawOrSlug);
-  const targetSlug = ownSlug ? merchantRawOrSlug : resolveMerchant(merchantRawOrSlug).slug;
-  const matched = slugged
-    .filter(r => r.slug === targetSlug)
-    .map(r => r.tx)
-    .sort((a, b) => b.date.localeCompare(a.date));
-
-  let totalSpend = 0;
-  let totalRefunds = 0;
-  let spendVisits = 0;
-  const byMonth = new Map<string, number>();
-
-  for (const tx of matched) {
-    if (tx.amount > 0) {
-      totalSpend += tx.amount;
-      spendVisits += 1;
-      const month = tx.date.slice(0, 7);
-      if (/^\d{4}-\d{2}$/.test(month)) {
-        byMonth.set(month, (byMonth.get(month) ?? 0) + tx.amount);
-      }
-    } else if (tx.amount < 0) {
-      totalRefunds += Math.abs(tx.amount);
-    }
-  }
-
-  const monthlySeries = [...byMonth.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([month, spend]) => ({ month, spend: round2(spend) }));
-
-  return {
-    slug: targetSlug,
-    canonicalName: canonicalMerchantName(ownSlug ? rawNameOf(ownSlug.tx) : merchantRawOrSlug),
-    totalSpend: round2(totalSpend),
-    totalRefunds: round2(totalRefunds),
-    netSpend: round2(Math.max(0, totalSpend - totalRefunds)),
-    visitCount: spendVisits,
-    averageBasket: spendVisits > 0 ? round2(totalSpend / spendVisits) : 0,
-    firstDate: matched.length > 0 ? matched[matched.length - 1]!.date : null,
-    lastDate: matched.length > 0 ? matched[0]!.date : null,
-    monthlySeries,
-    transactions: matched,
-  };
 }

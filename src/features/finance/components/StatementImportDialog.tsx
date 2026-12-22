@@ -6,7 +6,7 @@
  * normal, authenticated finance save path.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, FileUp, Loader2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -40,6 +40,8 @@ interface PreviewRow {
 interface StatementImportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Chosen or dropped before this opens. */
+  file: File;
   transactions: MockTransaction[];
   bankAccounts: BankAccount[];
   formatGBP: (value: number) => string;
@@ -49,6 +51,7 @@ interface StatementImportDialogProps {
 export function StatementImportDialog({
   open,
   onOpenChange,
+  file,
   transactions,
   bankAccounts,
   formatGBP,
@@ -92,8 +95,7 @@ export function StatementImportDialog({
     setOverrides({});
   };
 
-  const handleFile = async (file: File | undefined) => {
-    if (!file) return;
+  const handleFile = async (file: File) => {
     setReadError(null);
     setParsed(null);
     setOverrides({});
@@ -117,6 +119,10 @@ export function StatementImportDialog({
       setIsReading(false);
     }
   };
+
+  // Files handed over by the Add button, which mounts this afresh for each.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void handleFile(file); }, []);
 
   const previewRows = useMemo<PreviewRow[]>(() => {
     if (!parsed || !selectedAccountId) return [];
@@ -205,16 +211,9 @@ export function StatementImportDialog({
 
         <div className="space-y-4 py-2">
           <div className="grid gap-3 sm:grid-cols-[1.3fr_1fr]">
-            <div className="space-y-1">
-              <Label htmlFor="statement-import-file" className="text-xs">Statement file</Label>
-              <Input
-                id="statement-import-file"
-                type="file"
-                accept=".csv,text/csv,.ofx,.qfx,application/x-ofx,text/plain"
-                disabled={isReading}
-                onChange={event => void handleFile(event.target.files?.[0])}
-                className="border-primary/20 file:text-xs file:mr-2"
-              />
+            <div className="min-w-0 space-y-1">
+              <span className="text-xs font-medium">Statement</span>
+              <p className="flex min-h-11 items-center gap-2 text-sm"><FileUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{file.name}</span></p>
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Import into</Label>

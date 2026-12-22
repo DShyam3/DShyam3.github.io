@@ -20,6 +20,8 @@ import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { billsThisMonth } from '../../finance-defaults';
 import { useSpendingLedger } from '../../useSpendingLedger';
+import { ThingName } from '../links/pieces';
+import { keyOf } from '../links/things';
 import { PageHead } from '../PageHead';
 import { dayLabel } from '../today/today-model';
 import { CARD, LINK, Tile } from '../ui';
@@ -184,7 +186,7 @@ export default function BillsPage({
   const otherRow = (bill: RecurringBill, detail: string, amount: boolean) => (
     <li key={bill.id} className="flex items-center gap-3 border-t border-border py-1">
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="truncate font-bold">{bill.name}</span>
+        <ThingName thing={keyOf('bill', bill.id)} className="max-w-full truncate font-bold">{bill.name}</ThingName>
         <span className="text-xs text-muted-foreground">{detail}</span>
       </span>
       {amount && <span className="shrink-0 tabular-nums">{formatGBP(bill.amount)}</span>}
@@ -263,7 +265,7 @@ export default function BillsPage({
                         <tr key={bill.id} className="border-t border-border">
                           <th scope="row" className="py-3 text-left font-normal">
                             <span className="flex min-w-0 flex-col items-start gap-1">
-                              <span className="line-clamp-2 max-w-full font-bold [overflow-wrap:anywhere]">{bill.name}</span>
+                              <ThingName thing={keyOf('bill', bill.id)} className="max-w-full font-bold"><span className="line-clamp-2 [overflow-wrap:anywhere]">{bill.name}</span></ThingName>
                               <span className="line-clamp-2 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">{bill.category || 'Other'}{bill.provider ? ` · ${bill.provider}` : ''}{bill.frequency === 'weekly' ? ' · weekly, counted once' : ''}</span>
                               <span className="flex flex-wrap items-center gap-2 text-xs [@container(min-width:34rem)]:hidden">
                                 {day}<StatusPill status={status} />
@@ -383,7 +385,7 @@ export default function BillsPage({
                 <ul aria-label="Cancelled" className="text-sm">
                   {subs.cancelled.map(s => (
                     <li key={s.slug} className="flex items-center justify-between gap-3 border-t border-border py-2">
-                      <span className="min-w-0 truncate">{s.canonicalName}</span>
+                      <ThingName thing={keyOf('shop', s.slug)} className="min-w-0 truncate">{s.canonicalName}</ThingName>
                       <span className="shrink-0 text-right text-xs text-muted-foreground">Last paid {formatGBP(s.currentAmount)} on {formatDate(s.lastPaidDate)}</span>
                     </li>
                   ))}
@@ -413,7 +415,7 @@ export default function BillsPage({
                         <tr key={s.slug} className="border-t border-border">
                           <th scope="row" className="py-3 text-left font-normal">
                             <span className="flex min-w-0 flex-col">
-                              <span className="truncate font-bold">{s.canonicalName}</span>
+                              <ThingName thing={keyOf('shop', s.slug)} className="max-w-full truncate font-bold">{s.canonicalName}</ThingName>
                               <span className="text-xs text-muted-foreground [@container(min-width:48rem)]:hidden">
                                 {formatGBP(s.currentAmount)}, {PAID_EVERY[s.frequency].toLowerCase()}
                                 {change && <span className="block">{change}</span>}

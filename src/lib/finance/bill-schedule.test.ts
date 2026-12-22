@@ -148,6 +148,11 @@ describe('scheduleBills', () => {
       expect(statuses([legacy], '2026-09-01', '2026-11-30', '2026-10-09'))
         .toEqual(['2026-09-03 paid', '2026-10-03 overdue', '2026-11-03 due']);
     });
+    it('counts the weeks before the latest bank payment of a weekly bill as taken', () => {
+      const weekly = bill({ frequency: 'weekly', lastPaidDate: '2026-09-04' });
+      expect(statuses([weekly], '2026-09-18', '2026-10-16', '2026-10-05', new Map([['bill', '2026-10-02']])).map(s => s.split(' ')[1]))
+        .toEqual(['seen', 'seen', 'seen', 'due', 'due']);
+    });
     it('counts a weekly bill paid up to and including lastPaidDate', () => {
       const weekly = bill({ frequency: 'weekly', lastPaidDate: '2026-10-02' });
       expect(statuses([weekly], '2026-09-18', '2026-10-23', '2026-10-09'))

@@ -50,13 +50,17 @@ import { detectRecurringPayments, candidateMatchesBill, isRecurringPaidForPeriod
 import { useFinanceTotals } from './useFinanceTotals';
 import { ProfileAvatar } from './components/ProfileAvatar';
 import { FinanceBottomNav, FinanceSubNav, FinanceTopNav, type SubTab } from './components/FinanceNav';
+import { AddHost } from './next/add/AddHost';
+import { ExportCard } from './next/export/ExportCard';
+import { FindCard } from './next/find/FindCard';
+import { LinksProvider } from './next/links/LinksProvider';
 import { HeadSlotsContext } from './next/PageHead';
 import { useReviewLists } from './next/spending/useReviewLists';
 import { INCOME_SUBTABS, INCOME_SUBTITLES, incomeSubFromPath, pathForIncome } from './next/income/paths';
 import { FinanceSectionBoundary, FinanceSectionLoading } from './components/FinanceSectionBoundary';
 import { Button } from '@/components/ui/button';
 import { coversAllProfileData, describeTables, isSharedTable } from './unloaded-tables';
-import { Eye, EyeOff, Loader2, Plus } from 'lucide-react';
+import { Download, Eye, EyeOff, Loader2, Plus, Search } from 'lucide-react';
 import { useHiddenFigures } from './useHiddenFigures';
 import type {
   BudgetCategory,
@@ -166,6 +170,11 @@ function FinanceView() {
   const [headSubtitle, setHeadSubtitle] = useState<HTMLElement | null>(null);
   const [headActions, setHeadActions] = useState<HTMLElement | null>(null);
   const headSlots = useMemo(() => ({ subtitle: headSubtitle, actions: headActions }), [headSubtitle, headActions]);
+  // Counted, not a yes or no: the Add card closes itself, and each press has to open it again.
+  const [addAsked, setAddAsked] = useState(0);
+  const askToAdd = () => setAddAsked(n => n + 1);
+  const [finding, setFinding] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const surface = SURFACES.find(s => s.key === activeSurface)!;
   const incomeSub = incomeSubFromPath(pathname);
   const review = useReviewLists((activeSurface === 'spending' || activeSurface === 'home') && hasLoaded);
@@ -564,6 +573,12 @@ function FinanceView() {
     } : r));
   };
 
+  const openAddBill = () => {
+    setNewRecurring({ name: '', amount: '', frequency: 'monthly', dueDate: 1, dueMonth: 1, isPaid: false, status: 'active' });
+    setAddRecTemplate('scratch');
+    setIsAddRecurringOpen(true);
+  };
+
   const recordEarlyPayment = (id: string) => {
     const bill = recurrings.find(r => r.id === id);
     if (!bill) return;
@@ -610,9 +625,13 @@ function FinanceView() {
     />
   );
 
+  const usable = Boolean(profileId) && hasLoaded && !nothingLoaded;
   // Beside the menu on a wide screen, beside the section's title below that.
   const controls = (
     <>
+      <Button variant="outline" size="icon" disabled={!usable} onClick={() => setFinding(true)} aria-label="Find or ask" title="Find or ask" className="border-transparent bg-card shadow-card">
+        <Search aria-hidden="true" />
+      </Button>
       {figures.supported && (
         <Button
           variant="outline"
@@ -645,12 +664,20 @@ function FinanceView() {
     </>
   );
 
+  const linkActions = {
+    updateTransactions,
+    toggleRecurringPaid,
+    editBill: (bill: RecurringBill) => { setActiveRecurring(bill); setIsEditRecurringOpen(true); },
+    addBill: openAddBill,
+    billsBusy: recurringBusy || loadingDb || !recurringDataReady,
+  };
+
   return (
-    <>
+    <LinksProvider actions={linkActions} ready={usable}>
       <AppShell
         title="Finance"
         subtitle="Personal finance"
-        bottomBar={<FinanceBottomNav active={activeSurface} />}
+        bottomBar={<FinanceBottomNav active={activeSurface} onAdd={usable ? askToAdd : undefined} />}
         toolbar={(
           <div className="wide-only flex items-center justify-between gap-4">
             <FinanceTopNav active={activeSurface} />
@@ -662,11 +689,13 @@ function FinanceView() {
                 </span>
               )}
               {controls}
+              <Button variant="outline" size="icon" disabled={!usable} onClick={() => setExporting(true)} aria-label="Export" title="Export" className="border-transparent bg-card shadow-card"><Download aria-hidden="true" /></Button>
+              <Button className="h-11" disabled={!usable} onClick={askToAdd}><Plus aria-hidden="true" />Add</Button>
             </div>
           </div>
         )}
       >
-        <div className="flex w-full min-w-0 flex-col pb-8 pt-4 lg:pt-2">
+        <div className="flex w-full min-w-0 flex-col pb-24 pt-4 lg:pb-8 lg:pt-2">
             <header className="flex flex-col gap-1">
               <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-3">
                 <h1 className="min-w-0 text-2xl font-medium tracking-tight sm:text-3xl">{surface.label}</h1>
@@ -748,7 +777,7 @@ function FinanceView() {
               notice above can name it, so a reload is offered only after. */}
           {!nothingLoaded && <HeadSlotsContext.Provider value={headSlots}><FinanceSectionBoundary key={activeTab}>
             {!hasLoaded ? <FinanceSectionLoading slowAfterMs={60_000} /> : <Suspense fallback={<FinanceSectionLoading />}>
-              {activeTab === 'dashboard' && <TodaySurface key={profileId} review={review} toggleRecurringPaid={toggleRecurringPaid} onUpdateTransactions={updateTransactions} busy={recurringBusy || loadingDb || !recurringDataReady} />}
+              {activeTab === 'dashboard' && <TodaySurface key={profileId} review={review} />}
               {activeTab === 'tax-income' && <IncomeSurface onMoreSettings={() => setIsSettingsOpen(true)} />}
               {activeTab === 'budget' && <BudgetSurface totalSpent={totalSpent} />}
               {activeTab === 'cash-flow' && <CashFlowPage />}
@@ -773,23 +802,16 @@ function FinanceView() {
                   detectionUnavailable={!recurringDataReady || exclusionsUnreliable}
                   currentMonth={currentMonth}
                   formatGBP={formatGBP}
-                  onOpenAddModal={() => {
-                    setNewRecurring({ name: '', amount: '', frequency: 'monthly', dueDate: 1, dueMonth: 1, isPaid: false, status: 'active' });
-                    setIsAddRecurringOpen(true);
-                    setAddRecTemplate("scratch");
-                  }}
+                  onOpenAddModal={openAddBill}
                   onTogglePaid={toggleRecurringPaid}
                   onPayEarly={recordEarlyPayment}
-                  onEditRecurring={(bill) => {
-                    setActiveRecurring(bill);
-                    setIsEditRecurringOpen(true);
-                  }}
+                  onEditRecurring={linkActions.editBill}
                   onDeleteRecurring={handleDeleteRecurring}
                   onUndismissRecurring={(id) => { void undismissRecurring(id); }}
                 />
               )}
               {activeTab === 'transactions' && (
-                <ActivityPage key={profileId} onUpdateTransactions={updateTransactions} possibleTransfers={review.transfers.ids} />
+                <ActivityPage key={profileId} possibleTransfers={review.transfers.ids} />
               )}
               {activeTab === 'investments' && (
                 <InvestmentsTab
@@ -805,6 +827,9 @@ function FinanceView() {
               )}
             </Suspense>}
           </FinanceSectionBoundary></HeadSlotsContext.Provider>}
+          {usable && <AddHost key={`add-${profileId}`} asked={addAsked} onImportHoldings={handleImportHoldings} />}
+          {usable && <FindCard open={finding} onOpenChange={setFinding} onExport={() => setExporting(true)} />}
+          {usable && <ExportCard open={exporting} onOpenChange={setExporting} />}
           </>}
             </div>
         </div>
@@ -852,7 +877,7 @@ function FinanceView() {
       />
 
       {deleteDialog}
-    </>
+    </LinksProvider>
   );
 }
 

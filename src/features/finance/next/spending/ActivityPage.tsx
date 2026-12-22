@@ -1,24 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { Download, FileUp, MoreHorizontal, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import { Search, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
-import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
-import { canonicalMerchantName, findPayslipReimbursementCandidates, isUncategorisedTransaction, resolveMerchant, type CategoryRule } from '@/lib/finance';
+import { canonicalMerchantName, isUncategorisedTransaction, resolveMerchant } from '@/lib/finance';
 import { toISODate } from '@/lib/finance/dates';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
-import { CategoryRulesDialog } from '../../components/CategoryRulesDialog';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
-import { MerchantDossierDialog } from '../../components/MerchantDossierDialog';
-import { StatementImportDialog } from '../../components/StatementImportDialog';
 import { useFinanceData } from '../../FinanceDataContext';
 import type { MockTransaction } from '../../finance-types';
 import { pathForTab } from '../../surfaces';
@@ -26,16 +21,15 @@ import { useMerchantLogos } from '../../useMerchantLogos';
 import { useReviewShortcuts } from '../../useReviewShortcuts';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { formatGBP } from '../../utils/calculations';
+import { useThings } from '../links/context';
+import { useSaveRows } from '../links/useThingExport';
 import { PageHead } from '../PageHead';
 import { CARD } from '../ui';
 import {
-  countedAs, filterPayments, guessedCategories, monthRange, needsCategory, paymentDays, paymentMonths, paymentsCsv, spentInMonth, wholeMonth,
+  countedAs, filterPayments, monthRange, needsCategory, paymentDays, paymentMonths, paymentRows, spentInMonth, wholeMonth,
   type PaymentFilter, type PaymentKind, type PaymentSort,
 } from './activity-model';
-import { AddPaymentSheet } from './AddPaymentSheet';
-import { useCategoryOptions } from './CategorySelect';
-import { PaymentPanel } from './PaymentPanel';
-import { SplitSheet } from './SplitSheet';
+import { usePaymentEditor } from './usePaymentEditor';
 
 /** Page widths in px: a table rather than cards, the details beside the list, and the pickers out of the Filter menu. */
 const ROOM_FOR = [560, 760, 860] as const;
@@ -65,18 +59,15 @@ const longDay = (iso: string, withMonth: boolean) =>
   new Date(`${iso}T12:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', ...(withMonth && { month: 'long', year: 'numeric' }) });
 const monthName = (month: string) => new Date(`${month}-01T12:00`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
-export default function ActivityPage({ onUpdateTransactions, possibleTransfers }: {
-  onUpdateTransactions: (list: MockTransaction[]) => void;
+export default function ActivityPage({ possibleTransfers }: {
   /** Payments Review asks about. */
   possibleTransfers: ReadonlySet<string>;
 }) {
   const {
-    mockTransactions: transactions, bankAccounts, goals, unloaded, payslips, payslipReimbursementLinks,
-    paymentSplits, storedSplits, savePaymentSplit, transferExcludedIds, transactionNetting,
-    categoryRules, saveCategoryRule, deleteCategoryRule, deleteFinanceRows, fetchSupabaseData,
+    mockTransactions: transactions, bankAccounts, goals, unloaded, paymentSplits, transferExcludedIds, transactionNetting,
   } = useFinanceData();
+  const { updateTransactions: onUpdateTransactions } = useThings();
   const { ledger, categoryLedger } = useSpendingLedger();
-  const categories = useCategoryOptions();
   const logos = useMerchantLogos();
   // The page's own width, since the menus beside it can take half the window.
   const [room, setRoom] = useState(0);
@@ -93,7 +84,6 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
   const wide = room >= 1;
   const roomy = room >= 2;
   const pickersOut = room >= 3;
-  const { askDelete, deleteDialog } = useDeleteConfirm();
   const thisMonth = toISODate(new Date()).slice(0, 7);
 
   // Links here carry their view in the address or in router state. Both are read once and dropped,
@@ -123,18 +113,16 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
   const highlight = useCallback((id: string | null) => { setSelectedId(id); setSheetFor(null); }, []);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [adding, setAdding] = useState({ open: false, key: 0 });
-  const [splitting, setSplitting] = useState<{ id: string; open: boolean; key: number }>({ id: '', open: false, key: 0 });
-  const [importing, setImporting] = useState(false);
-  const [history, setHistory] = useState<string | null>(null);
-  const [rule, setRule] = useState<CategoryRule | null>(null);
+  const { categories, guesses, update, remove, askDelete, panel: panelFor, dialogs } = usePaymentEditor(ids => {
+    setPicked(new Set());
+    if (selectedId && ids.has(selectedId)) highlight(null);
+  });
 
   const oldReviewLink = params.has('status');
   useEffect(() => {
     if (!oldReviewLink && params.toString()) setParams({}, { replace: true });
   }, [oldReviewLink, params, setParams]);
 
-  const guesses = useMemo(() => guessedCategories(transactions, ledger), [transactions, ledger]);
   const rows = useMemo(() => filterPayments(transactions, filter, paymentSplits, transferExcludedIds, guesses), [transactions, filter, paymentSplits, transferExcludedIds, guesses]);
   const elsewhere = useMemo(
     () => (filter.query.trim() && (filter.from || filter.to)
@@ -150,18 +138,6 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
       .sort((a, b) => a.localeCompare(b)),
     [transactions, paymentSplits, guesses],
   );
-  const reimbursed = useMemo(() => {
-    const payslipsById = new Map(payslips.map(p => [p.id, p]));
-    const byId = new Map(transactions.map(tx => [tx.id, tx]));
-    return new Set(payslipReimbursementLinks.flatMap(link => {
-      const payslip = payslipsById.get(link.payslipId);
-      const tx = byId.get(link.transactionId);
-      const line = payslip?.lines?.[link.lineIndex];
-      if (!payslip || !tx || !line || line.label !== link.lineLabel || Math.round(line.amount * 100) !== Math.round(link.lineAmount * 100)) return [];
-      return findPayslipReimbursementCandidates(payslip, [tx]).some(c => c.lineIndex === link.lineIndex) ? [tx.id] : [];
-    }));
-  }, [payslipReimbursementLinks, payslips, transactions]);
-
   const selected = selectedId ? transactions.find(tx => tx.id === selectedId) : undefined;
   // Details save as a field is left, and closing the sheet removes the field without leaving it.
   const closeSheet = () => { (document.activeElement as HTMLElement | null)?.blur(); setSheetFor(null); };
@@ -174,20 +150,6 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
   /* ---- Changes ---- */
   // Accepting a guess can take a selected payment off the list; nothing unseen may be deleted or filed.
   const chosen = new Set(rows.filter(tx => picked.has(tx.id)).map(tx => tx.id));
-  const update = (id: string, next: Partial<MockTransaction>) => onUpdateTransactions(transactions.map(tx => (tx.id === id
-    // A category the owner picks is theirs: saved, and never filed again by a rule.
-    ? { ...tx, ...next, ...(next.category !== undefined && { userModified: true, isReviewed: true, storedCategory: undefined }) }
-    : tx)));
-  // The confirm box can stay open while a bank sync lands, so the list is read when it is answered.
-  const latest = useRef(transactions);
-  useEffect(() => { latest.current = transactions; }, [transactions]);
-  const remove = (ids: ReadonlySet<string>) => {
-    onUpdateTransactions(latest.current.filter(tx => !ids.has(tx.id)));
-    void deleteFinanceRows('finance_transactions', [...ids]).then(ok => { if (!ok) void fetchSupabaseData(); });
-    setPicked(new Set());
-    if (selectedId && ids.has(selectedId)) highlight(null);
-  };
-  const removeOne = (tx: MockTransaction) => askDelete({ name: tx.name, onConfirm: () => remove(new Set([tx.id])) });
   const removePicked = () => askDelete({
     title: `Delete ${chosen.size} ${chosen.size === 1 ? 'payment' : 'payments'}`,
     description: 'This can’t be undone.',
@@ -197,14 +159,7 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
     onUpdateTransactions(transactions.map(tx => (chosen.has(tx.id) ? { ...tx, category, userModified: true, isReviewed: true, storedCategory: undefined } : tx)));
     setPicked(new Set());
   };
-  const exportCsv = () => {
-    const url = URL.createObjectURL(new Blob([paymentsCsv(rows, paymentSplits, bankAccounts, goals)], { type: 'text/csv;charset=utf-8;' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `payments_${toISODate(new Date())}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const { save: saveRows } = useSaveRows();
 
   /* ---- Keys: J and K move, R accepts a guess, X picks, A picks all, Enter opens, Escape steps back ---- */
   const togglePicked = useCallback((id: string) => {
@@ -291,39 +246,12 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
     + (pickersOut ? 0 : Number(filter.account !== null) + Number(filter.category !== null));
   const heading = `${month ? monthName(month).split(' ')[0] : filter.from || filter.to ? 'Chosen dates' : 'All months'} · ${rows.length.toLocaleString('en-GB')} ${rows.length === 1 ? 'payment' : 'payments'}`;
 
-  const panel = selected && (
-    <PaymentPanel
-      key={selected.id}
-      payment={selected}
-      guess={guesses.get(selected.id)}
-      reimbursed={reimbursed.has(selected.id)}
-      categories={categories}
-      onChange={next => update(selected.id, next)}
-      onSplit={() => setSplitting(s => ({ id: selected.id, open: true, key: s.key + 1 }))}
-      onDelete={() => removeOne(selected)}
-      onShopHistory={setHistory}
-      onEditRule={setRule}
-    />
-  );
-  const splitPayment = transactions.find(tx => tx.id === splitting.id);
+  const panel = selected && panelFor(selected);
 
   return (
     <div ref={measure} className="flex min-w-0 flex-col gap-6">
       <PageHead subtitle={spent === null ? 'Every payment, in and out' : `${monthName(month!)} · ${formatGBP(spent)} spent`}>
-        <Button type="button" variant="outline" className="h-11 max-sm:hidden" onClick={() => setImporting(true)}>Import</Button>
-        <Button type="button" variant="outline" className="h-11 max-sm:hidden" onClick={exportCsv} disabled={rows.length === 0}>Export</Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" className="h-11 w-11 sm:hidden" aria-label="Import or export"><MoreHorizontal aria-hidden="true" /></Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem className="min-h-11 gap-2" onClick={() => setImporting(true)}><FileUp className="h-4 w-4" aria-hidden="true" />Import a statement</DropdownMenuItem>
-            <DropdownMenuItem className="min-h-11 gap-2" disabled={rows.length === 0} onClick={exportCsv}><Download className="h-4 w-4" aria-hidden="true" />Export these payments</DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <Button type="button" className="h-11 max-sm:w-11 max-sm:px-0" aria-label="Add payment" onClick={() => setAdding(a => ({ open: true, key: a.key + 1 }))}>
-          <Plus aria-hidden="true" /><span className="max-sm:hidden">Add payment</span>
-        </Button>
+        <Button type="button" variant="outline" className="h-11" onClick={() => saveRows(paymentRows(rows, paymentSplits, bankAccounts, goals), 'payments')} disabled={rows.length === 0}>Export</Button>
       </PageHead>
 
       <div className={cn('grid gap-2', pickersOut ? 'grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1.1fr))_auto]' : 'grid-cols-[minmax(0,1fr)_auto]')}>
@@ -495,39 +423,7 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
         </Drawer>
       )}
 
-      {splitPayment && (
-        <SplitSheet
-          key={splitting.key}
-          payment={splitPayment}
-          saved={storedSplits.filter(part => part.transactionId === splitPayment.id)}
-          categories={categories}
-          open={splitting.open}
-          onOpenChange={next => setSplitting(s => ({ ...s, open: next }))}
-          onSave={parts => savePaymentSplit(splitPayment.id, parts)}
-        />
-      )}
-      <AddPaymentSheet
-        key={adding.key}
-        open={adding.open}
-        onOpenChange={next => setAdding(a => ({ ...a, open: next }))}
-        onAdd={payment => { onUpdateTransactions([payment, ...transactions]); change(monthRange(payment.date.slice(0, 7))); open(payment.id); }}
-        categories={categories}
-        bankAccounts={bankAccounts}
-        goals={goals}
-      />
-      <StatementImportDialog open={importing} onOpenChange={setImporting} transactions={transactions} bankAccounts={bankAccounts} formatGBP={formatGBP} onImport={onUpdateTransactions} />
-      <MerchantDossierDialog merchantName={history} onOpenChange={next => { if (!next) setHistory(null); }} transactions={transactions} bankAccounts={bankAccounts} />
-      <CategoryRulesDialog
-        open={rule !== null}
-        onOpenChange={next => { if (!next) setRule(null); }}
-        rules={categoryRules}
-        onSaveRule={saveCategoryRule}
-        onDeleteRule={deleteCategoryRule}
-        transactions={transactions}
-        allCategoryOptions={categories.map(c => ({ id: c.name, ...c }))}
-        initialRule={rule}
-      />
-      {deleteDialog}
+      {dialogs}
     </div>
   );
 }

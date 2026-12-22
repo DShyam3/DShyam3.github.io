@@ -170,7 +170,8 @@ export const scheduleBills = (
 
     for (const date of billOccurrences(bill, from, to, payment)) {
       const status: BillOccurrenceStatus = isPaid(date) ? 'paid'
-        : date === settled ? 'seen'
+        // A weekly bill's dates count from the latest payment, so the weeks before it were not left owing.
+        : date === settled || (bill.frequency === 'weekly' && settled !== undefined && date < settled) ? 'seen'
         : epochDay(date)! < todayDay ? 'overdue'
         : 'due';
       occurrences.push(toOccurrence(bill, date, status));

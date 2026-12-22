@@ -13,7 +13,6 @@ export * from './budget-drift';
 export * from './category-rules';
 export * from './cash-flow';
 export * from './change-summary';
-export * from './coming-up';
 export * from './credit';
 export * from './dates';
 export * from './debt';

@@ -6,6 +6,8 @@ import { scheduleBills, type BillOccurrence, type BillOccurrenceStatus } from '@
 import { getStartDayOfWeek } from '@/lib/finance/dates';
 import { formatDayMonth, formatMonthYear } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
+import { ThingName } from '../links/pieces';
+import { keyOf } from '../links/things';
 import { CARD } from '../ui';
 import { monthRange } from './bills-model';
 
@@ -98,7 +100,7 @@ export function BillsCalendarCard({ recurrings, evidence, today, formatGBP }: {
             {listed.map(o => (
               <li key={o.billId} className="flex items-start justify-between gap-3 border-t border-border py-2">
                 <span className="flex min-w-0 flex-col">
-                  <span className="font-bold [overflow-wrap:anywhere]">{o.name}</span>
+                  <ThingName thing={keyOf('bill', o.billId)} className="font-bold [overflow-wrap:anywhere]">{o.name}</ThingName>
                   <span className="text-xs text-muted-foreground">{formatDayMonth(o.date)}, {STATUS[o.status]}</span>
                 </span>
                 <span className="shrink-0 tabular-nums">{formatGBP(o.amount)}</span>

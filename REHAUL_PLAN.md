@@ -175,18 +175,17 @@ calculator scenario; the wider pass below remains open.
 
 ### Finance redesign — what is left
 
-The owner has asked for a wider rethink: far less text, and everything linking to everything it touches. A clickable mock-up exists. In it, 19 Finance pages become five with no sub-menus (Today, Spending, Income, Net worth, Plan), and every shop, bill, category, account, goal, payslip and month opens the same kind of card, with links to what it touches. Whether it replaces steps 3 to 5 waits on the owner's decision. The rest of the site takes the white-card look after Finance.
+The owner approved the rethink on 2026-12-22: far less text, and everything linking to everything it touches. The linked cards, Today, Add, Find or ask and Export are built (`FEATURES.md`, Finance). The rest of the site takes the white-card look after Finance. What is left, in order:
 
-Each step below ships on its own, in this order:
+a. **Spending as one page.** Months, categories, shops and payments filter each other, with budget carry-over. Still to confirm with the owner: overspending comes off next month.
+b. **Income as one page.** Pay split bar, salary slider, payslips and leave together.
+c. **Net worth.** Own against owe, drawn to size, with investment prices. The owner picks the price source. `netWorthParts`, `netWorthChangeSince` and `startOfMonth` are kept unused for it.
+d. **Plan.** One timeline with a "put away each month" slider.
+e. **The white-card look for the rest of the site.**
 
-3. **Budget carry-over.** A small database change. It also moves the Budget
-   page's "spent" total and the chat assistant's budget position from typed
-   figures to the bank ledger.
-4. **Net worth with investment prices.** Blocked until the owner chooses a
-   price source.
-5. **Plan.**
+Must not be lost on the way: student loan detail, retirement and forecast settings, credit reports, memberships, and file imports.
 
-Decision still to confirm with the owner: overspending comes off next month.
+Known gap: Budget's own "spent" uses typed amounts and ticked bills, not payments, and only budget groups have a budget.
 
 ### Unblocked, and the only implementation items outstanding
 

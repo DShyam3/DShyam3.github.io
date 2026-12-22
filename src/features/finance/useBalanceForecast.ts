@@ -16,8 +16,6 @@ import { useSpendingLedger } from './useSpendingLedger';
 
 const FORECAST_DAYS = 60;
 
-export type BalanceForecastState = ReturnType<typeof useBalanceForecast>;
-
 /** Call once per page and pass the result down: each call re-matches every bill against the whole ledger. */
 export function useBalanceForecast() {
   const { bankAccounts, allRecurrings, settings, bankHolidaysList, recurringDataReady } = useFinanceData();

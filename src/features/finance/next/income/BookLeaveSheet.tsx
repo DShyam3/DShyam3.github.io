@@ -1,26 +1,19 @@
 import { useMemo, useState } from 'react';
-import { beginSave } from '@/lib/load-metrics';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { suggestBetterNearbyDates, type UserHoliday } from '@/lib/finance';
-import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { getNormalizedHolidays } from '../../finance-calcs';
-import { useFinanceData } from '../../FinanceDataContext';
 import {
   bookingPreview,
-  buildBooking,
-  contextWithout,
   daysLabel,
   describeRange,
-  rebuildBooking,
   shortDate,
-  type BookingContext,
   type BookingDraft,
   type BookingKind,
 } from './leave-model';
+import { useBookLeave, type LeaveLock } from './useBookLeave';
 import { Label, SEG_OFF, SEG_ON } from '../ui';
 
 const KINDS: { key: BookingKind; label: string }[] = [
@@ -41,29 +34,18 @@ interface Props {
   remaining: number;
   /** A booked entry being changed; saving replaces it. */
   editing?: UserHoliday;
+  lock: LeaveLock;
 }
 
 /** Books leave, a half day, sick leave or the birthday day off. Mount it with a new `key` per opening so the form starts from `initial`. */
-export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing }: Props) {
-  const { toast } = useToast();
-  const [saving, setSaving] = useState(false);
-  const { settings, setSettings, saveDataToSupabase, holidayDefaults, fetchedBankHolidays } = useFinanceData();
+export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing, lock }: Props) {
+  const { ctx, save: book } = useBookLeave(lock, editing);
+  const [saving] = lock;
   const [draft, setDraft] = useState<BookingDraft>({
     kind: 'holiday', start: '', end: '', halfDay: 'am', occasion: '', useBirthday: false, ...initial,
   });
   const patch = (p: Partial<BookingDraft>) => setDraft(d => ({ ...d, ...p }));
 
-  const ctx = useMemo<BookingContext>(() => {
-    const all: BookingContext = {
-      existing: getNormalizedHolidays(settings, holidayDefaults),
-    region: settings.ukRegion || 'england-and-wales',
-    fetchedBankHolidays,
-    birthdayEnabled: !!settings.birthdayLeaveEnabled,
-    birthdayRule: settings.birthdayLeaveRule || 'within_week',
-    birthday: settings.birthdayMonth && settings.birthdayDay ? { month: settings.birthdayMonth, day: settings.birthdayDay } : null,
-    };
-    return editing ? contextWithout(all, editing.id) : all;
-  }, [settings, holidayDefaults, fetchedBankHolidays, editing]);
   const preview = useMemo(() => bookingPreview(draft, ctx), [draft, ctx]);
   const nearbyTip = useMemo(() => {
     if (draft.kind !== 'holiday' || !preview.valid || preview.workingDays === 0) return null;
@@ -81,25 +63,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
   const setKind = (kind: BookingKind) =>
     patch({ kind, ...(kind === 'half' || kind === 'birthday' ? { end: draft.start } : {}), ...(kind !== 'holiday' ? { useBirthday: false } : {}) });
 
-  const save = async () => {
-    if (saving) return;
-    const confirmed = beginSave('Finance');
-    const seed = Date.now();
-    const result = editing ? rebuildBooking(draft, ctx, seed, editing) : buildBooking(draft, ctx, seed);
-    if ('title' in result) {
-      toast({ title: result.title, description: result.description, variant: 'destructive' });
-      return;
-    }
-    const updated = { ...settings, holidaysByUser: result.holidays };
-    setSaving(true);
-    const saved = await saveDataToSupabase('settings', updated);
-    setSaving(false);
-    if (!saved) return;
-    confirmed();
-    setSettings(current => current === settings ? updated : current);
-    toast({ title: editing ? 'Booking updated' : draft.kind === 'sick' ? 'Sick day recorded' : draft.kind === 'birthday' ? 'Birthday day off booked' : 'Leave booked', description: `Recorded "${result.occasion}".${result.note}` });
-    onOpenChange(false);
-  };
+  const save = async () => { if (await book(draft)) onOpenChange(false); };
 
   const charge = preview.charged;
   const label = single ? 'Day' : 'First day';

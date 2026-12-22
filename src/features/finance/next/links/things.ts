@@ -1,0 +1,593 @@
+/**
+ * Everything in Finance that opens as a card, and what each one touches. Pure: rows in, names and pounds out.
+ *
+ * A thing is named by a key, `shop:tesco` or `bill:<id>`. Every figure is one another page already
+ * shows, taken from the same rows: spending from the ledger with transfers and refunds out, a category
+ * from the ledger with split payments as their parts, and a month as Cash flow counts it.
+ */
+
+import { scheduleBills, settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
+import { monthlyCashFlow, type CashFlowMonth } from '@/lib/finance/cash-flow';
+import { canonicalMerchantName, resolveMerchant } from '@/lib/finance/merchant';
+import { sumPayslips, type Payslip } from '@/lib/finance/payslip';
+import { isActiveRecurring, recurringPaymentEvidence, recurringPayments } from '@/lib/finance/recurring-detection';
+import { isUncategorisedTransaction } from '@/lib/finance/review';
+import { monthsToTarget } from '@/lib/finance/tools';
+import { formatDayMonth } from '@/lib/format-date';
+import type { BankAccount, BudgetCategory, Debt, Goal, MockTransaction, RecurringBill } from '../../finance-types';
+import { isDueThisMonth } from '../../finance-defaults';
+import { pathForTab } from '../../surfaces';
+import { formatGBP, formatWholeGBP } from '../../utils/calculations';
+import { pathForIncome } from '../income/paths';
+import { payShare, percentOf, type ShareRow } from '../income/overview-model';
+import { toCashRows } from '../spending/cash-flow-model';
+
+export const THING_KINDS = ['payment', 'shop', 'category', 'account', 'bill', 'bills', 'goal', 'debt', 'payslip', 'month', 'safe'] as const;
+export type ThingKind = (typeof THING_KINDS)[number];
+export type ThingKey = `${ThingKind}:${string}`;
+
+export const keyOf = (kind: ThingKind, id: string): ThingKey => `${kind}:${id}`;
+
+/** Null for anything that is not a key: a card's trail is read back from the browser's history. */
+export const splitKey = (key: unknown): { kind: ThingKind; id: string } | null => {
+  if (typeof key !== 'string') return null;
+  const at = key.indexOf(':');
+  const kind = THING_KINDS.find(k => k === key.slice(0, at));
+  return kind ? { kind, id: key.slice(at + 1) } : null;
+};
+
+const shopNameOf = (tx: Pick<MockTransaction, 'merchant' | 'name'>): string => tx.merchant || tx.name;
+/** A name with no Latin letters has no slug, and is its own shop rather than one with every other such name. */
+const shopId = (raw: string): string => resolveMerchant(raw).slug || raw.trim().toLowerCase();
+export const shopKey = (raw: string): ThingKey => keyOf('shop', shopId(raw));
+export const categoryKey = (name: string): ThingKey => keyOf('category', name.trim());
+
+export interface LinkData {
+  /** YYYY-MM-DD, local. */
+  today: string;
+  payments: readonly MockTransaction[];
+  /** Payments with transfers out and refunds taken off. */
+  ledger: readonly MockTransaction[];
+  /** The same money, a split payment as its parts. */
+  categoryLedger: readonly (MockTransaction & { partOf?: string })[];
+  ownMoney: ReadonlySet<string>;
+  accounts: readonly BankAccount[];
+  bills: readonly RecurringBill[];
+  /** False while bills or transfers have not loaded: payments then prove nothing about a bill. */
+  billsReady: boolean;
+  budgets: readonly BudgetCategory[];
+  budgetOf: (category: BudgetCategory) => number;
+  goals: readonly Goal[];
+  debts: readonly Debt[];
+  payslips: readonly Payslip[];
+  /** Payslip id to the bank payment confirmed as it. */
+  payslipPayments: ReadonlyMap<string, string>;
+}
+
+export interface MonthValue { month: string; value: number }
+
+export interface ThingView {
+  name: string;
+  figure: string;
+  /** What the figure is, in a few words. */
+  note: string;
+  /** The figure is money short, over or owed past its limit. */
+  bad?: boolean;
+  /** One quiet line under it. */
+  more?: string;
+  /** Twelve months ending with the newest that matters, the chosen one named. */
+  bars?: { what: string; months: MonthValue[]; on: string; limit?: number };
+  /** How full: a goal, a debt paid off, a card's limit, a budget. */
+  share?: { value: number; of: number; over?: boolean };
+  /** Where a payslip's gross went. */
+  parts?: (ShareRow & { to?: ThingKey })[];
+  links: ThingKey[];
+  /** Ids of the payments behind the figure, newest first. */
+  payments: string[];
+  /** What each payment counts for in the figure, where that can be less than all of it: part of a split, or the rest after a refund. */
+  counted?: ReadonlyMap<string, number>;
+  /** The page this lives on, already narrowed to it. */
+  page: { to: string; label: string };
+}
+
+export interface Brief {
+  name: string;
+  figure: string;
+  /** The owner's own picture for it. */
+  emoji?: string;
+}
+
+const pence = (n: number): number => Math.round(n * 100);
+const total = (rows: readonly { amount: number }[]): number => rows.reduce((sum, row) => sum + pence(row.amount), 0) / 100;
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+export const addMonths = (month: string, n: number): string => {
+  const at = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + n;
+  return `${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, '0')}`;
+};
+/** December, or December 2025 for another year. */
+export const monthName = (month: string, today: string): string =>
+  `${MONTHS[Number(month.slice(5, 7)) - 1] ?? month}${month.slice(0, 4) === today.slice(0, 4) ? '' : ` ${month.slice(0, 4)}`}`;
+
+const newestFirst = (a: MockTransaction, b: MockTransaction): number => b.date.localeCompare(a.date);
+const plural = (n: number, one: string): string => `${n.toLocaleString('en-GB')} ${one}${n === 1 ? '' : 's'}`;
+const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
+  const list = map.get(key);
+  if (list) list.push(value); else map.set(key, [value]);
+};
+const lower = (name: string | null | undefined): string => (name ?? '').trim().toLowerCase();
+const words = (name: string | null | undefined): string => lower(name).replace(/[^a-z0-9]+/g, ' ').trim();
+/** Whole pounds for anything large enough that pence are noise. */
+export const money = (amount: number): string =>
+  `${amount < 0 ? '−' : ''}${Math.abs(amount) >= 1000 ? formatWholeGBP(Math.abs(amount)) : formatGBP(Math.abs(amount))}`;
+
+/** The keys of `rows` that hold the most money, largest first. */
+const biggest = <T extends { amount: number }>(rows: readonly T[], keyFor: (row: T) => string, limit: number): string[] => {
+  const sums = new Map<string, number>();
+  for (const row of rows) if (row.amount > 0) sums.set(keyFor(row), (sums.get(keyFor(row)) ?? 0) + pence(row.amount));
+  return [...sums].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, limit).map(([key]) => key);
+};
+
+/** Which bills are settled this month, and the date each is next due, or was missed. */
+export function billState(bills: readonly RecurringBill[], ledger: readonly MockTransaction[], today: string, ready: boolean) {
+  const evidence = new Map((ready ? bills : []).flatMap(bill => {
+    const paid = recurringPaymentEvidence(ledger, bill, today);
+    return paid ? [[bill.id, paid.date] as const] : [];
+  }));
+  const from = `${today.slice(0, 7)}-01`;
+  const { occurrences } = scheduleBills(bills, from, `${addMonths(today.slice(0, 7), 13)}-01`, today, evidence);
+  const nextDue = new Map<string, string>();
+  for (const { billId, date, status } of occurrences) {
+    if ((status === 'overdue' || status === 'due') && !nextDue.has(billId)) nextDue.set(billId, date);
+  }
+  return { settled: settledBillIdsForCurrentMonth(bills, today, evidence), nextDue };
+}
+
+export interface Links {
+  /** Null when the thing is gone, or never was. */
+  brief: (key: string) => Brief | null;
+  /** `month` picks one of the bars; the figure and the payments follow it. */
+  view: (key: string, month?: string) => ThingView | null;
+  /** Things by name, best match first. */
+  find: (query: string, limit?: number) => ThingKey[];
+  payment: (id: string) => MockTransaction | undefined;
+  /** The date a bill is next due, or was missed. */
+  due: (billId: string) => string | undefined;
+  /** What a logo is looked up by: a shop's bank text, a bill's provider, an account's bank. */
+  mark: (key: string) => string | null;
+}
+
+export function buildLinks(data: LinkData): Links {
+  const { today } = data;
+  const thisMonth = today.slice(0, 7);
+  const bills = data.bills.filter(isActiveRecurring);
+  const { settled, nextDue } = billState(bills, data.ledger, today, data.billsReady);
+  const paymentById = new Map(data.payments.map(tx => [tx.id, tx]));
+  const accountById = new Map(data.accounts.map(a => [a.id, a]));
+  const billById = new Map(bills.map(b => [b.id, b]));
+  const goalById = new Map(data.goals.map(g => [g.id, g]));
+  const debtById = new Map(data.debts.map(d => [d.id, d]));
+  const payslipById = new Map(data.payslips.map(p => [p.id, p]));
+  const payslipOfPayment = new Map([...data.payslipPayments].map(([slip, tx]) => [tx, slip]));
+  const accountOf = (tx: MockTransaction): string => tx.bankAccountId || tx.accountId || '';
+
+  // Bank text to shop, worked out once a spelling: a ledger repeats the same few hundred.
+  const slugs = new Map<string, string>();
+  const slugOf = (raw: string): string => {
+    let slug = slugs.get(raw);
+    if (slug === undefined) slugs.set(raw, slug = shopId(raw));
+    return slug;
+  };
+
+  // Money out only: an employer that pays in is not a shop.
+  const spending = data.ledger.filter(tx => tx.amount > 0 && tx.date.slice(0, 10) <= today).sort(newestFirst);
+  const shops = new Map<string, MockTransaction[]>();
+  const spentFrom = new Map<string, MockTransaction[]>();
+  for (const tx of spending) {
+    const text = shopNameOf(tx).trim();
+    if (text) push(shops, slugOf(text), tx);
+    push(spentFrom, accountOf(tx), tx);
+  }
+  const nameFor = (tx: MockTransaction): string => (isUncategorisedTransaction(tx) ? '' : tx.category.trim());
+  const filed = new Map<string, (MockTransaction & { partOf?: string })[]>();
+  const spelling = new Map<string, string>();
+  for (const tx of [...data.categoryLedger].filter(row => row.amount > 0 && row.date.slice(0, 10) <= today).sort(newestFirst)) {
+    const name = nameFor(tx);
+    if (!name) continue;
+    push(filed, lower(name), tx);
+    if (!spelling.has(lower(name))) spelling.set(lower(name), name);
+  }
+
+  /** A budget group with the lines inside it, or one line, or a plain name. Only a group has a budget: Budget sets none on a line. */
+  const categoryOf = (id: string) => {
+    const group = data.budgets.find(b => lower(b.name) === lower(id));
+    if (group) return { name: group.name, emoji: group.emoji, names: [group.name, ...group.items.map(i => i.name)], budget: data.budgetOf(group), items: group.items, group: null };
+    for (const parent of data.budgets) {
+      const item = parent.items.find(i => lower(i.name) === lower(id));
+      if (item) return { name: item.name, emoji: item.emoji || parent.emoji, names: [item.name], budget: 0, items: [], group: parent };
+    }
+    const name = spelling.get(lower(id));
+    return name ? { name, emoji: undefined, names: [name], budget: 0, items: [], group: null } : null;
+  };
+  const rowsIn = (names: readonly string[]) => [...new Set(names.map(lower))].flatMap(name => filed.get(name) ?? []).sort(newestFirst);
+
+  let cash: Map<string, CashFlowMonth> | null = null;
+  const cashMonth = (month: string): CashFlowMonth | undefined => {
+    if (!cash) {
+      const first = data.payments.reduce((min, tx) => (tx.date.slice(0, 7) < min ? tx.date.slice(0, 7) : min), thisMonth);
+      cash = new Map(monthlyCashFlow(toCashRows(data.categoryLedger), first, thisMonth, thisMonth).map(m => [m.key, m]));
+    }
+    return cash.get(month);
+  };
+
+  const billCategory = (bill: RecurringBill): string | undefined => {
+    const item = bill.linkedBudgetItemId ? data.budgets.flatMap(b => b.items).find(i => i.id === bill.linkedBudgetItemId) : undefined;
+    return item?.name ?? bill.category;
+  };
+  const billSlug = (bill: RecurringBill): string => slugOf(bill.provider || bill.name);
+  const billsAt = (slug: string) => bills.filter(b => billSlug(b) === slug || slugOf(b.name) === slug);
+  /** Last week's payment says nothing about this week's, so a weekly bill goes by its next date. */
+  const isPaid = (bill: RecurringBill): boolean => settled.has(bill.id) && bill.frequency !== 'weekly';
+  const dueText = (bill: RecurringBill): string => {
+    if (isPaid(bill)) return 'paid';
+    const due = nextDue.get(bill.id);
+    return !due ? bill.frequency : due < today ? `late, was due ${formatDayMonth(due)}` : due === today ? 'due today' : `due ${formatDayMonth(due)}`;
+  };
+  /** A loan and the bill that repays it share a name, or a provider. */
+  const billForDebt = (debt: Debt) => {
+    const names = [debt.name, debt.lender].map(words).filter(Boolean);
+    return bills.find(b => [b.name, b.provider].map(words).some(n => n !== '' && names.includes(n)));
+  };
+  const isStudent = (debt: Debt) => debt.type === 'student' || debt.repaymentType === 'income_contingent';
+
+  /** Twelve months ending now, or with the last month that had any, and the month to name. */
+  const bars = (what: string, rows: readonly { date: string; amount: number }[], picked?: string, limit?: number) => {
+    const sums = new Map<string, number>();
+    for (const row of rows) {
+      const month = row.date.slice(0, 7);
+      sums.set(month, (sums.get(month) ?? 0) + pence(row.amount));
+    }
+    const last = [...sums.keys()].sort().pop();
+    const end = last && last < addMonths(thisMonth, -11) ? last : thisMonth;
+    const months = Array.from({ length: 12 }, (_, i) => addMonths(end, i - 11)).map(month => ({ month, value: (sums.get(month) ?? 0) / 100 }));
+    const on = picked && months.some(m => m.month === picked) ? picked
+      : limit ? end : [...months].reverse().find(m => m.value > 0)?.month ?? end;
+    return { what, months, on, ...(limit ? { limit } : {}) };
+  };
+  const inMonth = <T extends { date: string }>(rows: readonly T[], month: string) => rows.filter(row => row.date.startsWith(month));
+  const ids = (rows: readonly (MockTransaction & { partOf?: string })[]) => [...new Set(rows.map(tx => tx.partOf ?? tx.id))];
+  const countedIn = (rows: readonly (MockTransaction & { partOf?: string })[]) => {
+    const sums = new Map<string, number>();
+    for (const tx of rows) sums.set(tx.partOf ?? tx.id, (sums.get(tx.partOf ?? tx.id) ?? 0) + pence(tx.amount));
+    return new Map([...sums].map(([id, sum]) => [id, sum / 100] as const));
+  };
+  const activity = (params: Record<string, string>) => `${pathForTab('transactions')}?${new URLSearchParams(params)}`;
+
+  const brief = (key: string): Brief | null => {
+    const at = splitKey(key);
+    if (!at) return null;
+    const { kind, id } = at;
+    switch (kind) {
+      case 'payment': {
+        const tx = paymentById.get(id);
+        return tx ? { name: canonicalMerchantName(shopNameOf(tx)), figure: `${tx.amount < 0 ? '+' : ''}${formatGBP(Math.abs(tx.amount))}` } : null;
+      }
+      case 'shop': {
+        const rows = shops.get(id);
+        if (!rows) return null;
+        const now = inMonth(rows, thisMonth);
+        return { name: canonicalMerchantName(shopNameOf(rows[0]!)), figure: now.length ? `${money(total(now))} this month` : `last ${formatDayMonth(rows[0]!.date, { withYear: rows[0]!.date.slice(0, 4) !== today.slice(0, 4) })}` };
+      }
+      case 'category': {
+        const category = categoryOf(id);
+        return category && { name: category.name, emoji: category.emoji, figure: `${money(total(inMonth(rowsIn(category.names), thisMonth)))} this month` };
+      }
+      case 'account': {
+        const account = accountById.get(id);
+        return account ? { name: account.name, figure: money(account.balance) } : null;
+      }
+      case 'bill': {
+        const bill = billById.get(id);
+        return bill ? { name: bill.name, figure: `${formatGBP(bill.amount)}, ${dueText(bill)}` } : null;
+      }
+      case 'bills': return bills.length ? { name: 'All bills', figure: plural(bills.length, 'bill') } : null;
+      case 'goal': {
+        const goal = goalById.get(id);
+        return goal ? { name: goal.name, emoji: goal.emoji, figure: `${percentOf(goal.currentAmount, goal.targetAmount) ?? 0}% there` } : null;
+      }
+      case 'debt': {
+        const debt = debtById.get(id);
+        return debt ? { name: debt.name, figure: `${money(debt.balance)} to go` } : null;
+      }
+      case 'payslip': {
+        const slip = payslipById.get(id);
+        return slip ? { name: `${monthName(slip.payDate.slice(0, 7), today)} pay`, figure: money(slip.net) } : null;
+      }
+      case 'month': {
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(id)) return null;
+        const month = cashMonth(id);
+        return month ? { name: monthName(id, today), figure: `${money(Math.abs(month.net))} ${month.net < 0 ? 'overspent' : 'kept'}` } : null;
+      }
+      case 'safe': return { name: 'Safe to spend', figure: '' };
+    }
+  };
+
+  /** Only what still exists, once each, and never the thing itself. */
+  const links = (self: ThingKey, keys: readonly (ThingKey | undefined | false | '')[], limit = 6): ThingKey[] =>
+    [...new Set(keys)].filter((key): key is ThingKey => Boolean(key) && key !== self && brief(key as string) !== null).slice(0, limit);
+
+  const view = (key: string, picked?: string): ThingView | null => {
+    const at = splitKey(key);
+    const head = brief(key);
+    if (!at || !head) return null;
+    const { kind, id } = at;
+    const self = keyOf(kind, id);
+    const { name } = head;
+    switch (kind) {
+      case 'payment': {
+        const tx = paymentById.get(id)!;
+        const parts = data.categoryLedger.filter(row => row.partOf === id);
+        const bill = bills.find(b => recurringPayments([tx], b, today).length > 0);
+        const slip = payslipOfPayment.get(id);
+        return {
+          name, figure: head.figure,
+          note: `${tx.amount < 0 ? 'in' : data.ownMoney.has(id) ? 'moved' : 'paid'} ${formatDayMonth(tx.date, { withYear: tx.date.slice(0, 4) !== today.slice(0, 4) })}`,
+          links: links(self, [
+            slip && keyOf('payslip', slip),
+            keyOf('shop', slugOf(shopNameOf(tx))),
+            ...(parts.length ? parts.map(p => categoryKey(p.category)) : [categoryKey(nameFor(tx))]),
+            keyOf('account', accountOf(tx)),
+            bill && keyOf('bill', bill.id),
+            tx.goalId && keyOf('goal', tx.goalId),
+            keyOf('month', tx.date.slice(0, 7)),
+          ]),
+          payments: [],
+          page: { to: activity({ tx: id }), label: 'See it in Activity' },
+        };
+      }
+      case 'shop': {
+        const rows = shops.get(id)!;
+        const chart = bars('Spent here', rows, picked);
+        const now = inMonth(rows, chart.on);
+        return {
+          name, figure: money(total(now)), note: `in ${monthName(chart.on, today)}, ${plural(now.length, 'payment')}`,
+          more: rows.length > now.length ? `${money(total(rows))} since ${monthName(rows[rows.length - 1]!.date.slice(0, 7), today)}, ${formatGBP(total(rows) / rows.length)} a time` : undefined,
+          bars: chart,
+          links: links(self, [
+            ...biggest(rows, tx => nameFor(tx), 3).filter(Boolean).slice(0, 2).map(categoryKey),
+            ...billsAt(id).map(b => keyOf('bill', b.id)),
+            ...biggest(rows, accountOf, 2).map(a => keyOf('account', a)),
+            keyOf('month', chart.on),
+          ]),
+          payments: ids(now),
+          counted: countedIn(now),
+          page: { to: activity({ q: name }), label: `All ${plural(rows.length, 'payment')}` },
+        };
+      }
+      case 'category': {
+        const category = categoryOf(id)!;
+        const rows = rowsIn(category.names);
+        const chart = bars('Spent', rows, picked, category.budget);
+        const now = inMonth(rows, chart.on);
+        const spent = total(now);
+        const left = (pence(category.budget) - pence(spent)) / 100;
+        const where = `in ${monthName(chart.on, today)}`;
+        const recent = now.length ? now : rows;
+        return {
+          name: category.name, figure: money(spent), bad: category.budget > 0 && left < 0,
+          note: category.budget > 0 ? `${where}, ${money(Math.abs(left))} ${left < 0 ? 'over' : 'left of'} ${money(category.budget)}` : where,
+          bars: chart,
+          links: links(self, [
+            category.group && categoryKey(category.group.name),
+            ...category.items.filter(i => filed.has(lower(i.name))).map(i => categoryKey(i.name)),
+            ...bills.filter(b => category.names.some(n => lower(n) === lower(billCategory(b)))).map(b => keyOf('bill', b.id)).slice(0, 3),
+            ...biggest(recent, tx => slugOf(shopNameOf(tx)), 4).map(s => keyOf('shop', s)),
+            keyOf('month', chart.on),
+          ], 8),
+          payments: ids(now),
+          counted: countedIn(now),
+          page: category.items.length
+            ? { to: pathForTab('budget'), label: 'Open Budget' }
+            : { to: activity({ category: category.name }), label: 'All payments' },
+        };
+      }
+      case 'account': {
+        const account = accountById.get(id)!;
+        const rows = spentFrom.get(id) ?? [];
+        const all = data.payments.filter(tx => accountOf(tx) === id && tx.date.slice(0, 10) <= today).sort(newestFirst);
+        const chart = rows.length ? bars('Spent from here', rows, picked) : undefined;
+        const limit = account.type === 'credit' && account.creditLimit ? account.creditLimit : 0;
+        const owed = Math.max(0, -account.balance);
+        const paidIn = data.payslips.filter(p => accountOf(paymentById.get(data.payslipPayments.get(p.id) ?? '') ?? ({} as MockTransaction)) === id)
+          .sort((a, b) => b.payDate.localeCompare(a.payDate))[0];
+        const label = { checking: 'current account', savings: 'savings', credit: 'credit card', investment: 'investments' }[account.type];
+        return {
+          name, figure: money(account.balance), bad: limit > 0 && owed > limit,
+          note: account.closedOn ? `closed ${formatDayMonth(account.closedOn, { withYear: true })}`
+            : limit ? `${percentOf(owed, limit)}% of a ${formatWholeGBP(limit)} limit`
+            : account.interestRate ? `${label}, ${account.interestRate}% interest` : label,
+          ...(limit ? { share: { value: owed, of: limit, over: owed > limit } } : {}),
+          bars: chart,
+          links: links(self, [
+            ...bills.filter(b => b.paysAccountId === id).map(b => keyOf('bill', b.id)),
+            paidIn && keyOf('payslip', paidIn.id),
+            ...bills.filter(b => b.linkedAccountId === id).sort((a, b) => b.amount - a.amount).slice(0, 3).map(b => keyOf('bill', b.id)),
+            ...data.goals.filter(g => g.contributions.some(c => c.bankAccountId === id)).map(g => keyOf('goal', g.id)),
+            ...biggest(chart ? inMonth(rows, chart.on) : [], tx => nameFor(tx), 3).filter(Boolean).slice(0, 2).map(categoryKey),
+            ...data.accounts.filter(a => a.id !== id && !a.closedOn).slice(0, 2).map(a => keyOf('account', a.id)),
+          ], 8),
+          payments: ids(chart && picked ? inMonth(rows, chart.on) : all),
+          page: all.length ? { to: activity({ account: id, from: '', to: '' }), label: `All ${plural(all.length, 'payment')}` } : { to: pathForTab('accounts'), label: 'Open Accounts' },
+        };
+      }
+      case 'bill': {
+        const bill = billById.get(id)!;
+        const paid = recurringPayments(data.ledger, bill, today);
+        const chart = paid.length ? bars('Paid', paid, picked) : undefined;
+        const category = billCategory(bill);
+        const debt = data.debts.find(d => billForDebt(d)?.id === id);
+        const every = { monthly: 'a month', annually: 'a year', quarterly: 'a quarter', weekly: 'a week' }[bill.frequency];
+        return {
+          name, figure: formatGBP(bill.amount), bad: !isPaid(bill) && (nextDue.get(id) ?? today) < today,
+          note: `${every}, ${dueText(bill)}`,
+          bars: chart,
+          links: links(self, [
+            bill.linkedAccountId && keyOf('account', bill.linkedAccountId),
+            bill.paysAccountId && keyOf('account', bill.paysAccountId),
+            debt && keyOf('debt', debt.id),
+            keyOf('shop', billSlug(bill)),
+            category ? categoryKey(category) : undefined,
+            keyOf('bills', 'all'),
+          ]),
+          payments: ids(chart && picked ? inMonth(paid, chart.on) : paid),
+          page: { to: pathForTab('recurrings'), label: 'Open Bills' },
+        };
+      }
+      case 'bills': {
+        const due = bills.filter(b => isDueThisMonth(b, Number(thisMonth.slice(5))));
+        const left = due.filter(b => !settled.has(b.id));
+        const order = [...bills].sort((a, b) => Number(settled.has(a.id)) - Number(settled.has(b.id))
+          || (nextDue.get(a.id) ?? '9').localeCompare(nextDue.get(b.id) ?? '9') || a.name.localeCompare(b.name));
+        return {
+          name, figure: formatGBP(total(due)), note: `in ${monthName(thisMonth, today)}, ${left.length ? `${formatGBP(total(left))} still to pay` : 'all paid'}`,
+          share: { value: total(due) - total(left), of: total(due) },
+          links: links(self, order.map(b => keyOf('bill', b.id)), bills.length),
+          payments: [],
+          page: { to: pathForTab('recurrings'), label: 'Open Bills' },
+        };
+      }
+      case 'goal': {
+        const goal = goalById.get(id)!;
+        const months = monthsToTarget(goal.targetAmount, goal.currentAmount, goal.monthlyContribution ?? 0);
+        const put = goal.contributions.filter(c => c.amount > 0);
+        const chart = put.length ? bars('Put in', put, picked) : undefined;
+        return {
+          name, figure: money(goal.currentAmount),
+          note: `of ${money(goal.targetAmount)}, ${months === 0 ? 'done' : months === null ? 'nothing going in' : `there by ${monthName(addMonths(thisMonth, months), today)}`}`,
+          share: { value: goal.currentAmount, of: goal.targetAmount },
+          bars: chart,
+          links: links(self, [
+            ...goal.contributions.map(c => c.bankAccountId && keyOf('account', c.bankAccountId)),
+            ...data.goals.filter(g => g.id !== id && g.status !== 'archived').slice(0, 2).map(g => keyOf('goal', g.id)),
+          ]),
+          payments: ids(data.payments.filter(tx => tx.goalId === id).sort(newestFirst)),
+          page: { to: `${pathForTab('goals')}?goal=${encodeURIComponent(id)}`, label: 'Open Goals' },
+        };
+      }
+      case 'debt': {
+        const debt = debtById.get(id)!;
+        const student = isStudent(debt);
+        const bill = billForDebt(debt);
+        const newest = student ? [...data.payslips].filter(p => p.studentLoan > 0).sort((a, b) => b.payDate.localeCompare(a.payDate))[0] : undefined;
+        const paid = debt.originalAmount - debt.balance;
+        const chart = student ? bars('Taken from pay', data.payslips.map(p => ({ date: p.payDate, amount: p.studentLoan })), picked) : undefined;
+        return {
+          name, figure: money(debt.balance),
+          note: student ? 'to go, taken from your pay' : debt.minPayment > 0 ? `to go, ${formatGBP(debt.minPayment)} a month` : 'to go',
+          // A loan that has grown past what was borrowed has no share paid off to draw.
+          ...(debt.originalAmount > 0 && paid >= 0 ? { share: { value: paid, of: debt.originalAmount } } : {}),
+          ...(chart?.months.some(m => m.value > 0) ? { bars: chart } : {}),
+          links: links(self, [
+            newest && keyOf('payslip', newest.id),
+            bill && keyOf('bill', bill.id),
+            bill?.linkedAccountId && keyOf('account', bill.linkedAccountId),
+            ...data.debts.filter(d => d.id !== id).slice(0, 2).map(d => keyOf('debt', d.id)),
+          ]),
+          payments: bill ? ids(recurringPayments(data.ledger, bill, today)) : [],
+          page: student ? { to: pathForTab('student-loan'), label: 'Open Student loan' } : { to: pathForTab('debts'), label: 'Open Debts' },
+        };
+      }
+      case 'payslip': {
+        const slip = payslipById.get(id)!;
+        const tx = paymentById.get(data.payslipPayments.get(id) ?? '');
+        const loan = data.debts.find(isStudent);
+        const pension = data.accounts.find(a => a.type === 'investment' && !a.closedOn && /pension/i.test(a.name));
+        const account = tx && accountOf(tx) ? keyOf('account', accountOf(tx)) : undefined;
+        const to: Partial<Record<ShareRow['key'], ThingKey>> = { net: account, loan: loan ? keyOf('debt', loan.id) : undefined, pension: pension ? keyOf('account', pension.id) : undefined };
+        const byDate = [...data.payslips].sort((a, b) => b.payDate.localeCompare(a.payDate));
+        return {
+          name, figure: money(slip.net), note: `of ${money(slip.gross)} earned`,
+          parts: payShare(sumPayslips([slip])).filter(row => row.amount !== 0).map(row => ({ ...row, to: to[row.key] })),
+          links: links(self, [
+            tx && keyOf('payment', tx.id),
+            account,
+            keyOf('month', slip.payDate.slice(0, 7)),
+            byDate.find(p => p.payDate < slip.payDate) && keyOf('payslip', byDate.find(p => p.payDate < slip.payDate)!.id),
+          ]),
+          payments: [],
+          page: { to: `${pathForIncome('payslips')}?slip=${encodeURIComponent(id)}`, label: 'Open Payslips' },
+        };
+      }
+      case 'month': {
+        const month = cashMonth(id)!;
+        const end = id > addMonths(thisMonth, -12) ? thisMonth : id;
+        const months = Array.from({ length: 12 }, (_, i) => addMonths(end, i - 11)).map(m => ({ month: m, value: cashMonth(m)?.net ?? 0 }));
+        const kept = percentOf(Math.abs(month.net), month.income);
+        return {
+          name, figure: money(Math.abs(month.net)), bad: month.net < 0,
+          note: `${month.net < 0 ? 'more out than in' : `kept${kept === null ? '' : `, ${kept}% of money in`}`}${month.isCurrent ? ' so far' : ''}`,
+          bars: { what: 'Kept', months, on: id },
+          links: links(self, [
+            ...data.payslips.filter(p => p.payDate.startsWith(id)).map(p => keyOf('payslip', p.id)),
+            id === thisMonth && keyOf('bills', 'all'),
+            ...month.categories.filter(c => c.name !== 'Other').slice(0, 5).map(c => categoryKey(c.name)),
+          ], 8),
+          payments: ids(inMonth(spending, id).sort((a, b) => b.amount - a.amount)),
+          counted: countedIn(inMonth(spending, id)),
+          page: { to: activity({ from: `${id}-01`, to: lastDayOf(id) }), label: `${money(month.spend)} out, see every payment` },
+        };
+      }
+      case 'safe': return null;
+    }
+  };
+
+  let everything: { key: ThingKey; name: string; rank: number }[] | null = null;
+  const find = (query: string, limit = 6): ThingKey[] => {
+    const text = lower(query);
+    if (!text) return [];
+    if (!everything) {
+      const months: string[] = [];
+      for (let m = thisMonth; cashMonth(m) && months.length < 36; m = addMonths(m, -1)) months.push(m);
+      const categories = new Map([...data.budgets.flatMap(b => [b.name, ...b.items.map(i => i.name)]), ...spelling.values()]
+        .filter(name => name.trim()).map(name => [lower(name), name] as const));
+      const keys: ThingKey[] = [
+        ...[...categories.values()].map(categoryKey),
+        ...bills.map(b => keyOf('bill', b.id)),
+        ...data.accounts.map(a => keyOf('account', a.id)),
+        ...data.goals.map(g => keyOf('goal', g.id)),
+        ...data.debts.map(d => keyOf('debt', d.id)),
+        ...[...shops].sort((a, b) => b[1].length - a[1].length).map(([slug]) => keyOf('shop', slug)),
+        ...months.map(m => keyOf('month', m)),
+        ...[...data.payslips].sort((a, b) => b.payDate.localeCompare(a.payDate)).map(p => keyOf('payslip', p.id)),
+        keyOf('bills', 'all'),
+      ];
+      everything = keys.flatMap((key, rank) => {
+        const found = brief(key);
+        return found ? [{ key, name: lower(found.name), rank }] : [];
+      });
+    }
+    // An amount finds the payments of that size.
+    const amount = /^£?\d[\d,]*(\.\d{1,2})?$/.test(text) ? pence(Number(text.replace(/[£,]/g, ''))) : null;
+    const sized = amount === null ? [] : [...data.payments].sort(newestFirst).filter(tx => pence(Math.abs(tx.amount)) === amount).map(tx => keyOf('payment', tx.id));
+    const score = (name: string): number => (name === text ? 0 : name.startsWith(text) ? 1 : name.includes(` ${text}`) ? 2 : 3);
+    const named = everything.filter(item => item.name.includes(text)).sort((a, b) => score(a.name) - score(b.name) || a.rank - b.rank).map(item => item.key);
+    return [...sized, ...named].slice(0, limit);
+  };
+
+  return {
+    brief, view, find,
+    payment: id => paymentById.get(id),
+    due: id => nextDue.get(id),
+    mark: key => {
+      const at = splitKey(key);
+      if (at?.kind === 'shop') { const tx = shops.get(at.id)?.[0]; return tx ? shopNameOf(tx) : null; }
+      if (at?.kind === 'payment') { const tx = paymentById.get(at.id); return tx ? shopNameOf(tx) : null; }
+      if (at?.kind === 'bill') { const bill = billById.get(at.id); return bill ? bill.provider || bill.name : null; }
+      if (at?.kind === 'account') { const account = accountById.get(at.id); return account ? account.issuer || account.name : null; }
+      return null;
+    },
+  };
+}
+
+const lastDayOf = (month: string): string =>
+  new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).toISOString().slice(0, 10);

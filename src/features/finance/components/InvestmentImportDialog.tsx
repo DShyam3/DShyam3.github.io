@@ -6,7 +6,7 @@
  * authenticated save path.
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Check, FileUp, Loader2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -30,6 +30,9 @@ const CHOOSE_ACCOUNT = '__choose_investment_account__';
 interface InvestmentImportDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Already chosen, and whose export it is. */
+  file?: File;
+  fileProvider?: InvestmentImportProvider;
   bankAccounts: BankAccount[];
   formatGBP: (value: number) => string;
   onImport: (
@@ -43,11 +46,13 @@ interface InvestmentImportDialogProps {
 export function InvestmentImportDialog({
   open,
   onOpenChange,
+  file,
+  fileProvider = 'trading212',
   bankAccounts,
   formatGBP,
   onImport,
 }: InvestmentImportDialogProps) {
-  const [provider, setProvider] = useState<InvestmentImportProvider>('trading212');
+  const [provider, setProvider] = useState<InvestmentImportProvider>(fileProvider);
   const [accountId, setAccountId] = useState('');
   const [sourceText, setSourceText] = useState('');
   const [parsed, setParsed] = useState<InvestmentImportResult | null>(null);
@@ -116,6 +121,10 @@ export function InvestmentImportDialog({
     }
   };
 
+  // Files handed over by the Add button, which mounts this afresh for each.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { void handleFile(file); }, []);
+
   const selectedHoldings = parsed?.holdings.filter((holding, index) => selected[keyFor(holding, index)]) ?? [];
   // History is a separate, additive ledger. Keep completed positions too: a
   // closed asset has no current holding row to select, but its buys and sells
@@ -137,7 +146,7 @@ export function InvestmentImportDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={changeOpen}>
+    <Dialog open={open} onOpenChange={next => { if (!isImporting) changeOpen(next); }}>
       <PillCardContent className="sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -186,20 +195,24 @@ export function InvestmentImportDialog({
             </div>
           )}
 
-          <div className="space-y-1">
-            <Label htmlFor="investment-import-file" className="text-xs">Export file</Label>
-            <Input
-              id="investment-import-file"
-              type="file"
-              accept=".csv,text/csv,text/plain"
-              disabled={isReading || isImporting}
-              onChange={event => void handleFile(event.target.files?.[0])}
-              className="border-primary/20 file:mr-2 file:text-xs"
-            />
-            <p className="text-xs text-muted-foreground">
-              Trading 212 export or Kraken Trades/Balances CSV.
-            </p>
-          </div>
+          {file ? (
+            <p className="flex items-center gap-2 text-sm"><FileUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{file.name}</span></p>
+          ) : (
+            <div className="space-y-1">
+              <Label htmlFor="investment-import-file" className="text-xs">Export file</Label>
+              <Input
+                id="investment-import-file"
+                type="file"
+                accept=".csv,text/csv,text/plain"
+                disabled={isReading || isImporting}
+                onChange={event => void handleFile(event.target.files?.[0])}
+                className="border-primary/20 file:mr-2 file:text-xs"
+              />
+              <p className="text-xs text-muted-foreground">
+                Trading 212 export or Kraken Trades/Balances CSV.
+              </p>
+            </div>
+          )}
 
           {isReading && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Reading CSV locally…</p>}
           {readError && <p className="text-xs text-destructive">{readError}</p>}

@@ -9,7 +9,8 @@ import { MetricProgress } from '@/components/ui/metric-progress';
  * delete handlers move here at all (7.2c-i).
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, Trash2, Pencil, Archive, ArchiveRestore, ChevronRight, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -27,6 +28,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { useAskedToAdd } from '../next/add/useAskedToAdd';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { CARD } from '../next/ui';
 import type { Goal } from '../finance-types';
@@ -53,7 +55,11 @@ export default function GoalsSurface() {
     setSelectedGoalId,
   } = useFinanceData();
 
+  const asked = useSearchParams()[0].get('goal');
+  useEffect(() => { if (asked) setSelectedGoalId(asked); }, [asked, setSelectedGoalId]);
+
   const [isAddGoalOpen, setIsAddGoalOpen] = useState(false);
+  useAskedToAdd(() => setIsAddGoalOpen(true));
 
   // Form Fields State
   const [newGoal, setNewGoal] = useState<{

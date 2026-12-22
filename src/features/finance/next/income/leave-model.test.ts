@@ -166,6 +166,17 @@ describe('buildBooking', () => {
     expect(r.holidays[1]).toMatchObject({ id: 'hol_bday_7_1', type: 'birthday', count: 1, occasion: 'Leave (Birthday Day Off)' });
   });
 
+  it('refuses the same working day twice, but not the other half of a day or a shared weekend', () => {
+    const existing = [hol('trip', '2027-06-01', '2027-06-06', { count: 4, occasion: 'Lakes' }), hol('am', '2027-06-10', '2027-06-10', { count: 0.5, halfDay: 'am' })];
+    const book = (more: Partial<BookingDraft>) => buildBooking(draft(more), ctx({ existing }), 1);
+    expect(book({ start: '2027-06-04', end: '2027-06-08' })).toMatchObject({ ok: false, title: 'Already booked' });
+    expect(book({ kind: 'half', start: '2027-06-10', halfDay: 'am' })).toMatchObject({ ok: false, title: 'Already booked' });
+    expect(book({ start: '2027-06-05', end: '2027-06-08' }).ok).toBe(true);
+    expect(book({ kind: 'half', start: '2027-06-10', halfDay: 'pm' }).ok).toBe(true);
+    // Ill on a day of leave: both are true.
+    expect(book({ kind: 'sick', start: '2027-06-02', end: '2027-06-02' }).ok).toBe(true);
+  });
+
   it('saves a half day with its half', () => {
     const r = buildBooking(draft({ kind: 'half', start: '2027-06-01', halfDay: 'pm' }), ctx(), 1);
     expect(r.ok && r.holidays[0]).toMatchObject({ count: 0.5, halfDay: 'pm', type: 'holiday', startDate: '2027-06-01', endDate: '2027-06-01' });
@@ -202,6 +213,13 @@ describe('editing a booking', () => {
     expect(r.ok && r.holidays[0]).toMatchObject({ id: 'old', count: 4, occasion: 'Renamed' });
     const moved = rebuildBooking(draft({ end: '2027-06-03' }), c, 9, editing);
     expect(moved.ok && moved.holidays[0].count).toBe(5);
+  });
+
+  it('renames an entry that already overlaps another, but does not move it on to one', () => {
+    const editing = hol('one', '2027-07-12', '2027-07-16', { count: 5, occasion: 'One' });
+    const c = contextWithout(ctx({ existing: [editing, hol('two', '2027-07-16', '2027-07-20')] }), 'one');
+    expect(rebuildBooking(draft({ start: '2027-07-12', end: '2027-07-16', occasion: 'Renamed' }), c, 9, editing)).toMatchObject({ ok: true });
+    expect(rebuildBooking(draft({ start: '2027-07-13', end: '2027-07-16', occasion: 'One' }), c, 9, editing)).toMatchObject({ ok: false, title: 'Already booked' });
   });
 
   it('refuses to move leave off a birthday day off it holds, and allows it when the birthday stays inside', () => {
@@ -294,7 +312,7 @@ describe('buildBreakRows', () => {
     startDate: '2027-03-26', endDate: '2027-04-04', leaveDays: 5, leaveDaysInYear: 5, daysOff: 10, efficiency: 2, occasions: ['Easter'], usesBirthday: false, status: 'upcoming',
   };
 
-  it('lists booked and open breaks in date order with strips and an alternative', () => {
+  it('lists booked and open breaks in date order with an alternative', () => {
     const rows = buildBreakRows({
       breaks: [booked],
       bridges: [bridge('Summer', {}), bridge('cheaper', { recommended: false, datesToBook: ['2027-08-31', '2027-09-01'], workingDaysBooked: 2, totalDaysOff: 5, breakStartDate: '2027-08-28', breakEndDate: '2027-09-01' })],
@@ -303,7 +321,6 @@ describe('buildBreakRows', () => {
     });
     expect(rows.map(r => [r.label, r.state])).toEqual([['Easter', 'booked'], ['Summer', 'open']]);
     expect(rows[0]).toMatchObject({ dates: '26 Mar – 4 Apr', back: 'Mon 5 Apr', ratio: '2.0×' });
-    expect(rows[1].strip).toEqual(['off', 'off', 'bank', 'planned', 'planned', 'planned', 'planned', 'off', 'off']);
     expect(rows[1].alt).toBe('28 Aug – 1 Sep: 2 days → 5 off (2.5×)');
   });
 

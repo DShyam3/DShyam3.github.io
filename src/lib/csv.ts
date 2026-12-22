@@ -42,3 +42,29 @@ export const parseDelimitedRows = (text: string, delimiter: string, strict = fal
   if (row.some(value => value.trim())) rows.push(row);
   return rows;
 };
+
+export type Cell = string | number | null | undefined;
+
+/**
+ * Text a spreadsheet would run as a formula is made plain by a leading quote mark:
+ * a payee or a note comes from outside, and `=HYPERLINK(...)` must stay words.
+ * Numbers are written as numbers, so a minus amount still adds up.
+ */
+const plain = (cell: Cell): string =>
+  cell === null || cell === undefined ? ''
+    : typeof cell === 'number' ? (Number.isFinite(cell) ? String(cell) : '')
+    : /^[\s]*[=+\-@]/.test(cell) ? `'${cell}` : cell;
+
+/** Rows as a CSV file, quoted only where it must be. */
+export const csvOf = (rows: readonly (readonly Cell[])[]): string =>
+  rows.map(row => row.map(cell => {
+    const text = plain(cell);
+    return /[",\r\n]|^\s|\s$/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  }).join(',')).join('\r\n');
+
+/** Rows to paste into a spreadsheet: a tab moves to the next cell, so none may be inside one, and a cell opening with a quote mark would run on to the next. */
+export const tsvOf = (rows: readonly (readonly Cell[])[]): string =>
+  rows.map(row => row.map(cell => {
+    const text = plain(cell).replace(/\s+/g, ' ');
+    return text.startsWith('"') ? `"${text.replace(/"/g, '""')}"` : text;
+  }).join('\t')).join('\n');

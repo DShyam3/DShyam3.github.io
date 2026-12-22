@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   budgetItemsOf,
   budgetItemRow,
-  newestTransactions,
   bankAccountFromRow,
   bankAccountRow,
   contributionFromRow,
@@ -31,15 +30,6 @@ describe('a stored row compared as the page shows it', () => {
   const shownTx = transactionFromRow({
     id: 't1', name: 'TESCO', merchant: null, category: null, amount: -12.5, date: '2026-09-20',
     is_reviewed: false, account_id: 'acc', bank_account_id: 'acc', goal_id: null, notes: null, tags: null, is_recurring: false,
-  });
-
-  it('takes the newest seven from a fresh load or an out-of-order import without reordering the ledger', () => {
-    const rows = Array.from({ length: 9 }, (_, i) => ({ ...shownTx, id: String(i), date: `2026-09-0${Math.max(1, i)}` }));
-    const imported = Object.freeze([rows[7], rows[8], ...rows.slice(0, 7)]);
-    for (const ledger of [Object.freeze(rows), imported]) {
-      expect(newestTransactions(ledger).map(t => t.id)).toEqual(['8', '7', '6', '5', '4', '3', '2']);
-    }
-    expect(newestTransactions(rows.slice(0, 2)).map(t => t.id)).toEqual(['1', '0']);
   });
 
   it('moving a budget item changes only its parent', () => {

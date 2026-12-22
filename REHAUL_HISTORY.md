@@ -4265,3 +4265,19 @@ Decision: a form opened from a button grows out of that button as a card, instea
 Boundary: unpicked chart bars are pale grey and under 3:1 contrast against the card. Kept as the chosen look because every value is also readable as text.
 
 No new package.
+
+### Finance is linked cards over fewer pages — 2026-12-22
+
+Decision: one card type opens every payment, shop, category, account, bill, goal, debt, payslip and month, rather than a page for each. A card shows its figure, its links and its quick edits. Cards stack with a back trail.
+
+Decision: the open cards live in the browser's history entry, not in the address. Names and sums stay out of the URL, and Back closes the newest card.
+
+Decision: Add, Find or ask and Export are one button each on every Finance page, not a button per page.
+
+Decision: a typed payment is read by rules, and the reading is always shown before the payment is saved.
+
+Decision: every leave change shares one save lock, because each save writes the whole list of leave.
+
+Reason: the old pages held 160 to 826 words each, and 11 of the 19 linked to nothing except through the menu.
+
+Rejected: a search page of its own. Rejected: putting the open card in the address.

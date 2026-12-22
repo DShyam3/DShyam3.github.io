@@ -4,8 +4,6 @@ import { cn } from '@/lib/utils';
 /** The pieces the finance pages share. */
 
 export const CARD = 'rounded-2xl bg-card shadow-card';
-/** A quiet box inside a card. */
-export const WELL = 'rounded-xl bg-well';
 /** Tall enough to press, without making the line it sits on taller. */
 export const LINK = '-my-2 inline-flex min-h-11 items-center rounded-full text-sm font-medium text-muted-foreground underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 /** The headline figure of a card. */

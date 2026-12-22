@@ -1,18 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { RecurringBill } from '@/features/finance/finance-types';
-import type { ComingUpRow } from '@/lib/finance/coming-up';
-import { canTick, dayLabel, keptMonths, keptTicks, signedGBP, untilLabel, withTicked } from './today-model';
+import { canTick, dayLabel, flowSlots, keptTicks, signedGBP, untilLabel } from './today-model';
 
 const today = '2026-12-21';
 const bill = (over: Partial<RecurringBill>): RecurringBill =>
   ({ id: 'b', name: 'Bill', amount: 10, dueDate: 18, isPaid: false, frequency: 'monthly', ...over }) as RecurringBill;
-const row = (over: Partial<ComingUpRow>): ComingUpRow =>
-  ({ key: 'k', date: today, kind: 'bill', label: 'Bill', amount: 10, late: false, leftAfter: 5, ...over });
 
 describe('day wording', () => {
   it('names the day', () => {
     expect(dayLabel('2026-12-22')).toBe('Tue 22 Dec');
     expect(dayLabel('2027-01-01')).toBe('Fri 1 Jan');
+    expect(dayLabel('2025-12-23', '2026-12-22')).toBe('Tue 23 Dec 2025');
   });
   it('gets less exact words the nearer the day is', () => {
     expect(['2026-12-21', '2026-12-22', '2026-12-24', '2026-12-27', '2026-12-28'].map(d => untilLabel(d, today)))
@@ -47,40 +45,27 @@ describe('canTick', () => {
   });
 });
 
-describe('withTicked', () => {
-  const late = row({ key: 'late', date: '2026-12-18', late: true, leftAfter: null });
-  const soon = row({ key: 'soon', date: '2026-12-22' });
-  it('keeps a ticked row in its place, marked paid', () => {
-    expect(withTicked([soon], [late]).map(r => [r.key, r.paid, r.leftAfter])).toEqual([['late', true, null], ['soon', false, 5]]);
-  });
-  it('leaves a ticked row where it was among rows of the same day', () => {
-    const others = [row({ key: 'pay', kind: 'pay', label: 'Pay' }), row({ key: 'c', label: 'Cleaner' })];
-    expect(withTicked(others, [row({ key: 'b', label: 'Broadband' })]).map(r => r.key)).toEqual(['pay', 'b', 'c']);
-  });
-  it('believes the forecast while it still lists the row', () => {
-    expect(withTicked([late, soon], [late]).map(r => r.paid)).toEqual([false, false]);
-  });
-});
-
-describe('keptMonths', () => {
-  const pay = (id: string, date: string, amount: number) => ({ id, date, amount, name: 'Row', category: amount < 0 ? 'Income' : 'Food', accountId: null, payer: 'Row' });
-  it('covers full months only, from the first with money in it', () => {
-    const rows = [
-      pay('old', '2026-05-30', 5), pay('a', '2026-10-01', -1000), pay('b', '2026-10-02', 400),
-      pay('c', '2026-11-05', 50), pay('now', '2026-12-02', 900),
-    ];
-    expect(keptMonths(rows, today).map(m => [m.key, m.net])).toEqual([['2026-10', 600], ['2026-11', -50]]);
-  });
-  it('crosses the new year and is empty with no payments', () => {
-    expect(keptMonths([pay('a', '2025-12-31', 5)], '2026-01-01').map(m => m.key)).toEqual(['2025-12']);
-    expect(keptMonths([], today)).toEqual([]);
-  });
-});
-
 describe('keptTicks', () => {
   it('reaches below zero only where a month did', () => {
     expect(keptTicks([310, 640])).toEqual([0, 250, 500, 750]);
     expect(keptTicks([310, -90])).toEqual([-200, 0, 200, 400]);
     expect(keptTicks([0, 0])).toEqual([]);
+  });
+});
+
+describe('flowSlots', () => {
+  it('keeps ribbons in proportion, slots readable, and all of it inside the drawing', () => {
+    const slots = flowSlots([600, 300, 50, 50]);
+    expect(slots[0]!.ribbon / slots[1]!.ribbon).toBeCloseTo(2);
+    expect(slots[2]!.ribbon).toBeCloseTo(slots[0]!.ribbon / 12);
+    expect(slots.every(s => s.height >= 19 && s.height >= s.ribbon)).toBe(true);
+    expect(slots[0]!.top).toBeGreaterThanOrEqual(0);
+    expect(slots[3]!.top + slots[3]!.height).toBeLessThanOrEqual(100);
+    expect(slots[1]!.top).toBeGreaterThan(slots[0]!.top + slots[0]!.height);
+  });
+  it('fills the height with one part, and stops with nothing to draw', () => {
+    expect(flowSlots([5])).toEqual([{ top: 0, height: 100, ribbon: 100 }]);
+    expect(flowSlots([0, 0]).map(s => s.ribbon)).toEqual([0, 0]);
+    expect(flowSlots([])).toEqual([]);
   });
 });

@@ -420,29 +420,6 @@ export const getBudgetItemSpent = (item: BudgetItem, bankAccounts: BankAccount[]
 
 
 
-export const getOrdinal = (d: number) => {
-  if (d > 3 && d < 21) return 'th';
-  switch (d % 10) {
-    case 1: return "st";
-    case 2: return "nd";
-    case 3: return "rd";
-    default: return "th";
-  }
-};
-
-export const getDueDateText = (bill: RecurringBill, currentMonth: number, overrideMonth?: number) => {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const dayStr = `${bill.dueDate}${getOrdinal(bill.dueDate)}`;
-  if (bill.frequency === 'monthly' || bill.frequency === 'weekly') {
-    const targetMonth = overrideMonth !== undefined ? overrideMonth : currentMonth;
-    const monthName = months[(targetMonth - 1 + 12) % 12];
-    return `${monthName} ${dayStr}`;
-  } else {
-    const monthName = months[(bill.dueMonth || 1) - 1];
-    return `${monthName} ${dayStr}`;
-  }
-};
-
 export const isDueThisMonth = (bill: RecurringBill, currentMonth: number) => {
   if (bill.frequency === 'monthly') return true;
   if (bill.frequency === 'weekly') return true;

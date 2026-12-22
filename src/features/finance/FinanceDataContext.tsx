@@ -205,6 +205,10 @@ export type { BreakdownRateMode, PayslipSaveOutcome, StoredStudentLoanRate };
 //
 // The last save or delete queued per collection key; the next one waits for
 // it, so two in flight cannot commit out of order or prune each other's rows.
+/** The reading that counts comes last: by the day it is for, then by when it was written down. */
+const oldestReadingFirst = (a: DebtObservation, b: DebtObservation): number =>
+  (a.statementDate || a.observedOn).localeCompare(b.statementDate || b.observedOn) || (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
+
 const saveChains = new Map<string, Promise<unknown>>();
 // Collections whose save timed out: the request may still land, so later
 // saves of that key are refused until it does, rather than raced, and a load
@@ -1760,9 +1764,7 @@ function useProvideFinanceData() {
 
     const updatedDebts = debts.map(d => {
       if (d.id === observation.debtId) {
-        const obs = [created, ...(d.observations || [])].sort((a, b) =>
-          (a.statementDate || a.observedOn).localeCompare(b.statementDate || b.observedOn)
-        );
+        const obs = [created, ...(d.observations || [])].sort(oldestReadingFirst);
         return {
           ...d,
           balance: obs[obs.length - 1].balance,
@@ -1801,7 +1803,7 @@ function useProvideFinanceData() {
 
     const remainingForDebt = nextObs
       .filter(o => o.debtId === debtId)
-      .sort((a, b) => (a.statementDate || a.observedOn).localeCompare(b.statementDate || b.observedOn));
+      .sort(oldestReadingFirst);
     const latestObs = remainingForDebt[remainingForDebt.length - 1];
 
     const updatedDebts = debts.map(d => {
@@ -2425,7 +2427,7 @@ function useProvideFinanceData() {
         const mappedDebts: Debt[] = scopeToProfile(activeDebts.map(d => {
           const debtObs = mappedObservations.filter(o => o.debtId === d.id);
           const latestObs = debtObs.length > 0
-            ? [...debtObs].sort((a, b) => (a.statementDate || a.observedOn).localeCompare(b.statementDate || b.observedOn)).pop()
+            ? [...debtObs].sort(oldestReadingFirst).pop()
             : undefined;
           const debt = debtFromRow(d);
           return { ...debt, balance: latestObs ? latestObs.balance : debt.balance, observations: debtObs };
