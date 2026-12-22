@@ -7,6 +7,7 @@ import { WorkspaceInspector } from '@/components/layout/WorkspaceInspector';
 import { CommandDock } from '@/components/layout/CommandDock';
 import { useDisplayMode } from '@/contexts/DisplayModeContext';
 import { useActiveApp } from '@/apps/useActiveApp';
+import { cn } from '@/lib/utils';
 
 /** The largest share of the middle card a pinned toolbar may take. */
 const PIN_MAX_SHARE = 0.25;
@@ -31,6 +32,8 @@ interface AppShellProps {
    * its top where there is room for them; elsewhere they scroll away with it.
    */
   toolbar?: ReactNode;
+  /** An app's own section bar, along the bottom below 1024px, where it takes the footer's place. */
+  bottomBar?: ReactNode;
 }
 
 /**
@@ -43,6 +46,7 @@ export function AppShell({
   children,
   layout = 'content',
   toolbar,
+  bottomBar,
 }: AppShellProps) {
   const { pathname } = useLocation();
   const activeApp = useActiveApp();
@@ -127,7 +131,11 @@ export function AppShell({
 
       <CommandDock />
 
-      <div className="shrink-0 wide-container relative z-30 bg-background">
+      {bottomBar ? (
+        <div className="lg:hidden shrink-0 relative z-30 bg-card pb-[env(safe-area-inset-bottom)]">{bottomBar}</div>
+      ) : null}
+
+      <div className={cn('shrink-0 wide-container relative z-30 bg-background', bottomBar && 'hidden lg:block')}>
         <Footer />
       </div>
     </div>

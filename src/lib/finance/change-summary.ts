@@ -46,7 +46,8 @@ export interface FinanceChangeSummary {
   deltas: Pick<ChangePeriodTotals, 'income' | 'spending' | 'net'>;
   /** False until there is some preceding-period ledger history to compare. */
   hasComparison: boolean;
-  largestSpendingChange?: SpendingCategoryChange;
+  /** Every category spent on in either period, the biggest change first. */
+  spendingChanges: SpendingCategoryChange[];
 }
 
 const MONTHS = [
@@ -170,7 +171,7 @@ export const deriveFinanceChangeSummary = (
     ...measuredCurrent.spendingByCategory.keys(),
     ...measuredPrevious.spendingByCategory.keys(),
   ]);
-  const largestSpendingChange = [...categories]
+  const spendingChanges = [...categories]
     .map(category => {
       const currentSpend = round2(measuredCurrent.spendingByCategory.get(category) ?? 0);
       const previousSpend = round2(measuredPrevious.spendingByCategory.get(category) ?? 0);
@@ -181,11 +182,10 @@ export const deriveFinanceChangeSummary = (
         change: round2(currentSpend - previousSpend),
       };
     })
-    .filter(category => category.change !== 0)
     .sort((left, right) => (
       Math.abs(right.change) - Math.abs(left.change)
       || left.category.localeCompare(right.category)
-    ))[0];
+    ));
 
   return {
     currentPeriod: current,
@@ -198,6 +198,21 @@ export const deriveFinanceChangeSummary = (
       net: round2(measuredCurrent.totals.net - measuredPrevious.totals.net),
     },
     hasComparison: measuredPrevious.totals.transactionCount > 0,
-    largestSpendingChange,
+    spendingChanges,
   };
+};
+
+/**
+ * The `limit` biggest changes and one row for the rest, which is taken from the
+ * totals so the rows always add up to them. `rest` is null when nothing is left.
+ */
+export const topSpendingChanges = (
+  summary: Pick<FinanceChangeSummary, 'spendingChanges' | 'current' | 'previous'>,
+  limit: number,
+): { top: SpendingCategoryChange[]; rest: SpendingCategoryChange | null } => {
+  const top = summary.spendingChanges.slice(0, limit);
+  if (summary.spendingChanges.length <= limit) return { top, rest: null };
+  const current = round2(summary.current.spending - top.reduce((sum, row) => sum + row.current, 0));
+  const previous = round2(summary.previous.spending - top.reduce((sum, row) => sum + row.previous, 0));
+  return { top, rest: { category: 'Everything else', current, previous, change: round2(current - previous) } };
 };

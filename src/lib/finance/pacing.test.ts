@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BalanceForecast } from './balance-forecast';
-import { safeToSpendUntilPayday, computeLiquidCash, computeSpendPacing, inferPaydayFromRecords } from './pacing';
+import { safeToSpendUntilPayday, computeLiquidCash, computeSpendPacing, inferPaydayFromRecords, largestPayment } from './pacing';
 
 describe('computeSpendPacing', () => {
   it('computes payday cycle bounds and cumulative spend vs budget pace', () => {
@@ -34,6 +34,51 @@ describe('computeSpendPacing', () => {
     expect(res.budgetPaceToDate).toBeNull();
     expect(res.deltaVsBudget).toBeNull();
     expect(res.series.every(pt => pt.budgetPace === null)).toBe(true);
+  });
+
+  it('takes the usual pace from real months, so rent on the 1st stays on the 1st', () => {
+    const rent = ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12'].map(m => ({ date: `${m}-01`, amount: 1000 }));
+    const res = computeSpendPacing({ transactions: rent, today: '2026-12-21', cycleMode: 'calendar' });
+    expect(res.series[0]!.historicalPace).toBe(1000);
+    expect(res.historicalPaceToDate).toBe(1000);
+    expect(res.deltaVsHistorical).toBe(0);
+  });
+
+  it('takes it from real pay cycles too, averaged over the cycles with spending', () => {
+    const res = computeSpendPacing({
+      transactions: [
+        { date: '2026-10-24', amount: 100 }, // first day of the cycle before last
+        { date: '2026-11-23', amount: 60 }, // last day of the last one, day 31
+        { date: '2026-11-24', amount: 40 },
+      ],
+      today: '2026-11-25', cycleMode: 'payday', payDayOfMonth: 24,
+    });
+    expect(res.cycleStart).toBe('2026-11-24');
+    expect(res.historicalPaceToDate).toBe(100);
+    // This cycle has 30 days, so the 31st day of an earlier one lands on its last.
+    expect(res.series.at(-1)!.historicalPace).toBe(160);
+  });
+
+  it('leaves out a month the ledger starts part-way through', () => {
+    const days = Array.from({ length: 52 }, (_, i) => ({ date: new Date(Date.UTC(2026, 9, 25 + i)).toISOString().slice(0, 10), amount: 30 }));
+    const res = computeSpendPacing({ transactions: days, today: '2026-12-15', cycleMode: 'calendar' });
+    expect([res.actualToDate, res.historicalPaceToDate]).toEqual([450, 450]);
+  });
+
+  it('keeps a whole month whose first payment came a day or more in', () => {
+    const run = (first: string, recordsStart?: string) => computeSpendPacing({
+      transactions: [{ date: first, amount: 60 }, { date: '2026-12-02', amount: 10 }],
+      today: '2026-12-22', cycleMode: 'calendar', recordsStart,
+    }).historicalPaceToDate;
+    expect(run('2026-11-02')).toBe(60);
+    expect(run('2026-11-10')).toBeNull();
+    // The rows before the 10th were left out as savings, not missing.
+    expect(run('2026-11-10', '2026-11-01')).toBe(60);
+  });
+
+  it('starts a cycle on the last day of a month too short for the pay day', () => {
+    const res = computeSpendPacing({ transactions: [{ date: '2026-11-30', amount: 25 }], today: '2026-11-30', cycleMode: 'payday', payDayOfMonth: 31 });
+    expect([res.cycleStart, res.cycleEnd, res.actualToDate]).toEqual(['2026-11-30', '2026-12-30', 25]);
   });
 });
 
@@ -231,5 +276,34 @@ describe('safeToSpendUntilPayday', () => {
       expect([r.billsBeforePayday, r.cardDebtInBills, r.cardDebtCounted]).toEqual([0, 0, 300]);
       expect(r.safeToSpend).toBe(700);
     });
+  });
+
+  it('shares what is safe over the days before payday, rounded down', () => {
+    const until = (date: string, balance: number) =>
+      run(mk([['2026-12-10', balance]], [{ date, kind: 'pay', amount: 0 }]), []).perDay;
+    expect(until('2026-12-13', 100)).toBe(33.33);
+    // Payday today leaves no days to share it over.
+    expect(until('2026-12-10', 100)).toBeNull();
+    expect(until('2026-12-13', -5)).toBeNull();
+  });
+
+  it('counts the last day of the month when no payday is known', () => {
+    expect(run(mk([['2026-12-10', 220]], []), []).perDay).toBe(10);
+  });
+});
+
+describe('largestPayment', () => {
+  const rows = [
+    { date: '2026-12-01', amount: 900, name: 'Rent' },
+    { date: '2026-12-02', amount: -2000, name: 'Pay' },
+    { date: '2026-12-05', amount: 900, name: 'Laptop' },
+    { date: '2026-11-20', amount: 5000, name: 'Before' },
+    { date: '2026-12-30', amount: 5000, name: 'After' },
+  ];
+  it('finds the biggest payment out in the window, the earliest on a tie', () => {
+    expect(largestPayment(rows, '2026-12-01', '2026-12-21')?.name).toBe('Rent');
+  });
+  it('is null when nothing was spent', () => {
+    expect(largestPayment(rows, '2026-12-02', '2026-12-04')).toBeNull();
   });
 });

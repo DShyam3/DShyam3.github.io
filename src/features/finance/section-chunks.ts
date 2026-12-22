@@ -16,7 +16,7 @@ export const again = <T>(load: () => Promise<T>) => () => load().catch(load);
  * forgotten in the other; `satisfies` fails the build if a tab has no chunk.
  */
 export const sectionChunks = {
-  dashboard: again(() => import('./surfaces/DashboardSurface')),
+  dashboard: again(() => import('./next/today/TodayPage')),
   transactions: again(() => import('./tabs/TransactionsTab')),
   budget: again(() => import('./surfaces/BudgetSurface')),
   recurrings: again(() => import('./tabs/RecurringsTab')),

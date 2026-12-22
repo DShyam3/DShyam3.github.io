@@ -223,5 +223,7 @@ export const settledBillIdsForCurrentMonth = (
       settled.add(occurrence.billId);
     }
   }
+  // A weekly tick lasts seven days, so it can still stand with no date of its own in this month yet.
+  for (const bill of bills) if (bill.frequency === 'weekly' && bill.isPaid) settled.add(bill.id);
   return settled;
 };

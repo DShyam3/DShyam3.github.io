@@ -376,7 +376,7 @@ uppercase-label question that `REHAUL_PLAN.md` carried until 11 September
 | Filters | Compact toolbar: primary facet select, search with a clear button, Filters popover whose trigger counts facets moved off their default, sort select | `FilterBar`, `CollectionPage` (sort) |
 | Explanation | An ⓘ beside a heading or figure that opens its explanation: popover on a pointer, drawer on a phone; 16px icon with a 44px touch target | `InfoTip` (Discover parts, Take-home by income slice) |
 | Toolbar panel | A small panel opened from a toolbar button: a bottom drawer on a phone, a popover anchored to the button elsewhere, scrolling inside itself. Use it rather than writing the Drawer/Popover switch again | `ResponsivePopover` (Filters, Links' failing-links panel) |
-| Finance summary | Large actual figure, explanation, optional secondary figure | `SurfaceHero`, `finance-hero` |
+| Finance summary | Large actual figure, explanation, optional secondary figure. Used on Debts and Student loan; Today has none | `SurfaceHero`, `finance-hero` |
 | Dialog | Frosted container over a dimmed, blurred backdrop | `DialogContent`, `glass-dialog` |
 | Choice menu | Every pick from a fixed list opens the site's own menu, never the browser's: the system popup ignores the theme and the owner rejected it (November 2026). No `<select>` is left in `src`. 44px trigger on a coarse pointer; an empty choice ("None", "All") is a sentinel value mapped back to `''`, since a menu item cannot be valued `''` | `Select` |
 | Name picker | A field that offers names already used and takes a new one: a searchable popover list with an Add “name” row, never a `<datalist>`, whose popup is the browser's | `FranchisePicker` |
@@ -463,6 +463,9 @@ an item's position in a list, so colours do not change whenever it is sorted.
   under "Why it steps". The £10k table repeats the split as a bar on each row.
   Why, in the owner's words: "it is not clear why the values step down" and
   "why each step up you keep less not very clear".
+
+- **A label sits beside the mark it names.** Put it at that mark's own edge, never in a legend or a corner.
+- **Charts take their colours from the theme tokens.** Use `positive`, `destructive`, `muted-foreground` and `chart-N` as classes or variables, never a hex value, so both themes follow.
 
 ## Responsive layout contract
 
@@ -628,7 +631,7 @@ Owner correction: detail views resized after opening, and the synopsis changed s
 - Shared collection card treatments, the compact filter toolbar and menu
   styling.
 - Frosted shared dialogs and rounded primary/secondary controls.
-- Finance hero, summary cards, standard cards and custom finance panel surfaces.
+- Finance summary cards, standard cards and custom finance panel surfaces. The Finance hero has since left Today; Debts and Student loan keep theirs.
 - Travel map framing and list surface styling.
 - Reduced-motion handling for decorative card movement and opaque fallbacks
   for the new glass surfaces under reduced transparency.
@@ -644,7 +647,7 @@ supplementary review reference, with no new runtime dependency or installation.
 
 | Area | Implemented treatment |
 |---|---|
-| Finance overview | A dominant “Free to spend this month” hero uses `useFinanceTotals`, shows loading separately, explains its basis and links to the plan. Supporting cards retain cash flow, unpaid bills, net worth and next payday. |
+| Finance overview | Today (`/finance`) has no hero. Safe to spend and Needs you lead, then four figures in `Tile`s (`next/ui.tsx`), then Coming up, What changed, Recent payments and Net worth. Safe to spend shows loading separately and explains its basis. |
 | Accounts and debts | Responsive summary cards open focused inspectors. Accounts show linked bills and recent transactions; debts show repayment terms, verified balances and borrowing history. Existing edit, deletion confirmation, reconciliation and projection handlers are retained. |
 | Transactions | Quiet date groups, wrapping merchant names, explicit review labels, aligned amounts, named checkboxes and directly focusable rows complement the existing review shortcuts. |
 | Budget and goals | `MetricProgress` supplies a labelled value and semantic state. Over budget, no target, not started, in progress and completed states are distinct. Budget values and meters remain visible on phones. Debt meters describe outstanding/repaid balances instead of borrowing goal terminology. |

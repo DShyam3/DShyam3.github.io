@@ -1,38 +1,33 @@
 /**
- * The five finance surfaces (REHAUL_PLAN.md 7.C).
+ * The five finance surfaces (REHAUL_PLAN.md 7.C), in menu order.
  *
- * Ten top-level tabs was the other half of why finance read as a different
- * product bolted to the site. Nothing is deleted -- the tabs become sections
- * inside a surface, so Budget stops being a destination and becomes part of
- * Spending. (Time Spent has since left Finance for Thoughts, as "A year in
- * hours": it never read a figure from the ledger.)
+ * Each surface is one item in the finance menu and each tab inside it a sub
+ * tab, so Budget is part of Spending rather than a destination of its own.
+ * (Time Spent has since left Finance for Thoughts, as "A year in hours": it
+ * never read a figure from the ledger.)
  *
  * Each surface is a route, so a view is linkable and the back button works.
- * Code splitting per surface is not here yet -- the page is still one
- * component, so it is still one chunk. That lands in 7.2c, and is what finally
- * stops every section paying for `recharts` (excluded from `manualChunks` in
- * vite.config.ts, so it sits in the finance chunk).
  */
 
 export const SURFACES = [
-  { key: 'home', label: 'Overview', tabs: ['dashboard'] },
-  { key: 'spending', label: 'Spending', tabs: ['transactions', 'recurrings', 'budget', 'cash-flow', 'transfers', 'merchants', 'year-review'] },
-  { key: 'wealth', label: 'Wealth', tabs: ['accounts', 'investments', 'debts', 'student-loan'] },
-  { key: 'plan', label: 'Plan', tabs: ['forecast', 'goals', 'scenarios', 'retirement'] },
-  { key: 'income', label: 'Income', tabs: ['tax-income'] },
+  { key: 'home', label: 'Today', tabs: ['dashboard'] },
+  { key: 'spending', label: 'Spending', tabs: ['transactions', 'budget', 'recurrings', 'cash-flow', 'merchants', 'year-review', 'transfers'] },
+  { key: 'income', label: 'Income & tax', tabs: ['tax-income'] },
+  { key: 'wealth', label: 'Net worth', tabs: ['accounts', 'investments', 'debts', 'student-loan'] },
+  { key: 'plan', label: 'Plan', tabs: ['goals', 'forecast', 'scenarios', 'retirement'] },
 ] as const;
 
 export type SurfaceKey = (typeof SURFACES)[number]['key'];
 export type TabKey = (typeof SURFACES)[number]['tabs'][number];
 
-/** Section labels, shown in a surface's second-level nav. */
+/** Sub tab labels, shown under a surface's title. */
 export const TAB_LABELS: Record<TabKey, string> = {
-  dashboard: 'Overview',
-  transactions: 'Transactions',
+  dashboard: 'Today',
+  transactions: 'Activity',
   budget: 'Budget',
-  recurrings: 'Subscriptions & Bills',
-  transfers: 'Transfers',
-  'cash-flow': 'Cash Flow',
+  recurrings: 'Bills',
+  transfers: 'Between profiles',
+  'cash-flow': 'Cash flow',
   merchants: 'Merchants',
   'year-review': 'Year in review',
   forecast: 'Forecast',
@@ -40,7 +35,7 @@ export const TAB_LABELS: Record<TabKey, string> = {
   scenarios: 'What if',
   accounts: 'Accounts',
   debts: 'Debts',
-  'student-loan': 'Student Loan',
+  'student-loan': 'Student loan',
   investments: 'Investments',
   retirement: 'Retirement',
   'tax-income': 'Income & tax',
@@ -53,7 +48,7 @@ const surfaceFor = (tab: TabKey) =>
 
 /**
  * The URL for a section. A surface with one section has no section segment,
- * so Home is `/finance` rather than `/finance/home/dashboard`, and Income is
+ * so Today is `/finance` rather than `/finance/home/dashboard`, and Income is
  * `/finance/income`, whose page owns the segments below it for its sub pages.
  */
 export const pathForTab = (tab: TabKey): string => {
@@ -87,18 +82,3 @@ export const tabFromPath = (surfaceSeg?: string, sectionSeg?: string): TabKey =>
 };
 
 export const surfaceForTab = (tab: TabKey): SurfaceKey => surfaceFor(tab).key;
-
-/**
- * Sections that lead with their own headline figure.
- *
- * The surface hero answers "what is this surface about", which is usually what
- * a section wants above it too. Retirement does not: it opens on a projected
- * pot, and stacking net worth on top of it puts two large unrelated figures in
- * the same eyeline and makes the reader choose which one matters. Debts and
- * Student Loan open on what is owed, for the same reason. Income & tax draws
- * its own header, overview and sub nav.
- */
-export const SECTIONS_WITH_OWN_HERO: readonly TabKey[] = ['dashboard', 'retirement', 'transfers', 'debts', 'student-loan', 'tax-income'];
-
-export const showsSurfaceHero = (tab: TabKey): boolean =>
-  !SECTIONS_WITH_OWN_HERO.includes(tab);

@@ -14,13 +14,14 @@ import { CashbackSummaryCard } from '../components/CashbackSummaryCard';
 import MembershipsSection from '../components/MembershipsSection';
 import CreditReportsSection from '../components/CreditReportsSection';
 import { useFinanceData } from '../FinanceDataContext';
+import { isPensionAccount } from '@/lib/finance/net-worth';
 import { formatGBP } from '../utils/calculations';
 import { pathForTab } from '../surfaces';
 
 export default function AccountsSurface() {
   const { bankAccounts } = useFinanceData();
   const pensionPot = bankAccounts
-    .filter(a => /pension|sipp/i.test(a.name) || /pension|sipp/i.test(a.issuer ?? ''))
+    .filter(isPensionAccount)
     .reduce((sum, a) => sum + Math.max(0, a.balance), 0);
 
   return (

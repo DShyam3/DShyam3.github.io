@@ -169,9 +169,26 @@ calculator scenario; the wider pass below remains open.
 |---|---|
 | Signed-in pass over Finance | Income overview, compensation header, Transactions panes and released caps are covered by typecheck and tests only. Bills calendar, Forecast, recurring Paid and the Student Loan "You borrowed" figure were checked on the local stack on 2026-10-24, with test rows deleted after: tick, untick, due-day edit, Forecast at 375px, and an empty-date draw left out. Not checked: the early-payment button (its 7-day window cannot open for a monthly bill on 24 October; unit-tested only), and the wider live signed-in flows. Live Tax & Income and a synthetic calculator scenario with negative benefits cash impact render correctly; a 375px viewport has no document overflow. The category-rules loading error is cleared after migration and loader deployment, verified in a fresh signed-in tab on 2026-10-30. The full pass ran live on 2026-12-18: all 22 pages at 1280 and 375px in light and dark, plus the payslip, merchant, leave preferences and setup panels, opened and closed only. Still open: anything that saves, account AER and the costly-debt alert wording (no account has a rate saved), and the early-payment button |
 | Real devices | iPhone Safari toolbar and keyboard, iPad split view, Larger mode, 200% zoom. The pin rule re-measures on resize through `ResizeObserver`, which a hidden preview pane pauses, so only the on-load measurement is verified |
-| Further consolidation | Where a finance hero repeats its first section's figure, keep one. Audit each pair; remove nothing without a home for every figure and action |
+| Further consolidation | Debts and Student loan each lead with a `SurfaceHero`. Where its figure repeats the first section's, keep one. The Today page no longer has a hero (Finance redesign, step 1). Audit each pair; remove nothing without a home for every figure and action |
 | Home View All | Expands inline. A capped preview linking to Transactions is a product decision, not containment work |
 | Extreme-height fallback | A document-flow shell for very short windows or high zoom is not built. Build it only if a measured failure needs it |
+
+### Finance redesign — what is left
+
+Step 1 (five sections, and Today in place of the Dashboard) is in the tree and
+not committed. Each step below ships on its own, in this order:
+
+1. **Spending, with splitting a payment.** One bank row across several
+   categories, as in 8.H "Transaction splitting".
+2. **Budget carry-over.** A small database change. It also moves the Budget
+   page's "spent" total and the chat assistant's budget position from typed
+   figures to the bank ledger.
+3. **Net worth with investment prices.** Blocked until the owner chooses a
+   price source.
+4. **Plan.**
+
+Decisions still to confirm with the owner: overspending comes off next month;
+parts of a split are never transfers.
 
 ### Unblocked, and the only implementation items outstanding
 

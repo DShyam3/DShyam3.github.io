@@ -201,6 +201,17 @@ export const untickRecurring = (bill: RecurringBill, today: string): PaidFields 
 };
 
 /**
+ * Whether a tick today would be about a date before this month: an annual bill
+ * before its due day is still in the period that began last year. Ticking would
+ * record last year's payment, and unticking would hand it back.
+ */
+export const tickIsForEarlierDate = (bill: RecurringBill, today: string): boolean => {
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const due = recurringPeriodDue(bill, today);
+  return due !== undefined && due < monthStart && (recurringCoverage(bill) ?? '') < monthStart;
+};
+
+/**
  * The next period's due date when the owner can record paying it early today,
  * else undefined. Needs a non-weekly bill shown Paid (isPaid, as the owner sees
  * it), whose current period coverage reaches, and a today inside the seven-day

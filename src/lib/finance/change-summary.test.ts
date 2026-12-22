@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveFinanceChangeSummary, type ChangeSummaryTransaction } from './change-summary';
+import { deriveFinanceChangeSummary, topSpendingChanges, type ChangeSummaryTransaction } from './change-summary';
 
 const transaction = (overrides: Partial<ChangeSummaryTransaction> = {}): ChangeSummaryTransaction => ({
   id: 'transaction',
@@ -35,7 +35,7 @@ describe('deriveFinanceChangeSummary', () => {
       transaction({ id: 'food-before', date: '2026-08-04', amount: 400, category: 'Food' }),
     ], '2026-09-10');
 
-    expect(summary.largestSpendingChange).toEqual({
+    expect(summary.spendingChanges[0]).toEqual({
       category: 'Food', current: 100, previous: 400, change: -300,
     });
   });
@@ -47,7 +47,7 @@ describe('deriveFinanceChangeSummary', () => {
     ], '2026-09-10');
 
     expect(summary.current).toEqual({ income: 123.45, spending: 25, net: 98.45, transactionCount: 2 });
-    expect(summary.largestSpendingChange).toEqual({
+    expect(summary.spendingChanges[0]).toEqual({
       category: 'Uncategorised', current: 25, previous: 0, change: 25,
     });
   });
@@ -69,5 +69,34 @@ describe('deriveFinanceChangeSummary', () => {
     expect(summary.current).toEqual({ income: 0, spending: 0, net: 0, transactionCount: 0 });
     expect(summary.previous).toEqual({ income: 0, spending: 0, net: 0, transactionCount: 0 });
     expect(summary.hasComparison).toBe(false);
+  });
+});
+
+describe('topSpendingChanges', () => {
+  const summary = deriveFinanceChangeSummary([
+    transaction({ date: '2026-09-02', amount: 12.1, category: 'Food' }),
+    transaction({ date: '2026-08-02', amount: 90.4, category: 'Food' }),
+    transaction({ date: '2026-09-03', amount: 40, category: 'Travel' }),
+    transaction({ date: '2026-09-04', amount: 5.55, category: 'Books' }),
+    transaction({ date: '2026-08-04', amount: 5.55, category: 'Books' }),
+    transaction({ date: '2026-08-05', amount: 3.3, category: 'Gifts' }),
+  ], '2026-09-10');
+
+  it('lists the biggest changes first and folds the rest into one row', () => {
+    const { top, rest } = topSpendingChanges(summary, 2);
+    expect(top.map(row => [row.category, row.change])).toEqual([['Food', -78.3], ['Travel', 40]]);
+    expect(rest).toEqual({ category: 'Everything else', current: 5.55, previous: 8.85, change: -3.3 });
+  });
+
+  it('adds up to the period totals', () => {
+    const { top, rest } = topSpendingChanges(summary, 2);
+    const total = [...top, rest!].reduce((sum, row) => sum + row.change, 0);
+    expect(total).toBeCloseTo(summary.deltas.spending, 2);
+  });
+
+  it('has no rest row when every category fits', () => {
+    const { top, rest } = topSpendingChanges(summary, 4);
+    expect(top).toHaveLength(4);
+    expect(rest).toBeNull();
   });
 });

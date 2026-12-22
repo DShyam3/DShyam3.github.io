@@ -18,9 +18,9 @@ import {
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { formatGBP } from '../../utils/calculations';
+import { CARD } from '../ui';
 import { usePeople } from './usePeople';
 
-const CARD = 'rounded-2xl border border-border bg-card shadow-sm';
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const ICON_BTN = cn('grid size-11 shrink-0 place-items-center rounded-lg', FOCUS);
 const TEXT_BTN = cn('inline-flex min-h-11 shrink-0 items-center rounded-lg border border-border px-4 text-sm', FOCUS);

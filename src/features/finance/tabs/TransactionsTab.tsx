@@ -1,6 +1,6 @@
 import { toISODate } from '@/lib/finance/dates';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { MockTransaction, BankAccount, Goal, BudgetCategory } from '@/features/finance/finance-types';
 import {
   Search,
@@ -151,6 +151,8 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   // from the list header, `?tx=<id>` from a row. The filters are read once as
   // initial state; the params are dropped below so a refresh after changing a
   // filter does not put Home's view back.
+  // Today's links open a dialog here through router state, dropped with the params below.
+  const { state: linkState } = useLocation() as { state: { open?: 'add' | 'fixes' } | null };
   const [searchParams, setSearchParams] = useSearchParams();
   const [statusFilter, setStatusFilter] = useState<'all' | 'needs-attention' | 'uncategorised'>(() => {
     const status = searchParams.get('status');
@@ -169,10 +171,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   const [rulesInitialPattern, setRulesInitialPattern] = useState('');
   const [rulesInitialCategory, setRulesInitialCategory] = useState('');
   const [dossierMerchant, setDossierMerchant] = useState<string | null>(null);
-  const [isCleanupOpen, setIsCleanupOpen] = useState(false);
+  const [isCleanupOpen, setIsCleanupOpen] = useState(linkState?.open === 'fixes');
 
   // Form states for manual transaction addition
-  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [isAddOpen, setIsAddOpen] = useState(linkState?.open === 'add');
   const [newTxName, setNewTxName] = useState('');
   const [newTxAmount, setNewTxAmount] = useState('');
   const [newTxType, setNewTxType] = useState<'expense' | 'income'>('expense');
@@ -197,9 +199,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   useEffect(() => {
     if (linkedTxId && transactions.length === 0) return;
     if (linkedTxId && transactions.some(t => t.id === linkedTxId)) openTx(linkedTxId);
-    if (!searchParams.toString()) return;
+    if (!searchParams.toString() && !linkState) return;
     setSearchParams({}, { replace: true });
-  }, [linkedTxId, transactions, searchParams, setSearchParams, openTx]);
+  }, [linkedTxId, transactions, searchParams, setSearchParams, openTx, linkState]);
 
   // If selected transaction gets deleted/disappears, reset selection
   useEffect(() => {

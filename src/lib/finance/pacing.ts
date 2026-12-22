@@ -61,7 +61,6 @@ const cycleBounds = (
 ): { start: string; end: string } => {
   const year = Number(today.slice(0, 4));
   const month = Number(today.slice(5, 7)); // 1..12
-  const day = Number(today.slice(8, 10));
 
   if (cycleMode === 'calendar' || payDayOfMonth <= 1) {
     const start = `${year}-${String(month).padStart(2, '0')}-01`;
@@ -73,7 +72,7 @@ const cycleBounds = (
   // Payday cycle: if today >= payDay, started this month; else started last month.
   let startYear = year;
   let startMonth = month;
-  if (day < payDayOfMonth) {
+  if (today < clampedDay(year, month, payDayOfMonth)) {
     startMonth -= 1;
     if (startMonth < 1) {
       startMonth = 12;
@@ -156,8 +155,10 @@ export function computeSpendPacing(params: {
   cycleMode: SpendCycleMode;
   payDayOfMonth?: number | null;
   monthlyBudget?: number | null;
+  /** First day the bank records cover, when `transactions` has had rows taken out. */
+  recordsStart?: string;
 }): SpendPacingResult {
-  const { transactions, today, cycleMode, payDayOfMonth, monthlyBudget } = params;
+  const { transactions, today, cycleMode, payDayOfMonth, monthlyBudget, recordsStart } = params;
   const effectiveMode: SpendCycleMode = cycleMode === 'payday' && payDayOfMonth && payDayOfMonth >= 1 ? 'payday' : 'calendar';
   const { start, end } = cycleBounds(today, effectiveMode, payDayOfMonth ?? 1);
   const hasBudget = typeof monthlyBudget === 'number' && Number.isFinite(monthlyBudget) && monthlyBudget > 0;
@@ -169,11 +170,20 @@ export function computeSpendPacing(params: {
 
   // Daily spend in current cycle
   const currentDaily = new Array<number>(totalDays).fill(0);
-  // Historical cycles (previous 6 cycles of equal length walking back from startDay)
-  const histCycles = 6;
-  const histStartDay = startDay - histCycles * 30;
+  // The six real cycles before this one, newest first. Fixed 30-day blocks would
+  // slide rent paid on the 1st to the end of a block and pull the usual pace down.
+  const histStarts: number[] = [];
+  while (histStarts.length < 6) {
+    const before = isoOfEpochDay((histStarts.at(-1) ?? startDay) - 1);
+    histStarts.push(epochDay(cycleBounds(before, effectiveMode, payDayOfMonth ?? 1).start)!);
+  }
   const histDailyTotals = new Array<number>(totalDays).fill(0);
-  const histActiveBuckets = new Set<number>();
+  const histActiveCycles = new Set<number>();
+
+  // A cycle the records start part-way through is not a full one to compare with.
+  // Three days' grace: a month whose first payment is on the 2nd is still a whole month.
+  let ledgerStart = epochDay(recordsStart ?? '') ?? Infinity;
+  for (const tx of transactions) ledgerStart = Math.min(ledgerStart, epochDay(tx.date) ?? Infinity);
 
   for (const tx of transactions) {
     if (tx.amount <= 0) continue;
@@ -181,17 +191,15 @@ export function computeSpendPacing(params: {
     if (d === undefined || d > todayDay) continue;
     if (d >= startDay && d <= todayDay) {
       currentDaily[d - startDay] += tx.amount;
-    } else if (d >= histStartDay && d < startDay) {
-      const daysBack = startDay - d;
-      const bucket = Math.floor((daysBack - 1) / 30);
-      const offsetInCycle = 30 - ((daysBack - 1) % 30) - 1;
-      const clampedIdx = Math.min(totalDays - 1, Math.max(0, offsetInCycle));
-      histDailyTotals[clampedIdx] += tx.amount;
-      histActiveBuckets.add(bucket);
+    } else {
+      const cycleStart = histStarts.find(s => d >= s);
+      if (cycleStart === undefined || cycleStart < ledgerStart - 3) continue;
+      histDailyTotals[Math.min(totalDays - 1, d - cycleStart)] += tx.amount;
+      histActiveCycles.add(cycleStart);
     }
   }
 
-  const histCount = histActiveBuckets.size;
+  const histCount = histActiveCycles.size;
   const series: SpendPacingPoint[] = [];
   let runningActual = 0;
   let runningHist = 0;
@@ -234,6 +242,23 @@ export function computeSpendPacing(params: {
     deltaVsBudget: budgetPaceToDate !== null ? round2(actualToDate - budgetPaceToDate) : null,
     series,
   };
+}
+
+/**
+ * The biggest single payment between two dates, inclusive: usually the reason
+ * the spending curve jumps. The earliest wins a tie; null when nothing was spent.
+ */
+export function largestPayment<T extends { date: string; amount: number }>(
+  transactions: readonly T[],
+  from: string,
+  to: string,
+): T | null {
+  let largest: T | null = null;
+  for (const tx of transactions) {
+    if (!(tx.amount > 0) || tx.date < from || tx.date > to) continue;
+    if (!largest || tx.amount > largest.amount || (tx.amount === largest.amount && tx.date < largest.date)) largest = tx;
+  }
+  return largest;
 }
 
 /**
@@ -288,6 +313,8 @@ export interface SafeToSpendUntilPayday {
   unplacedCount: number;
   /** Bills left out of the cash forecast (not paid from a current account) dated inside the window. */
   excludedCount: number;
+  /** Safe to spend shared over the days until `until`, rounded down; null when there is nothing to share. */
+  perDay: number | null;
 }
 
 /**
@@ -322,8 +349,12 @@ export function safeToSpendUntilPayday(params: {
     countedP += Math.max(0, owedP - repaidP);
   }
   const cardDebtCounted = countedP / 100;
+  const safeToSpend = round2(forecast.startBalance - billsBeforePayday - cardDebtCounted);
+  // Payday itself is not a day to get through; the last day of the month is.
+  const daysLeft = epochDay(until)! - epochDay(today)! + (nextPayday ? 0 : 1);
   return {
-    safeToSpend: round2(forecast.startBalance - billsBeforePayday - cardDebtCounted),
+    safeToSpend,
+    perDay: safeToSpend > 0 && daysLeft > 0 ? Math.floor(Math.round(safeToSpend * 100) / daysLeft) / 100 : null,
     startBalance: forecast.startBalance,
     billsBeforePayday,
     liveCreditCardDebt,

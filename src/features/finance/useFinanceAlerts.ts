@@ -9,7 +9,8 @@ import { useMemo } from 'react';
 import { useFinanceData } from './FinanceDataContext';
 import { useFinanceTotals } from './useFinanceTotals';
 import { useRecurringEvidence } from './useRecurringEvidence';
-import { cashRateOf, countTransactionExceptions, deriveAlerts, rateInForce, type FinanceAlert } from '@/lib/finance';
+import { useEverydayLedger } from './useSpendingLedger';
+import { cashRateOf, countTransactionExceptions, deriveAlerts, deriveFinanceChangeSummary, rateInForce, type FinanceAlert } from '@/lib/finance';
 import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { taxYearOf } from '@/lib/finance/payslip';
 import { findPayslipTransactionCandidates, unambiguousPayslipMatches } from '@/lib/finance/payslip-reconciliation';
@@ -20,11 +21,14 @@ import { usePeople } from './next/income/usePeople';
 export function useFinanceAlerts(today: string): FinanceAlert[] {
   const {
     recurrings, spendingLedger, goals, bankAccounts, debts, creditBureaus, creditScores,
-    payslips, payslipReconciliations, mockTransactions, settings,
+    payslips, payslipReconciliations, mockTransactions, settings, unloaded, recurringDataReady, transferExclusionsFailed,
   } = useFinanceData();
-  const { hasBudget, budgetFailed, totalBudget, totalSpent, currentMonth } = useFinanceTotals();
+  const { budgetFailed, spendingBudget, currentMonth } = useFinanceTotals();
+  const everydayLedger = useEverydayLedger();
   const recurringEvidence = useRecurringEvidence(true);
   const { suggestions, openShares } = usePeople(today);
+  // Month to date from the bank, against needs and wants: the same two figures Today's tiles show.
+  const spentThisMonth = useMemo(() => deriveFinanceChangeSummary(everydayLedger, today).current.spending, [everydayLedger, today]);
 
   const bankSettledBillIds = useMemo(() => {
     const evidenceDates = new Map<string, string>();
@@ -82,19 +86,21 @@ export function useFinanceAlerts(today: string): FinanceAlert[] {
 
   return deriveAlerts(
     {
-      hasBudget: hasBudget || (budgetFailed ? null : false),
-      totalBudget,
-      totalSpent,
+      hasBudget: spendingBudget > 0 || (budgetFailed ? null : false),
+      totalBudget: spendingBudget,
+      totalSpent: spentThisMonth,
       liquidAssets,
       cashRatePercent: cashRateOf(bankAccounts),
-      emergencyFundTarget: emergency?.targetAmount ?? 0,
+      // With no accounts loaded, cash reads as £0 and the fund as wholly missing.
+      emergencyFundTarget: unloaded.includes('bank_accounts') ? 0 : emergency?.targetAmount ?? 0,
       unreviewedCount: countTransactionExceptions(spendingLedger),
-      bills: recurrings.map(r => ({
+      // With no bank evidence (useRecurringEvidence), a bill the bank has already taken would read as late.
+      bills: !recurringDataReady || transferExclusionsFailed ? [] : recurrings.map(r => ({
         id: r.id,
         name: r.name,
         amount: r.amount,
         dueDate: r.dueDate,
-        isPaid: r.isPaid || bankSettledBillIds.has(r.id),
+        isPaid: bankSettledBillIds.has(r.id),
         dueThisMonth: isDueThisMonth(r, currentMonth),
       })),
       goals: active.map(g => ({

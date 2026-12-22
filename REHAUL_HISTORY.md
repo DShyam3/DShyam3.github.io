@@ -4227,3 +4227,15 @@ Rejected: Node 26, which is also in long-term support. 24 was the planned step a
 Decision: `capture_finance_snapshots` and `import_watch_history` take the bodies `supabase/schemas/` held, in migration `20261221205705`, rather than the schema files taking the database's.
 
 Reason: both were the intended behaviour. The import's guards shipped in `20261118190243` and were lost when `20261125210500` replaced the whole function to add `rated_at`; nothing tested them, so nothing noticed. The snapshot had been written to count priced holdings, matching the net worth the app works out, but never shipped. Each now has a SQL test that fails on the old body; those tests and the drift check are run by hand, not in CI.
+
+### Finance has five sections, and Today's figures come from the bank ledger — 2026-12-21
+
+Decision: Finance has five sections, not eight: Today, Spending, Income & tax, Net worth and Plan. Budget and Bills sit under Spending, and each other old section is a sub tab of its surface.
+
+Decision: "spent" on Today comes from the bank ledger, and the spending budget leaves out the savings group. Money moved to savings is therefore not spending, so a payment filed under a savings budget or one of its lines is left out of "spent" as well. A name a needs or wants budget also uses stays spending.
+
+Decision: the student loan is shown apart on Today and left out of net worth, matching the Net worth page's default.
+
+Decision: the usual pace is the average of the six real previous pay cycles or months, not fixed 30-day blocks. Fixed blocks slid rent paid on the 1st to the end of a block, and understated the usual pace by hundreds of pounds. A cycle the records start part-way through is not averaged in.
+
+Decision: a bill due soon is not repeated in Needs you, because Coming up shows it.

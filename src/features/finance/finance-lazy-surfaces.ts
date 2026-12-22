@@ -7,7 +7,7 @@ import {
   tabFromPath,
   surfaceForTab,
   pathForTab,
-  showsSurfaceHero,
+  type SurfaceKey,
   type TabKey,
 } from './surfaces';
 import {
@@ -37,8 +37,8 @@ export {
   tabFromPath,
   surfaceForTab,
   pathForTab,
-  showsSurfaceHero,
   sectionChunks,
+  type SurfaceKey,
   type TabKey,
 };
 
@@ -55,7 +55,7 @@ export const AccountsSurface = lazy(sectionChunks.accounts);
 export const DebtsSurface = lazy(sectionChunks.debts);
 export const StudentLoanSurface = lazy(sectionChunks['student-loan']);
 export const IncomeSurface = lazy(sectionChunks['tax-income']);
-export const DashboardSurface = lazy(sectionChunks.dashboard);
+export const TodaySurface = lazy(sectionChunks.dashboard);
 export const RecurringsTab = lazy(() => sectionChunks.recurrings().then(m => ({ default: m.RecurringsTab })));
 export const TransactionsTab = lazy(() => sectionChunks.transactions().then(m => ({ default: m.TransactionsTab })));
 export const InvestmentsTab = lazy(() => sectionChunks.investments().then(m => ({ default: m.InvestmentsTab })));

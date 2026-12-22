@@ -1,9 +1,8 @@
 import { financeLoad } from '@/lib/load-metrics';
 import { toISODate } from '@/lib/finance/dates';
-import { InfoTip } from '@/components/ui/info-tip';
 import { memo, Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { AppShell } from '@/components/layout/AppShell';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -17,7 +16,7 @@ import {
   BudgetSurface,
   buildAddedRecurringBill,
   CashFlowSurface,
-  DashboardSurface,
+  TodaySurface,
   DebtsSurface,
   draftFromCandidate,
   ForecastSurface,
@@ -32,7 +31,6 @@ import {
   RetirementSurface,
   ScenariosSurface,
   sectionChunks,
-  showsSurfaceHero,
   StudentLoanSurface,
   surfaceForTab,
   TAB_LABELS,
@@ -40,35 +38,23 @@ import {
   IncomeSurface,
   TransactionsTab,
   TransfersSurface,
+  SURFACES,
+  type SurfaceKey,
   type TabKey,
 } from './finance-lazy-surfaces';
 import { useTrueLayer } from './useTrueLayer';
 import { announceTrueLayerLink, consumeTrueLayerConnectIntent, consumeTrueLayerOAuthState, TRUE_LAYER_CONNECT_PARAM, trueLayerReconnectId } from './truelayer-oauth';
 import { useSpendingLedger } from './useSpendingLedger';
 import { useRecurringEvidence } from './useRecurringEvidence';
-import { detectRecurringPayments, candidateMatchesBill, isRecurringPaidForPeriod, assignPaidPeriod, tickRecurring, untickRecurring, payRecurringEarly, coverageAfterEdit, type RecurringCandidate } from '@/lib/finance/recurring-detection';
+import { detectRecurringPayments, candidateMatchesBill, isRecurringPaidForPeriod, assignPaidPeriod, tickRecurring, untickRecurring, payRecurringEarly, coverageAfterEdit, type PaidFields, type RecurringCandidate } from '@/lib/finance/recurring-detection';
 import { useFinanceTotals } from './useFinanceTotals';
-import { paydayCountdown } from './components/PaydaySummary';
-import { SurfaceHero } from './components/SurfaceHero';
 import { ProfileAvatar } from './components/ProfileAvatar';
-import { NetWorthTrend } from './components/NetWorthTrend';
+import { FinanceBottomNav, FinanceSideNav, FinanceSubNav, type SubTab } from './components/FinanceNav';
+import { INCOME_SUBTABS, INCOME_SUBTITLES, incomeSubFromPath, pathForIncome } from './next/income/paths';
 import { FinanceSectionBoundary, FinanceSectionLoading } from './components/FinanceSectionBoundary';
 import { Button } from '@/components/ui/button';
 import { coversAllProfileData, describeTables, isSharedTable } from './unloaded-tables';
-import {
-  ArrowLeftRight,
-  ArrowUpRight,
-  Briefcase,
-  Eye,
-  EyeOff,
-  Landmark,
-  LayoutDashboard,
-  Loader2,
-  PieChart,
-  Receipt,
-  Repeat,
-  Target,
-} from 'lucide-react';
+import { Eye, EyeOff, Loader2, Plus } from 'lucide-react';
 import { useHiddenFigures } from './useHiddenFigures';
 import type {
   BudgetCategory,
@@ -88,23 +74,14 @@ import type {
   InvestmentImportProvider,
 } from '@/lib/finance';
 
-type FinanceNavItem = {
-  id: string;
-  label: string;
-  icon: typeof LayoutDashboard;
-  tabs: readonly TabKey[];
+/** The line under each section's title. Today and Income & tax word their own. */
+const SUBTITLES: Partial<Record<SurfaceKey, string>> = {
+  spending: 'Where your money goes',
+  wealth: 'What you own, less what you owe',
+  plan: 'What you are saving for, and what comes next',
 };
 
-const FINANCE_NAV: readonly FinanceNavItem[] = [
-  { id: 'today', label: 'Today', icon: LayoutDashboard, tabs: ['dashboard'] },
-  { id: 'transactions', label: 'Transactions', icon: Receipt, tabs: ['transactions', 'transfers', 'merchants'] },
-  { id: 'net-worth', label: 'Net worth', icon: Landmark, tabs: ['accounts', 'investments', 'debts', 'student-loan'] },
-  { id: 'recurring', label: 'Recurring', icon: Repeat, tabs: ['recurrings'] },
-  { id: 'budget', label: 'Budget', icon: PieChart, tabs: ['budget'] },
-  { id: 'cash-flow', label: 'Cash flow', icon: ArrowLeftRight, tabs: ['cash-flow', 'year-review'] },
-  { id: 'goals', label: 'Goals & plan', icon: Target, tabs: ['goals', 'forecast', 'scenarios', 'retirement'] },
-  { id: 'income', label: 'Income & tax', icon: Briefcase, tabs: ['tax-income'] },
-];
+const dayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /**
  * The finance shell. Data comes from `FinanceDataProvider` below rather than
@@ -145,18 +122,16 @@ function FinanceView() {
     setRecurrings,
     settings,
     profiles,
-    netWorthHistory,
   } = useFinanceData();
 
   // The visible section comes from the URL, not from state: a surface is a
   // route (REHAUL_PLAN.md 7.C), so a view is linkable and the back button
-  // works. `setActiveTab` keeps its old signature so the cross-links further
-  // down this file did not have to change.
+  // works.
   const navigate = useNavigate();
-  const [, surfaceSeg, sectionSeg] = useLocation().pathname.split('/').slice(1);
+  const { pathname } = useLocation();
+  const [, surfaceSeg, sectionSeg] = pathname.split('/').slice(1);
   const activeTab = tabFromPath(surfaceSeg, sectionSeg);
   const activeSurface = surfaceForTab(activeTab);
-  const setActiveTab = (tab: TabKey) => navigate(pathForTab(tab));
   // A section is drawn only once the data is in, so its file is fetched beside
   // the data rather than after it. lazy() reports a download that fails.
   useEffect(() => {
@@ -186,10 +161,24 @@ function FinanceView() {
     ? profiles.find(p => p.id === profileId)?.name ?? 'this profile'
     : null;
   const nothingLoaded = coversAllProfileData(unloaded);
-  const activeNavItem = FINANCE_NAV.find(item => item.tabs.includes(activeTab)) ?? FINANCE_NAV[0];
-  const visibleSubTabs = activeNavItem.tabs.filter(
-    tab => tab !== 'transfers' || profiles.length > 1 || activeTab === 'transfers',
-  );
+  const surface = SURFACES.find(s => s.key === activeSurface)!;
+  const incomeSub = incomeSubFromPath(pathname);
+  const subTabs: SubTab[] = activeSurface === 'income'
+    ? INCOME_SUBTABS.map(t => ({
+        key: t.key || 'overview',
+        label: t.label,
+        to: pathForIncome(t.key),
+        active: t.key === (incomeSub === 'breakdown' ? '' : incomeSub),
+      }))
+    : (surface.tabs as readonly TabKey[])
+        .filter(tab => tab !== 'transfers' || profiles.length > 1 || activeTab === 'transfers')
+        .map(tab => ({
+          key: tab,
+          label: TAB_LABELS[tab],
+          to: pathForTab(tab),
+          active: tab === activeTab,
+          onPointerEnter: () => { void sectionChunks[tab](); },
+        }));
 
   // The provider outlives this view (FinanceSession), so a return visit finds
   // its rows already loaded. Re-read them behind the ones on screen if they
@@ -394,28 +383,9 @@ function FinanceView() {
   const {
     allBudgetItems,
     breakdownRates,
-    breakdownWorkingDays,
     currentMonth,
-    currentMonthIdx,
-    currentYear,
-    dailyFreeToSpend,
-    daysInMonth,
-    daysRemainingInMonth,
-    budgetNote,
-    freeToSpend,
-    incomeFlowPercent,
-    netCashFlow,
-    netWorth,
-    nextPayday,
-    spendFlowPercent,
     todayDateObj,
-    totalAssets,
-    totalBudget,
-    totalDebt,
-    totalFlow,
-    totalLoanBalance,
     totalSpent,
-    unpaidRecurrings,
   } = useFinanceTotals();
 
   // Calculate next payday details
@@ -585,11 +555,12 @@ function FinanceView() {
     }
   };
 
-  const toggleRecurringPaid = (id: string) => {
+  // `before` is an undo: the bill goes back exactly as it was, which untickRecurring cannot know.
+  const toggleRecurringPaid = (id: string, before?: PaidFields) => {
     // Bank evidence stays separate: clearing a tick does not erase lastPaidDate.
     void persistRecurringReview(recurrings.map(r => r.id === id ? {
       ...r,
-      ...(r.isPaid ? untickRecurring(r, todayISO) : tickRecurring(r, todayISO)),
+      ...(before ?? (r.isPaid ? untickRecurring(r, todayISO) : tickRecurring(r, todayISO))),
     } : r));
   };
 
@@ -630,183 +601,13 @@ function FinanceView() {
   // Spending progress cumulative daily chart data
   // Dashboard spending progress helper based on range
 
-  // Transactions to review state
-  const unreviewedCount = mockTransactions.filter(tx => !tx.isReviewed).length;
-
-  /**
-   * The number each surface leads with. Every surface's hero renders in this
-   * one slot, so switching surfaces updates a single SurfaceHero and its
-   * figure rolls from the old value to the new one instead of remounting.
-   */
-  const surfaceHero = (() => {
-    if (activeSurface === 'home') {
-      return (
-        <SurfaceHero
-          label="Free to spend this month"
-          value={formatGBP(freeToSpend)}
-          loading={!hasLoaded}
-          tone={freeToSpend < 0 ? 'negative' : 'neutral'}
-          detail={
-            <span className="inline-flex items-center gap-1">
-              {freeToSpend < 0 ? 'Over this month’s allowance.' : `${formatGBP(dailyFreeToSpend)} a day across ${daysRemainingInMonth} days left.`}
-              <InfoTip title="Free to spend">
-                <p>{totalBudget > 0 ? 'Budget' : 'Monthly income'} minus recorded spending and unpaid bills.</p>
-              </InfoTip>
-            </span>
-          }
-          aside={<Button variant="outline" onClick={() => setActiveTab('budget')}>Review plan <ArrowUpRight className="h-4 w-4" /></Button>}
-        />
-      );
-    }
-    if (activeSurface === 'spending') {
-      return (
-        <SurfaceHero
-          loading={!hasLoaded}
-          label="Spent this month"
-          value={formatGBP(totalSpent)}
-          detail={
-            totalBudget > 0
-              ? `of ${formatGBP(totalBudget)} budgeted · ${formatGBP(Math.max(0, totalBudget - totalSpent))} left`
-              : budgetNote
-          }
-          tone={totalBudget > 0 && totalSpent > totalBudget ? 'negative' : 'neutral'}
-          aside={
-            unpaidRecurrings > 0 ? (
-              <>
-                <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Bills unpaid</p>
-                <p className="font-sans text-lg font-bold tabular-nums">{formatGBP(unpaidRecurrings)}</p>
-              </>
-            ) : null
-          }
-        />
-      );
-    }
-    if (activeSurface === 'plan') {
-      return (
-        <SurfaceHero
-          loading={!hasLoaded}
-          // Not "projected balance": freeToSpend is budget minus spent minus
-          // unpaid bills, which is what is left to commit, not what will be in
-          // the account. Naming it the second thing would be a lie by label.
-          label="Free to spend before payday"
-          value={formatGBP(freeToSpend)}
-          tone={freeToSpend < 0 ? 'negative' : 'neutral'}
-          // dailyFreeToSpend floors at zero, so once you are over it would read
-          // "£0.00 a day", which says nothing. Past that point the useful
-          // number is the overspend itself.
-          detail={
-            freeToSpend >= 0
-              ? `${formatGBP(dailyFreeToSpend)} a day across the ${daysRemainingInMonth} days left${budgetNote ? ` · against take-home (${budgetNote.toLowerCase()})` : ''}`
-              : `Over by ${formatGBP(Math.abs(freeToSpend))} with ${daysRemainingInMonth} days left`
-          }
-          aside={
-            <>
-              <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Next payday</p>
-              <p className="font-sans text-lg font-bold tabular-nums">{paydayCountdown(nextPayday?.daysRemaining ?? 0)}</p>
-            </>
-          }
-        />
-      );
-    }
-    if (activeSurface === 'wealth') {
-      return (
-        <SurfaceHero
-          loading={!hasLoaded}
-          label="Net worth"
-          value={formatGBP(netWorth)}
-          // Crisp neutral foreground text per Treasury standards.
-          tone="neutral"
-          detail={
-            <>
-              Assets {formatGBP(totalAssets)} · Debt {formatGBP(totalDebt)}
-              <div className="mt-3 max-w-sm">
-                <NetWorthTrend points={netWorthHistory} today={toISODate(todayDateObj)} unavailable={unloaded.includes('net_worth_history')} />
-              </div>
-            </>
-          }
-          // Only when there are actual debt rows. A liability recorded as an
-          // overdrawn account is already inside totalDebt above, so an empty
-          // "Loans outstanding £0.00" beside a visible student loan reads as
-          // wrong even though it is faithful to the table it comes from.
-          aside={
-            totalLoanBalance > 0 ? (
-              <>
-                <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Loans outstanding</p>
-                <p className="font-sans text-lg font-bold tabular-nums">{formatGBP(totalLoanBalance)}</p>
-              </>
-            ) : null
-          }
-        />
-      );
-    }
-    return null;
-  })();
-
-  /* Compact mobile navigation in AppShell's toolbar slot; desktop uses the
-     Monarch-style flat left sidebar inside the workspace grid. */
-  const toolbar = (
-    <div className="finance-navigation lg:hidden flex flex-col border-b border-border/40">
-      <div className="flex items-center justify-between gap-2 py-2">
-        {/* A picker, not a row of links: eight sections do not fit beside the
-            profile, and a scrolling row hid which one was open. */}
-        <nav aria-label="Finance" className="min-w-0 flex-1 sm:max-w-64">
-          <Select
-            value={activeNavItem.id}
-            onValueChange={id => {
-              const next = FINANCE_NAV.find(item => item.id === id);
-              if (next) setActiveTab(next.tabs[0]);
-            }}
-          >
-            <SelectTrigger aria-label={`Finance section: ${activeNavItem.label}`} className="h-11 rounded-xl border-border/40 bg-background/60 text-sm font-sans font-semibold max-[359px]:px-2">
-              <SelectValue>{activeNavItem.label}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {FINANCE_NAV.map(item => {
-                const Icon = item.icon;
-                return (
-                  <SelectItem key={item.id} value={item.id} className="text-sm font-sans" onPointerEnter={() => sectionChunks[item.tabs[0]]?.()}>
-                    <span className="flex items-center gap-2">
-                      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      {item.label}
-                    </span>
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
-        </nav>
-        <div className="flex items-center gap-2 shrink-0">
-          {figures.supported && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={figures.toggle}
-              aria-label={figures.hidden ? 'Show figures' : 'Hide figures'}
-              className="h-11 w-11 rounded-xl"
-            >
-              {figures.hidden ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
-            </Button>
-          )}
-          {profiles.length > 1 && (
-            <Select value={profileId ?? undefined} onValueChange={setProfileId}>
-              <SelectTrigger className="h-11 w-auto gap-2 rounded-xl border border-border/40 bg-background/60 px-3 text-xs font-sans shrink-0 max-[359px]:[&_[data-profile-name]]:sr-only">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {profiles.map(p => (
-                  <SelectItem key={p.id} value={p.id} className="text-sm font-sans">
-                    <span className="flex items-center gap-2">
-                      <ProfileAvatar profile={p} size="md" />
-                      <span data-profile-name>{p.name}</span>
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        </div>
-      </div>
-    </div>
+  const syncStatus = (
+    <BankSyncStatus
+      status={trueLayerStatus}
+      isSyncing={isSyncingTrueLayer}
+      syncAvailableAt={syncAvailableAt}
+      onSync={syncTrueLayer}
+    />
   );
 
   return (
@@ -814,38 +615,11 @@ function FinanceView() {
       <AppShell
         title="Finance"
         subtitle="Personal finance"
-        toolbar={toolbar}
+        bottomBar={<FinanceBottomNav active={activeSurface} />}
       >
         <div className="finance-workspace grid grid-cols-1 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-8 w-full min-w-0">
-          {/* Desktop Monarch-style flat left sidebar */}
-          <aside
-            aria-label="Finance navigation"
-            className="hidden lg:flex lg:flex-col lg:sticky lg:top-6 lg:self-start lg:max-h-[calc(100vh-3rem)] lg:justify-between gap-6 py-6"
-          >
-            <nav className="flex flex-col gap-1 overflow-y-auto">
-              {FINANCE_NAV.map((item) => {
-                const Icon = item.icon;
-                const isActive = activeNavItem.id === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setActiveTab(item.tabs[0])}
-                    onPointerEnter={() => sectionChunks[item.tabs[0]]?.()}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={cn(
-                      'flex items-center gap-3 rounded-xl px-3 py-2 min-h-10 text-sm font-sans text-left transition-colors',
-                      isActive
-                        ? 'bg-card text-foreground font-semibold shadow-sm border border-border/40'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-muted/40 border border-transparent',
-                    )}
-                  >
-                    <Icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
+          <aside className="hidden lg:flex lg:flex-col lg:sticky lg:top-6 lg:self-start lg:max-h-[calc(100vh-3rem)] gap-6 py-6">
+            <FinanceSideNav active={activeSurface} />
 
             <div className="border-t border-border/30 pt-4 space-y-2">
               {loadingDb && (
@@ -858,7 +632,7 @@ function FinanceView() {
                 <button
                   type="button"
                   onClick={figures.toggle}
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2 min-h-10 text-xs font-sans text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-colors"
+                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2 min-h-11 text-sm text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {figures.hidden ? <Eye className="h-4 w-4 shrink-0" aria-hidden="true" /> : <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />}
                   <span>{figures.hidden ? 'Show figures' : 'Hide figures'}</span>
@@ -886,32 +660,59 @@ function FinanceView() {
 
           {/* Main Finance content column */}
           <div className="flex flex-col py-6 sm:py-8 w-full min-w-0">
-            {visibleSubTabs.length > 1 && (
-              <nav aria-label={`${activeNavItem.label} views`} className="mb-6">
-                <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border/40 bg-muted/30 p-1">
-                  {visibleSubTabs.map(tab => {
-                    const isCurrent = activeTab === tab;
-                    return (
-                      <button
-                        key={tab}
-                        type="button"
-                        onClick={() => setActiveTab(tab)}
-                        onPointerEnter={() => sectionChunks[tab]?.()}
-                        aria-current={isCurrent ? 'page' : undefined}
-                        className={cn(
-                          'rounded-lg px-3 py-1 text-xs whitespace-nowrap font-sans transition-colors',
-                          isCurrent
-                            ? 'bg-card text-foreground font-semibold shadow-sm'
-                            : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        {TAB_LABELS[tab]}
-                      </button>
-                    );
-                  })}
+            <header className="flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-2">
+                <h1 className="min-w-0 text-2xl font-bold tracking-tight">{surface.label}</h1>
+                <div className="flex shrink-0 items-center gap-2">
+                  {activeTab === 'dashboard' && (
+                    <Button asChild className="h-11 rounded-xl max-sm:w-11 max-sm:px-0">
+                      <Link to={pathForTab('transactions')} state={{ open: 'add' }} aria-label="Add payment">
+                        <Plus aria-hidden="true" />
+                        <span className="max-sm:hidden">Add payment</span>
+                      </Link>
+                    </Button>
+                  )}
+                  {figures.supported && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={figures.toggle}
+                      aria-label={figures.hidden ? 'Show figures' : 'Hide figures'}
+                      className="h-11 w-11 rounded-xl lg:hidden"
+                    >
+                      {figures.hidden ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
+                    </Button>
+                  )}
+                  {profiles.length > 1 && (
+                    <Select value={profileId ?? undefined} onValueChange={setProfileId}>
+                      <SelectTrigger aria-label="Profile" className="h-11 w-auto gap-2 rounded-xl border border-border/40 bg-background/60 px-3 text-xs shrink-0 lg:hidden max-sm:[&_[data-profile-name]]:sr-only">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {profiles.map(p => (
+                          <SelectItem key={p.id} value={p.id} className="text-sm">
+                            <span className="flex items-center gap-2">
+                              <ProfileAvatar profile={p} size="md" />
+                              <span data-profile-name>{p.name}</span>
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                 </div>
-              </nav>
-            )}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
+                <p>
+                  {activeSurface === 'home' ? dayFormat.format(new Date())
+                    : activeSurface === 'income' ? INCOME_SUBTITLES[incomeSub]
+                    : SUBTITLES[activeSurface]}
+                </p>
+                {activeSurface === 'home' && syncStatus}
+              </div>
+            </header>
+            <div className="pt-6">
+              {subTabs.length > 1 && <div className="mb-6"><FinanceSubNav label={surface.label} tabs={subTabs} /></div>}
           {!profileId ? (
             <div role={profileLoadState === 'error' ? 'alert' : 'status'} className="py-16 text-center text-sm font-sans space-y-3">
               <p className="font-semibold">{profileLoadState === 'error' ? 'Finance could not load' : 'Loading finance profiles…'}</p>
@@ -960,8 +761,6 @@ function FinanceView() {
           </div>
           {/* After a load that threw on a switch, nothing on screen is this
               profile's: the notice stands alone until a load lands. */}
-          {!nothingLoaded && showsSurfaceHero(activeTab) ? surfaceHero : null}
-
           {/* Keyed, so a section that failed does not leave its error on every
               other one, and a slow one says so instead of leaving the last
               section on screen (the router's transition would hold it). */}
@@ -971,7 +770,7 @@ function FinanceView() {
               notice above can name it, so a reload is offered only after. */}
           {!nothingLoaded && <FinanceSectionBoundary key={activeTab}>
             {!hasLoaded ? <FinanceSectionLoading slowAfterMs={60_000} /> : <Suspense fallback={<FinanceSectionLoading />}>
-              {activeTab === 'dashboard' && <DashboardSurface toggleRecurringPaid={toggleRecurringPaid} />}
+              {activeTab === 'dashboard' && <TodaySurface toggleRecurringPaid={toggleRecurringPaid} busy={recurringBusy || loadingDb || !recurringDataReady} />}
               {activeTab === 'tax-income' && <IncomeSurface onMoreSettings={() => setIsSettingsOpen(true)} />}
               {activeTab === 'budget' && <BudgetSurface totalSpent={totalSpent} />}
               {activeTab === 'cash-flow' && (
@@ -1026,14 +825,7 @@ function FinanceView() {
                   goals={goals}
                   budgetCategories={budgetCategories}
                   formatGBP={formatGBP}
-                  syncStatus={
-                    <BankSyncStatus
-                      status={trueLayerStatus}
-                      isSyncing={isSyncingTrueLayer}
-                      syncAvailableAt={syncAvailableAt}
-                      onSync={syncTrueLayer}
-                    />
-                  }
+                  syncStatus={syncStatus}
                 />
               )}
               {activeTab === 'investments' && (
@@ -1051,6 +843,7 @@ function FinanceView() {
             </Suspense>}
           </FinanceSectionBoundary>}
           </>}
+            </div>
           </div>
         </div>
       </AppShell>

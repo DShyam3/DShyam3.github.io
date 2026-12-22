@@ -456,6 +456,27 @@ export const isDueThisMonth = (bill: RecurringBill, currentMonth: number) => {
   return true;
 };
 
+/**
+ * This month's bills added up. `settledIds` holds both the owner's ticks and
+ * payments the bank shows. `isPaid` alone will not do: until its due day an
+ * annual bill still reads as paid from last year.
+ */
+export const billsThisMonth = (
+  bills: readonly RecurringBill[],
+  currentMonth: number,
+  settledIds: ReadonlySet<string>,
+): { total: number; paid: number; left: number } => {
+  let total = 0;
+  let paid = 0;
+  for (const bill of bills) {
+    if ((bill.status && bill.status !== 'active') || !isDueThisMonth(bill, currentMonth)) continue;
+    const pence = Math.round(bill.amount * 100);
+    total += pence;
+    if (settledIds.has(bill.id)) paid += pence;
+  }
+  return { total: total / 100, paid: paid / 100, left: (total - paid) / 100 };
+};
+
 export const getPlanName = (plan: FinanceSettings['studentLoanPlan']) => {
   switch (plan) {
     case 'none': return 'None';

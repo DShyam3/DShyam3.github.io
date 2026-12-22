@@ -7,12 +7,12 @@ import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { toISODate } from '@/lib/finance/dates';
 import { formatDayMonth } from '@/lib/format-date';
-import { earlyPaymentTarget, type RecurringCandidate } from '@/lib/finance/recurring-detection';
+import { earlyPaymentTarget, tickIsForEarlierDate, type RecurringCandidate } from '@/lib/finance/recurring-detection';
 import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { BillsCalendar } from '@/features/finance/components/BillsCalendar';
 import { SubscriptionRadarSection } from '@/features/finance/components/SubscriptionRadarSection';
 import { SubscriptionAuditSection } from '@/features/finance/components/SubscriptionAuditSection';
-import { isDueThisMonth } from '../finance-defaults';
+import { billsThisMonth, isDueThisMonth } from '../finance-defaults';
 
 interface RecurringsTabProps {
   recurrings: RecurringBill[];
@@ -110,11 +110,7 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
   }
   const settledBillIds = settledBillIdsForCurrentMonth(activeBills, today, evidenceDates);
 
-  const totalAmount = thisMonthBills.reduce((sum, r) => sum + r.amount, 0);
-  const paidAmount = thisMonthBills
-    .filter(r => r.isPaid || settledBillIds.has(r.id))
-    .reduce((sum, r) => sum + r.amount, 0);
-  const leftAmount = Math.max(0, totalAmount - paidAmount);
+  const { total: totalAmount, paid: paidAmount, left: leftAmount } = billsThisMonth(activeBills, currentMonth, settledBillIds);
 
   const recurringCategoryData = thisMonthBills.reduce((acc, bill) => {
     const cat = bill.category || 'Other';
@@ -298,8 +294,9 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
 
             <div className="surface-card bg-card/70 rounded-2xl border border-border/40 p-5 space-y-1">
               {thisMonthBills.map(bill => {
-                const settledByBank = !bill.isPaid && settledBillIds.has(bill.id);
-                const effectivelyPaid = bill.isPaid || settledByBank;
+                const effectivelyPaid = settledBillIds.has(bill.id);
+                const noTickYet = tickIsForEarlierDate(bill, today);
+                const settledByBank = effectivelyPaid && (!bill.isPaid || noTickYet);
                 const dueDateText = getDueDateText(bill, currentMonth);
                 const earlyTarget = onPayEarly ? earlyPaymentTarget(bill, today) : undefined;
                 const earlyButton = onPayEarly && earlyTarget
@@ -373,19 +370,21 @@ export const RecurringsTab: React.FC<RecurringsTabProps> = ({
 
                       {earlyButton && <div className="hidden sm:block">{earlyButton}</div>}
 
-                      <button
-                        disabled={busy}
-                        onClick={() => onTogglePaid(bill.id)}
-                        className={cn(
-                          "w-5 h-5 rounded-md border flex items-center justify-center transition-colors shrink-0",
-                          effectivelyPaid
-                            ? "bg-positive border-positive text-positive-foreground"
-                            : "border-border/40 hover:border-primary/50 bg-background/50"
-                        )}
-                        title={bill.isPaid ? "Mark as unpaid" : settledByBank ? "Settled by bank payment (click to also mark manually)" : "Mark as paid"}
-                      >
-                        {bill.isPaid && <Check className="h-3 w-3" />}
-                      </button>
+                      {!noTickYet && (
+                        <button
+                          disabled={busy}
+                          onClick={() => onTogglePaid(bill.id)}
+                          className={cn(
+                            "w-5 h-5 rounded-md border flex items-center justify-center transition-colors shrink-0",
+                            effectivelyPaid
+                              ? "bg-positive border-positive text-positive-foreground"
+                              : "border-border/40 hover:border-primary/50 bg-background/50"
+                          )}
+                          title={bill.isPaid ? "Mark as unpaid" : settledByBank ? "Settled by bank payment (click to also mark manually)" : "Mark as paid"}
+                        >
+                          {bill.isPaid && <Check className="h-3 w-3" />}
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

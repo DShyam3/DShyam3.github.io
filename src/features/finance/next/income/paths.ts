@@ -15,6 +15,16 @@ export const INCOME_SUBTABS = [
 /** Pages reached from a sub tab rather than shown in the nav. */
 export type IncomeSubPage = (typeof INCOME_SUBTABS)[number]['key'] | 'breakdown';
 
+/** The line under the Income & tax title, per sub page. */
+export const INCOME_SUBTITLES: Record<IncomeSubPage, string> = {
+  '': 'What you earn, what comes off, and when it lands',
+  breakdown: 'Your pay, per period',
+  payslips: 'Every payslip, read on this device',
+  calculator: 'Try any salary. Never changes your setup',
+  leave: 'Your year of leave, booked and planned',
+  people: 'Who paid you, and what for',
+};
+
 export const pathForIncome = (sub: IncomeSubPage): string =>
   sub ? `${INCOME_PATH}/${sub}` : INCOME_PATH;
 

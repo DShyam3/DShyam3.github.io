@@ -1,6 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { cn } from '@/lib/utils';
 import { toISODate } from '@/lib/finance/dates';
 import { inTaxYear, sumPayslips, taxYearOf, type Payslip } from '@/lib/finance/payslip';
@@ -14,14 +13,13 @@ import { fmtDays } from './leave-model';
 import { formatGBP } from '../../utils/calculations';
 import { formatGBPNoPence, PENSION_TYPE_LABEL } from '../../surfaces/tax-income-helpers';
 import { pathForIncome } from './paths';
+import { CARD, Label, LINK, Tile } from '../ui';
 import { EmployerMark, useEmployerOrgs } from './EmployerMark';
 import { taxYearLabel } from './payslips-model';
 import {
   axisMoney, barHeights, daysUntilText, moneyTicks, monthlyPay, paydayMoveNote, payShare, percentOf,
 } from './overview-model';
 
-const CARD = 'rounded-2xl border border-border bg-card shadow-sm';
-const LINK = 'inline-flex min-h-11 items-center rounded-lg text-sm font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const SHARE_COLOUR = { net: 'bg-positive', tax: 'bg-chart-5', ni: 'bg-chart-4', pension: 'bg-chart-2', loan: 'bg-muted-foreground', other: 'bg-chart-3' } as const;
 const REGION: Record<string, string> = { 'england-and-wales': 'England & Wales', scotland: 'Scotland', 'northern-ireland': 'Northern Ireland' };
 
@@ -30,20 +28,6 @@ const slipFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'sh
 const monthFormat = new Intl.DateTimeFormat('en-GB', { month: 'long' });
 
 const dayOf = (iso: string): Date => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
-
-function Label({ children }: { children: string }) {
-  return <DotMatrixText text={children.toUpperCase()} size="xs" />;
-}
-
-function Tile({ label, value, detail, positive }: { label: string; value: string; detail: ReactNode; positive?: boolean }) {
-  return (
-    <div className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-5')}>
-      <Label>{label}</Label>
-      <span className="break-words text-3xl font-bold tracking-tight">{value}</span>
-      <span className={cn('text-xs', positive ? 'font-bold text-positive' : 'text-muted-foreground')}>{detail}</span>
-    </div>
-  );
-}
 
 export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => void; onOpenPayslip: (p: Payslip) => void }) {
   const { payslips, settings, bankHolidaysList, fetchedBankHolidays, fetchedBankHolidaysMap, holidayDefaults } = useFinanceData();
@@ -111,7 +95,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
         {yearLabel} tax year · {yearSlips.length} {yearSlips.length === 1 ? 'payslip' : 'payslips'} in
       </p>
 
-      <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 [@container(min-width:56rem)]:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 [@container(min-width:56rem)]:grid-cols-4">
         <Tile label="Take-home so far" value={hasPay ? formatGBPNoPence(totals.net) : '–'} detail={hasPay ? `from ${formatGBPNoPence(totals.gross)} earned` : noPay} />
         <Tile
           label="Tax & NI paid"

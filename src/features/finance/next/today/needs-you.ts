@@ -1,0 +1,147 @@
+/**
+ * One list of everything on Today that wants a decision, worst first: alerts,
+ * payments to fix, budgets that no longer fit, and things spotted in the
+ * ledger. This file only words them and says where each is dealt with; the
+ * rules that find them live in lib/finance.
+ */
+import type { AlertSeverity, FinanceAlert } from '@/lib/finance';
+import type { BudgetRebalanceProposal } from '@/lib/finance/budget-drift';
+import type { FinanceInsight } from '@/lib/finance/insights';
+import type { TransactionFix } from '@/lib/finance/tx-fixes';
+import { formatDayMonth } from '@/lib/format-date';
+import { formatGBP } from '../../utils/calculations';
+import { pathForTab } from '../../surfaces';
+import { pathForIncome } from '../income/paths';
+
+export interface NeedsYouItem {
+  key: string;
+  severity: AlertSeverity;
+  title: string;
+  detail: string;
+  to: string;
+  /** Router state for the page the link opens. */
+  state?: { open: 'fixes' };
+  action: string;
+  /** Set when the row can be hidden for good. The others go once their cause does. */
+  dismiss?: string;
+}
+
+const BILLS = pathForTab('recurrings');
+const ACTIVITY = pathForTab('transactions');
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "A", "A and B", "A, B and C". */
+const listOf = (names: readonly string[]) =>
+  names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+const fromAlert = (alert: FinanceAlert): Omit<NeedsYouItem, 'key' | 'severity'> | null => {
+  switch (alert.code) {
+    // Coming up lists these one by one, on the same page.
+    case 'bills_due_soon':
+      return null;
+    case 'emergency_fund_short':
+      return { title: 'Emergency fund is short', detail: `${formatGBP(alert.shortfall)} under its ${formatGBP(alert.target)} target`, to: pathForTab('goals'), action: 'Goals' };
+    case 'bills_overdue':
+      return { title: plural(alert.count, 'bill looks late', 'bills look late'), detail: `${formatGBP(alert.total)} not seen in the bank or ticked`, to: BILLS, action: 'Bills' };
+    case 'over_budget':
+      return { title: 'Spending is over budget', detail: `${formatGBP(alert.overBy)} past this month's budget`, to: pathForTab('budget'), action: 'Budget' };
+    case 'no_budget':
+      return { title: 'No spending budget set', detail: 'Nothing to measure this month against', to: pathForTab('budget'), action: 'Set one' };
+    case 'goal_off_track':
+      return { title: `${alert.goalName} will miss its date`, detail: `Needs ${plural(alert.monthsNeeded, 'month', 'months')} at this rate, has ${alert.monthsAvailable}`, to: pathForTab('goals'), action: 'Goals' };
+    case 'costly_debt_beside_cash':
+      return {
+        title: `${alert.highestAprDebtName} costs more than cash earns`,
+        detail: alert.cashRatePercent === null
+          ? `${alert.highestAprPercent}% on the debt. About ${formatGBP(alert.annualInterestCovered)} a year in interest on the ${formatGBP(alert.coverable)} your spare cash covers`
+          : `${alert.highestAprPercent}% against ${alert.cashRatePercent}%. About ${formatGBP(alert.annualInterestCovered)} a year on the ${formatGBP(alert.coverable)} your spare cash covers`,
+        to: pathForTab('debts'),
+        action: 'Debts',
+      };
+    case 'credit_utilisation_high':
+      return { title: `Cards are ${alert.utilisationPercent}% used`, detail: `${formatGBP(alert.totalOwed)} of ${formatGBP(alert.totalLimit)}. Highest is ${alert.highestCardName}, ${alert.highestCardPercent}%`, to: pathForTab('accounts'), action: 'Accounts' };
+    case 'unreviewed_transactions':
+      return { title: `${plural(alert.count, 'payment', 'payments')} with no category`, detail: 'Not counted under any category yet', to: `${ACTIVITY}?status=uncategorised`, action: 'Sort' };
+    case 'credit_scores_due':
+      return { title: 'No credit score this month', detail: listOf(alert.bureauNames), to: pathForTab('accounts'), action: 'Log it' };
+    case 'people_paid_back':
+      return { title: `${plural(alert.count, 'payment', 'payments')} from people to match`, detail: `${formatGBP(alert.total)} that looks like paying you back`, to: pathForIncome('people'), action: 'Match' };
+    case 'people_share_open':
+      return { title: 'Shared costs still owed to you', detail: `${formatGBP(alert.total)} across ${plural(alert.count, 'payment', 'payments')}`, to: pathForIncome('people'), action: 'People' };
+    case 'payslips_to_match':
+      return { title: `${plural(alert.count, 'payslip', 'payslips')} to match`, detail: `${formatGBP(alert.total)} found in the bank`, to: pathForIncome('payslips'), action: 'Match' };
+    case 'tax_code_check': {
+      const drift = alert.monthlyDiff === null ? null
+        : `${formatGBP(Math.abs(alert.monthlyDiff))} ${alert.monthlyDiff > 0 ? 'more' : 'less'} tax than expected on your latest payslip`;
+      return alert.isEmergencyCode
+        ? { title: `Tax code ${alert.taxCode} looks like an emergency code`, detail: drift ?? 'Check it with payroll or HMRC', to: pathForIncome('payslips'), action: 'Payslips' }
+        : { title: 'Check your tax code', detail: drift ?? `${alert.taxCode || 'None'} set`, to: pathForIncome('payslips'), action: 'Payslips' };
+    }
+  }
+};
+
+const fromInsight = (insight: FinanceInsight): Omit<NeedsYouItem, 'key' | 'severity' | 'dismiss'> => {
+  switch (insight.code) {
+    case 'duplicate_charge':
+      return { title: `${insight.merchantName} charged ${insight.count} times`, detail: `${formatGBP(insight.amount)} each on ${formatDayMonth(insight.date)}`, to: ACTIVITY, action: 'Check' };
+    case 'subscription_price_hike':
+      return { title: `${insight.merchantName} went up`, detail: `${formatGBP(insight.from)} to ${formatGBP(insight.to)}, +${insight.deltaPercent}%`, to: BILLS, action: 'Bills' };
+    case 'annual_renewal_soon':
+      return { title: `${insight.merchantName} renews soon`, detail: `${formatGBP(insight.amount)} on ${formatDayMonth(insight.nextExpectedDate)}`, to: BILLS, action: 'Bills' };
+    case 'fee_leak':
+      return { title: `${formatGBP(insight.total12m)} in bank charges`, detail: `${plural(insight.count, 'currency, interest or bank fee', 'currency, interest and bank fees')} in 12 months`, to: ACTIVITY, action: 'Check' };
+  }
+};
+
+const ORDER: Record<AlertSeverity, number> = { critical: 0, warning: 1, info: 2 };
+
+export const needsYou = ({ alerts, fixes, rebalance, insights }: {
+  alerts: readonly FinanceAlert[];
+  fixes: readonly TransactionFix[];
+  rebalance: BudgetRebalanceProposal | null;
+  insights: readonly FinanceInsight[];
+}): NeedsYouItem[] => {
+  const items: NeedsYouItem[] = [];
+  for (const alert of alerts) {
+    const words = fromAlert(alert);
+    // One alert of each kind exists at a time, bar goals.
+    if (words) items.push({ key: alert.code === 'goal_off_track' ? `goal:${alert.goalId}` : alert.code, severity: alert.severity, ...words });
+  }
+  if (fixes.length > 0) {
+    const refunds = fixes.filter(fix => fix.kind === 'refund_match').length;
+    const categories = fixes.length - refunds;
+    items.push({
+      key: 'fixes',
+      severity: 'warning',
+      title: `${plural(fixes.length, 'payment', 'payments')} to fix`,
+      detail: listOf([
+        ...(refunds ? [plural(refunds, 'refund to match', 'refunds to match')] : []),
+        ...(categories ? [plural(categories, 'category to change', 'categories to change')] : []),
+      ]),
+      to: ACTIVITY,
+      state: { open: 'fixes' },
+      action: 'Review',
+    });
+  }
+  if (rebalance && rebalance.suggestions.length > 0) {
+    const [first] = rebalance.suggestions;
+    items.push({
+      key: rebalance.fingerprint,
+      severity: 'info',
+      title: rebalance.suggestions.length === 1
+        ? `${first.categoryName} budget looks ${first.direction === 'up' ? 'low' : 'high'}`
+        : `${rebalance.suggestions.length} budgets no longer fit`,
+      detail: rebalance.suggestions.length === 1
+        ? `${formatGBP(first.threeMonthAvg)} a month lately, ${formatGBP(first.currentBudget)} set`
+        : listOf(rebalance.suggestions.map(s => s.categoryName)),
+      to: pathForTab('budget'),
+      action: 'Budget',
+    });
+  }
+  for (const insight of insights) {
+    items.push({ key: insight.fingerprint, severity: insight.severity, dismiss: insight.fingerprint, ...fromInsight(insight) });
+  }
+  // Array sort is stable, so each severity keeps the order above.
+  return items.sort((a, b) => ORDER[a.severity] - ORDER[b.severity]);
+};

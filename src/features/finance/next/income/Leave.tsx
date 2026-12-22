@@ -17,6 +17,7 @@ import { removeHolidayWithBirthdayRestoration, type UserHoliday } from '@/lib/fi
 import { createBuyLeaveCostModel, getNormalizedHolidays } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { buildHolidayEntriesForBridge, workingDaysIn } from '../../surfaces/tax-income-helpers';
+import { CARD } from '../ui';
 import { BookLeaveSheet } from './BookLeaveSheet';
 import { LeaveCalendar } from './LeaveCalendar';
 import { PlanPrefsSheet } from './PlanPrefsSheet';
@@ -44,7 +45,6 @@ import {
   type LeavePlanInputs,
 } from './leave-model';
 
-const CARD = 'rounded-2xl border border-border bg-card shadow-sm';
 const GHOST = 'inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const PRIMARY = 'inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const STEP = 'inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';

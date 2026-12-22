@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecurringBill } from '@/features/finance/finance-types';
-import { billOccurrences, occurrenceTotals, scheduleBills, type BillOccurrence } from './bill-schedule';
+import { billOccurrences, occurrenceTotals, scheduleBills, settledBillIdsForCurrentMonth, type BillOccurrence } from './bill-schedule';
 import { epochDay, isoOfEpochDay } from './dates';
 
 const bill = (overrides: Partial<RecurringBill> = {}): RecurringBill => ({
@@ -383,5 +383,18 @@ describe('occurrenceTotals', () => {
   });
   it('returns zero rather than negative zero when everything is settled', () => {
     expect(Object.is(occurrenceTotals([occurrence(9.99, 'paid')]).outstanding, 0)).toBe(true);
+  });
+});
+
+describe('settledBillIdsForCurrentMonth', () => {
+  it('counts a weekly tick from the last days of the month before', () => {
+    const weekly = bill({ frequency: 'weekly', dueDate: 1, isPaid: true, lastPaidDate: '2026-12-29' });
+    expect(settledBillIdsForCurrentMonth([weekly], '2027-01-02')).toEqual(new Set(['bill']));
+    expect(settledBillIdsForCurrentMonth([{ ...weekly, isPaid: false }], '2027-01-02')).toEqual(new Set());
+  });
+  it('leaves out an annual bill still showing last year as paid', () => {
+    const annual = bill({ frequency: 'annually', dueDate: 28, dueMonth: 12, isPaid: true, lastPaidDate: '2025-12-28', paidForDueDate: '2025-12-28' });
+    expect(settledBillIdsForCurrentMonth([annual], '2026-12-22')).toEqual(new Set());
+    expect(settledBillIdsForCurrentMonth([annual], '2026-12-22', new Map([['bill', '2026-12-22']]))).toEqual(new Set(['bill']));
   });
 });

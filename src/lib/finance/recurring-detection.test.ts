@@ -3,7 +3,7 @@ import type { MockTransaction, RecurringBill } from '@/features/finance/finance-
 import {
   assignPaidPeriod, candidateMatchesBill, coverageAfterEdit, detectRecurringPayments, earlyPaymentTarget, isActiveRecurring,
   isRecurringPaidForPeriod, payRecurringEarly, recurringCoverage, recurringPaymentEvidence, recurringPaymentKey,
-  recurringPeriodDue, shiftPeriodDue, tickRecurring, untickRecurring,
+  recurringPeriodDue, shiftPeriodDue, tickIsForEarlierDate, tickRecurring, untickRecurring,
 } from './recurring-detection';
 
 const tx = (date: string, overrides: Partial<MockTransaction> = {}): MockTransaction => ({
@@ -345,6 +345,22 @@ describe('recurringPeriodDue and shiftPeriodDue', () => {
   });
   it('ignores a stray dueMonth on a monthly bill, which never reads it', () => {
     expect(recurringPeriodDue(bill({ dueDate: 3, dueMonth: 0 }), '2026-09-28')).toBe('2026-09-03');
+  });
+});
+
+describe('tickIsForEarlierDate', () => {
+  const annual = (over: Partial<RecurringBill> = {}) => bill({ frequency: 'annually', dueDate: 28, dueMonth: 12, ...over });
+  const lastYear = { isPaid: true, lastPaidDate: '2025-12-28', paidForDueDate: '2025-12-28' };
+  it('holds back an annual bill until its due day, ticked last year or never', () => {
+    expect(tickIsForEarlierDate(annual(lastYear), '2026-12-22')).toBe(true);
+    expect(tickIsForEarlierDate(annual(), '2026-12-10')).toBe(true);
+    expect(tickIsForEarlierDate(annual(), '2026-12-28')).toBe(false);
+  });
+  it('leaves an early payment to be unticked, and every shorter period alone', () => {
+    expect(tickIsForEarlierDate(annual({ isPaid: true, lastPaidDate: '2026-12-22', paidForDueDate: '2026-12-28' }), '2026-12-23')).toBe(false);
+    expect(tickIsForEarlierDate(bill({ dueDate: 28 }), '2026-12-10')).toBe(false);
+    expect(tickIsForEarlierDate(bill({ frequency: 'quarterly', dueDate: 28, dueMonth: 12 }), '2026-12-10')).toBe(false);
+    expect(tickIsForEarlierDate(bill({ frequency: 'weekly', dueDate: 1 }), '2026-12-10')).toBe(false);
   });
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { currentTaxYear, isPetsCategory } from './finance-defaults';
+import { billsThisMonth, currentTaxYear, isPetsCategory } from './finance-defaults';
+import type { RecurringBill } from './finance-types';
 import type { BudgetCategory } from './finance-types';
 
 const cat = (name: string): BudgetCategory => ({
@@ -35,5 +36,31 @@ describe('currentTaxYear', () => {
 
   it('is the year itself from 6 April', () => {
     expect(currentTaxYear(new Date(2027, 3, 6))).toBe(2027);
+  });
+});
+
+describe('billsThisMonth', () => {
+  const bill = (over: Partial<RecurringBill>) =>
+    ({ id: 'b', name: 'Bill', amount: 10, dueDate: 1, isPaid: false, frequency: 'monthly', ...over }) as RecurringBill;
+
+  it('counts a bill once as paid, whether ticked or seen in the bank', () => {
+    expect(billsThisMonth([
+      bill({ id: 'rent', amount: 900.1, isPaid: true }),
+      bill({ id: 'phone', amount: 14.2 }),
+      bill({ id: 'broadband', amount: 32.3 }),
+    ], 12, new Set(['phone', 'rent']))).toEqual({ total: 946.6, paid: 914.3, left: 32.3 });
+  });
+
+  it('counts an annual bill last paid a year ago as still to pay', () => {
+    expect(billsThisMonth([
+      bill({ id: 'insurance', amount: 300, frequency: 'annually', dueDate: 28, dueMonth: 12, isPaid: true, lastPaidDate: '2025-12-28' }),
+    ], 12, new Set())).toEqual({ total: 300, paid: 0, left: 300 });
+  });
+
+  it('leaves out stopped bills and those not due this month', () => {
+    expect(billsThisMonth([
+      bill({ id: 'old', status: 'inactive' }),
+      bill({ id: 'yearly', frequency: 'annually', dueMonth: 3 }),
+    ], 12, new Set())).toEqual({ total: 0, paid: 0, left: 0 });
   });
 });

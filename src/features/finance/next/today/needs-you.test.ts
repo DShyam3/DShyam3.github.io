@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import type { FinanceAlert } from '@/lib/finance';
+import { needsYou } from './needs-you';
+
+const none = { alerts: [], fixes: [], rebalance: null, insights: [] };
+const fix = (kind: 'refund_match' | 'category_fix') => ({ kind, fingerprint: kind }) as never;
+const suggestion = (categoryName: string, direction: 'up' | 'down' = 'up') => ({
+  categoryId: categoryName, categoryName, currentBudget: 200, suggestedBudget: 260, delta: 60, threeMonthAvg: 258.4, direction, monthlyHistory: [],
+});
+
+describe('needsYou', () => {
+  it('is empty when nothing needs a decision', () => {
+    expect(needsYou(none)).toEqual([]);
+  });
+
+  it('puts the worst first and keeps the given order within a severity', () => {
+    const items = needsYou({
+      alerts: [
+        { code: 'no_budget', severity: 'info' },
+        { code: 'bills_overdue', severity: 'critical', count: 2, total: 39.9 },
+        { code: 'over_budget', severity: 'warning', overBy: 22.99 },
+      ],
+      fixes: [fix('refund_match'), fix('category_fix'), fix('category_fix')],
+      rebalance: { fingerprint: 'drift', suggestions: [suggestion('Groceries')], netMonthlyDelta: 60, months: [] },
+      insights: [{ code: 'subscription_price_hike', fingerprint: 'hike', severity: 'warning', merchantName: 'Music', from: 10.99, to: 11.99, deltaPercent: 9, changedOn: '2026-12-01' }],
+    });
+    expect(items.map(i => i.key)).toEqual(['bills_overdue', 'over_budget', 'fixes', 'hike', 'no_budget', 'drift']);
+    expect(items[2]).toMatchObject({ title: '3 payments to fix', detail: '1 refund to match and 2 categories to change', state: { open: 'fixes' } });
+    expect(items[5]).toMatchObject({ title: 'Groceries budget looks low', detail: '£258.40 a month lately, £200.00 set' });
+  });
+
+  it('leaves out bills due soon, which Coming up already lists', () => {
+    expect(needsYou({ ...none, alerts: [{ code: 'bills_due_soon', severity: 'warning', count: 1, total: 10, withinDays: 7 }] })).toEqual([]);
+  });
+
+  it('lets only spotted items be hidden', () => {
+    const items = needsYou({
+      ...none,
+      alerts: [{ code: 'over_budget', severity: 'warning', overBy: 1 }],
+      insights: [{ code: 'fee_leak', fingerprint: 'fees', severity: 'info', total12m: 14.2, count: 1 }],
+    });
+    expect(items.map(i => i.dismiss)).toEqual([undefined, 'fees']);
+    expect(items[1].detail).toBe('1 currency, interest or bank fee in 12 months');
+  });
+
+  it('gives each goal its own key', () => {
+    const goal = (goalId: string): FinanceAlert => ({ code: 'goal_off_track', severity: 'warning', goalId, goalName: 'Trip', monthsNeeded: 1, monthsAvailable: 0 });
+    const items = needsYou({ ...none, alerts: [goal('a'), goal('b')] });
+    expect(items.map(i => i.key)).toEqual(['goal:a', 'goal:b']);
+    expect(items[0].detail).toBe('Needs 1 month at this rate, has 0');
+  });
+
+  it('names several drifted budgets together', () => {
+    const [item] = needsYou({ ...none, rebalance: { fingerprint: 'd', suggestions: [suggestion('Groceries'), suggestion('Travel', 'down'), suggestion('Gifts')], netMonthlyDelta: 0, months: [] } });
+    expect(item).toMatchObject({ title: '3 budgets no longer fit', detail: 'Groceries, Travel and Gifts' });
+  });
+
+  it('says which way the tax went', () => {
+    const [item] = needsYou({ ...none, alerts: [{ code: 'tax_code_check', severity: 'warning', taxCode: '1257L', isEmergencyCode: false, actualMonthlyTax: 300, expectedMonthlyTax: 250, monthlyDiff: 50 }] });
+    expect(item).toMatchObject({ title: 'Check your tax code', detail: '£50.00 more tax than expected on your latest payslip' });
+  });
+});

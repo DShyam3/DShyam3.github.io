@@ -11,6 +11,7 @@ import { benefitValueOf, ukTaxInputFromSettings } from '../../finance-calcs';
 import { getPlanName } from '../../finance-defaults';
 import { formatGBP } from '../../utils/calculations';
 import { formatGBPNoPence, PENSION_TYPE_LABEL, RATE_MODES } from '../../surfaces/tax-income-helpers';
+import { CARD } from '../ui';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { pathForIncome } from './paths';
 import { taxYearLabel } from './payslips-model';
@@ -20,7 +21,6 @@ import { PackageSheet, type PackageTarget } from './PackageSheet';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import type { PackageBenefit } from '@/lib/finance/types';
 
-const CARD = 'rounded-2xl border border-border bg-card shadow-sm';
 const PERIODS = ['annual', 'monthly', 'weekly', 'daily', 'hourly'] as const;
 type Rates = Record<(typeof PERIODS)[number], number>;
 

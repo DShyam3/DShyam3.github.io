@@ -22,14 +22,20 @@ describe('SURFACES', () => {
     for (const tab of allTabs) expect(TAB_LABELS[tab]).toBeTruthy();
   });
 
-  it('keeps Home and Income as the single-section surfaces', () => {
+  it('keeps Today and Income as the single-section surfaces', () => {
     const single = SURFACES.filter(s => s.tabs.length === 1);
     expect(single.map(s => s.key)).toEqual(['home', 'income']);
   });
 });
 
+describe('the menu', () => {
+  it('has five items, in order', () => {
+    expect(SURFACES.map(s => s.label)).toEqual(['Today', 'Spending', 'Income & tax', 'Net worth', 'Plan']);
+  });
+});
+
 describe('pathForTab', () => {
-  it('gives Home the bare route, with no section segment', () => {
+  it('gives Today the bare route, with no section segment', () => {
     expect(pathForTab('dashboard')).toBe('/finance');
   });
 
@@ -67,10 +73,11 @@ describe('tabFromPath', () => {
   it('falls back to a surface’s first section when none is named', () => {
     expect(tabFromPath('spending', undefined)).toBe('transactions');
     expect(tabFromPath('wealth', undefined)).toBe('accounts');
+    expect(tabFromPath('plan', undefined)).toBe('goals');
   });
 
   it('falls back to the first section when the section is unknown', () => {
-    expect(tabFromPath('plan', 'nonsense')).toBe('forecast');
+    expect(tabFromPath('plan', 'nonsense')).toBe('goals');
   });
 
   it('preserves legacy /finance/plan/cash-flow and /finance/wealth/retirement bookmarks', () => {
@@ -85,7 +92,7 @@ describe('tabFromPath', () => {
 
   it('does not let a section from another surface leak through', () => {
     // /finance/plan/budget is not a real view; budget belongs to Spending.
-    expect(tabFromPath('plan', 'budget')).toBe('forecast');
+    expect(tabFromPath('plan', 'budget')).toBe('goals');
   });
 });
 

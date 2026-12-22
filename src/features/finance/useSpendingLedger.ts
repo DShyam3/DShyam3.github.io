@@ -12,6 +12,8 @@
  * transfer still happened, it just was not spending.
  */
 
+import { useMemo } from 'react';
+import { withoutSavings } from '@/lib/finance/savings-payments';
 import { useFinanceData } from './FinanceDataContext';
 import type { MockTransaction } from './finance-types';
 
@@ -23,4 +25,10 @@ export function useSpendingLedger(): {
   const { spendingLedger, transferExclusionsFailed } = useFinanceData();
 
   return { ledger: spendingLedger, exclusionsUnreliable: transferExclusionsFailed };
+}
+
+/** The spending ledger less money put into savings: what to measure against the needs and wants budget. */
+export function useEverydayLedger(): MockTransaction[] {
+  const { spendingLedger, budgetCategories } = useFinanceData();
+  return useMemo(() => withoutSavings(spendingLedger, budgetCategories), [spendingLedger, budgetCategories]);
 }

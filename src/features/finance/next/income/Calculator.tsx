@@ -16,6 +16,7 @@ import {
   type UkTaxInput,
 } from '@/lib/finance/uk-tax-calculator';
 import { cn } from '@/lib/utils';
+import { Seg } from '../ui';
 import { KeptChart } from './KeptChart';
 import {
   applyChange,
@@ -64,20 +65,6 @@ const chipClass =
 
 const Label2 = ({ children }: { children: string }) => (
   <DotMatrixText text={children} size="xs" className="text-muted-foreground" />
-);
-
-const Seg = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) => (
-  <button
-    type="button"
-    aria-pressed={on}
-    onClick={onClick}
-    className={cn(
-      'min-h-11 rounded-lg px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-      on ? 'bg-card shadow-sm' : 'text-muted-foreground',
-    )}
-  >
-    {children}
-  </button>
 );
 
 const Chip = ({ label, children }: { label: string; children: ReactNode }) => (

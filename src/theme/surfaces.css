@@ -98,11 +98,6 @@
   font-weight: 700;
 }
 
-.finance-navigation button:hover {
-  background-color: hsl(var(--card));
-  border-color: hsl(var(--border));
-}
-
 .surface-card,
 .ambient-card,
 .app-shell .travel-sidebar {

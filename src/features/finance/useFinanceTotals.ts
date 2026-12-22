@@ -14,7 +14,9 @@
 import { useMemo } from 'react';
 import { calculateNetWorth, getDaysInMonth } from '@/lib/finance';
 import { useFinanceData } from './FinanceDataContext';
-import { makeBudgetMath, isDueThisMonth } from './finance-defaults';
+import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
+import { toISODate } from '@/lib/finance/dates';
+import { billsThisMonth, makeBudgetMath } from './finance-defaults';
 import { calculateFinance, getNextPaydayDetails } from './finance-calcs';
 
 export function useFinanceTotals() {
@@ -53,6 +55,8 @@ export function useFinanceTotals() {
         : results.workingDaysExcludingLeave;
     const nextPayday = getNextPaydayDetails(settings, bankHolidaysList);
     const totalBudget = budgetCategories.reduce((sum, cat) => sum + getCategoryBudget(cat), 0);
+    /** The budget for needs and wants. Money set aside to save is not there to spend. */
+    const spendingBudget = budgetCategories.reduce((sum, cat) => sum + (cat.group === 'savings' ? 0 : getCategoryBudget(cat)), 0);
     const totalSpent = budgetCategories.reduce((sum, cat) => sum + getCategorySpent(cat), 0);
     const currentMonth = new Date().getMonth() + 1;
     const allBudgetItems = budgetCategories.flatMap(cat =>
@@ -61,25 +65,19 @@ export function useFinanceTotals() {
         label: `${cat.name} > ${item.name}${item.provider ? ` · ${item.provider}` : ''}`
       }))
     );
-    const { totalAssets, totalLoanBalance, totalDebt, netWorth } = calculateNetWorth(bankAccounts, debts, investmentHoldings);
+    const { totalAssets, totalDebt, netWorth } = calculateNetWorth(bankAccounts, debts, investmentHoldings);
     const monthlyIncome = results.netTakeHome / 12;
     const netCashFlow = monthlyIncome - totalSpent;
-    const totalFlow = monthlyIncome + totalSpent;
-    const incomeFlowPercent = totalFlow > 0 ? (monthlyIncome / totalFlow) * 100 : 50;
-    const spendFlowPercent = totalFlow > 0 ? (totalSpent / totalFlow) * 100 : 50;
-    const unpaidRecurrings = recurrings
-      .filter(r => isDueThisMonth(r, currentMonth) && !r.isPaid)
-      .reduce((sum, r) => sum + r.amount, 0);
+    const unpaidRecurrings = billsThisMonth(
+      recurrings, currentMonth, settledBillIdsForCurrentMonth(recurrings, toISODate(new Date())),
+    ).left;
     const hasBudget = totalBudget > 0;
     /** Why there is no budget to measure against; null when there is one. */
     const budgetNote = hasBudget ? null : budgetFailed ? 'Budget did not load' : 'No budget set';
     const freeToSpend = (hasBudget ? totalBudget : monthlyIncome) - totalSpent - unpaidRecurrings;
     const todayDateObj = new Date();
-    const currentYear = todayDateObj.getFullYear();
-    const currentMonthIdx = todayDateObj.getMonth();
-    const daysInMonth = getDaysInMonth(currentYear, currentMonthIdx);
+    const daysInMonth = getDaysInMonth(todayDateObj.getFullYear(), todayDateObj.getMonth());
     const daysRemainingInMonth = Math.max(1, daysInMonth - todayDateObj.getDate() + 1);
-    const dailyFreeToSpend = freeToSpend > 0 ? freeToSpend / daysRemainingInMonth : 0;
 
     return {
       allBudgetItems,
@@ -88,28 +86,20 @@ export function useFinanceTotals() {
       budgetFailed,
       budgetNote,
       currentMonth,
-      currentMonthIdx,
-      currentYear,
-      dailyFreeToSpend,
-      daysInMonth,
       daysRemainingInMonth,
       freeToSpend,
       hasBudget,
-      incomeFlowPercent,
       monthlyIncome,
       netCashFlow,
       netWorth,
       nextPayday,
       results,
-      spendFlowPercent,
+      spendingBudget,
       todayDateObj,
       totalAssets,
       totalBudget,
       totalDebt,
-      totalFlow,
-      totalLoanBalance,
       totalSpent,
-      unpaidRecurrings,
       isItemActive,
       getCategoryBudget,
       getCategorySpent,
