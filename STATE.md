@@ -1,9 +1,9 @@
 # State
-Updated 2026-12-22. Branch `claude/clever-cerf-j1k6pk`, from main `bf2430a`. Pushed to the branch only: not merged, not deployed.
+Updated 2026-12-22. `main`, fast-forwarded from `claude/clever-cerf-j1k6pk`; pushing `main` publishes the site.
 
 ## Last closed: Finance logos
 - One rounded-square mark everywhere in Finance; own transfers, interest and card payments wear the bank's logo; hashed colours gone; 31 more public chains recognised (`lib/finance/payee-mark.ts`, `MerchantAvatar`, `usePaymentBank`).
-- `merchant-logo-cache` states a domain per brand and no longer searches. Changed in the tree, NOT deployed. Until it is, and a bank sync has run, HMRC keeps its wrong picture and the new chains show initials.
+- `merchant-logo-cache` states a domain per brand and no longer searches. Deployed as v28 on 2026-12-22 (matches the tree, boots, refuses a caller with no sign-in). It has not run yet: until the owner's next bank sync, HMRC keeps its wrong picture and the new chains show initials.
 - Not checked: the signed-in pages with real data (marks were drawn in a harness with the real cached logos); whether Brandfetch holds an icon for each new domain (needs the server's client ID); the function was type-checked against npm copies of its two imports, as `deno.land` and `esm.sh` were blocked. No `graphify` or `floorplan/` here, so neither was refreshed. `ship-check` not run.
 - Another session is working on a calendar. `MerchantAvatar` no longer takes `cachedLogo`, `isIncome` or `category`.
 
@@ -18,7 +18,7 @@ Updated 2026-12-22. Branch `claude/clever-cerf-j1k6pk`, from main `bf2430a`. Pus
 Spending on one page, with budget carry-over. `REHAUL_PLAN.md`, "Finance redesign — what is left", items a to e.
 
 ## Blockers and owner decisions
-- Owner's yes to deploy `merchant-logo-cache`.
+- Owner to run a bank sync; then check `finance_merchant_logos` for HMRC and the new chains, and look at the new icons.
 - Owner's yes to apply the split migration to hosted.
 - Owner to confirm: overspending comes off next month (blocks budget carry-over).
 - Owner to pick the price source for investments (blocks Net worth).
