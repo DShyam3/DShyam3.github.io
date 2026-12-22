@@ -42,12 +42,16 @@ export function billPaymentsIn(
   return new Map(bills.flatMap(bill => recurringPayments(rows, bill, today).map(tx => [tx.id, { billId: bill.id, amount: tx.amount }] as const)));
 }
 
-/** What has gone on bills: what the bank took for each, or its usual amount for one ticked by hand that the bank has not shown. */
-export function billsGone(payments: ReadonlyMap<string, BillPayment>, settled: readonly RecurringBill[]): number {
-  const taken = new Map<string, number>();
-  for (const { billId, amount } of payments.values()) taken.set(billId, (taken.get(billId) ?? 0) + pence(amount));
-  for (const bill of settled) if (!taken.has(bill.id)) taken.set(bill.id, pence(bill.amount));
-  return pounds([...taken.values()].reduce((sum, p) => sum + p, 0));
+/** What has gone on bills: what the bank took, and the usual amount for each one ticked by hand that it has not shown. `weeks` as `weeksThisMonth`. */
+export function billsGone(payments: ReadonlyMap<string, BillPayment>, settled: readonly RecurringBill[], weeks: ReadonlyMap<string, { paid: number }> = new Map()): number {
+  const seen = new Map<string, number>();
+  let gone = 0;
+  for (const { billId, amount } of payments.values()) {
+    seen.set(billId, (seen.get(billId) ?? 0) + 1);
+    gone += pence(amount);
+  }
+  for (const bill of settled) gone += pence(bill.amount) * Math.max(0, (weeks.get(bill.id)?.paid ?? 1) - (seen.get(bill.id) ?? 0));
+  return pounds(gone);
 }
 
 export function monthMoney({ today, forecast, landed, spent, billsSeen, bills, budget, goals }: {
@@ -94,37 +98,15 @@ export function monthMoney({ today, forecast, landed, spent, billsSeen, bills, b
   };
 }
 
-export interface ForecastDay {
-  date: string;
-  /** What the current accounts hold at the end of it. */
-  balance: number;
-  pay: boolean;
-  billIds: string[];
-}
-
-/** The first days of the forecast, each with what lands on it, card bills included though they leave the balance alone. */
-export function forecastDays(forecast: BalanceForecast, count: number): ForecastDay[] {
-  if (forecast.available !== true) return [];
-  return forecast.points.slice(0, count).map(({ date, balance }) => ({
-    date,
-    balance,
-    pay: forecast.events.some(e => e.date === date && e.kind === 'pay'),
-    billIds: [...new Set([
-      ...forecast.events.flatMap(e => (e.date === date && e.billId ? [e.billId] : [])),
-      ...forecast.excluded.flatMap(b => (b.date === date ? [b.billId] : [])),
-    ])],
-  }));
-}
-
 export interface BillAsk { billId: string; date: string; late: boolean }
 
 /** The bills to ask about: late ones, oldest first, then today's. */
 export function billsToAsk(forecast: BalanceForecast, today: string): BillAsk[] {
   if (forecast.available !== true) return [];
-  const [now] = forecastDays(forecast, 1);
+  const due = [...forecast.events, ...forecast.excluded].flatMap(row => (row.date === today && row.billId ? [row.billId] : []));
   return [
     ...[...forecast.overdue].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).map(b => ({ billId: b.billId, date: b.date, late: true })),
-    ...(now?.date === today ? now.billIds.map(billId => ({ billId, date: today, late: false })) : []),
+    ...[...new Set(due)].map(billId => ({ billId, date: today, late: false })),
   ];
 }
 

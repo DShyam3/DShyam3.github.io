@@ -89,12 +89,15 @@ function ThingBody({ thing, trail, onBack, heading }: {
 
       {kind === 'safe' ? <SafeCardBody />
         : !view ? <p className="text-sm text-muted-foreground">It has been deleted, or has not loaded yet.</p>
-        : <Contents thing={thing} view={view} today={today} onPick={setMonth} onGone={() => onBack(1)} />}
+        : <ThingDetails thing={thing} view={view} today={today} onPick={setMonth} onGone={() => onBack(1)} />}
     </div>
   );
 }
 
-function Contents({ thing, view, today, onPick, onGone }: { thing: ThingKey; view: ThingView; today: string; onPick: (month: string) => void; onGone: () => void }) {
+const nothing = () => {};
+
+/** All of a card under its name and figure. A day in the calendar shows it too, where there is no month to pick and nothing to delete. */
+export function ThingDetails({ thing, view, today, onPick = nothing, onGone = nothing }: { thing: ThingKey; view: ThingView; today: string; onPick?: (month: string) => void; onGone?: () => void }) {
   const { bars, share, parts, payments } = view;
   const { kind } = splitKey(thing)!;
   return (
@@ -105,7 +108,7 @@ function Contents({ thing, view, today, onPick, onGone }: { thing: ThingKey; vie
       {view.more && <p className="text-xs tabular-nums text-muted-foreground">{view.more}</p>}
       <ThingEdits thing={thing} onGone={onGone} />
       {view.links.length > 0 && (
-        <div role="group" aria-label="Goes with" className="grid grid-cols-2 gap-2">
+        <div role="group" aria-label="Goes with" className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2">
           {view.links.map(key => <ThingLink key={key} thing={key} />)}
         </div>
       )}

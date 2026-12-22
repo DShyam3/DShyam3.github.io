@@ -25,8 +25,8 @@ const isoOf = (year: number, month: number, day: number): string | null => {
   return at !== undefined && isoOfEpochDay(at) === iso ? iso : null;
 };
 
-/** The day named, on or before today, and the line without it. Money already spent has no future date. */
-function takeDate(line: string, today: string): { date: string; rest: string } {
+/** The day named, on or before today, or null, and the line without it. Money already spent has no future date. */
+function takeDate(line: string, today: string): { date: string | null; rest: string } {
   const now = epochDay(today)!;
   const year = Number(today.slice(0, 4));
   const past = (month: number, day: number, typed?: string): string | null => {
@@ -55,7 +55,7 @@ function takeDate(line: string, today: string): { date: string; rest: string } {
     const date = match && read(match);
     if (date && date <= today) return { date, rest: line.replace(form, ' ') };
   }
-  return { date: today, rest: line };
+  return { date: null, rest: line };
 }
 
 const AMOUNT = '(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?|\\.\\d{1,2})';
@@ -68,8 +68,8 @@ const AMOUNTS = [
 ];
 const poundsIn = (match: RegExpMatchArray): number => Number(match[3]!.replace(/,/g, ''));
 
-/** Null until the line holds both an amount and a name. `isShop` says whether "from" a name is where it was bought, not who paid. */
-export function parseQuickPayment(line: string, today: string, isShop: (name: string) => boolean = () => false): QuickPayment | null {
+/** Null until the line holds both an amount and a name. `isShop` says whether "from" a name is where it was bought, not who paid. `day` is for a line that names none. */
+export function parseQuickPayment(line: string, today: string, isShop: (name: string) => boolean = () => false, day = today): QuickPayment | null {
   const { date, rest } = takeDate(line.trim(), today);
   for (const form of AMOUNTS) {
     // Of two bare numbers the smaller is how many: "3 beers 15", "20 lunch for 2".
@@ -85,7 +85,7 @@ export function parseQuickPayment(line: string, today: string, isShop: (name: st
       name: `${name[0]!.toUpperCase()}${name.slice(1)}`.slice(0, 200),
       amount,
       moneyIn: sign === '+' || (sign === '' && /^from\s/i.test(words) && !isShop(name)),
-      date,
+      date: date ?? day,
     };
   }
   return null;

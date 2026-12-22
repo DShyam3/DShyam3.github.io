@@ -22,6 +22,8 @@ import { useReviewShortcuts } from '../../useReviewShortcuts';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { formatGBP } from '../../utils/calculations';
 import { useThings } from '../links/context';
+import { ThingName } from '../links/pieces';
+import { dayKey } from '../links/things';
 import { useSaveRows } from '../links/useThingExport';
 import { PageHead } from '../PageHead';
 import { CARD } from '../ui';
@@ -370,7 +372,7 @@ export default function ActivityPage({ possibleTransfers }: {
               <section key={day.date} className={cn(CARD, 'px-4 py-3')} aria-label={day.date ? longDay(day.date, true) : 'Payments'}>
                 {day.date && (
                   <div className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
-                    <h3 className="font-bold">{longDay(day.date, !month)}</h3>
+                    <h3 className="font-bold"><ThingName thing={dayKey(day.date)}>{longDay(day.date, !month)}</ThingName></h3>
                     {day.spent > 0 && <span className="tabular-nums">{formatGBP(day.spent)}</span>}
                   </div>
                 )}

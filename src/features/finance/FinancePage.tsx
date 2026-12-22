@@ -170,9 +170,9 @@ function FinanceView() {
   const [headSubtitle, setHeadSubtitle] = useState<HTMLElement | null>(null);
   const [headActions, setHeadActions] = useState<HTMLElement | null>(null);
   const headSlots = useMemo(() => ({ subtitle: headSubtitle, actions: headActions }), [headSubtitle, headActions]);
-  // Counted, not a yes or no: the Add card closes itself, and each press has to open it again.
-  const [addAsked, setAddAsked] = useState(0);
-  const askToAdd = () => setAddAsked(n => n + 1);
+  // A new object, not a yes or no: the Add card closes itself, and each press has to open it again.
+  const [addAsked, setAddAsked] = useState<{ day?: string } | null>(null);
+  const askToAdd = () => setAddAsked({});
   const [finding, setFinding] = useState(false);
   const [exporting, setExporting] = useState(false);
   const surface = SURFACES.find(s => s.key === activeSurface)!;
@@ -669,6 +669,7 @@ function FinanceView() {
     toggleRecurringPaid,
     editBill: (bill: RecurringBill) => { setActiveRecurring(bill); setIsEditRecurringOpen(true); },
     addBill: openAddBill,
+    addPayment: (day: string) => setAddAsked({ day }),
     billsBusy: recurringBusy || loadingDb || !recurringDataReady,
   };
 
@@ -695,7 +696,8 @@ function FinanceView() {
           </div>
         )}
       >
-        <div className="flex w-full min-w-0 flex-col pb-24 pt-4 lg:pb-8 lg:pt-2">
+        {/* `relative` keeps screen-reader-only text inside the scroll area; loose, it lets the whole document scroll. */}
+        <div className="relative flex w-full min-w-0 flex-col pb-24 pt-4 lg:pb-8 lg:pt-2">
             <header className="flex flex-col gap-1">
               <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-3">
                 <h1 className="min-w-0 text-2xl font-medium tracking-tight sm:text-3xl">{surface.label}</h1>

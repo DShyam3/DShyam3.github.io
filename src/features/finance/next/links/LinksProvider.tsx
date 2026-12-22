@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toISODate } from '@/lib/finance/dates';
+import { resolveBankHolidaysForYear } from '@/lib/finance/holiday-bank';
+import { getNormalizedHolidays } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useFinanceTotals } from '../../useFinanceTotals';
 import { usePaymentBank } from '../../usePaymentBank';
@@ -29,34 +31,51 @@ export function LinksProvider({ actions, ready, children }: {
 }) {
   const {
     mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
-    budgetCategories, goals, debts, payslips, payslipReconciliations,
+    budgetCategories, goals, debts, payslips, payslipReconciliations, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap,
   } = useFinanceData();
-  const { getCategoryBudget } = useFinanceTotals();
+  const { getCategoryBudget, results } = useFinanceTotals();
+  const annualNetPay = results.netTakeHome;
   const bankOf = usePaymentBank();
   const today = toISODate(new Date());
 
   const links = useMemo(() => {
     let built: Links | null = null;
-    return () => (built ??= buildLinks({
-      today,
-      payments: mockTransactions,
-      ledger: spendingLedger,
-      categoryLedger,
-      ownMoney: transferExcludedIds,
-      bankOf,
-      accounts: bankAccounts,
-      bills: allRecurrings,
-      billsReady: recurringDataReady && !transferExclusionsFailed,
-      budgets: budgetCategories,
-      budgetOf: getCategoryBudget,
-      goals,
-      debts,
-      payslips,
-      payslipPayments: new Map(payslipReconciliations.map(r => [r.payslipId, r.transactionId])),
-    }));
+    return () => {
+      if (built) return built;
+      const now = Number(today.slice(0, 4));
+      const first = mockTransactions.reduce((year, tx) => Math.min(year, Number(tx.date.slice(0, 4)) || year), now);
+      // Every year a payment is in, and the two the calendar can reach.
+      const bankHolidays = Object.assign({}, ...Array.from({ length: now + 3 - first }, (_, i) =>
+        resolveBankHolidaysForYear(first + i, settings.ukRegion || 'england-and-wales', fetchedBankHolidays, fetchedBankHolidaysMap).map)) as Record<string, string>;
+      return (built = buildLinks({
+        today,
+        payments: mockTransactions,
+        ledger: spendingLedger,
+        categoryLedger,
+        ownMoney: transferExcludedIds,
+        bankOf,
+        accounts: bankAccounts,
+        bills: allRecurrings,
+        billsReady: recurringDataReady && !transferExclusionsFailed,
+        budgets: budgetCategories,
+        budgetOf: getCategoryBudget,
+        goals,
+        debts,
+        payslips,
+        payslipPayments: new Map(payslipReconciliations.map(r => [r.payslipId, r.transactionId])),
+        pay: {
+          schedule: settings.paydaySchedule,
+          opts: { payDayOfMonth: settings.payDayOfMonth, weekday: settings.paydayWeekday, biweeklyAnchor: settings.paydayBiweeklyAnchor },
+          bankHolidays: Object.keys(bankHolidays),
+          annualNetPay,
+        },
+        daysOff: getNormalizedHolidays(settings, holidayDefaults),
+        bankHolidays,
+      }));
+    };
   }, [
     today, mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankOf, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
-    budgetCategories, getCategoryBudget, goals, debts, payslips, payslipReconciliations,
+    budgetCategories, getCategoryBudget, goals, debts, payslips, payslipReconciliations, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap, annualNetPay,
   ]);
 
   const { pathname, search, hash, state, key: entry } = useLocation();

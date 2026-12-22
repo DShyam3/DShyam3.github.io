@@ -14,7 +14,7 @@ export const PRESS = cn('text-left transition-colors duration-150 [@media(hover:
 
 const ICON: Record<ThingKind, typeof Tag> = {
   payment: Receipt, shop: Receipt, category: Tag, account: Wallet, bill: CalendarDays, bills: CalendarDays,
-  goal: Target, debt: CreditCard, payslip: Wallet, month: CalendarRange, safe: Gauge,
+  goal: Target, debt: CreditCard, payslip: Wallet, month: CalendarRange, day: CalendarDays, safe: Gauge,
 };
 const TINT: Partial<Record<ThingKind, string>> = {
   category: 'bg-chart-2/15 text-chart-2', goal: 'bg-chart-1/15 text-positive', debt: 'bg-chart-5/15 text-chart-5', payslip: 'bg-chart-3/15 text-chart-3',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { forecastBalance } from './balance-forecast';
-import { billPaymentsIn, billsGone, billsToAsk, forecastDays, monthMoney, dialMarks } from './month-money';
+import { billPaymentsIn, billsGone, billsToAsk, monthMoney, dialMarks } from './month-money';
 import type { BankAccount, Goal, MockTransaction, RecurringBill } from './types';
 
 const TODAY = '2026-12-22';
@@ -77,18 +77,12 @@ describe('billPaymentsIn', () => {
     expect(billsGone(seen, [])).toBe(105);
     expect(billsGone(new Map(), [])).toBe(0);
   });
-});
-
-describe('forecastDays', () => {
-  it('runs from today, with card bills shown but not taken off', () => {
-    const days = forecastDays(forecast, 14);
-    expect(days).toHaveLength(14);
-    expect(days[0]).toEqual({ date: TODAY, balance: 970, pay: false, billIds: ['now'] });
-    expect(days[2]).toMatchObject({ date: '2026-12-24', balance: 2970, pay: true });
-    expect(days[6]).toEqual({ date: '2026-12-28', balance: 2930, pay: false, billIds: ['soon', 'oncard'] });
-  });
-  it('is empty with no current account', () => {
-    expect(forecastDays({ available: false, reason: 'no_cash_account', points: [], events: [], overdue: [], unplaced: [], excluded: [] }, 14)).toEqual([]);
+  it('counts a weekly bill once for each week paid, seen or ticked', () => {
+    const cleaner = bill('c', 'Cleaner', 30, 1, { frequency: 'weekly' });
+    const seen = billPaymentsIn('2026-12', [tx('a', '2026-12-01', 'Cleaner', 31), tx('b', '2026-12-08', 'Cleaner', 31)], [cleaner], TODAY);
+    const weeks = new Map([['c', { paid: 4 }]]);
+    expect(billsGone(seen, [cleaner], weeks)).toBe(122);
+    expect(billsGone(new Map(), [cleaner], weeks)).toBe(120);
   });
 });
 

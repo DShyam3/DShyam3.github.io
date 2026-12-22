@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import type { UserHoliday } from '@/lib/finance';
 import type { OptimalHolidayBridge } from '@/lib/finance/holiday-planner';
 import { cn } from '@/lib/utils';
-import { PRESS } from '../links/pieces';
+import { PRESS, ThingLink } from '../links/pieces';
+import { dayKey } from '../links/things';
 import { CARD } from '../ui';
 import { buildAgenda, buildBands, daysOf, monthLine, pickedDays, pressDay, stretch, type AgendaItem, type Band, type Pick } from './leave-days';
 import {
@@ -77,7 +78,10 @@ const weeksOf = (month: CalendarMonth): (CalendarDay | null)[][] => {
  * Days off as a calendar to use rather than read: one month open, with what is coming under it and the whole year beside it.
  * Press a day, press another for the stretch between, or drag across. What it would cost and give shows at once.
  */
-export function LeaveYear({ months, rows, entries, remaining, today, lock, onYear, onOptions, onBookBridge, onEdit, onRemove }: {
+export function LeaveYear({ asked, paydays, months, rows, entries, remaining, today, lock, onYear, onOptions, onBookBridge, onEdit, onRemove }: {
+  /** The day to open on, picked. */
+  asked: string | null;
+  paydays: ReadonlySet<string>;
   months: CalendarMonth[];
   rows: readonly BreakRow[];
   entries: readonly UserHoliday[];
@@ -95,16 +99,27 @@ export function LeaveYear({ months, rows, entries, remaining, today, lock, onYea
   const items = useMemo(() => buildAgenda(rows, entries, months), [rows, entries, months]);
   const days = useMemo(() => daysOf(months), [months]);
   const own = useMemo(() => months.filter(m => !m.boundary), [months]);
-  const [wanted, setWanted] = useState(today.slice(0, 7));
+  const [wanted, setWanted] = useState((asked ?? today).slice(0, 7));
   const at = Math.max(own.findIndex(m => keyOf(m) === wanted), 0);
   const month = own[at]!;
-  const [pick, setPick] = useState<Pick | null>(null);
+  const [pick, setPick] = useState<Pick | null>(asked ? { start: asked, end: asked } : null);
   const [view, setView] = useState<'month' | 'year'>('month');
   // A booking edited, removed or just made is no longer the thing that was picked.
   const item = pick?.key ? items.find(i => i.key === pick.key) : undefined;
   const chosen = pick && (!pick.key || item) ? pick : null;
 
   const whole = useRef<HTMLElement>(null);
+  const cameTo = useRef<string | null>(null);
+  useEffect(() => {
+    // Once: looking at another year and back is not asking for the day again.
+    if (!asked || cameTo.current === asked) return;
+    // A frame later, because opening a page first sends it to the top.
+    const frame = requestAnimationFrame(() => {
+      cameTo.current = asked;
+      whole.current?.querySelector('[data-pick-bar]')?.scrollIntoView({ block: 'end' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [asked]);
   /** The bar goes with the pick, so focus inside it goes to the day it was about. A newer pick stays. */
   const clear = (was: Pick) => {
     const held = document.activeElement;
@@ -143,9 +158,10 @@ export function LeaveYear({ months, rows, entries, remaining, today, lock, onYea
             onStep={by => { const key = beside(by); if (key) goTo(key); }}
             onDay={iso => goTo(iso.slice(0, 7))}
             today={today}
+            paydays={paydays}
             onYear={() => setView('year')}
           />
-          <Key days={month.days} />
+          <Key days={month.days} paydays={paydays} />
           <div aria-live="polite">
             {chosen && (item
               ? <PickedItem key={chosen.key} item={item} entries={entries} busy={lock[0]} onClear={() => clear(chosen)} onBookBridge={onBookBridge} onEdit={onEdit} onRemove={onRemove} />
@@ -168,7 +184,7 @@ export function LeaveYear({ months, rows, entries, remaining, today, lock, onYea
 /** The days left are this year's, so they say nothing about a stretch in the next. */
 const entriesYearHas = (own: readonly CalendarMonth[], pick: Pick) => pick.start >= own[0]!.days[0]!.iso && pick.end.slice(0, 7) <= keyOf(own[own.length - 1]!);
 
-function MonthPane({ month, days, band, pick, onPick, onPress, onStep, onDay, today, onYear }: {
+function MonthPane({ month, days, band, pick, onPick, onPress, onStep, onDay, today, paydays, onYear }: {
   month: CalendarMonth;
   days: readonly CalendarDay[];
   band: (day: CalendarDay | null | undefined) => Band | null;
@@ -179,6 +195,7 @@ function MonthPane({ month, days, band, pick, onPick, onPress, onStep, onDay, to
   /** Opens the month a day is in. */
   onDay: (iso: string) => void;
   today: string;
+  paydays: ReadonlySet<string>;
   /** Where there is only room for one: from the month to the year. */
   onYear: () => void;
 }) {
@@ -270,7 +287,7 @@ function MonthPane({ month, days, band, pick, onPick, onPress, onStep, onDay, to
                     type="button"
                     role="gridcell"
                     data-day={day.iso}
-                    aria-label={day.label}
+                    aria-label={paydays.has(day.iso) ? `${day.label}, payday` : day.label}
                     aria-selected={here?.look === 'picked'}
                     tabIndex={day.iso === tabStop ? 0 : -1}
                     onKeyDown={e => move(e, day.iso)}
@@ -288,6 +305,7 @@ function MonthPane({ month, days, band, pick, onPick, onPress, onStep, onDay, to
                     className={cn('group relative grid h-12 !min-w-0 place-items-center rounded-full outline-none focus-visible:z-10', !here && '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted')}
                   >
                     <DayFace day={day} band={here} before={col > 0 && band(beside(day, -1))?.run === here?.run} after={col < 6 && band(beside(day, 1))?.run === here?.run} />
+                    {paydays.has(day.iso) && <span aria-hidden="true" className="absolute right-1/2 top-1 size-2 translate-x-4 rounded-full bg-chart-3 ring-2 ring-card" />}
                     {/* On top of the band, which would cover a ring on the button itself. */}
                     <span aria-hidden="true" className="absolute inset-1 rounded-full ring-ring ring-offset-2 ring-offset-card group-focus-visible:ring-2" />
                   </button>
@@ -341,8 +359,8 @@ const KEY: { name: string; dot: string; shows: (day: CalendarDay) => boolean }[]
 ];
 
 /** What the colours in the open month mean, and only those. */
-function Key({ days }: { days: readonly CalendarDay[] }) {
-  const shown = KEY.filter(k => days.some(k.shows));
+function Key({ days, paydays }: { days: readonly CalendarDay[]; paydays: ReadonlySet<string> }) {
+  const shown = [...KEY.filter(k => days.some(k.shows)), ...(days.some(d => paydays.has(d.iso)) ? [{ name: 'Payday', dot: 'bg-chart-3' }] : [])];
   if (shown.length === 0) return null;
   return (
     <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -413,6 +431,7 @@ function PickedStretch({ pick, days, remaining, lock, onClear, onOptions }: {
         {no ?? `${daysLabel(preview.charged)} of leave${found ? `, ${found.off.days} ${found.off.days === 1 ? 'day' : 'days'} off${found.off.days > 1 ? ' in a row' : ''}` : ''}`}
         {!no && remaining !== null && <span className="block">{daysLabel(remaining - preview.charged)} left after</span>}
       </p>
+      {pick.start === pick.end && <ThingLink thing={dayKey(pick.start)} className="bg-card" />}
       {preview.workingDays > 0 && (
         <div className="flex gap-2">
           {!no && <Button className="flex-1" disabled={saving} onClick={() => { void save(draft).then(saved => { if (saved) onClear(); }); }}>Book</Button>}

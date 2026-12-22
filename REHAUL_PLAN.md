@@ -182,6 +182,8 @@ b. **Income as one page.** Pay split bar, salary slider, payslips and leave toge
 c. **Net worth.** Own against owe, drawn to size, with investment prices. The owner picks the price source. `netWorthParts`, `netWorthChangeSince` and `startOfMonth` are kept unused for it.
 d. **Plan.** One timeline with a "put away each month" slider.
 e. **The white-card look for the rest of the site.**
+f. **The money calendar in Apple and Google Calendar.** Asked for by the owner for later (2026-12-22). A read-only `.ics` feed from an edge function at a secret, replaceable link, subscribed to once in each app. Every entry needs a fixed id (`bill-<id>-<date>`, `pay-<date>`) so a change moves it rather than doubling it, and links back with `?day=YYYY-MM-DD`, which the calendar already reads. The rules in `money-calendar.ts` are pure, so the function can share them. Owner to decide whether amounts go in or only names, because anyone with the link can read it. Google refreshes a subscribed calendar slowly, up to about a day.
+g. **What if and the bank.** "Left this month" on the What if page takes off every bill not ticked by hand, bank payments or not, so it reads lower than Bills. Give `useFinanceTotals` the evidence the other pages use when that page is rebuilt.
 
 Must not be lost on the way: student loan detail, retirement and forecast settings, credit reports, memberships, and file imports.
 

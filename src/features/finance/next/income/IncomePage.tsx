@@ -89,7 +89,7 @@ export default function IncomePage({ onMoreSettings }: { onMoreSettings: () => v
       {sub === 'breakdown' && <PayBreakdown />}
       {sub === 'payslips' && <Payslips onOpenPayslip={setDetail} onNewPayslip={() => setSheet('new')} />}
       {sub === 'calculator' && <Calculator />}
-      {sub === 'leave' && <Leave onEditSetup={onEditSetup} />}
+      {sub === 'leave' && <Leave key={params.get('day') ?? ''} asked={params.get('day')} onEditSetup={onEditSetup} />}
       {sub === 'people' && <People />}
       <PayslipPanel
         orgs={orgs}

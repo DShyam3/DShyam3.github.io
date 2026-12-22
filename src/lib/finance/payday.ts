@@ -183,6 +183,15 @@ export const nextPayday = (
   return first && { date: isoOfEpochDay(first.day), adjusted: first.reason !== null, adjustReason: first.reason };
 };
 
+/** As the forecast's own allowance for pay landing early. */
+const SAME_PAY_DAYS = 5;
+
+/** The paydays with no payslip yet. One dated a day or two off is the same pay. */
+export const paydaysAwaited = (paydays: readonly string[], payslipDates: readonly string[]): string[] => {
+  const slips = payslipDates.flatMap(date => epochDay(date.slice(0, 10)) ?? []);
+  return paydays.filter(date => !slips.some(slip => Math.abs(slip - epochDay(date)!) <= SAME_PAY_DAYS));
+};
+
 /** How many paydays a year the schedule has. */
 export const paydaysPerYear = (schedule: FinanceSettings['paydaySchedule']): number => {
   switch (schedule ?? 'monthly_date') {

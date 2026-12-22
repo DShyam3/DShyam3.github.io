@@ -1,24 +1,27 @@
 # State
-Updated 2026-12-22. `main`, fast-forwarded from `claude/clever-cerf-j1k6pk`; pushing `main` publishes the site.
+Updated 2026-12-22. Branch `claude/finance-five-tabs`, committed on top of the Finance logos (`0541d222`) and pushed to `main`; confirm the deploy ran.
 
-## Last closed: Finance logos
-- One rounded-square mark everywhere in Finance; own transfers, interest and card payments wear the bank's logo; hashed colours gone; 31 more public chains recognised (`lib/finance/payee-mark.ts`, `MerchantAvatar`, `usePaymentBank`).
-- `merchant-logo-cache` states a domain per brand and no longer searches. Deployed as v28 on 2026-12-22 (matches the tree, boots, refuses a caller with no sign-in). It has not run yet: until the owner's next bank sync, HMRC keeps its wrong picture and the new chains show initials.
-- Not checked: the signed-in pages with real data (marks were drawn in a harness with the real cached logos); whether Brandfetch holds an icon for each new domain (needs the server's client ID); the function was type-checked against npm copies of its two imports, as `deno.land` and `esm.sh` were blocked. No `graphify` or `floorplan/` here, so neither was refreshed. `ship-check` not run.
-- Another session is working on a calendar. `MerchantAvatar` no longer takes `cachedLogo`, `isIncome` or `category`.
+## Last closed: one money calendar
+- A wall calendar replaces "Next 14 days" on Today and the old calendar on Bills (`src/features/finance/next/calendar/`, rules in `src/lib/finance/money-calendar.ts`). Days are linked things with their own card; Leave shows paydays; Activity's day headings open the day.
+- Weekly bills count once per week in every monthly total (`weeksThisMonth`).
+- Every bank payment settles its own bill date (`BillEvidence`). With the latest alone, last month's bill turned late the day this month's was paid.
+- `bankHolidaysList` is this year and next, so payday agrees everywhere across New Year.
+- `reviewer` found 18 points. All fixed, bar one older than this work: item g in the plan.
+- Checked on a local made-up profile only: 320 to 1360px, light and dark, keyboard, reduced motion, awkward data.
 
-## Before that: Finance linked cards, Today, Add, Find or ask, Export, days-off calendar
-- Every payment, shop, category, account, bill, goal, debt, payslip and month opens one card (`src/features/finance/next/links/`). Today, Add, Find or ask, Export and the leave calendar are new (`next/today`, `next/add`, `next/find`, `next/export`, `next/income/LeaveYear.tsx`).
-- Shipped with it: the white-card look for Finance (`src/theme/look.ts`, `cards.css`) and the Spending pages with splitting.
-- Two reviews found 36 points. Fixed, bar three small ones: an added payment says "added" up to a second before its save is confirmed (a failed save then says so); Safe to spend is worked out a second time while its card is open; one month helper exists in three files.
-- Checked on a local test profile only, never with real data.
+## Finance logos (on `main`)
+- One rounded-square mark across Finance (`MARK_SHAPE`); own transfers wear the bank's logo (`payee-mark.ts`, `usePaymentBank`). The calendar uses them.
+- `merchant-logo-cache` v28 is deployed but has not run: until the owner's next bank sync HMRC keeps its wrong picture and new chains show initials.
+
+## Live since 2026-12-22, still open
 - Migration `20261222120000_finance_transaction_splits.sql` is on the LOCAL stack only, NOT hosted. Splitting a payment stays hidden on the live site until it is applied (`supabase db push --remote`, dry run first).
+- Three small review points left: an added payment says "added" up to a second before its save is confirmed (a failed save then says so); Safe to spend is worked out a second time while its card is open; one month helper exists in three files.
 
 ## Next
-Spending on one page, with budget carry-over. `REHAUL_PLAN.md`, "Finance redesign — what is left", items a to e.
+Spending on one page, with budget carry-over. `REHAUL_PLAN.md`, "Finance redesign — what is left", items a to g.
 
 ## Blockers and owner decisions
-- Owner to run a bank sync; then check `finance_merchant_logos` for HMRC and the new chains, and look at the new icons.
+- Owner to run a bank sync; then check `finance_merchant_logos` for HMRC and the new chains.
 - Owner's yes to apply the split migration to hosted.
 - Owner to confirm: overspending comes off next month (blocks budget carry-over).
 - Owner to pick the price source for investments (blocks Net worth).
@@ -28,9 +31,8 @@ Spending on one page, with budget carry-over. `REHAUL_PLAN.md`, "Finance redesig
 - Owner must supply the employer pension amounts for three hosted payslips this tax year; they are pictures with no employer share.
 
 ## Not checked
-- The new Finance pages with the owner's real data, in Safari, or on a real iPhone (touch drag on the leave calendar, card animations).
+- The new Finance pages and logos with the owner's real data, in Safari, or on a real iPhone (touch drag on the leave calendar, card animations, the calendar's page turn).
 - Real payslip and broker files through Add; a half day or sick day saved from the new calendar; a statement import saved through Add; recording a transfer on Between profiles.
-- A card's stand-in may briefly draw over a new card opened straight after another. No automated test for the pill card.
 - `typecheck:functions` (no edge function changed) and `ship-check`. No `floorplan/` folder in this worktree, so its refresh was not run.
 
 ## Findings
@@ -57,5 +59,4 @@ Spending on one page, with budget carry-over. `REHAUL_PLAN.md`, "Finance redesig
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| Finance linked cards and everything above | 2026-12-22 | Lint 0, typecheck, 4,308 tests, build, Impeccable on `src/` 0 issues with 3 advisories. Three heavy maths tests timed out once while everything ran together, and passed alone. |
-| Finance logos | 2026-12-22 | Lint 0, typecheck, 4,343 tests, build, Impeccable on `src/` 0 issues with the same 3 advisories. |
+| Money calendar, on top of the logos | 2026-12-22 | Lint 0, typecheck, 4,375 tests, build, Impeccable on `src/` 0 issues with 3 advisories. |

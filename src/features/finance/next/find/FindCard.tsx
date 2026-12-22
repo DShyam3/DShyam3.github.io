@@ -23,7 +23,7 @@ const PAGES = [
 ];
 
 const KIND: Record<ThingKind, string> = {
-  payment: 'Payment', shop: 'Shop', category: 'Category', account: 'Account', bill: 'Bill', bills: 'Every bill', goal: 'Goal', debt: 'Debt', payslip: 'Payslip', month: 'Month', safe: 'Until payday',
+  payment: 'Payment', shop: 'Shop', category: 'Category', account: 'Account', bill: 'Bill', bills: 'Every bill', goal: 'Goal', debt: 'Debt', payslip: 'Payslip', month: 'Month', day: 'Day', safe: 'Until payday',
 };
 
 const EXPORT_WORDS = /^(exp|down|save|csv|spread|excel|sheet)/i;

@@ -6,23 +6,28 @@
  * from the ledger with split payments as their parts, and a month as Cash flow counts it.
  */
 
-import { scheduleBills, settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
+import { forecastBalance, type BalanceForecastInput } from '@/lib/finance/balance-forecast';
+import { scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { monthlyCashFlow, type CashFlowMonth } from '@/lib/finance/cash-flow';
+import { epochDay } from '@/lib/finance/dates';
+import type { UserHoliday } from '@/lib/finance/holiday-core';
 import { canonicalMerchantName, resolveMerchant } from '@/lib/finance/merchant';
+import { dueOn, moneyDays, type MoneyCalendarInput, type MoneyDay } from '@/lib/finance/money-calendar';
 import { sumPayslips, type Payslip } from '@/lib/finance/payslip';
-import { isActiveRecurring, recurringPaymentEvidence, recurringPayments } from '@/lib/finance/recurring-detection';
+import { isActiveRecurring, recurringPayments } from '@/lib/finance/recurring-detection';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
 import { monthsToTarget } from '@/lib/finance/tools';
 import { formatDayMonth } from '@/lib/format-date';
 import type { BankAccount, BudgetCategory, Debt, Goal, MockTransaction, RecurringBill } from '../../finance-types';
-import { isDueThisMonth } from '../../finance-defaults';
+import { billsThisMonth } from '../../finance-defaults';
 import { pathForTab } from '../../surfaces';
 import { formatGBP, formatWholeGBP } from '../../utils/calculations';
 import { pathForIncome } from '../income/paths';
 import { payShare, percentOf, type ShareRow } from '../income/overview-model';
 import { toCashRows } from '../spending/cash-flow-model';
+import { dayLabel } from '../today/today-model';
 
-export const THING_KINDS = ['payment', 'shop', 'category', 'account', 'bill', 'bills', 'goal', 'debt', 'payslip', 'month', 'safe'] as const;
+export const THING_KINDS = ['payment', 'shop', 'category', 'account', 'bill', 'bills', 'goal', 'debt', 'payslip', 'month', 'day', 'safe'] as const;
 export type ThingKind = (typeof THING_KINDS)[number];
 export type ThingKey = `${ThingKind}:${string}`;
 
@@ -40,6 +45,7 @@ const shopNameOf = (tx: Pick<MockTransaction, 'merchant' | 'name'>): string => t
 /** A name with no Latin letters has no slug, and is its own shop rather than one with every other such name. */
 const shopId = (raw: string): string => resolveMerchant(raw).slug || raw.trim().toLowerCase();
 export const shopKey = (raw: string): ThingKey => keyOf('shop', shopId(raw));
+export const dayKey = (date: string): ThingKey => keyOf('day', date.slice(0, 10));
 export const categoryKey = (name: string): ThingKey => keyOf('category', name.trim());
 
 export interface LinkData {
@@ -64,6 +70,11 @@ export interface LinkData {
   payslips: readonly Payslip[];
   /** Payslip id to the bank payment confirmed as it. */
   payslipPayments: ReadonlyMap<string, string>;
+  /** When pay comes, and how much a year. */
+  pay: BalanceForecastInput['payday'];
+  daysOff: readonly UserHoliday[];
+  /** Bank holiday date to name. */
+  bankHolidays: Readonly<Record<string, string>>;
 }
 
 export interface MonthValue { month: string; value: number }
@@ -99,6 +110,8 @@ export interface Brief {
   emoji?: string;
 }
 
+/** The calendar steps eleven months on, and shows a week or so of the one after. */
+const AHEAD_DAYS = 400;
 const pence = (n: number): number => Math.round(n * 100);
 const total = (rows: readonly { amount: number }[]): number => rows.reduce((sum, row) => sum + pence(row.amount), 0) / 100;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -133,8 +146,8 @@ const biggest = <T extends { amount: number }>(rows: readonly T[], keyFor: (row:
 /** Which bills are settled this month, and the date each is next due, or was missed. */
 export function billState(bills: readonly RecurringBill[], ledger: readonly MockTransaction[], today: string, ready: boolean) {
   const evidence = new Map((ready ? bills : []).flatMap(bill => {
-    const paid = recurringPaymentEvidence(ledger, bill, today);
-    return paid ? [[bill.id, paid.date] as const] : [];
+    const paid = recurringPayments(ledger, bill, today);
+    return paid.length > 0 ? [[bill.id, paid.map(tx => tx.date)] as const] : [];
   }));
   const from = `${today.slice(0, 7)}-01`;
   const { occurrences } = scheduleBills(bills, from, `${addMonths(today.slice(0, 7), 13)}-01`, today, evidence);
@@ -142,7 +155,7 @@ export function billState(bills: readonly RecurringBill[], ledger: readonly Mock
   for (const { billId, date, status } of occurrences) {
     if ((status === 'overdue' || status === 'due') && !nextDue.has(billId)) nextDue.set(billId, date);
   }
-  return { settled: settledBillIdsForCurrentMonth(bills, today, evidence), nextDue };
+  return { settled: settledBillIdsForCurrentMonth(bills, today, evidence), nextDue, evidence };
 }
 
 export interface Links {
@@ -153,6 +166,8 @@ export interface Links {
   /** Things by name, best match first. */
   find: (query: string, limit?: number) => ThingKey[];
   payment: (id: string) => MockTransaction | undefined;
+  /** What each day in a range holds. Reaches a year ahead. */
+  days: (from: string, to: string) => MoneyDay[];
   /** The date a bill is next due, or was missed. */
   due: (billId: string) => string | undefined;
   /** What a logo is looked up by: a shop's bank text, a bill's provider, an account's bank. */
@@ -165,7 +180,7 @@ export function buildLinks(data: LinkData): Links {
   const { today } = data;
   const thisMonth = today.slice(0, 7);
   const bills = data.bills.filter(isActiveRecurring);
-  const { settled, nextDue } = billState(bills, data.ledger, today, data.billsReady);
+  const { settled, nextDue, evidence } = billState(bills, data.ledger, today, data.billsReady);
   const paymentById = new Map(data.payments.map(tx => [tx.id, tx]));
   const accountById = new Map(data.accounts.map(a => [a.id, a]));
   const billById = new Map(bills.map(b => [b.id, b]));
@@ -222,6 +237,22 @@ export function buildLinks(data: LinkData): Links {
       cash = new Map(monthlyCashFlow(toCashRows(data.categoryLedger), first, thisMonth, thisMonth).map(m => [m.key, m]));
     }
     return cash.get(month);
+  };
+
+  let calendar: MoneyCalendarInput | null = null;
+  const days = (from: string, to: string): MoneyDay[] => {
+    // Bills that have not loaded would all look late, and what is left would look like more.
+    const known = data.billsReady ? bills : [];
+    calendar ??= {
+      today, evidence, bills: known, ledger: data.ledger, payslips: data.payslips, daysOff: data.daysOff, bankHolidays: data.bankHolidays,
+      forecast: forecastBalance({ today, days: AHEAD_DAYS, accounts: data.billsReady ? data.accounts : [], bills: known, evidence, transactions: data.ledger, payday: data.pay }),
+    };
+    return moneyDays(from, to, calendar);
+  };
+  const daysSeen = new Map<string, MoneyDay | undefined>();
+  const dayOn = (date: string): MoneyDay | undefined => {
+    if (!daysSeen.has(date)) daysSeen.set(date, days(date, date)[0]);
+    return daysSeen.get(date);
   };
 
   const billCategory = (bill: RecurringBill): string | undefined => {
@@ -312,6 +343,12 @@ export function buildLinks(data: LinkData): Links {
         const month = cashMonth(id);
         return month ? { name: monthName(id, today), figure: `${money(Math.abs(month.net))} ${month.net < 0 ? 'overspent' : 'kept'}` } : null;
       }
+      case 'day': {
+        if (epochDay(id) === undefined) return null;
+        const day = dayOn(id)!;
+        const due = dueOn(day);
+        return { name: dayLabel(id, today), figure: day.out > 0 ? `${money(day.out)} spent` : due > 0 ? `${money(due)} due` : day.pay ? `${money(day.pay.amount)} pay` : day.in > 0 ? `${money(day.in)} in` : id <= today ? 'nothing spent' : 'nothing due' };
+      }
       case 'safe': return { name: 'Safe to spend', figure: '' };
     }
   };
@@ -343,8 +380,9 @@ export function buildLinks(data: LinkData): Links {
             keyOf('account', accountOf(tx)),
             bill && keyOf('bill', bill.id),
             tx.goalId && keyOf('goal', tx.goalId),
+            dayKey(tx.date),
             keyOf('month', tx.date.slice(0, 7)),
-          ]),
+          ], 8),
           payments: [],
           page: { to: activity({ tx: id }), label: 'See it in Activity' },
         };
@@ -448,13 +486,12 @@ export function buildLinks(data: LinkData): Links {
         };
       }
       case 'bills': {
-        const due = bills.filter(b => isDueThisMonth(b, Number(thisMonth.slice(5))));
-        const left = due.filter(b => !settled.has(b.id));
+        const month = billsThisMonth(bills, Number(thisMonth.slice(5)), settled, weeksThisMonth(bills, today, evidence));
         const order = [...bills].sort((a, b) => Number(settled.has(a.id)) - Number(settled.has(b.id))
           || (nextDue.get(a.id) ?? '9').localeCompare(nextDue.get(b.id) ?? '9') || a.name.localeCompare(b.name));
         return {
-          name, figure: formatGBP(total(due)), note: `in ${monthName(thisMonth, today)}, ${left.length ? `${formatGBP(total(left))} still to pay` : 'all paid'}`,
-          share: { value: total(due) - total(left), of: total(due) },
+          name, figure: formatGBP(month.total), note: `in ${monthName(thisMonth, today)}, ${month.left > 0 ? `${formatGBP(month.left)} still to pay` : 'all paid'}`,
+          share: { value: month.paid, of: month.total },
           links: links(self, order.map(b => keyOf('bill', b.id)), bills.length),
           payments: [],
           page: { to: pathForTab('recurrings'), label: 'Open Bills' },
@@ -541,6 +578,38 @@ export function buildLinks(data: LinkData): Links {
           page: { to: activity({ from: `${id}-01`, to: lastDayOf(id) }), label: `${money(month.spend)} out, see every payment` },
         };
       }
+      case 'day': {
+        const day = dayOn(id)!;
+        const due = dueOn(day);
+        const been = id <= today;
+        const { pay } = day;
+        const mine = day.payments.length;
+        const late = day.bills.some(b => b.state === 'late');
+        const figure = been || due === 0 && !pay ? (day.out > 0 ? money(day.out) : been ? 'Nothing spent' : 'Nothing due') : due > 0 ? money(due) : `+${money(pay!.amount)}`;
+        const note = been ? [day.out > 0 && `spent${id === today ? ' so far' : ''}`, mine > 0 && plural(mine, 'payment')].filter(Boolean).join(', ')
+          : due > 0 ? 'due' : pay ? (pay.payslipId ? 'pay' : 'pay expected') : '';
+        return {
+          name, figure, note,
+          more: [
+            day.bankHoliday,
+            day.off?.label,
+            been && due > 0 && `${money(due)} ${late ? 'late' : 'due'}`,
+            pay && (been || due > 0) && `${money(pay.amount)} pay${pay.payslipId ? '' : ' expected'}`,
+            day.in > 0 && !pay && `${money(day.in)} in`,
+            day.left !== null && `${money(day.left)} left after it, before everyday spending`,
+          ].filter(Boolean).join(' · ') || undefined,
+          links: links(self, [
+            pay?.payslipId && keyOf('payslip', pay.payslipId),
+            // One the bank shows is a payment below, which leads to its bill.
+            ...day.bills.filter(b => !b.paymentId).map(b => keyOf('bill', b.billId)),
+            keyOf('month', id.slice(0, 7)),
+          ], Infinity),
+          payments: day.payments,
+          counted: countedIn(data.ledger.filter(tx => tx.date.startsWith(id))),
+          page: been ? { to: activity({ from: id, to: id }), label: mine > 0 ? `See ${mine === 1 ? 'it' : `all ${mine}`} in Activity` : 'Open Activity' }
+            : pay && due === 0 ? { to: pathForIncome(''), label: 'Open Income' } : { to: pathForTab('recurrings'), label: 'Open Bills' },
+        };
+      }
       case 'safe': return null;
     }
   };
@@ -579,7 +648,7 @@ export function buildLinks(data: LinkData): Links {
   };
 
   return {
-    brief, view, find,
+    brief, view, find, days,
     payment: id => paymentById.get(id),
     due: id => nextDue.get(id),
     money: key => {

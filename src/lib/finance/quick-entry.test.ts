@@ -49,4 +49,9 @@ describe('parseQuickPayment', () => {
     expect(read('5 stamps 31 feb')).toEqual(['Stamps 31 feb', 5, TODAY]);
     expect(read('5 stamps 25/12/2026')).toEqual(['Stamps 25/12/2026', 5, TODAY]);
   });
+
+  it('uses the day it is given for a line that names none, and real dates for one that does', () => {
+    const on = (line: string) => parseQuickPayment(line, TODAY, undefined, '2026-12-03')?.date;
+    expect(['4 coffee', '4 coffee today', '4 coffee yesterday', '4 coffee 20 dec'].map(on)).toEqual(['2026-12-03', TODAY, '2026-12-21', '2026-12-20']);
+  });
 });

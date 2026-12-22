@@ -16,7 +16,9 @@ const NONE = 'none';
 const tagsOf = (text: string): string[] => text.split(',').map(tag => tag.trim().toLowerCase()).filter(Boolean);
 
 /** Adds a payment by hand. Mount it with a new `key` per opening so the form starts empty. */
-export function AddPaymentSheet({ open, onOpenChange, onAdd, categories, bankAccounts, goals }: {
+export function AddPaymentSheet({ day, open, onOpenChange, onAdd, categories, bankAccounts, goals }: {
+  /** The date it starts on. Today when there is none. */
+  day?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAdd: (payment: MockTransaction) => void;
@@ -27,7 +29,7 @@ export function AddPaymentSheet({ open, onOpenChange, onAdd, categories, bankAcc
   const [moneyIn, setMoneyIn] = useState(false);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(() => toISODate(new Date()));
+  const [date, setDate] = useState(() => day ?? toISODate(new Date()));
   const [category, setCategory] = useState('');
   const [account, setAccount] = useState(NONE);
   const [goal, setGoal] = useState(NONE);

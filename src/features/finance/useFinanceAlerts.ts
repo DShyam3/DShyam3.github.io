@@ -11,7 +11,7 @@ import { useFinanceTotals } from './useFinanceTotals';
 import { useRecurringEvidence } from './useRecurringEvidence';
 import { useEverydayLedger } from './useSpendingLedger';
 import { cashRateOf, deriveAlerts, deriveFinanceChangeSummary, rateInForce, type FinanceAlert } from '@/lib/finance';
-import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
+import { evidenceOf, settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { taxYearOf } from '@/lib/finance/payslip';
 import { findPayslipTransactionCandidates, unambiguousPayslipMatches } from '@/lib/finance/payslip-reconciliation';
 import { calculateFinance } from './finance-calcs';
@@ -35,13 +35,10 @@ export function useFinanceAlerts(today: string, review?: ReviewLists): FinanceAl
   // Month to date from the bank, against needs and wants: the same two figures Today's tiles show.
   const spentThisMonth = useMemo(() => deriveFinanceChangeSummary(everydayLedger, today).current.spending, [everydayLedger, today]);
 
-  const bankSettledBillIds = useMemo(() => {
-    const evidenceDates = new Map<string, string>();
-    for (const [billId, tx] of recurringEvidence) {
-      evidenceDates.set(billId, tx.date);
-    }
-    return settledBillIdsForCurrentMonth(recurrings, today, evidenceDates);
-  }, [recurrings, today, recurringEvidence]);
+  const bankSettledBillIds = useMemo(
+    () => settledBillIdsForCurrentMonth(recurrings, today, evidenceOf(recurringEvidence)),
+    [recurrings, today, recurringEvidence],
+  );
 
   const payslipsToMatch = useMemo(() => {
     if (payslips.length === 0) return { count: 0, total: 0 };

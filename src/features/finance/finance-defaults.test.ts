@@ -57,6 +57,11 @@ describe('billsThisMonth', () => {
     ], 12, new Set())).toEqual({ total: 300, paid: 0, left: 300, count: 1, paidCount: 0 });
   });
 
+  it('counts a weekly bill for each of its weeks', () => {
+    expect(billsThisMonth([bill({ id: 'cleaner', amount: 30.1, frequency: 'weekly' })], 12, new Set(['cleaner']), new Map([['cleaner', { paid: 3, left: 2 }]])))
+      .toEqual({ total: 150.5, paid: 90.3, left: 60.2, count: 1, paidCount: 0 });
+  });
+
   it('leaves out stopped bills and those not due this month', () => {
     expect(billsThisMonth([
       bill({ id: 'old', status: 'inactive' }),

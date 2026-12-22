@@ -1,6 +1,6 @@
 import { isDueThisMonth } from '@/features/finance/finance-defaults';
 import type { RecurringBill } from '@/features/finance/finance-types';
-import { billOccurrences } from '@/lib/finance/bill-schedule';
+import { billOccurrences, scheduleBills, type BillEvidence } from '@/lib/finance/bill-schedule';
 import { toISODate } from '@/lib/finance/dates';
 import { isActiveRecurring, tickIsForEarlierDate } from '@/lib/finance/recurring-detection';
 
@@ -16,10 +16,10 @@ export type BillRowStatus = 'due' | 'late' | 'paid' | 'seen';
 
 export interface BillRow {
   bill: RecurringBill;
-  /** This month's date for the bill; a weekly bill shows its next one, else its last. */
+  /** This month's date for the bill; a weekly bill shows the first one not settled, else its last. */
   date?: string;
   status: BillRowStatus;
-  /** A tick today would be about a date before this month, so none is offered. */
+  /** A tick today would be about another date than this one, so none is offered. */
   noTick: boolean;
 }
 
@@ -31,13 +31,16 @@ export const monthRows = (
   currentMonth: number,
   settled: ReadonlySet<string>,
   today: string,
-  evidence: ReadonlyMap<string, string> = new Map(),
+  evidence: BillEvidence = new Map(),
 ): BillRow[] => {
   const { from, to } = monthRange(today, 0);
   return bills
     .filter(bill => isActiveRecurring(bill) && isDueThisMonth(bill, currentMonth))
     .map((bill): BillRow => {
-      const dates = billOccurrences(bill, from, to, evidence.get(bill.id));
+      const visits = bill.frequency === 'weekly' ? scheduleBills([bill], from, to, today, evidence).occurrences : [];
+      const visit = visits.find(o => o.status === 'due' || o.status === 'overdue') ?? visits[visits.length - 1];
+      if (visit) return { bill, date: visit.date, status: visit.status === 'overdue' ? 'late' : visit.status, noTick: bill.isPaid || visit.date > today };
+      const dates = billOccurrences(bill, from, to);
       const date = dates.find(d => d >= today) ?? dates[dates.length - 1];
       const noTick = tickIsForEarlierDate(bill, today);
       const status: BillRowStatus = settled.has(bill.id)
@@ -73,12 +76,11 @@ export interface AheadMonth {
 export const monthsAhead = (
   bills: readonly RecurringBill[],
   today: string,
-  evidence: ReadonlyMap<string, string> = new Map(),
+  evidence: BillEvidence = new Map(),
 ): AheadMonth[] => {
   const ranges = Array.from({ length: 12 }, (_, i) => monthRange(today, i + 1));
   const active = bills.filter(isActiveRecurring).map(bill => {
-    const paid = evidence.get(bill.id);
-    const latest = paid !== undefined && paid <= today ? paid : undefined;
+    const latest = evidence.get(bill.id)?.find(date => date <= today);
     const pence = Math.round(bill.amount * 100);
     return {
       name: bill.name,

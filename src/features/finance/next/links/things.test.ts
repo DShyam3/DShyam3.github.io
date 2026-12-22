@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { applyTransactionSplits } from '@/lib/finance/tx-splits';
 import type { BankAccount, BudgetCategory, Debt, Goal, MockTransaction, RecurringBill } from '../../finance-types';
 import type { Payslip } from '@/lib/finance/payslip';
-import { addMonths, buildLinks, categoryKey, keyOf, shopKey, splitKey, THING_KINDS, type LinkData } from './things';
+import { addMonths, buildLinks, categoryKey, dayKey, keyOf, shopKey, splitKey, THING_KINDS, type LinkData } from './things';
 
 const tx = (id: string, date: string, name: string, amount: number, category = 'Groceries', more: Partial<MockTransaction> = {}): MockTransaction =>
   ({ id, date, name, amount, category, isReviewed: true, bankAccountId: 'card', ...more });
@@ -47,6 +47,8 @@ const data = (more: Partial<LinkData> = {}): LinkData => ({
   ],
   billsReady: true,
   budgets, budgetOf: b => b.budgeted, goals: [goal], debts, payslips: [slip], payslipPayments: new Map([['p1', 't6']]),
+  pay: { schedule: 'monthly_date', opts: { payDayOfMonth: 24 }, bankHolidays: [], annualNetPay: 24_000 },
+  daysOff: [{ id: 'h', startDate: '2026-12-29', endDate: '2026-12-29', occasion: 'Christmas break', count: 1 }], bankHolidays: { '2026-12-25': 'Christmas Day' },
   ...more,
 });
 const links = buildLinks(data());
@@ -174,4 +176,39 @@ it('keeps shops apart when their names have no Latin letters', () => {
 
 it('says what each payment counts for, so an export adds up to the card', () => {
   expect([...links.view(keyOf('category', 'Groceries'))!.counted!]).toEqual([['t1', 40], ['t4', 40], ['t2', 10.1]]);
+});
+
+describe('days', () => {
+  it('says what went on a day that has been, with its payments and its month', () => {
+    const view = links.view(dayKey('2026-12-10'))!;
+    expect(view).toMatchObject({ name: 'Thu 10 Dec', figure: '£100.00', note: 'spent, 1 payment', payments: ['t4'], page: { label: 'See it in Activity' } });
+    expect(view.links).toEqual([keyOf('month', '2026-12')]);
+  });
+
+  it('leads to a bill through its payment, not twice', () => {
+    const view = links.view(dayKey('2026-12-03'))!;
+    expect(view.payments).toEqual(['t7']);
+    expect(view.links).not.toContain(keyOf('bill', 'b1'));
+    expect(links.view(keyOf('payment', 't7'))!.links).toEqual(expect.arrayContaining([keyOf('bill', 'b1'), dayKey('2026-12-03')]));
+  });
+
+  it('counts a part refund at what the day came to, and lists every bill on a busy one', () => {
+    const refunded = buildLinks(data({ ledger: ledger.map(p => (p.id === 't4' ? { ...p, amount: 60 } : p)) }));
+    const day = refunded.view(dayKey(payments.find(p => p.id === 't4')!.date))!;
+    expect(day.counted!.get('t4')).toBe(60);
+    const busy = buildLinks(data({ bills: Array.from({ length: 10 }, (_, i) => bill(`x${i}`, `Bill ${i}`, 10, { dueDate: 28 })) }));
+    expect(busy.view(dayKey('2026-12-28'))!.links).toHaveLength(11);
+  });
+
+  it('says what is due, expected or booked on a day ahead', () => {
+    expect(links.view(dayKey('2026-12-24'))!.more).toContain('pay expected');
+    expect(links.view(dayKey('2026-12-25'))!.more).toContain('Christmas Day');
+    expect(links.view(dayKey('2026-12-29'))!.more).toContain('Christmas break');
+    expect(links.view(dayKey('2027-01-03'))).toMatchObject({ figure: '£30.00', note: 'due', links: [keyOf('bill', 'b1')], page: { label: 'Open Bills' } });
+  });
+
+  it('knows nothing about a date that is not one', () => {
+    expect(links.view(dayKey('2026-13-40'))).toBeNull();
+    expect(links.brief(dayKey('soon'))).toBeNull();
+  });
 });

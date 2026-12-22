@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
@@ -11,6 +12,7 @@ import { useFinanceData } from '../../FinanceDataContext';
 import type { Goal } from '../../finance-types';
 import { signedDocumentUrl } from '../../finance-storage';
 import { formatGBP } from '../../utils/calculations';
+import { pathForIncome } from '../income/paths';
 import { CategorySelect, useCategoryOptions } from '../spending/CategorySelect';
 import { usePaymentEditor } from '../spending/usePaymentEditor';
 import { canTick } from '../today/today-model';
@@ -29,8 +31,25 @@ export function ThingEdits({ thing, onGone }: { thing: ThingKey; onGone: () => v
     case 'goal': return <GoalEdits id={id} />;
     case 'debt': return <DebtEdits id={id} />;
     case 'payslip': return <PayslipFile id={id} />;
+    case 'day': return <DayEdits date={id} />;
     default: return null;
   }
+}
+
+/** A payment made that day, or the day booked off. */
+function DayEdits({ date }: { date: string }) {
+  const { links, addPayment } = useThings();
+  const today = toISODate(new Date());
+  const [day] = links().days(date, date);
+  const weekend = [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
+  const free = date >= today && !weekend && day && !day.off && !day.bankHoliday;
+  if (date > today && !free) return null;
+  return (
+    <div className="flex gap-2">
+      {date <= today && <Button type="button" variant="secondary" className="h-11 min-w-0 flex-1" onClick={() => addPayment(date)}>Add a payment</Button>}
+      {free && <Button asChild variant="secondary" className="h-11 min-w-0 flex-1"><Link to={`${pathForIncome('leave')}?day=${date}`}>Book it off</Link></Button>}
+    </div>
+  );
 }
 
 /** £1,234.50 as typed, or null for anything that is not an amount of nought or more. */

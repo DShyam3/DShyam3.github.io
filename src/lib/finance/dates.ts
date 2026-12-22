@@ -25,12 +25,6 @@ export const isWeekend = (date: Date): boolean => {
 export const getDaysInMonth = (year: number, monthIndex: number): number =>
   new Date(year, monthIndex + 1, 0).getDate();
 
-/** Weekday the month opens on, Monday-first: 0 = Monday … 6 = Sunday. */
-export const getStartDayOfWeek = (year: number, monthIndex: number): number => {
-  const day = new Date(year, monthIndex, 1).getDay();
-  return day === 0 ? 6 : day - 1;
-};
-
 const DAY_MS = 86_400_000;
 
 /** Written as a calendar day, whether or not that day exists. */

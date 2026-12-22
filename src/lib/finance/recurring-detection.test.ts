@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MockTransaction, RecurringBill } from '@/features/finance/finance-types';
 import {
   assignPaidPeriod, candidateMatchesBill, coverageAfterEdit, detectRecurringPayments, earlyPaymentTarget, isActiveRecurring,
-  isRecurringPaidForPeriod, payRecurringEarly, recurringCoverage, recurringPaymentEvidence, recurringPaymentKey,
+  isRecurringPaidForPeriod, payRecurringEarly, recurringCoverage, recurringPayments, recurringPaymentKey,
   recurringPeriodDue, shiftPeriodDue, tickIsForEarlierDate, tickRecurring, untickRecurring,
 } from './recurring-detection';
 
@@ -113,20 +113,20 @@ describe('candidateMatchesBill', () => {
   });
 });
 
-describe('recurringPaymentEvidence', () => {
+describe('recurringPayments', () => {
   it('finds the latest valid outgoing even without enough rows for a cadence', () => {
-    expect(recurringPaymentEvidence(monthly().slice(2), bill(), '2026-04-06')?.date).toBe('2026-03-31');
-    expect(recurringPaymentEvidence([], bill(), '2026-04-06')).toBeUndefined();
+    expect(recurringPayments(monthly().slice(2), bill(), '2026-04-06')[0]?.date).toBe('2026-03-31');
+    expect(recurringPayments([], bill(), '2026-04-06')).toEqual([]);
   });
   it('does not replace manual confirmation dates with invented bank evidence', () => {
-    expect(recurringPaymentEvidence([], bill({ lastPaidDate: '2026-03-31' }), '2026-04-06')).toBeUndefined();
+    expect(recurringPayments([], bill({ lastPaidDate: '2026-03-31' }), '2026-04-06')).toEqual([]);
   });
   it('honors detection keys, account, exclusions, invalid dates and refund signs', () => {
-    expect(recurringPaymentEvidence(monthly(), bill({ detectionKey: 'other' }), '2026-04-06')).toBeUndefined();
-    expect(recurringPaymentEvidence(monthly(), bill({ linkedAccountId: 'other' }), '2026-04-06')).toBeUndefined();
-    expect(recurringPaymentEvidence(monthly(), bill(), '2026-04-06', new Set(monthly().map(row => row.id)))).toBeUndefined();
-    expect(recurringPaymentEvidence([tx('2026-03-31', { amount: -9.99 })], bill(), '2026-04-06')).toBeUndefined();
-    expect(recurringPaymentEvidence(monthly(), bill(), 'bad')).toBeUndefined();
+    expect(recurringPayments(monthly(), bill({ detectionKey: 'other' }), '2026-04-06')).toEqual([]);
+    expect(recurringPayments(monthly(), bill({ linkedAccountId: 'other' }), '2026-04-06')).toEqual([]);
+    expect(recurringPayments(monthly(), bill(), '2026-04-06', new Set(monthly().map(row => row.id)))).toEqual([]);
+    expect(recurringPayments([tx('2026-03-31', { amount: -9.99 })], bill(), '2026-04-06')).toEqual([]);
+    expect(recurringPayments(monthly(), bill(), 'bad')).toEqual([]);
   });
 });
 

@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { RecurringBill } from '@/features/finance/finance-types';
-import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
+import { evidenceOf, scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { toISODate } from '@/lib/finance/dates';
 import { earlyPaymentTarget, type RecurringCandidate } from '@/lib/finance/recurring-detection';
 import { auditSubscriptions } from '@/lib/finance/subscription-audit';
@@ -20,12 +20,12 @@ import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { billsThisMonth } from '../../finance-defaults';
 import { useSpendingLedger } from '../../useSpendingLedger';
+import { MoneyCalendar } from '../calendar/MoneyCalendar';
 import { ThingName } from '../links/pieces';
 import { keyOf } from '../links/things';
 import { PageHead } from '../PageHead';
 import { dayLabel } from '../today/today-model';
 import { CARD, LINK, Tile } from '../ui';
-import { BillsCalendarCard } from './BillsCalendarCard';
 import { BillsMonths } from './BillsMonths';
 import { dearestMonth, laterBills, monthRows, monthsAhead, type BillRow, type BillRowStatus } from './bills-model';
 
@@ -36,7 +36,7 @@ interface BillsPageProps {
   onDismissCandidate: (candidate: RecurringCandidate) => void;
   busy?: boolean;
   detectionUnavailable?: boolean;
-  paymentEvidence?: ReadonlyMap<string, { date: string; amount: number }>;
+  paymentEvidence?: ReadonlyMap<string, readonly { date: string; amount: number }[]>;
   currentMonth: number;
   formatGBP: (num: number) => string;
   onOpenAddModal: () => void;
@@ -96,13 +96,12 @@ export default function BillsPage({
     : noPayments ? 'Payments did not load'
     : exclusionsUnreliable ? 'Transfers did not load' : null;
 
-  const evidence = useMemo(
-    () => new Map([...(paymentEvidence ?? [])].map(([id, payment]) => [id, payment.date] as const)),
-    [paymentEvidence],
-  );
+  const evidence = useMemo(() => evidenceOf(paymentEvidence ?? new Map()), [paymentEvidence]);
   const settled = useMemo(() => settledBillIdsForCurrentMonth(recurrings, today, evidence), [recurrings, today, evidence]);
-  const totals = billsThisMonth(recurrings, currentMonth, settled);
+  const weeks = useMemo(() => weeksThisMonth(recurrings, today, evidence), [recurrings, today, evidence]);
+  const totals = billsThisMonth(recurrings, currentMonth, settled, weeks);
   const rows = useMemo(() => monthRows(recurrings, currentMonth, settled, today, evidence), [recurrings, currentMonth, settled, today, evidence]);
+  const unplaced = useMemo(() => scheduleBills(recurrings, today, today, today, evidence).unplaced, [recurrings, today, evidence]);
   const later = useMemo(() => laterBills(recurrings, currentMonth, today), [recurrings, currentMonth, today]);
   const inactive = recurrings.filter(b => b.status === 'inactive' || b.status === 'dismissed');
   const months = useMemo(() => monthsAhead(recurrings, today, evidence), [recurrings, today, evidence]);
@@ -122,7 +121,7 @@ export default function BillsPage({
   const anyAhead = months.some(m => m.total !== 0);
 
   const menu = (bill: RecurringBill, row?: BillRow) => {
-    const seen = paymentEvidence?.get(bill.id);
+    const seen = paymentEvidence?.get(bill.id)?.[0];
     const early = onPayEarly ? earlyPaymentTarget(bill, today) : undefined;
     return (
       <DropdownMenu>
@@ -142,7 +141,7 @@ export default function BillsPage({
               <DropdownMenuSeparator />
             </>
           )}
-          {row?.status === 'paid' && !row.noTick && (
+          {(row?.status === 'paid' && !row.noTick || row && bill.frequency === 'weekly' && bill.isPaid) && (
             <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onTogglePaid(bill.id)}>Mark unpaid</DropdownMenuItem>
           )}
           {row?.status === 'seen' && !row.noTick && (
@@ -261,12 +260,13 @@ export default function BillsPage({
                       const { bill, date, status } = row;
                       const canPay = (status === 'due' || status === 'late') && !row.noTick;
                       const day = date ? formatDayMonth(date) : '–';
+                      const times = weeks.get(bill.id);
                       return (
                         <tr key={bill.id} className="border-t border-border">
                           <th scope="row" className="py-3 text-left font-normal">
                             <span className="flex min-w-0 flex-col items-start gap-1">
                               <ThingName thing={keyOf('bill', bill.id)} className="max-w-full font-bold"><span className="line-clamp-2 [overflow-wrap:anywhere]">{bill.name}</span></ThingName>
-                              <span className="line-clamp-2 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">{bill.category || 'Other'}{bill.provider ? ` · ${bill.provider}` : ''}{bill.frequency === 'weekly' ? ' · weekly, counted once' : ''}</span>
+                              <span className="line-clamp-2 max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">{bill.category || 'Other'}{bill.provider ? ` · ${bill.provider}` : ''}{times ? ` · ${times.paid} of ${times.paid + times.left} weeks paid` : bill.frequency === 'weekly' ? ' · weekly' : ''}</span>
                               <span className="flex flex-wrap items-center gap-2 text-xs [@container(min-width:34rem)]:hidden">
                                 {day}<StatusPill status={status} />
                               </span>
@@ -274,7 +274,7 @@ export default function BillsPage({
                             </span>
                           </th>
                           <td className="hidden whitespace-nowrap py-3 pl-2 [@container(min-width:34rem)]:table-cell">{day}</td>
-                          <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums">{formatGBP(bill.amount)}</td>
+                          <td className="whitespace-nowrap py-3 pl-2 text-right tabular-nums">{formatGBP(times ? bill.amount * (times.paid + times.left) : bill.amount)}</td>
                           <td className="hidden py-3 pl-3 [@container(min-width:34rem)]:table-cell"><StatusPill status={status} /></td>
                           <td className="py-1 text-right">
                             <span className="flex items-center justify-end gap-1">
@@ -323,7 +323,14 @@ export default function BillsPage({
 
         <div className="flex min-w-0 flex-col gap-4">
           {!noBills && recurrings.length > 0 && (
-            <BillsCalendarCard recurrings={recurrings} evidence={evidence} today={today} formatGBP={formatGBP} />
+            <div className="flex min-w-0 flex-col gap-2">
+              <MoneyCalendar today={today} only="bills" unavailable={notReady ?? (detectionUnavailable ? 'Bills and payments did not refresh' : null)} />
+              {unplaced.length > 0 && (
+                <p className="px-4 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                  Not on the calendar: {unplaced.map(b => b.name).join(', ')}. Check the amount and due date. A weekly bill also needs one payment marked paid.
+                </p>
+              )}
+            </div>
           )}
           {(detectionUnavailable || candidates.length > 0) && (
             <section aria-label="Looks like it repeats" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>

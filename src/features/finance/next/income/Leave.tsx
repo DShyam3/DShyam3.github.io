@@ -7,6 +7,7 @@ import {
   toISODate,
 } from '@/lib/finance';
 import { summarizeLeaveYear } from '@/lib/finance/leave-insights';
+import { paydaysAwaited, paydaysBetween } from '@/lib/finance/payday';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { cn } from '@/lib/utils';
 import type { OptimalHolidayBridge, OptimalLeaveObjective } from '@/lib/finance/holiday-planner';
@@ -69,8 +70,12 @@ function Tile({ label, value, children }: { label: string; value: string; childr
 }
 
 /** The Leave sub tab: a year of days, what is booked, and a plan for the rest. */
-export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
-  const { settings, setSettings, saveDataToSupabase, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap } = useFinanceData();
+export function Leave({ asked, onEditSetup }: {
+  /** A day to open on, picked: another page's calendar linked to it. */
+  asked: string | null;
+  onEditSetup: () => void;
+}) {
+  const { payslips, settings, setSettings, saveDataToSupabase, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap } = useFinanceData();
   const { toast } = useToast();
   const lock = useState(false);
   const [saving, setSaving] = lock;
@@ -78,7 +83,8 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
   const today = toISODate(new Date());
   const policy = useMemo(() => normalizeLeavePolicy(settings.leavePolicy), [settings.leavePolicy]);
   const thisLeaveYear = leaveYearOfDate(today, policy.leaveYearStartMonth) ?? Number(today.slice(0, 4));
-  const [year, setYear] = useState(thisLeaveYear);
+  const askedYear = asked ? leaveYearOfDate(asked, policy.leaveYearStartMonth) : undefined;
+  const [year, setYear] = useState(askedYear ?? thisLeaveYear);
   const [optimizeFor, setOptimizeFor] = useState<OptimalLeaveObjective>('best_value');
   const [prefsByYear, setPrefsByYear] = useState<Record<number, PlanPrefs>>({});
   // Memoised: the planner below reruns whenever this object changes.
@@ -110,6 +116,12 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
     () => bankHolidaysAround(year, bounds.endYear, region, fetchedBankHolidays, fetchedBankHolidaysMap),
     [year, bounds.endYear, region, fetchedBankHolidays, fetchedBankHolidaysMap],
   );
+  const paydays = useMemo(() => new Set([
+    ...payslips.map(slip => slip.payDate),
+    ...paydaysAwaited(paydaysBetween(settings.paydaySchedule, {
+      payDayOfMonth: settings.payDayOfMonth, weekday: settings.paydayWeekday, biweeklyAnchor: settings.paydayBiweeklyAnchor,
+    }, today, `${year + 2}-01-31`, bank.dates), payslips.map(slip => slip.payDate)),
+  ]), [payslips, settings.paydaySchedule, settings.payDayOfMonth, settings.paydayWeekday, settings.paydayBiweeklyAnchor, today, year, bank.dates]);
   const hasAllowance = allowance > 0;
 
   const lastYear = useMemo(
@@ -306,6 +318,8 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
       </div>
 
       <LeaveYear
+        asked={askedYear === year ? asked : null}
+        paydays={paydays}
         months={calendar.months}
         rows={rows}
         entries={entries}

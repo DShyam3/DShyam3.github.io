@@ -14,7 +14,7 @@
 import { useMemo } from 'react';
 import { calculateNetWorth, getDaysInMonth } from '@/lib/finance';
 import { useFinanceData } from './FinanceDataContext';
-import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
+import { settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { toISODate } from '@/lib/finance/dates';
 import { billsThisMonth, makeBudgetMath } from './finance-defaults';
 import { calculateFinance, getNextPaydayDetails } from './finance-calcs';
@@ -68,8 +68,9 @@ export function useFinanceTotals() {
     const { totalAssets, totalDebt, netWorth } = calculateNetWorth(bankAccounts, debts, investmentHoldings);
     const monthlyIncome = results.netTakeHome / 12;
     const netCashFlow = monthlyIncome - totalSpent;
+    const today = toISODate(new Date());
     const unpaidRecurrings = billsThisMonth(
-      recurrings, currentMonth, settledBillIdsForCurrentMonth(recurrings, toISODate(new Date())),
+      recurrings, currentMonth, settledBillIdsForCurrentMonth(recurrings, today), weeksThisMonth(recurrings, today),
     ).left;
     const hasBudget = totalBudget > 0;
     /** Why there is no budget to measure against; null when there is one. */

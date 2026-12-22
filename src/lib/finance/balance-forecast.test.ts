@@ -228,13 +228,13 @@ describe('forecastBalance bills', () => {
   });
   it('skips the date a bank payment three days early settled, and not the one after', () => {
     const base = bill({ lastPaidDate: '2026-09-10', paidForDueDate: undefined });
-    const forecast = ready({ bills: [base], days: 60, evidence: new Map([['rent', '2026-10-09']]) });
+    const forecast = ready({ bills: [base], days: 60, evidence: new Map([['rent', ['2026-10-09']]]) });
     expect(forecast.events.map(event => event.date)).toEqual(['2026-11-12']);
     expect(forecast.overdue).toEqual([]);
   });
   it('still subtracts a date when the payment was eight days early', () => {
     const base = bill({ lastPaidDate: '2026-09-10', paidForDueDate: undefined });
-    const forecast = ready({ bills: [base], days: 60, evidence: new Map([['rent', '2026-10-04']]) });
+    const forecast = ready({ bills: [base], days: 60, evidence: new Map([['rent', ['2026-10-04']]]) });
     expect(forecast.events.map(event => event.date)).toEqual(['2026-10-12', '2026-11-12']);
   });
   it('lets one bank payment settle one date across the overdue look-back and the window together', () => {
@@ -243,7 +243,7 @@ describe('forecastBalance bills', () => {
     const without = ready({ bills: [late], days: 60 });
     expect(without.overdue.map(item => item.date)).toEqual(['2026-10-03']);
     expect(without.events.map(event => event.date)).toEqual(['2026-11-03', '2026-12-03']);
-    const paid = ready({ bills: [late], days: 60, evidence: new Map([['rent', '2026-10-06']]) });
+    const paid = ready({ bills: [late], days: 60, evidence: new Map([['rent', ['2026-10-06']]]) });
     expect(paid.overdue).toEqual([]);
     expect(paid.events.map(event => event.date)).toEqual(['2026-11-03', '2026-12-03']);
   });
@@ -265,7 +265,7 @@ describe('forecastBalance bills', () => {
   });
   it('does not settle the wrong date for rent ticked for August only and debited on 1 October', () => {
     const rent = bill({ id: 'rent', name: 'Rent', amount: 800, dueDate: 1, lastPaidDate: '2026-08-01', paidForDueDate: '2026-08-01' });
-    const forecast = ready({ today: '2026-10-01', days: 60, bills: [rent], evidence: new Map([['rent', '2026-10-01']]) });
+    const forecast = ready({ today: '2026-10-01', days: 60, bills: [rent], evidence: new Map([['rent', ['2026-10-01']]]) });
     // 1 October is the debit, so it is seen; only 1 November is still to pay, and September is listed as overdue.
     expect(forecast.events).toEqual([{ date: '2026-11-01', kind: 'bill', amount: 800, label: 'Rent', billId: 'rent' }]);
     expect(forecast.overdue.map(item => item.date)).toEqual(['2026-09-01']);
@@ -407,7 +407,7 @@ describe('forecastBalance inputs', () => {
   it('does not change the accounts, bills or evidence it is given', () => {
     const accounts = [account(), card];
     const bills = [bill({ lastPaidDate: '2026-09-10', paidForDueDate: undefined })];
-    const evidence = new Map([['rent', '2026-10-09']]);
+    const evidence = new Map([['rent', ['2026-10-09']]]);
     const before = JSON.stringify({ accounts, bills, evidence: [...evidence] });
     ready({ accounts, bills, evidence, payday: monthlyPay(30000) });
     expect(JSON.stringify({ accounts, bills, evidence: [...evidence] })).toBe(before);

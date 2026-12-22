@@ -9,6 +9,8 @@ export interface LinkActions {
   toggleRecurringPaid: (id: string, before?: PaidFields) => void;
   editBill: (bill: RecurringBill) => void;
   addBill: () => void;
+  /** Opens Add for a payment made on that day. */
+  addPayment: (day: string) => void;
   /** A bill is being saved, and a second save would be refused. */
   billsBusy: boolean;
 }

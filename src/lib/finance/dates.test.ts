@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarParts, epochDay, getDaysInMonth, getStartDayOfWeek, isoOfEpochDay, isWeekend, localCalendarDay, toISODate } from './dates';
+import { calendarParts, epochDay, getDaysInMonth, isoOfEpochDay, isWeekend, localCalendarDay, toISODate } from './dates';
 
 describe('localCalendarDay', () => {
   it('reads a YYYY-MM-DD string as that day, whatever the timezone', () => {
@@ -51,18 +51,6 @@ describe('getDaysInMonth', () => {
   it('handles 30- and 31-day months', () => {
     expect(getDaysInMonth(2025, 3)).toBe(30); // April
     expect(getDaysInMonth(2025, 11)).toBe(31); // December
-  });
-});
-
-describe('getStartDayOfWeek', () => {
-  it('is Monday-first, not Sunday-first', () => {
-    // 1 Jan 2025 was a Wednesday: 2 counting from Monday, 3 from Sunday.
-    expect(getStartDayOfWeek(2025, 0)).toBe(2);
-  });
-
-  it('maps Sunday to 6 rather than 0', () => {
-    // 1 June 2025 was a Sunday.
-    expect(getStartDayOfWeek(2025, 5)).toBe(6);
   });
 });
 

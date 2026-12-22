@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { detectBudgetDrift } from '@/lib/finance';
-import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
+import { evidenceOf, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { monthlyCashFlow } from '@/lib/finance/cash-flow';
 import { deriveFinanceChangeSummary } from '@/lib/finance/change-summary';
 import { deriveFinanceInsights } from '@/lib/finance/insights';
-import { billPaymentsIn, billsGone, billsToAsk, forecastDays, monthMoney } from '@/lib/finance/month-money';
+import { billPaymentsIn, billsGone, billsToAsk, monthMoney } from '@/lib/finance/month-money';
 import { detectSubscriptionLifecycles } from '@/lib/finance/subscription-lifecycle';
 import { useFinanceData } from '../../FinanceDataContext';
 import type { MockTransaction } from '../../finance-types';
@@ -12,6 +12,7 @@ import { billsThisMonth, isDueThisMonth } from '../../finance-defaults';
 import { useFinanceAlerts } from '../../useFinanceAlerts';
 import { useFinanceTotals } from '../../useFinanceTotals';
 import { useEverydayLedger, useSpendingLedger } from '../../useSpendingLedger';
+import { MoneyCalendar } from '../calendar/MoneyCalendar';
 import { categoryKey, keyOf } from '../links/things';
 import { toCashRows } from '../spending/cash-flow-model';
 import type { ReviewLists } from '../spending/useReviewLists';
@@ -19,10 +20,9 @@ import { Dial } from './Dial';
 import { MonthFlow } from './MonthFlow';
 import { needsYou } from './needs-you';
 import { NeedsYou } from './NeedsYou';
-import { NextDays } from './NextDays';
 import { useSafeToSpend } from './useSafeToSpend';
 
-/** Today: what is safe to spend, one question at a time, where the month's money goes, and what lands next. */
+/** Today: what is safe to spend, one question at a time, where the month's money goes, and every day of it. */
 export default function TodayPage({ review }: { review: ReviewLists }) {
   const { goals, budgetCategories, recurrings, transactionFixes, dismissedSuggestions, hiddenSuggestionsFailed, unloaded } = useFinanceData();
   const { ledger, categoryLedger, exclusionsUnreliable } = useSpendingLedger();
@@ -46,10 +46,10 @@ export default function TodayPage({ review }: { review: ReviewLists }) {
     [hiddenSuggestionsFailed, ledger, today, dismissedSuggestions],
   );
 
-  const settled = useMemo(
-    () => settledBillIdsForCurrentMonth(recurrings, today, new Map([...payments].map(([id, payment]) => [id, payment.date] as const))),
-    [recurrings, today, payments],
-  );
+  const [settled, weeks] = useMemo(() => {
+    const seen = evidenceOf(payments);
+    return [settledBillIdsForCurrentMonth(recurrings, today, seen), weeksThisMonth(recurrings, today, seen)] as const;
+  }, [recurrings, today, payments]);
   const flow = useMemo(() => {
     // Repaying a card settles spending already counted when it was spent.
     const bills = recurrings.filter(bill => !bill.paysAccountId);
@@ -64,18 +64,18 @@ export default function TodayPage({ review }: { review: ReviewLists }) {
         landed: cash?.income ?? 0,
         spent: deriveFinanceChangeSummary(everydayLedger, today).current.spending,
         billsSeen: [...paid.values()].reduce((sum, { amount }) => sum + amount, 0),
-        bills: { gone: billsGone(paid, dueNow.filter(bill => settled.has(bill.id))), left: billsThisMonth(bills, currentMonth, settled).left },
+        bills: { gone: billsGone(paid, dueNow.filter(bill => settled.has(bill.id)), weeks), left: billsThisMonth(bills, currentMonth, settled, weeks).left },
         budget: spendingBudget,
       }),
       faces: {
         bills: dueNow
-          .map(bill => ({ thing: keyOf('bill', bill.id), done: settled.has(bill.id) }))
+          .map(bill => ({ thing: keyOf('bill', bill.id), done: (weeks.get(bill.id)?.left ?? 0) === 0 && settled.has(bill.id) }))
           .sort((a, b) => Number(a.done) - Number(b.done)),
         spending: (everyday?.categories ?? []).filter(c => c.name !== 'Other').map(c => ({ thing: categoryKey(c.name) })),
         goals: goals.filter(goal => goal.status !== 'archived').map(goal => ({ thing: keyOf('goal', goal.id) })),
       },
     };
-  }, [categoryLedger, everydayLedger, recurrings, currentMonth, settled, forecast, goals, spendingBudget, today, month]);
+  }, [categoryLedger, everydayLedger, recurrings, currentMonth, settled, weeks, forecast, goals, spendingBudget, today, month]);
 
   return (
     <div className="relative flex min-w-0 flex-col gap-4 [container-type:inline-size]">
@@ -97,11 +97,7 @@ export default function TodayPage({ review }: { review: ReviewLists }) {
         </div>
         <MonthFlow money={flow.money} faces={flow.faces} today={today} unavailable={noMonth} />
       </div>
-      <NextDays
-        days={notReady ? [] : forecastDays(forecast, 14)}
-        pay={forecast.available === true ? forecast.payPerPayday : 0}
-        unavailable={why}
-      />
+      <MoneyCalendar today={today} unavailable={notReady} />
     </div>
   );
 }

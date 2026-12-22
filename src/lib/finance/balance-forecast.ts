@@ -10,7 +10,7 @@
  * can show it instead of presenting a partial figure as a complete one.
  */
 import type { BankAccount, FinanceSettings, MockTransaction, RecurringBill } from './types';
-import { scheduleBills, type BillOccurrence } from './bill-schedule';
+import { scheduleBills, type BillEvidence, type BillOccurrence } from './bill-schedule';
 import { epochDay, isoOfEpochDay } from './dates';
 import { paydaysBetween, paydaysPerYear, type PaydayOptions } from './payday';
 import { isActiveRecurring, isTransferLike } from './recurring-detection';
@@ -39,8 +39,8 @@ export interface BalanceForecastInput {
   days?: number;
   accounts: readonly BankAccount[];
   bills: readonly RecurringBill[];
-  /** Bill id to the date of its latest matching bank payment; see scheduleBills. */
-  evidence?: ReadonlyMap<string, string>;
+  /** What the bank shows for each bill; see scheduleBills. */
+  evidence?: BillEvidence;
   payday: {
     schedule: FinanceSettings['paydaySchedule'];
     opts: PaydayOptions;

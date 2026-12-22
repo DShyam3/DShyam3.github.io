@@ -321,10 +321,6 @@ export const recurringPayments = (
     || a.amount - b.amount || compare(a.merchant ?? '', b.merchant ?? '') || compare(a.name, b.name));
 };
 
-/** Latest observed matching outflow, even when too few rows remain to infer cadence. */
-export const recurringPaymentEvidence = (...args: Parameters<typeof recurringPayments>): MockTransaction | undefined =>
-  recurringPayments(...args)[0];
-
 const cadences: { frequency: RecurringBill['frequency']; min: number; max: number; days: number; support: number }[] = [
   { frequency: 'weekly', min: 5, max: 9, days: 7, support: 3 },
   { frequency: 'monthly', min: 25, max: 35, days: 31, support: 3 },

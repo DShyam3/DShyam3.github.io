@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { RecurringBill } from '@/features/finance/finance-types';
-import { billOccurrences, scheduleBills, settledBillIdsForCurrentMonth, type BillOccurrence } from './bill-schedule';
+import { billOccurrences, scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth, type BillEvidence, type BillOccurrence } from './bill-schedule';
 import { epochDay, isoOfEpochDay } from './dates';
 
 const bill = (overrides: Partial<RecurringBill> = {}): RecurringBill => ({
   id: 'bill', name: 'Example Plus', amount: 9.99, dueDate: 12, isPaid: false, frequency: 'monthly', ...overrides,
 });
-const evidenceOf = (...entries: [string, string][]): ReadonlyMap<string, string> => new Map(entries);
-const statuses = (bills: RecurringBill[], from: string, to: string, today: string, evidence?: ReadonlyMap<string, string>) =>
+/** Each bill's payments, newest first. */
+const evidenceOf = (...entries: [string, ...string[]][]): BillEvidence => new Map(entries.map(([id, ...dates]) => [id, dates]));
+const statuses = (bills: RecurringBill[], from: string, to: string, today: string, evidence?: BillEvidence) =>
   scheduleBills(bills, from, to, today, evidence).occurrences.map(({ date, status }) => `${date} ${status}`);
 
 describe('billOccurrences', () => {
@@ -150,7 +151,7 @@ describe('scheduleBills', () => {
     });
     it('counts the weeks before the latest bank payment of a weekly bill as taken', () => {
       const weekly = bill({ frequency: 'weekly', lastPaidDate: '2026-09-04' });
-      expect(statuses([weekly], '2026-09-18', '2026-10-16', '2026-10-05', new Map([['bill', '2026-10-02']])).map(s => s.split(' ')[1]))
+      expect(statuses([weekly], '2026-09-18', '2026-10-16', '2026-10-05', evidenceOf(['bill', '2026-10-02'])).map(s => s.split(' ')[1]))
         .toEqual(['seen', 'seen', 'seen', 'due', 'due']);
     });
     it('counts a weekly bill paid up to and including lastPaidDate', () => {
@@ -180,7 +181,7 @@ describe('scheduleBills', () => {
   describe('seen', () => {
     // Due on the 12th, last confirmed paid for September, so October is the first unpaid date.
     const monthly = bill({ dueDate: 12, lastPaidDate: '2026-09-10' });
-    const window = (evidence?: ReadonlyMap<string, string>) =>
+    const window = (evidence?: BillEvidence) =>
       statuses([monthly], '2026-10-01', '2026-11-30', '2026-10-09', evidence);
 
     it('shows October due and November due with no bank evidence', () => {
@@ -262,13 +263,29 @@ describe('scheduleBills', () => {
     });
   });
 
+  it('keeps a date settled once a later payment arrives', () => {
+    const fifth = bill({ dueDate: 5, lastPaidDate: '2025-12-05' });
+    const paid = evidenceOf(['bill', '2026-03-05', '2026-02-05', '2026-01-05']);
+    expect(statuses([fifth], '2026-01-01', '2026-04-30', '2026-03-06', paid))
+      .toEqual(['2026-01-05 seen', '2026-02-05 seen', '2026-03-05 seen', '2026-04-05 due']);
+    // December's rent stays paid though January's was taken before the month was out.
+    const rent = bill({ dueDate: 1, lastPaidDate: '2026-11-01' });
+    const twice = evidenceOf(['bill', '2026-12-31', '2026-12-01']);
+    expect(statuses([rent], '2026-12-01', '2027-02-28', '2026-12-31', twice)).toEqual(['2026-12-01 seen', '2027-01-01 seen', '2027-02-01 due']);
+    expect(settledBillIdsForCurrentMonth([rent], '2026-12-31', twice)).toEqual(new Set(['bill']));
+  });
+  it('still calls a date overdue when the payments either side of it are for others', () => {
+    const fifth = bill({ dueDate: 5, lastPaidDate: '2025-12-05' });
+    expect(statuses([fifth], '2026-01-01', '2026-03-31', '2026-03-06', evidenceOf(['bill', '2026-03-05', '2026-01-05'])))
+      .toEqual(['2026-01-05 seen', '2026-02-05 overdue', '2026-03-05 seen']);
+  });
   it('does not change the bills or the evidence it is given', () => {
     const bills = [bill({ lastPaidDate: '2026-09-10' })];
     const evidence = evidenceOf(['bill', '2026-10-09']);
     const before = JSON.stringify(bills);
     scheduleBills(bills, '2026-10-01', '2026-11-30', '2026-10-09', evidence);
     expect(JSON.stringify(bills)).toBe(before);
-    expect([...evidence]).toEqual([['bill', '2026-10-09']]);
+    expect([...evidence]).toEqual([['bill', ['2026-10-09']]]);
   });
 });
 
@@ -284,7 +301,7 @@ describe('scheduleBills: the date a payment settles does not depend on the range
       .toEqual(['2026-10-01 seen', '2026-11-01 due', '2026-12-01 due']);
   });
 
-  const scenarios: { name: string; bills: RecurringBill[]; evidence: ReadonlyMap<string, string>; today: string }[] = [
+  const scenarios: { name: string; bills: RecurringBill[]; evidence: BillEvidence; today: string }[] = [
     { name: 'rent debited on the due date', bills: [rent], evidence: debit, today: '2026-10-01' },
     { name: 'rent debited a day early', bills: [rent], evidence: evidenceOf(['rent', '2026-09-30']), today: '2026-10-01' },
     { name: 'a payment seven days early', bills: [bill({ lastPaidDate: '2026-09-10' })], evidence: evidenceOf(['bill', '2026-10-05']), today: '2026-10-09' },
@@ -369,6 +386,14 @@ describe('scheduleBills: weekly bills count from the bank payment', () => {
   });
 });
 
+describe('weeksThisMonth', () => {
+  it('splits a month of weeks into settled and not, and leaves other bills out', () => {
+    const weekly = bill({ frequency: 'weekly' });
+    expect(weeksThisMonth([weekly, bill({ id: 'rent' })], '2026-12-22', evidenceOf(['bill', '2026-12-15']))).toEqual(new Map([['bill', { paid: 3, left: 2 }]]));
+    expect(weeksThisMonth([weekly], '2026-12-22').size).toBe(0);
+  });
+});
+
 describe('settledBillIdsForCurrentMonth', () => {
   it('counts a weekly tick from the last days of the month before', () => {
     const weekly = bill({ frequency: 'weekly', dueDate: 1, isPaid: true, lastPaidDate: '2026-12-29' });
@@ -378,6 +403,6 @@ describe('settledBillIdsForCurrentMonth', () => {
   it('leaves out an annual bill still showing last year as paid', () => {
     const annual = bill({ frequency: 'annually', dueDate: 28, dueMonth: 12, isPaid: true, lastPaidDate: '2025-12-28', paidForDueDate: '2025-12-28' });
     expect(settledBillIdsForCurrentMonth([annual], '2026-12-22')).toEqual(new Set());
-    expect(settledBillIdsForCurrentMonth([annual], '2026-12-22', new Map([['bill', '2026-12-22']]))).toEqual(new Set(['bill']));
+    expect(settledBillIdsForCurrentMonth([annual], '2026-12-22', evidenceOf(['bill', '2026-12-22']))).toEqual(new Set(['bill']));
   });
 });

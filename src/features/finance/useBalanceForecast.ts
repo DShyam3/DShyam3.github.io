@@ -9,6 +9,7 @@
 import { useMemo } from 'react';
 import { toISODate } from '@/lib/finance/dates';
 import { forecastBalance } from '@/lib/finance/balance-forecast';
+import { evidenceOf } from '@/lib/finance/bill-schedule';
 import { useFinanceData } from './FinanceDataContext';
 import { useFinanceTotals } from './useFinanceTotals';
 import { useRecurringEvidence } from './useRecurringEvidence';
@@ -26,10 +27,7 @@ export function useBalanceForecast() {
   const annualNetPay = results.netTakeHome;
 
   const payments = useRecurringEvidence(true);
-  const evidence = useMemo(
-    () => new Map([...payments].map(([billId, payment]) => [billId, payment.date] as const)),
-    [payments],
-  );
+  const evidence = useMemo(() => evidenceOf(payments), [payments]);
 
   const forecast = useMemo(() => {
     return forecastBalance({

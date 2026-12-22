@@ -74,6 +74,7 @@ import {
   applyReadTimeCategories,
   calculateRuleImpact,
   normalizeHolidays,
+  resolveBankHolidaysForRange,
   resolveBankHolidaysForYear,
   ukBasePersonalAllowance,
 } from '@/lib/finance';
@@ -346,11 +347,11 @@ function useProvideFinanceData() {
   // leave and the tax view all need the same list (7.2c-i). We load every
   // cached year for the active region once so browsing future years or
   // crossing New Year in leave ranges uses official gov.uk dates whenever
-  // available, while `bankHolidaysList` remains scoped to `settings.taxYear`.
+  // available. `bankHolidaysMap` is the one for `settings.taxYear`; `bankHolidaysList`
+  // is this year's and next's, for paydays still to come.
   const [fetchingHolidays, setFetchingHolidays] = useState(false);
   const [fetchedBankHolidays, setFetchedBankHolidays] = useState<string[]>([]);
   const [fetchedBankHolidaysMap, setFetchedBankHolidaysMap] = useState<Record<string, string>>({});
-  const [bankHolidaysList, setBankHolidaysList] = useState<string[]>([]);
   const [bankHolidaysMap, setBankHolidaysMap] = useState<Record<string, string>>({});
   const [breakdownRateMode, setBreakdownRateMode] = useState<BreakdownRateMode>('normal');
   const includeWorkLeaveInActual = breakdownRateMode !== 'excluding_leave';
@@ -395,6 +396,11 @@ function useProvideFinanceData() {
     };
   }, [settings.ukRegion]);
 
+  const bankHolidaysList = useMemo(() => {
+    const year = new Date().getFullYear();
+    return resolveBankHolidaysForRange(`${year}-01-01`, `${year + 1}-12-31`, settings.ukRegion || 'england-and-wales', fetchedBankHolidays);
+  }, [settings.ukRegion, fetchedBankHolidays]);
+
   useEffect(() => {
     const region = settings.ukRegion || 'england-and-wales';
     const resolved = resolveBankHolidaysForYear(
@@ -403,7 +409,6 @@ function useProvideFinanceData() {
       fetchedBankHolidays,
       fetchedBankHolidaysMap,
     );
-    setBankHolidaysList(resolved.dates);
     setBankHolidaysMap(resolved.map);
 
     const calculatedWeekends = calculateWeekends(settings.taxYear);
@@ -3777,7 +3782,6 @@ function useProvideFinanceData() {
     fetchedBankHolidays,
     fetchedBankHolidaysMap,
     bankHolidaysList,
-    setBankHolidaysList,
     bankHolidaysMap,
     setBankHolidaysMap,
     breakdownRateMode,

@@ -43,8 +43,8 @@ const ACCEPT = '.pdf,.csv,.ofx,.qfx,application/pdf,text/csv,text/plain';
 
 /** Every way of putting something into Finance, behind one button: a typed line, a form, or a file dropped anywhere. */
 export function AddHost({ asked, onImportHoldings }: {
-  /** Goes up by one each time an Add button is pressed. */
-  asked: number;
+  /** A new one each time Add is pressed, with the day a payment was made if it was pressed on one. */
+  asked: { day?: string } | null;
   onImportHoldings: ImportHoldings;
 }) {
   const { mockTransactions, bankAccounts, goals, unloaded } = useFinanceData();
@@ -58,7 +58,7 @@ export function AddHost({ asked, onImportHoldings }: {
   const [answered, setAnswered] = useState(asked);
   if (answered !== asked) {
     setAnswered(asked);
-    open({ what: 'menu' });
+    if (asked) open({ what: 'menu' });
   }
   // The notice outlives this draw, and the page may have changed by the time it is pressed.
   const navigate = useNavigate();
@@ -115,10 +115,10 @@ export function AddHost({ asked, onImportHoldings }: {
             <SheetTitle>Add</SheetTitle>
             <SheetDescription className="sr-only">Type a payment, pick what to add, or choose a file.</SheetDescription>
           </SheetHeader>
-          <AddMenu onAdd={add} onPayment={() => { if (!noPayments()) open({ what: 'payment' }); }} onFiles={files => { void takeFiles(files); }} onLeave={() => setOpened(null)} />
+          <AddMenu key={run} day={asked?.day} onAdd={add} onPayment={() => { if (!noPayments()) open({ what: 'payment' }); }} onFiles={files => { void takeFiles(files); }} onLeave={() => setOpened(null)} />
         </PillCardContent>
       </Sheet>
-      <AddPaymentSheet key={`payment-${run}`} open={opened?.what === 'payment'} onOpenChange={close} onAdd={add} categories={categories} bankAccounts={bankAccounts} goals={goals} />
+      <AddPaymentSheet key={`payment-${run}`} day={asked?.day} open={opened?.what === 'payment'} onOpenChange={close} onAdd={add} categories={categories} bankAccounts={bankAccounts} goals={goals} />
       <Suspense fallback={null}>
         {opened?.what === 'statement' && (
           <StatementImportDialog key={run} open onOpenChange={close} file={opened.file} transactions={mockTransactions} bankAccounts={bankAccounts} formatGBP={formatGBP} onImport={(list, count) => { updateTransactions(list); imported(count); }} />
@@ -137,7 +137,9 @@ export function AddHost({ asked, onImportHoldings }: {
   );
 }
 
-function AddMenu({ onAdd, onPayment, onFiles, onLeave }: {
+function AddMenu({ day, onAdd, onPayment, onFiles, onLeave }: {
+  /** Typed payments are for this day unless they name another. */
+  day?: string;
   onAdd: (payment: MockTransaction) => void;
   onPayment: () => void;
   onFiles: (files: File[]) => void;
@@ -152,7 +154,7 @@ function AddMenu({ onAdd, onPayment, onFiles, onLeave }: {
   const [category, setCategory] = useState('');
   const [account, setAccount] = useState(() => lastAccountOf(mockTransactions, bankAccounts) ?? 'none');
   const today = toISODate(new Date());
-  const read = useMemo(() => parseQuickPayment(line, today, name => isShop(name, mockTransactions)), [line, today, mockTransactions]);
+  const read = useMemo(() => parseQuickPayment(line, today, name => isShop(name, mockTransactions), day), [line, day, today, mockTransactions]);
   const guess = useMemo(
     () => (read ? lastCategoryOf(read.name, read.moneyIn, mockTransactions) || (read.moneyIn ? 'Income' : 'Other') : ''),
     [read, mockTransactions],
@@ -186,8 +188,8 @@ function AddMenu({ onAdd, onPayment, onFiles, onLeave }: {
     <>
       <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); add(); }}>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Type a payment
-          <Input value={line} onChange={e => setLine(e.target.value)} placeholder="12.50 coffee yesterday" autoComplete="off" enterKeyHint="done" maxLength={200} className="min-h-12 text-base text-foreground" />
+          {day && day !== today ? `Type a payment for ${dayLabel(day, today)}` : 'Type a payment'}
+          <Input value={line} onChange={e => setLine(e.target.value)} placeholder={day && day !== today ? '12.50 coffee' : '12.50 coffee yesterday'} autoComplete="off" enterKeyHint="done" maxLength={200} className="min-h-12 text-base text-foreground" />
         </label>
         {/* Always there, or the first reading would not be spoken. */}
         <p aria-live="polite" className="sr-only">{read && `${read.name}, ${read.moneyIn ? 'money in ' : ''}${formatGBP(read.amount)}, ${dayLabel(read.date, today)}`}</p>

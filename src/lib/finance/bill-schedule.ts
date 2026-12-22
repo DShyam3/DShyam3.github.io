@@ -25,13 +25,13 @@ export interface BillOccurrence {
   linkedAccountId?: string;
   /** The credit card account this bill pays off. */
   paysAccountId?: string;
+  /** The bank shows a payment for this date. */
+  banked?: true;
   emoji?: string;
   provider?: string;
   category?: string;
 }
 
-/** Nothing earlier than 0000-01-01 is a valid YYYY-MM-DD. */
-const FIRST_DAY = epochDay('0000-01-01')!;
 /**
  * A payment settles the date it is up to this many days before, and the dates
  * after it up to the next date's window: seven for a monthly, quarterly or
@@ -39,8 +39,14 @@ const FIRST_DAY = epochDay('0000-01-01')!;
  * weekly one, since seven would swallow the whole period.
  */
 const earlyDays = (bill: RecurringBill): number => bill.frequency === 'weekly' ? 3 : 7;
-/** Long enough to reach back one annual period from any date. */
-const LOOK_BACK_DAYS = 400;
+/** Long enough to reach the next date of an annual bill from any date. */
+const PERIOD_DAYS = 400;
+
+/** Bill id to every day the bank took it, newest first. */
+export type BillEvidence = ReadonlyMap<string, readonly string[]>;
+
+export const evidenceOf = (payments: ReadonlyMap<string, readonly { date: string }[]>): BillEvidence =>
+  new Map([...payments].map(([id, list]) => [id, list.map(payment => payment.date)] as const));
 
 const compare = (left: string, right: string): number => left < right ? -1 : left > right ? 1 : 0;
 
@@ -108,14 +114,15 @@ const toOccurrence = (bill: RecurringBill, date: string, status: BillOccurrenceS
  *
  * Status, in this order:
  *  - paid: the date is not after the bill's confirmed coverage (recurringCoverage).
- *  - seen: bank evidence settles it. `evidence` maps bill id to the date of the
- *    latest matching bank payment (the caller builds it from
- *    recurringPaymentEvidence). A payment settles the one date whose window
- *    holds it: from `early` days before that date up to `early` days before the
- *    next one (`early` is seven days, three for a weekly bill). If coverage
- *    already pays that date, the payment settles nothing. Which date that is
- *    depends only on the bill, its coverage and the payment, never on `from`,
- *    so a calendar and a forecast looking at different ranges agree. A payment
+ *  - seen: bank evidence settles it. `evidence` holds every matching bank
+ *    payment (the caller builds it from recurringPayments): with the latest
+ *    alone, last month's date would turn overdue the day this month's is paid.
+ *    A payment settles the one date whose window holds it: from `early` days
+ *    before that date up to `early` days before the next one (`early` is seven
+ *    days, three for a weekly bill). If coverage already pays that date, the
+ *    payment settles nothing. Which date that is depends only on the bill, its
+ *    coverage and the payment, never on `from`, so a calendar and a forecast
+ *    looking at different ranges agree. A payment
  *    dated after `today`, or on or before the bill's lastPaidDate (the payment
  *    the owner already ticked), settles nothing. Known limit: a payment for a
  *    missed date that arrives within `early` days of the next date reads as
@@ -125,6 +132,7 @@ const toOccurrence = (bill: RecurringBill, date: string, status: BillOccurrenceS
  *    the previous one is unticked, which is the common case.
  *  - overdue: before today.
  *  - due: today or later.
+ * Whatever the status, `banked` says the bank shows a payment for that date.
  * Invalid `from`, `to` or `today`, or from after to, give no results.
  */
 export const scheduleBills = (
@@ -132,7 +140,7 @@ export const scheduleBills = (
   from: string,
   to: string,
   today: string,
-  evidence: ReadonlyMap<string, string> = new Map(),
+  evidence: BillEvidence = new Map(),
 ): { occurrences: BillOccurrence[]; unplaced: RecurringBill[] } => {
   const fromDay = epochDay(from);
   const todayDay = epochDay(today);
@@ -146,10 +154,13 @@ export const scheduleBills = (
   for (const bill of bills) {
     if (!isActiveRecurring(bill)) continue;
 
-    // The latest bank payment that has happened. A weekly bill's dates count from it.
-    const rawPayment = evidence.get(bill.id);
-    const paymentDay = rawPayment === undefined ? undefined : epochDay(rawPayment);
-    const payment = paymentDay !== undefined && paymentDay <= todayDay ? rawPayment : undefined;
+    const payments = (evidence.get(bill.id) ?? []).flatMap(date => {
+      const day = epochDay(date);
+      return day !== undefined && day <= todayDay ? [day] : [];
+    });
+    // A weekly bill's dates count from the latest one.
+    const latest = payments.length > 0 ? Math.max(...payments) : undefined;
+    const payment = latest === undefined ? undefined : isoOfEpochDay(latest);
     if (!isPlaceable(bill, from, payment)) { unplaced.push(bill); continue; }
 
     const coverage = recurringCoverage(bill);
@@ -158,28 +169,43 @@ export const scheduleBills = (
 
     // The payment the owner ticked is already in the coverage; counting it again would settle the next date too.
     const confirmedDay = bill.lastPaidDate ? epochDay(bill.lastPaidDate) : undefined;
-    let settled: string | undefined;
-    if (payment !== undefined && (confirmedDay === undefined || paymentDay! > confirmedDay)) {
-      const reach = paymentDay! + earlyDays(bill);
-      const candidates = billOccurrences(
-        bill, isoOfEpochDay(Math.max(FIRST_DAY, reach - LOOK_BACK_DAYS)), isoOfEpochDay(reach), payment,
-      );
-      // A date coverage already pays stays paid (checked first below), so a payment that belongs to one settles nothing.
-      settled = candidates[candidates.length - 1];
-    }
+    const counts = (day: number): boolean => confirmedDay === undefined || day > confirmedDay;
+    const early = earlyDays(bill);
 
-    for (const date of billOccurrences(bill, from, to, payment)) {
+    const dates = billOccurrences(bill, from, isoOfEpochDay(toDay + PERIOD_DAYS), payment);
+    dates.forEach((date, i) => {
+      if (date > to) return;
+      const day = epochDay(date)!;
+      const next = dates[i + 1] === undefined ? Infinity : epochDay(dates[i + 1]!)!;
+      const inWindow = payments.filter(paid => paid >= day - early && paid < next - early);
       const status: BillOccurrenceStatus = isPaid(date) ? 'paid'
         // A weekly bill's dates count from the latest payment, so the weeks before it were not left owing.
-        : date === settled || (bill.frequency === 'weekly' && settled !== undefined && date < settled) ? 'seen'
-        : epochDay(date)! < todayDay ? 'overdue'
+        : inWindow.some(counts) || (bill.frequency === 'weekly' && latest !== undefined && counts(latest) && day < latest) ? 'seen'
+        : day < todayDay ? 'overdue'
         : 'due';
-      occurrences.push(toOccurrence(bill, date, status));
-    }
+      occurrences.push({ ...toOccurrence(bill, date, status), ...(inWindow.length > 0 ? { banked: true as const } : {}) });
+    });
   }
 
   occurrences.sort((a, b) => compare(a.date, b.date) || compare(a.name, b.name) || compare(a.billId, b.billId));
   return { occurrences, unplaced };
+};
+
+/** How many of a weekly bill's dates this month are settled, and how many are missed or still to come, by bill id. */
+export const weeksThisMonth = (
+  bills: readonly RecurringBill[],
+  today: string,
+  evidence: BillEvidence = new Map(),
+): Map<string, { paid: number; left: number }> => {
+  const weeks = new Map<string, { paid: number; left: number }>();
+  const month = today.slice(0, 7);
+  const last = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  for (const { billId, status } of scheduleBills(bills.filter(b => b.frequency === 'weekly'), `${month}-01`, `${month}-${last}`, today, evidence).occurrences) {
+    const here = weeks.get(billId) ?? { paid: 0, left: 0 };
+    here[status === 'paid' || status === 'seen' ? 'paid' : 'left'] += 1;
+    weeks.set(billId, here);
+  }
+  return weeks;
 };
 
 /**
@@ -191,7 +217,7 @@ export const scheduleBills = (
 export const settledBillIdsForCurrentMonth = (
   bills: readonly RecurringBill[],
   today: string,
-  evidence: ReadonlyMap<string, string> = new Map(),
+  evidence: BillEvidence = new Map(),
 ): Set<string> => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) return new Set();
   const year = Number(today.slice(0, 4));

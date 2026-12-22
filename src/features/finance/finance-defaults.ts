@@ -436,12 +436,14 @@ export const isDueThisMonth = (bill: RecurringBill, currentMonth: number) => {
 /**
  * This month's bills added up. `settledIds` holds both the owner's ticks and
  * payments the bank shows. `isPaid` alone will not do: until its due day an
- * annual bill still reads as paid from last year.
+ * annual bill still reads as paid from last year. A weekly bill counts once for
+ * each of its weeks in `weeks` (`weeksThisMonth`), and once without it.
  */
 export const billsThisMonth = (
   bills: readonly RecurringBill[],
   currentMonth: number,
   settledIds: ReadonlySet<string>,
+  weeks: ReadonlyMap<string, { paid: number; left: number }> = new Map(),
 ): { total: number; paid: number; left: number; count: number; paidCount: number } => {
   let total = 0;
   let paid = 0;
@@ -450,12 +452,11 @@ export const billsThisMonth = (
   for (const bill of bills) {
     if ((bill.status && bill.status !== 'active') || !isDueThisMonth(bill, currentMonth)) continue;
     const pence = Math.round(bill.amount * 100);
-    total += pence;
+    const times = weeks.get(bill.id) ?? (settledIds.has(bill.id) ? { paid: 1, left: 0 } : { paid: 0, left: 1 });
+    total += pence * (times.paid + times.left);
+    paid += pence * times.paid;
     count += 1;
-    if (settledIds.has(bill.id)) {
-      paid += pence;
-      paidCount += 1;
-    }
+    if (times.left === 0) paidCount += 1;
   }
   return { total: total / 100, paid: paid / 100, left: (total - paid) / 100, count, paidCount };
 };

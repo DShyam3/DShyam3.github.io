@@ -75,6 +75,14 @@ describe('monthRows', () => {
     ]);
   });
 
+  it('shows the first week of a weekly bill that is not settled, and ticks only one that has come', () => {
+    const cleaner = bill({ id: 'cleaner', frequency: 'weekly' });
+    const row = (seen: string, today: string) => monthRows([cleaner], 12, new Set(['cleaner']), today, new Map([['cleaner', [seen]]]))[0]!;
+    expect(row('2026-12-15', '2026-12-22')).toMatchObject({ date: '2026-12-22', status: 'due', noTick: false });
+    expect(row('2026-12-22', '2026-12-22')).toMatchObject({ date: '2026-12-29', status: 'due', noTick: true });
+    expect(row('2026-12-29', '2026-12-30')).toMatchObject({ date: '2026-12-29', status: 'seen' });
+  });
+
   it('is empty with no bills', () => {
     expect(monthRows([], 12, new Set(), TODAY)).toEqual([]);
   });
