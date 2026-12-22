@@ -36,7 +36,7 @@ import {
   type LikelySeenLanguages,
   type LoggedState,
 } from './discovery';
-import { blendCurrentPicks, currentSources, fillSeries, seriesMatchSources, shownCurrentFirst } from './current-picks';
+import { blendCurrentPicks, currentSources, fillSeries, SERIES_MATCH_BATCHES, seriesMatchSources, shownCurrentFirst } from './current-picks';
 import { discoverySourceOptions } from './discovery-source-cache';
 import {
   buildOrderView,
@@ -119,12 +119,9 @@ function useSourceMatches(sources: Source[], enabled: boolean, show: boolean) {
       ...discoverySourceOptions(endpoint, params, () => request<TMDBSearchResponse>(endpoint, params)),
       enabled,
     })),
-    combine: (results) => ({
-      pending: results.some(result => result.isLoading),
-      items: results.flatMap(({ data, dataUpdatedAt }, i) =>
-        show && data && Array.isArray(data.results) && Date.now() - dataUpdatedAt < MAX_PERSISTED_AGE_MS
-          ? sourceItems(sources[i], data) : []),
-    }),
+    combine: (results) => results.flatMap(({ data, dataUpdatedAt }, i) =>
+      show && data && Array.isArray(data.results) && Date.now() - dataUpdatedAt < MAX_PERSISTED_AGE_MS
+        ? sourceItems(sources[i], data) : []),
   });
 }
 
@@ -249,9 +246,9 @@ export function useDiscovery(type: LibraryType, visible: {
   const movieRecommendations = useDiscoveryPages(recommendationFeed('movie', movieSeeds));
   const tvRecommendations = useDiscoveryPages(recommendationFeed('tv', tvSeeds));
   const preview = libraryReady && visible.recommendations;
-  const { items: firstFilms } = useSourceMatches(preview && type !== 'tv' && movieRecommendations.isPending
+  const firstFilms = useSourceMatches(preview && type !== 'tv' && movieRecommendations.isPending
     ? seedSources(movieSeeds, 0, 'movie') : [], !answersSettled, movieRecommendations.isLoading);
-  const { items: firstShows } = useSourceMatches(preview && type !== 'movie' && tvRecommendations.isPending
+  const firstShows = useSourceMatches(preview && type !== 'movie' && tvRecommendations.isPending
     ? seedSources(tvSeeds, 0, 'tv') : [], !answersSettled, tvRecommendations.isLoading);
 
   const start = todayLocal(today);
@@ -761,7 +758,7 @@ export function useDiscovery(type: LibraryType, visible: {
   const feedsStarted = feedsReady &&
     (type === 'tv' || !movieRecommendations.isPending || movieRecommendations.isLoading) &&
     (type === 'movie' || !tvRecommendations.isPending || tvRecommendations.isLoading);
-  const { items: current } = useSourceMatches(
+  const current = useSourceMatches(
     visible.recommendations ? currentSources(type, start, feedsStarted) : [],
     // Let cached library matches restore before trends can claim the first slots.
     true, feedsStarted,
@@ -885,12 +882,35 @@ export function useDiscovery(type: LibraryType, visible: {
   const seriesSources = useMemo(() =>
     type === 'tv' && visible.recommendations && feedsReady && seriesTaste ? seriesMatchSources(seriesTaste, week) : [],
   [type, visible.recommendations, feedsReady, seriesTaste, week]);
-  const seriesPool = useSourceMatches(seriesSources, directMatches.length < TARGET_RECOMMENDATIONS, true);
-  const recommendations = useMemo(() => seriesPool.items.length
-    ? fillSeries(directMatches, seriesPool.items, liveTaste.tv, knownKeys, alreadyWatchedKeys,
-      recommendationsOrderByType.current.tv, TARGET_RECOMMENDATIONS, start)
-    : directMatches,
-  [directMatches, seriesPool.items, liveTaste.tv, knownKeys, alreadyWatchedKeys, start]);
+  // A click on an empty grid is a new request even when the target stays at twelve.
+  const [seriesRequest, setSeriesRequest] = useState({ target: TARGET_RECOMMENDATIONS });
+  const seriesTarget = seriesRequest.target;
+  const seriesEnabled = seriesSources.length > 0 && directMatches.length < seriesTarget;
+  const seriesPool = useDiscoveryPages({
+    queryKey: ['watchlist', 'discovery', 'series-matches', week, isAdmin, seriesSources[0]?.params],
+    enabled: seriesEnabled,
+    staleTime: Infinity,
+    limit: SERIES_MATCH_BATCHES,
+    context: seriesTaste ?? liveTaste.tv,
+    sources: (profile, index) => index === 0 ? seriesSources : seriesMatchSources(profile, week, index),
+    read: request<TMDBSearchResponse>,
+  });
+  const { items: recommendations, hasSpare } = useMemo(() => {
+    if (!seriesSources.length || !seriesPool.data) return { items: directMatches, hasSpare: false };
+    return fillSeries(directMatches, seriesPool.data.pages.flatMap(page => page.items), liveTaste.tv,
+      knownKeys, alreadyWatchedKeys, recommendationsOrderByType.current.tv, seriesTarget, start);
+  }, [directMatches, seriesSources, seriesPool.data, liveTaste.tv, knownKeys, alreadyWatchedKeys, seriesTarget, start]);
+
+  // A whole batch may already be skipped. Bound the extra reads even when nothing qualifies.
+  const seriesRounds = useRef(new Set<number>());
+  const seriesBatches = seriesPool.data?.pages.length ?? 0;
+  const { fetchNextPage: nextSeries, hasNextPage: moreSeries, isFetching: readingSeries, isError: seriesFailed } = seriesPool;
+  useEffect(() => {
+    if (!seriesEnabled || recommendations.length >= seriesRequest.target || readingSeries || seriesFailed || !moreSeries) return;
+    if (seriesRounds.current.size >= AUTO_PAGE_CAP || seriesRounds.current.has(seriesBatches)) return;
+    seriesRounds.current.add(seriesBatches);
+    void nextSeries({ cancelRefetch: false });
+  }, [seriesEnabled, recommendations.length, seriesRequest, seriesBatches, readingSeries, seriesFailed, moreSeries, nextSeries]);
   const upcomingCurated = useMemo(() => {
     if (!visible.upcoming || !answersSettled) return [];
     const curated = curateDiscovery(
@@ -1111,9 +1131,14 @@ export function useDiscovery(type: LibraryType, visible: {
     failed: isError,
     partlyFailed,
     upcomingFailed: upcoming.isError || Boolean(upcoming.data?.pages.some((page) => page.failed)),
-    hasMore,
-    loadingMore: loadingMore || (seriesPool.pending && recommendations.length === 0),
-    loadMore: () => {
+    hasMore: hasMore || hasSpare || (seriesSources.length > 0 && (!seriesPool.data || moreSeries)),
+    loadingMore: loadingMore || (seriesEnabled && readingSeries && recommendations.length < seriesTarget),
+    loadMore: (afterSkip = false) => {
+      if (type === 'tv') {
+        seriesRounds.current.clear();
+        setSeriesRequest({ target: afterSkip ? TARGET_RECOMMENDATIONS : recommendations.length + TARGET_RECOMMENDATIONS });
+        if (seriesFailed) loadNext(seriesPool);
+      }
       for (const q of activeQueries) loadNext(q);
     },
     // Only after a total failure, which is one page: refetching every loaded

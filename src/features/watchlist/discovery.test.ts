@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blendCurrentPicks, currentSources, fillSeries, seriesMatchSources, shownCurrentFirst } from './current-picks';
+import { blendCurrentPicks, currentSources, fillSeries, SERIES_MATCH_BATCHES, seriesMatchSources, shownCurrentFirst } from './current-picks';
 import { LIKELY_SEEN_POOL_PAGES, LIKELY_SEEN_TOP_PAGES, admitWildcards, curateDiscovery, discoverySeeds, filmGroupsNeeded, forYouTiles, previewRecommendations, justLoggedSeeds, loggedStates, SEED_LIMITS, franchiseUpcomingItems, interleaveBySeed, interleaveFreshBySeed, interleaveUpcoming, keepFirstSeenOrder, keepHeldInPlace, LIKELY_SEEN_LANGUAGE_MIN_VOTES, likelySeenConsensus, likelySeenLanguage, likelySeenPoolPageItems, likelySeenPoolSources, likelySeenStillPaging, likelySeenTmdbPage, upcomingGenreParams, upcomingRelevanceScore, type DiscoveryItem } from './discovery';
 import { buildTasteProfiles, tasteTitles } from './taste-profile';
 import { hiddenFromSuggestionKeys, type DismissalAnswer, type DismissalAnswers } from './discovery-answers';
@@ -620,14 +620,23 @@ describe('popular series matches', () => {
       series(7, { genre_ids: [35] }), series(8, { first_air_date: '' }), series(11),
       ...Array.from({ length: 20 }, (_, i) => series(11 + i))];
     const grid = fillSeries([series(1), series(2)], pool, taste, hidden, new Set(['tv:5']), new Map(), 12, today);
-    expect(grid.map(item => item.id)).toEqual([1, 2, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(grid.items.map(item => item.id)).toEqual([1, 2, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(grid.hasSpare).toBe(true);
+  });
+
+  it('keeps Show more available until eligible matches on the last page are exhausted', () => {
+    const seen = new Map<string, number>();
+    const pool = [series(1), series(2), series(3)];
+    const grid = (target: number) => fillSeries([], pool, taste, new Set(['tv:3']), new Set(), seen, target, today);
+    expect(grid(1).hasSpare).toBe(true);
+    expect(grid(2)).toMatchObject({ items: [{ id: 1 }, { id: 2 }], hasSpare: false });
   });
 
   it('ranks unshown series, keeps visible ones when more matches arrive, and refills a gap', () => {
     const seen = new Map<string, number>();
     const pool = [series(2, { original_language: 'fr' }), series(3), series(4)];
     const ids = (direct: DiscoveryItem[], hidden: string[] = []) =>
-      fillSeries(direct, pool, taste, new Set(hidden), new Set(), seen, 2, today).map(item => item.id);
+      fillSeries(direct, pool, taste, new Set(hidden), new Set(), seen, 2, today).items.map(item => item.id);
     expect(ids([series(1)])).toEqual([1, 3]);
     expect([...seen.keys()]).toEqual(['tv:1', 'tv:3']);
     expect(ids([series(1), series(5)])).toEqual([1, 3, 5]);
@@ -650,6 +659,37 @@ describe('popular series matches', () => {
         'first_air_date.lte': '1970-05-07', 'vote_count.gte': '100', include_adult: 'false', sort_by: 'popularity.desc',
       },
     });
+  });
+
+  it('continues past the weekly wrap and exhausts all sixty pages without repeats', () => {
+    const batch = (index: number) => seriesMatchSources(taste, 18, index).map(s => Number(s.params.page));
+    const batches = Array.from({ length: SERIES_MATCH_BATCHES }, (_, index) => batch(index));
+    expect(batches.every(pages => pages.length === 3)).toBe(true);
+    expect(batches.flat()).toEqual([1, 20, ...Array.from({ length: 18 }, (_, i) => i + 2),
+      ...Array.from({ length: 40 }, (_, i) => i + 21)]);
+    expect(batch(-1)).toEqual([]);
+    expect(batch(SERIES_MATCH_BATCHES)).toEqual([]);
+  });
+
+  it('keeps skipped batches hidden when Show more advances from zero and then expands the grid', () => {
+    const seen = new Map<string, number>();
+    const blocked = new Set<string>();
+    const pool: DiscoveryItem[] = [];
+    const ids = (target: number) => fillSeries([], pool, taste, blocked, new Set(), seen, target, today).items.map(item => item.id);
+    for (let batch = 0; batch < 4; batch++) {
+      for (const source of seriesMatchSources(taste, 18, batch)) {
+        const id = Number(source.params.page);
+        pool.push(series(id));
+        if (batch < 3) blocked.add(`tv:${id}`);
+      }
+      if (batch < 3) expect(ids(12)).toEqual([]);
+    }
+    expect(ids(12)).toEqual([9, 10, 11]);
+    pool.push(...Array.from({ length: 30 }, (_, i) => series(i + 100)));
+    const first = ids(12);
+    expect(first).toHaveLength(12);
+    expect(ids(24).slice(0, 12)).toEqual(first);
+    expect(ids(24)).toHaveLength(24);
   });
 
   it('requires a genre above the threshold and leaves an unknown language open', () => {

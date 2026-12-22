@@ -926,7 +926,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
                   discovery.skipMany(forYou.filter((item) => !likelySeenKeys.has(tileKey(item))));
                   discovery.skipMany(forYou.filter((item) => likelySeenKeys.has(tileKey(item))), 'likely_seen');
                   mightLikeRef.current?.focus({ preventScroll: true });
-                  if (discovery.hasMore && !discovery.loadingMore) discovery.loadMore();
+                  if (discovery.hasMore) discovery.loadMore(true);
                 }}
               >
                 <X aria-hidden="true" className="h-4 w-4" />
@@ -934,7 +934,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
               </Button>
             )}
             {forYouSettled && discovery.hasMore && (
-              <Button variant="outline" onClick={discovery.loadMore} disabled={discovery.loadingMore}>
+              <Button variant="outline" onClick={() => discovery.loadMore()} disabled={discovery.loadingMore}>
                 {discovery.loadingMore ? 'Loading…' : 'Show more suggestions'}
               </Button>
             )}

@@ -32,7 +32,10 @@ export function currentSources(type: LibraryType, today: string, includeRecent =
   });
 }
 
-export function seriesMatchSources(profile: TasteProfile, week: number): DiscoverySource[] {
+export const SERIES_MATCH_BATCHES = 20;
+
+export function seriesMatchSources(profile: TasteProfile, week: number, index = 0): DiscoverySource[] {
+  if (!Number.isInteger(index) || index < 0 || index >= SERIES_MATCH_BATCHES) return [];
   const avoided = new Set(avoidedGenres(profile));
   const excluded: number[] = [];
   const liked: { id: number; weight: number }[] = [];
@@ -50,7 +53,13 @@ export function seriesMatchSources(profile: TasteProfile, week: number): Discove
   const language = [...profile.language].filter(([code, weight]) => code !== 'xx' && weight > 0)
     .sort(([, a], [, b]) => b - a)[0]?.[0];
   const cutoff = new Date(week * 7 * 86_400_000).toISOString().slice(0, 10);
-  return [1, 2 + week % 19, 2 + (week + 1) % 19].map(page => ({
+  // Page one leads, pages 2–20 rotate weekly, then deeper pages run in order.
+  const rotation = ((week % 19) + 19) % 19;
+  const pages = [1, 2, 3].map(offset => {
+    const page = index * 3 + offset;
+    return page === 1 || page > 20 ? page : 2 + (rotation + page - 2) % 19;
+  });
+  return pages.map(page => ({
     endpoint: 'discover/tv', media: 'tv', kind: 'recommendation',
     seedKey: 'series:popular', shortReason: 'Popular in your genres',
     reason: 'Popular on TMDB in genres you like',
@@ -88,7 +97,10 @@ export function fillSeries(
   }
   const room = Math.max(0, target - direct.length - held.length);
   const fresh = ranked.sort((a, b) => b.score - a.score).slice(0, room).map(row => row.item);
-  return keepFirstSeenOrder([...direct, ...held, ...fresh], keyOf, seen);
+  return {
+    items: keepFirstSeenOrder([...direct, ...held, ...fresh], keyOf, seen),
+    hasSpare: ranked.length > room,
+  };
 }
 
 type Shown = ReadonlyMap<string, ReadonlySet<number>>;
