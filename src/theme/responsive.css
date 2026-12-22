@@ -159,6 +159,10 @@
   -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 1px 0 hsl(var(--border) / .45);
 }
+/* Controls a phone has elsewhere (Finance's menu is its bottom bar) leave no empty band. */
+@media (max-width: 1023.98px) {
+  .app-toolbar:has(> .wide-only) { display: none; }
+}
 header.app-header { padding-block: .75rem; }
 .app-header .dot-matrix-text-md { font-size: 1.4rem; }
 .app-header .dot-matrix-text-sm { font-size: 1.15rem; }
@@ -226,7 +230,7 @@ footer.app-footer { padding-block: .75rem; }
 @media (any-pointer: coarse), (hover: none) {
   .card-actions, .travel-remove-btn, .city-remove-btn { opacity: 1; }
   .app-shell :is(button, [role="combobox"], .nav-link),
-  .glass-dialog :is(button, [role="combobox"]),
+  :is(.glass-dialog, .pill-card) :is(button, [role="combobox"]),
   [data-sonner-toast] [data-close-button],
   [cmdk-root] :is(button, [cmdk-item]),
   [data-vaul-drawer] :is(button, a, [role="combobox"]),

@@ -18,14 +18,15 @@ export default {
       },
     },
     extend: {
-      // Both names resolve to Space Mono -- see src/theme/README.md. The site
-      // has two faces: Doto (display, via DotMatrixText) and Space Mono (read).
+      // All three read --font-body, so a look can swap the face (src/theme/README.md).
       fontFamily: {
-        serif: ['"Space Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
-        sans: ['"Space Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
-        mono: ['"Space Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
-        matrix: ['Doto', 'monospace'],
+        serif: ['var(--font-body)'],
+        sans: ['var(--font-body)'],
+        mono: ['var(--font-body)'],
+        matrix: ['var(--font-matrix)'],
       },
+      fontWeight: { bold: 'var(--weight-bold, 700)' },
+      boxShadow: { card: 'var(--shadow-card)', 'card-hover': 'var(--shadow-card-hover)', raised: 'var(--shadow-raised)' },
       colors: {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
@@ -56,6 +57,7 @@ export default {
           DEFAULT: 'hsl(var(--popover))',
           foreground: 'hsl(var(--popover-foreground))',
         },
+        well: 'hsl(var(--well))',
         card: {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
@@ -76,6 +78,10 @@ export default {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
+        // Set by the card look; Tailwind's own sizes elsewhere.
+        xl: 'var(--radius-xl, 0.75rem)',
+        '2xl': 'var(--radius-2xl, 1rem)',
+        '3xl': 'var(--radius-3xl, 1.5rem)',
       },
       keyframes: {
         'accordion-down': {

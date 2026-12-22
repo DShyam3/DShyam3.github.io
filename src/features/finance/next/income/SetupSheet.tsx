@@ -2,9 +2,9 @@ import { useRef, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Switch } from '@/components/ui/switch';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { useToast } from '@/hooks/use-toast';
 import { beginSave } from '@/lib/load-metrics';
 import { cn } from '@/lib/utils';
@@ -20,8 +20,9 @@ import { useFinanceData } from '../../FinanceDataContext';
 import type { FinanceSettings } from '../../finance-types';
 import { MINIMUM_LEAVE_BEFORE_BANK_HOLIDAYS, USUAL_BANK_HOLIDAYS } from './minimums-model';
 import { incomeTaxRows, loanRows, niRows } from './tax-rates-model';
+import { Label, SEG_OFF, SEG_ON } from '../ui';
 
-const CHOICE = 'inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-lg px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const CHOICE = 'inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 // Important: responsive.css sets the trigger's min-height outside any layer, which beats a plain utility.
 const SELECT = '!min-h-11 w-auto gap-2 rounded-lg text-sm text-foreground';
 const NUM = 'min-h-11 w-16 text-center tabular-nums';
@@ -87,7 +88,7 @@ export const aria = (id: string, msg?: string, error?: string) => ({
 
 export const Group = ({ title, children }: { title: string; children: ReactNode }) => (
   <fieldset className="flex flex-col">
-    <legend className="pb-1"><DotMatrixText text={title} size="xs" /></legend>
+    <legend className="pb-1"><Label>{title}</Label></legend>
     {children}
   </fieldset>
 );
@@ -99,7 +100,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   onChange: (v: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex min-w-0 flex-1 gap-1 rounded-xl bg-muted p-1">
+    <div role="radiogroup" aria-label={label} className="flex min-w-0 flex-1 gap-1 rounded-full bg-muted p-1">
       {options.map(o => (
         <button
           key={o.key}
@@ -107,7 +108,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
           role="radio"
           aria-checked={value === o.key}
           onClick={() => onChange(o.key)}
-          className={cn(CHOICE, value === o.key ? 'bg-card font-bold text-foreground shadow-sm' : 'text-muted-foreground')}
+          className={cn(CHOICE, value === o.key ? SEG_ON : SEG_OFF)}
         >
           {o.label}
         </button>
@@ -146,10 +147,10 @@ function TaxRates({ region, loan, onMoreSettings }: {
   onMoreSettings: () => void;
 }) {
   const sections: { title: string; rows: { key: string; label: string; note: string; rate: number }[] }[] = [
-    { title: 'INCOME TAX', rows: incomeTaxRows(region === 'scotland' ? 'scotland' : 'rUK').map(r => ({ ...r, note: r.upTo === null ? 'above' : `to ${formatWholeGBP(r.upTo)}` })) },
-    { title: 'NATIONAL INSURANCE', rows: niRows().map(r => ({ ...r, note: r.upTo === null ? 'above' : `to ${formatWholeGBP(r.upTo)}` })) },
+    { title: 'Income tax', rows: incomeTaxRows(region === 'scotland' ? 'scotland' : 'rUK').map(r => ({ ...r, note: r.upTo === null ? 'above' : `to ${formatWholeGBP(r.upTo)}` })) },
+    { title: 'National Insurance', rows: niRows().map(r => ({ ...r, note: r.upTo === null ? 'above' : `to ${formatWholeGBP(r.upTo)}` })) },
     {
-      title: 'STUDENT LOAN',
+      title: 'Student loan',
       rows: loanRows().map(r => ({
         key: r.plan,
         label: `${LOANS.find(l => l.key === r.plan)?.label ?? r.plan}${r.plan === loan ? ' · yours' : ''}`,
@@ -163,7 +164,7 @@ function TaxRates({ region, loan, onMoreSettings }: {
     <div data-reveal-figures="true" className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
       {sections.map(s => (
         <section key={s.title} aria-label={s.title.toLowerCase()} className="flex flex-col">
-          <DotMatrixText text={s.title} size="xs" />
+          <Label>{s.title}</Label>
           <table className="mt-1 w-full text-sm tabular-nums">
             <tbody>
               {s.rows.map(r => (
@@ -348,7 +349,7 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
 
       {/* Hidden, not unmounted, so the drafts survive a look at the rates. A class, since `flex` beats the hidden attribute. */}
       <div className={cn('min-h-0 flex-1 flex-col gap-4 overflow-y-auto [container-type:inline-size]', view === 'rates' ? 'hidden' : 'flex')}>
-        <Group title="PAY">
+        <Group title="Pay">
           <Row label="Salary" htmlFor="setup-salary" msg={errors.salary} error>
             <span className="relative">
               <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm">£</span>
@@ -364,7 +365,7 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
           </Row>
         </Group>
 
-        <Group title="PENSION AND LOAN">
+        <Group title="Pension and loan">
           <Row label="Pension" htmlFor="setup-pension" msg={errors.pension} error>
             <Input {...aria('setup-pension', undefined, errors.pension)} aria-label="Your pension, % of salary" inputMode="decimal" value={pension} onChange={e => setPension(e.target.value)} className={NUM} />
             <span>% you</span>
@@ -389,7 +390,7 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
           </Row>
         </Group>
 
-        <Group title="PAY AND LEAVE">
+        <Group title="Pay and leave">
           <Row label="Payday" htmlFor="setup-payday" msg={errors.payDay} error>
             <Pick a={{ id: 'setup-payday', 'aria-invalid': !!errors.payDay, 'aria-describedby': errors.payDay ? 'setup-payday-msg' : undefined }} value={schedule} options={SCHEDULES} onChange={v => setSchedule(v as typeof schedule)} />
             {schedule === 'monthly_date' && (
@@ -466,14 +467,14 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
       </div>
 
       <div className={cn('justify-end gap-2 border-t border-border pt-4', view === 'rates' ? 'hidden' : 'flex')}>
-        <button type="button" disabled={saving} onClick={onClose} className={cn('inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-muted-foreground', FOCUS)}>
+        <button type="button" disabled={saving} onClick={onClose} className={cn('inline-flex min-h-11 items-center rounded-full px-4 text-sm text-muted-foreground', FOCUS)}>
           Cancel
         </button>
         <button
           type="button"
           onClick={save}
           disabled={!valid || saving}
-          className={cn('inline-flex min-h-11 items-center rounded-lg bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50', FOCUS)}
+          className={cn('inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50', FOCUS)}
         >
           {saving ? 'Saving' : 'Save'}
         </button>
@@ -495,9 +496,9 @@ export function SetupSheet({ open, onOpenChange, onMoreSettings }: {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="flex w-full flex-col gap-4 sm:max-w-lg">
+      <PillCardContent className="sm:max-w-lg">
         <SetupBody key={seen.key} onClose={() => onOpenChange(false)} onMoreSettings={onMoreSettings} />
-      </SheetContent>
+      </PillCardContent>
     </Sheet>
   );
 }

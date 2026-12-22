@@ -1,5 +1,4 @@
 import { Fragment, useMemo, useState } from 'react';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { useEducation, useExperience } from '@/hooks/useResume';
 import { formatDate } from '@/lib/format-date';
 import { toISODate } from '@/lib/finance/dates';
@@ -9,6 +8,7 @@ import {
 import { findPayslipTransactionCandidates, unambiguousPayslipMatches } from '@/lib/finance/payslip-reconciliation';
 import { pensionTypeOn } from '@/lib/finance/student-loan';
 import { cn } from '@/lib/utils';
+import { CARD, Label } from '../ui';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { CareerGapRow, JobDialog, useCareer } from '../../components/EmploymentHistory';
 import { PayslipImportDialog } from '../../components/PayslipImportDialog';
@@ -37,7 +37,6 @@ const GROUPINGS = [
 ] as const;
 
 const ROW_LIMIT = 6;
-const card = 'rounded-2xl border border-border bg-card shadow-sm';
 const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 const tag = 'rounded-full px-2 py-1 text-xs';
 
@@ -130,10 +129,10 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
   const { summary: s } = scope;
   const est = (n: number) => `est. ${formatGBPNoPence(n)} full year`;
   const tiles = [
-    { label: 'TAKE-HOME', value: formatGBP(s.net), note: `${s.count} payslip${s.count === 1 ? '' : 's'}${projection ? ` · ${est(projection.net)}` : ''}`, tone: 'text-positive' },
-    { label: 'EARNED', value: formatGBP(s.gross), note: projection ? `gross · ${est(projection.gross)}` : 'gross, before anything comes off', tone: '' },
-    { label: 'TAX & NI', value: formatGBP(s.taxAndNi), note: `${s.gross > 0 ? `${((s.taxAndNi / s.gross) * 100).toFixed(1)}% of earned` : 'nothing earned yet'}${projection ? ` · ${est(projection.taxAndNi)}` : ''}`, tone: '' },
-    { label: 'PENSION', value: formatGBP(s.pension), note: `from your pay${projection && projection.pension > 0 ? ` · ${est(projection.pension)}` : ''}`, tone: '' },
+    { label: 'Take-home', value: formatGBP(s.net), note: `${s.count} payslip${s.count === 1 ? '' : 's'}${projection ? ` · ${est(projection.net)}` : ''}`, tone: 'text-positive' },
+    { label: 'Earned', value: formatGBP(s.gross), note: projection ? `gross · ${est(projection.gross)}` : 'gross, before anything comes off', tone: '' },
+    { label: 'Tax & NI', value: formatGBP(s.taxAndNi), note: `${s.gross > 0 ? `${((s.taxAndNi / s.gross) * 100).toFixed(1)}% of earned` : 'nothing earned yet'}${projection ? ` · ${est(projection.taxAndNi)}` : ''}`, tone: '' },
+    { label: 'Pension', value: formatGBP(s.pension), note: `from your pay${projection && projection.pension > 0 ? ` · ${est(projection.pension)}` : ''}`, tone: '' },
   ];
 
   return (
@@ -142,38 +141,38 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
         <h2 className="text-lg font-bold">Payslips</h2>
         {!notLoaded && <div className="flex flex-wrap items-center gap-2">
           {payslips.some(p => p.storagePath?.toLowerCase().endsWith('.pdf')) && (
-            <button type="button" onClick={() => setRescanOpen(true)} className={cn('inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
+            <button type="button" onClick={() => setRescanOpen(true)} className={cn('inline-flex min-h-11 items-center rounded-full px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
               Re-read PDFs
             </button>
           )}
-          <button type="button" onClick={onNewPayslip} className={cn('inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
+          <button type="button" onClick={onNewPayslip} className={cn('inline-flex min-h-11 items-center rounded-full px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
             Type one in
           </button>
-          <button type="button" onClick={() => setImportOpen(true)} className={cn('inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground', focus)}>
+          <button type="button" onClick={() => setImportOpen(true)} className={cn('inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground', focus)}>
             + Add payslip
           </button>
         </div>}
       </div>
 
       {notLoaded ? (
-        <div role="alert" className={cn(card, 'flex flex-col items-start gap-3 p-6')}>
+        <div role="alert" className={cn(CARD, 'flex flex-col items-start gap-3 p-6')}>
           <b>Payslips did not load</b>
           <p className="max-w-prose text-sm text-muted-foreground">Adding one now could overwrite a payslip that is stored but not shown, so try again first.</p>
-          <button type="button" onClick={retryUnloaded} className={cn('inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm', focus)}>
+          <button type="button" onClick={retryUnloaded} className={cn('inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm', focus)}>
             Try again
           </button>
         </div>
       ) : payslips.length === 0 ? (
-        <div className={cn(card, 'flex flex-col items-start gap-3 p-6')}>
+        <div className={cn(CARD, 'flex flex-col items-start gap-3 p-6')}>
           <b>No payslips yet</b>
           <p className="max-w-prose text-sm text-muted-foreground">
             Add a payslip PDF and it is read on this device, then archived privately. Its figures fill in the totals, tax and student loan checks here.
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => setImportOpen(true)} className={cn('inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm', focus)}>
+            <button type="button" onClick={() => setImportOpen(true)} className={cn('inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm', focus)}>
               Add your first payslip
             </button>
-            <button type="button" onClick={onNewPayslip} className={cn('inline-flex min-h-11 items-center rounded-lg px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
+            <button type="button" onClick={onNewPayslip} className={cn('inline-flex min-h-11 items-center rounded-full px-4 text-sm text-muted-foreground hover:text-foreground', focus)}>
               or type one in
             </button>
           </div>
@@ -181,13 +180,13 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
       ) : (
         <>
           {clearMatches.length > 0 && (
-            <div role="status" className={cn(card, 'flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm')}>
+            <div role="status" className={cn(CARD, 'flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm')}>
               <span className="min-w-0">
                 {clearMatches.length === 1
                   ? 'One payslip has exactly one deposit of its take-home on its pay date.'
                   : `${clearMatches.length} payslips each have exactly one deposit of their take-home on their pay date.`}
               </span>
-              <button type="button" disabled={confirming} onClick={() => void confirmClear()} className={cn('inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50', focus)}>
+              <button type="button" disabled={confirming} onClick={() => void confirmClear()} className={cn('inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground disabled:opacity-50', focus)}>
                 {clearMatches.length === 1 ? 'Match it' : `Match all ${clearMatches.length}`}
               </button>
             </div>
@@ -202,8 +201,8 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
 
           <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 [@container(min-width:56rem)]:grid-cols-4">
             {tiles.map(t => (
-              <div key={t.label} className={cn(card, 'flex min-w-0 flex-col gap-2 p-5')}>
-                <DotMatrixText text={t.label} size="xs" />
+              <div key={t.label} className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-5')}>
+                <Label>{t.label}</Label>
                 <span className={cn('break-all text-3xl font-bold', t.tone)}>{t.value}</span>
                 <span className="text-xs text-muted-foreground">{t.note}</span>
               </div>
@@ -211,7 +210,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
           </div>
 
           {(repaid.count > 0 || verdict) && (
-            <section aria-label="Student loan" className={cn(card, 'flex min-w-0 flex-col gap-4 p-6 [container-type:inline-size]')}>
+            <section aria-label="Student loan" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-6 [container-type:inline-size]')}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-base font-bold">Student loan</h2>
                 <span className="text-xs text-muted-foreground">{getPlanName(settings.studentLoanPlan)}</span>
@@ -274,7 +273,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
               const gapsAfter = grouping === 'employer' ? career.gaps.filter(gap => gap.to < firstMonth && gap.from > olderLast) : [];
               return (
                 <Fragment key={gKey}>
-                <section className={cn(card, 'overflow-hidden')}>
+                <section className={cn(CARD, 'overflow-hidden')}>
                   <div className="flex items-center">
                     <button
                       type="button"
@@ -294,7 +293,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
                         type="button"
                         aria-haspopup="dialog"
                         onClick={() => setJobKey(g.title)}
-                        className={cn('mr-2 inline-flex min-h-11 shrink-0 items-center rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted', focus)}
+                        className={cn('mr-2 inline-flex min-h-11 shrink-0 items-center rounded-full px-2 text-xs text-muted-foreground hover:bg-muted', focus)}
                       >
                         Job<span className="sr-only">: {g.title}</span>
                       </button>

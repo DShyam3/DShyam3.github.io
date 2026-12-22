@@ -104,8 +104,8 @@ export default function DebtsSurface() {
         aside={
           outlooks.length > 0 ? (
             <>
-              <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Debt-free by</p>
-              <p className="font-sans text-lg font-bold tabular-nums">{debtFreeYear ?? 'Not on current payments'}</p>
+              <p className="text-xs text-muted-foreground">Debt-free by</p>
+              <p className="text-lg font-bold tabular-nums">{debtFreeYear ?? 'Not on current payments'}</p>
             </>
           ) : null
         }
@@ -128,12 +128,12 @@ export default function DebtsSurface() {
         </div>
 
         {outlooks.length === 0 ? (
-          <p className="surface-card rounded-3xl border p-6 text-sm text-muted-foreground">
+          <p className="surface-card p-6 text-sm text-muted-foreground">
             No debts recorded.
           </p>
         ) : (
           <>
-            <ul className="surface-card divide-y divide-border/60 overflow-hidden rounded-3xl border" aria-label="Debts">
+            <ul className="surface-card divide-y divide-border/60 overflow-hidden" aria-label="Debts">
               {outlooks.map(o => {
                 const isSelected = selected?.debt.id === o.debt.id;
                 return (
@@ -144,7 +144,7 @@ export default function DebtsSurface() {
                       onClick={() => setSelectedId(o.debt.id)}
                       className={cn(
                         'grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-5 py-4 text-left transition-colors sm:grid-cols-[minmax(0,1fr)_8rem_7rem_10rem]',
-                        isSelected ? 'bg-primary/10' : 'hover:bg-muted/40',
+                        isSelected ? 'bg-well' : 'hover:bg-muted/60',
                       )}
                     >
                       <span className="min-w-0">
@@ -226,7 +226,7 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
   ];
 
   return (
-    <section aria-label={`${debt.name} detail`} className="surface-card space-y-6 rounded-3xl border p-5 sm:p-6">
+    <section aria-label={`${debt.name} detail`} className="surface-card space-y-6 p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-lg font-semibold">{debt.name}</h3>
@@ -299,7 +299,7 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
         <p className="text-sm text-muted-foreground">Add a monthly payment to see when this clears.</p>
       )}
 
-      <div className="grid gap-6 border-t border-border/40 pt-5 md:grid-cols-2">
+      <div className="grid gap-6 border-t border-border pt-5 md:grid-cols-2">
         <BalanceRecords
           debt={debt}
           expectedOn={date => {
@@ -326,7 +326,7 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
             {debt.startDate ? <span className="text-muted-foreground"> · taken on {debt.startDate}</span> : null}
           </p>
           {debt.draws?.length ? (
-            <ul className="divide-y divide-border/60 text-sm">
+            <ul className="divide-y divide-border text-sm">
               {[...debt.draws].sort((a, b) => b.date.localeCompare(a.date)).map(d => (
                 <li key={d.id} className="flex justify-between gap-3 py-2">
                   <span className="min-w-0 truncate text-muted-foreground">{d.label || 'Advance'} · {d.date}</span>

@@ -69,7 +69,7 @@ export function LoanMovements({ loan }: { loan: Debt }) {
         </InfoTip>
       </div>
       {movements.length ? (
-        <ul className="divide-y divide-border/60 text-sm">
+        <ul className="divide-y divide-border text-sm">
           {movements.map(m => (
             <li key={m.id} className="flex items-center justify-between gap-3 py-2">
               <span className="min-w-0">
@@ -102,7 +102,7 @@ export function LoanMovements({ loan }: { loan: Debt }) {
         <div className="col-span-full space-y-2">
           <Label htmlFor={`${id}-kind`} className="text-xs text-muted-foreground">What happened</Label>
           <Select value={kind} onValueChange={v => setKind(v as Movement)}>
-            <SelectTrigger id={`${id}-kind`} className="h-10"><SelectValue /></SelectTrigger>
+            <SelectTrigger id={`${id}-kind`}><SelectValue /></SelectTrigger>
             <SelectContent>
               {(Object.keys(KIND_LABEL) as Movement[]).map(k => <SelectItem key={k} value={k}>{KIND_LABEL[k]}</SelectItem>)}
             </SelectContent>
@@ -110,11 +110,11 @@ export function LoanMovements({ loan }: { loan: Debt }) {
         </div>
         <div className="space-y-2">
           <Label htmlFor={`${id}-amount`} className="text-xs text-muted-foreground">Amount (£)</Label>
-          <Input id={`${id}-amount`} inputMode="decimal" required value={amount} onChange={e => setAmount(e.target.value)} className="h-10 tabular-nums" />
+          <Input id={`${id}-amount`} inputMode="decimal" required value={amount} onChange={e => setAmount(e.target.value)} className="tabular-nums" />
         </div>
         <div className="space-y-2">
           <Label htmlFor={`${id}-date`} className="text-xs text-muted-foreground">Date</Label>
-          <Input id={`${id}-date`} type="date" required max={today} value={date} onChange={e => setDate(e.target.value)} className="h-10" />
+          <Input id={`${id}-date`} type="date" required max={today} value={date} onChange={e => setDate(e.target.value)}  />
         </div>
         <div className="col-span-full flex justify-end">
           <Button type="submit">Add</Button>
@@ -124,7 +124,7 @@ export function LoanMovements({ loan }: { loan: Debt }) {
       <div className="space-y-2 pt-2">
         <h4 className="text-sm font-semibold">Borrowed</h4>
         {borrowing.length ? (
-          <ul className="divide-y divide-border/60 text-sm">
+          <ul className="divide-y divide-border text-sm">
             {borrowing.map(d => (
               <li key={d.id} className="flex justify-between gap-3 py-2">
                 <span className="min-w-0 truncate text-muted-foreground">{d.label || 'Borrowing'} · {formatDayMonth(d.date, { withYear: true })}</span>

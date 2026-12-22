@@ -181,7 +181,7 @@ export function NavMenu({ className }: { className?: string }) {
                 />
                 <span className="min-w-0 truncate">
                   <DotMatrixText
-                    text={link.label.toUpperCase()}
+                    text={link.label}
                     size="ui"
                     wrap={false}
                     className="nav-label"

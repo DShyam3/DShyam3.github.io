@@ -1,10 +1,12 @@
 /** Dates, signs and list rules behind the Today page: no React, no clock. */
 import type { RecurringBill } from '@/features/finance/finance-types';
 import type { ComingUpRow } from '@/lib/finance/coming-up';
+import { monthlyCashFlow, type CashFlowMonth, type CashFlowTransaction } from '@/lib/finance/cash-flow';
 import { epochDay } from '@/lib/finance/dates';
 import { tickRecurring } from '@/lib/finance/recurring-detection';
 import { formatDayMonth } from '@/lib/format-date';
 import { formatGBP } from '../../utils/calculations';
+import { moneyTicks } from '../income/overview-model';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const weekday = (iso: string): string => DAYS[new Date(`${iso}T00:00:00Z`).getUTCDay()] ?? '';
@@ -51,4 +53,25 @@ export const withTicked = (
   ].sort((a, b) => Number(b.late) - Number(a.late) || compare(a.date, b.date)
     // The forecast's own order within a day, so ticking a row does not move it.
     || Number(b.kind === 'pay') - Number(a.kind === 'pay') || compare(a.label, b.label));
+};
+
+const monthsBack = (today: string, n: number): string =>
+  new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - n, 1)).toISOString().slice(0, 7);
+
+/** The last six full months, oldest first, from the first one with any money in or out. */
+export const keptMonths = (rows: readonly CashFlowTransaction[], today: string): CashFlowMonth[] => {
+  const months = monthlyCashFlow(rows, monthsBack(today, 6), monthsBack(today, 1), today.slice(0, 7));
+  const first = months.findIndex(month => month.income !== 0 || month.spend !== 0);
+  return first < 0 ? [] : months.slice(first);
+};
+
+/** Round steps covering every value and zero, lowest first; below zero where a month overspent. */
+export const keptTicks = (values: readonly number[]): number[] => {
+  const high = Math.max(0, ...values);
+  const low = Math.min(0, ...values);
+  const step = moneyTicks(Math.max(high, -low))[1];
+  if (!step) return [];
+  const ticks: number[] = [];
+  for (let i = Math.floor(low / step); i <= Math.ceil(high / step); i++) ticks.push(Math.round(i * step * 100) / 100);
+  return ticks;
 };

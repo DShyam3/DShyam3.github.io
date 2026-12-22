@@ -18,6 +18,8 @@ import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { transferBalance } from '@/lib/finance';
 import { useFinanceData } from '../FinanceDataContext';
+import { CARD, FIGURE } from '../next/ui';
+import { cn } from '@/lib/utils';
 import { ProfileAvatar } from '../components/ProfileAvatar';
 
 export default function TransfersSurface() {
@@ -59,34 +61,34 @@ export default function TransfersSurface() {
   // is more useful than an empty form that cannot be submitted.
   if (others.length === 0) {
     return (
-      <p className="font-sans text-sm text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         Add a second profile to use transfers.
       </p>
     );
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <div>
-        <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Net position</p>
-        <p className="font-sans text-3xl font-bold tabular-nums text-foreground sm:text-4xl">
+    <div className="flex flex-col gap-4">
+      <div className={cn(CARD, 'flex flex-col gap-1 p-4 sm:p-5')}>
+        <p className="text-sm text-muted-foreground">Net position</p>
+        <p className={cn(FIGURE, 'text-3xl')}>
           {balance.net >= 0 ? '+' : ''}{formatGBP(balance.net)}
         </p>
-        <p className="font-sans text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {formatGBP(balance.sent)} sent · {formatGBP(balance.received)} received
         </p>
       </div>
 
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-4">
+      <form onSubmit={submit} className={cn(CARD, 'flex flex-wrap items-end gap-4 p-4 sm:p-5')}>
         <div className="space-y-1">
-          <Label htmlFor="tr-to" className="font-sans text-xs text-muted-foreground">To</Label>
+          <Label htmlFor="tr-to" className="text-xs text-muted-foreground">To</Label>
           <Select value={toProfile} onValueChange={setToProfile}>
-            <SelectTrigger id="tr-to" className="h-9 w-44 font-sans text-sm">
+            <SelectTrigger id="tr-to" className="!min-h-11 w-44">
               <SelectValue placeholder="Choose a profile" />
             </SelectTrigger>
             <SelectContent>
               {others.map(p => (
-                <SelectItem key={p.id} value={p.id} className="font-sans text-sm">
+                <SelectItem key={p.id} value={p.id} className="text-sm">
                   <span className="flex items-center gap-2">
                     <ProfileAvatar profile={p} />
                     {p.name}
@@ -97,62 +99,62 @@ export default function TransfersSurface() {
           </Select>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="tr-amount" className="font-sans text-xs text-muted-foreground">Amount</Label>
+          <Label htmlFor="tr-amount" className="text-xs text-muted-foreground">Amount</Label>
           <Input
             id="tr-amount"
             inputMode="decimal"
             placeholder="300"
             value={amount}
             onChange={e => setAmount(e.target.value)}
-            className="h-9 w-28 font-sans text-sm tabular-nums"
+            className="h-11 w-28 tabular-nums"
           />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="tr-date" className="font-sans text-xs text-muted-foreground">Date</Label>
+          <Label htmlFor="tr-date" className="text-xs text-muted-foreground">Date</Label>
           <Input
             id="tr-date"
             type="date"
             value={date}
             onChange={e => setDate(e.target.value)}
-            className="h-9 w-40 font-sans text-sm"
+            className="h-11 w-40"
           />
         </div>
         <div className="space-y-1 min-w-40 flex-1">
-          <Label htmlFor="tr-note" className="font-sans text-xs text-muted-foreground">Note</Label>
+          <Label htmlFor="tr-note" className="text-xs text-muted-foreground">Note</Label>
           <Input
             id="tr-note"
             placeholder="What it was for"
             value={note}
             onChange={e => setNote(e.target.value)}
-            className="h-9 font-sans text-sm"
+            className="h-11"
           />
         </div>
-        <Button type="submit" disabled={!canSubmit} className="h-9">Record</Button>
+        <Button type="submit" disabled={!canSubmit}>Record</Button>
       </form>
 
       {transfers.length === 0 ? (
-        <p className="font-sans text-sm text-muted-foreground">No transfers recorded.</p>
+        <p className="px-1 text-sm text-muted-foreground">No transfers recorded.</p>
       ) : (
-        <ul className="divide-y divide-border/40">
+        <ul className={cn(CARD, 'divide-y divide-border px-4 py-2 sm:px-5')}>
           {transfers.map(t => {
             const outgoing = t.fromProfileId === profileId;
             return (
               <li key={t.id} className="flex items-center gap-4 py-3">
-                <span className="flex min-w-0 flex-1 items-center gap-2 font-sans text-sm text-foreground">
+                <span className="flex min-w-0 flex-1 items-center gap-2 text-sm text-foreground">
                   {nameOf(t.fromProfileId)}
                   <ArrowRight className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden />
                   {nameOf(t.toProfileId)}
                   {t.note ? <span className="truncate text-muted-foreground">· {t.note}</span> : null}
                 </span>
-                <span className="shrink-0 font-sans text-xs text-muted-foreground">{t.date}</span>
-                <span className="shrink-0 font-sans text-sm font-bold tabular-nums">
+                <span className="shrink-0 text-xs text-muted-foreground">{t.date}</span>
+                <span className="shrink-0 text-sm font-bold tabular-nums">
                   {outgoing ? '−' : '+'}{formatGBP(t.amount)}
                 </span>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 shrink-0"
+                  className="shrink-0"
                   aria-label={`Delete transfer to ${nameOf(t.toProfileId)}`}
                   onClick={() =>
                     askDelete({

@@ -75,18 +75,18 @@ function FlowTable({ graph }: { graph: CashFlowSankeyGraph }) {
   const into = graph.nodes.filter(n => n.kind === 'source' || n.kind === 'drawn');
   const out = graph.nodes.filter(n => n.kind === 'category' || n.kind === 'kept');
   const rows = (nodes: CashFlowSankeyNode[]) => nodes.map(node => (
-    <tr key={node.id} className="border-t border-border/20">
+    <tr key={node.id} className="border-t border-border">
       <td className="py-2 pr-3 text-foreground break-words">{node.label}</td>
       <td className="py-2 text-right tabular-nums text-foreground">{formatGBP(node.amount)}</td>
     </tr>
   ));
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <table className="w-full text-xs font-mono">
+      <table className="w-full text-xs">
         <caption className="pb-1 text-left text-muted-foreground">Money in · {formatGBP(Math.max(graph.income, graph.spend))}</caption>
         <tbody>{rows(into)}</tbody>
       </table>
-      <table className="w-full text-xs font-mono">
+      <table className="w-full text-xs">
         <caption className="pb-1 text-left text-muted-foreground">Money out · {formatGBP(Math.max(graph.income, graph.spend))}</caption>
         <tbody>{rows(out)}</tbody>
       </table>
@@ -137,7 +137,7 @@ export function CashFlowSankey({ sankey, loading }: { sankey: CashFlowSankeyGrap
           x={labelX}
           y={labelY}
           textAnchor={isHub ? 'middle' : onLeft ? 'end' : 'start'}
-          className="font-mono select-none"
+          className="select-none"
         >
           <title>{`${payload.label}: ${formatGBP(payload.amount)}`}</title>
           {/* Name above amount, both at the 12px floor: the amount is a
@@ -214,9 +214,9 @@ export function CashFlowSankey({ sankey, loading }: { sankey: CashFlowSankeyGrap
   const height = Math.max(260, Math.max(leftCount, rightCount) * ROW_HEIGHT + 48);
 
   return (
-    <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors space-y-4 font-mono">
+    <Card className="p-5 space-y-4">
       <div className="flex min-w-0 items-center gap-2">
-        <h3 className="text-xs uppercase tracking-wider font-semibold text-foreground">Where it went</h3>
+        <h3 className="text-xs font-semibold text-foreground">Where it went</h3>
         <InfoTip title="Where it went">
           <p>Income into spending over the selected period. Money moved between your own accounts is left out.</p>
         </InfoTip>
@@ -256,7 +256,7 @@ export function CashFlowSankey({ sankey, loading }: { sankey: CashFlowSankeyGrap
                       : (item as LaidOutNode).label;
                     const value = isLink ? (item as LinkProps['payload']).value : (item as LaidOutNode).amount;
                     return (
-                      <div className="rounded-lg border border-border/40 bg-card px-3 py-2 font-mono text-xs shadow-sm">
+                      <div className="rounded-xl bg-card px-3 py-2 text-xs shadow-raised">
                         <div className="font-bold tabular-nums text-foreground">{formatGBP(value)}</div>
                         <div className="text-muted-foreground">{label}</div>
                       </div>

@@ -39,7 +39,7 @@ const SWATCHES: { label: string; className: string }[] = [
 /** The year's months, Monday first. Cells are read-only: each carries its date and what it is. */
 export function LeaveCalendar({ months }: { months: CalendarMonth[] }) {
   return (
-    <section aria-label="Calendar" className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6">
+    <section aria-label="Calendar" className="flex flex-col gap-4 rounded-2xl bg-card p-4 shadow-card sm:p-6">
       <ul className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-muted-foreground">
         {SWATCHES.map(s => (
           <li key={s.label} className="flex items-center gap-2">

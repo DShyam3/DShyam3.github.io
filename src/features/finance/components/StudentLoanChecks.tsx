@@ -113,7 +113,7 @@ export function StudentLoanChecks({
   if (lines.length === 0 && !rebuilt) return null;
 
   return (
-    <div className="space-y-2 border-t border-border/40 pt-5">
+    <div className="space-y-2 border-t border-border pt-5">
       <div className="flex min-w-0 items-center gap-2">
         <h4 className="text-sm font-semibold">Checking SLC&apos;s figures</h4>
         <InfoTip title="Checking SLC's figures">

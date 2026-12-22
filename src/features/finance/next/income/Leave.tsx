@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import {
   getLeaveYearBounds,
   leaveYearOfDate,
@@ -17,7 +16,7 @@ import { removeHolidayWithBirthdayRestoration, type UserHoliday } from '@/lib/fi
 import { createBuyLeaveCostModel, getNormalizedHolidays } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { buildHolidayEntriesForBridge, workingDaysIn } from '../../surfaces/tax-income-helpers';
-import { CARD } from '../ui';
+import { CARD, Label, SEG_BOX, SEG_OFF, SEG_ON } from '../ui';
 import { BookLeaveSheet } from './BookLeaveSheet';
 import { LeaveCalendar } from './LeaveCalendar';
 import { PlanPrefsSheet } from './PlanPrefsSheet';
@@ -45,9 +44,9 @@ import {
   type LeavePlanInputs,
 } from './leave-model';
 
-const GHOST = 'inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const PRIMARY = 'inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const STEP = 'inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const GHOST = 'inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const PRIMARY = 'inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const STEP = 'inline-flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 // Kept in this browser per leave year, as the old page did, so they carry over.
 const loadPrefs = (year: number): PlanPrefs => {
@@ -70,7 +69,7 @@ const BAR_CLASS = { booked: 'bg-primary', plan: 'bg-positive', last: 'bg-muted-f
 function Tile({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
   return (
     <div className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-5')}>
-      <DotMatrixText text={label.toUpperCase()} size="xs" />
+      <Label>{label}</Label>
       <span className="text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">{value}</span>
       {children}
     </div>
@@ -313,7 +312,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
       <section aria-label="Plan your year" className={cn(CARD, 'flex flex-col gap-5 p-4 sm:p-6')}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex max-w-2xl flex-col gap-2">
-            <DotMatrixText text="PLAN YOUR YEAR" size="xs" />
+            <Label>Plan your year</Label>
             <h2 className="text-xl leading-snug">
               {planHeadline({
                 openCount: open.length,
@@ -335,7 +334,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div role="radiogroup" aria-label="Optimiser goal" className="flex gap-1 rounded-xl bg-muted p-1">
+            <div role="radiogroup" aria-label="Optimiser goal" className={SEG_BOX}>
               {(
                 [
                   { key: 'best_value', label: 'Best value' },
@@ -349,8 +348,8 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
                   aria-checked={optimizeFor === opt.key}
                   onClick={() => setOptimizeFor(opt.key)}
                   className={cn(
-                    'inline-flex min-h-9 items-center rounded-lg px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    optimizeFor === opt.key ? 'bg-card font-bold text-foreground shadow-sm' : 'text-muted-foreground',
+                    'inline-flex min-h-9 items-center rounded-full px-3 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    optimizeFor === opt.key ? SEG_ON : SEG_OFF,
                   )}
                 >
                   {opt.label}
@@ -377,13 +376,13 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
         </div>
 
         {plan && plan.carryOverAtRiskDays > 0 && plan.carryOverExpiryIso && (
-          <div className="rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-xs leading-relaxed">
+          <div className="rounded-xl bg-chart-4/10 px-4 py-3 text-xs leading-relaxed">
             <b>{daysLabel(plan.carryOverAtRiskDays)} of carried-over leave</b> still need to be booked on or before <b>{plan.carryOverExpiryIso}</b> or they will expire.
           </div>
         )}
 
         {plan?.buyRecommendation && (
-          <div className="flex flex-col gap-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs leading-relaxed">
+          <div className="flex flex-col gap-2 rounded-xl bg-well p-4 text-xs leading-relaxed">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <b className="text-sm text-foreground">
                 Buy {daysLabel(plan.buyRecommendation.daysToBuy)} → +{plan.buyRecommendation.extraDaysOff} extra days off ({plan.buyRecommendation.marginalEfficiency.toFixed(1)}×)
@@ -455,7 +454,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
                       aria-label={`Book ${r.label}`}
                       disabled={saving}
                       onClick={() => r.bridge && bookBridges([r.bridge])}
-                      className="inline-flex min-h-11 items-center rounded-lg border border-primary px-4 text-xs font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex min-h-11 items-center rounded-full border border-primary px-4 text-xs font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       Book
                     </button>
@@ -513,7 +512,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
                     disabled={saving}
                     aria-haspopup="dialog"
                     onClick={() => openSheet(draftFromHoliday(h), h)}
-                    className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-11 items-center rounded-full px-2 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Edit<span className="sr-only"> {h.occasion || 'leave'} on {shortDate(h.startDate)}</span>
                   </button>}
@@ -521,7 +520,7 @@ export function Leave({ onEditSetup }: { onEditSetup: () => void }) {
                     type="button"
                     disabled={saving}
                     onClick={() => removeEntry(h.id)}
-                    className="inline-flex min-h-11 items-center rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex min-h-11 items-center rounded-full px-2 text-xs text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     Remove<span className="sr-only"> {h.occasion || 'leave'} on {shortDate(h.startDate)}</span>
                   </button>

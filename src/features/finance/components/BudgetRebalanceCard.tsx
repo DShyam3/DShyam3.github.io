@@ -84,21 +84,21 @@ export function BudgetRebalanceCard() {
   return (
     <section
       aria-label="Budget suggestions"
-      className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-4"
+      className="surface-card p-5 space-y-4"
     >
       <div className="space-y-1">
-        <div className="flex items-center gap-2 text-sm font-semibold font-sans text-primary">
+        <div className="flex items-center gap-2 text-sm font-semibold text-primary">
           <Sparkles className="h-4 w-4 shrink-0" />
           <span>Budget suggestions</span>
         </div>
-        <p className="text-xs text-muted-foreground font-sans">
+        <p className="text-xs text-muted-foreground">
           Recent 3-month spending shifted. {deltaCopy}
         </p>
       </div>
 
       {chartData.length > 0 && (
-        <div className="rounded-xl border border-border/35 bg-background/45 p-3 space-y-2">
-          <div className="flex flex-wrap items-center gap-3 text-xs font-sans text-muted-foreground">
+        <div className="rounded-xl bg-well p-3 space-y-2">
+          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-chart-4" />
               {primary.categoryName}
@@ -113,8 +113,8 @@ export function BudgetRebalanceCard() {
           <div className="h-32 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData}>
-                <XAxis dataKey="label" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={44} tickFormatter={v => `£${v}`} />
+                <XAxis dataKey="label" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} tickLine={false} axisLine={false} width={44} tickFormatter={v => `£${v}`} />
                 <RechartsTooltip formatter={(v: number) => formatGBP(v)} />
                 <Bar dataKey="first" name={primary.categoryName} fill="hsl(var(--chart-4))" radius={[4, 4, 0, 0]} />
                 {secondary && (
@@ -130,7 +130,7 @@ export function BudgetRebalanceCard() {
         {proposal.suggestions.map(item => (
           <div
             key={item.categoryId}
-            className="flex items-center justify-between gap-3 rounded-lg border border-border/30 bg-background/40 px-3 py-2 text-xs font-mono"
+            className="flex items-center justify-between gap-3 rounded-xl bg-well px-3 py-2 text-xs"
           >
             <div className="flex items-center gap-2 min-w-0">
               {item.emoji && <span>{item.emoji}</span>}
@@ -157,8 +157,8 @@ export function BudgetRebalanceCard() {
           size="sm"
           disabled={busy}
           onClick={() => void handleDismiss()}
-          className="h-9 rounded-full text-xs font-mono text-muted-foreground"
-        >
+          className="rounded-full text-muted-foreground"
+       >
           Dismiss
         </Button>
         <Button
@@ -166,8 +166,8 @@ export function BudgetRebalanceCard() {
           size="sm"
           disabled={busy}
           onClick={() => void handleRebalance()}
-          className="h-9 rounded-full text-xs font-mono bg-primary text-primary-foreground hover:bg-primary/90"
-        >
+          className="rounded-full"
+       >
           Rebalance
         </Button>
       </div>

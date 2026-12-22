@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Check, X } from 'lucide-react';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { useToast } from '@/hooks/use-toast';
 import { epochDay, toISODate } from '@/lib/finance/dates';
 import {
@@ -18,12 +18,12 @@ import {
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { formatGBP } from '../../utils/calculations';
-import { CARD } from '../ui';
+import { CARD, Label } from '../ui';
 import { usePeople } from './usePeople';
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const ICON_BTN = cn('grid size-11 shrink-0 place-items-center rounded-lg', FOCUS);
-const TEXT_BTN = cn('inline-flex min-h-11 shrink-0 items-center rounded-lg border border-border px-4 text-sm', FOCUS);
+const TEXT_BTN = cn('inline-flex min-h-11 shrink-0 items-center rounded-full border border-border px-4 text-sm', FOCUS);
 // Out drops on a narrow card so names keep their room.
 const WIDE = 'hidden [@container(min-width:30rem)]:table-cell';
 
@@ -144,7 +144,7 @@ function LinkSheet({ payment, person, onClose }: { payment: PersonPayment | null
 
   return (
     <Sheet open={payment !== null} onOpenChange={o => { if (!o) onClose(); }}>
-      <SheetContent side="right" className="flex w-full flex-col gap-4 sm:max-w-md">
+      <PillCardContent>
         <SheetHeader>
           <SheetTitle>What was {payment ? formatGBP(payment.amount) : ''} for?</SheetTitle>
           <SheetDescription>{person?.name} · {payment ? shortDate(payment.date) : ''}</SheetDescription>
@@ -163,7 +163,7 @@ function LinkSheet({ payment, person, onClose }: { payment: PersonPayment | null
         ) : (
           <p className="text-sm text-muted-foreground">No larger spend in the {PEOPLE_LOOKBACK_DAYS} days before.</p>
         )}
-      </SheetContent>
+      </PillCardContent>
     </Sheet>
   );
 }
@@ -180,7 +180,7 @@ function PersonPanel({ person, onLink, panelRef }: { person: Person; onLink: (p:
         <h3 className="min-w-0 truncate text-base font-bold">{person.name}</h3>
         <span className="flex shrink-0 items-baseline gap-3 text-sm text-muted-foreground">
           {person.medianDaysToRepay !== null && <span>{person.medianDaysToRepay} days avg</span>}
-          <button type="button" onClick={() => void dismissSuggestion(hideFingerprint(person.key))} className={cn('inline-flex min-h-11 items-center rounded-md underline-offset-4 hover:underline', FOCUS)}>
+          <button type="button" onClick={() => void dismissSuggestion(hideFingerprint(person.key))} className={cn('inline-flex min-h-11 items-center rounded-full underline-offset-4 hover:underline', FOCUS)}>
             Hide
           </button>
         </span>
@@ -217,7 +217,7 @@ function PersonPanel({ person, onLink, panelRef }: { person: Person; onLink: (p:
                 <td className="py-1 text-left text-muted-foreground">No match <span className="text-xs">· {shortDate(p.date)}</span></td>
                 <td className="py-1 pl-3 text-positive">{formatGBP(p.amount)}</td>
                 <td colSpan={2} className="py-1 pl-3">
-                  <button type="button" onClick={() => onLink(p)} className={cn('inline-flex min-h-11 items-center rounded-md px-1 font-bold text-primary', FOCUS)}>
+                  <button type="button" onClick={() => onLink(p)} className={cn('inline-flex min-h-11 items-center rounded-full px-1 font-bold text-primary', FOCUS)}>
                     Link
                   </button>
                 </td>
@@ -246,7 +246,7 @@ function HiddenPeople({ hidden, pageRef }: { hidden: HiddenPerson[]; pageRef: Re
   if (hidden.length === 0) return null;
   return (
     <section aria-label="Hidden people" className="flex max-w-3xl flex-col items-start gap-2">
-      <button ref={toggleRef} type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className={cn('-mx-2 inline-flex min-h-11 items-center rounded-md px-2 text-sm text-muted-foreground underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:underline', FOCUS)}>
+      <button ref={toggleRef} type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className={cn('-mx-2 inline-flex min-h-11 items-center rounded-full px-2 text-sm text-muted-foreground underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:underline', FOCUS)}>
         {hidden.length} hidden {hidden.length === 1 ? 'person' : 'people'} · {open ? 'hide' : 'show'}
       </button>
       {open && (
@@ -303,7 +303,7 @@ export function People() {
     <div ref={pageRef} tabIndex={-1} className="flex min-w-0 flex-col gap-6 focus:outline-none">
       {(groups.length > 0 || openShares.length > 0) && (
         <div className="flex flex-col gap-3">
-          <DotMatrixText text="TO MATCH" size="xs" />
+          <Label>To match</Label>
           <Notices groups={groups} open={openShares} nameOf={nameOf} />
         </div>
       )}

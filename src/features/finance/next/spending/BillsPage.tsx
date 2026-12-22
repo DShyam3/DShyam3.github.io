@@ -166,7 +166,7 @@ export default function BillsPage({
     <Button
       type="button"
       variant="outline"
-      className="h-11 whitespace-nowrap rounded-xl px-3 aria-disabled:opacity-50"
+      className="h-11 whitespace-nowrap px-3 aria-disabled:opacity-50"
       // Not `disabled`: that would drop keyboard focus on every save.
       aria-disabled={busy}
       aria-label={`Mark ${bill.name} paid`}
@@ -199,7 +199,7 @@ export default function BillsPage({
   return (
     <div className="flex min-w-0 flex-col gap-6 [container-type:inline-size]">
       <PageHead subtitle={noBills ? `${month} ${today.slice(0, 4)}` : `${month} ${today.slice(0, 4)} · ${rows.length} ${rows.length === 1 ? 'bill' : 'bills'}`}>
-        <Button className="h-11 rounded-xl max-sm:w-11 max-sm:px-0" aria-label="Add bill" disabled={busy} onClick={onOpenAddModal}>
+        <Button className="h-11 max-sm:w-11 max-sm:px-0" aria-label="Add bill" disabled={busy} onClick={onOpenAddModal}>
           <Plus aria-hidden="true" />
           <span className="max-sm:hidden">Add bill</span>
         </Button>
@@ -339,8 +339,8 @@ export default function BillsPage({
                           {c.stale && <span className="text-xs font-bold text-chart-4">May have stopped</span>}
                         </span>
                         <span className="flex gap-2">
-                          <Button type="button" variant="outline" className="h-11 rounded-xl px-3" aria-label={`No, ${c.name} does not repeat`} disabled={busy} onClick={() => onDismissCandidate(c)}>No</Button>
-                          <Button type="button" className="h-11 rounded-xl px-3" aria-label={`Add ${c.name} as a bill`} disabled={busy} onClick={() => onReviewCandidate(c)}>Add</Button>
+                          <Button type="button" variant="outline" className="h-11 px-3" aria-label={`No, ${c.name} does not repeat`} disabled={busy} onClick={() => onDismissCandidate(c)}>No</Button>
+                          <Button type="button" className="h-11 px-3" aria-label={`Add ${c.name} as a bill`} disabled={busy} onClick={() => onReviewCandidate(c)}>Add</Button>
                         </span>
                       </div>
                       <details className="text-xs text-muted-foreground">

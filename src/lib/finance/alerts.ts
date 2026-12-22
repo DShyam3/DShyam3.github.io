@@ -218,6 +218,32 @@ const monthsUntil = (today: string, target: string): number | null => {
   return (ty - ny) * 12 + (tm - nm);
 };
 
+export interface CreditUse { owed: number; limit: number; percent: number }
+
+/**
+ * How much of the cards' limits is in use, the most used card first. Null when
+ * no card has a known limit: such a card is left out entirely -- neither owed
+ * nor limit counts -- rather than assuming a limit or treating it as maxed.
+ */
+export function creditUse(cards: readonly AlertCreditCard[]): (CreditUse & { cards: (CreditUse & { id: string; name: string })[] }) | null {
+  const known = cards.flatMap(({ id, name, balance, creditLimit }) => {
+    if (creditLimit === null || !Number.isFinite(creditLimit) || creditLimit <= 0) return [];
+    const owed = Math.max(0, -balance);
+    return [{ id, name, owed, limit: creditLimit, share: owed / creditLimit }];
+  });
+  if (known.length === 0) return null;
+  const owed = round2(known.reduce((s, c) => s + c.owed, 0));
+  const limit = round2(known.reduce((s, c) => s + c.limit, 0));
+  return {
+    owed,
+    limit,
+    percent: Math.round((owed / limit) * 100),
+    cards: known
+      .sort((a, b) => b.share - a.share || a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+      .map(({ share, ...card }) => ({ ...card, percent: Math.round(share * 100) })),
+  };
+}
+
 /**
  * Derives every alert that currently applies, most serious first.
  *
@@ -361,39 +387,20 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
     }
   }
 
-  // Cards with an unknown limit are excluded entirely -- neither owed nor
-  // limit counts -- rather than assuming a limit or treating them as maxed.
-  const cardsWithLimit = input.creditCards.filter(
-    c => c.creditLimit !== null && Number.isFinite(c.creditLimit) && c.creditLimit > 0,
-  );
-  if (cardsWithLimit.length > 0) {
-    const owed = (c: AlertCreditCard) => Math.max(0, -c.balance);
-    const totalOwed = round2(cardsWithLimit.reduce((s, c) => s + owed(c), 0));
-    const totalLimit = round2(cardsWithLimit.reduce((s, c) => s + (c.creditLimit as number), 0));
-    // Compare the rounded, displayed percentage rather than the raw ratio so
-    // the number shown and the reason the alert fired never disagree.
-    const utilisationPercent = Math.round((totalOwed / totalLimit) * 100);
-
-    if (utilisationPercent > CREDIT_UTILISATION_THRESHOLD_PERCENT) {
-      const highestCard = [...cardsWithLimit].sort((a, b) => {
-        const pa = owed(a) / (a.creditLimit as number);
-        const pb = owed(b) / (b.creditLimit as number);
-        return pb - pa || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
-      })[0];
-
-      alerts.push({
-        code: 'credit_utilisation_high',
-        severity: 'warning',
-        utilisationPercent,
-        totalOwed,
-        totalLimit,
-        thresholdPercent: CREDIT_UTILISATION_THRESHOLD_PERCENT,
-        highestCardName: highestCard.name,
-        highestCardPercent: Math.round(
-          (owed(highestCard) / (highestCard.creditLimit as number)) * 100,
-        ),
-      });
-    }
+  // Compare the rounded, displayed percentage rather than the raw ratio so
+  // the number shown and the reason the alert fired never disagree.
+  const use = creditUse(input.creditCards);
+  if (use && use.percent > CREDIT_UTILISATION_THRESHOLD_PERCENT) {
+    alerts.push({
+      code: 'credit_utilisation_high',
+      severity: 'warning',
+      utilisationPercent: use.percent,
+      totalOwed: use.owed,
+      totalLimit: use.limit,
+      thresholdPercent: CREDIT_UTILISATION_THRESHOLD_PERCENT,
+      highestCardName: use.cards[0].name,
+      highestCardPercent: use.cards[0].percent,
+    });
   }
 
   if (input.hasBudget === false) {

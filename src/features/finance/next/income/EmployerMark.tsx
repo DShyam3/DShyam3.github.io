@@ -21,23 +21,23 @@ export function useEmployerOrgs(): EmployerOrg[] {
   );
 }
 
-/** An employer's logo on a white tile, or its initials when the site holds no logo for it or the logo fails to load twice. */
+/** An employer's logo in a white circle, or its initials when the site holds no logo for it or the logo fails to load twice. */
 export function EmployerMark({ employer, orgs, small = false }: { employer?: string; orgs: readonly EmployerOrg[]; small?: boolean }) {
   const savedLogos = useMerchantLogos();
   const logo = employerLogo(employer, orgs, name => savedLogos.get(resolveMerchant(name).slug));
   // One entry per failed load: a stalled download usually works the second time.
   const [failed, setFailed] = useState<string[]>([]);
   const tries = failed.filter(src => src === logo).length;
-  const size = small ? 'size-6 rounded-md' : 'size-9 rounded-xl';
+  const size = small ? 'size-6' : 'size-9';
   if (logo && tries < 2) {
     return (
-      <span aria-hidden="true" className={cn('grid shrink-0 place-items-center bg-white ring-1 ring-black/10', small ? 'p-1' : 'p-2', size)}>
+      <span aria-hidden="true" className={cn('grid shrink-0 place-items-center rounded-full bg-white ring-1 ring-black/10', small ? 'p-1' : 'p-2', size)}>
         <img key={`${logo} ${tries}`} src={logo} alt="" onError={() => setFailed(list => [...list, logo])} className="no-outline size-full object-contain" />
       </span>
     );
   }
   return (
-    <span aria-hidden="true" className={cn('grid shrink-0 place-items-center bg-primary/10 font-bold text-primary', small ? 'text-[10px]' : 'text-xs', size)}>
+    <span aria-hidden="true" className={cn('grid shrink-0 place-items-center rounded-full bg-muted font-bold', small ? 'text-[10px]' : 'text-xs', size)}>
       {employerInitials(employer)}
     </span>
   );

@@ -10,18 +10,12 @@
  */
 
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, History, RefreshCw, Timer, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, RefreshCw, Timer, XCircle } from 'lucide-react';
 import { SyncHistoryIcon } from '@/components/shared/SyncHistoryIcon';
 import { Button } from '@/components/ui/button';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-  DrawerTrigger,
-} from '@/components/ui/drawer';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { PillCardContent } from '@/components/ui/pill-card';
+import { Sheet, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tracker } from '@/components/ui/tracker';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { formatRelativeTime } from '@/lib/format-date';
 import { CooldownCountdown } from '@/components/shared/CooldownCountdown';
@@ -67,9 +61,8 @@ const runDetail = (entry: BankSyncHistoryEntry) =>
     : `${entry.connections_synced} bank${entry.connections_synced === 1 ? '' : 's'} · ${entry.transactions_synced} transactions read · ${(entry.duration_ms / 1000).toFixed(1)}s`;
 
 export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, className }: BankSyncStatusProps) {
-  const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
-  // Reset on each open, so "missed" and "next sync" reflect when the popover
+  // Reset on each open, so "missed" and "next sync" reflect when the card
   // was looked at rather than when the page loaded.
   const [now, setNow] = useState(() => new Date());
   const connections = useMemo(() => status?.connections ?? [], [status]);
@@ -99,7 +92,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
     <Button
       variant="outline"
       size="sm"
-      className={cn('h-9 border-border/40 rounded-lg text-xs gap-2 bg-background/30 hover:bg-background/80 hover:text-foreground font-mono', className)}
+      className={cn('border-transparent bg-card text-xs shadow-card', className)}
       aria-label={needsAttention ? 'Bank sync status, last run needs attention' : 'Bank sync status'}
     >
       <SyncHistoryIcon spinning={isSyncing} className="h-3.5 w-3.5" />
@@ -110,32 +103,22 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
 
   const panelBody = (
     <>
-        <div className="flex shrink-0 items-center justify-between gap-2">
-          <h3 className="text-xs uppercase tracking-wider font-semibold text-muted-foreground flex items-center gap-2">
-            <History className="h-3.5 w-3.5" /> Bank sync
-          </h3>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onSync}
-              // The server refuses inside its cooldown whatever the button
-              // says; disabling it only tells you before you ask.
-              disabled={isSyncing || syncAvailableAt !== null}
-              className="h-9 gap-2 text-xs"
-            >
-              <RefreshCw className={cn('h-3.5 w-3.5', isSyncing && 'animate-spin')} />
-              {isSyncing
-                ? 'Syncing…'
-                : syncAvailableAt !== null
-                  ? <CooldownCountdown until={syncAvailableAt} />
-                  : 'Sync now'}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={() => setOpen(false)} className="h-9 w-9 p-0" aria-label="Close bank sync status">
-              <X className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
+        <SheetTitle>Bank sync</SheetTitle>
+        <Button
+          variant="secondary"
+          onClick={onSync}
+          // The server refuses inside its cooldown whatever the button
+          // says; disabling it only tells you before you ask.
+          disabled={isSyncing || syncAvailableAt !== null}
+          className="self-start"
+        >
+          <RefreshCw className={cn(isSyncing && 'animate-spin')} aria-hidden="true" />
+          {isSyncing
+            ? 'Syncing…'
+            : syncAvailableAt !== null
+              ? <CooldownCountdown until={syncAvailableAt} />
+              : 'Sync now'}
+        </Button>
 
         <ul className="shrink-0 space-y-1" aria-label="Banks">
           {connections.map(connection => {
@@ -160,7 +143,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
           })}
         </ul>
 
-        <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain border-t border-border/50 pt-2 pr-1">
+        <div className="space-y-2 border-t border-border pt-3">
           {isError ? (
             <p className="py-2 text-center text-xs text-muted-foreground">Could not load sync history</p>
           ) : history.length === 0 ? (
@@ -193,12 +176,12 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
                     key={entry.id}
                     title={runDetail(entry)}
                     className={cn(
-                      'rounded-sm px-2 py-2 text-xs',
+                      'rounded-xl px-3 py-2 text-xs',
                       failed
-                        ? 'border border-destructive/20 bg-destructive/10'
+                        ? 'bg-destructive/10'
                         : entry.status === 'partial'
-                          ? 'border border-chart-4/25 bg-chart-4/10'
-                          : 'bg-secondary/30',
+                          ? 'bg-chart-4/10'
+                          : 'bg-well',
                     )}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -212,7 +195,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
                         )}
                         <span
                           className={cn(
-                            'shrink-0 rounded-sm px-1 text-xs font-semibold',
+                            'shrink-0 rounded-full px-2 text-xs font-semibold',
                             failed ? 'border border-destructive/40 text-destructive' : 'bg-secondary text-muted-foreground',
                           )}
                         >
@@ -243,7 +226,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
           )}
         </div>
 
-        <p className="shrink-0 flex items-center gap-1 border-t border-border/50 pt-2 text-xs text-muted-foreground">
+        <p className="shrink-0 flex items-center gap-1 border-t border-border pt-3 text-xs text-muted-foreground">
           <Timer className="h-3 w-3" />
           Next nightly sync{' '}
           {nextScheduledSync(now).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}
@@ -251,32 +234,10 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
     </>
   );
 
-  if (isMobile) {
-    return (
-      <Drawer open={open} onOpenChange={handleOpenChange}>
-        <DrawerTrigger asChild>{triggerButton}</DrawerTrigger>
-        <DrawerContent aria-label="Bank sync status" className="px-4 pb-6 font-mono">
-          <DrawerTitle className="sr-only">Bank sync status</DrawerTitle>
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden pt-2">
-            {panelBody}
-          </div>
-        </DrawerContent>
-      </Drawer>
-    );
-  }
-
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>{triggerButton}</PopoverTrigger>
-      <PopoverContent
-        align="end"
-        collisionPadding={12}
-        className="flex w-96 max-w-[calc(100vw-24px)] flex-col gap-3 overflow-hidden font-mono"
-        style={{ maxHeight: 'min(520px, var(--radix-popover-content-available-height))' }}
-        aria-label="Bank sync status"
-      >
-        {panelBody}
-      </PopoverContent>
-    </Popover>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
+      <SheetTrigger asChild>{triggerButton}</SheetTrigger>
+      <PillCardContent aria-describedby={undefined} className="max-w-sm" bodyClassName="gap-3">{panelBody}</PillCardContent>
+    </Sheet>
   );
 }

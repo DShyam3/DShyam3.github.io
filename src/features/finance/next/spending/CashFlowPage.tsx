@@ -11,7 +11,7 @@ import { useFinanceData } from '../../FinanceDataContext';
 import { pathForTab } from '../../surfaces';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { PageHead } from '../PageHead';
-import { CARD, Seg, Tile } from '../ui';
+import { CARD, Seg, SEG_BAR, SEG_BOX, SEG_ON, Tile } from '../ui';
 import {
   cashRange, changePercent, chartColumns, foldPayers, monthCauses, ownMoneyMoved, payerShares,
   spendBetween, spendRows, toCashRows, yearBefore, type RangeMode, type SpendRow,
@@ -22,7 +22,8 @@ import { YearCard } from './YearCard';
 // Lazy because it carries recharts.
 const CashFlowSankey = lazy(() => import('../../components/CashFlowSankey').then(m => ({ default: m.CashFlowSankey })));
 
-const SEG_BOX = 'flex max-w-full gap-1 overflow-x-auto rounded-xl bg-muted p-1 [&>button]:shrink-0 [&>button]:whitespace-nowrap';
+/** A row of choices too long for a phone, which then scrolls. */
+const SCROLL = 'scrollbar-hide max-w-full overflow-x-auto [&>button]:shrink-0 [&>button]:whitespace-nowrap';
 const ROW_LINK = 'flex min-h-11 min-w-0 flex-col justify-center rounded-lg font-bold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const MONTH_INPUT = 'min-h-11 rounded-lg border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const WIDE = 'hidden [@container(min-width:34rem)]:table-cell';
@@ -129,7 +130,7 @@ export default function CashFlowPage() {
   return (
     <div className="flex min-w-0 flex-col gap-4 sm:gap-6 [container-type:inline-size]">
       <PageHead subtitle={subtitle}>
-        <div ref={showYear} className={SEG_BOX} role="group" aria-label="Range">
+        <div ref={showYear} className={cn(SEG_BAR, SCROLL)} role="group" aria-label="Range">
           <Seg on={mode === 'month'} onClick={() => pick('month')}>This month</Seg>
           <Seg on={mode === '3m'} onClick={() => pick('3m')}>3 months</Seg>
           <Seg on={mode === '12m'} onClick={() => pick('12m')}>12 months</Seg>
@@ -137,7 +138,7 @@ export default function CashFlowPage() {
           <Select value={mode === 'year' ? String(year) : ''} onValueChange={v => setPicked({ mode: 'year', year: Number(v) })}>
             <SelectTrigger
               aria-label="Year"
-              className={cn('h-11 w-auto shrink-0 rounded-lg border-0 px-4 py-0 text-sm font-medium', mode === 'year' ? 'bg-card shadow-sm' : 'bg-transparent text-muted-foreground')}
+              className={cn('h-11 w-auto shrink-0 rounded-full border-0 px-4 py-0 text-sm font-medium', mode === 'year' ? SEG_ON : 'bg-transparent text-muted-foreground')}
             >
               <SelectValue placeholder={String(thisYear)} />
             </SelectTrigger>
@@ -204,7 +205,7 @@ export default function CashFlowPage() {
             <section aria-label="Where it went" className={cn('flex min-w-0 flex-col gap-2 [container-type:inline-size]', view === 'table' && cn(CARD, 'p-4 sm:p-6'))}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className={cn('text-base font-bold', view === 'flow' && 'sr-only')}>Where it went</h2>
-                <div className={cn(SEG_BOX, 'ml-auto')} role="group" aria-label="Show as">
+                <div className={cn(SEG_BOX, SCROLL, 'ml-auto')} role="group" aria-label="Show as">
                   <Seg on={view === 'table'} onClick={() => setView('table')}>Table</Seg>
                   <Seg on={view === 'flow'} onClick={() => setView('flow')}>Flow</Seg>
                 </div>
@@ -247,7 +248,7 @@ export default function CashFlowPage() {
                       <td className="py-3 pl-3 text-right">{formatGBP(summary.spend)}</td>
                       <td className={WIDE} />
                       <td className={cn(WIDE, 'py-3 pl-3 text-right')}>{formatGBP(summary.avgMonthlySpend)}</td>
-                      {compare && <td className="py-3 pl-3 text-right"><Change now={summary.spend} earlier={earlier.total} /></td>}
+                      {compare && <td className="py-3 pl-1 text-right"><Change now={summary.spend} earlier={earlier.total} /></td>}
                     </tr>
                   </tbody>
                 </table>

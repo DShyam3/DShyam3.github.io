@@ -9,12 +9,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Slider } from '@/components/ui/slider';
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import {
   TrendingUp,
   TrendingDown,
@@ -43,7 +43,6 @@ import {
   Legend
 } from 'recharts';
 import { cn } from '@/lib/utils';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { InvestmentImportDialog } from '@/features/finance/components/InvestmentImportDialog';
 import type { ImportedInvestmentActivity, ImportedInvestmentHolding, InvestmentImportProvider } from '@/lib/finance';
 
@@ -78,13 +77,13 @@ const UNLINKED_ACCOUNT = '__unlinked__';
 type HoldingCategory = typeof HOLDING_CATEGORIES[number];
 
 const CATEGORY_COLORS: Record<HoldingCategory, string> = {
-  Stock: 'hsl(var(--chart-3))',       // Blue
-  ETF: 'hsl(var(--positive))',         // Emerald
-  Crypto: 'hsl(var(--chart-5))',      // Purple
-  'Mutual Fund': 'hsl(var(--chart-2))', // Cyan
-  'Real Estate': 'hsl(var(--chart-4))', // Amber
-  Cash: 'hsl(var(--chart-5))',        // Pink
-  Other: 'hsl(var(--muted-foreground))'        // Gray
+  Stock: 'hsl(var(--chart-3))',
+  ETF: 'hsl(var(--positive))',
+  Crypto: 'hsl(var(--chart-5))',
+  'Mutual Fund': 'hsl(var(--chart-2))',
+  'Real Estate': 'hsl(var(--chart-4))',
+  Cash: 'hsl(var(--primary))',
+  Other: 'hsl(var(--muted-foreground))'
 };
 
 export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
@@ -295,8 +294,8 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <h2 className="text-lg font-semibold font-sans text-foreground">Investments</h2>
-          <p className="text-xs font-sans text-muted-foreground mt-1">
+          <h2 className="text-lg font-semibold text-foreground">Investments</h2>
+          <p className="text-xs text-muted-foreground mt-1">
             Portfolio holdings, cost basis, allocation, and growth projection
           </p>
         </div>
@@ -305,14 +304,12 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
             onClick={() => setIsImportOpen(true)}
             variant="outline"
             size="sm"
-            className="h-9 rounded-xl px-3 text-xs font-sans"
           >
             <Upload className="h-3.5 w-3.5" /> Import CSV
           </Button>
           <Button
             onClick={handleOpenAdd}
             size="sm"
-            className="h-9 rounded-xl bg-primary px-4 text-xs font-sans text-primary-foreground hover:bg-primary/90"
           >
             <Plus className="h-3.5 w-3.5" /> Add asset
           </Button>
@@ -320,70 +317,70 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
       </div>
 
       {/* 1. KEY PERFORMANCE METRICS */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="rounded-2xl border border-border/40 bg-card/70 p-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <Card className="p-4 sm:p-5">
           <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground font-sans">
+            <span className="text-xs font-medium text-muted-foreground">
               Total portfolio
             </span>
-            <div className="text-2xl sm:text-3xl font-mono font-bold tabular-nums text-foreground tracking-tight">
+            <div className="text-xl sm:text-3xl [overflow-wrap:anywhere] font-bold tabular-nums text-foreground tracking-tight">
               {formatGBP(portfolioStats.totalPortfolioValue)}
             </div>
             {portfolioStats.investmentAccountsCash > 0 ? (
-              <span className="text-xs text-muted-foreground block font-sans">
-                {portfolioStats.valuatedHoldings}/{holdings.length} valued · incl. <span className="font-mono">{formatGBP(portfolioStats.investmentAccountsCash)}</span> cash
+              <span className="text-xs text-muted-foreground block">
+                {portfolioStats.valuatedHoldings}/{holdings.length} valued · incl. <span>{formatGBP(portfolioStats.investmentAccountsCash)}</span> cash
               </span>
             ) : (
-              <span className="text-xs text-muted-foreground block font-sans">
+              <span className="text-xs text-muted-foreground block">
                 {portfolioStats.valuatedHoldings}/{holdings.length} holdings valued
               </span>
             )}
           </div>
         </Card>
 
-        <Card className="rounded-2xl border border-border/40 bg-card/70 p-5">
+        <Card className="p-4 sm:p-5">
           <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground font-sans">
+            <span className="text-xs font-medium text-muted-foreground">
               Net invested
             </span>
-            <div className="text-2xl sm:text-3xl font-mono font-bold tabular-nums text-foreground tracking-tight">
+            <div className="text-xl sm:text-3xl [overflow-wrap:anywhere] font-bold tabular-nums text-foreground tracking-tight">
               {formatGBP(portfolioStats.totalCost)}
             </div>
-            <span className="text-xs text-muted-foreground block font-sans">
+            <span className="text-xs text-muted-foreground block">
               Total principal cost basis
             </span>
           </div>
         </Card>
 
-        <Card className="rounded-2xl border border-border/40 bg-card/70 p-5">
+        <Card className="p-4 sm:p-5">
           <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground font-sans">
+            <span className="text-xs font-medium text-muted-foreground">
               Total gain / loss
             </span>
             <div className={cn(
-              "text-2xl sm:text-3xl font-mono font-bold tabular-nums tracking-tight",
+              "text-xl sm:text-3xl [overflow-wrap:anywhere] font-bold tabular-nums tracking-tight",
               portfolioStats.profitLoss >= 0 ? "text-positive" : "text-destructive"
             )}>
               {portfolioStats.profitLoss >= 0 ? '+' : ''}{formatGBP(portfolioStats.profitLoss)}
             </div>
-            <span className="text-xs text-muted-foreground block font-sans">
+            <span className="text-xs text-muted-foreground block">
               Across {portfolioStats.comparableHoldings}/{holdings.length} comparable holdings
             </span>
           </div>
         </Card>
 
-        <Card className="rounded-2xl border border-border/40 bg-card/70 p-5">
+        <Card className="p-4 sm:p-5">
           <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground font-sans">
+            <span className="text-xs font-medium text-muted-foreground">
               Rate of return
             </span>
             <div className={cn(
-              "text-2xl sm:text-3xl font-mono font-bold tabular-nums tracking-tight",
+              "text-xl sm:text-3xl [overflow-wrap:anywhere] font-bold tabular-nums tracking-tight",
               portfolioStats.totalReturnPercent >= 0 ? "text-positive" : "text-destructive"
             )}>
               {portfolioStats.totalReturnPercent >= 0 ? '+' : ''}{portfolioStats.totalReturnPercent.toFixed(2)}%
             </div>
-            <span className="text-xs text-muted-foreground block font-sans">
+            <span className="text-xs text-muted-foreground block">
               ROI where cost and price are known
             </span>
           </div>
@@ -393,31 +390,31 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
       {/* 2. HOLDINGS LIST & PORTFOLIO ALLOCATION PIE CHART */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Holdings table */}
-        <Card className="rounded-2xl border border-border/40 bg-card/70 p-6 lg:col-span-2 flex flex-col justify-between">
+        <Card className="p-6 lg:col-span-2 flex flex-col justify-between">
           <div className="space-y-4">
             <div className="space-y-1">
-              <CardTitle className="text-sm font-sans font-semibold text-foreground">
+              <CardTitle className="text-sm font-semibold text-foreground">
                 Portfolio holdings
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground font-sans">
+              <CardDescription className="text-xs text-muted-foreground">
                 {holdings.length} investment assets and return statistics
               </CardDescription>
             </div>
 
             {holdings.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-center space-y-3">
-                <div className="bg-muted/20 p-4 rounded-xl border border-border/40">
+                <div className="bg-well p-4 rounded-xl">
                   <Coins className="h-8 w-8 text-muted-foreground/40" />
                 </div>
                 <div className="space-y-1">
-                  <p className="text-sm font-sans font-medium text-foreground">No holdings added yet</p>
+                  <p className="text-sm font-medium text-foreground">No holdings added yet</p>
                 </div>
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full border-collapse text-left text-xs [&_:is(td,th):not(:first-child)]:whitespace-nowrap [&_:is(td,th)]:pr-4 [&_:is(td,th):last-child]:pr-0">
                   <thead>
-                    <tr className="border-b border-border/40 text-muted-foreground font-sans">
+                    <tr className="border-b border-border text-muted-foreground">
                       <th className="pb-3 pt-1 font-semibold">Asset</th>
                       <th className="pb-3 pt-1 font-semibold">Category</th>
                       <th className="pb-3 pt-1 font-semibold text-right">Shares</th>
@@ -427,7 +424,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                       <th className="pb-3 pt-1 text-center w-16">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/20">
+                  <tbody className="divide-y divide-border">
                     {holdings.map(h => {
                       const costBasisKnown = h.costBasisKnown ?? true;
                       const currentPriceKnown = h.currentPriceKnown ?? true;
@@ -437,44 +434,37 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                       const gainLoss = value - cost;
                       const returnPct = cost > 0 ? (gainLoss / cost) * 100 : 0;
                       return (
-                        <tr key={h.id} className="group hover:bg-muted/10 transition-colors">
-                          <td className="py-3 font-sans font-medium text-foreground">
+                        <tr key={h.id} className="group hover:bg-muted/60 transition-colors">
+                          <td className="py-3 font-medium text-foreground">
                             <span className="block font-semibold">{h.name}</span>
                             {h.ticker && (
-                              <span className="text-xs text-muted-foreground uppercase font-mono tracking-wider font-normal">
+                              <span className="text-xs text-muted-foreground font-normal">
                                 {h.ticker}
                               </span>
                             )}
                             {h.accountId && accountNames.get(h.accountId) && (
-                              <span className="block text-xs text-muted-foreground font-mono font-normal mt-1">
+                              <span className="block text-xs text-muted-foreground font-normal mt-1">
                                 {accountNames.get(h.accountId)}
                               </span>
                             )}
                           </td>
                           <td className="py-3">
-                            <span
-                              className="inline-block px-2 rounded-md text-xs leading-5 font-mono font-medium border"
-                              style={{
-                                color: CATEGORY_COLORS[h.category],
-                                borderColor: `${CATEGORY_COLORS[h.category]}33`,
-                                backgroundColor: `${CATEGORY_COLORS[h.category]}10`
-                              }}
-                            >
+                            <span className="inline-block rounded-full bg-muted px-2 text-xs font-medium leading-5 text-muted-foreground">
                               {h.category}
                             </span>
                           </td>
-                          <td className="py-3 text-right font-mono tabular-nums text-foreground/90">
+                          <td className="py-3 text-right tabular-nums text-foreground/90">
                             {h.shares}
                           </td>
-                          <td className="py-3 text-right font-mono tabular-nums">
+                          <td className="py-3 text-right tabular-nums">
                             <span className="block text-muted-foreground">{costBasisKnown ? formatGBP(h.avgPrice) : 'Cost unknown'}</span>
                             <span className="block font-semibold text-foreground">{currentPriceKnown ? formatGBP(h.currentPrice) : 'Needs price'}</span>
                           </td>
-                          <td className="py-3 text-right font-mono tabular-nums font-semibold text-foreground">
+                          <td className="py-3 text-right tabular-nums font-semibold text-foreground">
                             {currentPriceKnown ? formatGBP(value) : '—'}
                           </td>
                           <td className={cn(
-                            "py-3 text-right font-mono tabular-nums",
+                            "py-3 text-right tabular-nums",
                             !comparable ? "text-muted-foreground" : gainLoss >= 0 ? "text-positive font-semibold" : "text-destructive"
                           )}>
                             {comparable ? <><span className="block">{gainLoss >= 0 ? '+' : ''}{formatGBP(gainLoss)}</span><span className="block text-xs">{gainLoss >= 0 ? '+' : ''}{returnPct.toFixed(1)}%</span></> : '—'}
@@ -486,7 +476,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                                 aria-label={`Edit ${h.name}`}
                                 variant="ghost"
                                 size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-foreground rounded-lg"
+                                className="h-7 w-7 text-muted-foreground hover:text-foreground"
                               >
                                 <Edit2 className="h-3 w-3" />
                               </Button>
@@ -495,7 +485,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                                 aria-label={`Delete ${h.name}`}
                                 variant="ghost"
                                 size="icon"
-                                className="h-7 w-7 text-muted-foreground hover:text-destructive rounded-lg"
+                                className="h-7 w-7 text-muted-foreground hover:text-destructive"
                               >
                                 <Trash2 className="h-3 w-3" />
                               </Button>
@@ -512,21 +502,21 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
         </Card>
 
         {/* Right Column: Asset Allocation (Option B: Treasury Donut) */}
-        <Card className="rounded-2xl border border-border/40 bg-card/70 p-6 flex flex-col justify-between">
+        <Card className="p-6 flex flex-col justify-between">
           <div className="space-y-4 flex-1 flex flex-col justify-between">
             <div className="space-y-1">
-              <CardTitle className="text-sm font-sans font-semibold text-foreground">
+              <CardTitle className="text-sm font-semibold text-foreground">
                 Asset allocation
               </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground font-sans">
-                <span className="font-mono">{formatGBP(totalAllocated)}</span> across {sortedAllocationData.length} classes
+              <CardDescription className="text-xs text-muted-foreground">
+                <span>{formatGBP(totalAllocated)}</span> across {sortedAllocationData.length} classes
               </CardDescription>
             </div>
 
             {sortedAllocationData.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
                 <PieIcon className="h-8 w-8 text-muted-foreground/30 mb-2" />
-                <span className="text-xs font-mono">Add holding assets or cash to view allocation</span>
+                <span className="text-xs">Add holding assets or cash to view allocation</span>
               </div>
             ) : (
               <div className="flex-1 flex flex-col justify-center items-center gap-4 py-2">
@@ -555,29 +545,28 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                           borderColor: 'hsl(var(--border))',
                           color: 'hsl(var(--foreground))',
                           borderRadius: '8px',
-                          fontSize: '12px',
-                          fontFamily: 'monospace'
+                          fontSize: '12px'
                         }}
                       />
                     </PieChart>
                   </ResponsiveContainer>
                   {/* Clean total indicator inside donut with ZERO overflow */}
                   <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                    <span className="text-xs font-mono tracking-widest text-muted-foreground uppercase">
+                    <span className="text-xs text-muted-foreground">
                       Total
                     </span>
-                    <span className="text-xs font-mono font-bold tabular-nums text-foreground mt-1">
+                    <span className="text-xs font-bold tabular-nums text-foreground mt-1">
                       {formatGBP(totalAllocated)}
                     </span>
                   </div>
                 </div>
 
-                {/* Legend list: clean, vertical monospace rows */}
+                {/* Legend list: one row each */}
                 <div className="w-full space-y-2 pt-1">
                   {sortedAllocationData.map((item, idx) => {
                     const pct = totalAllocated > 0 ? (item.value / totalAllocated) * 100 : 0;
                     return (
-                      <div key={idx} className="flex items-center justify-between text-xs font-mono">
+                      <div key={idx} className="flex items-center justify-between text-xs">
                         <div className="flex items-center gap-2 min-w-0">
                           <span
                             className="h-2 w-2 rounded-full shrink-0"
@@ -601,24 +590,24 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
         </Card>
       </div>
 
-      <Card className="border border-border/40 bg-card/50 p-5 transition-colors hover:border-border/80">
+      <Card className="p-5">
         <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex min-w-0 items-center gap-2">
-              <CardTitle className="text-xs font-semibold uppercase tracking-wider text-foreground">Imported activity</CardTitle>
+              <CardTitle className="text-xs font-semibold text-foreground">Imported activity</CardTitle>
               <InfoTip title="Imported activity">
                 <p>Confirmed buy and sell rows from local broker or exchange CSV imports.</p>
               </InfoTip>
             </div>
           </div>
-          <span className="text-xs font-mono text-muted-foreground">{activities.length} saved record{activities.length === 1 ? '' : 's'}</span>
+          <span className="text-xs text-muted-foreground">{activities.length} saved record{activities.length === 1 ? '' : 's'}</span>
         </div>
         {recentActivities.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-border/40 px-3 py-5 text-center text-xs text-muted-foreground">Imported Trading 212 or Kraken trades appear here.</p>
+          <p className="rounded-xl bg-well px-3 py-5 text-center text-xs text-muted-foreground">Imported Trading 212 or Kraken trades appear here.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-border/35">
+          <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-xs">
-              <thead className="border-b border-border/35 bg-muted/15 font-mono uppercase tracking-wider text-muted-foreground">
+              <thead className="border-b border-border bg-muted/15 text-muted-foreground">
                 <tr>
                   <th className="px-3 py-2 font-semibold">Date</th>
                   <th className="px-3 py-2 font-semibold">Activity</th>
@@ -628,14 +617,14 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                   <th className="px-3 py-2 font-semibold">Account</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/20">
+              <tbody className="divide-y divide-border">
                 {recentActivities.map(activity => (
-                  <tr key={activity.id} className="hover:bg-muted/10">
-                    <td className="px-3 py-2 font-mono tabular-nums text-muted-foreground">{activity.occurredOn}</td>
-                    <td className={cn('px-3 py-2 font-semibold uppercase', activity.activityType === 'buy' ? 'text-positive' : 'text-destructive')}>{activity.activityType}</td>
-                    <td className="px-3 py-2 text-foreground"><span className="font-semibold">{activity.name}</span>{activity.ticker && <span className="ml-2 font-mono text-muted-foreground">{activity.ticker}</span>}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums text-foreground">{activity.quantity}</td>
-                    <td className="px-3 py-2 text-right font-mono tabular-nums text-muted-foreground">{activity.unitPriceGbp === undefined ? 'Not GBP' : formatGBP(activity.unitPriceGbp)}</td>
+                  <tr key={activity.id} className="hover:bg-muted/60">
+                    <td className="px-3 py-2 tabular-nums text-muted-foreground">{activity.occurredOn}</td>
+                    <td className={cn('px-3 py-2 font-semibold capitalize', activity.activityType === 'buy' ? 'text-positive' : 'text-destructive')}>{activity.activityType}</td>
+                    <td className="px-3 py-2 text-foreground"><span className="font-semibold">{activity.name}</span>{activity.ticker && <span className="ml-2 text-muted-foreground">{activity.ticker}</span>}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-foreground">{activity.quantity}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{activity.unitPriceGbp === undefined ? 'Not GBP' : formatGBP(activity.unitPriceGbp)}</td>
                     <td className="px-3 py-2 text-muted-foreground">{accountNames.get(activity.accountId) ?? 'Investment account'}</td>
                   </tr>
                 ))}
@@ -647,10 +636,10 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
       </Card>
 
       {/* 3. FUTURE VALUE PROJECTION CALCULATOR */}
-      <Card className="rounded-lg border border-border/40 bg-card/50 p-5 hover:border-border/80 transition-colors">
+      <Card className="p-5">
         <div className="space-y-6">
           <div className="space-y-1">
-            <CardTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">
+            <CardTitle className="text-xs font-semibold text-foreground">
               Compound Wealth Projection
             </CardTitle>
           </div>
@@ -659,7 +648,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
             {/* Sliders column */}
             <div className="space-y-5 lg:col-span-1 py-1">
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-mono">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground flex items-center gap-1">
                     Initial Investment
                   </span>
@@ -676,7 +665,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-mono">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Monthly Contribution</span>
                   <span className="text-foreground font-semibold">{formatGBP(calcMonthly)} /mo</span>
                 </div>
@@ -691,7 +680,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-mono">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Annual Return Rate</span>
                   <span className="text-foreground font-semibold text-positive font-bold">
                     {calcRate}%
@@ -708,7 +697,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs font-mono">
+                <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Time Horizon</span>
                   <span className="text-foreground font-semibold">{calcYears} Years</span>
                 </div>
@@ -723,8 +712,8 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
               </div>
 
               {/* Calculator Summary Callout */}
-              <div className="bg-muted/20 rounded-lg p-4 border border-border/30 mt-4 space-y-3 text-xs font-mono">
-                <div className="flex items-center gap-2 uppercase font-semibold text-foreground text-xs tracking-wider">
+              <div className="bg-well rounded-xl p-4 mt-4 space-y-3 text-xs">
+                <div className="flex items-center gap-2 font-semibold text-foreground text-xs">
                   <Info className="h-3.5 w-3.5 text-primary shrink-0" />
                   Projection Summary
                 </div>
@@ -771,13 +760,12 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                     dataKey="year"
                     stroke="hsl(var(--muted-foreground))"
                     fontSize={12}
-                    fontFamily="monospace"
+                    minTickGap={16}
                     dy={10}
                   />
                   <YAxis
                     stroke="hsl(var(--muted-foreground))"
                     fontSize={12}
-                    fontFamily="monospace"
                     tickFormatter={(val) => `£${(val / 1000).toFixed(0)}k`}
                     dx={-5}
                   />
@@ -788,8 +776,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                       borderColor: 'hsl(var(--border))',
                       color: 'hsl(var(--popover-foreground))',
                       borderRadius: 'var(--radius)',
-                      fontSize: '12px',
-                      fontFamily: 'monospace'
+                      fontSize: '12px'
                     }}
                   />
                   <Legend
@@ -797,7 +784,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                     height={36}
                     iconSize={8}
                     iconType="circle"
-                    wrapperStyle={{ fontSize: '12px', fontFamily: 'monospace' }}
+                    wrapperStyle={{ fontSize: '12px' }}
                   />
                   <Area
                     type="monotone"
@@ -834,13 +821,13 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
 
       {/* 4. ADD & EDIT HOLDING MODAL DIALOG */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="sm:rounded-lg border border-border/40 bg-card p-6 max-w-md w-full">
+        <PillCardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
             <DialogHeader>
-              <DialogTitle className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground">
+              <DialogTitle>
                 {editingHolding ? 'Edit Holding Asset' : 'Add Holding Asset'}
               </DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground font-mono">
+              <DialogDescription>
                 Track an investment asset in your portfolio.
               </DialogDescription>
             </DialogHeader>
@@ -854,7 +841,6 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                   value={formName}
                   onChange={(e) => setFormName(e.target.value)}
                   required
-                  className="rounded-lg border-border/50 bg-background/50 text-foreground"
                 />
               </div>
 
@@ -866,7 +852,6 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                     placeholder="e.g. VOO, AAPL, BTC"
                     value={formTicker}
                     onChange={(e) => setFormTicker(e.target.value)}
-                    className="rounded-lg border-border/50 bg-background/50 text-foreground uppercase"
                   />
                 </div>
 
@@ -876,10 +861,10 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                     value={formCategory}
                     onValueChange={(val) => setFormCategory(val as HoldingCategory)}
                   >
-                    <SelectTrigger className="rounded-lg border-border/50 bg-background/50 text-foreground">
+                    <SelectTrigger>
                       <SelectValue placeholder="Select Category" />
                     </SelectTrigger>
-                    <SelectContent className="rounded-lg bg-card border border-border/60">
+                    <SelectContent className="bg-card">
                       {HOLDING_CATEGORIES.map((cat) => (
                         <SelectItem key={cat} value={cat} className="text-xs focus:bg-muted">
                           {cat}
@@ -896,10 +881,10 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                   value={formAccountId ?? UNLINKED_ACCOUNT}
                   onValueChange={(value) => setFormAccountId(value === UNLINKED_ACCOUNT ? undefined : value)}
                 >
-                  <SelectTrigger id="holding-account" className="rounded-lg border-border/50 bg-background/50 text-foreground">
+                  <SelectTrigger id="holding-account">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="rounded-lg bg-card border border-border/60">
+                  <SelectContent className="bg-card">
                     <SelectItem value={UNLINKED_ACCOUNT} className="text-xs focus:bg-muted">No linked account</SelectItem>
                     {investmentAccounts.map((account) => (
                       <SelectItem key={account.id} value={account.id} className="text-xs focus:bg-muted">
@@ -923,7 +908,6 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                   value={formShares === 0 ? '' : formShares}
                   onChange={(e) => setFormShares(Number(e.target.value))}
                   required
-                  className="rounded-lg border-border/50 bg-background/50 text-foreground font-mono"
                 />
               </div>
 
@@ -938,7 +922,6 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                     value={formAvgPrice === 0 ? '' : formAvgPrice}
                     onChange={(e) => setFormAvgPrice(Number(e.target.value))}
                     required
-                    className="rounded-lg border-border/50 bg-background/50 text-foreground font-mono"
                   />
                 </div>
 
@@ -952,7 +935,6 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                     value={formCurrentPrice === 0 ? '' : formCurrentPrice}
                     onChange={(e) => setFormCurrentPrice(Number(e.target.value))}
                     required
-                    className="rounded-lg border-border/50 bg-background/50 text-foreground font-mono"
                   />
                 </div>
               </div>
@@ -963,19 +945,19 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                 type="button"
                 variant="ghost"
                 onClick={() => setIsModalOpen(false)}
-                className="rounded-lg text-xs hover:bg-muted font-sans"
+                className="text-xs hover:bg-muted"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/95 text-xs font-sans"
+                className="hover:bg-primary/95"
               >
                 {editingHolding ? 'Save Changes' : 'Add Asset'}
               </Button>
             </DialogFooter>
           </form>
-        </DialogContent>
+        </PillCardContent>
       </Dialog>
     </div>
   );

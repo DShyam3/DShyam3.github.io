@@ -1,11 +1,11 @@
 import React, { useCallback, useState, useMemo } from 'react';
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -123,21 +123,21 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col font-mono text-xs">
-        <DialogHeader className="space-y-1 pb-2 border-b border-border/40">
+      <PillCardContent className="sm:max-w-2xl">
+        <DialogHeader className="space-y-1 pb-2 border-b border-border">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary" />
-            <DialogTitle className="text-base font-semibold font-mono tracking-tight">
+            <DialogTitle>
               Category rules
             </DialogTitle>
           </div>
-          <DialogDescription className="text-xs text-muted-foreground font-mono">
+          <DialogDescription>
             Categorise by merchant pattern. Reviewed or edited categories are kept.
           </DialogDescription>
         </DialogHeader>
 
         {/* Rule Editor Form */}
-        <form onSubmit={handleSave} className="surface-card bg-muted/20 border border-border/50 rounded-lg p-4 space-y-3">
+        <form onSubmit={handleSave} className="surface-card bg-muted/20 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-foreground flex items-center gap-2">
               {editingId ? <Edit2 className="h-3.5 w-3.5 text-primary" /> : <Plus className="h-3.5 w-3.5 text-primary" />}
@@ -167,7 +167,6 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
                 value={pattern}
                 onChange={e => setPattern(e.target.value)}
                 placeholder="e.g. Tesco, Uber, Pret"
-                className="h-8 text-xs font-mono bg-background/50 border-border/50"
                 required
               />
             </div>
@@ -177,12 +176,12 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
                 Assign category
               </Label>
               <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger id="rule-target-category" className="h-8 text-xs font-mono bg-background/50 border-border/50">
+                <SelectTrigger id="rule-target-category">
                   <SelectValue placeholder="Select category" />
                 </SelectTrigger>
-                <SelectContent className="max-h-56 font-mono text-xs z-[70]">
+                <SelectContent className="max-h-56 z-[70]">
                   {allCategoryOptions.map(opt => (
-                    <SelectItem key={opt.id} value={opt.name} className="text-xs font-mono">
+                    <SelectItem key={opt.id} value={opt.name} className="text-xs">
                       {opt.group && <span className="text-muted-foreground mr-1">[{opt.group}]</span>}
                       {opt.name}
                     </SelectItem>
@@ -200,7 +199,6 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
                 value={renameTo}
                 onChange={e => setRenameTo(e.target.value)}
                 placeholder="e.g. Tesco Superstore"
-                className="h-8 text-xs font-mono bg-background/50 border-border/50"
               />
             </div>
           </div>
@@ -211,13 +209,13 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
                 Direction (optional)
               </Label>
               <Select value={direction} onValueChange={v => setDirection(v as 'any' | 'spend' | 'income')}>
-                <SelectTrigger id="rule-direction" className="h-8 text-xs font-mono bg-background/50 border-border/50">
+                <SelectTrigger id="rule-direction">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="font-mono text-xs z-[70]">
-                  <SelectItem value="any" className="text-xs font-mono">Any</SelectItem>
-                  <SelectItem value="spend" className="text-xs font-mono">Spending only</SelectItem>
-                  <SelectItem value="income" className="text-xs font-mono">Income only</SelectItem>
+                <SelectContent className="z-[70]">
+                  <SelectItem value="any" className="text-xs">Any</SelectItem>
+                  <SelectItem value="spend" className="text-xs">Spending only</SelectItem>
+                  <SelectItem value="income" className="text-xs">Income only</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -233,7 +231,6 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
                 value={minAmount}
                 onChange={e => setMinAmount(e.target.value)}
                 placeholder="0.00"
-                className="h-8 text-xs font-mono bg-background/50 border-border/50"
               />
             </div>
             <div className="space-y-2">
@@ -248,14 +245,13 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
                 value={maxAmount}
                 onChange={e => setMaxAmount(e.target.value)}
                 placeholder="Any"
-                className="h-8 text-xs font-mono bg-background/50 border-border/50"
               />
             </div>
           </div>
 
           {/* Impact preview */}
           {pattern.trim().length > 0 && (
-            <div className="flex items-center justify-between text-xs pt-1 text-muted-foreground border-t border-border/30">
+            <div className="flex items-center justify-between text-xs pt-1 text-muted-foreground border-t border-border">
               <span className="flex items-center gap-2">
                 <Check className="h-3.5 w-3.5 text-positive" />
                 Impact: <strong className="text-foreground tabular-nums">{liveImpact.unmodifiedCount}</strong> rows would update
@@ -269,7 +265,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
                 type="submit"
                 size="sm"
                 disabled={saving || !pattern.trim() || !category.trim()}
-                className="h-7 text-xs font-mono"
+                className="h-7"
               >
                 {saving ? 'Saving...' : editingId ? 'Update rule' : 'Add rule'}
               </Button>
@@ -285,7 +281,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
           </div>
 
           {rules.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground surface-card rounded-lg border border-border/30 bg-muted/5">
+            <div className="text-center py-8 text-muted-foreground surface-card bg-muted/5">
               <p>No category rules defined yet.</p>
               <p className="text-xs text-muted-foreground mt-1">Add a pattern above.</p>
             </div>
@@ -295,14 +291,14 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
               return (
                 <div
                   key={rule.id}
-                  className="surface-card bg-card/40 border border-border/40 rounded-lg p-3 flex items-center justify-between gap-3 hover:border-border/80 transition-colors"
+                  className="surface-card p-3 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-2 flex-wrap min-w-0">
-                    <Badge variant="outline" className="font-mono text-xs border-border/60 bg-background/50">
+                    <Badge variant="outline" className="text-xs border-border bg-background/50">
                       "{rule.merchant_pattern}"
                     </Badge>
                     <ArrowRight className="h-3 w-3 text-muted-foreground shrink-0" />
-                    <Badge variant="secondary" className="font-mono text-xs">
+                    <Badge variant="secondary" className="text-xs">
                       {rule.category}
                     </Badge>
                     {rule.rename_to && (
@@ -343,7 +339,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
             })
           )}
         </div>
-      </DialogContent>
+      </PillCardContent>
     </Dialog>
   );
 };

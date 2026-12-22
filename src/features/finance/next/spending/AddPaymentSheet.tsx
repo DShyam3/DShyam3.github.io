@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Textarea } from '@/components/ui/textarea';
 import { toISODate } from '@/lib/finance/dates';
 import type { BankAccount, Goal, MockTransaction } from '../../finance-types';
@@ -56,13 +57,13 @@ export function AddPaymentSheet({ open, onOpenChange, onAdd, categories, bankAcc
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-md">
+      <PillCardContent>
         <SheetHeader>
           <SheetTitle>Add payment</SheetTitle>
           <SheetDescription>For cash, or an account that does not sync.</SheetDescription>
         </SheetHeader>
         <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); add(); }}>
-          <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+          <div className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1">
             <Seg on={!moneyIn} onClick={() => setMoneyIn(false)}>Money out</Seg>
             <Seg on={moneyIn} onClick={() => setMoneyIn(true)}>Money in</Seg>
           </div>
@@ -70,7 +71,7 @@ export function AddPaymentSheet({ open, onOpenChange, onAdd, categories, bankAcc
             {moneyIn ? 'From' : 'Shop or person'}
             <Input value={name} onChange={e => setName(e.target.value)} maxLength={200} className="min-h-11 text-foreground" />
           </label>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[2fr_3fr] gap-3">
             <label className={field}>
               Amount £
               <Input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value.replace(/[£,\s]/g, ''))} placeholder="0.00" className="min-h-11 text-foreground" />
@@ -99,7 +100,7 @@ export function AddPaymentSheet({ open, onOpenChange, onAdd, categories, bankAcc
             <Button type="button" variant="outline" className="h-11" onClick={() => onOpenChange(false)}>Cancel</Button>
           </div>
         </form>
-      </SheetContent>
+      </PillCardContent>
     </Sheet>
   );
 }

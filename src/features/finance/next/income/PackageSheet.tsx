@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { useToast } from '@/hooks/use-toast';
 import type { PackageBenefit, PackageBenefitKind } from '@/lib/finance/types';
 import { cn } from '@/lib/utils';
@@ -11,7 +12,7 @@ import { packageDraftOf, packageItemFromDraft, withPackageItem, type PackageDraf
 import { Group, Pick, Row, Segmented, aria } from './SetupSheet';
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const BUTTON = cn('inline-flex min-h-11 items-center rounded-lg px-4 text-sm', FOCUS);
+const BUTTON = cn('inline-flex min-h-11 items-center rounded-full px-4 text-sm', FOCUS);
 const TYPES: { key: PackageBenefit['type']; label: string }[] = [
   { key: 'monetary', label: '£ a year' },
   { key: 'percentage', label: '% of salary' },
@@ -73,7 +74,7 @@ function PackageBody({ target, onClose, onDelete }: {
       </SheetHeader>
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto [container-type:inline-size]">
-        <Group title="ITEM">
+        <Group title="Item">
           {!editing && (
             <Row label="Start from">
               <Pick label="Start from a common item" value={preset} options={PRESETS} onChange={pickPreset} />
@@ -132,16 +133,16 @@ export function PackageSheet({ target, onOpenChange, onDelete }: {
   onOpenChange: (open: boolean) => void;
   onDelete: (b: PackageBenefit) => void;
 }) {
-  // A new key per opening remounts the body; the last item stays on screen while the sheet slides out.
+  // A new key per opening remounts the body; the last item stays on screen while the card shrinks.
   const [seen, setSeen] = useState<{ target: PackageTarget | null; last: PackageTarget | null; key: number }>({ target: null, last: null, key: 0 });
   if (target !== seen.target) setSeen({ target, last: target ?? seen.last, key: seen.key + (target === null ? 0 : 1) });
   const shown = target ?? seen.last;
 
   return (
     <Sheet open={target !== null} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="flex w-full flex-col gap-4 sm:max-w-lg">
+      <PillCardContent className="sm:max-w-lg">
         {shown !== null && <PackageBody key={seen.key} target={shown} onClose={() => onOpenChange(false)} onDelete={onDelete} />}
-      </SheetContent>
+      </PillCardContent>
     </Sheet>
   );
 }

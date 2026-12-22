@@ -11,6 +11,7 @@ For the design direction, component recipes and future page work, see
 | Font stacks and the self-hosted font imports | `src/theme/fonts.ts` |
 | Colour tokens, shadows, radii (light + dark) | `src/index.css`, the `:root` and `.dark` blocks |
 | Tailwind's view of those tokens | `tailwind.config.ts` |
+| The white-card look: its own colours, corners, shadows and font | `src/theme/cards.css`, switched on by `CARD_LOOK` in `src/theme/look.ts` |
 | The dot-matrix look itself | `src/components/dot-matrix/` |
 
 ## Fonts
@@ -20,6 +21,9 @@ Two families, and they do different jobs:
 - **Doto** — the dot-matrix display face. Headings, nav, buttons, anything
   rendered through `DotMatrixText`. This is the site's signature.
 - **Space Mono** — everything you read: body copy, card text, form fields.
+
+A page in the white-card look (Finance today) uses the system sans-serif instead,
+set in `src/theme/cards.css`; there Doto is only the owner's name in the header.
 
 Both are self-hosted: `src/theme/fonts.ts` imports the `@fontsource` files and
 Vite bundles them, so nothing is fetched from Google Fonts.

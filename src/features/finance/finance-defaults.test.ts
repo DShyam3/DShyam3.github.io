@@ -48,19 +48,19 @@ describe('billsThisMonth', () => {
       bill({ id: 'rent', amount: 900.1, isPaid: true }),
       bill({ id: 'phone', amount: 14.2 }),
       bill({ id: 'broadband', amount: 32.3 }),
-    ], 12, new Set(['phone', 'rent']))).toEqual({ total: 946.6, paid: 914.3, left: 32.3 });
+    ], 12, new Set(['phone', 'rent']))).toEqual({ total: 946.6, paid: 914.3, left: 32.3, count: 3, paidCount: 2 });
   });
 
   it('counts an annual bill last paid a year ago as still to pay', () => {
     expect(billsThisMonth([
       bill({ id: 'insurance', amount: 300, frequency: 'annually', dueDate: 28, dueMonth: 12, isPaid: true, lastPaidDate: '2025-12-28' }),
-    ], 12, new Set())).toEqual({ total: 300, paid: 0, left: 300 });
+    ], 12, new Set())).toEqual({ total: 300, paid: 0, left: 300, count: 1, paidCount: 0 });
   });
 
   it('leaves out stopped bills and those not due this month', () => {
     expect(billsThisMonth([
       bill({ id: 'old', status: 'inactive' }),
       bill({ id: 'yearly', frequency: 'annually', dueMonth: 3 }),
-    ], 12, new Set())).toEqual({ total: 0, paid: 0, left: 0 });
+    ], 12, new Set())).toEqual({ total: 0, paid: 0, left: 0, count: 0, paidCount: 0 });
   });
 });

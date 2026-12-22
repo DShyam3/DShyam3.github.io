@@ -43,12 +43,9 @@ export function MerchantAvatar({
 }) {
   const [imageFailed, setImageFailed] = useState(false);
 
-  // A quarter of the tile, so it reads as a rounded square at any text size.
-  // `rounded-lg` follows `--radius` (14px), which on a 32px tile is all but a
-  // circle and fights the square brand icons it clips.
   const base = cn(
-    'h-8 w-8 rounded-[0.5rem] shrink-0 flex items-center justify-center overflow-hidden',
-    'font-bold text-xs uppercase shadow-sm border',
+    'h-8 w-8 rounded-full shrink-0 flex items-center justify-center overflow-hidden',
+    'font-bold text-xs uppercase',
     className,
   );
 
@@ -64,8 +61,8 @@ export function MerchantAvatar({
         className={cn(
           base,
           isIncome
-            ? 'bg-positive/10 text-positive border-positive/20'
-            : 'bg-destructive/10 text-destructive border-destructive/20',
+            ? 'bg-positive/10 text-positive'
+            : 'bg-destructive/10 text-destructive',
         )}
       >
         {category ? category.charAt(0) : 'T'}
@@ -78,10 +75,10 @@ export function MerchantAvatar({
 
   if (logo && !imageFailed) {
     // Brand icons arrive as full-bleed squares carrying their own background,
-    // so the tile clips them to its own shape rather than padding a square
+    // so the circle clips them to its own shape rather than padding a square
     // inside it -- which read as two shapes fighting.
     return (
-      <div className={cn(base, 'bg-background border-border/60')}>
+      <div className={cn(base, 'bg-background ring-1 ring-border')}>
         <img
           src={logo}
           alt={label}
@@ -107,7 +104,6 @@ export function MerchantAvatar({
       className={base}
       style={{
         backgroundColor: `hsl(${hue} 62% var(--monogram-lightness) / 0.18)`,
-        borderColor: `hsl(${hue} 62% var(--monogram-lightness) / 0.35)`,
         color: ink,
       }}
     >

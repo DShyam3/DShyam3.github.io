@@ -11,7 +11,7 @@ export function FinanceSectionLoading({ slowAfterMs = 15_000 }: { slowAfterMs?: 
   }, [slowAfterMs]);
 
   return (
-    <div role="status" className="py-16 text-center text-sm font-sans space-y-3">
+    <div role="status" className="py-16 text-center text-sm space-y-3">
       <p className="text-muted-foreground">{slow ? 'This section is taking too long to load.' : 'Loading section…'}</p>
       {slow && <Button variant="outline" onClick={() => window.location.reload()}>Reload page</Button>}
     </div>
@@ -32,7 +32,7 @@ export class FinanceSectionBoundary extends Component<{ children: ReactNode }, {
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div role="alert" className="py-16 text-center text-sm font-sans space-y-3">
+      <div role="alert" className="py-16 text-center text-sm space-y-3">
         <p className="font-semibold">{this.state.loadFailure ? 'This finance section could not load.' : 'This finance section ran into a problem.'}</p>
         <p className="text-muted-foreground">Reload to try again. Saved records are unchanged.</p>
         <Button variant="outline" onClick={() => window.location.reload()}>Reload page</Button>

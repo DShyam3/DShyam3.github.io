@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter
 } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -368,13 +368,12 @@ export function TaxIncomeSettingsDialog({
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       {/* Focus the dialog, not its first field: that is the salary, and a
           focused number field shows its value while figures are hidden. */}
-      <DialogContent
+      <PillCardContent
         onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
-        className="!flex !flex-col sm:rounded-lg border border-border/40 bg-card font-mono w-[calc(100vw-1.5rem)] sm:w-full max-w-2xl lg:max-w-3xl max-h-[90dvh] gap-0 p-0 overflow-hidden shadow-none"
-      >
-        <DialogHeader className="px-4 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-border/40 text-left shrink-0">
-          <DialogTitle className="font-mono text-base font-bold tracking-tight text-foreground">Tax & Income Settings</DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground font-mono">
+       className="sm:max-w-2xl lg:max-w-3xl" bodyClassName="gap-0 p-0 sm:p-0 [&>:first-child:not(form)]:pr-14">
+        <DialogHeader className="px-4 sm:px-6 pt-5 sm:pt-6 pb-4 border-b border-border text-left shrink-0">
+          <DialogTitle>Tax & Income Settings</DialogTitle>
+          <DialogDescription>
             Salary, pension, tax code, and working day parameters.
           </DialogDescription>
         </DialogHeader>
@@ -382,11 +381,11 @@ export function TaxIncomeSettingsDialog({
           <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-6">
             <section className="space-y-4">
               <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted/20 border border-border/30">
+                <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-well">
                   <DollarSign className="h-3.5 w-3.5 text-primary" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-semibold text-foreground uppercase tracking-wider">Salary & Pension</h3>
+                  <h3 className="text-xs font-semibold text-foreground">Salary & Pension</h3>
                   <p className="text-xs text-muted-foreground">Core income and contribution settings</p>
                 </div>
               </div>
@@ -402,7 +401,7 @@ export function TaxIncomeSettingsDialog({
                       inputMode="decimal"
                       value={grossInput}
                       onChange={(e) => setGrossInput(formatNumberInput(e.target.value))}
-                      className="rounded-lg h-9 pl-7 border border-border/40 bg-background/50 font-mono text-xs"
+                      className="pl-7"
                       required
                     />
                   </div>
@@ -414,10 +413,10 @@ export function TaxIncomeSettingsDialog({
                     value={paydaySchedule}
                     onValueChange={(val) => setPaydaySchedule(val as FinanceSettings['paydaySchedule'])}
                   >
-                    <SelectTrigger id="paydaySchedule" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                    <SelectTrigger id="paydaySchedule">
                       <SelectValue placeholder="Select schedule..." />
                     </SelectTrigger>
-                    <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                    <SelectContent>
                       <SelectItem value="monthly_date">Monthly on specific date</SelectItem>
                       <SelectItem value="last_working_day">Last working day of month</SelectItem>
                       <SelectItem value="last_friday">Last Friday of month</SelectItem>
@@ -439,7 +438,6 @@ export function TaxIncomeSettingsDialog({
                       max="31"
                       value={payDayInput}
                       onChange={(e) => setPayDayInput(e.target.value)}
-                      className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs"
                       required
                     />
                   </div>
@@ -452,10 +450,10 @@ export function TaxIncomeSettingsDialog({
                       value={paydayWeekday.toString()}
                       onValueChange={(val) => setPaydayWeekday(parseInt(val, 10))}
                     >
-                      <SelectTrigger id="paydayWeekday" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                      <SelectTrigger id="paydayWeekday">
                         <SelectValue placeholder="Select day..." />
                       </SelectTrigger>
-                      <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                      <SelectContent>
                         <SelectItem value="1">Monday</SelectItem>
                         <SelectItem value="2">Tuesday</SelectItem>
                         <SelectItem value="3">Wednesday</SelectItem>
@@ -474,7 +472,6 @@ export function TaxIncomeSettingsDialog({
                       type="date"
                       value={paydayBiweeklyAnchor}
                       onChange={(e) => setPaydayBiweeklyAnchor(e.target.value)}
-                      className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs"
                       required
                     />
                     <p className="text-xs text-muted-foreground">A known past or future payday to establish the 14-day cycle cadence.</p>
@@ -488,10 +485,10 @@ export function TaxIncomeSettingsDialog({
                       value={settings.pensionType}
                       onValueChange={(val) => setSettings({ ...settings, pensionType: val as FinanceSettings['pensionType'] })}
                     >
-                      <SelectTrigger id="pensionType" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                      <SelectTrigger id="pensionType">
                         <SelectValue placeholder="Select type..." />
                       </SelectTrigger>
-                      <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                      <SelectContent>
                         <SelectItem value="net_pay">Net pay (pre-tax deduction)</SelectItem>
                         <SelectItem value="salary_sacrifice">Salary sacrifice</SelectItem>
                         <SelectItem value="relief_at_source">Relief at source (post-tax)</SelectItem>
@@ -506,10 +503,10 @@ export function TaxIncomeSettingsDialog({
                       value={settings.studentLoanPlan}
                       onValueChange={(val) => setSettings({ ...settings, studentLoanPlan: val as FinanceSettings['studentLoanPlan'] })}
                     >
-                      <SelectTrigger id="studentLoanPlan" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                      <SelectTrigger id="studentLoanPlan">
                         <SelectValue placeholder="Select plan..." />
                       </SelectTrigger>
-                      <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                      <SelectContent>
                         <SelectItem value="none">No student loan</SelectItem>
                         <SelectItem value="plan1">Plan 1 (pre-2012)</SelectItem>
                         <SelectItem value="plan2">Plan 2 (post-2012)</SelectItem>
@@ -534,7 +531,7 @@ export function TaxIncomeSettingsDialog({
                         step="0.1"
                         value={personalPensionInput}
                         onChange={(e) => setPersonalPensionInput(e.target.value)}
-                        className="rounded-lg h-9 pr-7 border border-border/40 bg-background/50 font-mono text-xs"
+                        className="pr-7"
                         required
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
@@ -553,7 +550,7 @@ export function TaxIncomeSettingsDialog({
                         step="0.1"
                         value={employerPensionInput}
                         onChange={(e) => setEmployerPensionInput(e.target.value)}
-                        className="rounded-lg h-9 pr-7 border border-border/40 bg-background/50 font-mono text-xs"
+                        className="pr-7"
                         required
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
@@ -569,7 +566,6 @@ export function TaxIncomeSettingsDialog({
                       type="text"
                       value={taxCodeInput}
                       onChange={(e) => handleTaxCodeChange(e.target.value)}
-                      className="rounded-lg h-9 border border-border/40 bg-background/50 uppercase font-mono text-xs"
                       placeholder="1257L"
                       required
                     />
@@ -590,7 +586,7 @@ export function TaxIncomeSettingsDialog({
                         inputMode="numeric"
                         value={allowanceInput}
                         onChange={(e) => setAllowanceInput(formatNumberInput(e.target.value))}
-                        className="rounded-lg h-9 pl-7 border border-border/40 bg-background/50 font-mono text-xs"
+                        className="pl-7"
                         required
                       />
                     </div>
@@ -599,13 +595,13 @@ export function TaxIncomeSettingsDialog({
               </div>
             </section>
 
-            <section className="space-y-4 pt-2 border-t border-border/40">
+            <section className="space-y-4 pt-2 border-t border-border">
               <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted/20 border border-border/30">
+                <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-well">
                   <Calendar className="h-3.5 w-3.5 text-primary" />
                 </div>
                 <div>
-                  <h3 className="text-xs font-semibold text-foreground uppercase tracking-wider">Working days</h3>
+                  <h3 className="text-xs font-semibold text-foreground">Working days</h3>
                   <p className="text-xs text-muted-foreground">Region, tax year, leave, and hours</p>
                 </div>
               </div>
@@ -618,10 +614,10 @@ export function TaxIncomeSettingsDialog({
                       value={settings.ukRegion}
                       onValueChange={(val) => setSettings({ ...settings, ukRegion: val as FinanceSettings['ukRegion'] })}
                     >
-                      <SelectTrigger id="ukRegion" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                      <SelectTrigger id="ukRegion">
                         <SelectValue placeholder="Select region..." />
                       </SelectTrigger>
-                      <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                      <SelectContent>
                         <SelectItem value="england-and-wales">England & Wales</SelectItem>
                         <SelectItem value="scotland">Scotland</SelectItem>
                         <SelectItem value="northern-ireland">Northern Ireland</SelectItem>
@@ -634,10 +630,10 @@ export function TaxIncomeSettingsDialog({
                       value={settings.taxYear.toString()}
                       onValueChange={(val) => setSettings({ ...settings, taxYear: parseInt(val, 10) })}
                     >
-                      <SelectTrigger id="taxYear" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                      <SelectTrigger id="taxYear">
                         <SelectValue placeholder="Select year..." />
                       </SelectTrigger>
-                      <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                      <SelectContent>
                         {taxYearOptions.map(year => (
                           <SelectItem key={year} value={year.toString()}>{year}</SelectItem>
                         ))}
@@ -647,19 +643,19 @@ export function TaxIncomeSettingsDialog({
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-border/30 bg-muted/20 px-3 py-2">
-                    <p className="text-xs uppercase tracking-wider text-muted-foreground">Weekends</p>
-                    <p className="mt-1 text-xs font-mono font-semibold text-foreground">
+                  <div className="rounded-xl bg-well px-3 py-2">
+                    <p className="text-xs text-muted-foreground">Weekends</p>
+                    <p className="mt-1 text-xs font-semibold text-foreground">
                       {settings.weekends}
                       <span className="ml-1 text-xs font-normal text-muted-foreground">days</span>
                     </p>
                   </div>
-                  <div className="rounded-lg border border-border/30 bg-muted/20 px-3 py-2">
-                    <p className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                  <div className="rounded-xl bg-well px-3 py-2">
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
                       Bank holidays
                       {fetchingHolidays && <Loader2 className="h-3 w-3 animate-spin" />}
                     </p>
-                    <p className="mt-1 text-xs font-mono font-semibold text-foreground">
+                    <p className="mt-1 text-xs font-semibold text-foreground">
                       {settings.bankHolidays}
                       <span className="ml-1 text-xs font-normal text-muted-foreground">days</span>
                     </p>
@@ -677,7 +673,6 @@ export function TaxIncomeSettingsDialog({
                       max="365"
                       value={workHolsInput}
                       onChange={(e) => setWorkHolsInput(e.target.value)}
-                      className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs"
                       required
                     />
                   </div>
@@ -692,14 +687,13 @@ export function TaxIncomeSettingsDialog({
                       step="0.1"
                       value={hoursInput}
                       onChange={(e) => setHoursInput(e.target.value)}
-                      className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs"
                       required
                     />
                   </div>
                 </div>
 
                 {/* Birthday Day Off Benefit */}
-                <div className="rounded-lg border border-border/30 bg-muted/20 p-4 space-y-3">
+                <div className="rounded-xl bg-well p-4 space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <Label htmlFor="birthdayLeaveEnabled" className="text-xs font-semibold text-foreground flex items-center gap-2">
@@ -718,17 +712,17 @@ export function TaxIncomeSettingsDialog({
                   </div>
 
                   {birthdayLeaveEnabled && (
-                    <div className="space-y-3 pt-2 border-t border-border/30">
+                    <div className="space-y-3 pt-2 border-t border-border">
                       <div className="space-y-2">
                         <Label htmlFor="birthdayLeaveRule" className="text-xs font-medium text-muted-foreground">Usage window rule</Label>
                         <Select
                           value={birthdayLeaveRule}
                           onValueChange={(val) => setBirthdayLeaveRule(val as BirthdayLeaveRule)}
                         >
-                          <SelectTrigger id="birthdayLeaveRule" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                          <SelectTrigger id="birthdayLeaveRule">
                             <SelectValue placeholder="Select rule..." />
                           </SelectTrigger>
-                          <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                          <SelectContent>
                             {BIRTHDAY_LEAVE_RULES.map(rule => (
                               <SelectItem key={rule} value={rule}>
                                 {BIRTHDAY_LEAVE_RULE_LABELS[rule].label}
@@ -757,7 +751,6 @@ export function TaxIncomeSettingsDialog({
                               placeholder="e.g. 15"
                               value={birthdayDayInput}
                               onChange={(e) => setBirthdayDayInput(e.target.value)}
-                              className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs"
                             />
                           </div>
                           <div className="space-y-1">
@@ -766,10 +759,10 @@ export function TaxIncomeSettingsDialog({
                               value={birthdayMonthInput}
                               onValueChange={setBirthdayMonthInput}
                             >
-                              <SelectTrigger id="birthdayMonth" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                              <SelectTrigger id="birthdayMonth">
                                 <SelectValue placeholder="Month..." />
                               </SelectTrigger>
-                              <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                              <SelectContent>
                                 <SelectItem value="none">Not set</SelectItem>
                                 {MONTH_NAMES.map((mName, idx) => {
                                   const mNum = idx + 1;
@@ -790,7 +783,7 @@ export function TaxIncomeSettingsDialog({
                 </div>
 
                 {/* Employer Leave Policy (Leave year, Carry-over, Buy leave) */}
-                <div className="rounded-lg border border-border/30 bg-muted/20 p-4 space-y-4">
+                <div className="rounded-xl bg-well p-4 space-y-4">
                   <div>
                     <p className="text-xs font-semibold text-foreground">Leave year, carry-over &amp; buying days</p>
                     <p className="text-xs text-muted-foreground">
@@ -804,10 +797,10 @@ export function TaxIncomeSettingsDialog({
                       value={String(leavePolicy.leaveYearStartMonth)}
                       onValueChange={(val) => setLeavePolicy(p => ({ ...p, leaveYearStartMonth: parseInt(val, 10) || 1 }))}
                     >
-                      <SelectTrigger id="leaveYearStartMonth" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                      <SelectTrigger id="leaveYearStartMonth">
                         <SelectValue placeholder="Select start month..." />
                       </SelectTrigger>
-                      <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                      <SelectContent>
                         {MONTH_NAMES.map((mName, idx) => {
                           const mNum = idx + 1;
                           const suffix = mNum === 1 ? ' (Calendar year)' : mNum === 4 ? ' (UK tax / NHS year)' : mNum === 9 ? ' (Academic year)' : '';
@@ -832,7 +825,6 @@ export function TaxIncomeSettingsDialog({
                         max="60"
                         value={leavePolicy.maxCarryOverDays}
                         onChange={(e) => setLeavePolicy(p => ({ ...p, maxCarryOverDays: Math.max(0, Math.min(60, parseInt(e.target.value, 10) || 0)) }))}
-                        className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs"
                       />
                     </div>
                     <div className="space-y-2">
@@ -842,10 +834,10 @@ export function TaxIncomeSettingsDialog({
                         onValueChange={(val) => setLeavePolicy(p => ({ ...p, carryOverExpiryMonth: val === 'none' ? null : parseInt(val, 10) }))}
                         disabled={leavePolicy.maxCarryOverDays === 0}
                       >
-                        <SelectTrigger id="carryOverExpiryMonth" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                        <SelectTrigger id="carryOverExpiryMonth">
                           <SelectValue placeholder="No expiry" />
                         </SelectTrigger>
-                        <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                        <SelectContent>
                           <SelectItem value="none">No expiry</SelectItem>
                           {MONTH_NAMES.map((mName, idx) => (
                             <SelectItem key={idx + 1} value={String(idx + 1)}>
@@ -857,7 +849,7 @@ export function TaxIncomeSettingsDialog({
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-border/30 space-y-3">
+                  <div className="pt-2 border-t border-border space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <Label htmlFor="canBuyLeave" className="text-xs font-semibold text-foreground">
@@ -888,7 +880,6 @@ export function TaxIncomeSettingsDialog({
                               max="30"
                               value={leavePolicy.maxBuyDays}
                               onChange={(e) => setLeavePolicy(p => ({ ...p, maxBuyDays: Math.max(1, Math.min(30, parseInt(e.target.value, 10) || 1)) }))}
-                              className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs"
                             />
                           </div>
                           <div className="space-y-2">
@@ -901,10 +892,10 @@ export function TaxIncomeSettingsDialog({
                                 buyLeaveWindowMonth: val === 'window' ? (p.buyLeaveWindowMonth ?? 11) : null,
                               }))}
                             >
-                              <SelectTrigger id="buyLeaveWindow" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                              <SelectTrigger id="buyLeaveWindow">
                                 <SelectValue />
                               </SelectTrigger>
-                              <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                              <SelectContent>
                                 <SelectItem value="anytime">Anytime in year</SelectItem>
                                 <SelectItem value="window">Annual enrolment month</SelectItem>
                               </SelectContent>
@@ -919,10 +910,10 @@ export function TaxIncomeSettingsDialog({
                               value={String(leavePolicy.buyLeaveWindowMonth ?? 11)}
                               onValueChange={(val) => setLeavePolicy(p => ({ ...p, buyLeaveWindowMonth: parseInt(val, 10) }))}
                             >
-                              <SelectTrigger id="buyLeaveWindowMonth" className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono">
+                              <SelectTrigger id="buyLeaveWindowMonth">
                                 <SelectValue />
                               </SelectTrigger>
-                              <SelectContent className="rounded-lg border border-border/40 bg-popover font-mono text-xs">
+                              <SelectContent>
                                 {MONTH_NAMES.map((mName, idx) => (
                                   <SelectItem key={idx + 1} value={String(idx + 1)}>
                                     {mName}
@@ -957,14 +948,14 @@ export function TaxIncomeSettingsDialog({
             </section>
 
             {/* SECTION: Advanced Database Configurations */}
-            <section className="space-y-4 pt-4 border-t border-border/40">
+            <section className="space-y-4 pt-4 border-t border-border">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-muted/20 border border-border/30">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-well">
                     <Sliders className="h-3.5 w-3.5 text-primary" />
                   </div>
                   <div>
-                    <h3 className="text-xs font-semibold text-foreground uppercase tracking-wider">Advanced Configurations</h3>
+                    <h3 className="text-xs font-semibold text-foreground">Advanced Configurations</h3>
                     <p className="text-xs text-muted-foreground">Reference rates, recurring templates, and credit bureaus</p>
                   </div>
                 </div>
@@ -972,20 +963,20 @@ export function TaxIncomeSettingsDialog({
 
               <div className="space-y-3">
                 {/* Item 1: Recurring Bill Templates */}
-                <div className="rounded-lg border border-border/30 overflow-hidden">
+                <div className="overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setExpandedSection(expandedSection === 'recurring' ? 'none' : 'recurring')}
-                    className="w-full flex items-center justify-between p-3 bg-muted/10 text-xs font-semibold hover:bg-muted/20 transition-colors text-left font-mono"
+                    className="w-full flex items-center justify-between p-3 bg-muted/10 text-xs font-semibold hover:bg-muted/60 transition-colors text-left"
                   >
                     <span className="flex items-center gap-2"><Clock className="w-3.5 h-3.5 text-primary" /> Recurring Bill Templates</span>
                     <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${expandedSection === 'recurring' ? 'rotate-180' : ''}`} />
                   </button>
                   {expandedSection === 'recurring' && (
-                    <div className="p-4 bg-background/30 border-t border-border/20 space-y-4 text-xs">
+                    <div className="p-4 bg-background/30 border-t border-border space-y-4 text-xs">
                       <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
                         {draftRecurringTemplates.map((template, idx) => (
-                          <div key={idx} className="flex flex-col gap-2 p-3 rounded-lg border border-border/30 bg-card/50 group">
+                          <div key={idx} className="flex flex-col gap-2 p-3 rounded-xl bg-well group">
                             <div className="flex items-end gap-2">
                               <div className="grid min-w-0 flex-1 grid-cols-12 gap-2">
                                 <div className="col-span-2 space-y-1">
@@ -997,7 +988,7 @@ export function TaxIncomeSettingsDialog({
                                       updated[idx] = { ...template, emoji: e.target.value };
                                       setDraftRecurringTemplates(updated);
                                     }}
-                                    className="h-8 text-center rounded-lg text-xs p-1 border-border/40"
+                                    className="text-center p-1"
                                   />
                                 </div>
                                 <div className="col-span-5 space-y-1">
@@ -1009,7 +1000,6 @@ export function TaxIncomeSettingsDialog({
                                       updated[idx] = { ...template, name: e.target.value };
                                       setDraftRecurringTemplates(updated);
                                     }}
-                                    className="h-8 rounded-lg text-xs border-border/40"
                                   />
                                 </div>
                                 <div className="col-span-5 space-y-1">
@@ -1021,7 +1011,6 @@ export function TaxIncomeSettingsDialog({
                                       updated[idx] = { ...template, category: e.target.value };
                                       setDraftRecurringTemplates(updated);
                                     }}
-                                    className="h-8 rounded-lg text-xs border-border/40"
                                   />
                                 </div>
                               </div>
@@ -1046,7 +1035,6 @@ export function TaxIncomeSettingsDialog({
                                     updated[idx] = { ...template, defaultAmount: parseFormattedFloat(e.target.value) || 0 };
                                     setDraftRecurringTemplates(updated);
                                   }}
-                                  className="h-8 rounded-lg text-xs font-mono border-border/40"
                                 />
                               </div>
                               <div className="space-y-1">
@@ -1058,7 +1046,6 @@ export function TaxIncomeSettingsDialog({
                                     updated[idx] = { ...template, tag: e.target.value.toUpperCase() };
                                     setDraftRecurringTemplates(updated);
                                   }}
-                                  className="h-8 rounded-lg text-xs font-mono uppercase border-border/40"
                                 />
                               </div>
                               <div className="space-y-1">
@@ -1071,7 +1058,7 @@ export function TaxIncomeSettingsDialog({
                                     setDraftRecurringTemplates(updated);
                                   }}
                                 >
-                                  <SelectTrigger className="h-8 min-h-8 rounded-lg border-border/40 bg-background/50 px-2 py-0 text-xs text-foreground font-mono [@media(pointer:coarse)]:min-h-11">
+                                  <SelectTrigger className="min-h-8 px-2 py-0 [@media(pointer:coarse)]:min-h-11">
                                     <SelectValue />
                                   </SelectTrigger>
                                   <SelectContent>
@@ -1093,7 +1080,7 @@ export function TaxIncomeSettingsDialog({
                           ...draftRecurringTemplates,
                           { name: 'New Bill', category: 'General', emoji: '💸', tag: 'NEW_BILL', defaultAmount: 10, frequency: 'monthly', linkedBudgetItemId: '' }
                         ])}
-                        className="w-full h-8 text-xs rounded-lg border-dashed border-border/40 font-mono"
+                        className="w-full border-dashed"
                       >
                         <Plus className="w-3.5 h-3.5 mr-1" /> Add Custom Template
                       </Button>
@@ -1102,20 +1089,20 @@ export function TaxIncomeSettingsDialog({
                 </div>
 
                 {/* Item 3: Credit Bureaus */}
-                <div className="rounded-lg border border-border/30 overflow-hidden">
+                <div className="overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setExpandedSection(expandedSection === 'bureaus' ? 'none' : 'bureaus')}
-                    className="w-full flex items-center justify-between p-3 bg-muted/10 text-xs font-semibold hover:bg-muted/20 transition-colors text-left font-mono"
+                    className="w-full flex items-center justify-between p-3 bg-muted/10 text-xs font-semibold hover:bg-muted/60 transition-colors text-left"
                   >
                     <span className="flex items-center gap-2"><ShieldAlert className="w-3.5 h-3.5 text-primary" /> Credit Bureau Gauges</span>
                     <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${expandedSection === 'bureaus' ? 'rotate-180' : ''}`} />
                   </button>
                   {expandedSection === 'bureaus' && (
-                    <div className="p-4 bg-background/30 border-t border-border/20 space-y-4 text-xs">
+                    <div className="p-4 bg-background/30 border-t border-border space-y-4 text-xs">
                       <div className="space-y-3">
                         {draftCreditBureaus.map((bureau, idx) => (
-                          <div key={bureau.key} className="flex flex-col gap-2 p-3 rounded-lg border border-border/30 bg-card/50">
+                          <div key={bureau.key} className="flex flex-col gap-2 p-3 rounded-xl bg-well">
                             <div className="flex items-center gap-2 font-semibold text-foreground mb-1">
                               {bureau.emoji} {bureau.label} Config
                             </div>
@@ -1129,7 +1116,6 @@ export function TaxIncomeSettingsDialog({
                                     updated[idx] = { ...bureau, label: e.target.value };
                                     setDraftCreditBureaus(updated);
                                   }}
-                                  className="h-8 rounded-lg text-xs border-border/40"
                                 />
                               </div>
                               <div className="space-y-1">
@@ -1143,7 +1129,6 @@ export function TaxIncomeSettingsDialog({
                                     updated[idx] = { ...bureau, maxScore: parseFormattedInt(e.target.value) || 1000 };
                                     setDraftCreditBureaus(updated);
                                   }}
-                                  className="h-8 rounded-lg text-xs font-mono border-border/40"
                                 />
                               </div>
                               <div className="space-y-1">
@@ -1155,7 +1140,7 @@ export function TaxIncomeSettingsDialog({
                                     updated[idx] = { ...bureau, emoji: e.target.value };
                                     setDraftCreditBureaus(updated);
                                   }}
-                                  className="h-8 rounded-lg text-xs text-center border-border/40"
+                                  className="text-center"
                                 />
                               </div>
                             </div>
@@ -1167,24 +1152,24 @@ export function TaxIncomeSettingsDialog({
                 </div>
 
                 {/* Item 4: Active Savings Types */}
-                <div className="rounded-lg border border-border/30 overflow-hidden">
+                <div className="overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setExpandedSection(expandedSection === 'savings' ? 'none' : 'savings')}
-                    className="w-full flex items-center justify-between p-3 bg-muted/10 text-xs font-semibold hover:bg-muted/20 transition-colors text-left font-mono"
+                    className="w-full flex items-center justify-between p-3 bg-muted/10 text-xs font-semibold hover:bg-muted/60 transition-colors text-left"
                   >
                     <span className="flex items-center gap-2"><Briefcase className="w-3.5 h-3.5 text-primary" /> Active Savings Types</span>
                     <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${expandedSection === 'savings' ? 'rotate-180' : ''}`} />
                   </button>
                   {expandedSection === 'savings' && (
-                    <div className="p-4 bg-background/30 border-t border-border/20 space-y-3 text-xs">
+                    <div className="p-4 bg-background/30 border-t border-border space-y-3 text-xs">
                       <p className="text-xs text-muted-foreground mb-2">Enable or disable specific savings vehicles inside your budget and wealth trackers.</p>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[220px] overflow-y-auto pr-1">
                         {SAVINGS_PRESETS.map((preset) => {
                           const key = preset.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
                           const isChecked = draftActiveSavingsTypes.includes(key);
                           return (
-                            <label key={key} className="flex items-center gap-2 p-2 rounded-lg border border-border/30 bg-card/40 hover:bg-muted/10 cursor-pointer select-none text-xs font-mono">
+                            <label key={key} className="flex items-center gap-2 p-2 rounded-xl bg-well hover:bg-muted/60 cursor-pointer select-none text-xs">
                               <input
                                 type="checkbox"
                                 checked={isChecked}
@@ -1195,7 +1180,7 @@ export function TaxIncomeSettingsDialog({
                                     setDraftActiveSavingsTypes(draftActiveSavingsTypes.filter(t => t !== key));
                                   }
                                 }}
-                                className="h-3.5 w-3.5 rounded-sm border-border/40 text-primary focus:ring-primary/30 cursor-pointer"
+                                className="h-3.5 w-3.5 rounded-sm border-border text-primary focus:ring-primary/30 cursor-pointer"
                               />
                               <span className="text-base leading-none shrink-0">{preset.emoji}</span>
                               <span className="font-medium text-foreground">{preset.name}</span>
@@ -1210,12 +1195,12 @@ export function TaxIncomeSettingsDialog({
             </section>
           </div>
 
-          <DialogFooter className="shrink-0 gap-2 sm:gap-3 px-4 sm:px-6 py-3 border-t border-border/40 bg-background/95">
+          <DialogFooter className="shrink-0 gap-2 sm:gap-3 px-4 sm:px-6 py-3 border-t border-border bg-background/95">
             <Button
               type="button"
               variant="outline"
               onClick={handleResetDefaults}
-              className="w-full sm:w-auto rounded-lg h-9 gap-2 border-border/40 text-xs font-mono"
+              className="w-full sm:w-auto"
               disabled={savingDb}
             >
               <Undo2 className="h-3.5 w-3.5" />
@@ -1224,7 +1209,7 @@ export function TaxIncomeSettingsDialog({
             </Button>
             <Button
               type="submit"
-              className="w-full sm:w-auto rounded-lg h-9 gap-2 px-5 bg-primary text-primary-foreground text-xs font-mono"
+              className="w-full sm:w-auto px-5"
               disabled={savingDb}
             >
               {savingDb ? (
@@ -1236,7 +1221,7 @@ export function TaxIncomeSettingsDialog({
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </PillCardContent>
     </Dialog>
     {deleteDialog}
     </>

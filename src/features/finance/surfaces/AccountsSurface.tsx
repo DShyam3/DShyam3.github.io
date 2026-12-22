@@ -25,18 +25,18 @@ export default function AccountsSurface() {
     .reduce((sum, a) => sum + Math.max(0, a.balance), 0);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <HistoricalNetWorthCard />
       <BankAccountsSection />
       <section
         aria-label="Pensions and retirement"
-        className="surface-card flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/40 bg-card/70 p-6"
+        className="surface-card flex flex-wrap items-center justify-between gap-4 p-6"
       >
         <div className="min-w-0 space-y-1">
-          <h4 className="font-sans text-sm font-semibold text-foreground">
-            State Pension vs Private Pension
-          </h4>
-          <p className="font-sans text-xs text-muted-foreground">
+          <h3 className="text-base font-semibold">
+            State and private pension
+          </h3>
+          <p className="text-xs text-muted-foreground">
             {pensionPot > 0
               ? `Tracked pension pot: ${formatGBP(pensionPot)}. See when private and State pensions unlock, how each is taxed, and your combined retirement income.`
               : 'See when private and State pensions unlock, how each is built and taxed, and your combined retirement projection.'}
@@ -44,9 +44,9 @@ export default function AccountsSurface() {
         </div>
         <Link
           to={pathForTab('retirement')}
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-border px-4 font-sans text-xs font-medium text-foreground hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-input px-4 text-sm font-medium hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Open Retirement
+          Open retirement
           <ArrowRight className="h-3.5 w-3.5" aria-hidden />
         </Link>
       </section>

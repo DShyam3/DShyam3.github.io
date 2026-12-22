@@ -13,7 +13,7 @@ import { useFinanceTotals } from '../../useFinanceTotals';
 import { useEverydayLedger } from '../../useSpendingLedger';
 import { formatGBP, formatWholeGBP } from '../../utils/calculations';
 import { axisMoney, moneyTicks } from '../income/overview-model';
-import { CARD, Seg } from '../ui';
+import { CARD, FIGURE, Seg, SEG_BOX } from '../ui';
 import { dayLabel, signedGBP, untilLabel } from './today-model';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -65,7 +65,7 @@ export function SafeToSpend({ safe, unavailable, today }: {
   ].filter(Boolean) : [];
 
   return (
-    <section aria-label="Safe to spend" className={cn(CARD, 'flex min-w-0 flex-[999_1_480px] flex-col gap-4 p-4 sm:p-6 [container-type:inline-size]')}>
+    <section aria-label="Safe to spend" className={cn(CARD, '-order-3 flex min-w-0 flex-col gap-4 p-5 sm:p-6 [container-type:inline-size]')}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-base font-bold">
           Safe to spend{until && ` until ${until}`}
@@ -75,7 +75,7 @@ export function SafeToSpend({ safe, unavailable, today }: {
           </InfoTip>
         </h2>
         {payDay !== null && (
-          <div role="group" aria-label="Chart period" className="flex shrink-0 rounded-xl bg-muted p-1">
+          <div role="group" aria-label="Chart period" className={cn(SEG_BOX, 'shrink-0')}>
             <Seg on={mode === 'payday'} onClick={() => setMode('payday')}>Pay cycle</Seg>
             <Seg on={mode === 'calendar'} onClick={() => setMode('calendar')}>Month</Seg>
           </div>
@@ -84,7 +84,7 @@ export function SafeToSpend({ safe, unavailable, today }: {
 
       <div className="grid gap-6 [@container(min-width:36rem)]:grid-cols-[minmax(13rem,2fr)_minmax(0,3fr)]">
         <div className="flex min-w-0 flex-col gap-3">
-          <span className={cn('break-words text-4xl font-bold tracking-tight', safe && safe.safeToSpend < 0 && 'text-destructive')}>
+          <span className={cn(FIGURE, 'text-4xl', safe && safe.safeToSpend < 0 && 'text-destructive')}>
             {safe ? signedGBP(safe.safeToSpend) : '–'}
           </span>
           {safe ? (
@@ -216,7 +216,7 @@ function SpendChart({ days, start, todayIndex, paceName, biggest }: {
             <>
               <div className="pointer-events-none absolute inset-y-0 border-l border-foreground/60" style={{ left: `${pct(hover)}%` }} />
               <div
-                className="pointer-events-none absolute top-2 z-10 flex flex-col gap-1 whitespace-nowrap rounded-lg border border-border bg-card px-3 py-2 text-xs tabular-nums shadow-sm"
+                className="pointer-events-none absolute top-2 z-10 flex flex-col gap-1 whitespace-nowrap rounded-xl bg-card px-3 py-2 text-xs tabular-nums shadow-raised"
                 style={pct(hover) > 55 ? { right: `calc(${100 - pct(hover)}% + 8px)` } : { left: `calc(${pct(hover)}% + 8px)` }}
               >
                 <b>{dayLabel(dateOf(hover))}</b>
@@ -254,10 +254,10 @@ function Tag({ left, right, y, above, children }: { left?: number; right?: numbe
   return (
     <span
       aria-hidden="true"
-      className="absolute flex gap-1 whitespace-nowrap px-1 text-xs font-bold tabular-nums"
+      className="absolute flex gap-1 whitespace-nowrap rounded bg-card/85 px-1 text-xs font-bold tabular-nums"
       style={{
         // Never wider than the chart left beside its point: a long payee name is cut, not its amount.
-        ...(right === undefined ? { left: `${left}%`, maxWidth: `${100 - (left ?? 0)}%` } : { right: `${right}%`, maxWidth: `${100 - right}%` }),
+        ...(right === undefined ? { left: `calc(${left}% + 4px)`, maxWidth: `calc(${100 - (left ?? 0)}% - 4px)` } : { right: `${right}%`, maxWidth: `${100 - right}%` }),
         ...(above ? { bottom: `calc(${100 - y}% + 6px)` } : { top: `calc(${y}% + 6px)` }),
       }}
     >

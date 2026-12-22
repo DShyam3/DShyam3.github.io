@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { Download, FileUp, MoreHorizontal, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -7,8 +7,9 @@ import { DateRangePicker } from '@/components/ui/date-range-picker';
 import { Drawer, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { ResponsivePopover } from '@/components/ui/responsive-popover';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Sheet, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { canonicalMerchantName, findPayslipReimbursementCandidates, isUncategorisedTransaction, resolveMerchant, type CategoryRule } from '@/lib/finance';
 import { toISODate } from '@/lib/finance/dates';
@@ -97,7 +98,6 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
 
   // Links here carry their view in the address or in router state. Both are read once and dropped,
   // so a refresh after changing a filter does not put the link's view back.
-  const { state: linkState } = useLocation() as { state: { open?: 'add' } | null };
   const [params, setParams] = useSearchParams();
   const linkedId = params.get('tx');
   const months = useMemo(() => paymentMonths(transactions), [transactions]);
@@ -123,7 +123,7 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
   const highlight = useCallback((id: string | null) => { setSelectedId(id); setSheetFor(null); }, []);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [adding, setAdding] = useState({ open: linkState?.open === 'add', key: 0 });
+  const [adding, setAdding] = useState({ open: false, key: 0 });
   const [splitting, setSplitting] = useState<{ id: string; open: boolean; key: number }>({ id: '', open: false, key: 0 });
   const [importing, setImporting] = useState(false);
   const [history, setHistory] = useState<string | null>(null);
@@ -131,8 +131,8 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
 
   const oldReviewLink = params.has('status');
   useEffect(() => {
-    if (!oldReviewLink && (params.toString() || linkState)) setParams({}, { replace: true });
-  }, [oldReviewLink, params, linkState, setParams]);
+    if (!oldReviewLink && params.toString()) setParams({}, { replace: true });
+  }, [oldReviewLink, params, setParams]);
 
   const guesses = useMemo(() => guessedCategories(transactions, ledger), [transactions, ledger]);
   const rows = useMemo(() => filterPayments(transactions, filter, paymentSplits, transferExcludedIds, guesses), [transactions, filter, paymentSplits, transferExcludedIds, guesses]);
@@ -310,18 +310,18 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
   return (
     <div ref={measure} className="flex min-w-0 flex-col gap-6">
       <PageHead subtitle={spent === null ? 'Every payment, in and out' : `${monthName(month!)} · ${formatGBP(spent)} spent`}>
-        <Button type="button" variant="outline" className="h-11 rounded-xl max-sm:hidden" onClick={() => setImporting(true)}>Import</Button>
-        <Button type="button" variant="outline" className="h-11 rounded-xl max-sm:hidden" onClick={exportCsv} disabled={rows.length === 0}>Export</Button>
+        <Button type="button" variant="outline" className="h-11 max-sm:hidden" onClick={() => setImporting(true)}>Import</Button>
+        <Button type="button" variant="outline" className="h-11 max-sm:hidden" onClick={exportCsv} disabled={rows.length === 0}>Export</Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="icon" className="h-11 w-11 rounded-xl sm:hidden" aria-label="Import or export"><MoreHorizontal aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon" className="h-11 w-11 sm:hidden" aria-label="Import or export"><MoreHorizontal aria-hidden="true" /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem className="min-h-11 gap-2" onClick={() => setImporting(true)}><FileUp className="h-4 w-4" aria-hidden="true" />Import a statement</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11 gap-2" disabled={rows.length === 0} onClick={exportCsv}><Download className="h-4 w-4" aria-hidden="true" />Export these payments</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button type="button" className="h-11 rounded-xl max-sm:w-11 max-sm:px-0" aria-label="Add payment" onClick={() => setAdding(a => ({ open: true, key: a.key + 1 }))}>
+        <Button type="button" className="h-11 max-sm:w-11 max-sm:px-0" aria-label="Add payment" onClick={() => setAdding(a => ({ open: true, key: a.key + 1 }))}>
           <Plus aria-hidden="true" /><span className="max-sm:hidden">Add payment</span>
         </Button>
       </PageHead>
@@ -335,28 +335,27 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
             placeholder={wide ? 'Shop, amount or note' : 'Search payments'}
             value={filter.query}
             onChange={e => change({ query: e.target.value })}
-            className={cn('min-h-11 rounded-xl bg-card pl-9 [&::-webkit-search-cancel-button]:hidden', filter.query ? 'pr-11' : 'pr-2')}
+            className={cn('min-h-11 rounded-full border-transparent bg-card pl-9 shadow-card [&::-webkit-search-cancel-button]:hidden', filter.query ? 'pr-11' : 'pr-2')}
           />
           {filter.query && (
-            <button type="button" onClick={() => change({ query: '' })} aria-label="Clear search" className={cn('absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl text-muted-foreground hover:text-foreground', FOCUS)}>
+            <button type="button" onClick={() => change({ query: '' })} aria-label="Clear search" className={cn('absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground hover:text-foreground', FOCUS)}>
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
         {pickersOut && <>{monthPicker}{accountPicker}{categoryPicker}</>}
-        <ResponsivePopover
-          title="Filters"
-          spacing="space-y-4"
-          trigger={(
-            <Button type="button" variant="outline" className="h-11 rounded-xl">
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button type="button" variant="outline" className="border-transparent bg-card shadow-card">
               {!pickersOut && <SlidersHorizontal aria-hidden="true" />}
               {pickersOut ? 'More filters' : 'Filter'}
               {hiddenFilters > 0 && <span className="rounded-full bg-primary px-2 text-xs text-primary-foreground">{hiddenFilters}</span>}
             </Button>
-          )}
-        >
-          {!pickersOut && <>{monthPicker}{accountPicker}{categoryPicker}</>}
-          <Choice label="Kind" value={filter.kind} onChange={value => change({ kind: value as PaymentKind })} options={KINDS} />
+          </SheetTrigger>
+          <PillCardContent aria-describedby={undefined} className="max-w-sm">
+            <SheetTitle>Filters</SheetTitle>
+            {!pickersOut && <>{monthPicker}{accountPicker}{categoryPicker}</>}
+            <Choice label="Kind" value={filter.kind} onChange={value => change({ kind: value as PaymentKind })} options={KINDS} />
           <Choice label="Order" value={filter.sort} onChange={value => change({ sort: value as PaymentSort })} options={SORTS} />
           <DateRangePicker
             value={{ start: filter.from, end: filter.to }}
@@ -367,7 +366,8 @@ export default function ActivityPage({ onUpdateTransactions, possibleTransfers }
             unit="days"
           />
           <Button type="button" variant="outline" className="h-11 w-full" onClick={() => change({ query: '', category: null, account: null, kind: 'all', sort: 'newest', ...monthRange(months.find(m => m <= thisMonth) ?? thisMonth) })}>Clear filters</Button>
-        </ResponsivePopover>
+          </PillCardContent>
+        </Sheet>
       </div>
 
       <div className={cn('grid items-start gap-4', roomy && 'grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]')}>
@@ -542,7 +542,7 @@ function Choice({ label, value, onChange, options, placeholder, className }: {
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} className={cn('!min-h-11 min-w-0 rounded-xl text-sm [&>span]:truncate [&>span]:whitespace-nowrap', className)}><SelectValue placeholder={placeholder} /></SelectTrigger>
+      <SelectTrigger aria-label={label} className={cn('!min-h-11 min-w-0 rounded-full border-transparent bg-card px-4 text-sm shadow-card [&>span]:truncate [&>span]:whitespace-nowrap', className)}><SelectValue placeholder={placeholder} /></SelectTrigger>
       <SelectContent className="max-h-72">
         {options.map(option => <SelectItem key={option.value} value={option.value} className="text-sm">{option.label}</SelectItem>)}
       </SelectContent>

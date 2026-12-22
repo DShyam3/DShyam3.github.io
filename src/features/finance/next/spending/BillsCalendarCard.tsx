@@ -47,10 +47,10 @@ export function BillsCalendarCard({ recurrings, evidence, today, formatGBP }: {
           <p className="text-xs text-muted-foreground" aria-live="polite">{formatMonthYear(from)}</p>
         </div>
         <div className="flex gap-1">
-          <Button type="button" variant="outline" className="size-11 rounded-xl px-0" aria-label="Previous month" disabled={ahead === 0} onClick={() => change(-1)}>
+          <Button type="button" variant="outline" className="size-11 px-0" aria-label="Previous month" disabled={ahead === 0} onClick={() => change(-1)}>
             <ChevronLeft aria-hidden="true" />
           </Button>
-          <Button type="button" variant="outline" className="size-11 rounded-xl px-0" aria-label="Next month" disabled={ahead === MAX_AHEAD} onClick={() => change(1)}>
+          <Button type="button" variant="outline" className="size-11 px-0" aria-label="Next month" disabled={ahead === MAX_AHEAD} onClick={() => change(1)}>
             <ChevronRight aria-hidden="true" />
           </Button>
         </div>

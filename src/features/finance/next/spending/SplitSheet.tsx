@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { canonicalMerchantName } from '@/lib/finance';
 import { MAX_SPLIT_PARTS, MIN_SPLIT_PARTS, splitEvenly, splitLeftOver, splitProblem, type SplitPart } from '@/lib/finance/tx-splits';
 import { formatDate } from '@/lib/format-date';
@@ -60,7 +61,7 @@ export function SplitSheet({ payment, saved, categories, open, onOpenChange, onS
 
   return (
     <Sheet open={open} onOpenChange={next => { if (!busy) onOpenChange(next); }}>
-      <SheetContent className="flex w-full flex-col gap-5 overflow-y-auto sm:max-w-xl">
+      <PillCardContent className="sm:max-w-xl">
         <SheetHeader>
           <SheetTitle>Split this payment</SheetTitle>
           <SheetDescription className="break-words">{canonicalMerchantName(payment.merchant || payment.name)} · {formatDate(payment.date)}</SheetDescription>
@@ -133,7 +134,7 @@ export function SplitSheet({ payment, saved, categories, open, onOpenChange, onS
         </div>
         {/* Why Save is off, once the sum itself no longer says so. */}
         {problem && left === 0 && <p className="text-xs text-muted-foreground">{problem}</p>}
-      </SheetContent>
+      </PillCardContent>
     </Sheet>
   );
 }

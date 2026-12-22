@@ -10,7 +10,8 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, Check, FileUp, Loader2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -137,12 +138,12 @@ export function InvestmentImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto border border-border/40 bg-card p-6 font-mono sm:rounded-lg">
+      <PillCardContent className="sm:max-w-4xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-foreground">
+          <DialogTitle className="flex items-center gap-2">
             <FileUp className="h-4 w-4 text-primary" /> Import investment CSV
           </DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground">
+          <DialogDescription>
             Parsed in this browser. Only confirmed rows are saved.
           </DialogDescription>
         </DialogHeader>
@@ -155,8 +156,8 @@ export function InvestmentImportDialog({
                 setProvider(value);
                 if (sourceText) parseCurrentFile(value, sourceText);
               }}>
-                <SelectTrigger id="investment-import-provider" className="h-9 rounded-lg border-primary/20 bg-background/50 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent className="font-mono">
+                <SelectTrigger id="investment-import-provider" className="border-primary/20"><SelectValue /></SelectTrigger>
+                <SelectContent>
                   <SelectItem value="trading212" className="text-xs">Trading 212 · activity or holdings</SelectItem>
                   <SelectItem value="kraken" className="text-xs">Kraken · Trades or Balances</SelectItem>
                 </SelectContent>
@@ -165,8 +166,8 @@ export function InvestmentImportDialog({
             <div className="space-y-1">
               <Label htmlFor="investment-import-account" className="text-xs">Import into</Label>
               <Select value={accountId || CHOOSE_ACCOUNT} onValueChange={value => setAccountId(value === CHOOSE_ACCOUNT ? '' : value)}>
-                <SelectTrigger id="investment-import-account" className="h-9 rounded-lg border-primary/20 bg-background/50 text-xs"><SelectValue placeholder="Choose broker or exchange" /></SelectTrigger>
-                <SelectContent className="font-mono">
+                <SelectTrigger id="investment-import-account" className="border-primary/20"><SelectValue placeholder="Choose broker or exchange" /></SelectTrigger>
+                <SelectContent>
                   <SelectItem value={CHOOSE_ACCOUNT} className="text-xs">Choose an investment account</SelectItem>
                   {investmentAccounts.map(account => (
                     <SelectItem key={account.id} value={account.id} className="text-xs">
@@ -179,7 +180,7 @@ export function InvestmentImportDialog({
           </div>
 
           {investmentAccounts.length === 0 && (
-            <div className="flex gap-2 rounded-lg border border-chart-4/30 bg-chart-4/10 px-3 py-2 text-xs text-foreground">
+            <div className="flex gap-2 rounded-xl bg-chart-4/10 px-3 py-2 text-xs text-foreground">
               <span className="flex h-4 shrink-0 items-center"><AlertTriangle className="h-3.5 w-3.5 text-chart-4" /></span>
               <span>Add Trading 212 or Kraken as an <strong>Investment</strong> account in Accounts first, then import its positions here.</span>
             </div>
@@ -193,7 +194,7 @@ export function InvestmentImportDialog({
               accept=".csv,text/csv,text/plain"
               disabled={isReading || isImporting}
               onChange={event => void handleFile(event.target.files?.[0])}
-              className="h-9 rounded-lg border-primary/20 bg-background/50 text-xs file:mr-2 file:text-xs"
+              className="border-primary/20 file:mr-2 file:text-xs"
             />
             <p className="text-xs text-muted-foreground">
               Trading 212 export or Kraken Trades/Balances CSV.
@@ -218,14 +219,14 @@ export function InvestmentImportDialog({
               </div>
 
               {parsed.mode === 'activity' && (
-                <div className="flex gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-foreground">
+                <div className="flex gap-2 rounded-xl bg-well px-3 py-2 text-xs text-foreground">
                   <span className="flex h-4 shrink-0 items-center"><AlertTriangle className="h-3.5 w-3.5 text-primary" /></span>
                   <span>Import full history for a true cost basis. Prices stay unknown until reviewed.</span>
                 </div>
               )}
 
               {issuePreview.length > 0 && (
-                <div className="rounded-lg border border-chart-4/30 bg-chart-4/10 px-3 py-2 text-xs text-foreground">
+                <div className="rounded-xl bg-chart-4/10 px-3 py-2 text-xs text-foreground">
                   <p className="mb-1 flex items-center gap-2 font-semibold"><AlertTriangle className="h-3.5 w-3.5 text-chart-4" /> Import notes</p>
                   <ul className="space-y-1 text-muted-foreground">
                     {issuePreview.map((issue, index) => <li key={`${issue.sourceRow ?? 'summary'}-${index}`}>{issue.sourceRow ? `Row ${issue.sourceRow}: ` : ''}{issue.message}</li>)}
@@ -237,9 +238,9 @@ export function InvestmentImportDialog({
               {parsed.holdings.length > 0 && (
                 // overflow-y-hidden: a row checkbox's touch target can reach
                 // past the last row, which would make this a vertical scroller.
-                <div className="overflow-x-auto overflow-y-hidden rounded-lg border border-border/35">
+                <div className="overflow-x-auto overflow-y-hidden">
                   <table className="w-full min-w-[650px] text-left text-xs">
-                    <thead className="border-b border-border/35 bg-muted/15 uppercase tracking-wider text-muted-foreground">
+                    <thead className="border-b border-border bg-muted/15 text-muted-foreground">
                       <tr>
                         <th className="w-10 px-3 py-2" aria-label="Include position" />
                         <th className="px-3 py-2 font-semibold">Position</th>
@@ -248,11 +249,11 @@ export function InvestmentImportDialog({
                         <th className="px-3 py-2 text-right font-semibold">Current / unit</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border/20">
+                    <tbody className="divide-y divide-border">
                       {parsed.holdings.slice(0, 30).map((holding, index) => {
                         const key = keyFor(holding, index);
                         return (
-                          <tr key={key} className="hover:bg-muted/10">
+                          <tr key={key} className="hover:bg-muted/60">
                             <td className="px-3 py-2"><Checkbox aria-label={`Import ${holding.name}`} checked={selected[key] ?? false} onCheckedChange={checked => setSelected(current => ({ ...current, [key]: checked === true }))} /></td>
                             <td className="px-3 py-2 text-foreground"><span className="font-semibold">{holding.name}</span>{holding.ticker && <span className="ml-2 text-muted-foreground">{holding.ticker}</span>}</td>
                             <td className="px-3 py-2 text-right tabular-nums text-foreground">{holding.shares}</td>
@@ -263,7 +264,7 @@ export function InvestmentImportDialog({
                       })}
                     </tbody>
                   </table>
-                  {parsed.holdings.length > 30 && <p className="border-t border-border/20 px-3 py-2 text-xs text-muted-foreground">Showing the first 30 positions; all {parsed.holdings.length} selected positions will be imported.</p>}
+                  {parsed.holdings.length > 30 && <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">Showing the first 30 positions; all {parsed.holdings.length} selected positions will be imported.</p>}
                 </div>
               )}
 
@@ -278,12 +279,12 @@ export function InvestmentImportDialog({
 
         <DialogFooter className="pt-2">
           <Button type="button" variant="ghost" onClick={() => changeOpen(false)} disabled={isImporting} className="text-xs">Cancel</Button>
-          <Button type="button" onClick={() => void handleImport()} disabled={!canImport} className="text-xs">
+          <Button type="button" onClick={() => void handleImport()} disabled={!canImport}>
             {isImporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
             {isImporting ? 'Saving…' : `Import ${selectedHoldings.length ? `${selectedHoldings.length} position${selectedHoldings.length === 1 ? '' : 's'}` : ''}${selectedHoldings.length && selectedActivities.length ? ' + ' : ''}${selectedActivities.length ? `${selectedActivities.length} activity row${selectedActivities.length === 1 ? '' : 's'}` : ''}`}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </PillCardContent>
     </Dialog>
   );
 }

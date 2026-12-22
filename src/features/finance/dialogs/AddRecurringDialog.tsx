@@ -1,6 +1,7 @@
 import React from 'react';
 import { BankAccount, BudgetCategory, RecurringBill, RecurringTemplate } from '@/features/finance/finance-types';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -73,24 +74,24 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!busy) onOpenChange(open); }}>
-      <DialogContent className="sm:rounded-lg border border-border/40 bg-card font-mono w-[calc(100vw-1.5rem)] sm:w-full max-w-lg max-h-[90dvh] overflow-y-auto">
+      <PillCardContent className="sm:max-w-lg">
         <DialogHeader className="text-left">
-          <DialogTitle className="font-mono text-lg font-bold">{newRecurring.detectionKey ? 'Confirm recurring payment' : 'Add Recurring Bill'}</DialogTitle>
-          <DialogDescription className="text-xs font-mono text-muted-foreground">
+          <DialogTitle className="text-lg">{newRecurring.detectionKey ? 'Confirm recurring payment' : 'Add Recurring Bill'}</DialogTitle>
+          <DialogDescription>
             {newRecurring.detectionKey
               ? 'Check whether this payment is still active, confirm when you last paid it, and verify the amount and schedule before saving.'
               : 'Add a subscription, membership, or regular bill to your recurring schedule.'}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={onSave} className="space-y-4 pt-2 font-mono">
+        <form onSubmit={onSave} className="space-y-4 pt-2">
           {/* Template Selector */}
           <div className="space-y-1">
-            <Label htmlFor="rec-template" className="text-xs font-mono text-muted-foreground">Preset Template</Label>
+            <Label htmlFor="rec-template" className="text-xs text-muted-foreground">Preset Template</Label>
             <Select value={addRecTemplate} onValueChange={handleTemplateSelect} disabled={!!newRecurring.detectionKey}>
-              <SelectTrigger id="rec-template" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+              <SelectTrigger id="rec-template">
                 <SelectValue placeholder="Custom (Start from scratch)" />
               </SelectTrigger>
-              <SelectContent className="rounded-lg border-border/40 font-mono max-h-56">
+              <SelectContent className="max-h-56">
                 <SelectItem value="scratch" className="text-xs font-semibold">Custom (Start from scratch)</SelectItem>
                 {recurringTemplates.map(tmpl => (
                   <SelectItem key={tmpl.name} value={tmpl.name} className="text-xs">
@@ -103,76 +104,72 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
 
           {/* Name */}
           <div className="space-y-1">
-            <Label htmlFor="rec-name" className="text-xs font-mono text-muted-foreground">Name</Label>
+            <Label htmlFor="rec-name" className="text-xs text-muted-foreground">Name</Label>
             <Input
               id="rec-name"
               placeholder="e.g. Spotify Premium"
               value={newRecurring.name}
               onChange={(e) => setNewRecurring({ ...newRecurring, name: e.target.value })}
-              className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono"
               required
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
             <div className="space-y-1">
-              <Label htmlFor="rec-status" className="text-xs font-mono text-muted-foreground">Still active?</Label>
+              <Label htmlFor="rec-status" className="text-xs text-muted-foreground">Still active?</Label>
               <Select value={newRecurring.status || 'active'} onValueChange={(value) => setNewRecurring({ ...newRecurring, status: value as RecurringBill['status'] })}>
-                <SelectTrigger id="rec-status" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+                <SelectTrigger id="rec-status">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-lg border-border/40 font-mono">
+                <SelectContent>
                   <SelectItem value="active" className="text-xs">Active</SelectItem>
                   <SelectItem value="inactive" className="text-xs">Inactive / stopped</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="rec-last-paid" className="text-xs font-mono text-muted-foreground">Last paid (confirm date)</Label>
+              <Label htmlFor="rec-last-paid" className="text-xs text-muted-foreground">Last paid (confirm date)</Label>
               <Input
                 id="rec-last-paid"
                 type="date"
                 max={new Date().toLocaleDateString('en-CA')}
                 value={newRecurring.lastPaidDate || ''}
                 onChange={(event) => setNewRecurring({ ...newRecurring, lastPaidDate: event.target.value || undefined })}
-                className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono"
               />
             </div>
           </div>
 
           {/* Provider */}
           <div className="space-y-1">
-            <Label htmlFor="rec-provider" className="text-xs font-mono text-muted-foreground">Provider</Label>
+            <Label htmlFor="rec-provider" className="text-xs text-muted-foreground">Provider</Label>
             <Input
               id="rec-provider"
               placeholder="e.g. Octopus"
               maxLength={60}
               value={newRecurring.provider || ''}
               onChange={(e) => setNewRecurring({ ...newRecurring, provider: e.target.value })}
-              className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono"
             />
           </div>
 
           {/* Grid for Emoji and Tag */}
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1 col-span-1">
-              <Label htmlFor="rec-emoji" className="text-xs font-mono text-muted-foreground">Emoji</Label>
+              <Label htmlFor="rec-emoji" className="text-xs text-muted-foreground">Emoji</Label>
               <Input
                 id="rec-emoji"
                 placeholder="e.g. 🎵"
                 value={newRecurring.emoji || ''}
                 onChange={(e) => setNewRecurring({ ...newRecurring, emoji: e.target.value })}
-                className="rounded-lg h-9 border-border/40 bg-background/50 text-center text-sm font-mono"
+                className="text-center"
               />
             </div>
             <div className="space-y-1 col-span-2">
-              <Label htmlFor="rec-tag" className="text-xs font-mono text-muted-foreground">Tag / Badge Code</Label>
+              <Label htmlFor="rec-tag" className="text-xs text-muted-foreground">Tag / Badge Code</Label>
               <Input
                 id="rec-tag"
                 placeholder="e.g. SPOTIFY"
                 value={newRecurring.tag || ''}
                 onChange={(e) => setNewRecurring({ ...newRecurring, tag: e.target.value.toUpperCase() })}
-                className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono"
               />
             </div>
           </div>
@@ -180,7 +177,7 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
           {/* Grid for Amount, Frequency */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
             <div className="space-y-1">
-              <Label htmlFor="rec-amount" className="text-xs font-mono text-muted-foreground">Amount (£)</Label>
+              <Label htmlFor="rec-amount" className="text-xs text-muted-foreground">Amount (£)</Label>
               <Input
                 id="rec-amount"
                 type="number"
@@ -188,20 +185,19 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
                 placeholder="e.g. 10.99"
                 value={newRecurring.amount}
                 onChange={(e) => setNewRecurring({ ...newRecurring, amount: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 })}
-                className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono"
                 required
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="rec-frequency" className="text-xs font-mono text-muted-foreground">Frequency</Label>
+              <Label htmlFor="rec-frequency" className="text-xs text-muted-foreground">Frequency</Label>
               <Select
                 value={newRecurring.frequency}
                 onValueChange={(val) => setNewRecurring({ ...newRecurring, frequency: val as RecurringBill['frequency'] })}
               >
-                <SelectTrigger id="rec-frequency" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+                <SelectTrigger id="rec-frequency">
                   <SelectValue placeholder="Select frequency..." />
                 </SelectTrigger>
-                <SelectContent className="rounded-lg border-border/40 font-mono">
+                <SelectContent>
                   <SelectItem value="monthly" className="text-xs">Monthly</SelectItem>
                   <SelectItem value="weekly" className="text-xs">Weekly</SelectItem>
                   <SelectItem value="quarterly" className="text-xs">Quarterly</SelectItem>
@@ -214,7 +210,7 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
           {/* Grid for Month & Day */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
             <div className="space-y-1">
-              <Label htmlFor="rec-day" className="text-xs font-mono text-muted-foreground">Due Day of Month (1-31)</Label>
+              <Label htmlFor="rec-day" className="text-xs text-muted-foreground">Due Day of Month (1-31)</Label>
               <Input
                 id="rec-day"
                 type="number"
@@ -223,22 +219,21 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
                 placeholder="e.g. 15"
                 value={newRecurring.dueDate || ''}
                 onChange={(e) => setNewRecurring({ ...newRecurring, dueDate: parseInt(e.target.value, 10) || 1 })}
-                className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono"
                 required
               />
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="rec-month" className="text-xs font-mono text-muted-foreground">Due Month</Label>
+              <Label htmlFor="rec-month" className="text-xs text-muted-foreground">Due Month</Label>
               <Select
                 value={String(newRecurring.dueMonth || 1)}
                 onValueChange={(val) => setNewRecurring({ ...newRecurring, dueMonth: parseInt(val, 10) })}
                 disabled={newRecurring.frequency === 'monthly' || newRecurring.frequency === 'weekly'}
               >
-                <SelectTrigger id="rec-month" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono disabled:opacity-50">
+                <SelectTrigger id="rec-month" className="disabled:opacity-50">
                   <SelectValue placeholder="Select month..." />
                 </SelectTrigger>
-                <SelectContent className="rounded-lg border-border/40 font-mono">
+                <SelectContent>
                   {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, idx) => (
                     <SelectItem key={idx} value={String(idx + 1)} className="text-xs">{m}</SelectItem>
                   ))}
@@ -249,15 +244,15 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
 
           {/* DYNAMIC Category selection */}
           <div className="space-y-1">
-            <Label htmlFor="rec-category" className="text-xs font-mono text-muted-foreground">Dashboard Category</Label>
+            <Label htmlFor="rec-category" className="text-xs text-muted-foreground">Dashboard Category</Label>
             <Select
               value={newRecurring.category || 'none'}
               onValueChange={(val) => setNewRecurring({ ...newRecurring, category: val === 'none' ? '' : val })}
             >
-              <SelectTrigger id="rec-category" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+              <SelectTrigger id="rec-category">
                 <SelectValue placeholder="Select category..." />
               </SelectTrigger>
-              <SelectContent className="rounded-lg border-border/40 font-mono max-h-56">
+              <SelectContent className="max-h-56">
                 <SelectItem value="none" className="text-xs">Select category...</SelectItem>
                 {budgetCategories.map(cat => (
                   <SelectItem key={cat.id} value={cat.name} className="text-xs">
@@ -270,15 +265,15 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
 
           {/* Symlink: Linked Budget Item */}
           <div className="space-y-1">
-            <Label htmlFor="rec-link-budget" className="text-xs font-mono text-muted-foreground">Link to Budget Item</Label>
+            <Label htmlFor="rec-link-budget" className="text-xs text-muted-foreground">Link to Budget Item</Label>
             <Select
               value={newRecurring.linkedBudgetItemId || 'none'}
               onValueChange={(val) => setNewRecurring({ ...newRecurring, linkedBudgetItemId: val === 'none' ? '' : val })}
             >
-              <SelectTrigger id="rec-link-budget" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+              <SelectTrigger id="rec-link-budget">
                 <SelectValue placeholder="No linked budget item (Create automatically on save)" />
               </SelectTrigger>
-              <SelectContent className="rounded-lg border-border/40 font-mono">
+              <SelectContent>
                 <SelectItem value="none" className="text-xs">No linked budget item (Create automatically on save)</SelectItem>
                 <SelectItem value="create" className="text-xs">Force create new item</SelectItem>
                 {allBudgetItems.map(item => (
@@ -292,15 +287,15 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
 
           {/* Symlink: Linked Bank Account */}
           <div className="space-y-1">
-            <Label htmlFor="rec-link-account" className="text-xs font-mono text-muted-foreground">Link to Bank Account (Source for payments)</Label>
+            <Label htmlFor="rec-link-account" className="text-xs text-muted-foreground">Link to Bank Account (Source for payments)</Label>
             <Select
               value={newRecurring.linkedAccountId || 'none'}
               onValueChange={(val) => setNewRecurring({ ...newRecurring, linkedAccountId: val === 'none' ? '' : val })}
             >
-              <SelectTrigger id="rec-link-account" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+              <SelectTrigger id="rec-link-account">
                 <SelectValue placeholder="No linked account (Manual cash payment)" />
               </SelectTrigger>
-              <SelectContent className="rounded-lg border-border/40 font-mono">
+              <SelectContent>
                 <SelectItem value="none" className="text-xs">No linked account (Manual cash payment)</SelectItem>
                 {bankAccounts.map(acc => (
                   <SelectItem key={acc.id} value={acc.id} className="text-xs">
@@ -313,15 +308,15 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
 
           {openCards.length > 0 && (
             <div className="space-y-1">
-              <Label htmlFor="rec-pays-card" className="text-xs font-mono text-muted-foreground">Pays off a card</Label>
+              <Label htmlFor="rec-pays-card" className="text-xs text-muted-foreground">Pays off a card</Label>
               <Select
                 value={newRecurring.paysAccountId || 'none'}
                 onValueChange={(val) => setNewRecurring({ ...newRecurring, paysAccountId: val === 'none' ? '' : val })}
               >
-                <SelectTrigger id="rec-pays-card" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+                <SelectTrigger id="rec-pays-card">
                   <SelectValue placeholder="None" />
                 </SelectTrigger>
-                <SelectContent className="rounded-lg border-border/40 font-mono">
+                <SelectContent>
                   <SelectItem value="none" className="text-xs">None</SelectItem>
                   {openCards.map(acc => (
                     <SelectItem key={acc.id} value={acc.id} className="text-xs">{acc.name}</SelectItem>
@@ -333,11 +328,11 @@ export const AddRecurringDialog: React.FC<AddRecurringDialogProps> = ({
           )}
 
           <DialogFooter className="pt-3">
-            <Button variant="outline" type="button" disabled={busy} onClick={() => onOpenChange(false)} className="rounded-lg h-8 px-3 text-xs font-mono">Cancel</Button>
-            <Button type="submit" disabled={busy} className="rounded-lg h-8 px-3 bg-primary text-primary-foreground text-xs font-mono">{newRecurring.detectionKey ? 'Confirm recurring payment' : 'Save Bill'}</Button>
+            <Button variant="outline" type="button" disabled={busy} onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="submit" disabled={busy}>{newRecurring.detectionKey ? 'Confirm recurring payment' : 'Save Bill'}</Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </PillCardContent>
     </Dialog>
   );
 };

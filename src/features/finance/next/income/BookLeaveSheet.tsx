@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { beginSave } from '@/lib/load-metrics';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { suggestBetterNearbyDates, type UserHoliday } from '@/lib/finance';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -21,6 +21,7 @@ import {
   type BookingDraft,
   type BookingKind,
 } from './leave-model';
+import { Label, SEG_OFF, SEG_ON } from '../ui';
 
 const KINDS: { key: BookingKind; label: string }[] = [
   { key: 'holiday', label: 'Leave' },
@@ -29,7 +30,7 @@ const KINDS: { key: BookingKind; label: string }[] = [
   { key: 'birthday', label: 'Birthday' },
 ];
 
-const CHOICE = 'inline-flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const CHOICE = 'inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 interface Props {
   open: boolean;
@@ -106,13 +107,13 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
 
   return (
     <Sheet open={open} onOpenChange={next => { if (!saving) onOpenChange(next); }}>
-      <SheetContent className="flex w-full flex-col gap-4 sm:max-w-md">
+      <PillCardContent>
         <SheetHeader>
           <SheetTitle>{editing ? 'Edit booking' : 'Book leave'}</SheetTitle>
           <SheetDescription>{editing ? 'Change it and Save. Nothing changes until you do.' : 'Pick the dates and Save. Nothing is booked until you do.'}</SheetDescription>
         </SheetHeader>
 
-        <div role="radiogroup" aria-label="Kind" className="flex gap-1 rounded-xl bg-muted p-1">
+        <div role="radiogroup" aria-label="Kind" className="flex gap-1 rounded-full bg-muted p-1">
           {KINDS.map(k => (
             <button
               key={k.key}
@@ -120,7 +121,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
               role="radio"
               aria-checked={draft.kind === k.key}
               onClick={() => setKind(k.key)}
-              className={cn(CHOICE, draft.kind === k.key ? 'bg-card font-bold text-foreground shadow-sm' : 'text-muted-foreground')}
+              className={cn(CHOICE, draft.kind === k.key ? SEG_ON : SEG_OFF)}
             >
               {k.label}
             </button>
@@ -141,7 +142,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
         </div>
 
         {draft.kind === 'half' && (
-          <div role="radiogroup" aria-label="Which half" className="flex gap-1 rounded-xl bg-muted p-1">
+          <div role="radiogroup" aria-label="Which half" className="flex gap-1 rounded-full bg-muted p-1">
             {(['am', 'pm'] as const).map(h => (
               <button
                 key={h}
@@ -149,7 +150,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
                 role="radio"
                 aria-checked={draft.halfDay === h}
                 onClick={() => patch({ halfDay: h })}
-                className={cn(CHOICE, draft.halfDay === h ? 'bg-card font-bold text-foreground shadow-sm' : 'text-muted-foreground')}
+                className={cn(CHOICE, draft.halfDay === h ? SEG_ON : SEG_OFF)}
               >
                 {h === 'am' ? 'Morning' : 'Afternoon'}
               </button>
@@ -164,7 +165,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
 
         <div className="flex flex-col gap-2 rounded-xl bg-muted p-4">
           <div className="flex items-baseline justify-between gap-3">
-            <DotMatrixText text="DAYS COUNTED" size="xs" />
+            <Label>Days counted</Label>
             <b className="text-xl tabular-nums">{daysLabel(charge)}</b>
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
@@ -174,7 +175,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
         </div>
 
         {nearbyTip && (
-          <div className="flex flex-col gap-2 rounded-xl border border-primary/30 bg-primary/5 p-4 text-xs">
+          <div className="flex flex-col gap-2 rounded-xl bg-well p-4 text-xs">
             <div className="flex items-start justify-between gap-3">
               <div className="flex flex-col gap-1">
                 <b className="text-foreground">Better dates nearby</b>
@@ -185,7 +186,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
               <button
                 type="button"
                 onClick={() => patch({ start: nearbyTip.startDate, end: nearbyTip.endDate })}
-                className="inline-flex min-h-11 shrink-0 items-center rounded-lg border border-primary px-3 text-xs font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-primary px-3 text-xs font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Use dates
               </button>
@@ -217,7 +218,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
               type="button"
               disabled={saving}
               onClick={() => onOpenChange(false)}
-              className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Cancel
             </button>
@@ -225,13 +226,13 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
               type="button"
               onClick={save}
               disabled={saving || !preview.valid}
-              className="inline-flex min-h-11 items-center rounded-lg bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="inline-flex min-h-11 items-center rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
               Save{charge > 0 ? ` ${daysLabel(charge)}` : ''}
             </button>
           </div>
         </div>
-      </SheetContent>
+      </PillCardContent>
     </Sheet>
   );
 }

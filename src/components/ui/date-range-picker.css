@@ -5,7 +5,7 @@
 .drp-root {
   width: 100%;
   max-width: 320px;
-  font-family: var(--font-mono, 'Space Mono', ui-monospace, monospace);
+  font-family: var(--font-body);
   color: hsl(var(--foreground));
   user-select: none;
   -webkit-user-select: none;
@@ -21,7 +21,7 @@
 }
 
 .drp-title {
-  font-family: 'Doto', var(--font-mono, monospace);
+  font-family: var(--font-matrix);
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: -0.01em;

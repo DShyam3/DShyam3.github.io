@@ -10,7 +10,8 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, Check, FileUp, Loader2, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -192,12 +193,12 @@ export function StatementImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="sm:rounded-lg border border-border/40 bg-card max-w-3xl p-6 font-mono">
+      <PillCardContent className="sm:max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="text-sm uppercase tracking-wider font-semibold text-foreground flex items-center gap-2">
+          <DialogTitle className="flex items-center gap-2">
             <FileUp className="h-4 w-4 text-primary" /> Import bank statement
           </DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground">
+          <DialogDescription>
             Parsed in this browser. Only checked rows are saved.
           </DialogDescription>
         </DialogHeader>
@@ -212,7 +213,7 @@ export function StatementImportDialog({
                 accept=".csv,text/csv,.ofx,.qfx,application/x-ofx,text/plain"
                 disabled={isReading}
                 onChange={event => void handleFile(event.target.files?.[0])}
-                className="rounded-lg h-9 border-primary/20 bg-background/50 text-xs file:text-xs file:mr-2"
+                className="border-primary/20 file:text-xs file:mr-2"
               />
             </div>
             <div className="space-y-1">
@@ -221,10 +222,10 @@ export function StatementImportDialog({
                 setSelectedAccountId(value === '__choose_account' ? '' : value);
                 setOverrides({});
               }}>
-                <SelectTrigger className="h-9 rounded-lg bg-background/50 border-primary/20 text-xs">
+                <SelectTrigger className="border-primary/20">
                   <SelectValue placeholder="Choose an account" />
                 </SelectTrigger>
-                <SelectContent className="font-mono">
+                <SelectContent>
                   <SelectItem value="__choose_account" className="text-xs">Choose an account</SelectItem>
                   {bankAccounts.map(account => (
                     <SelectItem key={account.id} value={account.id} className="text-xs">
@@ -237,15 +238,15 @@ export function StatementImportDialog({
           </div>
 
           {parsed?.format === 'csv' && (
-            <div className="grid gap-3 sm:grid-cols-2 rounded-lg border border-border/30 bg-muted/10 p-3">
+            <div className="grid gap-3 sm:grid-cols-2 rounded-xl bg-well p-3">
               <div className="space-y-1">
                 <Label className="text-xs text-muted-foreground">Numeric dates</Label>
                 <Select value={numericDateOrder} onValueChange={(value: NumericDateOrder) => {
                   setNumericDateOrder(value);
                   parseActiveFile(value, amountConvention);
                 }}>
-                  <SelectTrigger className="h-8 rounded-lg bg-background/50 border-border/40 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent className="font-mono">
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
                     <SelectItem value="day-first" className="text-xs">Day first · 31/12/2026</SelectItem>
                     <SelectItem value="month-first" className="text-xs">Month first · 12/31/2026</SelectItem>
                   </SelectContent>
@@ -257,8 +258,8 @@ export function StatementImportDialog({
                   setAmountConvention(value);
                   parseActiveFile(numericDateOrder, value);
                 }}>
-                  <SelectTrigger className="h-8 rounded-lg bg-background/50 border-border/40 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent className="font-mono">
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
                     <SelectItem value="bank-signed" className="text-xs">Positive = money in</SelectItem>
                     <SelectItem value="outflow-positive" className="text-xs">Positive = money out</SelectItem>
                   </SelectContent>
@@ -278,14 +279,14 @@ export function StatementImportDialog({
           {parsed && (
             <div className="space-y-3">
               {parsed.ambiguousDateCount > 0 && (
-                <div className="flex gap-2 rounded-lg border border-chart-4/30 bg-chart-4/10 px-3 py-2 text-xs text-foreground">
+                <div className="flex gap-2 rounded-xl bg-chart-4/10 px-3 py-2 text-xs text-foreground">
                   <span className="flex h-4 shrink-0 items-center"><AlertTriangle className="h-3.5 w-3.5 text-chart-4" /></span>
                   <span>{parsed.ambiguousDateCount} numeric date{parsed.ambiguousDateCount === 1 ? '' : 's'} can mean two days. Confirm the date order above before importing.</span>
                 </div>
               )}
 
               {issuePreview.length > 0 && (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-foreground space-y-1">
+                <div className="rounded-xl bg-destructive/10 px-3 py-2 text-xs text-foreground space-y-1">
                   {issuePreview.map((issue, index) => <p key={`${issue.sourceRow ?? 'file'}-${index}`}>{issue.sourceRow ? `Row ${issue.sourceRow}: ` : ''}{issue.message}</p>)}
                   {(parsed.issues.length > issuePreview.length) && <p>…and {parsed.issues.length - issuePreview.length} more skipped row{parsed.issues.length - issuePreview.length === 1 ? '' : 's'}.</p>}
                 </div>
@@ -299,8 +300,8 @@ export function StatementImportDialog({
                 <>
                   <div className="flex items-center gap-2 text-xs">
                     <span className="text-muted-foreground">Select</span>
-                    <button type="button" onClick={() => choose(true)} className="inline-flex items-center rounded-md border border-border/40 px-2 leading-5 text-muted-foreground hover:text-foreground hover:border-border/80">All</button>
-                    <button type="button" onClick={() => choose(false)} className="inline-flex items-center rounded-md border border-border/40 px-2 leading-5 text-muted-foreground hover:text-foreground hover:border-border/80">None</button>
+                    <button type="button" onClick={() => choose(true)} className="inline-flex items-center rounded-md border border-border px-2 leading-5 text-muted-foreground hover:text-foreground hover:border-border/80">All</button>
+                    <button type="button" onClick={() => choose(false)} className="inline-flex items-center rounded-md border border-border px-2 leading-5 text-muted-foreground hover:text-foreground hover:border-border/80">None</button>
                     {skippedDuplicates > 0 && <span className="ml-auto text-muted-foreground">{skippedDuplicates} duplicate{skippedDuplicates === 1 ? '' : 's'} unticked</span>}
                   </div>
                   <div className="max-h-[36dvh] overflow-y-auto space-y-1 pr-1">
@@ -336,12 +337,12 @@ export function StatementImportDialog({
         </div>
 
         <DialogFooter className="pt-3">
-          <Button variant="outline" type="button" onClick={() => changeOpen(false)} className="rounded-lg text-xs h-8">Cancel</Button>
-          <Button type="button" disabled={!selectedAccountId || selectedRows.length === 0 || isReading} onClick={handleImport} className="rounded-lg text-xs h-8">
+          <Button variant="outline" type="button" onClick={() => changeOpen(false)}>Cancel</Button>
+          <Button type="button" disabled={!selectedAccountId || selectedRows.length === 0 || isReading} onClick={handleImport}>
             <Upload className="h-3.5 w-3.5" /> Import {selectedRows.length || ''} row{selectedRows.length === 1 ? '' : 's'}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </PillCardContent>
     </Dialog>
   );
 }

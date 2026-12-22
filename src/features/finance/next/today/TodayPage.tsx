@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
 import { canonicalMerchantName, detectBudgetDrift, isUncategorisedTransaction, netWorthChangeSince, resolveMerchant, toISODate } from '@/lib/finance';
 import { settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { deriveFinanceChangeSummary, topSpendingChanges, type FinanceChangeSummary } from '@/lib/finance/change-summary';
@@ -18,6 +20,7 @@ import { AskMoneyBar } from '../../components/AskMoneyBar';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
 import { useFinanceData } from '../../FinanceDataContext';
 import { billsThisMonth } from '../../finance-defaults';
+import type { MockTransaction } from '../../finance-types';
 import { newestTransactions } from '../../finance-rows';
 import { pathForTab } from '../../surfaces';
 import { describeTables } from '../../unloaded-tables';
@@ -26,19 +29,33 @@ import { useFinanceAlerts } from '../../useFinanceAlerts';
 import { useFinanceTotals } from '../../useFinanceTotals';
 import { useMerchantLogos } from '../../useMerchantLogos';
 import { useEverydayLedger, useSpendingLedger } from '../../useSpendingLedger';
-import { formatGBP, formatWholeGBP } from '../../utils/calculations';
-import { daysUntilText, percentOf } from '../income/overview-model';
-import { CARD, LINK, Tile } from '../ui';
+import { formatGBP } from '../../utils/calculations';
+import { daysUntilText } from '../income/overview-model';
+import { PageHead } from '../PageHead';
+import { AddPaymentSheet } from '../spending/AddPaymentSheet';
+import { toCashRows } from '../spending/cash-flow-model';
+import { useCategoryOptions } from '../spending/CategorySelect';
+import type { ReviewLists } from '../spending/useReviewLists';
+import { CARD, FIGURE, LINK } from '../ui';
+import { CardUse, Fact, Kept, LeftToSpend, TransferCard } from './cards';
 import { ComingUp } from './ComingUp';
 import { needsYou, type NeedsYouItem } from './needs-you';
 import { SafeToSpend } from './SafeToSpend';
-import { dayLabel, signedGBP } from './today-model';
+import { dayLabel, keptMonths, signedGBP } from './today-model';
 
 const monthName = new Intl.DateTimeFormat('en-GB', { month: 'long' });
 
 /** Today: what is safe to spend, what needs a decision, and what lands next. */
-export default function TodayPage({ toggleRecurringPaid, busy }: { toggleRecurringPaid: (id: string, before?: PaidFields) => void; busy: boolean }) {
-  const { settings, bankAccounts, budgetCategories, recurrings, transactionFixes, dismissedSuggestions, hiddenSuggestionsFailed, unloaded } = useFinanceData();
+export default function TodayPage({ review, toggleRecurringPaid, onUpdateTransactions, busy }: {
+  review: ReviewLists;
+  toggleRecurringPaid: (id: string, before?: PaidFields) => void;
+  onUpdateTransactions: (list: MockTransaction[]) => void;
+  busy: boolean;
+}) {
+  const { toast } = useToast();
+  const categories = useCategoryOptions();
+  const [adding, setAdding] = useState({ open: false, key: 0 });
+  const { settings, mockTransactions, bankAccounts, goals, budgetCategories, recurrings, transactionFixes, dismissedSuggestions, hiddenSuggestionsFailed, unloaded } = useFinanceData();
   const { ledger, categoryLedger, exclusionsUnreliable } = useSpendingLedger();
   const everydayLedger = useEverydayLedger();
   const { nextPayday, currentMonth, spendingBudget, budgetFailed, daysRemainingInMonth, results } = useFinanceTotals();
@@ -56,7 +73,7 @@ export default function TodayPage({ toggleRecurringPaid, busy }: { toggleRecurri
   // An empty account list or a missing payday would still add up to a figure, and a wrong one.
   const notReady = unloaded.includes('bank_accounts') ? 'Accounts did not load' : noSetup ? 'Your pay setup did not load' : noBills;
   const ready = notReady === null;
-  const alerts = useFinanceAlerts(today);
+  const alerts = useFinanceAlerts(today, review);
 
   const safe = useMemo(
     () => (ready ? safeToSpendUntilPayday({ forecast, accounts: bankAccounts, today }) : null),
@@ -81,79 +98,96 @@ export default function TodayPage({ toggleRecurringPaid, busy }: { toggleRecurri
     [recurrings, currentMonth, today, payments],
   );
 
+  const kept = useMemo(() => keptMonths(toCashRows(categoryLedger), today), [categoryLedger, today]);
+
   const spent = summary.current.spending;
   const left = Math.round((spendingBudget - spent) * 100) / 100;
-  const noBudget = budgetFailed ? 'Budget did not load' : 'No spending budget set';
-  const daysLeft = `${daysRemainingInMonth} ${daysRemainingInMonth === 1 ? 'day' : 'days'} left`;
   // The forecast's payday first: it knows when this month's pay has already landed.
   const payDate = safe?.nextPayday ?? (nextPayday ? toISODate(nextPayday.date) : null);
   const pay = forecast.available === true && forecast.payModelled ? forecast.payPerPayday : results.netTakeHome / paydaysPerYear(settings.paydaySchedule);
+  const payKnown = !noSetup && payDate !== null && pay > 0;
+
+  const add = (payment: MockTransaction) => {
+    onUpdateTransactions([payment, ...mockTransactions]);
+    // An older payment is not among the recent ones, so nothing else here would show it was added.
+    toast({ title: 'Payment added', description: `${payment.name}, ${signedGBP(-payment.amount, true)} on ${formatDayMonth(payment.date)}` });
+  };
 
   return (
     // relative: the screen-reader words below are absolutely placed, and would otherwise stretch the page outside its scroller.
-    <div className="relative flex min-w-0 flex-col gap-6 [container-type:inline-size]">
+    <div className="relative flex min-w-0 flex-col gap-4 [container-type:inline-size]">
+      <PageHead subtitle={null}>
+        <Button type="button" onClick={() => setAdding(a => ({ open: true, key: a.key + 1 }))}>Add payment</Button>
+      </PageHead>
+      <AddPaymentSheet
+        key={adding.key}
+        open={adding.open}
+        onOpenChange={open => setAdding(a => ({ ...a, open }))}
+        onAdd={add}
+        categories={categories}
+        bankAccounts={bankAccounts}
+        goals={goals}
+      />
       <AskMoneyBar balance={{ ...balance, ready }} />
 
       {exclusionsUnreliable && (
-        <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+        <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
           Transfers did not load, so spending may be wrong, and safe to spend and bills are not shown.
         </p>
       )}
 
-      <div className="flex flex-wrap gap-4">
-        <SafeToSpend
-          safe={safe}
-          today={today}
-          unavailable={notReady ? `${notReady}, so there is no figure to trust yet.`
-            : forecast.available === false && forecast.reason === 'unknown_balance' ? 'A current account has no balance to work from.'
-            : 'Add a current account to see what is safe to spend.'}
-        />
-        <NeedsYou items={items} incomplete={unloaded.length > 0} />
-      </div>
+      {/* The middle column comes first in the page, so a phone and a screen reader start with the two that matter most. */}
+      <div className={cn(COLUMNS, 'grid items-start gap-4')}>
+        <div className={cn(COLUMN, '[@container(min-width:48rem)]:row-span-2 [@container(min-width:64rem)]:row-span-1 [@container(min-width:64rem)]:col-start-2')}>
+          <SafeToSpend
+            safe={safe}
+            today={today}
+            unavailable={notReady ? `${notReady}, so there is no figure to trust yet.`
+              : forecast.available === false && forecast.reason === 'unknown_balance' ? 'A current account has no balance to work from.'
+              : 'Add a current account to see what is safe to spend.'}
+          />
+          <ComingUp forecast={forecast} notReady={notReady} bills={bills} noBills={noBills} today={today} busy={busy} onTogglePaid={toggleRecurringPaid} />
+          <RecentPayments notLoaded={noPayments} />
+        </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 [@container(min-width:56rem)]:grid-cols-4">
-        <Tile
-          label={`Spent in ${monthName.format(new Date())}`}
-          value={noPayments ? '–' : formatGBP(spent)}
-          detail={noPayments ? 'Payments did not load'
-            : budgetFailed ? 'Budget did not load, so savings are included'
-            : spendingBudget > 0 ? `${percentOf(spent, spendingBudget)}% of your ${formatWholeGBP(spendingBudget)} budget` : noBudget}
-        />
-        <Tile
-          label="Left to spend"
-          value={noPayments || !(spendingBudget > 0) ? '–' : signedGBP(left)}
-          detail={noPayments ? 'Payments did not load'
-            : !(spendingBudget > 0) ? noBudget
-            : left < 0 ? `Over budget, ${daysLeft}`
-            : `${daysLeft}${!noBills && bills.left > 0 ? `, ${formatGBP(bills.left)} of bills to come` : ''}`}
-        />
-        <Tile
-          label="Next pay"
-          value={!noSetup && payDate && pay > 0 ? dayLabel(payDate) : '–'}
-          detail={noSetup ? 'Your pay setup did not load' : payDate && pay > 0
-            ? `${formatGBP(pay)} expected ${daysUntilText((epochDay(payDate) ?? 0) - (epochDay(today) ?? 0))}`
-            : 'Set your salary and pay day in Income & tax'}
-        />
-        <Tile
-          label="Bills left"
-          value={noBills ? '–' : formatGBP(bills.left)}
-          detail={noBills ? noBills
-            : bills.total > 0 ? `${formatGBP(bills.paid)} of ${formatGBP(bills.total)} paid` : 'No bills this month'}
-        />
-      </div>
+        <div className={cn(COLUMN, '[@container(min-width:64rem)]:col-start-3')}>
+          <NeedsYou items={items} incomplete={unloaded.length > 0} />
+          <TransferCard transfers={review.transfers} />
+          <WhatChanged summary={summary} notLoaded={noPayments} />
+        </div>
 
-      <div className="flex flex-wrap gap-4">
-        <ComingUp forecast={forecast} notReady={notReady} today={today} busy={busy} onTogglePaid={toggleRecurringPaid} />
-        <WhatChanged summary={summary} notLoaded={noPayments} />
-      </div>
-
-      <div className="flex flex-wrap gap-4">
-        <RecentPayments notLoaded={noPayments} />
-        <NetWorth today={today} />
+        <div className={cn(COLUMN, '[@container(min-width:48rem)]:col-start-2 [@container(min-width:64rem)]:col-start-1 [@container(min-width:64rem)]:row-start-1')}>
+          {noPayments || !(spendingBudget > 0) ? (
+            <Fact label={`Spent in ${monthName.format(new Date())}`} value={noPayments ? undefined : formatGBP(spent)}>
+              {noPayments ? 'Payments did not load'
+                : budgetFailed ? 'Budget did not load, so savings are included' : 'No spending budget set'}
+            </Fact>
+          ) : (
+            <LeftToSpend
+              left={left}
+              spent={spent}
+              budget={spendingBudget}
+              detail={`${left < 0 ? 'over budget, ' : ''}${daysRemainingInMonth} ${daysRemainingInMonth === 1 ? 'day' : 'days'} left`}
+            />
+          )}
+          <Fact label="Next pay" value={payKnown ? dayLabel(payDate) : undefined}>
+            {noSetup ? 'Your pay setup did not load' : payKnown
+              ? `${formatGBP(pay)} expected ${daysUntilText((epochDay(payDate) ?? 0) - (epochDay(today) ?? 0))}`
+              : 'Set your salary and pay day in Income & tax'}
+          </Fact>
+          <Kept months={kept} notReady={noPayments ? 'Payments did not load' : exclusionsUnreliable ? 'Transfers did not load' : null} />
+          <CardUse />
+          <NetWorth today={today} />
+        </div>
       </div>
     </div>
   );
 }
+
+/** One column on a phone, two on a tablet, three on a wide screen. */
+const COLUMNS = 'grid-cols-[minmax(0,1fr)] [@container(min-width:48rem)]:grid-cols-[minmax(0,1fr)_19rem] [@container(min-width:48rem)]:grid-rows-[auto_1fr] [@container(min-width:64rem)]:grid-cols-[16rem_minmax(0,1fr)_17.5rem]';
+/** On a phone the columns dissolve, and `-order-*` on three cards lifts what needs a decision above the lists. */
+const COLUMN = 'contents [@container(min-width:48rem)]:flex min-w-0 flex-col gap-4';
 
 const DOT = { critical: 'bg-destructive', warning: 'bg-chart-4', info: 'bg-muted-foreground' } as const;
 const SAID = { critical: 'Urgent: ', warning: 'Check: ', info: '' } as const;
@@ -166,10 +200,10 @@ function NeedsYou({ items, incomplete }: { items: NeedsYouItem[]; incomplete: bo
   const shown = all ? items : items.slice(0, SHOWN);
 
   return (
-    <section aria-label="Needs you" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-2 p-4 sm:p-6')}>
-      <div className="flex min-h-11 items-center justify-between gap-3">
+    <section aria-label="Needs you" className={cn(CARD, '-order-2 flex min-w-0 flex-col gap-2 p-5')}>
+      <div className="flex items-center justify-between gap-3">
         <h2 ref={heading} tabIndex={-1} className="text-base font-bold outline-none">Needs you</h2>
-        {items.length > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-primary/10 px-2 text-xs font-bold tabular-nums text-primary">{items.length}</span>}
+        {items.length > 0 && <span className="grid h-6 min-w-6 place-items-center rounded-full bg-muted px-2 text-xs font-bold tabular-nums">{items.length}</span>}
       </div>
       {items.length === 0 ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -193,7 +227,7 @@ function NeedsYou({ items, incomplete }: { items: NeedsYouItem[]; incomplete: bo
                     aria-label={`Hide: ${item.title}`}
                     // The row goes with its button, so focus moves to the heading rather than to nothing.
                     onClick={() => { void dismissSuggestion(item.dismiss!); heading.current?.focus(); }}
-                    className="-mr-3 inline-grid size-11 place-items-center rounded-lg text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
+                    className="-my-2 -mr-3 inline-grid size-11 place-items-center rounded-lg text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
                   >
                     <X className="size-4" aria-hidden="true" />
                   </button>
@@ -217,9 +251,8 @@ const changeTone = (change: number) => change < 0 ? 'text-positive' : change > 0
 function WhatChanged({ summary, notLoaded }: { summary: FinanceChangeSummary; notLoaded: boolean }) {
   const { top, rest } = topSpendingChanges(summary, 4);
   const rows = rest ? [...top, rest] : top;
-  const cell = 'whitespace-nowrap py-3 pl-2 text-right tabular-nums';
   return (
-    <section aria-label="What changed" className={cn(CARD, 'flex min-w-0 flex-[1_1_380px] flex-col gap-2 p-4 sm:p-6')}>
+    <section aria-label="What changed" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-5')}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-bold">What changed</h2>
         <Link to={pathForTab('cash-flow')} className={LINK}>Cash flow →</Link>
@@ -229,43 +262,43 @@ function WhatChanged({ summary, notLoaded }: { summary: FinanceChangeSummary; no
       ) : !summary.hasComparison ? (
         <p className="text-sm text-muted-foreground">No payments for {summary.previousPeriod.label} to compare with. Import a statement for that month to see changes.</p>
       ) : (
-        <table className="w-full table-fixed text-sm">
+        <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs text-muted-foreground">
-              <th scope="col" className="py-2 font-normal">{summary.currentPeriod.label}</th>
-              <th scope="col" className="w-24 py-2 pl-3 text-right font-normal">Now</th>
-              <th scope="col" className="w-24 py-2 pl-3 text-right font-normal">Change</th>
+            <tr className="text-xs text-muted-foreground">
+              <th scope="col" className="py-2 text-left font-normal">{summary.currentPeriod.label}</th>
+              <th scope="col" className="py-2 pl-3 text-right font-normal">Now, and change</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(row => (
-              <tr key={row.category} className="border-t border-border">
-                <th scope="row" className="py-3 text-left font-normal">
-                  <span className="flex min-w-0 flex-col">
-                    <span className="font-bold [overflow-wrap:anywhere]">{isUncategorisedTransaction(row) ? 'No category' : row.category}</span>
-                    <span className="truncate text-xs text-muted-foreground">was {formatGBP(row.previous)}</span>
-                  </span>
-                </th>
-                <td className={cell}>{formatGBP(row.current)}</td>
-                <td className={cn(cell, 'font-bold', changeTone(row.change))}>{signedGBP(row.change, true)}</td>
-              </tr>
+              <ChangeRow key={row.category} name={isUncategorisedTransaction(row) ? 'No category' : row.category} was={row.previous} now={row.current} change={row.change} tone={changeTone(row.change)} />
             ))}
           </tbody>
           <tfoot>
-            <tr className="border-t-2 border-border font-bold">
-              <th scope="row" className="py-3 text-left">
-                <span className="flex min-w-0 flex-col">
-                  <span>All spending</span>
-                  <span className="truncate text-xs font-normal text-muted-foreground">was {formatGBP(summary.previous.spending)}</span>
-                </span>
-              </th>
-              <td className={cell}>{formatGBP(summary.current.spending)}</td>
-              <td className={cell}>{signedGBP(summary.deltas.spending, true)}</td>
-            </tr>
+            <ChangeRow name="All spending" was={summary.previous.spending} now={summary.current.spending} change={summary.deltas.spending} />
           </tfoot>
         </table>
       )}
     </section>
+  );
+}
+
+function ChangeRow({ name, was, now, change, tone }: { name: string; was: number; now: number; change: number; tone?: string }) {
+  return (
+    <tr className="border-t border-border align-top">
+      <th scope="row" className="py-3 text-left font-normal">
+        <span className="flex min-w-0 flex-col">
+          <span className="font-bold [overflow-wrap:anywhere]">{name}</span>
+          <span className="text-xs text-muted-foreground">was {formatGBP(was)}</span>
+        </span>
+      </th>
+      <td className="whitespace-nowrap py-3 pl-3 text-right tabular-nums">
+        <span className="flex flex-col">
+          <span className="font-bold">{formatGBP(now)}</span>
+          <span className={cn('text-xs', tone)}>{signedGBP(change, true)}</span>
+        </span>
+      </td>
+    </tr>
   );
 }
 
@@ -276,7 +309,7 @@ function RecentPayments({ notLoaded }: { notLoaded: boolean }) {
   const accountById = useMemo(() => new Map(bankAccounts.map(a => [a.id, a])), [bankAccounts]);
 
   return (
-    <section aria-label="Recent payments" className={cn(CARD, 'flex min-w-0 flex-[999_1_480px] flex-col gap-2 p-4 sm:p-6 [container-type:inline-size]')}>
+    <section aria-label="Recent payments" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-5 sm:p-6 [container-type:inline-size]')}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-bold">Recent payments</h2>
         <Link to={pathForTab('transactions')} className={LINK}>All payments →</Link>
@@ -348,7 +381,7 @@ function NetWorth({ today }: { today: string }) {
   ];
 
   return (
-    <section aria-label="Net worth" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-2 p-4 sm:p-6')}>
+    <section aria-label="Net worth" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-5')}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-bold">Net worth</h2>
         <Link to={pathForTab('accounts')} className={LINK}>Open →</Link>
@@ -357,7 +390,7 @@ function NetWorth({ today }: { today: string }) {
         <p className="text-sm text-muted-foreground">Not loaded: {describeTables(missing)}. There is no total until they are.</p>
       ) : (
         <>
-          <span className="break-words text-3xl font-bold tracking-tight">{signedGBP(parts.total)}</span>
+          <span className={cn(FIGURE, 'text-3xl')}>{signedGBP(parts.total)}</span>
           <dl className="text-sm">
             {rows.filter(([, amount], i) => i === 0 || amount !== 0).map(([label, amount]) => (
               <div key={label} className="flex justify-between gap-3 border-b border-border py-3">

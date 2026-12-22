@@ -6,13 +6,14 @@ import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useFinanceData } from '../FinanceDataContext';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CreditScoreEntry } from '@/features/finance/finance-types';
 import { BUREAU_BANDS, BureauBand, CreditTier, describeArc, polarToCartesian } from '@/lib/finance';
 import { cn } from '@/lib/utils';
-import { Paperclip, Plus, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react';
+import { Paperclip, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { signedDocumentUrl, uploadFinanceDocument } from '../finance-storage';
 
 const CREDIT_TIER_COLORS: Record<CreditTier, string> = {
@@ -26,7 +27,8 @@ const CREDIT_TIER_COLORS: Record<CreditTier, string> = {
 const CREDIT_TIER_CLASSES: Record<CreditTier, string> = {
   1: 'text-destructive',
   2: 'text-[hsl(var(--chart-4))]',
-  3: 'text-[hsl(var(--chart-3))]',
+  // Plain ink: the third hue is too dark to read as text on the dark theme.
+  3: 'text-foreground',
   4: 'text-positive',
   5: 'text-[hsl(var(--chart-2))]',
 };
@@ -61,9 +63,9 @@ function CreditScoreTooltip({
   if (!active || !payload?.length) return null;
   const point = payload[0].payload;
   return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs font-mono text-popover-foreground shadow-md">
+    <div className="rounded-xl bg-card px-3 py-2 text-xs shadow-raised">
       <p className="text-muted-foreground">{point.date}</p>
-      <p className="mt-1 tabular-nums font-bold" style={{ color: point.color }}>
+      <p className="mt-1 font-bold tabular-nums">
         {point.score} <span className="font-normal text-muted-foreground">/ {point.maxScore}</span>
       </p>
       <div className="mt-1 flex items-center gap-2 text-xs">
@@ -340,14 +342,14 @@ export default function CreditReportsSection() {
   return (
     <>
       <div className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h3 className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4 text-primary shrink-0" /> Credit Reports
+            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+              Credit reports
             </h3>
           </div>
-          <Button onClick={openLogDialog} className="rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs h-8 px-3 shrink-0 self-start sm:self-auto font-mono">
-            <Plus className="h-3.5 w-3.5" /> Log Scores
+          <Button onClick={openLogDialog} className="shrink-0 self-start sm:self-auto">
+            <Plus className="h-3.5 w-3.5" /> Log scores
           </Button>
         </div>
 
@@ -364,20 +366,20 @@ export default function CreditReportsSection() {
             const dotPos = polarToCartesian(80, 75, 54, scoreAngle);
 
             return (
-              <Card key={bureau.key} className="rounded-lg border border-border/40 bg-card/50 hover:border-border/80 transition-colors p-5 flex flex-col justify-between space-y-4 shadow-none">
+              <Card key={bureau.key} className="p-5 flex flex-col justify-between space-y-4">
                 {/* Bureau Card Header */}
-                <div className="flex items-center justify-between border-b border-border/30 pb-3">
+                <div className="flex items-center justify-between border-b border-border pb-3">
                   <div className="space-y-1">
-                    <span className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground">
+                    <span className="text-xs font-semibold text-foreground">
                       {bureau.label}
                     </span>
-                    <p className="text-xs font-mono text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Scale 0–{bureau.maxScore}
                     </p>
                   </div>
                   {rating && (
                     <span
-                      className="inline-flex min-h-5 items-center px-2 rounded-sm text-xs font-mono font-semibold border"
+                      className="inline-flex min-h-5 items-center px-2 rounded-sm text-xs font-semibold border"
                       style={{
                         color: rating.color,
                         borderColor: `${rating.color}40`,
@@ -430,7 +432,7 @@ export default function CreditReportsSection() {
                       x="80"
                       y="68"
                       textAnchor="middle"
-                      className="font-mono text-3xl font-bold tracking-tight"
+                      className="text-3xl font-bold tracking-tight"
                       style={{ fill: rating ? rating.color : bureau.color }}
                     >
                       {latest ? latest.score : '—'}
@@ -439,7 +441,7 @@ export default function CreditReportsSection() {
                       x="80"
                       y="84"
                       textAnchor="middle"
-                      className="font-mono text-xs fill-muted-foreground"
+                      className="text-xs fill-muted-foreground"
                     >
                       of {bureau.maxScore}
                     </text>
@@ -449,7 +451,7 @@ export default function CreditReportsSection() {
                         y="98"
                         textAnchor="middle"
                         className={cn(
-                          "font-mono text-xs font-semibold",
+                          "text-xs font-semibold",
                           delta > 0 ? "fill-positive" : delta < 0 ? "fill-destructive" : "fill-muted-foreground"
                         )}
                       >
@@ -487,7 +489,7 @@ export default function CreditReportsSection() {
                     })}
                   </div>
 
-                  <div className="flex items-center justify-between text-xs font-mono min-h-[18px]">
+                  <div className="flex items-center justify-between text-xs min-h-[18px]">
                     <span
                       className="font-medium"
                       style={{
@@ -511,9 +513,9 @@ export default function CreditReportsSection() {
                 </div>
 
                 {/* Score History Section */}
-                <div className="border-t border-border/30 pt-3 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-mono font-semibold text-muted-foreground">
-                    <span className="uppercase tracking-wider">Score History</span>
+                <div className="border-t border-border pt-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+                    <span>Score History</span>
                     {latest && (
                       <span className="font-normal text-muted-foreground">
                         Last: {latest.date}
@@ -547,7 +549,7 @@ export default function CreditReportsSection() {
                     return (
                       <div className="h-28 w-full pt-1" aria-label={`${bureau.label} score progression`}>
                         <ResponsiveContainer width="100%" height="100%">
-                          <AreaChart data={chartData} margin={{ top: 6, right: 8, left: -20, bottom: 0 }}>
+                          <AreaChart data={chartData} margin={{ top: 6, right: 8, left: -12, bottom: 0 }}>
                             <defs>
                               <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
                                 <stop offset="0%" stopColor={strokeColor} stopOpacity={0.28} />
@@ -593,13 +595,12 @@ export default function CreditReportsSection() {
                         return (
                           <div
                             key={entry.id}
-                            className="group flex items-center justify-between py-1 px-2 rounded-sm hover:bg-muted/20 transition-colors text-xs font-mono"
+                            className="group flex items-center justify-between py-1 px-2 rounded-sm hover:bg-muted/60 transition-colors text-xs"
                           >
                             <span className="text-muted-foreground text-xs">{entry.date}</span>
                             <div className="flex items-center gap-2">
                               <span
-                                className="font-bold tabular-nums text-xs"
-                                style={{ color: entryRating.color }}
+                                className={cn('text-xs font-bold tabular-nums', entryRating.cls)}
                               >
                                 {entry.score}
                               </span>
@@ -627,7 +628,7 @@ export default function CreditReportsSection() {
                       })}
                     </div>
                   ) : (
-                    <div className="text-xs text-muted-foreground italic py-3 text-center font-mono">
+                    <div className="text-xs text-muted-foreground italic py-3 text-center">
                       No score history logged.
                     </div>
                   )}
@@ -640,24 +641,24 @@ export default function CreditReportsSection() {
 
       {/* Log Credit Scores Dialog */}
       <Dialog open={isAddCreditScoreOpen} onOpenChange={setIsAddCreditScoreOpen}>
-        <DialogContent className="sm:rounded-lg border border-border/40 bg-card sm:max-w-lg font-mono shadow-none p-5 sm:p-6 gap-3">
+        <PillCardContent className="sm:max-w-lg">
           <DialogHeader className="space-y-1">
-            <DialogTitle className="text-xs uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
+            <DialogTitle className="flex items-center gap-2">
               <span>Log Credit Scores</span>
-              <span className="text-xs font-normal text-muted-foreground px-2 inline-flex min-h-5 items-center rounded-sm bg-muted/40 border border-border/30">
+              <span className="text-xs font-normal text-muted-foreground px-2 inline-flex min-h-5 items-center rounded-sm bg-muted/40 border border-border">
                 All 3 Bureaus
               </span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground font-mono">
+            <DialogDescription>
               Scores are pre-filled. Update any that changed.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleAddCreditScores} className="space-y-4 pt-1">
             {/* Date Checked & Selection Bar */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-border/30">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-border">
               <div className="flex items-center gap-2">
-                <Label htmlFor="cs-date" className="text-xs font-mono text-muted-foreground shrink-0">
+                <Label htmlFor="cs-date" className="text-xs text-muted-foreground shrink-0">
                   Date Checked:
                 </Label>
                 <Input
@@ -665,7 +666,7 @@ export default function CreditReportsSection() {
                   type="date"
                   value={logDate}
                   onChange={(e) => setLogDate(e.target.value)}
-                  className="rounded-lg h-8 border border-border/40 bg-background/50 text-xs font-mono w-36 sm:w-40"
+                  className="w-36 sm:w-40"
                   required
                 />
               </div>
@@ -677,7 +678,7 @@ export default function CreditReportsSection() {
                   variant="outline"
                   size="sm"
                   onClick={() => setAllInclusion(true)}
-                  className="h-6 px-2 text-xs rounded-md border-border/40 font-mono"
+                  className="h-6 px-2"
                 >
                   All (3)
                 </Button>
@@ -686,7 +687,7 @@ export default function CreditReportsSection() {
                   variant="outline"
                   size="sm"
                   onClick={() => setAllInclusion(false)}
-                  className="h-6 px-2 text-xs rounded-md border-border/40 font-mono"
+                  className="h-6 px-2"
                 >
                   None
                 </Button>
@@ -694,7 +695,7 @@ export default function CreditReportsSection() {
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="credit-report-file" className="text-xs font-mono text-muted-foreground">
+              <Label htmlFor="credit-report-file" className="text-xs text-muted-foreground">
                 Report evidence <span className="text-muted-foreground">(optional)</span>
               </Label>
               <Input
@@ -702,7 +703,7 @@ export default function CreditReportsSection() {
                 type="file"
                 accept="application/pdf,image/png,image/jpeg"
                 onChange={(event) => setReportFile(event.target.files?.[0] ?? null)}
-                className="h-8 cursor-pointer border-border/40 bg-background/50 text-xs font-mono file:mr-2 file:border-0 file:bg-transparent file:text-xs file:font-medium"
+                className="cursor-pointer file:mr-2 file:border-0 file:bg-transparent file:text-xs file:font-medium"
               />
               <p className="text-xs leading-relaxed text-muted-foreground">
                 Stored privately. File type is checked before upload.
@@ -722,7 +723,7 @@ export default function CreditReportsSection() {
                   <div
                     key={bureau.key}
                     className={cn(
-                      "rounded-lg border transition-colors p-3 space-y-2 font-mono text-xs",
+                      "rounded-lg border transition-colors p-3 space-y-2 text-xs",
                       draft.included
                         ? "border-border/60 bg-muted/15"
                         : "border-border/20 bg-muted/5 text-muted-foreground"
@@ -740,7 +741,7 @@ export default function CreditReportsSection() {
                               [key]: { ...prev[key], included: e.target.checked },
                             }));
                           }}
-                          className="rounded border-border/60 text-primary accent-primary h-3.5 w-3.5 cursor-pointer"
+                          className="rounded border-border text-primary accent-primary h-3.5 w-3.5 cursor-pointer"
                         />
                         <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: bureau.color }} />
                         <span className="font-semibold text-foreground">{bureau.label}</span>
@@ -750,27 +751,27 @@ export default function CreditReportsSection() {
                       {/* Live Status Pill */}
                       <div>
                         {!draft.included ? (
-                          <span className="inline-block text-xs text-muted-foreground bg-muted/40 px-2 leading-5 rounded-md font-mono">
+                          <span className="inline-block text-xs text-muted-foreground bg-muted/40 px-2 leading-5 rounded-md">
                             Excluded
                           </span>
                         ) : draft.score === '' ? (
-                          <span className="inline-block text-xs text-muted-foreground bg-muted/40 px-2 leading-5 rounded-md font-mono">
+                          <span className="inline-block text-xs text-muted-foreground bg-muted/40 px-2 leading-5 rounded-md">
                             Empty
                           </span>
                         ) : draft.originalScore !== null && delta === 0 ? (
-                          <span className="inline-block text-xs text-muted-foreground bg-muted/50 border border-border/40 px-2 leading-5 rounded-md font-mono font-medium">
+                          <span className="inline-block text-xs text-muted-foreground bg-well px-2 leading-5 rounded-xl font-medium">
                             Unchanged
                           </span>
                         ) : draft.originalScore !== null && delta !== null && delta > 0 ? (
-                          <span className="inline-block text-xs text-positive bg-positive/10 border border-positive/30 px-2 leading-5 rounded-md font-mono font-bold">
+                          <span className="inline-block text-xs text-positive bg-positive/10 border border-positive/30 px-2 leading-5 rounded-md font-bold">
                             +{delta} pts ▴
                           </span>
                         ) : draft.originalScore !== null && delta !== null && delta < 0 ? (
-                          <span className="inline-block text-xs text-destructive bg-destructive/10 border border-destructive/30 px-2 leading-5 rounded-md font-mono font-bold">
+                          <span className="inline-block text-xs text-destructive bg-destructive/10 border border-destructive/30 px-2 leading-5 rounded-md font-bold">
                             {delta} pts ▾
                           </span>
                         ) : (
-                          <span className="inline-block text-xs text-primary bg-primary/10 border border-primary/30 px-2 leading-5 rounded-md font-mono">
+                          <span className="inline-block text-xs text-primary bg-primary/10 border border-primary/30 px-2 leading-5 rounded-md">
                             First score
                           </span>
                         )}
@@ -797,7 +798,7 @@ export default function CreditReportsSection() {
                                 },
                               }));
                             }}
-                            className="rounded-lg h-8 border border-border/40 bg-background/50 text-xs font-mono tabular-nums pr-14"
+                            className="tabular-nums pr-14"
                             required={draft.included}
                           />
                           {draft.originalScore !== null && draft.score !== draft.originalScore && (
@@ -820,7 +821,7 @@ export default function CreditReportsSection() {
                         <div className="flex items-center justify-between sm:justify-start gap-2">
                           {rating ? (
                             <span
-                              className="inline-flex min-h-5 items-center px-2 rounded-md text-xs font-mono font-semibold border"
+                              className="inline-flex min-h-5 items-center px-2 rounded-md text-xs font-semibold border"
                               style={{
                                 color: rating.color,
                                 borderColor: `${rating.color}40`,
@@ -850,14 +851,12 @@ export default function CreditReportsSection() {
                 variant="outline"
                 type="button"
                 onClick={() => setIsAddCreditScoreOpen(false)}
-                className="rounded-lg h-9 px-4 text-xs font-mono border-border/40"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={isSavingScores || creditBureaus.filter(b => bureauDrafts[b.key as 'experian' | 'transunion' | 'equifax']?.included).length === 0}
-                className="rounded-lg h-9 px-4 text-xs font-mono bg-primary text-primary-foreground"
               >
                 {(() => {
                   const count = creditBureaus.filter(b => bureauDrafts[b.key as 'experian' | 'transunion' | 'equifax']?.included).length;
@@ -868,7 +867,7 @@ export default function CreditReportsSection() {
               </Button>
             </DialogFooter>
           </form>
-        </DialogContent>
+        </PillCardContent>
       </Dialog>
       {deleteDialog}
     </>

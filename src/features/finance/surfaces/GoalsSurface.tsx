@@ -15,11 +15,11 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -28,6 +28,7 @@ import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { formatGBP } from '@/features/finance/utils/calculations';
+import { CARD } from '../next/ui';
 import type { Goal } from '../finance-types';
 import { useFinanceData } from '../FinanceDataContext';
 import { DialogFooter } from '@/components/ui/dialog';
@@ -295,20 +296,20 @@ export default function GoalsSurface() {
 
   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
     <div className="min-w-0">
-      <h2 className="text-lg font-semibold font-sans text-foreground">
+      <h2 className="text-lg font-semibold text-foreground">
         Savings goals
       </h2>
-      <p className="text-xs font-sans text-muted-foreground mt-1">
+      <p className="text-xs text-muted-foreground mt-1">
         Target pots, progress timelines, and linked contributions
       </p>
     </div>
-    <Button onClick={() => setIsAddGoalOpen(true)} className="rounded-xl h-9 px-4 bg-primary text-primary-foreground text-xs font-sans shrink-0 self-start sm:self-auto">
+    <Button onClick={() => setIsAddGoalOpen(true)} className="shrink-0 self-start sm:self-auto">
       <Plus className="h-3.5 w-3.5" /> Add goal
     </Button>
   </div>
 
   {/* Sidebar list + Details layout */}
-  <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+  <div className="grid grid-cols-1 md:grid-cols-12 items-start gap-4">
 
     {/* Left side: Goal List sidebar */}
     {(() => {
@@ -320,20 +321,18 @@ export default function GoalsSurface() {
             key={goal.id}
             onClick={() => setSelectedGoalId(isActiveGoal ? null : goal.id)}
             className={cn(
-              "surface-card text-left p-5 rounded-2xl border cursor-pointer transition-colors duration-200 flex flex-col justify-between space-y-3 font-sans",
-              isActiveGoal
-                ? "bg-card border-primary/40 shadow-sm"
-                : "bg-card/60 border-border/35 hover:border-border/60 hover:bg-card/80"
+              CARD, "flex w-full min-w-0 cursor-pointer flex-col gap-3 border-2 p-5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              isActiveGoal ? "border-primary" : "border-transparent"
             )}
           >
             <div className="flex justify-between items-start gap-2 min-w-0">
-              <span className="text-sm font-semibold text-foreground truncate flex items-center gap-2">
+              <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
                 {goal.emoji && <span className="text-base font-normal shrink-0">{goal.emoji}</span>}
-                <span>{goal.name}</span>
+                <span className="line-clamp-2 break-words">{goal.name}</span>
               </span>
-              <span className="text-xs text-muted-foreground font-mono shrink-0">{formatReadableDate(goal.targetDate)}</span>
+              <span className="text-xs text-muted-foreground shrink-0">{formatReadableDate(goal.targetDate)}</span>
             </div>
-            <MetricProgress label={goal.name} value={goal.currentAmount} target={goal.targetAmount}
+            <MetricProgress label="Saved" value={goal.currentAmount} target={goal.targetAmount}
               valueText={`${formatGBP(goal.currentAmount)} of ${formatGBP(goal.targetAmount)}`} />
           </button>
         );
@@ -344,22 +343,22 @@ export default function GoalsSurface() {
       const archivedGoals = goals.filter(g => g.status === 'archived');
 
       return (
-        <div className="md:col-span-5 space-y-5">
+        <div className="space-y-4 md:col-span-5">
           {/* Active Goals Group */}
           <div className="space-y-2">
             <button
               onClick={() => setCollapsedGoalGroups(prev => ({ ...prev, active: !prev.active }))}
-              className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors w-full text-left"
+              className="flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors w-full text-left"
             >
               <ChevronDown className={cn("h-3 w-3 transition-transform duration-200 shrink-0", collapsedGoalGroups.active && "-rotate-90")} />
               <span>Active</span>
-              <span className="ml-auto font-mono text-xs text-muted-foreground font-normal">{activeGoals.length}</span>
+              <span className="ml-auto text-xs text-muted-foreground font-normal">{activeGoals.length}</span>
             </button>
             {!collapsedGoalGroups.active && (
               <div className="space-y-3 pl-1">
                 {activeGoals.map(renderGoalCard)}
                 {activeGoals.length === 0 && (
-                  <p className="text-xs text-muted-foreground italic pl-4 py-2">No active savings goals.</p>
+                  <p className="py-1 pl-5 text-sm text-muted-foreground">No active savings goals.</p>
                 )}
               </div>
             )}
@@ -369,17 +368,17 @@ export default function GoalsSurface() {
           <div className="space-y-2">
             <button
               onClick={() => setCollapsedGoalGroups(prev => ({ ...prev, readyToSpend: !prev.readyToSpend }))}
-              className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors w-full text-left"
+              className="flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors w-full text-left"
             >
               <ChevronDown className={cn("h-3 w-3 transition-transform duration-200 shrink-0", collapsedGoalGroups.readyToSpend && "-rotate-90")} />
               <span>Ready to spend</span>
-              <span className="ml-auto font-mono text-xs text-muted-foreground font-normal">{readyToSpendGoals.length}</span>
+              <span className="ml-auto text-xs text-muted-foreground font-normal">{readyToSpendGoals.length}</span>
             </button>
             {!collapsedGoalGroups.readyToSpend && (
               <div className="space-y-3 pl-1">
                 {readyToSpendGoals.map(renderGoalCard)}
                 {readyToSpendGoals.length === 0 && (
-                  <p className="text-xs text-muted-foreground italic pl-4 py-2">No goals ready to spend.</p>
+                  <p className="py-1 pl-5 text-sm text-muted-foreground">No goals ready to spend.</p>
                 )}
               </div>
             )}
@@ -389,17 +388,17 @@ export default function GoalsSurface() {
           <div className="space-y-2">
             <button
               onClick={() => setCollapsedGoalGroups(prev => ({ ...prev, archived: !prev.archived }))}
-              className="flex items-center gap-2 text-xs font-bold text-muted-foreground uppercase tracking-wider hover:text-foreground transition-colors w-full text-left"
+              className="flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-foreground transition-colors w-full text-left"
             >
               <ChevronDown className={cn("h-3 w-3 transition-transform duration-200 shrink-0", collapsedGoalGroups.archived && "-rotate-90")} />
               <span>Archived</span>
-              <span className="ml-auto font-mono text-xs text-muted-foreground font-normal">{archivedGoals.length}</span>
+              <span className="ml-auto text-xs text-muted-foreground font-normal">{archivedGoals.length}</span>
             </button>
             {!collapsedGoalGroups.archived && (
               <div className="space-y-3 pl-1">
                 {archivedGoals.map(renderGoalCard)}
                 {archivedGoals.length === 0 && (
-                  <p className="text-xs text-muted-foreground italic pl-4 py-2">No archived goals.</p>
+                  <p className="py-1 pl-5 text-sm text-muted-foreground">No archived goals.</p>
                 )}
               </div>
             )}
@@ -412,7 +411,7 @@ export default function GoalsSurface() {
     <div className="md:col-span-7">
       {(() => {
         const goal = goals.find(g => g.id === selectedGoalId);
-        if (!goal) return <p className="text-xs text-muted-foreground italic text-center py-8">Select a goal from the list to view its details.</p>;
+        if (!goal) return <p className={cn(CARD, "p-5 text-sm text-muted-foreground")}>Select a goal from the list to view its details.</p>;
 
         const progress = goal.targetAmount > 0 ? (goal.currentAmount / goal.targetAmount) * 100 : 0;
         const remaining = Math.max(0, goal.targetAmount - goal.currentAmount);
@@ -446,24 +445,24 @@ export default function GoalsSurface() {
         }
 
         return (
-          <Card className="bg-card/70 border border-border/40 rounded-2xl p-6 space-y-6">
+          <Card className="space-y-6 p-5 sm:p-6">
 
             {/* Title Block */}
-            <div className="flex flex-col gap-4 md:flex-row md:justify-between md:items-start border-b border-border/30 pb-4">
+            <div className="flex flex-col gap-4 md:flex-row md:justify-between md:items-start border-b border-border pb-4">
               <div className="space-y-1 min-w-0">
-                <span className="text-lg md:text-xl font-bold font-sans text-foreground break-words flex items-center gap-2">
+                <span className="text-lg md:text-xl font-bold text-foreground break-words flex items-center gap-2">
                   {goal.emoji && <span className="text-xl font-normal shrink-0">{goal.emoji}</span>}
                   <span>{goal.name}</span>
                 </span>
-                <span className="text-xs font-sans text-muted-foreground block">
-                  Timeline: <span className="font-mono">{formatReadableDate(startD)} – {formatReadableDate(goal.targetDate)}</span>
+                <span className="text-xs text-muted-foreground block">
+                  Timeline: <span>{formatReadableDate(startD)} – {formatReadableDate(goal.targetDate)}</span>
                 </span>
               </div>
               <div className="flex items-start justify-between md:justify-end gap-4 shrink-0">
                 <div className="text-right">
-                  <span className="text-xs font-sans font-medium text-muted-foreground block">Saved</span>
-                  <span className="text-xl font-bold text-positive font-mono tabular-nums block">{formatGBP(goal.currentAmount)}</span>
-                  <span className="text-xs font-sans text-positive font-medium block mt-1">
+                  <span className="text-xs font-medium text-muted-foreground block">Saved</span>
+                  <span className="text-xl font-bold text-positive tabular-nums block">{formatGBP(goal.currentAmount)}</span>
+                  <span className="text-xs text-positive font-medium block mt-1">
                     {progress >= 100 ? "Goal achieved!" : `${progress.toFixed(0)}% complete`}
                   </span>
                 </div>
@@ -475,7 +474,7 @@ export default function GoalsSurface() {
                       setEditingGoal(goal);
                       setIsEditGoalOpen(true);
                     }}
-                    className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/20 rounded-lg"
+                    className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted/60"
                     title="Edit Goal"
                   >
                     <Pencil className="h-4 w-4" />
@@ -485,7 +484,7 @@ export default function GoalsSurface() {
                     size="icon"
                     onClick={() => handleToggleArchiveGoal(goal.id)}
                     className={cn(
-                      "h-8 w-8 rounded-lg",
+                      "h-8 w-8",
                       goal.status === 'archived'
                         ? "text-positive hover:text-positive hover:bg-positive/10"
                         : "text-muted-foreground hover:text-foreground hover:bg-muted/20"
@@ -499,7 +498,7 @@ export default function GoalsSurface() {
                     size="icon"
                     onClick={() => handleDeleteGoal(goal.id)}
                     aria-label={`Delete ${goal.name}`}
-                    className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg"
+                    className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
                   >
                     <Trash2 className="h-4 w-4" />
                   </Button>
@@ -508,7 +507,7 @@ export default function GoalsSurface() {
             </div>
 
             {/* Chart: Progress Over Time */}
-            <div className="h-44 w-full bg-muted/10 rounded-lg border border-border/30 p-2 min-w-0">
+            <div className="h-44 w-full rounded-xl bg-well p-2 min-w-0">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chartData} margin={{ top: 10, right: 8, left: 8, bottom: 0 }}>
                   <defs>
@@ -558,15 +557,15 @@ export default function GoalsSurface() {
             <div className="pt-2">
               <span className="text-xs font-bold text-foreground block mb-3">Summary</span>
               <div className="space-y-3 text-xs">
-                <div className="flex justify-between border-b border-border/20 pb-2">
+                <div className="flex justify-between border-b border-border pb-2">
                   <span className="text-muted-foreground">Goal amount</span>
-                  <span className="font-bold font-mono text-foreground">{formatGBP(goal.targetAmount)}</span>
+                  <span className="font-bold text-foreground">{formatGBP(goal.targetAmount)}</span>
                 </div>
-                <div className="flex justify-between border-b border-border/20 pb-2">
+                <div className="flex justify-between border-b border-border pb-2">
                   <span className="text-muted-foreground">Start date</span>
                   <span className="font-medium text-foreground">{formatReadableDate(startD)}</span>
                 </div>
-                <div className="flex justify-between border-b border-border/20 pb-2">
+                <div className="flex justify-between border-b border-border pb-2">
                   <span className="text-muted-foreground">Target date</span>
                   <span className="font-medium text-foreground">{formatReadableDate(goal.targetDate)}</span>
                 </div>
@@ -578,15 +577,15 @@ export default function GoalsSurface() {
             </div>
 
             {/* Contribution Logging Form */}
-            <form onSubmit={(e) => handleAddContribution(e, goal.id)} className="space-y-3 pt-2 font-mono">
-              <span className="text-xs font-semibold text-foreground uppercase tracking-wider">Log New Contribution</span>
+            <form onSubmit={(e) => handleAddContribution(e, goal.id)} className="space-y-3 pt-2">
+              <span className="text-xs font-semibold text-foreground">Log New Contribution</span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
                   type="number"
                   placeholder="Amount (£)"
                   value={newContribution.amount}
                   onChange={(e) => setNewContribution({ ...newContribution, amount: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 })}
-                  className="rounded-lg h-11 border-border/40 bg-background/50 text-xs font-mono"
+                  className="h-11"
                   required
                 />
                 <Input
@@ -594,13 +593,13 @@ export default function GoalsSurface() {
                   placeholder="Note / Source"
                   value={newContribution.note}
                   onChange={(e) => setNewContribution({ ...newContribution, note: e.target.value })}
-                  className="rounded-lg h-11 border-border/40 bg-background/50 text-xs font-mono"
+                  className="h-11"
                 />
                 <Select
                   value={newContribution.bankAccountId || NO_ACCOUNT}
                   onValueChange={(value) => setNewContribution({ ...newContribution, bankAccountId: value === NO_ACCOUNT ? '' : value })}
                 >
-                  <SelectTrigger className="h-11 rounded-lg border-border/40 bg-background/50 text-xs text-foreground focus:ring-1 focus:ring-primary hover:bg-background/80 transition-colors font-mono">
+                  <SelectTrigger className="h-11">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -612,31 +611,31 @@ export default function GoalsSurface() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Button type="submit" className="rounded-lg bg-primary text-primary-foreground font-mono text-xs">
+                <Button type="submit">
                   Add Contribution
                 </Button>
               </div>
             </form>
 
             {/* Contributions List */}
-            <div className="space-y-3 pt-4 border-t border-border/30">
+            <div className="space-y-3 pt-4 border-t border-border">
               <span className="text-xs font-bold text-foreground">Contribution Ledger</span>
               <div className="space-y-2">
                 {goal.contributions.map(c => {
                   const acc = c.bankAccountId ? bankAccounts.find(a => a.id === c.bankAccountId) : null;
                   return (
-                    <div key={c.id} className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:items-center p-3 rounded-lg bg-muted/20 border border-border/30 text-xs font-mono">
+                    <div key={c.id} className="flex flex-col gap-2 sm:flex-row sm:justify-between sm:items-center rounded-xl bg-well p-3 text-xs">
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-bold font-mono">{formatGBP(c.amount)}</span>
+                          <span className="font-bold">{formatGBP(c.amount)}</span>
                           {acc && (
-                            <span className="text-xs leading-5 px-2 rounded-full bg-primary/10 text-primary font-mono font-medium">
+                            <span className="text-xs leading-5 px-2 rounded-full bg-primary/10 text-primary font-medium">
                               {acc.name}
                             </span>
                           )}
                         </div>
                         {c.note && <span className="text-xs text-muted-foreground block">"{c.note}"</span>}
-                        <span className="text-xs text-muted-foreground block font-mono">{c.date}</span>
+                        <span className="text-xs text-muted-foreground block">{c.date}</span>
                       </div>
                       <Button
                         variant="ghost"
@@ -665,44 +664,41 @@ export default function GoalsSurface() {
 
 </div>
 <Dialog open={isAddGoalOpen} onOpenChange={setIsAddGoalOpen}>
-  <DialogContent className="sm:rounded-lg border border-border/40 bg-card max-w-sm font-mono">
+  <PillCardContent className="sm:max-w-sm">
     <DialogHeader className="text-left">
-      <DialogTitle className="font-mono text-base font-bold">Add Savings Goal</DialogTitle>
-      <DialogDescription className="text-xs font-mono text-muted-foreground">Create a new milestone target and timeline.</DialogDescription>
+      <DialogTitle>Add Savings Goal</DialogTitle>
+      <DialogDescription>Create a new milestone target and timeline.</DialogDescription>
     </DialogHeader>
-    <form onSubmit={handleAddGoal} className="space-y-4 py-2 font-mono">
+    <form onSubmit={handleAddGoal} className="space-y-4 py-2">
       <div className="space-y-1">
-        <Label htmlFor="goal-name" className="text-xs font-mono text-muted-foreground">Goal Name</Label>
+        <Label htmlFor="goal-name" className="text-xs text-muted-foreground">Goal Name</Label>
         <Input
           id="goal-name"
           placeholder="e.g. New Macbook Pro"
           value={newGoal.name}
           onChange={(e) => setNewGoal({ ...newGoal, name: e.target.value })}
-          className="rounded-lg h-9 border-border/40 bg-background/50 font-mono text-xs"
           required
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="goal-target" className="text-xs font-mono text-muted-foreground">Target Amount (£)</Label>
+        <Label htmlFor="goal-target" className="text-xs text-muted-foreground">Target Amount (£)</Label>
         <Input
           id="goal-target"
           type="number"
           placeholder="e.g. 2500"
           value={newGoal.targetAmount}
           onChange={(e) => setNewGoal({ ...newGoal, targetAmount: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 })}
-          className="rounded-lg h-9 border-border/40 bg-background/50 font-mono text-xs"
           required
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="goal-monthly" className="text-xs font-mono text-muted-foreground">Monthly Contribution (£)</Label>
+        <Label htmlFor="goal-monthly" className="text-xs text-muted-foreground">Monthly Contribution (£)</Label>
         <Input
           id="goal-monthly"
           type="number"
           placeholder="e.g. 200"
           value={newGoal.monthlyContribution}
           onChange={(e) => setNewGoal({ ...newGoal, monthlyContribution: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 })}
-          className="rounded-lg h-9 border-border/40 bg-background/50 font-mono text-xs"
         />
         <p className="text-xs text-muted-foreground">Planned monthly amount, used by Scenarios.</p>
       </div>
@@ -718,83 +714,78 @@ export default function GoalsSurface() {
       </label>
       <div className="grid grid-cols-2 gap-3">
         <div className="space-y-1">
-          <Label htmlFor="goal-start-date" className="text-xs font-mono text-muted-foreground">Start Date</Label>
+          <Label htmlFor="goal-start-date" className="text-xs text-muted-foreground">Start Date</Label>
           <Input
             id="goal-start-date"
             type="date"
             value={newGoal.startDate}
             onChange={(e) => setNewGoal({ ...newGoal, startDate: e.target.value })}
-            className="rounded-lg h-9 border-border/40 bg-background/50 font-mono text-xs"
           />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="goal-emoji" className="text-xs font-mono text-muted-foreground">Emoji Icon</Label>
+          <Label htmlFor="goal-emoji" className="text-xs text-muted-foreground">Emoji Icon</Label>
           <Input
             id="goal-emoji"
             placeholder="e.g. 🎯"
             value={newGoal.emoji || ''}
             onChange={(e) => setNewGoal({ ...newGoal, emoji: e.target.value })}
-            className="rounded-lg h-9 border-border/40 bg-background/50 text-center text-sm font-mono"
+            className="text-center"
           />
         </div>
       </div>
       <div className="space-y-1">
-        <Label htmlFor="goal-date" className="text-xs font-mono text-muted-foreground">Target Date</Label>
+        <Label htmlFor="goal-date" className="text-xs text-muted-foreground">Target Date</Label>
         <Input
           id="goal-date"
           type="date"
           value={newGoal.targetDate}
           onChange={(e) => setNewGoal({ ...newGoal, targetDate: e.target.value })}
-          className="rounded-lg h-9 border-border/40 bg-background/50 font-mono text-xs"
         />
       </div>
       <DialogFooter className="pt-3">
-        <Button variant="outline" type="button" onClick={() => setIsAddGoalOpen(false)} className="rounded-lg h-8 px-3 text-xs font-mono">Cancel</Button>
-        <Button type="submit" className="rounded-lg h-8 px-3 bg-primary text-primary-foreground text-xs font-mono">Save Goal</Button>
+        <Button variant="outline" type="button" onClick={() => setIsAddGoalOpen(false)}>Cancel</Button>
+        <Button type="submit">Save Goal</Button>
       </DialogFooter>
     </form>
-  </DialogContent>
+  </PillCardContent>
 </Dialog>
 <Dialog open={isEditGoalOpen} onOpenChange={setIsEditGoalOpen}>
-  <DialogContent className="sm:rounded-lg border border-border/40 bg-card max-w-sm font-mono">
+  <PillCardContent className="sm:max-w-sm">
     <DialogHeader className="text-left">
-      <DialogTitle className="font-mono text-base font-bold">Edit Savings Goal</DialogTitle>
-      <DialogDescription className="text-xs font-mono text-muted-foreground">Modify the details of your savings milestone.</DialogDescription>
+      <DialogTitle>Edit Savings Goal</DialogTitle>
+      <DialogDescription>Modify the details of your savings milestone.</DialogDescription>
     </DialogHeader>
     {editingGoal && (
-      <form onSubmit={handleEditGoal} className="space-y-4 py-2 font-mono">
+      <form onSubmit={handleEditGoal} className="space-y-4 py-2">
         <div className="space-y-1">
-          <Label htmlFor="edit-goal-name" className="text-xs font-mono text-muted-foreground">Goal Name</Label>
+          <Label htmlFor="edit-goal-name" className="text-xs text-muted-foreground">Goal Name</Label>
           <Input
             id="edit-goal-name"
             placeholder="e.g. New Macbook Pro"
             value={editingGoal.name}
             onChange={(e) => setEditingGoal({ ...editingGoal, name: e.target.value })}
-            className="rounded-lg h-9 border-border/40 bg-background/50 font-mono text-xs"
             required
           />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="edit-goal-target" className="text-xs font-mono text-muted-foreground">Target Amount (£)</Label>
+          <Label htmlFor="edit-goal-target" className="text-xs text-muted-foreground">Target Amount (£)</Label>
           <Input
             id="edit-goal-target"
             type="number"
             placeholder="e.g. 2500"
             value={editingGoal.targetAmount}
             onChange={(e) => setEditingGoal({ ...editingGoal, targetAmount: e.target.value === '' ? 0 : parseFloat(e.target.value) || 0 })}
-            className="rounded-lg h-9 border-border/40 bg-background/50 font-mono text-xs"
             required
           />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="edit-goal-monthly" className="text-xs font-mono text-muted-foreground">Monthly Contribution (£)</Label>
+          <Label htmlFor="edit-goal-monthly" className="text-xs text-muted-foreground">Monthly Contribution (£)</Label>
           <Input
             id="edit-goal-monthly"
             type="number"
             placeholder="e.g. 200"
             value={editingGoal.monthlyContribution ?? ''}
             onChange={(e) => setEditingGoal({ ...editingGoal, monthlyContribution: e.target.value === '' ? 0 : parseFloat(e.target.value) || 0 })}
-            className="rounded-lg h-9 border-border/40 bg-background/50 font-mono text-xs"
           />
           <p className="text-xs text-muted-foreground">Planned monthly amount, used by Scenarios.</p>
         </div>
@@ -810,58 +801,56 @@ export default function GoalsSurface() {
         </label>
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <Label htmlFor="edit-goal-start-date" className="text-xs font-mono text-muted-foreground">Start Date</Label>
+            <Label htmlFor="edit-goal-start-date" className="text-xs text-muted-foreground">Start Date</Label>
             <Input
               id="edit-goal-start-date"
               type="date"
               value={editingGoal.startDate || ''}
               onChange={(e) => setEditingGoal({ ...editingGoal, startDate: e.target.value })}
-              className="rounded-lg h-9 border-border/40 bg-background/50 font-mono text-xs"
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="edit-goal-emoji" className="text-xs font-mono text-muted-foreground">Emoji Icon</Label>
+            <Label htmlFor="edit-goal-emoji" className="text-xs text-muted-foreground">Emoji Icon</Label>
             <Input
               id="edit-goal-emoji"
               placeholder="e.g. 🎯"
               value={editingGoal.emoji || ''}
               onChange={(e) => setEditingGoal({ ...editingGoal, emoji: e.target.value })}
-              className="rounded-lg h-9 border-border/40 bg-background/50 text-center text-sm font-mono"
+              className="text-center"
             />
           </div>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="edit-goal-date" className="text-xs font-mono text-muted-foreground">Target Date</Label>
+          <Label htmlFor="edit-goal-date" className="text-xs text-muted-foreground">Target Date</Label>
           <Input
             id="edit-goal-date"
             type="date"
             value={editingGoal.targetDate}
             onChange={(e) => setEditingGoal({ ...editingGoal, targetDate: e.target.value })}
-            className="rounded-lg h-9 border-border/40 bg-background/50 font-mono text-xs"
           />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="edit-goal-status" className="text-xs font-mono text-muted-foreground">Status</Label>
+          <Label htmlFor="edit-goal-status" className="text-xs text-muted-foreground">Status</Label>
           <Select
             value={editingGoal.status || 'active'}
             onValueChange={(val) => setEditingGoal({ ...editingGoal, status: val as 'active' | 'archived' })}
           >
-            <SelectTrigger id="edit-goal-status" className="bg-background/50 border-border/40 rounded-lg h-9 font-mono text-xs">
+            <SelectTrigger id="edit-goal-status">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className="rounded-lg border-border/40 font-mono">
+            <SelectContent>
               <SelectItem value="active">Active</SelectItem>
               <SelectItem value="archived">Archived</SelectItem>
             </SelectContent>
           </Select>
         </div>
         <DialogFooter className="pt-3">
-          <Button variant="outline" type="button" onClick={() => setIsEditGoalOpen(false)} className="rounded-lg h-8 px-3 text-xs font-mono">Cancel</Button>
-          <Button type="submit" className="rounded-lg h-8 px-3 bg-primary text-primary-foreground text-xs font-mono">Save Changes</Button>
+          <Button variant="outline" type="button" onClick={() => setIsEditGoalOpen(false)}>Cancel</Button>
+          <Button type="submit">Save Changes</Button>
         </DialogFooter>
       </form>
     )}
-  </DialogContent>
+  </PillCardContent>
 </Dialog>
       {deleteDialog}
     </>

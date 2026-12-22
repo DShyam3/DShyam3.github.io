@@ -1,5 +1,4 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -16,7 +15,7 @@ import {
   type UkTaxInput,
 } from '@/lib/finance/uk-tax-calculator';
 import { cn } from '@/lib/utils';
-import { Seg } from '../ui';
+import { CARD, Label as Heading, Seg, SEG_BOX } from '../ui';
 import { KeptChart } from './KeptChart';
 import {
   applyChange,
@@ -63,10 +62,6 @@ const CHANGES: Record<ChangeKey, { label: string; note: string }> = {
 const chipClass =
   'inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted';
 
-const Label2 = ({ children }: { children: string }) => (
-  <DotMatrixText text={children} size="xs" className="text-muted-foreground" />
-);
-
 const Chip = ({ label, children }: { label: string; children: ReactNode }) => (
   <Popover>
     <PopoverTrigger className={chipClass}>
@@ -91,7 +86,7 @@ const Choice = ({ on, onClick, children }: { on: boolean; onClick: () => void; c
 );
 
 const Card = ({ label, title, aside, children }: { label: string; title: string; aside?: ReactNode; children: ReactNode }) => (
-  <section aria-label={label} className="flex min-w-0 flex-col gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm">
+  <section aria-label={label} className="flex min-w-0 flex-col gap-4 rounded-2xl bg-card p-6 shadow-card">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="min-w-0 text-base font-semibold">{title}</h2>
       {aside}
@@ -196,7 +191,7 @@ export function Calculator() {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="Start from" className="mr-2 flex rounded-xl bg-muted p-1">
+        <div role="group" aria-label="Start from" className={cn(SEG_BOX, 'mr-2')}>
           <Seg on={profile === 'standard'} onClick={() => pickProfile('standard')}>Standard</Seg>
           <Seg on={profile === 'yours'} onClick={() => pickProfile('yours')}>Yours</Seg>
         </div>
@@ -254,10 +249,10 @@ export function Calculator() {
         </Popover>
       </div>
 
-      <section aria-label="Your salary" className="flex min-w-0 flex-col gap-6 rounded-2xl border border-border bg-card p-6 shadow-sm">
+      <section aria-label="Your salary" className="flex min-w-0 flex-col gap-6 rounded-2xl bg-card p-6 shadow-card">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <label className="flex min-w-0 flex-col gap-2">
-            <Label2>On a salary of</Label2>
+            <Heading>On a salary of</Heading>
             <span className="flex items-baseline gap-1 border-b-2 border-border focus-within:border-primary">
               <span aria-hidden="true" className="text-4xl font-bold text-muted-foreground">£</span>
               <input
@@ -277,7 +272,7 @@ export function Calculator() {
             )}
           </label>
           <div className="flex min-w-0 flex-col items-end gap-1 text-right" aria-live="polite">
-            <Label2>You take home</Label2>
+            <Heading>You take home</Heading>
             <span className="text-4xl font-bold tracking-tight tabular-nums text-positive">
               {formatWholeGBP(result.takeHome / 12)}
               <span className="text-lg font-normal text-muted-foreground"> a month</span>
@@ -304,7 +299,7 @@ export function Calculator() {
           label="Where it goes"
           title={`Where ${formatWholeGBP(salary)} goes`}
           aside={
-            <div role="group" aria-label="Period" className="flex shrink-0 rounded-lg bg-muted p-1">
+            <div role="group" aria-label="Period" className={cn(SEG_BOX, 'shrink-0')}>
               <Seg on={period === 'month'} onClick={() => setPeriod('month')}>Month</Seg>
               <Seg on={period === 'year'} onClick={() => setPeriod('year')}>Year</Seg>
             </div>

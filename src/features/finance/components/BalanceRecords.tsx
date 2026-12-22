@@ -89,7 +89,7 @@ export function BalanceRecords({
       <h4 className="text-sm font-semibold">Verified balances</h4>
 
       {records.length ? (
-        <ul className="divide-y divide-border/60 text-sm">
+        <ul className="divide-y divide-border text-sm">
           {records.map(r => (
             <li key={r.id} className="flex items-center justify-between gap-3 py-2">
               <span className="min-w-0">
@@ -126,16 +126,16 @@ export function BalanceRecords({
       <form onSubmit={submit} className="grid grid-cols-1 gap-3 rounded-2xl bg-muted/40 p-4 sm:grid-cols-2 [&>*]:min-w-0">
         <div className="space-y-2">
           <Label htmlFor={`${id}-balance`} className="text-xs text-muted-foreground">Balance (£)</Label>
-          <Input id={`${id}-balance`} inputMode="decimal" required value={balance} onChange={e => setBalance(e.target.value)} className="h-10 tabular-nums" />
+          <Input id={`${id}-balance`} inputMode="decimal" required value={balance} onChange={e => setBalance(e.target.value)} className="tabular-nums" />
         </div>
         <div className="space-y-2">
           <Label htmlFor={`${id}-asof`} className="text-xs text-muted-foreground">As of</Label>
-          <Input id={`${id}-asof`} type="date" required max={today} value={asOf} onChange={e => setAsOf(e.target.value)} className="h-10" />
+          <Input id={`${id}-asof`} type="date" required max={today} value={asOf} onChange={e => setAsOf(e.target.value)}  />
         </div>
         <div className="space-y-2">
           <Label htmlFor={`${id}-source`} className="text-xs text-muted-foreground">From</Label>
           <Select value={source} onValueChange={v => setSource(v as DebtObservation['source'])}>
-            <SelectTrigger id={`${id}-source`} className="h-10"><SelectValue /></SelectTrigger>
+            <SelectTrigger id={`${id}-source`}><SelectValue /></SelectTrigger>
             <SelectContent>
               {(Object.keys(SOURCE_LABEL) as DebtObservation['source'][]).map(s => (
                 <SelectItem key={s} value={s}>{SOURCE_LABEL[s]}</SelectItem>
@@ -145,7 +145,7 @@ export function BalanceRecords({
         </div>
         <div className="space-y-2">
           <Label htmlFor={`${id}-note`} className="text-xs text-muted-foreground">Note</Label>
-          <Input id={`${id}-note`} value={note} onChange={e => setNote(e.target.value)} className="h-10" />
+          <Input id={`${id}-note`} value={note} onChange={e => setNote(e.target.value)}  />
         </div>
         {gap !== undefined && expected !== undefined && (
           <p className="col-span-full text-xs text-muted-foreground" aria-live="polite">

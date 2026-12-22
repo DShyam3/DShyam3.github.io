@@ -1,8 +1,8 @@
-import { useEffect, useState, Suspense } from 'react';
+import { useEffect, useInsertionEffect, useState, Suspense } from 'react';
 import { Toaster as Sonner } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { IsRestoringProvider, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { ThemeProvider } from 'next-themes';
 import { DisplayModeProvider } from '@/contexts/DisplayModeContext';
 import { OpeningSequence } from '@/components/layout/OpeningSequence';
@@ -10,6 +10,7 @@ import { useTimeBasedTheme } from '@/hooks/useTimeBasedTheme';
 import { useRouteMeta } from '@/hooks/useRouteMeta';
 import { attachPublicQueryPersistence, waitForPublicQueryRestore } from '@/lib/query-cache-persistence';
 import { observeLoads } from '@/lib/load-metrics';
+import { applyLook } from '@/theme/look';
 import { PageLoader } from '@/components/layout/PageLoader';
 import { RouteErrorBoundary } from '@/components/layout/RouteErrorBoundary';
 import { FinanceSession } from '@/features/finance/FinanceSession';
@@ -82,6 +83,15 @@ function RouteMetaManager() {
   return null;
 }
 
+/** Puts each route's look on the page, from the loader on. */
+function PageLookManager() {
+  const { pathname } = useLocation();
+  // An insertion effect, so it is set before anything inside measures itself:
+  // that settles the old colours, and every pill would then fade between the two.
+  useInsertionEffect(() => applyLook(pathname), [pathname]);
+  return null;
+}
+
 const OPENING_SEEN_KEY = 'opening-sequence-seen';
 
 const App = () => {
@@ -111,6 +121,7 @@ const App = () => {
 
           <BrowserRouter>
             <RouteMetaManager />
+            <PageLookManager />
             <DisplayModeProvider>
               <AppProviders>
                 {/* A page that fails to render shows why, not a blank screen. */}

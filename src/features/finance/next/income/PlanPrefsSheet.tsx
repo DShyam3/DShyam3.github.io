@@ -1,4 +1,5 @@
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Switch } from '@/components/ui/switch';
 import {
   OPTIMAL_BREAK_STYLES,
@@ -15,7 +16,7 @@ import {
 import { Group, Pick, Row, Segmented } from './SetupSheet';
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const BUTTON = cn('inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm', FOCUS);
+const BUTTON = cn('inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm', FOCUS);
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
@@ -36,14 +37,14 @@ export function PlanPrefsSheet({ open, onOpenChange, prefs, onChange, yearLabel 
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="flex w-full flex-col gap-4 sm:max-w-lg">
+      <PillCardContent className="sm:max-w-lg">
         <SheetHeader className="pr-10 text-left">
           <SheetTitle>Plan preferences</SheetTitle>
           <SheetDescription>For {yearLabel}, kept in this browser. The plan changes as you set them.</SheetDescription>
         </SheetHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto [container-type:inline-size]">
-          <Group title="PUT FIRST">
+          <Group title="Put first">
             <Row label="Focus" htmlFor="prefs-bias" msg={OPTIMAL_LEAVE_BIAS_LABELS[prefs.bias].description}>
               <Pick
                 a={{ id: 'prefs-bias', 'aria-describedby': 'prefs-bias-msg', 'aria-invalid': false }}
@@ -54,7 +55,7 @@ export function PlanPrefsSheet({ open, onOpenChange, prefs, onChange, yearLabel 
             </Row>
           </Group>
 
-          <Group title="BREAKS">
+          <Group title="Breaks">
             <Row label="Style" msg={OPTIMAL_BREAK_STYLE_LABELS[prefs.breakStyle].description}>
               <Segmented<OptimalBreakStyle>
                 label="Break style"
@@ -81,7 +82,7 @@ export function PlanPrefsSheet({ open, onOpenChange, prefs, onChange, yearLabel 
             </Row>
           </Group>
 
-          <Group title="MONTHS">
+          <Group title="Months">
             <p id="prefs-months-msg" className="text-xs text-muted-foreground">Tap a month to prefer it, again to avoid it, and again to clear it.</p>
             <div role="group" aria-label="Months" aria-describedby="prefs-months-msg" className="grid grid-cols-4 gap-1 [@container(min-width:26rem)]:grid-cols-6">
               {MONTHS.map(m => {
@@ -106,7 +107,7 @@ export function PlanPrefsSheet({ open, onOpenChange, prefs, onChange, yearLabel 
             </div>
           </Group>
 
-          <Group title="HOLD BACK">
+          <Group title="Hold back">
             <Row label="Keep back" htmlFor="prefs-reserve" msg="Leave days the plan does not book, for days off at short notice.">
               <span className="flex items-center gap-1">
                 <button type="button" aria-label="One day fewer" disabled={prefs.reserveDays === 0} onClick={() => reserve(prefs.reserveDays - 1)} className={cn(BUTTON, 'w-11 border border-border px-0 disabled:opacity-50')}>−</button>
@@ -144,7 +145,7 @@ export function PlanPrefsSheet({ open, onOpenChange, prefs, onChange, yearLabel 
             Done
           </button>
         </div>
-      </SheetContent>
+      </PillCardContent>
     </Sheet>
   );
 }

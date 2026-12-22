@@ -182,14 +182,14 @@ export function Header({
                 <div className="min-w-0">
                   <h1>
                     <DotMatrixText
-                      text={resolvedTitle.toUpperCase()}
+                      text={resolvedTitle}
                       size="sm"
                       className="text-foreground justify-start md:justify-end"
                     />
                   </h1>
                   <div className="max-[699px]:hidden">
                     <DotMatrixText
-                      text={resolvedSubtitle.toUpperCase()}
+                      text={resolvedSubtitle}
                       size="xs"
                       className="text-muted-foreground justify-start md:justify-end mt-1"
                     />

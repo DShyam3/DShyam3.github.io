@@ -36,6 +36,8 @@ import {
   ukStatePensionEstimate,
   ukTaxFreeLumpSum,
 } from '@/lib/finance';
+import { cn } from '@/lib/utils';
+import { CARD, FIGURE } from '../next/ui';
 import { useFinanceData } from '../FinanceDataContext';
 
 export default function RetirementSurface() {
@@ -145,7 +147,7 @@ export default function RetirementSurface() {
     onCommit?: () => void,
   ) => (
     <div className="space-y-1">
-      <Label htmlFor={id} className="font-sans text-xs text-muted-foreground">{label}</Label>
+      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
       <div className="flex items-baseline gap-1">
         <Input
           id={id}
@@ -153,25 +155,26 @@ export default function RetirementSurface() {
           value={value}
           onChange={e => set(e.target.value)}
           onBlur={onCommit}
-          className="h-9 w-20 font-sans text-sm tabular-nums"
+          className="h-11 w-20 tabular-nums"
         />
-        {suffix ? <span className="font-sans text-xs text-muted-foreground">{suffix}</span> : null}
+        {suffix ? <span className="text-xs text-muted-foreground">{suffix}</span> : null}
       </div>
     </div>
   );
 
   return (
-    <div className="flex flex-col gap-8">
-      <div>
-        <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">
+    <div className="flex flex-col gap-4">
+      <div className={cn(CARD, 'flex flex-col gap-5 p-4 sm:p-5')}>
+      <div className="flex flex-col gap-1">
+        <p className="text-sm text-muted-foreground">
           Projected pot at {retireAge}
         </p>
-        <p className="font-sans text-3xl font-bold tabular-nums text-foreground sm:text-4xl">
+        <p className={cn(FIGURE, 'text-3xl sm:text-4xl')}>
           {formatGBP(projection.finalPot)}
         </p>
         {/* Said plainly, because the alternative -- a nominal figure -- is the
             most misleading number in consumer pension tooling. */}
-        <p className="font-sans text-xs text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           In today's money, after inflation. Roughly{' '}
           <span className="font-bold text-foreground">{formatGBP(projection.sustainableAnnualIncome)}</span>{' '}
           a year at {SAFE_WITHDRAWAL_PERCENT}%.
@@ -212,6 +215,7 @@ export default function RetirementSurface() {
                 tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
                 tickLine={false}
                 axisLine={false}
+                minTickGap={24}
               />
               <YAxis
                 tickFormatter={(v: number) => `£${Math.round(v / 1000)}k`}
@@ -241,15 +245,16 @@ export default function RetirementSurface() {
           </ResponsiveContainer>
         </div>
       ) : (
-        <p className="font-sans text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Set a later retirement age to see a projection.
         </p>
       )}
+      </div>
 
-      <section aria-label="State and private pension combined" className="space-y-4 border-t border-border/40 pt-6">
+      <section aria-label="State and private pension combined" className="space-y-4 pt-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex items-center gap-2">
-            <h3 className="font-sans text-xs uppercase tracking-wider text-muted-foreground">
+            <h3 className="text-base font-semibold">
               Your retirement income (today&apos;s money)
             </h3>
             <InfoTip title="Combined estimate">
@@ -267,7 +272,7 @@ export default function RetirementSurface() {
             href="https://www.gov.uk/check-state-pension"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-1 font-mono text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
+            className="inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 items-center gap-1 text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
           >
             Check NI record on GOV.UK
             <ExternalLink className="h-3 w-3" aria-hidden />
@@ -275,47 +280,47 @@ export default function RetirementSurface() {
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-border/40 bg-card/60 p-4 space-y-1 min-w-0">
-            <p className="font-sans text-xs text-muted-foreground">Private &amp; workplace pot</p>
-            <p className="font-sans text-xl font-bold tabular-nums text-foreground">
+          <div className="rounded-2xl bg-card shadow-card p-4 space-y-1 min-w-0">
+            <p className="text-xs text-muted-foreground">Private &amp; workplace pot</p>
+            <p className="text-xl font-bold tabular-nums text-foreground">
               {formatGBP(projection.sustainableAnnualIncome)}
               <span className="text-xs font-normal text-muted-foreground"> / yr</span>
             </p>
-            <p className="font-sans text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               From age <b className="text-foreground">{privateAccessAge}</b> · up to{' '}
               <b className="text-foreground">{formatGBP(taxFreeLumpSum)}</b> tax-free lump sum (25%).
             </p>
           </div>
 
-          <div className="rounded-xl border border-border/40 bg-card/60 p-4 space-y-1 min-w-0">
-            <p className="font-sans text-xs text-muted-foreground">
+          <div className="rounded-2xl bg-card shadow-card p-4 space-y-1 min-w-0">
+            <p className="text-xs text-muted-foreground">
               UK State Pension ({stateEstimate.qualifyingYears}/{UK_STATE_PENSION_FULL_YEARS} NI yrs at {retireAge || stateAge})
             </p>
-            <p className="font-sans text-xl font-bold tabular-nums text-foreground">
+            <p className="text-xl font-bold tabular-nums text-foreground">
               {formatGBP(stateEstimate.annual)}
               <span className="text-xs font-normal text-muted-foreground"> / yr</span>
             </p>
-            <p className="font-sans text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {stateEstimate.eligible
                 ? <>From age <b className="text-foreground">{stateAge}</b> · {formatGBP(stateEstimate.weekly)}/wk ({niYearsSoFar} so far + {years} working yrs left).</>
                 : <>Needs at least <b className="text-foreground">{UK_STATE_PENSION_MIN_YEARS} qualifying years</b> ({niYearsSoFar} so far + {years} working yrs left).</>}
             </p>
           </div>
 
-          <div className="rounded-xl border border-border/40 bg-card/60 p-4 space-y-1 min-w-0">
-            <p className="font-sans text-xs text-muted-foreground">Combined from age {stateAge}</p>
-            <p className="font-sans text-xl font-bold tabular-nums text-positive">
+          <div className="rounded-2xl bg-card shadow-card p-4 space-y-1 min-w-0">
+            <p className="text-xs text-muted-foreground">Combined from age {stateAge}</p>
+            <p className="text-xl font-bold tabular-nums text-positive">
               {formatGBP(combinedAnnualIncome)}
               <span className="text-xs font-normal text-muted-foreground"> / yr</span>
             </p>
-            <p className="font-sans text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               About <b className="text-foreground">{formatGBP(combinedAnnualIncome / 12)}</b> a month before tax.
             </p>
           </div>
         </div>
 
         {preAccessYears > 0 && (
-          <p className="rounded-lg border border-chart-4/30 bg-chart-4/5 px-4 py-3 font-sans text-xs text-foreground">
+          <p className="rounded-2xl bg-chart-4/10 px-4 py-3 text-xs text-foreground">
             Retiring at <b className="tabular-nums">{retireAgeNum}</b> is{' '}
             <b className="tabular-nums">{preAccessYears}</b> year{preAccessYears === 1 ? '' : 's'} before the UK
             minimum private pension age (<b className="tabular-nums">{privateAccessAge}</b>). You would need ISAs or
@@ -324,7 +329,7 @@ export default function RetirementSurface() {
         )}
 
         {bridgeYears > 0 && (
-          <p className="rounded-lg border border-border/50 bg-muted/40 px-4 py-3 font-sans text-xs text-muted-foreground">
+          <p className="rounded-2xl bg-card shadow-card px-4 py-3 text-xs text-muted-foreground">
             Retiring at <b className="tabular-nums text-foreground">{retireAgeNum}</b> leaves{' '}
             <b className="tabular-nums text-foreground">{bridgeYears}</b> bridge year{bridgeYears === 1 ? '' : 's'}{' '}
             before your State Pension starts at <b className="tabular-nums text-foreground">{stateAge}</b> — your
@@ -333,15 +338,15 @@ export default function RetirementSurface() {
         )}
       </section>
 
-      <section aria-label="Tax-free allowances and maximum thresholds" className="space-y-4 border-t border-border/40 pt-6">
-        <h3 className="font-sans text-xs uppercase tracking-wider text-muted-foreground">
+      <section aria-label="Tax-free allowances and maximum thresholds" className="space-y-4 pt-2">
+        <h3 className="text-base font-semibold">
           Allowances &amp; max thresholds ({wrappers.taxYearLabel})
         </h3>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="rounded-xl border border-border/40 bg-card/60 p-5 space-y-4 min-w-0">
+          <div className="rounded-2xl bg-card shadow-card p-5 space-y-4 min-w-0">
             <div className="flex items-center gap-2">
-              <h4 className="font-sans text-sm font-semibold text-foreground">Private &amp; workplace</h4>
+              <h4 className="text-sm font-semibold text-foreground">Private &amp; workplace</h4>
               <InfoTip title="Private pension limits">
                 <p>
                   Annual Allowance is {formatGBP(UK_PENSION_ANNUAL_ALLOWANCE)}/yr (plus up to 3 prior years&apos; unused
@@ -360,37 +365,37 @@ export default function RetirementSurface() {
             <div className="space-y-2">
               <div className="flex items-baseline justify-between gap-2 text-xs">
                 <span className="font-semibold text-foreground">Annual Allowance</span>
-                <span className="font-mono tabular-nums text-foreground">
+                <span className="tabular-nums text-foreground">
                   {formatGBP(wrappers.pensionUsed)} / {formatGBP(UK_PENSION_ANNUAL_ALLOWANCE)}
                 </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
                 <div className="h-full rounded-full bg-chart-1" style={{ width: `${annualAllowancePct}%` }} />
               </div>
-              <p className="font-sans text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 <b className="tabular-nums text-foreground">{formatGBP(wrappers.pensionRemaining)}</b> left this tax year.
               </p>
             </div>
 
-            <div className="space-y-2 border-t border-border/40 pt-3">
+            <div className="space-y-2 border-t border-border pt-3">
               <div className="flex items-baseline justify-between gap-2 text-xs">
                 <span className="font-semibold text-foreground">25% Tax-Free Lump Sum</span>
-                <span className="font-mono tabular-nums text-foreground">
+                <span className="tabular-nums text-foreground">
                   {formatGBP(taxFreeLumpSum)} / {formatGBP(UK_PENSION_LUMP_SUM_ALLOWANCE)}
                 </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
                 <div className="h-full rounded-full bg-positive" style={{ width: `${lsaPct}%` }} />
               </div>
-              <p className="font-sans text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Maxes at a <b className="tabular-nums text-foreground">{formatGBP(UK_PENSION_LSA_POT_EQUIVALENT)}</b> pot.
               </p>
             </div>
           </div>
 
-          <div className="rounded-xl border border-border/40 bg-card/60 p-5 space-y-4 min-w-0">
+          <div className="rounded-2xl bg-card shadow-card p-5 space-y-4 min-w-0">
             <div className="flex items-center gap-2">
-              <h4 className="font-sans text-sm font-semibold text-foreground">State Pension</h4>
+              <h4 className="text-sm font-semibold text-foreground">State Pension</h4>
               <InfoTip title="State Pension thresholds">
                 <p>
                   You need at least {UK_STATE_PENSION_MIN_YEARS} NI qualifying years to receive anything and{' '}
@@ -408,7 +413,7 @@ export default function RetirementSurface() {
             <div className="space-y-2">
               <div className="flex items-baseline justify-between gap-2 text-xs">
                 <span className="font-semibold text-foreground">NI qualifying years</span>
-                <span className="font-mono tabular-nums text-foreground">
+                <span className="tabular-nums text-foreground">
                   {niYearsSoFar} now · {projectedNiYears} / {UK_STATE_PENSION_FULL_YEARS} projected
                 </span>
               </div>
@@ -416,21 +421,21 @@ export default function RetirementSurface() {
                 <div className="absolute inset-y-0 left-0 rounded-full bg-chart-2/35" style={{ width: `${niProjectedPct}%` }} />
                 <div className="absolute inset-y-0 left-0 rounded-full bg-chart-2" style={{ width: `${niCurrentPct}%` }} />
               </div>
-              <p className="font-sans text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {UK_STATE_PENSION_MIN_YEARS} yrs min · {UK_STATE_PENSION_FULL_YEARS} yrs max ({formatGBP(UK_STATE_PENSION_WEEKLY)}/wk).
               </p>
             </div>
 
-            <dl className="space-y-2 border-t border-border/40 pt-3 text-xs">
+            <dl className="space-y-2 border-t border-border pt-3 text-xs">
               <div className="flex items-baseline justify-between gap-2">
                 <dt className="text-muted-foreground">1 qualifying year (LEL)</dt>
-                <dd className="font-mono font-semibold tabular-nums text-foreground">
+                <dd className="font-semibold tabular-nums text-foreground">
                   {formatGBP(UK_NI_LOWER_EARNINGS_LIMIT)} / yr
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-2">
                 <dt className="text-muted-foreground">Tax-free Personal Allowance</dt>
-                <dd className="font-mono font-semibold tabular-nums text-foreground">
+                <dd className="font-semibold tabular-nums text-foreground">
                   {formatGBP(UK_STATUTORY_PERSONAL_ALLOWANCE)} / yr
                 </dd>
               </div>
@@ -439,21 +444,21 @@ export default function RetirementSurface() {
         </div>
       </section>
 
-      <section aria-label="State Pension vs Private Pension guide" className="space-y-3 border-t border-border/40 pt-6">
-        <h3 className="font-sans text-xs uppercase tracking-wider text-muted-foreground">
+      <section aria-label="State Pension vs Private Pension guide" className="space-y-3 pt-2">
+        <h3 className="text-base font-semibold">
           State vs Private at a glance
         </h3>
 
-        <div className="overflow-x-auto rounded-xl border border-border/40 bg-card/60">
+        <div className="overflow-x-auto rounded-2xl bg-card shadow-card">
           <table className="w-full text-left text-xs">
             <thead>
-              <tr className="border-b border-border/40 text-muted-foreground">
+              <tr className="border-b border-border text-muted-foreground">
                 <th scope="col" className="w-1/4 px-4 py-3 font-normal" />
                 <th scope="col" className="w-[37.5%] px-4 py-3 font-semibold text-foreground">UK State Pension</th>
                 <th scope="col" className="w-[37.5%] px-4 py-3 font-semibold text-foreground">Private &amp; Workplace</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/40">
+            <tbody className="divide-y divide-border">
               {[
                 ['Built from', `NI years (${UK_STATE_PENSION_MIN_YEARS}–${UK_STATE_PENSION_FULL_YEARS}), no personal pot`, 'Your pay + employer match + tax relief'],
                 ['Unlocks at', `Age ${stateAge}`, `Age ${privateAccessAge} (55 until Apr 2028)`],
@@ -472,9 +477,9 @@ export default function RetirementSurface() {
         </div>
       </section>
 
-      <section className="space-y-3 border-t border-border/40 pt-6">
+      <section className={cn(CARD, 'space-y-3 p-4 sm:p-5')}>
         <div className="flex items-center gap-2">
-          <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Assumptions</p>
+          <h3 className="text-base font-semibold">Assumptions</h3>
           <InfoTip title="Assumptions">
             <p>Contributions are held flat in real terms. Growth is after inflation, so results are in today&apos;s money.</p>
             <p>Long-run global equity returns sit around 4-5% real.</p>
@@ -504,10 +509,10 @@ export default function RetirementSurface() {
         ].map(a => (
           <div key={a.label}>
             <div className="flex items-baseline justify-between gap-4">
-              <span className="font-sans text-sm text-muted-foreground">{a.label}</span>
-              <span className="font-sans text-sm font-bold tabular-nums text-foreground">{a.value}</span>
+              <span className="text-sm text-muted-foreground">{a.label}</span>
+              <span className="text-sm font-bold tabular-nums text-foreground">{a.value}</span>
             </div>
-            <p className="font-sans text-xs text-muted-foreground">{a.note}</p>
+            <p className="text-xs text-muted-foreground">{a.note}</p>
           </div>
         ))}
       </section>

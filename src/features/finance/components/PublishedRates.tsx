@@ -65,7 +65,7 @@ export function PublishedRates() {
   const field = (key: string, label: string, value: string, set: (v: string) => void, props: React.ComponentProps<typeof Input> = {}) => (
     <div className="space-y-2">
       <Label htmlFor={`${id}-${key}`} className="text-xs text-muted-foreground">{label}</Label>
-      <Input id={`${id}-${key}`} inputMode="decimal" value={value} onChange={e => set(e.target.value)} className="h-10 tabular-nums" {...props} />
+      <Input id={`${id}-${key}`} inputMode="decimal" value={value} onChange={e => set(e.target.value)} className="tabular-nums" {...props} />
     </div>
   );
 
@@ -94,7 +94,7 @@ export function PublishedRates() {
                 <th scope="col" className="pb-2"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/60">
+            <tbody className="divide-y divide-border">
               {rows.map(r => (
                 <tr key={r.id}>
                   <th scope="row" className="py-2 pr-3 text-left font-normal">{formatDayMonth(r.effectiveFrom, { withYear: true })}</th>

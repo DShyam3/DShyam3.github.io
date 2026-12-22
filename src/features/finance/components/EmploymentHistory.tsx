@@ -12,7 +12,8 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight, GraduationCap } from 'lucide-react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import type { Payslip } from '@/lib/finance/payslip';
 import {
   findEmploymentGaps,
@@ -96,7 +97,7 @@ export function useCareer(payslips: readonly Payslip[], experience: readonly Exp
 
 export function CareerGapRow({ gap }: { gap: CareerGap }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 rounded-xl border border-dashed border-border/50 px-4 py-3 text-sm">
+    <div className="flex min-w-0 items-start gap-3 rounded-xl border border-dashed border-border px-4 py-3 text-sm">
       <GraduationCap className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <div className="min-w-0 space-y-1">
         <div className="font-medium text-foreground">
@@ -140,9 +141,9 @@ export function JobDialog({
   if (job !== null && job !== shown) setShown(job);
   return (
     <Dialog open={job !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto border border-border/40 bg-card p-6 sm:rounded-lg">
+      <PillCardContent className="sm:max-w-lg" bodyClassName="[&>:first-child:not(form)]:pr-0">
         {shown && <JobDetail job={shown} orgs={orgs} thisMonth={thisMonth} salarySacrifice={salarySacrifice} benefitsAnnual={benefitsAnnual} />}
-      </DialogContent>
+      </PillCardContent>
     </Dialog>
   );
 }
@@ -150,7 +151,7 @@ export function JobDialog({
 function PayRun({ run }: { run: { from: string; to: string; monthlyBase: number } }) {
   return (
     <li className="text-xs text-muted-foreground">
-      <span className="font-mono font-semibold tabular-nums text-foreground">{formatWholeGBP(run.monthlyBase * 12)}</span> a year
+      <span className="font-semibold tabular-nums text-foreground">{formatWholeGBP(run.monthlyBase * 12)}</span> a year
       <span> · {spanLabel(run.from, run.to)}</span>
     </li>
   );
@@ -195,7 +196,7 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
 
   return (
     <div className="space-y-5">
-      <DialogHeader>
+      <DialogHeader className="pr-10">
         <div className="flex min-w-0 items-start gap-3">
           {logo && (
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-white p-2 ring-1 ring-black/10">
@@ -203,7 +204,7 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
             </div>
           )}
           <div className="min-w-0 text-left">
-            <DialogTitle className="flex flex-wrap items-center gap-2 text-base font-semibold text-foreground">
+            <DialogTitle className="flex flex-wrap items-center gap-2">
               <span className="[overflow-wrap:anywhere]">{name}</span>
               {record.isCurrent && (
                 <span className="rounded-full border border-positive/30 bg-positive/10 px-2 py-1 text-xs font-normal text-positive">Current</span>
@@ -223,15 +224,15 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
           {prompts.map(prompt => (
             <li
               key={prompt.kind === 'no-role' ? 'no-role' : prompt.month}
-              className="rounded-lg border border-chart-4/30 bg-chart-4/5 px-3 py-2 text-xs text-foreground"
+              className="rounded-xl bg-chart-4/10 px-3 py-2 text-xs text-foreground"
             >
               {prompt.kind === 'no-role' ? (
                 <>{name} is not on your About page yet, so this job has no role title.</>
               ) : (
                 <>
                   Pay {prompt.to > prompt.from ? 'rose' : 'fell'} {Math.abs(prompt.changePercent)}% in {monthLabel(prompt.month)},{' '}
-                  <span className="font-mono tabular-nums">{formatGBP(prompt.from)}</span> to{' '}
-                  <span className="font-mono tabular-nums">{formatGBP(prompt.to)}</span> a month
+                  <span className="tabular-nums">{formatGBP(prompt.from)}</span> to{' '}
+                  <span className="tabular-nums">{formatGBP(prompt.to)}</span> a month
                   {prompt.tentative ? ' (one payslip so far)' : ''}. No role on your About page starts then. A promotion?
                 </>
               )}{' '}
@@ -245,8 +246,8 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
 
       {(linked.length > 0 || unlinkedPay.length > 0) && (
         <section aria-labelledby="job-progression-heading" className="space-y-3">
-          <h3 id="job-progression-heading" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Progression</h3>
-          <ol className="ml-1 space-y-4 border-l border-border/60 pl-4">
+          <h3 id="job-progression-heading" className="text-xs font-semibold text-muted-foreground">Progression</h3>
+          <ol className="ml-1 space-y-4 border-l border-border pl-4">
             {linked.map(({ role, pay }) => (
               <li key={role.id} className="relative">
                 <span className="absolute -left-4 top-1 h-2 w-2 -translate-x-1/2 rounded-full bg-primary" aria-hidden="true" />
@@ -280,51 +281,51 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
         {facts.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-1 font-mono text-sm font-semibold tabular-nums text-foreground [overflow-wrap:anywhere]">{value}</dd>
+            <dd className="mt-1 text-sm font-semibold tabular-nums text-foreground [overflow-wrap:anywhere]">{value}</dd>
           </div>
         ))}
       </dl>
 
       {pkg && (pkg.employerPensionAnnual > 0 || pkg.benefitsAnnual > 0) && (
-        <section aria-labelledby="job-package-heading" className="space-y-2 rounded-lg border border-border/40 bg-muted/20 p-3 text-xs">
+        <section aria-labelledby="job-package-heading" className="space-y-2 rounded-xl bg-well p-3 text-xs">
           <div className="flex items-baseline justify-between gap-3">
-            <h3 id="job-package-heading" className="font-semibold uppercase tracking-wider text-muted-foreground">Package</h3>
-            <span className="font-mono text-sm font-semibold tabular-nums text-foreground">{formatWholeGBP(pkg.total)} a year</span>
+            <h3 id="job-package-heading" className="font-semibold text-muted-foreground">Package</h3>
+            <span className="text-sm font-semibold tabular-nums text-foreground">{formatWholeGBP(pkg.total)} a year</span>
           </div>
           <dl className="space-y-1 text-muted-foreground">
-            <div className="flex justify-between gap-3"><dt>Salary</dt><dd className="font-mono tabular-nums">{formatGBP(pkg.salary)}</dd></div>
+            <div className="flex justify-between gap-3"><dt>Salary</dt><dd className="tabular-nums">{formatGBP(pkg.salary)}</dd></div>
             {pkg.employerPensionAnnual > 0 && (
               <div className="flex justify-between gap-3">
                 <dt>Employer pension{pkg.sacrificedMonthly !== null ? ', their own' : ''}</dt>
-                <dd className="font-mono tabular-nums">{formatGBP(pkg.employerPensionAnnual)}</dd>
+                <dd className="tabular-nums">{formatGBP(pkg.employerPensionAnnual)}</dd>
               </div>
             )}
             {pkg.benefitsAnnual > 0 && (
-              <div className="flex justify-between gap-3"><dt>Benefits</dt><dd className="font-mono tabular-nums">{formatGBP(pkg.benefitsAnnual)}</dd></div>
+              <div className="flex justify-between gap-3"><dt>Benefits</dt><dd className="tabular-nums">{formatGBP(pkg.benefitsAnnual)}</dd></div>
             )}
           </dl>
           {pkg.sacrificedMonthly !== null && (
             <p className="text-muted-foreground">
               The payslip&apos;s employer pension also carries the{' '}
-              <span className="font-mono tabular-nums">{formatGBP(pkg.sacrificedMonthly)}</span> a month you sacrifice, which is already in your salary.
+              <span className="tabular-nums">{formatGBP(pkg.sacrificedMonthly)}</span> a month you sacrifice, which is already in your salary.
             </p>
           )}
         </section>
       )}
 
       {(recurring.length > 0 || oneOff.length > 0 || record.extras.length > 0 || record.pensionStartDate) && (
-        <ul className="space-y-1 border-t border-border/40 pt-3 text-xs text-muted-foreground">
+        <ul className="space-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
           {record.pensionStartDate && record.pensionStartDate > record.firstPayDate && (
             <li>Pension contributions from {dayLabel(record.pensionStartDate)}</li>
           )}
           {recurring.map(item => (
             <li key={item.label} className="[overflow-wrap:anywhere]">
-              {item.label}: <span className="font-mono tabular-nums text-foreground">{formatGBP(item.typical)}</span> on {item.count} payslips
+              {item.label}: <span className="tabular-nums text-foreground">{formatGBP(item.typical)}</span> on {item.count} payslips
             </li>
           ))}
           {oneOff.map(item => (
             <li key={item.label} className="[overflow-wrap:anywhere]">
-              {item.label}: <span className="font-mono tabular-nums text-foreground">{formatGBP(item.total)}</span> once
+              {item.label}: <span className="tabular-nums text-foreground">{formatGBP(item.total)}</span> once
             </li>
           ))}
           {record.extras.length > 0 && (
@@ -333,7 +334,7 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
               {record.extras.map((extra, index) => (
                 <span key={extra.payDate}>
                   {index > 0 && ', '}
-                  <span className="font-mono tabular-nums text-foreground">{formatGBP(extra.amount)}</span> in {monthLabel(extra.payDate.slice(0, 7))}
+                  <span className="tabular-nums text-foreground">{formatGBP(extra.amount)}</span> in {monthLabel(extra.payDate.slice(0, 7))}
                 </span>
               ))}
             </li>

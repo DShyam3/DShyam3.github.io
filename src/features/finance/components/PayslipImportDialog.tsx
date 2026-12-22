@@ -18,7 +18,8 @@ import { uploadFinanceDocument } from '../finance-storage';
 import { payslipEmployerName } from '../employer-logo';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatGBP } from '@/features/finance/utils/calculations';
@@ -215,16 +216,15 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
 
   return (
     <Dialog open={open} onOpenChange={next => { onOpenChange(next); if (!next) setRevealFigures(false); }}>
-      <DialogContent
+      <PillCardContent
         data-reveal-figures={revealFigures ? 'true' : undefined}
-        className="sm:rounded-lg border border-border/40 bg-card max-w-2xl p-6 font-mono"
-      >
+       className="sm:max-w-2xl">
         <DialogHeader>
           <div className="flex items-center justify-between gap-2 pr-8">
-            <DialogTitle className="text-sm uppercase tracking-wider font-semibold text-foreground">Import payslips</DialogTitle>
+            <DialogTitle>Import payslips</DialogTitle>
             <ShowFiguresButton shown={revealFigures} onToggle={() => setRevealFigures(v => !v)} className="text-xs" />
           </div>
-          <DialogDescription className="text-xs text-muted-foreground">
+          <DialogDescription>
             Files are read in this tab. Check them before importing.
           </DialogDescription>
         </DialogHeader>
@@ -240,7 +240,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
                 multiple
                 disabled={isReading || isImporting}
                 onChange={e => void handleFiles(e.target.files)}
-                className="flex-1 min-w-0 rounded-lg h-9 border-primary/20 bg-background/50 text-xs file:text-xs file:mr-2"
+                className="flex-1 min-w-0 border-primary/20 file:text-xs file:mr-2"
               />
               <input
                 ref={folderInputRef}
@@ -256,7 +256,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
                 size="sm"
                 disabled={isReading || isImporting}
                 onClick={() => folderInputRef.current?.click()}
-                className="h-9 rounded-lg text-xs gap-2 border-border/40 shrink-0"
+                className="shrink-0"
               >
                 <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
                 Choose folder
@@ -284,7 +284,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
                     type="button"
                     disabled={isImporting}
                     onClick={apply}
-                    className="inline-flex items-center rounded-md border border-border/40 px-2 leading-5 text-muted-foreground hover:text-foreground hover:border-border/80 transition-colors"
+                    className="inline-flex items-center rounded-md border border-border px-2 leading-5 text-muted-foreground hover:text-foreground hover:border-border/80 transition-colors"
                   >
                     {label}
                   </button>
@@ -384,18 +384,17 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [] }: {
         </div>
 
         <DialogFooter className="pt-3">
-          <Button variant="outline" type="button" onClick={() => onOpenChange(false)} className="rounded-lg text-xs h-8">Cancel</Button>
+          <Button variant="outline" type="button" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button
             type="button"
             disabled={chosen.length === 0 || isReading || isImporting}
             onClick={() => void handleImport()}
-            className="rounded-lg bg-primary text-primary-foreground text-xs h-8"
           >
             <Upload className="h-3.5 w-3.5" />
             {isImporting ? 'Importing…' : `Import ${chosen.length || ''}`.trim()}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </PillCardContent>
     </Dialog>
   );
 }

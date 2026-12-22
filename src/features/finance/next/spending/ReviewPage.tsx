@@ -13,10 +13,10 @@ import { useMerchantLogos } from '../../useMerchantLogos';
 import { useReviewShortcuts } from '../../useReviewShortcuts';
 import { formatGBP } from '../../utils/calculations';
 import { PageHead } from '../PageHead';
-import { CARD, LINK, Seg } from '../ui';
+import { CARD, LINK, Seg, SEG_BAR } from '../ui';
 import { CategorySelect, useCategoryOptions } from './CategorySelect';
 import { rulesByUse, type UnfiledShop } from './review-model';
-import type { ReviewLists } from './useReviewLists';
+import { useAnswerTransfer, type ReviewLists } from './useReviewLists';
 
 const VIEWS = ['all', 'category', 'transfers', 'fixes', 'rules'] as const;
 type View = (typeof VIEWS)[number];
@@ -77,8 +77,8 @@ export default function ReviewPage({ lists }: { lists: ReviewLists }) {
   return (
     <div ref={page} className="flex flex-col gap-6 [container-type:inline-size]">
       <PageHead subtitle={total === 0 ? 'Nothing to check' : `${plural(total, 'thing')} to check`} />
-      <div className="app-scroll -my-1 overflow-x-auto py-1">
-        <div role="group" aria-label="Show" className="flex w-max gap-1 rounded-xl bg-muted p-1">
+      <div className="scrollbar-hide -mx-3 -my-3 overflow-x-auto px-3 py-3">
+        <div role="group" aria-label="Show" className={cn(SEG_BAR, 'w-max')}>
           {VIEWS.map(key => <Seg key={key} on={view === key} onClick={() => setView(key)}><span className="whitespace-nowrap">{labels[key]}</span></Seg>)}
         </div>
       </div>
@@ -211,10 +211,11 @@ const TRANSFER_COLUMNS = '[@container(min-width:48rem)]:grid-cols-[minmax(0,1.2f
 
 function Transfers({ lists, answering, short, onMore }: { lists: ReviewLists; answering: Answering; short: boolean; onMore: () => void }) {
   const {
-    mockTransactions, bankAccounts, saveTransferLink, dismissTransferPair, decideTransferSingleLeg,
+    mockTransactions, bankAccounts, dismissTransferPair, decideTransferSingleLeg,
     transferLinks, autoTransferLinks, autoInternalSingleLegs, transferSingleLegs, transferDismissals,
     deleteTransferLink, undoTransferSingleLeg, restoreTransferPair,
   } = useFinanceData();
+  const answer = useAnswerTransfer();
   const { rows, cycles } = lists.transfers;
   const [limit, setLimit] = useState(short ? 4 : PAGE);
   const [checking, setChecking] = useState(false);
@@ -263,8 +264,8 @@ function Transfers({ lists, answering, short, onMore }: { lists: ReviewLists; an
                 <span className="order-2 text-right font-bold tabular-nums [@container(min-width:48rem)]:order-none">{formatGBP(row.amount)}</span>
                 <span className="order-4 col-span-2 text-xs text-muted-foreground [@container(min-width:48rem)]:order-none [@container(min-width:48rem)]:col-span-1">{row.why}</span>
                 <span className="order-5 col-span-2 flex justify-end gap-2 [@container(min-width:48rem)]:order-none [@container(min-width:48rem)]:col-span-1">
-                  <Button type="button" variant="outline" className="h-11" disabled={answering.busy} onClick={() => answering.run(() => (row.outId && row.inId ? dismissTransferPair(row.outId, row.inId) : decideTransferSingleLeg(row.key, 'external')))}>Not one</Button>
-                  <Button type="button" className="h-11" disabled={answering.busy} onClick={() => answering.run(() => (row.outId && row.inId ? saveTransferLink(row.outId, row.inId) : decideTransferSingleLeg(row.key, 'internal')))}>Confirm</Button>
+                  <Button type="button" variant="outline" className="h-11" disabled={answering.busy} onClick={() => answering.run(() => answer(row, false))}>Not one</Button>
+                  <Button type="button" className="h-11" disabled={answering.busy} onClick={() => answering.run(() => answer(row, true))}>Confirm</Button>
                 </span>
               </li>
             ))}

@@ -465,16 +465,22 @@ export const billsThisMonth = (
   bills: readonly RecurringBill[],
   currentMonth: number,
   settledIds: ReadonlySet<string>,
-): { total: number; paid: number; left: number } => {
+): { total: number; paid: number; left: number; count: number; paidCount: number } => {
   let total = 0;
   let paid = 0;
+  let count = 0;
+  let paidCount = 0;
   for (const bill of bills) {
     if ((bill.status && bill.status !== 'active') || !isDueThisMonth(bill, currentMonth)) continue;
     const pence = Math.round(bill.amount * 100);
     total += pence;
-    if (settledIds.has(bill.id)) paid += pence;
+    count += 1;
+    if (settledIds.has(bill.id)) {
+      paid += pence;
+      paidCount += 1;
+    }
   }
-  return { total: total / 100, paid: paid / 100, left: (total - paid) / 100 };
+  return { total: total / 100, paid: paid / 100, left: (total - paid) / 100, count, paidCount };
 };
 
 export const getPlanName = (plan: FinanceSettings['studentLoanPlan']) => {

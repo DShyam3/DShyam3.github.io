@@ -12,7 +12,6 @@ import { getPlanName } from '../../finance-defaults';
 import { formatGBP } from '../../utils/calculations';
 import { formatGBPNoPence, PENSION_TYPE_LABEL, RATE_MODES } from '../../surfaces/tax-income-helpers';
 import { CARD } from '../ui';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { pathForIncome } from './paths';
 import { taxYearLabel } from './payslips-model';
 import { sliceRows, type SliceRow } from './calculator-model';
@@ -35,7 +34,7 @@ function Head({ title }: { title: string }) {
     <thead>
       <tr className="text-right text-xs text-muted-foreground">
         <th scope="col" className="py-2 text-left font-normal">
-          <DotMatrixText text={title.toUpperCase()} size="xs" />
+          {title}
         </th>
         {PERIODS.map((p, i) => <th key={p} scope="col" className={cn('py-2 pl-2 font-normal', cell(p))}>{['Year', 'Month', 'Week', 'Day', 'Hour'][i]}</th>)}
       </tr>
@@ -288,7 +287,7 @@ export function PayBreakdown() {
         <aside aria-label="Package items" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-3 p-6 text-sm')}>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold">Package items</h2>
-            <button type="button" onClick={() => setPkg('new')} className="inline-flex min-h-11 items-center rounded-lg px-2 font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <button type="button" onClick={() => setPkg('new')} className="inline-flex min-h-11 items-center rounded-full px-2 font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               + Add
             </button>
           </div>

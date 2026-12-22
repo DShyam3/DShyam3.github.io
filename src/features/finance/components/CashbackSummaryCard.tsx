@@ -50,17 +50,16 @@ export function CashbackSummaryCard() {
 
   return (
     <section
-      data-palette="sage"
       aria-label="Cashback earned"
-      className="surface-card rounded-2xl border border-border/40 bg-card/70 p-6 space-y-5"
+      className="surface-card p-6 space-y-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
-            <h4 className="text-sm font-semibold font-sans text-foreground">
+            <h4 className="text-sm font-semibold text-foreground">
               Cashback earned
               {spanYears && (
-                <span className="font-mono font-normal text-xs text-muted-foreground"> ({spanYears})</span>
+                <span className="font-normal text-xs text-muted-foreground"> ({spanYears})</span>
               )}
             </h4>
             <InfoTip title="Cashback earned">
@@ -70,16 +69,16 @@ export function CashbackSummaryCard() {
           {summary.count > 0 ? (
             <>
               <div className="flex flex-wrap items-baseline gap-3">
-                <span className="text-2xl font-bold font-mono tabular-nums text-foreground">
+                <span className="text-2xl font-bold tabular-nums text-foreground">
                   {formatGBP(summary.total)}
                 </span>
-                <span className="text-xs font-sans text-muted-foreground">
-                  <span className="font-mono tabular-nums">{summary.count}</span> payouts · <span className="font-mono tabular-nums">{formatGBP(monthlyAvg)}</span>/mo avg
+                <span className="text-xs text-muted-foreground">
+                  <span className="tabular-nums">{summary.count}</span> payouts · <span className="tabular-nums">{formatGBP(monthlyAvg)}</span>/mo avg
                 </span>
               </div>
             </>
           ) : (
-            <p className="text-xs font-sans text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               No cashback payouts found in your synced transactions yet.
             </p>
           )}
@@ -89,7 +88,7 @@ export function CashbackSummaryCard() {
           <div
             role="group"
             aria-label="Filter cashback by year"
-            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-border/40 bg-muted/30 p-1 font-sans text-xs"
+            className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-well p-1 text-xs"
           >
             <button
               type="button"
@@ -143,11 +142,11 @@ export function CashbackSummaryCard() {
                       : 'border-border/40 bg-background/40 hover:border-border/70',
                   )}
                 >
-                  <div className="text-[11px] font-mono text-muted-foreground">{y.year}</div>
-                  <div className="text-sm font-semibold font-mono tabular-nums text-foreground">
+                  <div className="text-[11px] text-muted-foreground">{y.year}</div>
+                  <div className="text-sm font-semibold tabular-nums text-foreground">
                     {formatGBP(y.total)}
                   </div>
-                  <div className="text-[11px] font-sans text-muted-foreground">
+                  <div className="text-[11px] text-muted-foreground">
                     {y.count} {y.count === 1 ? 'payout' : 'payouts'}
                   </div>
                 </button>
@@ -158,11 +157,11 @@ export function CashbackSummaryCard() {
           {/* Monthly chart */}
           {visibleMonths.length > 0 && (
             <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-sans text-muted-foreground">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>
                   Monthly total {activeYear === 'all' ? '(all time)' : `(${activeYear})`}
                 </span>
-                <span className="font-mono tabular-nums">
+                <span className="tabular-nums">
                   {formatGBP(visibleMonths.reduce((s, m) => s + m.total, 0))}
                 </span>
               </div>
@@ -172,14 +171,14 @@ export function CashbackSummaryCard() {
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border) / 0.3)" vertical={false} />
                     <XAxis
                       dataKey="key"
-                      tick={{ fontSize: 10 }}
+                      tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
                       tickLine={false}
                       axisLine={false}
                       minTickGap={24}
                       tickFormatter={formatMonthTick}
                     />
                     <YAxis
-                      tick={{ fontSize: 10 }}
+                      tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
                       tickLine={false}
                       axisLine={false}
                       width={44}
@@ -205,8 +204,8 @@ export function CashbackSummaryCard() {
           )}
 
           {/* Per-account breakdown */}
-          <div className="space-y-2 pt-1 border-t border-border/30">
-            <h5 className="text-xs font-semibold uppercase tracking-wider font-mono text-muted-foreground">
+          <div className="space-y-2 pt-1 border-t border-border">
+            <h5 className="text-xs font-semibold text-muted-foreground">
               By account
             </h5>
             <ul className="space-y-2">
@@ -227,15 +226,15 @@ export function CashbackSummaryCard() {
                       <div className="flex items-center gap-3 min-w-0">
                         <BankLogo name={account?.issuer || account?.name || label} />
                         <div className="min-w-0">
-                          <div className="text-xs font-medium font-sans text-foreground truncate">
+                          <div className="text-xs font-medium text-foreground truncate">
                             {label}
                           </div>
-                          <div className="text-[11px] font-sans text-muted-foreground truncate">
+                          <div className="text-[11px] text-muted-foreground truncate">
                             {subParts.join(' · ')}
                           </div>
                         </div>
                       </div>
-                      <span className="text-xs font-semibold font-mono tabular-nums text-foreground shrink-0">
+                      <span className="text-xs font-semibold tabular-nums text-foreground shrink-0">
                         {formatGBP(row.total)}
                       </span>
                     </div>

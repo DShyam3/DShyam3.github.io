@@ -16,6 +16,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { formatDayMonth } from '@/lib/format-date';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import type { ForecastEvent, ForecastUnavailableReason } from '@/lib/finance/balance-forecast';
+import { CARD, FIGURE, LINK } from '../next/ui';
 import { useBalanceForecast } from '../useBalanceForecast';
 import { useFinanceData } from '../FinanceDataContext';
 
@@ -58,8 +59,8 @@ export default function ForecastSurface() {
   const header = (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-sans text-lg font-semibold">Next 60 days</h2>
-        <Badge variant="outline" className="text-xs font-mono border-border/40 text-muted-foreground">Forecast</Badge>
+        <h2 className="text-lg font-semibold">Next 60 days</h2>
+        <Badge variant="outline" className="text-xs border-border text-muted-foreground">Forecast</Badge>
         <InfoTip title="Next 60 days">
           <p>Built from Checking accounts, active bills and modelled take-home. Day-to-day spending is not included.</p>
         </InfoTip>
@@ -69,23 +70,23 @@ export default function ForecastSurface() {
 
   if (!ready) {
     return (
-      <div className="flex flex-col gap-8" role="status" aria-label="Loading forecast">
+      <div className="flex flex-col gap-4" role="status" aria-label="Loading forecast">
         {header}
         <div className="grid gap-4 sm:grid-cols-3">
-          <Skeleton className="h-16 rounded-lg" />
-          <Skeleton className="h-16 rounded-lg" />
-          <Skeleton className="h-16 rounded-lg" />
+          <Skeleton className="h-28 rounded-2xl" />
+          <Skeleton className="h-28 rounded-2xl" />
+          <Skeleton className="h-28 rounded-2xl" />
         </div>
-        <Skeleton className="h-64 w-full rounded-lg" />
+        <Skeleton className="h-72 w-full rounded-2xl" />
       </div>
     );
   }
 
   if (forecast.available === false) {
     return (
-      <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-4">
         {header}
-        <p className="font-sans text-sm text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {forecast.reason === 'no_cash_account' && unloaded.includes('bank_accounts')
             ? 'Bank accounts did not load.'
             : UNAVAILABLE[forecast.reason]}
@@ -104,22 +105,22 @@ export default function ForecastSurface() {
   ];
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       {header}
 
       <dl className="grid gap-4 sm:grid-cols-3">
         {stats.map(stat => (
-          <div key={stat.label} className="min-w-0">
-            <dt className="font-sans text-xs text-muted-foreground">{stat.label}</dt>
-            <dd className={cn('font-mono text-xl font-bold tabular-nums', stat.negative ? 'text-destructive' : 'text-foreground')}>
+          <div key={stat.label} className={cn(CARD, 'flex min-w-0 flex-col gap-1 p-4 sm:p-5')}>
+            <dt className="text-sm text-muted-foreground">{stat.label}</dt>
+            <dd className={cn(FIGURE, 'text-2xl', stat.negative && 'text-destructive')}>
               {stat.value}
             </dd>
-            {stat.note ? <dd className="font-sans text-xs text-muted-foreground">{stat.note}</dd> : null}
+            {stat.note ? <dd className="text-xs text-muted-foreground">{stat.note}</dd> : null}
           </div>
         ))}
       </dl>
 
-      <div className="h-64 w-full">
+      <div className={cn(CARD, 'h-72 w-full p-4')}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
             <defs>
@@ -163,20 +164,21 @@ export default function ForecastSurface() {
         </ResponsiveContainer>
       </div>
 
-      <section aria-label="Pay and bills in the next 60 days" className="space-y-3">
-        <p className="font-sans text-xs text-muted-foreground">Pay and bills</p>
+      <section aria-label="Pay and bills in the next 60 days" className={cn(CARD, 'flex flex-col gap-4 p-4 sm:p-5')}>
+        <h3 className="text-base font-semibold">Pay and bills</h3>
         {days.length === 0 ? (
-          <p className="font-sans text-sm text-muted-foreground">No pay or bills fall in the next 60 days.</p>
+          <p className="text-sm text-muted-foreground">No pay or bills fall in the next 60 days.</p>
         ) : (
-          <div className="space-y-3">
+          <>
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-8 gap-y-4">
             {shown.map(([date, events]) => (
               <div key={date} className="space-y-1">
-                <p className="font-sans text-xs text-muted-foreground">{longDate(date)}</p>
+                <p className="text-xs text-muted-foreground">{longDate(date)}</p>
                 <ul className="space-y-1">
                   {events.map(event => (
                     <li
                       key={`${event.kind}-${event.billId ?? 'pay'}-${event.label}`}
-                      className={cn('flex min-w-0 items-baseline gap-3 font-mono text-sm', event.kind === 'pay' ? 'text-positive' : 'text-foreground')}
+                      className={cn('flex min-w-0 items-baseline gap-3 text-sm', event.kind === 'pay' ? 'text-positive' : 'text-foreground')}
                     >
                       <span className="shrink-0 font-bold tabular-nums">
                         {event.kind === 'pay' ? '+' : '−'}{formatGBP(event.amount)}
@@ -187,21 +189,22 @@ export default function ForecastSurface() {
                 </ul>
               </div>
             ))}
+            </div>
             {days.length > PREVIEW_DATES && (
               <button
                 type="button"
                 onClick={() => setShowAll(open => !open)}
                 aria-expanded={showAll}
-                className="text-xs font-mono text-muted-foreground hover:text-foreground"
+                className={cn(LINK, 'self-start')}
               >
                 {showAll ? 'Show fewer' : `Show all ${days.length} dates`}
               </button>
             )}
-          </div>
+          </>
         )}
       </section>
 
-      <div className="space-y-2 font-sans text-xs text-muted-foreground">
+      <div className="space-y-2 text-xs text-muted-foreground">
         {overdue.length > 0 ? (
           <p>Not confirmed, so not counted: {overdue.map(bill => `${bill.name} (${shortDate(bill.date)})`).join(', ')}</p>
         ) : null}

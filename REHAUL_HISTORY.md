@@ -4253,3 +4253,15 @@ Rejected: replacing the payment with several rows. Every match, count and bank s
 Rejected: a category list on the payment row. It would hold no amounts and would need its own sum check.
 
 Boundary: without the split table on the server, splitting is not offered and the rest works as before.
+
+### Finance takes the white-card look first, and pills open into cards — 2026-12-22
+
+Decision: the owner chose the white-card look for the whole site, Finance first.
+
+Decision: the look is switched by path, with one attribute on the page's root element, rather than by a second set of components. `src/theme/look.ts` sets it for `/finance` pages and `src/theme/cards.css` holds the styles. The rest of the site can follow by widening that one pattern.
+
+Decision: a form opened from a button grows out of that button as a card, instead of a side drawer or a centred window. It shrinks back into the button when it closes, and focus returns to the button. With reduced motion it only fades.
+
+Boundary: unpicked chart bars are pale grey and under 3:1 contrast against the card. Kept as the chosen look because every value is also readable as text.
+
+No new package.

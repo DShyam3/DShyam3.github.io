@@ -5,7 +5,7 @@ import { applyTransactionNetting, findRefundCandidates } from '@/lib/finance/tx-
 import { useFinanceData } from '../../FinanceDataContext';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { guessedCategories } from './activity-model';
-import { isFixToFiled, possibleTransfers, refiles, unfiledShops, type RefundFix } from './review-model';
+import { isFixToFiled, possibleTransfers, refiles, unfiledShops, type PossibleTransfer, type RefundFix } from './review-model';
 
 const NO_TRANSFERS: ReturnType<typeof possibleTransfers> = { rows: [], cycles: [], ids: new Set() };
 
@@ -53,3 +53,12 @@ export function useReviewLists(enabled: boolean) {
 }
 
 export type ReviewLists = ReturnType<typeof useReviewLists>;
+
+/** Saves whether a possible transfer is one: a pair as a pair, a lone side as itself. */
+export function useAnswerTransfer() {
+  const { saveTransferLink, dismissTransferPair, decideTransferSingleLeg } = useFinanceData();
+  return ({ key, outId, inId }: PossibleTransfer, isTransfer: boolean) =>
+    outId && inId
+      ? (isTransfer ? saveTransferLink : dismissTransferPair)(outId, inId)
+      : decideTransferSingleLeg(key, isTransfer ? 'internal' : 'external');
+}

@@ -175,6 +175,8 @@ calculator scenario; the wider pass below remains open.
 
 ### Finance redesign — what is left
 
+The owner has asked for a wider rethink: far less text, and everything linking to everything it touches. A clickable mock-up exists. In it, 19 Finance pages become five with no sub-menus (Today, Spending, Income, Net worth, Plan), and every shop, bill, category, account, goal, payslip and month opens the same kind of card, with links to what it touches. Whether it replaces steps 3 to 5 waits on the owner's decision. The rest of the site takes the white-card look after Finance.
+
 Each step below ships on its own, in this order:
 
 3. **Budget carry-over.** A small database change. It also moves the Budget

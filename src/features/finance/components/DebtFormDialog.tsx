@@ -11,7 +11,8 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -201,7 +202,7 @@ export function DebtFormDialog({
         id={`${id}-${key}`}
         value={form[key] as string}
         onChange={e => set(key, e.target.value as never)}
-        className="h-10 tabular-nums"
+        className="tabular-nums"
         {...props}
       />
     </div>
@@ -211,7 +212,7 @@ export function DebtFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <PillCardContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{debt ? 'Edit' : 'Add'} {kind === 'student' ? 'student loan' : 'debt'}</DialogTitle>
           <DialogDescription>
@@ -231,7 +232,7 @@ export function DebtFormDialog({
                 <div className="space-y-2">
                   <Label htmlFor={`${id}-type`} className="text-xs text-muted-foreground">Type</Label>
                   <Select value={form.type} onValueChange={v => set('type', v as StandardType)}>
-                    <SelectTrigger id={`${id}-type`} className="h-10"><SelectValue /></SelectTrigger>
+                    <SelectTrigger id={`${id}-type`}><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {STANDARD_TYPES.map(t => <SelectItem key={t} value={t}>{DEBT_TYPE_LABELS[t]}</SelectItem>)}
                     </SelectContent>
@@ -240,7 +241,7 @@ export function DebtFormDialog({
                 <div className="space-y-2">
                   <Label htmlFor={`${id}-repayment`} className="text-xs text-muted-foreground">Repaid by</Label>
                   <Select value={form.repaymentType} onValueChange={v => set('repaymentType', v as FormState['repaymentType'])}>
-                    <SelectTrigger id={`${id}-repayment`} className="h-10"><SelectValue /></SelectTrigger>
+                    <SelectTrigger id={`${id}-repayment`}><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="amortising">Fixed monthly payment</SelectItem>
                       <SelectItem value="pcp">PCP, ending in a balloon</SelectItem>
@@ -252,7 +253,7 @@ export function DebtFormDialog({
               <div className="space-y-2">
                 <Label htmlFor={`${id}-plan`} className="text-xs text-muted-foreground">Plan</Label>
                 <Select value={form.plan} onValueChange={v => set('plan', v as StudentLoanPlanKey)}>
-                  <SelectTrigger id={`${id}-plan`} className="h-10"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id={`${id}-plan`}><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {(Object.keys(STUDENT_LOAN_PLAN_LABELS) as StudentLoanPlanKey[]).map(p => (
                       <SelectItem key={p} value={p}>{STUDENT_LOAN_PLAN_LABELS[p]}</SelectItem>
@@ -294,7 +295,7 @@ export function DebtFormDialog({
             </p>
           )}
 
-          <fieldset className="space-y-3 border-t border-border/40 pt-4">
+          <fieldset className="space-y-3 border-t border-border pt-4">
             <legend className="text-sm font-semibold">
               Borrowing history <span className="font-normal text-muted-foreground">(optional)</span>
             </legend>
@@ -304,7 +305,7 @@ export function DebtFormDialog({
                 : 'Separate advances, such as a further mortgage advance.'}
             </p>
             {form.draws.length > 0 && (
-              <ul className="divide-y divide-border/60 rounded-2xl border border-border/40">
+              <ul className="divide-y divide-border rounded-2xl border border-border">
                 {[...form.draws].sort((a, b) => a.date.localeCompare(b.date)).map(d => (
                   <li key={d.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
                     <span className="min-w-0">
@@ -335,7 +336,6 @@ export function DebtFormDialog({
                   value={draw.date}
                   onChange={e => setDraw({ ...draw, date: e.target.value })}
                   onKeyDown={onDrawKeyDown}
-                  className="h-10"
                 />
                 <Input
                   inputMode="decimal"
@@ -344,7 +344,7 @@ export function DebtFormDialog({
                   value={draw.amount}
                   onChange={e => setDraw({ ...draw, amount: e.target.value })}
                   onKeyDown={onDrawKeyDown}
-                  className="h-10 tabular-nums"
+                  className="tabular-nums"
                 />
               </div>
               <div className="flex gap-2">
@@ -361,8 +361,8 @@ export function DebtFormDialog({
                   variant="outline"
                   onClick={addDraw}
                   aria-label="Add borrowing"
-                  className="shrink-0 gap-2 px-4"
-                >
+                  className="shrink-0"
+               >
                   <Plus className="h-4 w-4" />
                   Add
                 </Button>
@@ -380,7 +380,7 @@ export function DebtFormDialog({
             <Button type="submit">{debt ? 'Save changes' : 'Add'}</Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </PillCardContent>
     </Dialog>
   );
 }

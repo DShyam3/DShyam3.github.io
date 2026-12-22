@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
+import { SEG_BAR, SEG_OFF } from '../next/ui';
 
 const TAB_PILL_LEAD = [620, 40] as const;
 const TAB_PILL_TRAIL = [170, 19] as const;
@@ -34,14 +35,15 @@ export function PillSwitch<T extends string>({ label, options, value, onChange, 
       role="group"
       aria-label={label}
       className={cn(
-        'relative isolate inline-flex flex-wrap w-full sm:w-fit max-w-full bg-muted/20 border border-border/30 rounded-lg p-1 gap-1 font-mono',
+        SEG_BAR,
+        'relative isolate inline-flex w-full max-w-full flex-wrap rounded-3xl sm:w-fit',
         className,
       )}
     >
       <span
         ref={pillRef}
         aria-hidden="true"
-        className="pointer-events-none absolute left-0 top-0 -z-10 rounded-md bg-primary shadow-sm opacity-0 will-change-transform"
+        className="pointer-events-none absolute left-0 top-0 -z-10 rounded-full bg-primary opacity-0 will-change-transform"
       />
       {options.map(opt => {
         const isActive = value === opt.key;
@@ -52,10 +54,8 @@ export function PillSwitch<T extends string>({ label, options, value, onChange, 
             aria-pressed={isActive}
             onClick={() => onChange(opt.key)}
             className={cn(
-              't-press relative z-10 flex-auto px-3 py-1 text-xs leading-4 font-mono rounded-md transition-colors whitespace-nowrap text-center',
-              isActive
-                ? 'text-primary-foreground font-semibold'
-                : 'text-muted-foreground hover:text-foreground hover:bg-muted/40',
+              't-press relative z-10 min-h-9 flex-auto whitespace-nowrap rounded-full px-4 text-center text-sm font-medium transition-colors [@media(pointer:coarse)]:min-h-11',
+              isActive ? 'text-primary-foreground' : SEG_OFF,
             )}
           >
             {opt.label}

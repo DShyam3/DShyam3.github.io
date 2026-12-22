@@ -56,8 +56,39 @@ here and expensive elsewhere:
   cards sitting on it, which is what lets a shadow-free card read as a card.
   `--background: 48 25% 95%` against `--card: 0 0% 100%` already does this.
 
-**Keep the original fonts.** Doto and Space Mono are part of the site's identity.
-The colour refresh must not replace either family with a general sans-serif.
+**Keep the original fonts on pages in the old look.** Doto and Space Mono are part
+of its identity, and a refresh there must not swap either for a general
+sans-serif. Pages in the white-card look use the system font instead; see
+*White-card look*.
+
+## White-card look
+
+The owner's choice for the whole site, made on 22 December 2026 from a reference
+picture. Finance has it first and the other sections follow, one at a time.
+Until a section is named in `CARD_LOOK` in
+[look.ts](src/theme/look.ts) it keeps the look described in
+the rest of this file, and the two are never mixed on one page.
+
+What it is: a plain grey page, white cards with big round corners and a very soft
+shadow, one idea to a card (a big figure, a small grey label, one action), black
+pill buttons, and colour only where it means something.
+
+| Part | Rule |
+|---|---|
+| Tokens | [src/theme/cards.css](src/theme/cards.css), scoped to `[data-look='cards']` on `<html>`, light and dark. Components keep using `bg-card`, `text-muted-foreground` and the rest; they never test which look is on |
+| Font | The system sans-serif stack, no download. Doto stays for the owner's name in the header and nowhere else |
+| Card | `CARD` in [ui.tsx](src/features/finance/next/ui.tsx): `rounded-2xl bg-card shadow-card`, no border |
+| Box inside a card | `WELL`: `rounded-xl bg-well`. Never a white card on a white card, never a bordered box in a bordered box |
+| Buttons and pickers | Pills. One black pill (`bg-primary`) to a view, the rest white or grey |
+| Row of choices | `SEG_BOX` in a card, `SEG_BAR` on the page, with `Seg` inside. The chosen one is black |
+| Section menu | The black pill marks the section; the sub-menu marks its page with a quiet white pill, so there is one black pill in the menus |
+| Forms and details | `PillCardContent` in [pill-card.tsx](src/components/ui/pill-card.tsx). The card grows out of the pill that opened it and shrinks back into it: 280ms open, 220ms close, `clip-path` and `opacity` only, a plain fade with reduced motion. Not a side sheet and not a centred window |
+| Long lists | Activity, Merchants and tax stay dense tables, inside one card. A row is not a card |
+| Bar charts | Grey bars with the current or chosen one lit. Two or more series keep the `chart-*` colours |
+| Amber | `chart-4`. There is no `warning` colour; `bg-warning` draws nothing |
+
+The chart rules below, the 4px grid, the 12px floor, the 4.5:1 text contrast and
+the 44px touch target all still apply.
 
 ## The design vocabulary
 
@@ -226,6 +257,9 @@ Proposed tokens, not yet implemented, if this direction is built:
 
 ## Palette
 
+The palette of every page not yet in the *White-card look*, whose own colours are
+in [src/theme/cards.css](src/theme/cards.css).
+
 **Sovereign Folio** — matte architectural surfaces, antique brass framing, warm
 parchment/obsidian-plum grounds, and solid matte enamel route pigments (no
 radial neon colour-fog washes). The HSL variables in [src/index.css](src/index.css)
@@ -317,9 +351,10 @@ Chart-colour text, solid count badges and tinted chips were brought above
 
 | Role | Typeface | Treatment |
 |---|---|---|
-| Signature headings, navigation, dot-matrix labels | Doto | Existing `DotMatrixText` sizes and weights |
-| Body, card descriptions, form text | Space Mono | Existing body stack; comfortable line spacing |
-| Figures and aligned data | Existing monospace stack | Tabular numerals, consistent decimals and units |
+| Signature headings, navigation, dot-matrix labels (old look) | Doto | Existing `DotMatrixText` sizes and weights |
+| Body, card descriptions, form text (old look) | Space Mono | Existing body stack; comfortable line spacing |
+| Everything in the white-card look | System sans-serif | Two weights, 500 and 600; tabular numerals for figures |
+| Figures and aligned data (old look) | Existing monospace stack | Tabular numerals, consistent decimals and units |
 
 Use the Tailwind `text-*` ladder documented in [src/theme/README.md](src/theme/README.md). Secondary
 copy is generally 14px, fine print 12px, body copy 16px. Preserve existing
@@ -724,7 +759,7 @@ supports semantic consistency and checking how translucency affects adjacent col
 
 ### Adaptations for this project
 
-- **Preserve Doto and Space Mono.** Assess readability through size, weight,
+- **Preserve Doto and Space Mono on pages in the old look.** Assess readability through size, weight,
   contrast and layout. The reference explicitly discusses accessible custom
   fonts; adopting its principles does not require adopting San Francisco.
   [Typography reference](https://github.com/dickwu/apple-design-skill/blob/main/references/hig/typography.md).
@@ -788,7 +823,7 @@ What is already installed and worth using, in order of usefulness here:
 |---|---|---|
 | `interfaces:better-ui` | Concentric radii, optical alignment, surface depth, hit areas — exactly the details a bracketed panel gets wrong | Operates on this repo directly, unlike the Apple reference below |
 | `interfaces:better-colors` | Building the `--rule` / `--grid-line` / `--readout-label` tokens and checking contrast on the dark panel | Semantic tokens only; will not invent the palette |
-| `interfaces:better-typography` | The uppercase-label rule, tabular numerals, the figure scale | Must be told Doto and Space Mono are fixed |
+| `interfaces:better-typography` | The uppercase-label rule, tabular numerals, the figure scale | Must be told which look the page is in: Doto and Space Mono are fixed in the old one, the system font in the white-card one |
 | `dataviz` | Every readout rail, sparkline, meter and stat tile. Read it *before* writing chart code | Ships its own palette — swap for the tokens in `src/index.css`, do not adopt it wholesale |
 | `interfaces:better-layout` | Bento composition, reading order, progressive disclosure | — |
 | `interfaces:better-accessibility` | The 4.5:1 and `aria-hidden` obligations above | — |

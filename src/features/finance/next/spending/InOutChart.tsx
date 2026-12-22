@@ -51,7 +51,7 @@ export function InOutChart({ columns, causes }: { columns: readonly ChartColumn[
       >
         {/* Headroom above the top gridline for the cause labels. */}
         <div className="flex gap-2 pt-10" style={{ minWidth: `${columns.length * 4 + 3}rem` }}>
-          <div className="sticky left-0 z-10 h-60 w-10 shrink-0 bg-card">
+          <div className="sticky left-0 z-10 h-60 w-10 shrink-0 bg-card shadow-[0_-2px_0_hsl(var(--card))]">
             {ticks.map(t => (
               <span key={t} className="absolute right-0 translate-y-1/2 text-xs tabular-nums text-muted-foreground" style={{ bottom: `${(t / top) * 100}%` }}>{axisMoney(t)}</span>
             ))}

@@ -7,7 +7,8 @@ import { useSpendingLedger } from '../useSpendingLedger';
 import { editedFields } from '../save-safety';
 import { useTrueLayer } from '../useTrueLayer';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -229,10 +230,10 @@ export default function BankAccountsSection() {
       <div className="space-y-6">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold font-sans text-foreground">
+            <h2 className="text-lg font-semibold text-foreground">
               Accounts &amp; cards
             </h2>
-            <p className="text-xs text-muted-foreground font-sans mt-1">
+            <p className="text-xs text-muted-foreground mt-1">
               Live balances, credit cards, and Open Banking connections
             </p>
           </div>
@@ -242,7 +243,6 @@ export default function BankAccountsSection() {
                 variant="outline"
                 onClick={syncTrueLayer}
                 disabled={isSyncingTrueLayer || syncAvailableAt !== null}
-                className="rounded-xl text-xs h-9 px-3 font-sans"
               >
                 <RefreshCw className={cn('h-3.5 w-3.5', isSyncingTrueLayer && 'animate-spin')} />
                 {isSyncingTrueLayer
@@ -255,12 +255,11 @@ export default function BankAccountsSection() {
             <Button
               variant="outline"
               onClick={() => setIsConnectionsOpen(true)}
-              className="rounded-xl text-xs h-9 px-3 font-sans"
             >
               <Link2 className="h-3.5 w-3.5" />
               {hasConnections ? `Connections (${connections.length})` : 'Connect bank'}
             </Button>
-            <Button onClick={() => setIsAddAccountOpen(true)} className="rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs h-9 px-4 font-sans">
+            <Button onClick={() => setIsAddAccountOpen(true)}>
               <Plus className="h-3.5 w-3.5" /> Add account
             </Button>
           </div>
@@ -271,35 +270,35 @@ export default function BankAccountsSection() {
           const { cashAndSavings, liveCreditCardDebt, netLiquidCash } = computeLiquidCash(bankAccounts);
           return (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-1">
-                <p className="text-xs font-sans font-medium text-muted-foreground">Cash &amp; savings</p>
-                <p className="text-2xl font-bold font-mono tabular-nums text-foreground">{formatGBP(cashAndSavings)}</p>
-                <p className="text-xs font-sans text-muted-foreground">
+              <div className="surface-card p-5 space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">Cash &amp; savings</p>
+                <p className="text-2xl font-bold tabular-nums text-foreground">{formatGBP(cashAndSavings)}</p>
+                <p className="text-xs text-muted-foreground">
                   {activeAccounts.filter(a => a.type === 'checking' || a.type === 'savings').length} active deposit accounts
                 </p>
               </div>
-              <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-1">
-                <p className="text-xs font-sans font-medium text-muted-foreground">Credit card balances</p>
-                <p className={cn('text-2xl font-bold font-mono tabular-nums', liveCreditCardDebt > 0 ? 'text-destructive' : 'text-foreground')}>
+              <div className="surface-card p-5 space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">Credit card balances</p>
+                <p className={cn('text-2xl font-bold tabular-nums', liveCreditCardDebt > 0 ? 'text-destructive' : 'text-foreground')}>
                   {liveCreditCardDebt > 0 ? `-${formatGBP(liveCreditCardDebt)}` : formatGBP(0)}
                 </p>
-                <p className="text-xs font-sans text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {activeAccounts.filter(a => a.type === 'credit').length} active credit cards
                 </p>
               </div>
-              <div className="surface-card rounded-2xl border border-border/40 bg-card/70 p-5 space-y-1">
-                <p className="text-xs font-sans font-medium text-muted-foreground">Net liquid cash</p>
-                <p className={cn('text-2xl font-bold font-mono tabular-nums', netLiquidCash < 0 ? 'text-destructive' : 'text-positive')}>
+              <div className="surface-card p-5 space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">Net liquid cash</p>
+                <p className={cn('text-2xl font-bold tabular-nums', netLiquidCash < 0 ? 'text-destructive' : 'text-positive')}>
                   {netLiquidCash < 0 ? `-${formatGBP(Math.abs(netLiquidCash))}` : formatGBP(netLiquidCash)}
                 </p>
-                <p className="text-xs font-sans text-muted-foreground">Cash minus live card balances</p>
+                <p className="text-xs text-muted-foreground">Cash minus live card balances</p>
               </div>
             </div>
           );
         })()}
 
         {activeAccounts.length === 0 ? (
-          <p className="surface-card rounded-2xl border p-6 text-sm font-sans text-muted-foreground">
+          <p className="surface-card p-6 text-sm text-muted-foreground">
             {unloaded.includes('bank_accounts') ? 'Bank accounts did not load.' : 'No active accounts yet. Connect a bank or add an account to track balances.'}
           </p>
         ) : (
@@ -309,11 +308,11 @@ export default function BankAccountsSection() {
               return (
                 <section key={group.key} className="space-y-3" aria-label={group.label}>
                   <div className="flex items-center justify-between px-1">
-                    <h3 className="text-sm font-semibold font-sans text-foreground">
+                    <h3 className="text-sm font-semibold text-foreground">
                       {group.label}
                       <span className="ml-2 text-xs font-normal text-muted-foreground">({group.items.length})</span>
                     </h3>
-                    <span className="text-xs font-mono font-semibold tabular-nums text-muted-foreground">
+                    <span className="text-xs font-semibold tabular-nums text-muted-foreground">
                       {groupTotal < 0 ? `-${formatGBP(Math.abs(groupTotal))}` : formatGBP(groupTotal)}
                     </span>
                   </div>
@@ -340,12 +339,12 @@ export default function BankAccountsSection() {
 
         {/* Collapsible Closed Accounts drawer — hidden by default, preserves all history */}
         {closedAccounts.length > 0 && (
-          <section className="space-y-3 pt-2 border-t border-border/30" aria-label="Closed accounts">
+          <section className="space-y-3 pt-2 border-t border-border" aria-label="Closed accounts">
             <button
               type="button"
               onClick={() => setShowClosedAccounts(open => !open)}
               aria-expanded={showClosedAccounts}
-              className="flex items-center gap-2 text-xs font-sans font-medium text-muted-foreground hover:text-foreground transition-colors"
+              className="flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
               <ChevronDown className={cn('h-4 w-4 transition-transform', !showClosedAccounts && '-rotate-90')} aria-hidden="true" />
               <span>Closed accounts ({closedAccounts.length})</span>
@@ -374,12 +373,12 @@ export default function BankAccountsSection() {
 
       {/* DIALOG: TrueLayer Open Banking Connections */}
       <Dialog open={isConnectionsOpen} onOpenChange={setIsConnectionsOpen}>
-        <DialogContent className="sm:rounded-2xl border border-border/40 bg-card max-w-2xl max-h-[85vh] overflow-y-auto">
+        <PillCardContent className="sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="text-base font-sans font-semibold text-foreground">
+            <DialogTitle>
               Open Banking connections
             </DialogTitle>
-            <DialogDescription className="text-xs font-sans text-muted-foreground">
+            <DialogDescription>
               {hasConnections
                 ? `${connections.length} ${connections.length === 1 ? 'bank' : 'banks'} linked via TrueLayer.`
                 : 'Link your UK banks to sync balances and transactions automatically.'}
@@ -388,7 +387,7 @@ export default function BankAccountsSection() {
 
           {hasConnections ? (
             <div className="space-y-4">
-              <div className="divide-y divide-border/20 rounded-xl border border-border/40 bg-background/50 overflow-hidden">
+              <div className="divide-y divide-border overflow-hidden">
                 {connections.map(conn => {
                   const providerName = providerDisplayName(conn.provider_name);
                   const expiry = conn.consent_expires_at || (conn.created_at ? new Date(new Date(conn.created_at).getTime() + 90 * 24 * 60 * 60 * 1000).toISOString() : null);
@@ -398,12 +397,12 @@ export default function BankAccountsSection() {
                   const isExpiringSoon = daysLeft !== null && daysLeft <= 14 && daysLeft > 0;
 
                   return (
-                    <div key={conn.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3 hover:bg-muted/10 transition-colors">
+                    <div key={conn.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3 hover:bg-muted/60 transition-colors">
                       <div className="flex items-center gap-3 min-w-0">
                         <BankLogo name={providerName} className="h-10 w-10" />
                         <div className="min-w-0">
-                          <div className="font-semibold font-sans text-sm text-foreground truncate">{providerName}</div>
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground font-mono mt-1">
+                          <div className="font-semibold text-sm text-foreground truncate">{providerName}</div>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground mt-1">
                             {conn.last_synced_at ? (
                               <span>Synced: {new Date(conn.last_synced_at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
                             ) : (
@@ -431,7 +430,7 @@ export default function BankAccountsSection() {
                           onClick={() => connectTrueLayer({ newTab: true, connectionId: conn.id })}
                           disabled={isConnectingTrueLayer}
                           className={cn(
-                            'h-8 px-2 text-xs font-sans hover:bg-muted/40',
+                            'h-8 px-2 text-xs hover:bg-muted/40',
                             daysLeft === 0 || isExpiringSoon ? 'text-chart-4 font-semibold' : 'text-muted-foreground hover:text-foreground',
                           )}
                         >
@@ -446,7 +445,7 @@ export default function BankAccountsSection() {
                             name: conn.provider_name,
                             onConfirm: () => disconnectTrueLayer(conn.id),
                           })}
-                          className="h-8 px-2 text-xs font-sans text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                          className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         >
                           <Trash2 className="w-3 h-3 mr-1" />
                           Disconnect
@@ -462,7 +461,6 @@ export default function BankAccountsSection() {
                   onClick={() => connectTrueLayer({ newTab: true })}
                   disabled={isConnectingTrueLayer}
                   variant="outline"
-                  className="rounded-xl gap-2 text-xs h-9 px-3 font-sans"
                 >
                   {isConnectingTrueLayer ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
                   Connect another bank
@@ -478,7 +476,6 @@ export default function BankAccountsSection() {
                   <Button
                     onClick={syncTrueLayer}
                     disabled={isSyncingTrueLayer || syncAvailableAt !== null}
-                    className="rounded-xl bg-primary text-primary-foreground gap-2 font-semibold text-xs h-9 px-4 font-sans"
                   >
                     <RefreshCw className={cn('h-3.5 w-3.5', isSyncingTrueLayer && 'animate-spin')} />
                     {isSyncingTrueLayer
@@ -492,13 +489,13 @@ export default function BankAccountsSection() {
             </div>
           ) : (
             <div className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <p className="text-xs text-muted-foreground font-sans leading-relaxed">
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 Connect your UK banks via TrueLayer to fetch balances and transactions automatically.
               </p>
               <Button
                 onClick={() => connectTrueLayer()}
                 disabled={isConnectingTrueLayer}
-                className="rounded-xl bg-primary text-primary-foreground gap-2 font-semibold text-xs h-9 px-4 font-sans shrink-0"
+                className="shrink-0"
               >
                 {isConnectingTrueLayer ? (
                   <>
@@ -514,38 +511,37 @@ export default function BankAccountsSection() {
               </Button>
             </div>
           )}
-        </DialogContent>
+        </PillCardContent>
       </Dialog>
 
       {/* DIALOG: Add Account */}
       <Dialog open={isAddAccountOpen} onOpenChange={open => { if (!open && !savingAccount) closeAddAccount(); }}>
-        <DialogContent className="sm:rounded-lg border border-border/40 bg-card max-w-sm font-mono shadow-none">
+        <PillCardContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground">Add Bank Account</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground font-mono">Add a new personal bank account or credit card.</DialogDescription>
+            <DialogTitle>Add Bank Account</DialogTitle>
+            <DialogDescription>Add a new personal bank account or credit card.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleAddAccount} className="space-y-4 py-2">
             <div className="space-y-1">
-              <Label htmlFor="acc-name" className="text-xs font-mono text-muted-foreground">Account Name</Label>
+              <Label htmlFor="acc-name" className="text-xs text-muted-foreground">Account Name</Label>
               <Input
                 id="acc-name"
                 placeholder="e.g. Chase Saver"
                 value={newAccount.name}
                 onChange={(e) => setNewAccount({ ...newAccount, name: e.target.value })}
-                className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                 required
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="acc-type" className="text-xs font-mono text-muted-foreground">Account Type</Label>
+              <Label htmlFor="acc-type" className="text-xs text-muted-foreground">Account Type</Label>
               <Select
                 value={newAccount.type}
                 onValueChange={(val) => setNewAccount({ ...newAccount, type: val as BankAccount['type'] })}
               >
-                <SelectTrigger id="acc-type" className="bg-background/50 border border-border/40 rounded-lg h-9 text-xs font-mono">
+                <SelectTrigger id="acc-type">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-lg border border-border/40 bg-popover text-xs font-mono">
+                <SelectContent>
                   <SelectItem value="checking">Checking</SelectItem>
                   <SelectItem value="savings">Savings</SelectItem>
                   <SelectItem value="credit">Credit Card</SelectItem>
@@ -554,18 +550,17 @@ export default function BankAccountsSection() {
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="acc-issuer" className="text-xs font-mono text-muted-foreground">Issuer / Bank</Label>
+              <Label htmlFor="acc-issuer" className="text-xs text-muted-foreground">Issuer / Bank</Label>
               <Input
                 id="acc-issuer"
                 placeholder="e.g. Chase Bank"
                 value={newAccount.issuer}
                 onChange={(e) => setNewAccount({ ...newAccount, issuer: e.target.value })}
-                className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                 required
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="acc-balance" className="text-xs font-mono text-muted-foreground">
+              <Label htmlFor="acc-balance" className="text-xs text-muted-foreground">
                 {newAccount.type === 'investment' ? 'Uninvested Cash Balance (£)' : 'Balance (£)'}
               </Label>
               <Input
@@ -575,7 +570,6 @@ export default function BankAccountsSection() {
                 placeholder={newAccount.type === 'investment' ? 'e.g. 250.00 cash not invested' : 'e.g. 5200 (Use negative for credit balance)'}
                 value={newAccount.balance}
                 onChange={(e) => setNewAccount({ ...newAccount, balance: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 })}
-                className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                 required
               />
               {newAccount.type === 'investment' && (
@@ -585,19 +579,18 @@ export default function BankAccountsSection() {
               )}
             </div>
             <div className="space-y-1">
-              <Label htmlFor="acc-fee" className="text-xs font-mono text-muted-foreground">Annual Fee (£)</Label>
+              <Label htmlFor="acc-fee" className="text-xs text-muted-foreground">Annual Fee (£)</Label>
               <Input
                 id="acc-fee"
                 type="number"
                 placeholder="e.g. 195"
                 value={newAccount.annualFee}
                 onChange={(e) => setNewAccount({ ...newAccount, annualFee: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 })}
-                className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
               />
             </div>
             {newAccount.type === 'credit' && (
               <div className="space-y-1">
-                <Label htmlFor="acc-limit" className="text-xs font-mono text-muted-foreground">Credit Limit (£)</Label>
+                <Label htmlFor="acc-limit" className="text-xs text-muted-foreground">Credit Limit (£)</Label>
                 <Input
                   id="acc-limit"
                   type="number"
@@ -606,103 +599,98 @@ export default function BankAccountsSection() {
                   placeholder="Leave blank if unknown"
                   value={newAccount.creditLimit ?? ''}
                   onChange={(e) => setNewAccount({ ...newAccount, creditLimit: parseCreditLimit(e.target.value) })}
-                  className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                 />
               </div>
             )}
             {hasRate(newAccount.type) && (
               <div className="space-y-1">
-                <Label htmlFor="acc-rate" className="text-xs font-mono text-muted-foreground">Interest (AER %)</Label>
+                <Label htmlFor="acc-rate" className="text-xs text-muted-foreground">Interest (AER %)</Label>
                 <Input
                   id="acc-rate"
                   inputMode="decimal"
                   placeholder="4.5"
                   value={newRateText}
                   onChange={(e) => setNewRateText(e.target.value)}
-                  className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                 />
               </div>
             )}
             <div className="space-y-1">
-              <Label htmlFor="acc-opened" className="text-xs font-mono text-muted-foreground">Opened Date (optional)</Label>
+              <Label htmlFor="acc-opened" className="text-xs text-muted-foreground">Opened Date (optional)</Label>
               <Input
                 id="acc-opened"
                 type="date"
                 value={newAccount.openedOn || ''}
                 onChange={(e) => setNewAccount({ ...newAccount, openedOn: e.target.value || null })}
-                className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="acc-use" className="text-xs font-mono text-muted-foreground">Primary Use Case</Label>
+              <Label htmlFor="acc-use" className="text-xs text-muted-foreground">Primary Use Case</Label>
               <Input
                 id="acc-use"
                 placeholder="e.g. Salary deposits, tech purchases"
                 value={newAccount.useCase}
                 onChange={(e) => setNewAccount({ ...newAccount, useCase: e.target.value })}
-                className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <Label htmlFor="acc-emoji" className="text-xs font-mono text-muted-foreground">Emoji Icon</Label>
+                <Label htmlFor="acc-emoji" className="text-xs text-muted-foreground">Emoji Icon</Label>
                 <Input
                   id="acc-emoji"
                   placeholder="e.g. 🏦"
                   value={newAccount.emoji || ''}
                   onChange={(e) => setNewAccount({ ...newAccount, emoji: e.target.value })}
-                  className="rounded-lg h-9 border border-border/40 bg-background/50 text-center text-sm font-mono"
+                  className="text-center"
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="acc-color" className="text-xs font-mono text-muted-foreground">Accent Color</Label>
+                <Label htmlFor="acc-color" className="text-xs text-muted-foreground">Accent Color</Label>
                 <div className="flex gap-2">
                   <Input
                     id="acc-color"
                     type="color"
                     value={newAccount.color || 'hsl(var(--muted-foreground))'}
                     onChange={(e) => setNewAccount({ ...newAccount, color: e.target.value })}
-                    className="rounded-lg h-9 w-12 border border-border/40 bg-background/50 p-1 cursor-pointer"
+                    className="w-12 p-1 cursor-pointer"
                   />
                   <Input
                     type="text"
                     value={newAccount.color || 'hsl(var(--muted-foreground))'}
                     onChange={(e) => setNewAccount({ ...newAccount, color: e.target.value })}
-                    className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs uppercase flex-1"
+                    className="flex-1"
                   />
                 </div>
               </div>
             </div>
             <DialogFooter className="pt-4">
-              <Button variant="outline" type="button" disabled={savingAccount} onClick={closeAddAccount} className="rounded-lg h-9 px-4 text-xs font-mono border-border/40">Cancel</Button>
-              <Button type="submit" disabled={savingAccount} className="rounded-lg h-9 px-4 text-xs font-mono bg-primary text-primary-foreground">Save Account</Button>
+              <Button variant="outline" type="button" disabled={savingAccount} onClick={closeAddAccount}>Cancel</Button>
+              <Button type="submit" disabled={savingAccount}>Save Account</Button>
             </DialogFooter>
           </form>
-        </DialogContent>
+        </PillCardContent>
       </Dialog>
 
       {/* DIALOG: Edit Account */}
       <Dialog open={isEditAccountOpen} onOpenChange={setIsEditAccountOpen}>
-        <DialogContent className="sm:rounded-lg border border-border/40 bg-card max-w-sm font-mono shadow-none">
+        <PillCardContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground">Edit Account</DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground font-mono">Update account metrics.</DialogDescription>
+            <DialogTitle>Edit Account</DialogTitle>
+            <DialogDescription>Update account metrics.</DialogDescription>
           </DialogHeader>
           {activeAccount && (
             <form onSubmit={handleEditAccount} className="space-y-4 py-2">
               <div className="space-y-1">
-                <Label htmlFor="edit-acc-name" className="text-xs font-mono text-muted-foreground">Account Name</Label>
+                <Label htmlFor="edit-acc-name" className="text-xs text-muted-foreground">Account Name</Label>
                 <Input
                   id="edit-acc-name"
                   value={activeAccount.name}
                   onChange={(e) => setActiveAccount({ ...activeAccount, name: e.target.value })}
-                  className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                   required
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label htmlFor="edit-acc-sort" className="text-xs font-mono text-muted-foreground">Sort Code</Label>
+                  <Label htmlFor="edit-acc-sort" className="text-xs text-muted-foreground">Sort Code</Label>
                   <Input
                     id="edit-acc-sort"
                     inputMode="numeric"
@@ -712,11 +700,10 @@ export default function BankAccountsSection() {
                     placeholder="123456"
                     value={activeAccount.sortCode ?? ''}
                     onChange={(e) => setActiveAccount({ ...activeAccount, sortCode: e.target.value.replace(/\D/g, '').slice(0, 6) || null })}
-                    className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="edit-acc-last4" className="text-xs font-mono text-muted-foreground">Account / Card Last 4</Label>
+                  <Label htmlFor="edit-acc-last4" className="text-xs text-muted-foreground">Account / Card Last 4</Label>
                   <Input
                     id="edit-acc-last4"
                     inputMode="numeric"
@@ -726,12 +713,11 @@ export default function BankAccountsSection() {
                     placeholder="1234"
                     value={activeAccount.accountNumberLast4 ?? ''}
                     onChange={(e) => setActiveAccount({ ...activeAccount, accountNumberLast4: e.target.value.replace(/\D/g, '').slice(-4) || null })}
-                    className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                   />
                 </div>
               </div>
               <div className="space-y-1">
-                <Label htmlFor="edit-acc-balance" className="text-xs font-mono text-muted-foreground">
+                <Label htmlFor="edit-acc-balance" className="text-xs text-muted-foreground">
                   {activeAccount.type === 'investment' ? 'Uninvested Cash Balance (£)' : 'Balance (£)'}
                 </Label>
                 <Input
@@ -740,7 +726,6 @@ export default function BankAccountsSection() {
                   step="0.01"
                   value={activeAccount.balance}
                   onChange={(e) => setActiveAccount({ ...activeAccount, balance: parseFloat(e.target.value) || 0 })}
-                  className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                   required
                 />
                 {activeAccount.type === 'investment' && (
@@ -750,18 +735,17 @@ export default function BankAccountsSection() {
                 )}
               </div>
               <div className="space-y-1">
-                <Label htmlFor="edit-acc-fee" className="text-xs font-mono text-muted-foreground">Annual Fee (£)</Label>
+                <Label htmlFor="edit-acc-fee" className="text-xs text-muted-foreground">Annual Fee (£)</Label>
                 <Input
                   id="edit-acc-fee"
                   type="number"
                   value={activeAccount.annualFee}
                   onChange={(e) => setActiveAccount({ ...activeAccount, annualFee: parseFloat(e.target.value) || 0 })}
-                  className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                 />
               </div>
               {activeAccount.type === 'credit' && (
                 <div className="space-y-1">
-                  <Label htmlFor="edit-acc-limit" className="text-xs font-mono text-muted-foreground">Credit Limit (£)</Label>
+                  <Label htmlFor="edit-acc-limit" className="text-xs text-muted-foreground">Credit Limit (£)</Label>
                   <Input
                     id="edit-acc-limit"
                     type="number"
@@ -770,89 +754,84 @@ export default function BankAccountsSection() {
                     placeholder="Leave blank if unknown"
                     value={activeAccount.creditLimit ?? ''}
                     onChange={(e) => setActiveAccount({ ...activeAccount, creditLimit: parseCreditLimit(e.target.value) })}
-                    className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                   />
                 </div>
               )}
               {hasRate(activeAccount.type) && (
                 <div className="space-y-1">
-                  <Label htmlFor="edit-acc-rate" className="text-xs font-mono text-muted-foreground">Interest (AER %)</Label>
+                  <Label htmlFor="edit-acc-rate" className="text-xs text-muted-foreground">Interest (AER %)</Label>
                   <Input
                     id="edit-acc-rate"
                     inputMode="decimal"
                     placeholder="4.5"
                     value={editRateText}
                     onChange={(e) => setEditRateText(e.target.value)}
-                    className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                   />
                 </div>
               )}
               <div className="space-y-1">
-                <Label htmlFor="edit-acc-opened" className="text-xs font-mono text-muted-foreground">Opened Date (optional)</Label>
+                <Label htmlFor="edit-acc-opened" className="text-xs text-muted-foreground">Opened Date (optional)</Label>
                 <Input
                   id="edit-acc-opened"
                   type="date"
                   value={activeAccount.openedOn || ''}
                   onChange={(e) => setActiveAccount({ ...activeAccount, openedOn: e.target.value || null })}
-                  className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="edit-acc-closed" className="text-xs font-mono text-muted-foreground">Closed Date (hides account, keeps history)</Label>
+                <Label htmlFor="edit-acc-closed" className="text-xs text-muted-foreground">Closed Date (hides account, keeps history)</Label>
                 <Input
                   id="edit-acc-closed"
                   type="date"
                   value={activeAccount.closedOn || ''}
                   onChange={(e) => setActiveAccount({ ...activeAccount, closedOn: e.target.value || null })}
-                  className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="edit-acc-use" className="text-xs font-mono text-muted-foreground">Primary Use Case</Label>
+                <Label htmlFor="edit-acc-use" className="text-xs text-muted-foreground">Primary Use Case</Label>
                 <Input
                   id="edit-acc-use"
                   value={activeAccount.useCase || ''}
                   onChange={(e) => setActiveAccount({ ...activeAccount, useCase: e.target.value })}
-                  className="rounded-lg h-9 border border-border/40 bg-background/50 text-xs font-mono"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <Label htmlFor="edit-acc-emoji" className="text-xs font-mono text-muted-foreground">Emoji Icon</Label>
+                  <Label htmlFor="edit-acc-emoji" className="text-xs text-muted-foreground">Emoji Icon</Label>
                   <Input
                     id="edit-acc-emoji"
                     placeholder="e.g. 🏦"
                     value={activeAccount.emoji || ''}
                     onChange={(e) => setActiveAccount({ ...activeAccount, emoji: e.target.value })}
-                    className="rounded-lg h-9 border border-border/40 bg-background/50 text-center text-sm font-mono"
+                    className="text-center"
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="edit-acc-color" className="text-xs font-mono text-muted-foreground">Accent Color</Label>
+                  <Label htmlFor="edit-acc-color" className="text-xs text-muted-foreground">Accent Color</Label>
                   <div className="flex gap-2">
                     <Input
                       id="edit-acc-color"
                       type="color"
                       value={activeAccount.color || 'hsl(var(--muted-foreground))'}
                       onChange={(e) => setActiveAccount({ ...activeAccount, color: e.target.value })}
-                      className="rounded-lg h-9 w-12 border border-border/40 bg-background/50 p-1 cursor-pointer"
+                      className="w-12 p-1 cursor-pointer"
                     />
                     <Input
                       type="text"
                       value={activeAccount.color || 'hsl(var(--muted-foreground))'}
                       onChange={(e) => setActiveAccount({ ...activeAccount, color: e.target.value })}
-                      className="rounded-lg h-9 border border-border/40 bg-background/50 font-mono text-xs uppercase flex-1"
+                      className="flex-1"
                     />
                   </div>
                 </div>
               </div>
               <DialogFooter className="pt-4">
-                <Button variant="outline" type="button" onClick={() => setIsEditAccountOpen(false)} className="rounded-lg h-9 px-4 text-xs font-mono border-border/40">Cancel</Button>
-                <Button type="submit" disabled={savingAccount} className="rounded-lg h-9 px-4 text-xs font-mono bg-primary text-primary-foreground">Save Changes</Button>
+                <Button variant="outline" type="button" onClick={() => setIsEditAccountOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={savingAccount}>Save Changes</Button>
               </DialogFooter>
             </form>
           )}
-        </DialogContent>
+        </PillCardContent>
       </Dialog>
       {deleteDialog}
     </>

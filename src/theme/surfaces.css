@@ -119,25 +119,6 @@
     var(--shadow-card);
 }
 
-/* Monarch + Copilot unified Finance craft: softer corners, quiet hairlines,
-   and clean single-layer surfaces across every Finance sub-page. */
-.finance-workspace .surface-card {
-  border-radius: 1rem;
-  border-color: hsl(var(--border) / 0.55);
-  box-shadow: 0 1px 2px hsl(var(--foreground) / 0.04);
-}
-
-.finance-workspace .surface-card[data-palette] {
-  background-color: hsl(var(--card) / 0.8);
-  border-color: hsl(var(--border) / 0.6);
-  box-shadow: 0 2px 8px hsl(var(--foreground) / 0.05);
-}
-
-.finance-workspace .finance-hero {
-  border-radius: 1.25rem;
-  border-color: hsl(var(--border) / 0.5);
-}
-
 .about-intro {
   background-color: hsl(var(--popover));
   background-image: none;
@@ -147,18 +128,6 @@
 .portrait-card {
   background: hsl(var(--well));
   border: 1px solid hsl(var(--brass) / 0.5);
-}
-
-.finance-hero {
-  min-height: 9rem;
-}
-
-/* Only wrap secondary-figure asides in a well; action buttons sit directly on the hero. */
-.finance-hero > :last-child:not(:first-child):not(:has(> button, > a)) {
-  padding: 0.75rem 1rem;
-  border-radius: 0.25rem;
-  background: hsl(var(--well));
-  border: 1px solid hsl(var(--border));
 }
 
 .item-card {
@@ -197,10 +166,6 @@
   .app-shell .travel-sidebar,
   .app-shell .travel-map-col {
     border-radius: 0.25rem;
-  }
-
-  .finance-hero {
-    padding: 1.25rem;
   }
 }
 
@@ -269,16 +234,11 @@ img.media-cutout { filter: drop-shadow(0 6px 10px hsl(var(--foreground) / 0.14))
 .dark img.logo-tone-dark,
 :root:not(.dark) img.logo-tone-light { filter: invert(1); }
 .item-card:focus-visible,
-.record-preview:focus-visible,
 .travel-country-row:focus-visible,
 button:focus-visible,
 [role="button"]:focus-visible {
   outline: 2px solid hsl(var(--ring));
   outline-offset: 3px;
-}
-.record-preview:hover { border-color: hsl(var(--brass) / 0.7); }
-.record-inspector {
-  background-color: hsl(var(--popover));
 }
 .collection-cards[data-presentation="reading"] .card-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
@@ -298,13 +258,13 @@ button:focus-visible,
 .app-shell[data-section="thoughts"] .card-body {
   background: hsl(var(--card) / .96);
 }
-.glass-dialog p { overflow-wrap: anywhere; }
+:is(.glass-dialog, .pill-card) p { overflow-wrap: anywhere; }
 .glass-dialog .whitespace-pre-wrap { line-height: 1.8; max-width: 65ch; }
 .glass-dialog input, .glass-dialog textarea, .glass-dialog [role="combobox"] {
   background-color: hsl(var(--background) / .94);
 }
 .glass-dialog [aria-invalid="true"] { border-color: hsl(var(--destructive)); }
-.glass-dialog input:disabled, .glass-dialog textarea:disabled { opacity: .6; }
+:is(.glass-dialog, .pill-card) :is(input, textarea):disabled { opacity: .6; }
 .travel-sidebar .travel-country-row { min-height: 44px; }
 .travel-sidebar .travel-country-row--active { background: hsl(var(--primary) / .12); }
 .travel-sidebar .city-panel-header { padding: 1rem; background: hsl(var(--card)); }
@@ -326,7 +286,7 @@ button:focus-visible,
   .glass-dialog, [data-tx-row] { animation: none; transition: none; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  .record-inspector, .missing-art, .collection-cards .item-card { background: hsl(var(--card)); }
+  .missing-art, .collection-cards .item-card { background: hsl(var(--card)); }
 }
 .collection-cards[data-presentation="reading"] .card-grid > *,
 .collection-cards[data-presentation="gallery"] .card-grid > * { max-width: none; }

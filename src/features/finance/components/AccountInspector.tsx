@@ -31,7 +31,7 @@ function MonthlyTooltip({
   if (!active || !payload?.length) return null;
   const item = payload[0].payload;
   return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md">
+    <div className="rounded-xl bg-card px-3 py-2 text-xs shadow-raised">
       <p className="font-medium">{item.label}</p>
       <p className="mt-1 tabular-nums font-semibold">{formatGBP(item.spend)}</p>
       <p className="mt-1 text-muted-foreground tabular-nums">
@@ -196,7 +196,7 @@ function AccountInspectorBody({
             </span>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-border/60 bg-muted/20 p-3 min-w-0">
+            <div className="rounded-xl bg-well p-3 min-w-0">
               <p className="text-xs text-muted-foreground">All-time spend</p>
               <p className="mt-1 text-base font-semibold tabular-nums break-words">
                 {formatGBP(summary.allTimeSpend)}
@@ -207,14 +207,14 @@ function AccountInspectorBody({
                 </p>
               )}
             </div>
-            <div className="rounded-xl border border-border/60 bg-muted/20 p-3 min-w-0">
+            <div className="rounded-xl bg-well p-3 min-w-0">
               <p className="text-xs text-muted-foreground">{summary.thisYear} spend</p>
               <p className="mt-1 text-base font-semibold tabular-nums break-words">
                 {formatGBP(summary.thisYearSpend)}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">Year to date</p>
             </div>
-            <div className="rounded-xl border border-border/60 bg-muted/20 p-3 min-w-0">
+            <div className="rounded-xl bg-well p-3 min-w-0">
               <p className="text-xs text-muted-foreground">Avg / month</p>
               <p className="mt-1 text-base font-semibold tabular-nums break-words">
                 {formatGBP(summary.avgMonthlySpend)}
@@ -223,7 +223,7 @@ function AccountInspectorBody({
                 Across {summary.trackedMonths} {summary.trackedMonths === 1 ? 'month' : 'months'}
               </p>
             </div>
-            <div className="rounded-xl border border-border/60 bg-muted/20 p-3 min-w-0">
+            <div className="rounded-xl bg-well p-3 min-w-0">
               <p className="text-xs text-muted-foreground">Highest month</p>
               <p className="mt-1 text-base font-semibold tabular-nums break-words">
                 {summary.peakMonth ? formatGBP(summary.peakMonth.spend) : '—'}
@@ -255,7 +255,7 @@ function AccountInspectorBody({
               </p>
             </div>
             {showRangeToggle && (
-              <div className="inline-flex rounded-lg border border-border/60 bg-muted/30 p-1" role="group" aria-label="Monthly chart range">
+              <div className="inline-flex rounded-xl bg-well p-1" role="group" aria-label="Monthly chart range">
                 {(
                   [
                     { id: 'all', label: 'All' },
@@ -341,7 +341,7 @@ function AccountInspectorBody({
                     <Cell
                       key={item.key}
                       fill="hsl(var(--primary))"
-                      fillOpacity={activeMonthKey && activeMonthKey !== item.key ? 0.35 : 1}
+                      fillOpacity={item.key === (activeMonthKey ?? visibleMonthly.at(-1)?.key) ? 1 : 0.3}
                     />
                   ))}
                 </Bar>
@@ -378,7 +378,7 @@ function AccountInspectorBody({
           )}
 
           {activeMonth && (
-            <div className="rounded-xl border border-border/60 bg-muted/20 p-4 space-y-3">
+            <div className="rounded-xl bg-well p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold">
@@ -400,7 +400,7 @@ function AccountInspectorBody({
               </div>
               {activeMonthTx.length > 0 ? (
                 <>
-                  <ul className="divide-y divide-border/50">
+                  <ul className="divide-y divide-border">
                     {(showAllMonthTx ? activeMonthTx : activeMonthTx.slice(0, MONTH_TX_INITIAL)).map(tx => (
                       <li key={tx.id} className="py-2 flex justify-between gap-3 text-xs">
                         <span className="min-w-0 break-words">
@@ -510,7 +510,7 @@ function AccountInspectorBody({
               <li key={tx.id} className="py-3 flex justify-between gap-3 text-xs">
                 <span className="min-w-0 break-words">
                   {tx.name}
-                  <span className="block text-muted-foreground mt-1 font-mono">
+                  <span className="block text-muted-foreground mt-1">
                     {tx.date}
                   </span>
                 </span>
@@ -591,7 +591,6 @@ export function AccountInspector({
       subtitle={subtitleParts.join(' · ')}
       leading={<BankLogo name={account.issuer || account.name} />}
       value={formatGBP(account.balance)}
-      palette={account.type === 'credit' ? 'peach' : account.type === 'savings' ? 'sage' : 'sky'}
     >
       <AccountInspectorBody
         account={account}

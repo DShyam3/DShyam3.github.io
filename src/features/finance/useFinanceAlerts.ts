@@ -17,9 +17,10 @@ import { findPayslipTransactionCandidates, unambiguousPayslipMatches } from '@/l
 import { calculateFinance } from './finance-calcs';
 import { isDueThisMonth } from './finance-defaults';
 import { usePeople } from './next/income/usePeople';
-import { useReviewLists } from './next/spending/useReviewLists';
+import { useReviewLists, type ReviewLists } from './next/spending/useReviewLists';
 
-export function useFinanceAlerts(today: string): FinanceAlert[] {
+/** `review` is passed where the page already has it: building it walks the whole ledger. */
+export function useFinanceAlerts(today: string, review?: ReviewLists): FinanceAlert[] {
   const {
     recurrings, goals, bankAccounts, debts, creditBureaus, creditScores,
     payslips, payslipReconciliations, mockTransactions, settings, unloaded, recurringDataReady, transferExclusionsFailed,
@@ -29,7 +30,8 @@ export function useFinanceAlerts(today: string): FinanceAlert[] {
   const recurringEvidence = useRecurringEvidence(true);
   const { suggestions, openShares } = usePeople(today);
   // Review's own list, so its page never opens on a different number.
-  const { unfiled } = useReviewLists(true);
+  const own = useReviewLists(review === undefined);
+  const { unfiled } = review ?? own;
   // Month to date from the bank, against needs and wants: the same two figures Today's tiles show.
   const spentThisMonth = useMemo(() => deriveFinanceChangeSummary(everydayLedger, today).current.spending, [everydayLedger, today]);
 
@@ -125,7 +127,7 @@ export function useFinanceAlerts(today: string): FinanceAlert[] {
         aprPercent: rateInForce(d.ratePeriods, d.interestRate, today),
       })),
       creditCards: bankAccounts
-        .filter(a => a.type === 'credit')
+        .filter(a => a.type === 'credit' && !a.closedOn)
         .map(a => ({ id: a.id, name: a.name, balance: a.balance, creditLimit: a.creditLimit ?? null })),
       creditBureaus: creditBureaus.map(b => ({
         name: b.label,

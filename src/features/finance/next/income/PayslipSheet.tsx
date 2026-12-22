@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Input } from '@/components/ui/input';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { useToast } from '@/hooks/use-toast';
 import { formatDate } from '@/lib/format-date';
 import { checkPayslip, findDuplicatePayslip, totalDeductions, type Payslip } from '@/lib/finance/payslip';
@@ -20,7 +21,7 @@ import { Group, Row, aria } from './SetupSheet';
 import { payrolledNotInPackage, type PayrolledBenefit } from './package-model';
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-const BUTTON = cn('inline-flex min-h-11 items-center rounded-lg px-4 text-sm', FOCUS);
+const BUTTON = cn('inline-flex min-h-11 items-center rounded-full px-4 text-sm', FOCUS);
 const TAKEN_OFF: PayslipMoneyKey[] = ['incomeTax', 'nationalInsurance', 'pensionEmployee', 'studentLoan', 'otherDeductions'];
 const LABEL = Object.fromEntries(PAYSLIP_MONEY.map(f => [f.key, f.label])) as Record<PayslipMoneyKey, string>;
 
@@ -231,7 +232,7 @@ function PayslipBody({ target, orgs, reveal, onReveal, onClose, onSwitch, onDele
       </SheetHeader>
 
       <div data-reveal-figures={reveal ? 'true' : undefined} className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto [container-type:inline-size]">
-        <Group title="DOCUMENT">
+        <Group title="Document">
           <Row label="PDF" htmlFor="payslip-file" msg={reading ? 'Reading the figures' : readNote ?? (file ? `${file.name}, kept when you save` : 'Optional. A PDF fills the figures below; nothing leaves this device until you save.')}>
             <span className="flex min-w-0 flex-wrap items-center justify-end gap-2">
               {editing?.storagePath && !file && (
@@ -282,7 +283,7 @@ function PayslipBody({ target, orgs, reveal, onReveal, onClose, onSwitch, onDele
             </button>
           </div>
         )}
-        <Group title="PAID">
+        <Group title="Paid">
           <Row label="Pay date" htmlFor="payslip-date" msg={errorFor('payDate')} error>
             <Input {...aria('payslip-date', undefined, errorFor('payDate'))} type="date" value={draft.payDate} onChange={e => set('payDate')(e.target.value)} className="min-h-11 w-auto" />
           </Row>
@@ -300,14 +301,14 @@ function PayslipBody({ target, orgs, reveal, onReveal, onClose, onSwitch, onDele
             </button>
           </div>
         )}
-        <Group title="PAY">
+        <Group title="Pay">
           {money('gross')}
           {money('pensionEmployer', 'Paid in on top, not taken off your pay')}
         </Group>
-        <Group title="TAKEN OFF">
+        <Group title="Taken off">
           {TAKEN_OFF.map(key => money(key))}
         </Group>
-        <Group title="TAKE-HOME">
+        <Group title="Take-home">
           {money('net')}
         </Group>
         {check && payslip && payslip.gross > 0 && (
@@ -355,7 +356,7 @@ export function PayslipSheet({ target, orgs = [], onOpenChange, onSwitch, onDele
   onOpenPdf: (path: string) => void;
 }) {
   // A new key per opening or payslip remounts the body, so its draft starts from
-  // what is stored. The last target stays on screen while the sheet slides out.
+  // what is stored. The last target stays on screen while the card shrinks.
   const [seen, setSeen] = useState<{ target: PayslipTarget | null; last: PayslipTarget | null; key: number }>({ target: null, last: null, key: 0 });
   // Shown figures stay shown when Edit that one switches payslip, and hide again once the sheet closes.
   const [reveal, setReveal] = useState(false);
@@ -367,11 +368,11 @@ export function PayslipSheet({ target, orgs = [], onOpenChange, onSwitch, onDele
 
   return (
     <Sheet open={target !== null} onOpenChange={onOpenChange}>
-      <SheetContent side="right" onCloseAutoFocus={onCloseAutoFocus} className="flex w-full flex-col gap-4 sm:max-w-lg">
+      <PillCardContent onCloseAutoFocus={onCloseAutoFocus} className="sm:max-w-lg">
         {shown !== null && (
           <PayslipBody key={seen.key} target={shown} orgs={orgs} reveal={reveal} onReveal={setReveal} onClose={() => onOpenChange(false)} onSwitch={onSwitch} onDelete={onDelete} onOpenPdf={onOpenPdf} />
         )}
-      </SheetContent>
+      </PillCardContent>
     </Sheet>
   );
 }

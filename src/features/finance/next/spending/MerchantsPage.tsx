@@ -21,7 +21,7 @@ import { useSpendingLedger } from '../../useSpendingLedger';
 import { formatGBP } from '../../utils/calculations';
 import { pathForIncome } from '../income/paths';
 import { PageHead } from '../PageHead';
-import { CARD, LINK, Seg } from '../ui';
+import { CARD, LINK, Seg, SEG_BOX } from '../ui';
 
 const FIRST_ROWS = 10;
 const MORE_ROWS = 50;
@@ -111,7 +111,7 @@ export default function MerchantsPage() {
             placeholder="Find a merchant"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="h-11 pl-9 pr-11"
+            className="h-11 rounded-full border-transparent bg-card pl-9 pr-11 shadow-card"
           />
           {search && (
             <button
@@ -140,7 +140,7 @@ export default function MerchantsPage() {
                 </SelectContent>
               </Select>
             )}
-            <div role="group" aria-label="Year" className="flex gap-1 rounded-xl bg-muted p-1">
+            <div role="group" aria-label="Year" className={SEG_BOX}>
               {years.slice(0, YEAR_BUTTONS).map(y => <Seg key={y} on={year === y} onClick={() => pick(y)}>{y}</Seg>)}
               <Seg on={year === 'all'} onClick={() => pick('all')}>All</Seg>
             </div>

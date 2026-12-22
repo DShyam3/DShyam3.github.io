@@ -1,6 +1,6 @@
 import { financeLoad } from '@/lib/load-metrics';
 import { toISODate } from '@/lib/finance/dates';
-import { memo, Suspense, useState, useEffect, useRef, useMemo } from 'react';
+import { memo, Suspense, useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -49,7 +49,7 @@ import { useRecurringEvidence } from './useRecurringEvidence';
 import { detectRecurringPayments, candidateMatchesBill, isRecurringPaidForPeriod, assignPaidPeriod, tickRecurring, untickRecurring, payRecurringEarly, coverageAfterEdit, type PaidFields, type RecurringCandidate } from '@/lib/finance/recurring-detection';
 import { useFinanceTotals } from './useFinanceTotals';
 import { ProfileAvatar } from './components/ProfileAvatar';
-import { FinanceBottomNav, FinanceSideNav, FinanceSubNav, type SubTab } from './components/FinanceNav';
+import { FinanceBottomNav, FinanceSubNav, FinanceTopNav, type SubTab } from './components/FinanceNav';
 import { HeadSlotsContext } from './next/PageHead';
 import { useReviewLists } from './next/spending/useReviewLists';
 import { INCOME_SUBTABS, INCOME_SUBTITLES, incomeSubFromPath, pathForIncome } from './next/income/paths';
@@ -134,6 +134,10 @@ function FinanceView() {
   useEffect(() => {
     sectionChunks[activeTab]().catch(() => {});
   }, [activeTab]);
+  // The menu stays in reach while the page scrolls, so another section can be picked from half way down this one.
+  useLayoutEffect(() => {
+    document.querySelector('.app-frame')?.scrollTo(0, 0);
+  }, [pathname]);
   const figures = useHiddenFigures();
   // The not-loaded notice disappears once a retry reads every table, taking
   // its focused button with it. Focus then goes to the notice's slot, which
@@ -164,7 +168,7 @@ function FinanceView() {
   const headSlots = useMemo(() => ({ subtitle: headSubtitle, actions: headActions }), [headSubtitle, headActions]);
   const surface = SURFACES.find(s => s.key === activeSurface)!;
   const incomeSub = incomeSubFromPath(pathname);
-  const review = useReviewLists(activeSurface === 'spending' && hasLoaded);
+  const review = useReviewLists((activeSurface === 'spending' || activeSurface === 'home') && hasLoaded);
   const subTabs: SubTab[] = activeSurface === 'income'
     ? INCOME_SUBTABS.map(t => ({
         key: t.key || 'overview',
@@ -606,102 +610,76 @@ function FinanceView() {
     />
   );
 
+  // Beside the menu on a wide screen, beside the section's title below that.
+  const controls = (
+    <>
+      {figures.supported && (
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={figures.toggle}
+          aria-label={figures.hidden ? 'Show figures' : 'Hide figures'}
+          title={figures.hidden ? 'Show figures' : 'Hide figures'}
+          className="border-transparent bg-card shadow-card"
+        >
+          {figures.hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+        </Button>
+      )}
+      {profiles.length > 1 && (
+        <Select value={profileId ?? undefined} onValueChange={setProfileId}>
+          <SelectTrigger aria-label="Profile" className="h-11 w-auto shrink-0 gap-2 rounded-full border-transparent bg-card px-3 text-sm shadow-card max-sm:[&_[data-profile-name]]:sr-only">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {profiles.map(p => (
+              <SelectItem key={p.id} value={p.id} className="text-sm">
+                <span className="flex items-center gap-2">
+                  <ProfileAvatar profile={p} size="md" />
+                  <span data-profile-name>{p.name}</span>
+                </span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      )}
+    </>
+  );
+
   return (
     <>
       <AppShell
         title="Finance"
         subtitle="Personal finance"
         bottomBar={<FinanceBottomNav active={activeSurface} />}
-      >
-        <div className="finance-workspace grid grid-cols-1 lg:grid-cols-[208px_minmax(0,1fr)] lg:gap-8 w-full min-w-0">
-          <aside className="hidden lg:flex lg:flex-col lg:sticky lg:top-6 lg:self-start lg:max-h-[calc(100vh-3rem)] gap-6 py-6">
-            <FinanceSideNav active={activeSurface} />
-
-            <div className="border-t border-border/30 pt-4 space-y-2">
+        toolbar={(
+          <div className="wide-only flex items-center justify-between gap-4">
+            <FinanceTopNav active={activeSurface} />
+            <div className="flex items-center gap-2">
               {loadingDb && (
-                <div className="flex items-center gap-2 px-3 py-1 text-xs font-sans text-muted-foreground">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
-                  <span>Syncing ledger…</span>
-                </div>
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                  Syncing
+                </span>
               )}
-              {figures.supported && (
-                <button
-                  type="button"
-                  onClick={figures.toggle}
-                  className="flex w-full items-center gap-3 rounded-xl px-3 py-2 min-h-11 text-sm text-muted-foreground hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  {figures.hidden ? <Eye className="h-4 w-4 shrink-0" aria-hidden="true" /> : <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />}
-                  <span>{figures.hidden ? 'Show figures' : 'Hide figures'}</span>
-                </button>
-              )}
-              {profiles.length > 1 && (
-                <Select value={profileId ?? undefined} onValueChange={setProfileId}>
-                  <SelectTrigger className="h-10 w-full gap-2 rounded-xl border border-border/40 bg-card/60 px-3 text-xs font-sans">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {profiles.map(p => (
-                      <SelectItem key={p.id} value={p.id} className="text-sm font-sans">
-                        <span className="flex items-center gap-2">
-                          <ProfileAvatar profile={p} size="md" />
-                          {p.name}
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+              {controls}
             </div>
-          </aside>
-
-          {/* Main Finance content column */}
-          <div className="flex flex-col py-6 sm:py-8 w-full min-w-0">
+          </div>
+        )}
+      >
+        <div className="flex w-full min-w-0 flex-col pb-8 pt-4 lg:pt-2">
             <header className="flex flex-col gap-1">
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-3">
-                <h1 className="min-w-0 text-2xl font-bold tracking-tight">{surface.label}</h1>
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-3">
+                <h1 className="min-w-0 text-2xl font-medium tracking-tight sm:text-3xl">{surface.label}</h1>
                 {/* Cash flow's row of ranges is too long to sit beside the title on a phone. */}
                 <div ref={setHeadActions} className={cn('ml-auto flex min-w-0 items-center gap-2 empty:hidden', (activeTab === 'cash-flow' || activeTab === 'merchants') && 'max-lg:order-last max-lg:w-full')} />
-                <div className="flex shrink-0 items-center gap-2 empty:hidden">
-                  {activeTab === 'dashboard' && (
-                    <Button asChild className="h-11 rounded-xl max-sm:w-11 max-sm:px-0">
-                      <Link to={pathForTab('transactions')} state={{ open: 'add' }} aria-label="Add payment">
-                        <Plus aria-hidden="true" />
-                        <span className="max-sm:hidden">Add payment</span>
-                      </Link>
-                    </Button>
-                  )}
-                  {figures.supported && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={figures.toggle}
-                      aria-label={figures.hidden ? 'Show figures' : 'Hide figures'}
-                      className="h-11 w-11 rounded-xl lg:hidden"
-                    >
-                      {figures.hidden ? <Eye className="h-4 w-4" aria-hidden="true" /> : <EyeOff className="h-4 w-4" aria-hidden="true" />}
-                    </Button>
-                  )}
-                  {profiles.length > 1 && (
-                    <Select value={profileId ?? undefined} onValueChange={setProfileId}>
-                      <SelectTrigger aria-label="Profile" className="h-11 w-auto gap-2 rounded-xl border border-border/40 bg-background/60 px-3 text-xs shrink-0 lg:hidden max-sm:[&_[data-profile-name]]:sr-only">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {profiles.map(p => (
-                          <SelectItem key={p.id} value={p.id} className="text-sm">
-                            <span className="flex items-center gap-2">
-                              <ProfileAvatar profile={p} size="md" />
-                              <span data-profile-name>{p.name}</span>
-                            </span>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  )}
+                <div className="flex shrink-0 items-center gap-2 empty:hidden lg:hidden">
+                  {controls}
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-                <p ref={setHeadSubtitle} className="min-h-5">
+                {/* The page's own words go in a box of their own: React clears this line's text when it changes, and anything beside it. */}
+                <p className="min-h-5">
+                  <span ref={setHeadSubtitle} />
                   {activeSurface === 'home' ? dayFormat.format(new Date())
                     : activeSurface === 'income' ? INCOME_SUBTITLES[incomeSub]
                     : activeTab === 'budget' ? 'What is planned and what is spent'
@@ -711,10 +689,10 @@ function FinanceView() {
                 {(activeSurface === 'home' || activeTab === 'transactions') && syncStatus}
               </div>
             </header>
-            <div className="pt-6">
-              {subTabs.length > 1 && <div className="mb-6"><FinanceSubNav label={surface.label} tabs={subTabs} /></div>}
+            <div className="pt-5">
+              {subTabs.length > 1 && <div className="mb-5"><FinanceSubNav label={surface.label} tabs={subTabs} /></div>}
           {!profileId ? (
-            <div role={profileLoadState === 'error' ? 'alert' : 'status'} className="py-16 text-center text-sm font-sans space-y-3">
+            <div role={profileLoadState === 'error' ? 'alert' : 'status'} className="py-16 text-center text-sm space-y-3">
               <p className="font-semibold">{profileLoadState === 'error' ? 'Finance could not load' : 'Loading finance profiles…'}</p>
               {profileLoadError && <p className="text-muted-foreground">{profileLoadError}</p>}
               {profileLoadState === 'error' && <Button variant="outline" onClick={() => { void retryProfiles(); }}>Try again</Button>}
@@ -728,7 +706,7 @@ function FinanceView() {
           <div ref={unloadedSlotRef} tabIndex={-1} className="outline-none">
             <p role="status" className="sr-only">{unloadedCleared ? 'Finance data loaded.' : ''}</p>
             {unloaded.length > 0 && (
-              <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 font-sans text-sm">
+              <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm">
                 <p role="alert" className="min-w-0 flex-1 text-pretty">
                   <span className="font-semibold">
                     {nothingLoaded
@@ -770,7 +748,7 @@ function FinanceView() {
               notice above can name it, so a reload is offered only after. */}
           {!nothingLoaded && <HeadSlotsContext.Provider value={headSlots}><FinanceSectionBoundary key={activeTab}>
             {!hasLoaded ? <FinanceSectionLoading slowAfterMs={60_000} /> : <Suspense fallback={<FinanceSectionLoading />}>
-              {activeTab === 'dashboard' && <TodaySurface toggleRecurringPaid={toggleRecurringPaid} busy={recurringBusy || loadingDb || !recurringDataReady} />}
+              {activeTab === 'dashboard' && <TodaySurface key={profileId} review={review} toggleRecurringPaid={toggleRecurringPaid} onUpdateTransactions={updateTransactions} busy={recurringBusy || loadingDb || !recurringDataReady} />}
               {activeTab === 'tax-income' && <IncomeSurface onMoreSettings={() => setIsSettingsOpen(true)} />}
               {activeTab === 'budget' && <BudgetSurface totalSpent={totalSpent} />}
               {activeTab === 'cash-flow' && <CashFlowPage />}
@@ -829,7 +807,6 @@ function FinanceView() {
           </FinanceSectionBoundary></HeadSlotsContext.Provider>}
           </>}
             </div>
-          </div>
         </div>
       </AppShell>
 

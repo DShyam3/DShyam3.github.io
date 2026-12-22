@@ -396,8 +396,8 @@ export default function StudentLoanSurface() {
       }
       aside={
         <>
-          <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">On current pay</p>
-          <p className="font-sans text-lg font-bold tabular-nums">{outcomeLine(result)}</p>
+          <p className="text-xs text-muted-foreground">On current pay</p>
+          <p className="text-lg font-bold tabular-nums">{outcomeLine(result)}</p>
         </>
       }
     />
@@ -409,8 +409,8 @@ export default function StudentLoanSurface() {
       detail={`${formatGBP(result.totalDrawn)} borrowed over ${rows.length} ${rows.length === 1 ? 'year' : 'years'} on ${STUDENT_LOAN_PLAN_LABELS[simPlan]}${realTerms ? ' · in today\'s money' : ''}`}
       aside={
         <>
-          <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Outcome</p>
-          <p className="font-sans text-lg font-bold tabular-nums">{outcomeLine(result)}</p>
+          <p className="text-xs text-muted-foreground">Outcome</p>
+          <p className="text-lg font-bold tabular-nums">{outcomeLine(result)}</p>
         </>
       }
     />
@@ -479,7 +479,7 @@ export default function StudentLoanSurface() {
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <div role="group" aria-label="View" className="flex rounded-full border border-border/60 bg-card/60 p-1">
+            <div role="group" aria-label="View" className="flex rounded-full border border-border bg-card/60 p-1">
               {segment('mine', 'Your loan')}
               {segment('sim', 'Simulator')}
             </div>
@@ -491,7 +491,7 @@ export default function StudentLoanSurface() {
         </div>
 
         {mode === 'mine' && !loan ? (
-          <section className="surface-card space-y-3 rounded-3xl border p-6">
+          <section className="surface-card space-y-3 p-6">
             <p className="text-sm">No student loan recorded yet.</p>
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => { setEditing(null); setFormOpen(true); }}>Add student loan</Button>
@@ -500,7 +500,7 @@ export default function StudentLoanSurface() {
           </section>
         ) : (
           <>
-            <section aria-label="Timeline" className="surface-card space-y-6 rounded-3xl border p-5 sm:p-6">
+            <section aria-label="Timeline" className="surface-card space-y-6 p-5 sm:p-6">
               {mineLoan && loans.length > 1 && (
                 <div role="group" aria-label="Loan" className="flex flex-wrap gap-2">
                   {loans.map(l => (
@@ -517,7 +517,7 @@ export default function StudentLoanSurface() {
                 today={today}
                 courseEnd={input.courseEnd}
               />
-              <dl className="grid grid-cols-2 gap-4 border-t border-border/40 pt-5 lg:grid-cols-4">
+              <dl className="grid grid-cols-2 gap-4 border-t border-border pt-5 lg:grid-cols-4">
                 {readouts.map(r => (
                   <div key={r.label} className="min-w-0">
                     <dt className="text-xs text-muted-foreground">{r.label}</dt>
@@ -532,7 +532,7 @@ export default function StudentLoanSurface() {
         )}
 
         {mode === 'sim' && (
-          <section aria-label="Loan to simulate" className="surface-card space-y-5 rounded-3xl border p-5 sm:p-6">
+          <section aria-label="Loan to simulate" className="surface-card space-y-5 p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-semibold">The loan</h3>
@@ -545,7 +545,7 @@ export default function StudentLoanSurface() {
               <div className="space-y-2">
                 <Label htmlFor="sl-plan" className="text-xs text-muted-foreground">Plan</Label>
                 <Select value={simPlan} onValueChange={v => setSimPlan(v as StudentLoanPlanKey)}>
-                  <SelectTrigger id="sl-plan" className="h-10 w-48"><SelectValue /></SelectTrigger>
+                  <SelectTrigger id="sl-plan" className="w-48"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {PLANS.map(p => <SelectItem key={p} value={p}>{STUDENT_LOAN_PLAN_LABELS[p]}</SelectItem>)}
                   </SelectContent>
@@ -553,7 +553,7 @@ export default function StudentLoanSurface() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="sl-start" className="text-xs text-muted-foreground">Course starts</Label>
-                <Input id="sl-start" type="date" value={courseStart} onChange={e => e.target.value && setCourseStart(e.target.value)} className="h-10 w-44" />
+                <Input id="sl-start" type="date" value={courseStart} onChange={e => e.target.value && setCourseStart(e.target.value)} className="w-44" />
               </div>
               <div className="space-y-2">
                 <span className="block text-xs text-muted-foreground" id="sl-years-label">Course length</span>
@@ -591,10 +591,10 @@ export default function StudentLoanSurface() {
                           {k + 1} <span className="text-xs">({start}/{String(start + 1).slice(2)})</span>
                         </th>
                         <td className="py-1 pr-3">
-                          <Input inputMode="decimal" aria-label={`Year ${k + 1} tuition`} value={r.tuition} onChange={e => update({ tuition: e.target.value })} className="h-10 w-32 tabular-nums" />
+                          <Input inputMode="decimal" aria-label={`Year ${k + 1} tuition`} value={r.tuition} onChange={e => update({ tuition: e.target.value })} className="w-32 tabular-nums" />
                         </td>
                         <td className="py-1">
-                          <Input inputMode="decimal" aria-label={`Year ${k + 1} maintenance`} value={r.maintenance} onChange={e => update({ maintenance: e.target.value })} className="h-10 w-32 tabular-nums" />
+                          <Input inputMode="decimal" aria-label={`Year ${k + 1} maintenance`} value={r.maintenance} onChange={e => update({ maintenance: e.target.value })} className="w-32 tabular-nums" />
                         </td>
                       </tr>
                     );
@@ -603,7 +603,7 @@ export default function StudentLoanSurface() {
               </table>
             </div>
 
-            <div className="flex flex-wrap gap-x-6 gap-y-4 border-t border-border/40 pt-5">
+            <div className="flex flex-wrap gap-x-6 gap-y-4 border-t border-border pt-5">
               {numberField('sl-salary', simFirstDue > today ? `Starting salary (${simFirstDue.slice(0, 4)})` : 'Salary now', simSalary || String(settings.grossSalary || 30000), setSimSalary, 'a year', 'w-32')}
               {numberField('sl-growth', 'Pay rises', salaryGrowth, setSalaryGrowth, '% a year')}
             </div>
@@ -614,7 +614,7 @@ export default function StudentLoanSurface() {
         )}
 
         {mineLoan && (
-          <section aria-label="Your loan" className="surface-card space-y-6 rounded-3xl border p-5 sm:p-6">
+          <section aria-label="Your loan" className="surface-card space-y-6 p-5 sm:p-6">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h3 className="text-lg font-semibold">{mineLoan.name}</h3>
@@ -698,7 +698,7 @@ export default function StudentLoanSurface() {
               <p className="rounded-2xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground">{payBasisNote}</p>
             )}
 
-            <div className="grid gap-8 border-t border-border/40 pt-5 md:grid-cols-2">
+            <div className="grid gap-8 border-t border-border pt-5 md:grid-cols-2">
               <BalanceRecords
                 debt={mineLoan}
                 expectedOn={expectedOn}
@@ -719,7 +719,7 @@ export default function StudentLoanSurface() {
           </section>
         )}
 
-        <details className="surface-card group rounded-3xl border p-5 sm:p-6">
+        <details className="surface-card group p-5 sm:p-6">
           <summary className="cursor-pointer select-none text-sm font-semibold">
             Assumptions <span className="font-normal text-muted-foreground">· RPI {a.rpi}%, capped at {a.rateCap}%, inflation {a.inflation}%{mode === 'mine' ? `, pay rises ${salaryGrowth}%` : ''}</span>
           </summary>
@@ -761,7 +761,7 @@ export default function StudentLoanSurface() {
                 </ul>
               </InfoTip>
             </div>
-            <div className="border-t border-border/40 pt-5">
+            <div className="border-t border-border pt-5">
               <PublishedRates />
             </div>
           </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
+import { creditUse,
   cashRateOf,
   deriveAlerts,
   isEmergencyTaxCode,
@@ -615,5 +615,29 @@ describe('tax code check', () => {
       '2026-12-21',
     );
     expect(a).toEqual([]);
+  });
+});
+
+describe('creditUse', () => {
+  const c = (id: string, balance: number, creditLimit: number | null) => ({ id, name: `Card ${id}`, balance, creditLimit });
+
+  it('adds up what is owed and lists the most used card first', () => {
+    expect(creditUse([c('a', -100, 1000), c('b', -450.5, 500)])).toEqual({
+      owed: 550.5, limit: 1500, percent: 37,
+      cards: [
+        { id: 'b', name: 'Card b', owed: 450.5, limit: 500, percent: 90 },
+        { id: 'a', name: 'Card a', owed: 100, limit: 1000, percent: 10 },
+      ],
+    });
+  });
+
+  it('leaves a card with no usable limit out of both sides', () => {
+    expect(creditUse([c('a', -100, 1000), c('b', -900, null), c('d', -900, 0)])).toMatchObject({ owed: 100, limit: 1000, percent: 10 });
+    expect(creditUse([c('b', -900, null)])).toBeNull();
+    expect(creditUse([])).toBeNull();
+  });
+
+  it('counts a card in credit as nothing owed', () => {
+    expect(creditUse([c('a', 25, 1000)])).toMatchObject({ owed: 0, percent: 0 });
   });
 });

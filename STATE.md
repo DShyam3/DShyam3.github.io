@@ -1,22 +1,19 @@
 # State
-Updated 2026-12-22. Branch `claude/finance-five-tabs`, head `7e4d303b`. Finance redesign step 2 is in the working tree and not committed.
+Updated 2026-12-22. Branch `claude/finance-five-tabs`, head `7e4d303b`. Nothing since `7e4d303b` is committed or pushed.
 
-## Last closed: Finance redesign, step 2 (Spending), not committed
-- Spending has Activity, Review, Budget, Bills, Cash flow and Merchants, plus Between profiles with two or more profiles. Old links open the matching page; the old Year in review link opens Cash flow. Review replaces the By merchant dialog, the Transaction fixes card and the transfer review section.
-- Activity can split a money-out payment across categories. The parts must add up to the payment to the penny; the database function checks it again on save.
-- Working tree only. Not committed, not pushed, not on hosted.
-- Migration `20261222120000_finance_transaction_splits.sql` is applied to the local stack only, not to hosted. It must reach hosted before or with this code, or splitting is not offered.
-- Checked on the local stack with made-up data at 375, 1024, 1280 and 1600 px: split, change and remove a split; refund match and undo; transfer mark and undo; add and delete; file several at once; export; search by note; Cash flow links.
-- Also clicked through: accepting a guess with R, editing a rule, answering by keyboard in Review, and closing the phone sheet on a half-typed note.
-- Reviewed by `reviewer`: the whole change, then the fixes. The second pass found three more, now fixed: two checked in the browser, the refund limit in Review by a test only. `supabase/sql-tests/finance_transaction_splits.sql` passes on the local stack.
-- Not checked: the owner's real data; Safari; a real iPhone; saving a statement import through the new page (its window opens); recording a transfer on Between profiles (the page opens).
-- The decision is in `REHAUL_HISTORY.md`, 2026-12-22.
+## Last closed: Finance white-card look, not committed
+- Finance pages: grey page, white cards, black pill buttons, grey chart wells. Dark mode has its own version. Switched by path in `src/theme/look.ts`; styles in `src/theme/cards.css`.
+- Forms and details a pill button opens grow out of it as a card (`src/components/ui/pill-card.tsx`). Escape or close returns focus to the button. Reduced motion only fades.
+- Behaviour changes: closed credit cards no longer count towards card use on Today or in the credit-use alert; the show/hide figures button's name says what it will do.
+- Open: on a phone, Today's keyboard and screen-reader order differs from the order seen (waits on the rethink, which replaces that page); a card's stand-in may briefly draw over a new card when one opens straight after another; no automated test for the pill card; Safari, a real iPhone and the owner's real data not checked.
+- Not committed. Also uncommitted: Finance redesign step 2 (Spending: Activity, Review, Budget, Bills, Cash flow, Merchants; Activity can split a payment across categories). Its open items: the owner's real data, Safari, a real iPhone, saving a statement import through the new page, recording a transfer on Between profiles.
+- Migration `20261222120000_finance_transaction_splits.sql` is on the local stack only, not hosted. It must reach hosted before or with this code, or splitting is not offered.
 
 ## Next
-Step 3 of the Finance redesign: Budget carry-over. Steps 3 to 5 and the decision still to confirm are in `REHAUL_PLAN.md`, "Finance redesign — what is left".
+The owner's decision on the rethink mock-up (`REHAUL_PLAN.md`, "Finance redesign — what is left"). If no, step 3 of the Finance redesign: Budget carry-over. Steps 3 to 5 are in the plan.
 
 ## Blockers and owner decisions
-- Before step 2 ships: the split migration must reach hosted (`supabase db push --remote`, dry run first).
+- Before this ships: the split migration must reach hosted (`supabase db push --remote`, dry run first).
 - Owner to confirm: overspending comes off next month.
 - Owner: Supabase's Postgres minor upgrade from the dashboard. Not offered on 2026-12-21; raise again from January 2027 with a fresh copy. Afterwards `supabase link`, then rebuild the local stack.
 - Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top merchants on Merchants.
@@ -25,7 +22,7 @@ Step 3 of the Finance redesign: Budget carry-over. Steps 3 to 5 and the decision
 
 ## Findings
 - Open, older than step 2: matching a part refund to the newest payment of a subscription makes its price look lower, on Bills and in Today's price alerts.
-- Closed: the blank `/finance` load on the dev server came from the dev server serving two copies of `FinanceSession.tsx` after hot edits, so the page read the wrong context. A build has one copy, so it cannot happen there. A reload clears it.
+- Closed: the blank `/finance` load on the dev server came from the dev server serving two copies of `FinanceSession.tsx` after hot edits. A build has one copy. A reload clears it.
 
 ## Finance step 1, still open
 - Not seen with the owner's real data.
@@ -52,5 +49,6 @@ Step 3 of the Finance redesign: Budget carry-over. Steps 3 to 5 and the decision
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| White-card look (Finance) | 2026-12-22 | Lint 0 errors 0 warnings, typecheck, 4,230 tests, build, Impeccable on `src/` 0 issues with 3 advisories; all rerun after the review fixes. Not run: `typecheck:functions` (no edge function changed), `ship-check`. |
 | Finance redesign step 2 | 2026-12-22 | Lint 0, typecheck, 4,224 tests, build, Impeccable on `src/` 0 issues with 3 advisories, split SQL test on the local stack. No edge function changed, so `typecheck:functions` was not run; nor was `ship-check`. |
 | Finance redesign step 1 | 2026-12-22 | On top of `582455f1`: lint 0, typecheck, 4,136 tests, build, Impeccable on `src/` 0 issues with 3 advisories. |

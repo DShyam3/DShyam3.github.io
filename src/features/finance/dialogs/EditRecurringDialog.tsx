@@ -1,6 +1,7 @@
 import React from 'react';
 import { BankAccount, BudgetCategory, RecurringBill } from '@/features/finance/finance-types';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -36,35 +37,34 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => { if (!busy) onOpenChange(open); }}>
-      <DialogContent className="sm:rounded-lg border border-border/40 bg-card font-mono w-[calc(100vw-1.5rem)] sm:w-full max-w-lg max-h-[90dvh] overflow-y-auto">
+      <PillCardContent className="sm:max-w-lg">
         <DialogHeader className="text-left">
-          <DialogTitle className="font-mono text-lg font-bold">Edit Recurring Bill</DialogTitle>
-          <DialogDescription className="text-xs font-mono text-muted-foreground">
+          <DialogTitle className="text-lg">Edit Recurring Bill</DialogTitle>
+          <DialogDescription>
             Modify payment amount, schedule, linked category or bank account.
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={onSave} className="space-y-4 pt-2 font-mono">
+        <form onSubmit={onSave} className="space-y-4 pt-2">
           {/* Name */}
           <div className="space-y-1">
-            <Label htmlFor="edit-rec-name" className="text-xs font-mono text-muted-foreground">Name</Label>
+            <Label htmlFor="edit-rec-name" className="text-xs text-muted-foreground">Name</Label>
             <Input
               id="edit-rec-name"
               placeholder="e.g. Spotify Premium"
               value={activeRecurring.name}
               onChange={(e) => setActiveRecurring({ ...activeRecurring, name: e.target.value })}
-              className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono"
               required
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
             <div className="space-y-1">
-              <Label htmlFor="edit-rec-status" className="text-xs font-mono text-muted-foreground">Still active?</Label>
+              <Label htmlFor="edit-rec-status" className="text-xs text-muted-foreground">Still active?</Label>
               <Select value={activeRecurring.status || 'active'} onValueChange={(value) => setActiveRecurring({ ...activeRecurring, status: value as RecurringBill['status'] })}>
-                <SelectTrigger id="edit-rec-status" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+                <SelectTrigger id="edit-rec-status">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="rounded-lg border-border/40 font-mono">
+                <SelectContent>
                   <SelectItem value="active" className="text-xs">Active</SelectItem>
                   <SelectItem value="inactive" className="text-xs">Inactive / stopped</SelectItem>
                   {activeRecurring.detectionKey && <SelectItem value="dismissed" className="text-xs">Not recurring</SelectItem>}
@@ -72,51 +72,48 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="edit-rec-last-paid" className="text-xs font-mono text-muted-foreground">Last paid (confirm date)</Label>
+              <Label htmlFor="edit-rec-last-paid" className="text-xs text-muted-foreground">Last paid (confirm date)</Label>
               <Input
                 id="edit-rec-last-paid"
                 type="date"
                 max={new Date().toLocaleDateString('en-CA')}
                 value={activeRecurring.lastPaidDate || ''}
                 onChange={(event) => setActiveRecurring({ ...activeRecurring, lastPaidDate: event.target.value || undefined })}
-                className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono"
               />
             </div>
           </div>
 
           {/* Provider */}
           <div className="space-y-1">
-            <Label htmlFor="edit-rec-provider" className="text-xs font-mono text-muted-foreground">Provider</Label>
+            <Label htmlFor="edit-rec-provider" className="text-xs text-muted-foreground">Provider</Label>
             <Input
               id="edit-rec-provider"
               placeholder="e.g. Octopus"
               maxLength={60}
               value={activeRecurring.provider || ''}
               onChange={(e) => setActiveRecurring({ ...activeRecurring, provider: e.target.value })}
-              className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono"
             />
           </div>
 
           {/* Grid for Emoji and Tag */}
           <div className="grid grid-cols-3 gap-3">
             <div className="space-y-1 col-span-1">
-              <Label htmlFor="edit-rec-emoji" className="text-xs font-mono text-muted-foreground">Emoji</Label>
+              <Label htmlFor="edit-rec-emoji" className="text-xs text-muted-foreground">Emoji</Label>
               <Input
                 id="edit-rec-emoji"
                 placeholder="e.g. 🎵"
                 value={activeRecurring.emoji || ''}
                 onChange={(e) => setActiveRecurring({ ...activeRecurring, emoji: e.target.value })}
-                className="rounded-lg h-9 border-border/40 bg-background/50 text-center text-sm font-mono"
+                className="text-center"
               />
             </div>
             <div className="space-y-1 col-span-2">
-              <Label htmlFor="edit-rec-tag" className="text-xs font-mono text-muted-foreground">Tag / Badge Code</Label>
+              <Label htmlFor="edit-rec-tag" className="text-xs text-muted-foreground">Tag / Badge Code</Label>
               <Input
                 id="edit-rec-tag"
                 placeholder="e.g. SPOTIFY"
                 value={activeRecurring.tag || ''}
                 onChange={(e) => setActiveRecurring({ ...activeRecurring, tag: e.target.value.toUpperCase() })}
-                className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono"
               />
             </div>
           </div>
@@ -124,7 +121,7 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
           {/* Grid for Amount, Frequency */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
             <div className="space-y-1">
-              <Label htmlFor="edit-rec-amount" className="text-xs font-mono text-muted-foreground">Amount (£)</Label>
+              <Label htmlFor="edit-rec-amount" className="text-xs text-muted-foreground">Amount (£)</Label>
               <Input
                 id="edit-rec-amount"
                 type="number"
@@ -132,20 +129,19 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
                 placeholder="e.g. 10.99"
                 value={activeRecurring.amount}
                 onChange={(e) => setActiveRecurring({ ...activeRecurring, amount: parseFloat(e.target.value) || 0 })}
-                className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono"
                 required
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="edit-rec-frequency" className="text-xs font-mono text-muted-foreground">Frequency</Label>
+              <Label htmlFor="edit-rec-frequency" className="text-xs text-muted-foreground">Frequency</Label>
               <Select
                 value={activeRecurring.frequency}
                 onValueChange={(val) => setActiveRecurring({ ...activeRecurring, frequency: val as RecurringBill['frequency'] })}
               >
-                <SelectTrigger id="edit-rec-frequency" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+                <SelectTrigger id="edit-rec-frequency">
                   <SelectValue placeholder="Select frequency..." />
                 </SelectTrigger>
-                <SelectContent className="rounded-lg border-border/40 font-mono">
+                <SelectContent>
                   <SelectItem value="monthly" className="text-xs">Monthly</SelectItem>
                   <SelectItem value="weekly" className="text-xs">Weekly</SelectItem>
                   <SelectItem value="quarterly" className="text-xs">Quarterly</SelectItem>
@@ -158,7 +154,7 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
           {/* Grid for Month & Day */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
             <div className="space-y-1">
-              <Label htmlFor="edit-rec-day" className="text-xs font-mono text-muted-foreground">Due Day of Month (1-31)</Label>
+              <Label htmlFor="edit-rec-day" className="text-xs text-muted-foreground">Due Day of Month (1-31)</Label>
               <Input
                 id="edit-rec-day"
                 type="number"
@@ -167,22 +163,21 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
                 placeholder="e.g. 15"
                 value={activeRecurring.dueDate || ''}
                 onChange={(e) => setActiveRecurring({ ...activeRecurring, dueDate: parseInt(e.target.value, 10) || 1 })}
-                className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono"
                 required
               />
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="edit-rec-month" className="text-xs font-mono text-muted-foreground">Due Month</Label>
+              <Label htmlFor="edit-rec-month" className="text-xs text-muted-foreground">Due Month</Label>
               <Select
                 value={String(activeRecurring.dueMonth || 1)}
                 onValueChange={(val) => setActiveRecurring({ ...activeRecurring, dueMonth: parseInt(val, 10) })}
                 disabled={activeRecurring.frequency === 'monthly' || activeRecurring.frequency === 'weekly'}
               >
-                <SelectTrigger id="edit-rec-month" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono disabled:opacity-50">
+                <SelectTrigger id="edit-rec-month" className="disabled:opacity-50">
                   <SelectValue placeholder="Select month..." />
                 </SelectTrigger>
-                <SelectContent className="rounded-lg border-border/40 font-mono">
+                <SelectContent>
                   {['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, idx) => (
                     <SelectItem key={idx} value={String(idx + 1)} className="text-xs">{m}</SelectItem>
                   ))}
@@ -193,15 +188,15 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
 
           {/* DYNAMIC Category selection */}
           <div className="space-y-1">
-            <Label htmlFor="edit-rec-category" className="text-xs font-mono text-muted-foreground">Dashboard Category</Label>
+            <Label htmlFor="edit-rec-category" className="text-xs text-muted-foreground">Dashboard Category</Label>
             <Select
               value={activeRecurring.category || 'none'}
               onValueChange={(val) => setActiveRecurring({ ...activeRecurring, category: val === 'none' ? '' : val })}
             >
-              <SelectTrigger id="edit-rec-category" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+              <SelectTrigger id="edit-rec-category">
                 <SelectValue placeholder="Select category..." />
               </SelectTrigger>
-              <SelectContent className="rounded-lg border-border/40 font-mono max-h-56">
+              <SelectContent className="max-h-56">
                 <SelectItem value="none" className="text-xs">Select category...</SelectItem>
                 {budgetCategories.map(cat => (
                   <SelectItem key={cat.id} value={cat.name} className="text-xs">
@@ -214,15 +209,15 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
 
           {/* Symlink: Linked Budget Item */}
           <div className="space-y-1">
-            <Label htmlFor="edit-rec-link-budget" className="text-xs font-mono text-muted-foreground">Link to Budget Item</Label>
+            <Label htmlFor="edit-rec-link-budget" className="text-xs text-muted-foreground">Link to Budget Item</Label>
             <Select
               value={activeRecurring.linkedBudgetItemId || 'none'}
               onValueChange={(val) => setActiveRecurring({ ...activeRecurring, linkedBudgetItemId: val === 'none' ? '' : val })}
             >
-              <SelectTrigger id="edit-rec-link-budget" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+              <SelectTrigger id="edit-rec-link-budget">
                 <SelectValue placeholder="No linked budget item" />
               </SelectTrigger>
-              <SelectContent className="rounded-lg border-border/40 font-mono">
+              <SelectContent>
                 <SelectItem value="none" className="text-xs">No linked budget item</SelectItem>
                 {allBudgetItems.map(item => (
                   <SelectItem key={item.id} value={item.id} className="text-xs">
@@ -235,15 +230,15 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
 
           {/* Symlink: Linked Bank Account */}
           <div className="space-y-1">
-            <Label htmlFor="edit-rec-link-account" className="text-xs font-mono text-muted-foreground">Link to Bank Account (Source for payments)</Label>
+            <Label htmlFor="edit-rec-link-account" className="text-xs text-muted-foreground">Link to Bank Account (Source for payments)</Label>
             <Select
               value={activeRecurring.linkedAccountId || 'none'}
               onValueChange={(val) => setActiveRecurring({ ...activeRecurring, linkedAccountId: val === 'none' ? '' : val })}
             >
-              <SelectTrigger id="edit-rec-link-account" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+              <SelectTrigger id="edit-rec-link-account">
                 <SelectValue placeholder="No linked account (Manual cash payment)" />
               </SelectTrigger>
-              <SelectContent className="rounded-lg border-border/40 font-mono">
+              <SelectContent>
                 <SelectItem value="none" className="text-xs">No linked account (Manual cash payment)</SelectItem>
                 {bankAccounts.map(acc => (
                   <SelectItem key={acc.id} value={acc.id} className="text-xs">
@@ -256,15 +251,15 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
 
           {(openCards.length > 0 || activeRecurring.paysAccountId) && (
             <div className="space-y-1">
-              <Label htmlFor="edit-rec-pays-card" className="text-xs font-mono text-muted-foreground">Pays off a card</Label>
+              <Label htmlFor="edit-rec-pays-card" className="text-xs text-muted-foreground">Pays off a card</Label>
               <Select
                 value={openCards.some(c => c.id === activeRecurring.paysAccountId) ? activeRecurring.paysAccountId : 'none'}
                 onValueChange={(val) => setActiveRecurring({ ...activeRecurring, paysAccountId: val === 'none' ? '' : val })}
               >
-                <SelectTrigger id="edit-rec-pays-card" className="rounded-lg h-9 border-border/40 bg-background/50 text-xs font-mono">
+                <SelectTrigger id="edit-rec-pays-card">
                   <SelectValue placeholder="None" />
                 </SelectTrigger>
-                <SelectContent className="rounded-lg border-border/40 font-mono">
+                <SelectContent>
                   <SelectItem value="none" className="text-xs">None</SelectItem>
                   {openCards.map(acc => (
                     <SelectItem key={acc.id} value={acc.id} className="text-xs">{acc.name}</SelectItem>
@@ -276,11 +271,11 @@ export const EditRecurringDialog: React.FC<EditRecurringDialogProps> = ({
           )}
 
           <DialogFooter className="pt-3">
-            <Button variant="outline" type="button" disabled={busy} onClick={() => onOpenChange(false)} className="rounded-lg h-8 px-3 text-xs font-mono">Cancel</Button>
-            <Button type="submit" disabled={busy} className="rounded-lg h-8 px-3 bg-primary text-primary-foreground text-xs font-mono">Update Bill</Button>
+            <Button variant="outline" type="button" disabled={busy} onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="submit" disabled={busy}>Update Bill</Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </PillCardContent>
     </Dialog>
   );
 };

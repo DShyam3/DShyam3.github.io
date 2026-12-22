@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { RecurringBill } from '@/features/finance/finance-types';
 import type { ComingUpRow } from '@/lib/finance/coming-up';
-import { canTick, dayLabel, signedGBP, untilLabel, withTicked } from './today-model';
+import { canTick, dayLabel, keptMonths, keptTicks, signedGBP, untilLabel, withTicked } from './today-model';
 
 const today = '2026-12-21';
 const bill = (over: Partial<RecurringBill>): RecurringBill =>
@@ -59,5 +59,28 @@ describe('withTicked', () => {
   });
   it('believes the forecast while it still lists the row', () => {
     expect(withTicked([late, soon], [late]).map(r => r.paid)).toEqual([false, false]);
+  });
+});
+
+describe('keptMonths', () => {
+  const pay = (id: string, date: string, amount: number) => ({ id, date, amount, name: 'Row', category: amount < 0 ? 'Income' : 'Food', accountId: null, payer: 'Row' });
+  it('covers full months only, from the first with money in it', () => {
+    const rows = [
+      pay('old', '2026-05-30', 5), pay('a', '2026-10-01', -1000), pay('b', '2026-10-02', 400),
+      pay('c', '2026-11-05', 50), pay('now', '2026-12-02', 900),
+    ];
+    expect(keptMonths(rows, today).map(m => [m.key, m.net])).toEqual([['2026-10', 600], ['2026-11', -50]]);
+  });
+  it('crosses the new year and is empty with no payments', () => {
+    expect(keptMonths([pay('a', '2025-12-31', 5)], '2026-01-01').map(m => m.key)).toEqual(['2025-12']);
+    expect(keptMonths([], today)).toEqual([]);
+  });
+});
+
+describe('keptTicks', () => {
+  it('reaches below zero only where a month did', () => {
+    expect(keptTicks([310, 640])).toEqual([0, 250, 500, 750]);
+    expect(keptTicks([310, -90])).toEqual([-200, 0, 200, 400]);
+    expect(keptTicks([0, 0])).toEqual([]);
   });
 });

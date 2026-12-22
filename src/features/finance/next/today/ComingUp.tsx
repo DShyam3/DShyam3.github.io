@@ -9,11 +9,12 @@ import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
 import { useFinanceData } from '../../FinanceDataContext';
+import { MONTH_NAMES, type billsThisMonth } from '../../finance-defaults';
 import { pathForTab } from '../../surfaces';
 import { useMerchantLogos } from '../../useMerchantLogos';
 import { formatGBP } from '../../utils/calculations';
 import { EmployerMark, useEmployerOrgs } from '../income/EmployerMark';
-import { CARD, LINK } from '../ui';
+import { CARD, FIGURE, LINK } from '../ui';
 import { canTick, dayLabel, signedGBP, withTicked } from './today-model';
 
 const NEXT = 6;
@@ -21,8 +22,11 @@ const NEXT = 6;
 const LATE = 2;
 
 /** The next bills and pay, each with what the current accounts hold once it has gone through. */
-export function ComingUp({ forecast, notReady, today, busy, onTogglePaid }: {
+export function ComingUp({ forecast, notReady, bills, noBills, today, busy, onTogglePaid }: {
   forecast: BalanceForecast;
+  /** This month's bills added up, and what did not load when they cannot be. */
+  bills: ReturnType<typeof billsThisMonth>;
+  noBills: string | null;
   /** What did not load, when the list cannot be trusted. */
   notReady: string | null;
   today: string;
@@ -57,7 +61,24 @@ export function ComingUp({ forecast, notReady, today, busy, onTogglePaid }: {
   };
 
   return (
-    <section aria-label="Coming up" className={cn(CARD, 'flex min-w-0 flex-[999_1_480px] flex-col gap-2 p-4 sm:p-6 [container-type:inline-size]')}>
+    <section aria-label="Bills and pay" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-5 sm:p-6 [container-type:inline-size]')}>
+      {noBills ? <p className="text-sm text-muted-foreground">{noBills}, so this month's bills are not added up.</p> : bills.count === 0 ? <p className="mb-3 text-sm text-muted-foreground">No bills this month.</p> : (
+        <div className="mb-3 flex flex-col gap-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2 className="text-base font-bold">{MONTH_NAMES[Number(today.slice(5, 7)) - 1]} bills</h2>
+              <span className="text-sm text-muted-foreground">{bills.paidCount} of {bills.count} paid, {formatGBP(bills.paid)} of {formatGBP(bills.total)}</span>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <span className={cn(FIGURE, 'text-2xl')}>{formatGBP(bills.left)}</span>
+              <span className="text-sm text-muted-foreground">left to pay</span>
+            </div>
+          </div>
+          <div aria-hidden="true" className={cn('flex', bills.count > 20 ? 'gap-px' : 'gap-1')}>
+            {Array.from({ length: bills.count }, (_, i) => <span key={i} className={cn('h-2 min-w-0 flex-1 rounded-full', i < bills.paidCount ? 'bg-chart-1' : 'bg-muted')} />)}
+          </div>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-bold">Coming up</h2>
         <Link to={pathForTab('forecast')} className={LINK}>60-day forecast →</Link>
@@ -127,7 +148,7 @@ export function ComingUp({ forecast, notReady, today, busy, onTogglePaid }: {
                           'grid size-7 place-items-center rounded-lg border transition-colors duration-150 ease-out',
                           row.paid
                             ? 'border-positive bg-positive text-positive-foreground'
-                            : 'border-border text-transparent [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-primary [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary',
+                            : 'border-input text-transparent [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-primary [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-primary',
                         )}>
                           <Check className="size-4" aria-hidden="true" />
                         </span>

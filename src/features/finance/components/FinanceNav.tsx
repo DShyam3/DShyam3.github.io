@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Briefcase, Landmark, LayoutDashboard, Receipt, Target } from 'lucide-react';
+import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
+import { SEG_BAR, SEG_OFF } from '../next/ui';
 import { sectionChunks } from '../section-chunks';
 import { pathForTab, SURFACES, type SurfaceKey } from '../surfaces';
 
@@ -15,12 +17,16 @@ const ICON: Record<SurfaceKey, typeof LayoutDashboard> = {
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-/** The five sections as a column, on wide screens. */
-export function FinanceSideNav({ active }: { active: SurfaceKey }) {
+/** The five sections as one pill across the top, on wide screens. The black pill slides to the open one. */
+export function FinanceTopNav({ active }: { active: SurfaceKey }) {
+  const row = useRef<HTMLElement>(null);
+  const pill = useRef<HTMLSpanElement>(null);
+  useStretchyIndicator(row, pill, { axis: 'x', activeSelector: '[aria-current="page"]', activeKey: active });
+
   return (
-    <nav aria-label="Finance" className="flex flex-col gap-1">
+    <nav ref={row} aria-label="Finance" className={cn(SEG_BAR, 'relative isolate')}>
+      <span ref={pill} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 -z-10 rounded-full bg-primary opacity-0 will-change-transform" />
       {SURFACES.map(surface => {
-        const Icon = ICON[surface.key];
         const current = surface.key === active;
         return (
           <Link
@@ -29,12 +35,11 @@ export function FinanceSideNav({ active }: { active: SurfaceKey }) {
             onPointerEnter={() => sectionChunks[surface.tabs[0]]()}
             aria-current={current ? 'page' : undefined}
             className={cn(
-              'flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm transition-colors',
+              'inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors duration-150',
               FOCUS,
-              current ? 'bg-primary/10 font-bold text-primary' : 'text-muted-foreground hover:text-foreground',
+              current ? 'text-primary-foreground' : SEG_OFF,
             )}
           >
-            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
             {surface.label}
           </Link>
         );
@@ -43,10 +48,10 @@ export function FinanceSideNav({ active }: { active: SurfaceKey }) {
   );
 }
 
-/** The same five along the bottom, where the sidebar does not fit. */
+/** The same five along the bottom, where the top pill does not fit. */
 export function FinanceBottomNav({ active }: { active: SurfaceKey }) {
   return (
-    <nav aria-label="Finance" className="grid grid-cols-5 border-t border-border bg-card">
+    <nav aria-label="Finance" className="grid grid-cols-5 bg-card shadow-card">
       {SURFACES.map(surface => {
         const Icon = ICON[surface.key];
         const current = surface.key === active;
@@ -59,7 +64,7 @@ export function FinanceBottomNav({ active }: { active: SurfaceKey }) {
               'flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 text-xs tracking-tight transition-colors',
               FOCUS,
               'focus-visible:ring-inset',
-              current ? 'font-bold text-primary' : 'text-muted-foreground',
+              current ? 'font-medium text-foreground' : 'text-muted-foreground',
             )}
           >
             <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
@@ -89,12 +94,13 @@ export function FinanceSubNav({ label, tabs }: { label: string; tabs: readonly S
     const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!nav || !tab) return;
     const [left, right] = [tab.offsetLeft - nav.offsetLeft, tab.offsetLeft - nav.offsetLeft + tab.offsetWidth];
-    if (left < nav.scrollLeft) nav.scrollLeft = left;
-    else if (right > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right - nav.clientWidth;
+    // 12px is the strip's own padding, there so the chosen pill's shadow is not cut off.
+    if (left - 12 < nav.scrollLeft) nav.scrollLeft = left - 12;
+    else if (right + 12 > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = right + 12 - nav.clientWidth;
   }, [activeKey]);
 
   return (
-    <nav ref={row} aria-label={label} className="-mx-1 flex gap-1 overflow-x-auto border-b border-border">
+    <nav ref={row} aria-label={label} className="scrollbar-hide -mx-3 -my-3 flex gap-1 overflow-x-auto px-3 py-4">
       {tabs.map(tab => (
         <Link
           key={tab.key}
@@ -102,10 +108,9 @@ export function FinanceSubNav({ label, tabs }: { label: string; tabs: readonly S
           onPointerEnter={tab.onPointerEnter}
           aria-current={tab.active ? 'page' : undefined}
           className={cn(
-            '-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-2 text-sm sm:px-3 transition-colors',
+            'inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm font-medium transition-colors duration-150',
             FOCUS,
-            'focus-visible:ring-inset',
-            tab.active ? 'border-primary font-bold text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+            tab.active ? 'bg-card text-foreground shadow-card' : SEG_OFF,
           )}
         >
           {tab.label}

@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { executeTool, type Verdict } from '@/lib/finance';
+import { CARD } from '../next/ui';
 import { useScenarioState } from '../useScenarioState';
 import { useFinanceToolContext } from '../useFinanceToolContext';
 
@@ -64,18 +65,18 @@ export default function ScenariosSurface() {
   const delayed = result?.goalImpacts.filter(g => g.monthsDelayed && g.monthsDelayed > 0) ?? [];
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       {/* The whole block is the label, so clicking the caption or the £ focuses
           the field rather than only the thin strip of input beside them. The
           rule lives on the wrapper: putting `border-0 border-b` on the Input
           fought the component's own `border`, and which won depended on
           stylesheet order -- an underline when idle, a full box when focused. */}
-      <label htmlFor="scenario-amount" className="block max-w-md cursor-text space-y-2">
-        <span className="block font-sans text-xs text-muted-foreground">
+      <label htmlFor="scenario-amount" className={cn(CARD, 'block max-w-md cursor-text space-y-2 p-4 sm:p-5')}>
+        <span className="block text-sm text-muted-foreground">
           What happens if I spend
         </span>
-        <span className="flex items-baseline gap-2 border-b border-border/60 transition-colors focus-within:border-foreground">
-          <span aria-hidden className="font-sans text-2xl text-muted-foreground">£</span>
+        <span className="flex items-baseline gap-2 border-b border-border transition-colors focus-within:border-foreground">
+          <span aria-hidden className="text-2xl text-muted-foreground">£</span>
           <Input
             id="scenario-amount"
             inputMode="decimal"
@@ -83,41 +84,41 @@ export default function ScenariosSurface() {
             value={raw}
             onChange={e => setRaw(e.target.value)}
             aria-label="Amount to spend in pounds"
-            className="h-12 flex-1 rounded-none border-0 bg-transparent px-0 font-sans text-3xl font-bold tabular-nums shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+            className="h-12 flex-1 rounded-none border-0 bg-transparent px-0 text-3xl font-medium tabular-nums shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
           />
         </span>
       </label>
 
       {!result ? (
-        <p className="font-sans text-sm text-muted-foreground">
+        <p className="px-1 text-sm text-muted-foreground">
           Enter an amount to see the effect.
         </p>
       ) : (
-        <div className="grid gap-8 lg:grid-cols-3">
-          <section className="space-y-2 lg:col-span-2">
-            <p className={cn('font-sans text-2xl font-bold', VERDICT[result.verdict].tone)}>
+        <div className="grid items-start gap-4 lg:grid-cols-3">
+          <section className={cn(CARD, 'space-y-2 p-4 sm:p-5 lg:col-span-2')}>
+            <p className={cn('text-2xl font-semibold tracking-tight', VERDICT[result.verdict].tone)}>
               {VERDICT[result.verdict].title}
             </p>
-            <p className="font-sans text-sm text-muted-foreground">{VERDICT[result.verdict].blurb}</p>
+            <p className="text-sm text-muted-foreground">{VERDICT[result.verdict].blurb}</p>
 
             <dl className="grid gap-x-8 gap-y-4 pt-4 sm:grid-cols-2">
               <div>
-                <dt className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Left this month after</dt>
-                <dd className={cn('font-sans text-xl font-bold tabular-nums',
+                <dt className="text-xs text-muted-foreground">Left this month after</dt>
+                <dd className={cn('text-xl font-bold tabular-nums',
                   result.freeToSpendAfter < 0 ? 'text-destructive' : 'text-foreground')}>
                   {formatGBP(result.freeToSpendAfter)}
                 </dd>
-                <p className="font-sans text-xs text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {formatGBP(result.dailyAllowanceAfter)} a day for the rest of the month
                 </p>
               </div>
               <div>
-                <dt className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Cash after</dt>
-                <dd className="font-sans text-xl font-bold tabular-nums text-foreground">
+                <dt className="text-xs text-muted-foreground">Cash after</dt>
+                <dd className="text-xl font-bold tabular-nums text-foreground">
                   {formatGBP(result.liquidAfter)}
                 </dd>
                 {result.emergencyShortfall > 0 ? (
-                  <p className="font-sans text-xs text-destructive">
+                  <p className="text-xs text-destructive">
                     {formatGBP(result.emergencyShortfall)} below the emergency fund target
                   </p>
                 ) : null}
@@ -126,10 +127,10 @@ export default function ScenariosSurface() {
 
             {delayed.length > 0 ? (
               <div className="pt-4">
-                <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Goals pushed back</p>
+                <p className="text-xs text-muted-foreground">Goals pushed back</p>
                 <ul className="pt-1">
                   {delayed.map(g => (
-                    <li key={g.id} className="font-sans text-sm text-foreground">
+                    <li key={g.id} className="text-sm text-foreground">
                       {g.name} — {g.monthsDelayed} {g.monthsDelayed === 1 ? 'month' : 'months'}
                     </li>
                   ))}
@@ -138,8 +139,8 @@ export default function ScenariosSurface() {
             ) : null}
 
             <div className="pt-4">
-              <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Instead</p>
-              <ul className="pt-1 font-sans text-sm text-foreground">
+              <p className="text-xs text-muted-foreground">Instead</p>
+              <ul className="pt-1 text-sm text-foreground">
                 {result.maxComfortable > 0 && result.verdict !== 'comfortable' ? (
                   <li>{formatGBP(result.maxComfortable)} would stay comfortable.</li>
                 ) : null}
@@ -159,15 +160,15 @@ export default function ScenariosSurface() {
 
           {/* Every figure above rests on these, and two of them are inferred
               rather than set, so they are stated rather than hidden. */}
-          <section className="space-y-3 border-t border-border/40 pt-6 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
-            <p className="font-sans text-xs uppercase tracking-wider text-muted-foreground">Assumptions</p>
+          <section className={cn(CARD, 'space-y-3 p-4 sm:p-5')}>
+            <h3 className="text-base font-semibold">Assumptions</h3>
             {assumptions.map(a => (
               <div key={a.label}>
                 <div className="flex items-baseline justify-between gap-4">
-                  <span className="font-sans text-sm text-muted-foreground">{a.label}</span>
-                  <span className="font-sans text-sm font-bold tabular-nums text-foreground">{a.value}</span>
+                  <span className="text-sm text-muted-foreground">{a.label}</span>
+                  <span className="text-sm font-bold tabular-nums text-foreground">{a.value}</span>
                 </div>
-                {a.note ? <p className="font-sans text-xs text-muted-foreground">{a.note}</p> : null}
+                {a.note ? <p className="text-xs text-muted-foreground">{a.note}</p> : null}
               </div>
             ))}
           </section>

@@ -141,7 +141,7 @@ export function KeptChart({ input }: { input: UkTaxInput }) {
                   <>
                     <div className="pointer-events-none absolute inset-y-0 border-l border-foreground/60" style={{ left: pct(hover) }} />
                     <div
-                      className="pointer-events-none absolute top-2 z-10 flex flex-col gap-1 whitespace-nowrap rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-sm"
+                      className="pointer-events-none absolute top-2 z-10 flex flex-col gap-1 whitespace-nowrap rounded-xl bg-card px-3 py-2 text-xs shadow-raised"
                       style={hover / max > 0.6 ? { right: `calc(100% - ${pct(hover)} + 8px)` } : { left: `calc(${pct(hover)} + 8px)` }}
                     >
                       <b className="tabular-nums">Next £1 at {formatWholeGBP(hover)}</b>

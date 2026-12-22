@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { Sheet, SheetDescription, SheetTitle } from '@/components/ui/sheet';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { formatDate } from '@/lib/format-date';
 import { estimatePayslipBikTax, formatPayslipLineLabel, groupPayslipLines, type Payslip } from '@/lib/finance/payslip';
 import type { UkPensionMethod, UkTaxRegion } from '@/lib/finance/uk-tax-core';
@@ -9,9 +9,10 @@ import { formatGBP } from '../../utils/calculations';
 import { payBar } from './overview-model';
 import { takenOff } from './payslips-model';
 import { EmployerMark, type EmployerOrg } from './EmployerMark';
+import { Label } from '../ui';
 
 const chip = 'rounded-full px-2 py-1 text-xs';
-const action = 'inline-flex min-h-11 items-center rounded-lg px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+const action = 'inline-flex min-h-11 items-center rounded-full px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 interface Props {
   payslip: Payslip | null;
@@ -92,7 +93,7 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
 
   return (
     <Sheet open={p !== null} onOpenChange={open => { if (!open) onClose(); }}>
-      <SheetContent side="right" className="flex w-full max-w-xl flex-col gap-0 overflow-y-auto p-0 sm:max-w-xl">
+      <PillCardContent className="sm:max-w-xl" bodyClassName="gap-0 p-0 sm:p-0 [&>:first-child:not(form)]:pr-14">
         {p && (
           <>
             <div className="flex min-w-0 flex-col gap-1 border-b border-border p-5 pr-14">
@@ -106,7 +107,7 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
             <div className="flex flex-col gap-5 p-5 text-sm">
               <div className="flex flex-col gap-3">
                 <div className="flex items-baseline justify-between gap-3">
-                  <DotMatrixText text="TAKE-HOME" size="xs" />
+                  <Label>Take-home</Label>
                   <span className="min-w-0 break-all text-3xl font-bold text-positive">{formatGBP(p.net)}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -253,7 +254,7 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
             </div>
           </>
         )}
-      </SheetContent>
+      </PillCardContent>
     </Sheet>
   );
 }

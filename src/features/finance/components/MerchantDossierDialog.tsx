@@ -1,12 +1,12 @@
 import { useMemo } from 'react';
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Bar, BarChart, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
+import { PillCardContent } from '@/components/ui/pill-card';
+import { Bar, BarChart, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
 import { buildMerchantDossier } from '@/lib/finance/tx-fixes';
 import { resolveMerchant } from '@/lib/finance/merchant';
 import { MerchantAvatar } from './MerchantAvatar';
@@ -42,7 +42,7 @@ export function MerchantDossierDialog({
 
   return (
     <Dialog open={Boolean(merchantName)} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:rounded-xl border border-border/40 bg-card max-w-2xl max-h-[85vh] overflow-y-auto p-6 space-y-4">
+      <PillCardContent className="sm:max-w-2xl">
         {dossier && (
           <>
             <DialogHeader>
@@ -54,10 +54,10 @@ export function MerchantDossierDialog({
                   cachedLogo={merchantLogos.get(resolveMerchant(dossier.canonicalName).slug)}
                 />
                 <div className="min-w-0">
-                  <DialogTitle className="text-base font-semibold truncate">
+                  <DialogTitle className="truncate">
                     {dossier.canonicalName}
                   </DialogTitle>
-                  <DialogDescription className="text-xs font-mono text-muted-foreground">
+                  <DialogDescription>
                     {dossier.firstDate && dossier.lastDate
                       ? `${formatDate(dossier.firstDate)} – ${formatDate(dossier.lastDate)} · ${dossier.visitCount} ${dossier.visitCount === 1 ? 'visit' : 'visits'}`
                       : 'No spending visits recorded'}
@@ -67,44 +67,46 @@ export function MerchantDossierDialog({
             </DialogHeader>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-lg border border-border/40 bg-background/40 p-3">
-                <div className="text-xs text-muted-foreground font-mono">Net spend</div>
-                <div className="text-sm font-bold font-mono tabular-nums text-foreground">
+              <div className="rounded-xl bg-well p-3">
+                <div className="text-xs text-muted-foreground">Net spend</div>
+                <div className="text-sm font-bold tabular-nums text-foreground">
                   {formatGBP(dossier.netSpend)}
                 </div>
               </div>
-              <div className="rounded-lg border border-border/40 bg-background/40 p-3">
-                <div className="text-xs text-muted-foreground font-mono">Visits</div>
-                <div className="text-sm font-bold font-mono tabular-nums text-foreground">
+              <div className="rounded-xl bg-well p-3">
+                <div className="text-xs text-muted-foreground">Visits</div>
+                <div className="text-sm font-bold tabular-nums text-foreground">
                   {dossier.visitCount}
                 </div>
               </div>
-              <div className="rounded-lg border border-border/40 bg-background/40 p-3">
-                <div className="text-xs text-muted-foreground font-mono">Avg basket</div>
-                <div className="text-sm font-bold font-mono tabular-nums text-foreground">
+              <div className="rounded-xl bg-well p-3">
+                <div className="text-xs text-muted-foreground">Avg basket</div>
+                <div className="text-sm font-bold tabular-nums text-foreground">
                   {formatGBP(dossier.averageBasket)}
                 </div>
               </div>
-              <div className="rounded-lg border border-border/40 bg-background/40 p-3">
-                <div className="text-xs text-muted-foreground font-mono">Refunds</div>
-                <div className="text-sm font-bold font-mono tabular-nums text-positive">
+              <div className="rounded-xl bg-well p-3">
+                <div className="text-xs text-muted-foreground">Refunds</div>
+                <div className="text-sm font-bold tabular-nums text-positive">
                   {formatGBP(dossier.totalRefunds)}
                 </div>
               </div>
             </div>
 
             {dossier.monthlySeries.length > 1 && (
-              <div className="rounded-lg border border-border/40 bg-background/40 p-4 space-y-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wider font-mono text-muted-foreground">
+              <div className="rounded-xl bg-well p-4 space-y-2">
+                <h4 className="text-xs font-semibold text-muted-foreground">
                   Monthly spend
                 </h4>
                 <div className="h-40 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={dossier.monthlySeries.slice(-24)}>
-                      <XAxis dataKey="month" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
-                      <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} width={48} tickFormatter={v => `£${v}`} />
+                      <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} tickLine={false} axisLine={false} minTickGap={28} />
+                      <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} tickLine={false} axisLine={false} width={48} tickFormatter={v => `£${v}`} />
                       <RechartsTooltip formatter={(v: number) => formatGBP(v)} />
-                      <Bar dataKey="spend" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="spend" radius={[4, 4, 0, 0]}>
+                        {dossier.monthlySeries.slice(-24).map((m, i, all) => <Cell key={m.month} fill="hsl(var(--primary))" fillOpacity={i === all.length - 1 ? 1 : 0.3} />)}
+                      </Bar>
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -112,14 +114,14 @@ export function MerchantDossierDialog({
             )}
 
             <div className="space-y-2">
-              <h4 className="text-xs font-semibold uppercase tracking-wider font-mono text-muted-foreground">
+              <h4 className="text-xs font-semibold text-muted-foreground">
                 All transactions ({dossier.transactions.length})
               </h4>
-              <div className="divide-y divide-border/20 rounded-lg border border-border/40 bg-background/40">
+              <div className="divide-y divide-border rounded-xl bg-well">
                 {dossier.transactions.slice(0, 50).map(tx => {
                   const accountName = accountNameById.get(tx.bankAccountId || tx.accountId || '') ?? '';
                   return (
-                    <div key={tx.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs font-mono">
+                    <div key={tx.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
                       <div className="min-w-0">
                         <div className="text-foreground truncate">{tx.name}</div>
                         <div className="text-muted-foreground truncate">
@@ -138,7 +140,7 @@ export function MerchantDossierDialog({
             </div>
           </>
         )}
-      </DialogContent>
+      </PillCardContent>
     </Dialog>
   );
 }

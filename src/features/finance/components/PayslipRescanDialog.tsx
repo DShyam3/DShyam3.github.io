@@ -13,7 +13,8 @@ import { extractPayslipFromPdf } from '../payslip-pdf';
 import { ShowFiguresButton } from './ShowFiguresButton';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { PillCardContent } from '@/components/ui/pill-card';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { checkPayslip, type Payslip } from '@/lib/finance';
 import { formatDate } from '@/lib/format-date';
@@ -163,18 +164,17 @@ export function PayslipRescanDialog({ open, onOpenChange }: {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent
+      <PillCardContent
         data-reveal-figures={revealFigures ? 'true' : undefined}
-        className="sm:rounded-lg border border-border/40 bg-card max-w-2xl p-6 font-mono"
-      >
+       className="sm:max-w-2xl">
         <DialogHeader>
           <div className="flex items-center justify-between gap-2 pr-8">
-            <DialogTitle className="text-sm uppercase tracking-wider font-semibold text-foreground">
+            <DialogTitle>
               Re-scan stored PDFs
             </DialogTitle>
             <ShowFiguresButton shown={revealFigures} onToggle={() => setRevealFigures(v => !v)} className="text-xs" />
           </div>
-          <DialogDescription className="text-xs text-muted-foreground">
+          <DialogDescription>
             Reads archived payslip PDFs in this tab and lists new figures.
           </DialogDescription>
         </DialogHeader>
@@ -196,7 +196,7 @@ export function PayslipRescanDialog({ open, onOpenChange }: {
           {rows.length > 0 && (
             <div className="space-y-2 max-h-[45dvh] overflow-y-auto pr-1">
               {rows.map((row, index) => (
-                <div key={row.existing.id} className="flex items-start gap-3 rounded-lg border border-border/40 bg-card/40 px-3 py-2">
+                <div key={row.existing.id} className="flex items-start gap-3 rounded-xl bg-well px-3 py-2">
                   <span className="flex h-4 shrink-0 items-center">
                     <Checkbox
                       checked={row.include}
@@ -223,7 +223,7 @@ export function PayslipRescanDialog({ open, onOpenChange }: {
         </div>
 
         <DialogFooter className="pt-2">
-          <Button variant="outline" type="button" onClick={() => onOpenChange(false)} className="rounded-lg text-xs h-8">
+          <Button variant="outline" type="button" onClick={() => onOpenChange(false)}>
             Close
           </Button>
           {rows.length > 0 && (
@@ -231,14 +231,13 @@ export function PayslipRescanDialog({ open, onOpenChange }: {
               type="button"
               disabled={selected.length === 0 || isScanning || isSaving}
               onClick={() => void handleApply()}
-              className="rounded-lg bg-primary text-primary-foreground text-xs h-8"
-            >
+           >
               <Check className="h-3.5 w-3.5" aria-hidden="true" />
               {isSaving ? 'Updating…' : `Apply ${selected.length} update${selected.length === 1 ? '' : 's'}`}
             </Button>
           )}
         </DialogFooter>
-      </DialogContent>
+      </PillCardContent>
     </Dialog>
   );
 }

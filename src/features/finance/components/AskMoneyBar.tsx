@@ -93,7 +93,7 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
           onBlur={() => setTimeout(() => setFocused(false), 150)}
           onChange={e => setQuery(e.target.value)}
           placeholder="Ask your money anything… (e.g. 'Tesco 2025', 'Active subscriptions', 'ISA & Pension')"
-          className="pl-11 pr-9 h-11 rounded-2xl bg-card/80 border-border/50 text-sm font-sans shadow-sm"
+          className="h-11 rounded-full border-transparent bg-card pl-11 pr-9 shadow-card"
         />
         {query && (
           <button
@@ -115,7 +115,7 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
               type="button"
               onMouseDown={e => e.preventDefault()}
               onClick={() => { setQuery(prompt); setSubmitted(prompt); }}
-              className="inline-flex items-center gap-1 rounded-full border border-border/40 bg-card/70 px-3 py-1 text-xs font-sans text-muted-foreground hover:text-foreground hover:border-border/80 transition-colors"
+              className="inline-flex min-h-9 items-center gap-1 rounded-full bg-card px-3 text-xs text-muted-foreground shadow-card transition-colors hover:text-foreground [@media(pointer:coarse)]:min-h-11"
             >
               <Sparkles className="h-3 w-3 text-primary" />
               <span>{prompt}</span>
@@ -125,15 +125,15 @@ export function AskMoneyBar({ balance }: { balance: BalanceForecastState }) {
       )}
 
       {answer && (
-        <div className="rounded-2xl border border-primary/20 bg-card/90 p-4 space-y-2 shadow-sm">
-          <div className="text-sm font-semibold text-foreground font-sans">{answer.headline}</div>
-          <p className="text-xs text-muted-foreground font-sans">{answer.detail}</p>
+        <div className="space-y-2 rounded-2xl bg-card p-4 shadow-card sm:p-5">
+          <div className="text-sm font-semibold text-foreground">{answer.headline}</div>
+          <p className="text-xs text-muted-foreground">{answer.detail}</p>
           {answer.rows && answer.rows.length > 0 && (
-            <div className="divide-y divide-border/20 pt-2">
+            <div className="divide-y divide-border pt-2">
               {answer.rows.map(row => (
                 <div key={row.label} className="flex items-center justify-between gap-3 py-2 text-xs">
-                  <span className="font-sans text-muted-foreground truncate">{row.label}</span>
-                  <span className="font-mono text-foreground font-semibold tabular-nums shrink-0">{row.value}</span>
+                  <span className="text-muted-foreground truncate">{row.label}</span>
+                  <span className="text-foreground font-semibold tabular-nums shrink-0">{row.value}</span>
                 </div>
               ))}
             </div>
