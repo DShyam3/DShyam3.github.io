@@ -16,7 +16,7 @@ Updated 2026-12-23. Branch `claude/finance-five-tabs`, pushed to `main`.
 - iPhone Safari Simulator covered pinch and labels. Check wheel, Mac Safari trackpad gestures, physical phones, signed-in import and link or track saves live. Fast zoom can outrun tiles. Nearby labels depend on coverage and can miss on coasts. Invalid track fallback has test coverage only.
 ## Finance logos (on `main`)
 - One rounded-square mark across Finance (`MARK_SHAPE`); own transfers wear the bank's logo (`payee-mark.ts`, `usePaymentBank`). The calendar uses them.
-- `merchant-logo-cache` v28 is deployed but has not run: until the owner's next bank sync HMRC keeps its wrong picture and new chains show initials.
+- `merchant-logo-cache` v28 ran on 2026-12-23: HMRC is right, and 30 of the 31 new chains have a logo, each looked at. Taco Bell, EE and Vue have no icon at Brandfetch and show initials. Only a sync pressed in the app fetches logos; the nightly one does not.
 ## Live since 2026-12-22, still open
 - `20261222120000_finance_transaction_splits.sql` is on hosted since 2026-12-23 and matches the local stack; no payment has been split there yet.
 - `supabase db push` had refused while `20261221210000_travel_planner` was not on `main`. It is now, and both Finance files are recorded, so a dry run should list nothing.
@@ -26,7 +26,6 @@ Updated 2026-12-23. Branch `claude/finance-five-tabs`, pushed to `main`.
 Income on one page. `REHAUL_PLAN.md`, "Finance redesign — what is left", items a to f.
 
 ## Blockers and owner decisions
-- Owner to run a bank sync; then check `finance_merchant_logos` for HMRC and the new chains.
 - Owner to pick the price source for investments (blocks Net worth).
 - Owner: Supabase's Postgres minor upgrade from the dashboard. Not offered on 2026-12-21; raise again from January 2027 with a fresh copy. Afterwards `supabase link`, then rebuild the local stack.
 - Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top shops on Shops.
