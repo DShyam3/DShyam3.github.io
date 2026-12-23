@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /** The pieces the finance pages share. */
@@ -46,3 +47,20 @@ export const Seg = ({ on, onClick, children }: { on: boolean; onClick: () => voi
     {children}
   </button>
 );
+
+/** The pressable face of a row in a card. End it with a chevron: down when it opens here, right when it leads to a card or a page. */
+export const ROW = 'flex min-h-14 w-full min-w-0 items-center gap-3 rounded-lg py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+/** A row that opens in place, the one way a list opens in Finance. Goes in a `ul`; every row opens and closes by itself, so nothing moves under the finger. */
+export function OpenRow({ open, onToggle, face, children }: { open: boolean; onToggle: () => void; face: ReactNode; children: ReactNode }) {
+  const id = useId();
+  return (
+    <li className="border-t border-border first:border-t-0">
+      <button type="button" aria-expanded={open} aria-controls={open ? id : undefined} onClick={onToggle} className={ROW}>
+        <span className="min-w-0 flex-1">{face}</span>
+        <ChevronDown aria-hidden="true" className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-180')} />
+      </button>
+      {open && <div id={id} className="mb-3 min-w-0 rounded-xl bg-well p-3 sm:p-4">{children}</div>}
+    </li>
+  );
+}
