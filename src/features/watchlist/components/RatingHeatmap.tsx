@@ -156,10 +156,10 @@ function RankedHighlights({
   return (
     <div
       className={cn(
-        'grid grid-cols-1 gap-3',
-        layout === 'side-by-side' && 'border-t border-border/60 pt-3 sm:grid-cols-2 sm:gap-4',
-        layout === 'stacked' && 'border-t border-border/60 pt-3',
-        layout === 'beside' && 'border-t border-border/60 pt-3 sm:border-t-0 sm:pt-1',
+        'grid grid-cols-1 gap-4',
+        layout === 'side-by-side' && 'border-t border-border/60 pt-4 sm:grid-cols-2',
+        layout === 'stacked' && 'border-t border-border/60 pt-4',
+        layout === 'beside' && 'border-t border-border/60 pt-4 sm:border-t-0 sm:pt-1',
       )}
     >
       {top3.length > 0 && renderList('Highest Rated', top3)}
@@ -184,7 +184,7 @@ function HorizontalBestToWorst({
   const scale = sourceScale(source);
 
   return (
-    <div className="space-y-2 border-t border-border/60 pt-3">
+    <div className="space-y-2 border-t border-border/60 pt-4">
       <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
         <span>Best</span>
         {bottom3.length > 0 && <span>Worst</span>}
@@ -203,7 +203,7 @@ function HorizontalBestToWorst({
               title={`${entry.code}: ${entry.title} — ${formatHeatmapScore(entry.score, source)}`}
               aria-label={`${entry.code} ${entry.title}, ${formatHeatmapScore(entry.score, source)}`}
               className={cn(
-                'flex cursor-pointer flex-col items-center justify-center rounded-md px-1 py-2 text-center transition-[transform,box-shadow,filter] duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-110 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'flex !min-w-0 cursor-pointer flex-col items-center justify-center rounded-md px-1 py-2 text-center transition-[transform,box-shadow,filter] duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:-translate-y-0.5 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-110 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 band.cellClass,
               )}
             >
@@ -307,7 +307,8 @@ export function EpisodeRatingHeatmap({
         }
         onClick={() => onOpenSeason(seasonNumber)}
         className={cn(
-          'inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded px-1 py-1 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'inline-flex w-full !min-w-0 cursor-pointer items-center justify-center gap-1 rounded py-1 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          matrix.seasons.length <= 8 && 'px-1',
           isActive
             ? 'bg-foreground text-background'
             : 'text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary',
@@ -350,7 +351,7 @@ export function EpisodeRatingHeatmap({
             : `Season ${seasonNumber} Episode ${episodeNumber}, ${cell.title}, ${cell.score != null ? `${cell.score.toFixed(1)} out of 10` : 'unrated'}${watched ? ', watched' : ''}`
         }
         className={cn(
-          'relative flex h-full w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-sm font-semibold transition-[transform,box-shadow,filter,opacity] duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.06] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-110 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'relative flex h-full w-full !min-w-0 cursor-pointer flex-col items-center justify-center rounded-sm font-semibold transition-[transform,box-shadow,filter,opacity] duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.06] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-110 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           matrix.seasons.length > 8 ? 'text-[10px]' : 'text-xs',
           masked ? 'bg-muted/60 text-muted-foreground' : band.cellClass,
           selectedSeason != null && !inActiveSeason && 'opacity-75',
@@ -370,7 +371,7 @@ export function EpisodeRatingHeatmap({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SourceSwitcher
           options={EPISODE_SOURCE_OPTIONS}
@@ -388,9 +389,9 @@ export function EpisodeRatingHeatmap({
         </div>
       </div>
 
-      <div className={cn(dockSideBeside ? 'grid grid-cols-1 gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-stretch' : 'space-y-3')}>
+      <div className={cn(dockSideBeside ? 'grid grid-cols-1 gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-stretch' : 'space-y-4')}>
         {asTiles ? (
-          <div className="space-y-3 font-mono text-xs tabular-nums">
+          <div className="space-y-4 font-mono text-xs tabular-nums">
             {matrix.seasons.map((seasonNumber) => {
               const avg = matrix.seasonAverages.get(seasonNumber) ?? null;
               return (
@@ -416,7 +417,8 @@ export function EpisodeRatingHeatmap({
             })}
           </div>
         ) : (
-          <div className={cn(dockSideBeside && 'sm:flex sm:flex-col')}>
+          // With many seasons the columns reach their floor on a phone, so the grid scrolls sideways.
+          <div className={cn(dockSideBeside ? 'sm:flex sm:flex-col' : '-m-1 overflow-x-auto p-1')}>
             <div
               role="grid"
               aria-label="Episode ratings heatmap"
@@ -427,10 +429,10 @@ export function EpisodeRatingHeatmap({
               style={{
                 gridTemplateColumns: dockSideBeside && !narrow
                   ? `1.75rem repeat(${matrix.seasons.length}, 2.4rem)`
-                  : `1.75rem repeat(${matrix.seasons.length}, minmax(0, 1fr))`,
+                  : `1.75rem repeat(${matrix.seasons.length}, minmax(1.5rem, 1fr))`,
                 gridTemplateRows: dockSideBeside
                   ? `auto auto repeat(${matrix.maxEpisode}, minmax(2rem, 1fr))`
-                  : `auto auto repeat(${matrix.maxEpisode}, 1.85rem)`,
+                  : `auto auto repeat(${matrix.maxEpisode}, minmax(1.85rem, auto))`,
               }}
             >
               {/* Header row */}
@@ -463,7 +465,7 @@ export function EpisodeRatingHeatmap({
                 );
               })}
 
-              {/* Episode rows — equal height, zero scrollbars */}
+              {/* Episode rows: `auto` lets a row grow to the 44px touch height, or cells overlap. */}
               {episodeNumbers.flatMap((episodeNumber) => [
                 <div
                   key={`ep-label-${episodeNumber}`}
@@ -481,7 +483,7 @@ export function EpisodeRatingHeatmap({
         )}
 
         {sideContent ? (
-          <div className={cn('min-w-0', dockSideBeside && 'border-t border-border/60 pt-3 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0')}>
+          <div className={cn('min-w-0 border-t border-border/60 pt-4', dockSideBeside && 'sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0')}>
             {sideContent}
           </div>
         ) : null}
@@ -575,7 +577,7 @@ export function FranchiseRatingHeatmap({
         } : undefined}
       />
 
-      <div className="space-y-2 border-t border-border/60 pt-3">
+      <div className="space-y-2 border-t border-border/60 pt-4">
         <h5 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
           All Instalments ({summary.totalCount})
         </h5>

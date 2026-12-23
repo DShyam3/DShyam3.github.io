@@ -205,4 +205,12 @@ describe('SeasonEpisodeList', () => {
     const three = renderList({ seasons: [...multiSeasonFixture, { ...multiSeasonFixture[1], id: 103, season_number: 3 }] });
     expect(three).toContain('role="grid"');
   });
+
+  it('lets rows grow and columns shrink past the 44px touch minimum, so cells never overlap', () => {
+    const six = renderList({
+      seasons: Array.from({ length: 6 }, (_, i) => ({ ...multiSeasonFixture[0], id: i + 1, season_number: i + 1 })),
+    });
+    expect(six).toContain('repeat(3, minmax(1.85rem, auto))');
+    expect(six).toContain('!min-w-0');
+  });
 });

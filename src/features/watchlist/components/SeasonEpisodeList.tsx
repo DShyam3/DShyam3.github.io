@@ -156,7 +156,7 @@ export function SeasonEpisodeList({
     (currentWatchedCount > 0 || currentSeason.personal_rating != null);
 
   const activeSeasonPanel = currentSeason ? (
-    <div className="space-y-2">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-baseline gap-x-2">
           <span className="font-mono text-xs font-semibold text-foreground">
@@ -333,7 +333,7 @@ export function SeasonEpisodeList({
       )}
 
       {showSeasonRatingStrip && onRate && (
-        <div className="space-y-1 border-t border-border/50 pt-2">
+        <div className="space-y-1 border-t border-border/50 pt-4">
           <PersonalRating
             key={currentSeason.season_number}
             label={`Season ${currentSeason.season_number} overall rating`}
@@ -410,7 +410,7 @@ export function SeasonEpisodeList({
   ) : null;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {hasPlottableSeasons ? (
         <EpisodeRatingHeatmap
           seasons={seasons}
@@ -431,7 +431,7 @@ export function SeasonEpisodeList({
           sideContent={activeSeasonPanel}
         />
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
             {seasons.map((season) => {
               const label = season.season_number === 0 ? 'Specials' : `S${season.season_number}`;

@@ -442,7 +442,9 @@ website right?"
 | 32px | `space-y-8` | Between whole sections of a page that each have a heading of their own |
 
 12px (`gap-3`) is for the parts of one row, such as a mark, a name and an amount.
-There is no 20px step.
+There is no 20px step. The cells of one heatmap and the rows of one list sit 4px apart (`gap-1`). A cell that is a button lets its row grow (`minmax(…, auto)`) and sets `!min-w-0`:
+the 44px touch rule otherwise draws cells over each other (owner, 23 December 2026:
+"this doesn't look good").
 
 | Container | Padding |
 |---|---|

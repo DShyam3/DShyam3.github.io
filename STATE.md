@@ -2,8 +2,9 @@
 Updated 2026-12-23. Branch `claude/gracious-cori-0jlqmk`.
 
 ## This round (2026-12-23)
-- Phone heatmap: one or two seasons' episode ratings wrap as tiles, up to five across, under 640px; three or four keep the grid at full width. Desktop and 5+ seasons unchanged; watched rows the same height as the rest.
-- Merged to `main` with the owner's yes; the push deploys the site.
+- Phone heatmap: one or two seasons' episode ratings wrap as tiles, up to five across, under 640px; three or more keep the grid at full width. Watched rows the same height as the rest.
+- Rating cells no longer overlap on touch screens (five or more seasons; tablets too). With many seasons the grid scrolls sideways, and its E labels scroll away with it. The section follows the 16px spacing step; the rest of the inspector sheet has not been checked against the steps, and still has 12px gaps.
+- The tiles are on `main` and live. The overlap and spacing fix is pushed to this branch only: not on `main`, not live.
 
 ## Owner decisions waiting
 - Investment price source (blocks Net worth).
@@ -39,7 +40,6 @@ Updated 2026-12-23. Branch `claude/gracious-cori-0jlqmk`.
 - Tooling: `supabase/sql-tests` and the drift check run by hand, not in CI; older worktrees still say `major_version = 15`.
 - Travel: wheel and Safari trackpad pinch; hex zoom, names and globe untested on Safari, phones and signed in; signed-in import and saves not tried; photo heatmap and hosted privacy (8.F); invalid track fallback tested only.
 - Watchlist: add-dialog status not seen live; Discover Series fill can reach twelve before later pages; Discover live Revert, batch skip, second device; home-platform ranking on a phone.
-- Watchlist, found 2026-12-23 and older than that round, not fixed: on a phone, a series with five or more seasons draws its rating cells overlapping, because the 44px minimum is larger than the cell.
 - TV library and Places: signed-in speed; boarding pass and dark mode; physical phones.
 - Connections, loading and News: a 3 s wait can still be hit on two loads within 20 s; about 1 in 10 fresh Chrome visits fail one file once (`net::ERR_FAILED`, retry loads it); the 2026-12-17 News table write is unexplained.
 - Service worker: in-app browser registration failure unresolved; iOS Safari, offline edit replay and real devices unverified.
@@ -52,4 +52,4 @@ b. The money calendar feed (`.ics`): the owner decides whether amounts go in.
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| Phone heatmap tiles | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,592 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, findings fixed |
+| Phone heatmap tiles | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,593 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, findings fixed |
