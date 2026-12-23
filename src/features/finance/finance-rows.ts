@@ -189,13 +189,14 @@ export const goalRow = (g: Goal, profileId: string) => ({
 // ─── Memberships ────────────────────────────────────────────────────────────
 
 export const membershipFromRow = (m: Pick<Tables<'finance_memberships'>,
-  'id' | 'name' | 'type' | 'status' | 'annual_fee' | 'use_case'>): Membership => ({
+  'id' | 'name' | 'type' | 'status' | 'annual_fee' | 'use_case' | 'renews_on'>): Membership => ({
   id: m.id,
   name: m.name,
   type: asMembershipType(m.type),
   status: m.status || '',
   annualFee: Number(m.annual_fee) || 0,
   useCase: m.use_case || undefined,
+  renewsOn: m.renews_on || undefined,
 });
 
 export const membershipRow = (m: Membership, profileId: string) => ({
@@ -207,6 +208,7 @@ export const membershipRow = (m: Membership, profileId: string) => ({
   status: m.status || null,
   annual_fee: m.annualFee,
   use_case: m.useCase || null,
+  renews_on: m.renewsOn || null,
 }) satisfies TablesInsert<'finance_memberships'>;
 
 // ─── Debts ──────────────────────────────────────────────────────────────────

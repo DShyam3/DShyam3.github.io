@@ -1,278 +1,197 @@
-import React, { useState } from 'react';
-import { useToast } from '@/hooks/use-toast';
-import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
-import { useFinanceData } from '../FinanceDataContext';
+import { useState, type CSSProperties } from 'react';
+import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { PillCardContent } from '@/components/ui/pill-card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Membership } from '@/features/finance/finance-types';
-import { formatGBP } from '@/features/finance/utils/calculations';
-import { Edit2, Plus, Trash2 } from 'lucide-react';
+import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
+import { useToast } from '@/hooks/use-toast';
+import { toISODate } from '@/lib/finance/dates';
+import { membershipDate } from '@/lib/finance/membership-date';
+import { membershipFees, type MembershipFee } from '@/lib/finance/membership-fees';
+import type { Membership } from '@/lib/finance/types';
+import { formatDayMonth } from '@/lib/format-date';
+import { cn } from '@/lib/utils';
+import { useFinanceData } from '../FinanceDataContext';
+import { editedFields } from '../save-safety';
+import { useThings } from '../next/links/context';
+import { shopKey } from '../next/links/things';
+import { KINDS, MembershipSheet } from '../next/memberships/MembershipSheet';
+import { CARD, FIGURE, OpenRow } from '../next/ui';
+import { formatGBP, formatWholeGBP } from '../utils/calculations';
+import { MerchantAvatar } from './MerchantAvatar';
 
+const pounds = (amount: number) => (Number.isInteger(amount) ? formatWholeGBP(amount) : formatGBP(amount));
+const percent = (share: number) => (share < 1 ? '<1%' : `${Math.round(share)}%`);
+
+/** A table's columns, once the card is wide enough for one: logo, name, type, tier, use, date, bar, share, fee. */
+const COLUMNS = '[@container(min-width:54rem)]:grid [@container(min-width:54rem)]:grid-cols-[2.25rem_minmax(0,1.6fr)_4rem_minmax(0,1.2fr)_minmax(0,1.6fr)_8.5rem_3rem_2.25rem_var(--fee)] [@container(min-width:54rem)]:items-center [@container(min-width:54rem)]:gap-x-3';
+
+/** Every scheme and club held, dearest first. */
 export default function MembershipsSection() {
+  const { memberships, setMemberships, saveDataToSupabase, currentLoadGenerations, fetchSupabaseData } = useFinanceData();
   const { toast } = useToast();
   const { askDelete, deleteDialog } = useDeleteConfirm();
-  const {
-    bankAccounts,
-    creditScores,
-    memberships,
-    saveDataToSupabase,
-    setMemberships,
-  } = useFinanceData();
+  const [open, setOpen] = useState<readonly string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [sheet, setSheet] = useState<{ membership?: Membership; id: string; open: boolean; key: number }>({ id: '', open: false, key: 0 });
+  const show = (membership?: Membership) => {
+    // One id for the whole time the card is open, so an add tried twice is still one membership.
+    const id = membership?.id ?? `m_${Date.now()}`;
+    setSheet(now => ({ membership, id, open: true, key: now.key + 1 }));
+  };
+  // By its key: a save that ends late closes its own card, not one opened since.
+  const close = (key: number) => setSheet(now => (now.key === key ? { ...now, open: false } : now));
+  const { total, free, rows } = membershipFees(memberships);
 
-  const [isAddMembershipOpen, setIsAddMembershipOpen] = useState(false);
-  const [isEditMembershipOpen, setIsEditMembershipOpen] = useState(false);
-  const [activeMembership, setActiveMembership] = useState<Membership | null>(null);
-  const [newMembership, setNewMembership] = useState<Omit<Membership, 'id' | 'annualFee'> & { annualFee: number | ''; }>({
-    name: '',
-    type: 'points',
-    status: 'Active',
-    annualFee: '',
-    useCase: '',
-  });
+  /** `builtAt` is the load `updated` was made from. */
+  const save = async (updated: Membership[], done: string, builtAt: ReturnType<typeof currentLoadGenerations>, card?: number): Promise<void> => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const saved = await saveDataToSupabase('accounts', { memberships: updated }, builtAt);
+      // Another device's list may have loaded meanwhile, and it knows better than this one.
+      if (!saved || currentLoadGenerations().finance_memberships !== builtAt.finance_memberships) await fetchSupabaseData({ skipStaticReference: true });
+      else setMemberships(current => (current === memberships ? updated : current));
+      // A failed save has its own message, and the card stays open to try again.
+      if (!saved) return;
+      if (card !== undefined) close(card);
+      toast({ title: done });
+    } finally {
+      setSaving(false);
+    }
+  };
 
-  const handleAddMembership = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMembership.name) {
-      toast({ title: 'Error', description: 'Please enter membership name.', variant: 'destructive' });
+  const store = (fields: Omit<Membership, 'id'>) => {
+    const { membership, id, key } = sheet;
+    const held = memberships.some(m => m.id === id);
+    if (membership && !held) {
+      toast({ title: 'Membership no longer there', description: 'It was deleted while this was open.', variant: 'destructive' });
       return;
     }
-    const created: Membership = {
-      ...newMembership,
-      annualFee: newMembership.annualFee === '' ? 0 : newMembership.annualFee,
-      id: 'm_' + Date.now(),
-    };
-    const updated = [...memberships, created];
-    setMemberships(updated);
-    saveDataToSupabase('accounts', { bankAccounts, memberships: updated, creditScores });
-    setIsAddMembershipOpen(false);
-    setNewMembership({ name: '', type: 'points', status: 'Active', annualFee: '', useCase: '' });
-    toast({ title: 'Membership Added', description: `Added "${created.name}".` });
+    // Only what was changed here, over the membership as it is now.
+    const changed = membership ? editedFields<Omit<Membership, 'id'>>(membership, fields) : fields;
+    void save(
+      held ? memberships.map(m => (m.id === id ? { ...m, ...changed } : m)) : [...memberships, { ...fields, id }],
+      membership ? 'Membership saved' : 'Membership added',
+      currentLoadGenerations(),
+      key,
+    );
   };
-
-  const handleEditMembership = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeMembership) return;
-    const updated = memberships.map(m => m.id === activeMembership.id ? activeMembership : m);
-    setMemberships(updated);
-    saveDataToSupabase('accounts', { bankAccounts, memberships: updated, creditScores });
-    setIsEditMembershipOpen(false);
-    setActiveMembership(null);
-    toast({ title: 'Membership Updated', description: 'Membership details saved.' });
-  };
-
-  const performDeleteMembership = (id: string) => {
-    const updated = memberships.filter(m => m.id !== id);
-    setMemberships(updated);
-    saveDataToSupabase('accounts', { bankAccounts, memberships: updated, creditScores });
-    toast({ title: 'Membership Deleted', description: 'Membership removed.' });
-  };
-
-  const handleDeleteMembership = (id: string) =>
-    askDelete({
-      name: memberships.find(m => m.id === id)?.name,
-      onConfirm: () => performDeleteMembership(id),
-    });
 
   return (
-    <>
-      <div className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
-              Memberships
-            </h3>
-          </div>
-          <Button onClick={() => setIsAddMembershipOpen(true)} className="shrink-0 self-start sm:self-auto">
-            <Plus className="h-3.5 w-3.5" /> Add membership
-          </Button>
+    <section
+      aria-labelledby="memberships"
+      className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-5')}
+      // One width for every fee, so the figures and the bars line up. The type is one width too.
+      style={{ '--fee': `${Math.max(4, ...rows.map(r => pounds(r.membership.annualFee).length))}ch` } as CSSProperties}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 id="memberships" className="text-base font-semibold">Memberships</h3>
+          {rows.length > 0 ? (
+            <>
+              <p className="flex flex-wrap items-baseline gap-x-2">
+                <span className={cn(FIGURE, 'text-2xl')}>{pounds(total)}</span>
+                <span className="text-sm text-muted-foreground">a year</span>
+              </p>
+              <p className="text-xs text-muted-foreground">{rows.length} held, {free === rows.length ? 'all' : free || 'none'} free</p>
+            </>
+          ) : <p className="text-sm text-muted-foreground">None added yet</p>}
         </div>
-
-        <div className="surface-card min-w-0 overflow-x-auto p-4 sm:p-5">
-          <table className="min-w-[640px] w-full text-xs text-left border-collapse">
-            <thead>
-              <tr className="border-b border-border text-muted-foreground font-semibold">
-                <th className="py-3 px-3 whitespace-nowrap">Name</th>
-                <th className="py-3 px-3 whitespace-nowrap">Type</th>
-                <th className="py-3 px-3 whitespace-nowrap">Status / Points</th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">Annual Fee</th>
-                <th className="py-3 px-3 whitespace-nowrap">Use Case</th>
-                <th className="py-3 px-3 text-center whitespace-nowrap">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {memberships.map(membership => (
-                <tr key={membership.id} className="hover:bg-muted/60 transition-colors">
-                  <td className="py-3 px-3 font-semibold text-foreground">{membership.name}</td>
-                  <td className="py-3 px-3 capitalize">{membership.type}</td>
-                  <td className="py-3 px-3">{membership.status}</td>
-                  <td className="py-3 px-3 text-right">{formatGBP(membership.annualFee)}</td>
-                  <td className="py-3 px-3 text-muted-foreground truncate max-w-[200px]">{membership.useCase || '—'}</td>
-                  <td className="py-3 px-3 text-center">
-                    <div className="flex justify-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => {
-                          setActiveMembership(membership);
-                          setIsEditMembershipOpen(true);
-                        }}
-                        aria-label={`Edit ${membership.name}`}
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                      >
-                        <Edit2 className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDeleteMembership(membership.id)}
-                        aria-label={`Delete ${membership.name}`}
-                        className="h-8 w-8 text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {memberships.length === 0 && (
-                <tr>
-                  <td colSpan={6} className="text-center py-6 italic text-muted-foreground">No reward memberships added.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        <Button variant="outline" aria-label="Add membership" onClick={() => show()}><Plus aria-hidden="true" />Add</Button>
       </div>
-
-      {/* Add Membership Dialog */}
-      <Dialog open={isAddMembershipOpen} onOpenChange={setIsAddMembershipOpen}>
-        <PillCardContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Add Reward Membership</DialogTitle>
-            <DialogDescription>Add a new point, loyalty or reward system.</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleAddMembership} className="space-y-4 py-2">
-            <div className="space-y-1">
-              <Label htmlFor="mem-name" className="text-xs text-muted-foreground">Membership Program</Label>
-              <Input
-                id="mem-name"
-                placeholder="e.g. Tesco Clubcard"
-                value={newMembership.name}
-                onChange={(e) => setNewMembership({ ...newMembership, name: e.target.value })}
-                required
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="mem-type" className="text-xs text-muted-foreground">Program Type</Label>
-              <Select
-                value={newMembership.type}
-                onValueChange={(val) => setNewMembership({ ...newMembership, type: val as Membership['type'] })}
-              >
-                <SelectTrigger id="mem-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="points">Points Program</SelectItem>
-                  <SelectItem value="cashback">Cashback Reward</SelectItem>
-                  <SelectItem value="miles">Airline Miles</SelectItem>
-                  <SelectItem value="perks">Exclusive Perks</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="mem-status" className="text-xs text-muted-foreground">Status / Tier / Point Count</Label>
-              <Input
-                id="mem-status"
-                placeholder="e.g. Silver Tier (1200 points)"
-                value={newMembership.status}
-                onChange={(e) => setNewMembership({ ...newMembership, status: e.target.value })}
-                required
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="mem-fee" className="text-xs text-muted-foreground">Annual Fee (£)</Label>
-              <Input
-                id="mem-fee"
-                type="number"
-                placeholder="e.g. 0"
-                value={newMembership.annualFee}
-                onChange={(e) => setNewMembership({ ...newMembership, annualFee: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 })}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="mem-use" className="text-xs text-muted-foreground">Primary Use Case</Label>
-              <Input
-                id="mem-use"
-                placeholder="e.g. Grocery cash savings"
-                value={newMembership.useCase}
-                onChange={(e) => setNewMembership({ ...newMembership, useCase: e.target.value })}
-              />
-            </div>
-            <DialogFooter className="pt-4">
-              <Button variant="outline" type="button" onClick={() => setIsAddMembershipOpen(false)}>Cancel</Button>
-              <Button type="submit">Save Program</Button>
-            </DialogFooter>
-          </form>
-        </PillCardContent>
-      </Dialog>
-
-      {/* Edit Membership Dialog */}
-      <Dialog open={isEditMembershipOpen} onOpenChange={setIsEditMembershipOpen}>
-        <PillCardContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Edit Reward Program</DialogTitle>
-            <DialogDescription>Update loyalty account details.</DialogDescription>
-          </DialogHeader>
-          {activeMembership && (
-            <form onSubmit={handleEditMembership} className="space-y-4 py-2">
-              <div className="space-y-1">
-                <Label htmlFor="edit-mem-name" className="text-xs text-muted-foreground">Program Name</Label>
-                <Input
-                  id="edit-mem-name"
-                  value={activeMembership.name}
-                  onChange={(e) => setActiveMembership({ ...activeMembership, name: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="edit-mem-status" className="text-xs text-muted-foreground">Status / Tier</Label>
-                <Input
-                  id="edit-mem-status"
-                  value={activeMembership.status}
-                  onChange={(e) => setActiveMembership({ ...activeMembership, status: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="edit-mem-fee" className="text-xs text-muted-foreground">Annual Fee (£)</Label>
-                <Input
-                  id="edit-mem-fee"
-                  type="number"
-                  value={activeMembership.annualFee}
-                  onChange={(e) => setActiveMembership({ ...activeMembership, annualFee: parseFloat(e.target.value) || 0 })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="edit-mem-use" className="text-xs text-muted-foreground">Primary Use Case</Label>
-                <Input
-                  id="edit-mem-use"
-                  value={activeMembership.useCase || ''}
-                  onChange={(e) => setActiveMembership({ ...activeMembership, useCase: e.target.value })}
-                />
-              </div>
-              <DialogFooter className="pt-4">
-                <Button variant="outline" type="button" onClick={() => setIsEditMembershipOpen(false)}>Cancel</Button>
-                <Button type="submit">Save Changes</Button>
-              </DialogFooter>
-            </form>
-          )}
-        </PillCardContent>
-      </Dialog>
+      {rows.length > 0 && (
+        <>
+          <div aria-hidden="true" className={cn(COLUMNS, 'hidden border-b border-border pb-2 pr-7 pt-3 text-sm text-muted-foreground [&>span]:text-xs')}>
+            <span className="col-span-2">Name</span><span>Type</span><span>Tier or points</span><span>Used for</span><span>Renews or runs out</span>
+            <span className="col-span-2 text-right">Of all fees</span><span className="text-right">A year</span>
+          </div>
+          <ul className="-mb-2 pt-2 [@container(min-width:54rem)]:pt-0">
+            {rows.map(row => {
+              const { id } = row.membership;
+              return (
+                <OpenRow
+                  key={id}
+                  open={open.includes(id)}
+                  onToggle={() => setOpen(now => (now.includes(id) ? now.filter(o => o !== id) : [...now, id]))}
+                  face={<Face row={row} open={open.includes(id)} />}
+                >
+                  <Details
+                    row={row}
+                    saving={saving}
+                    onEdit={() => show(row.membership)}
+                    onDelete={() => {
+                      // Read now, not on the yes: a load in between makes this list the older one.
+                      const builtAt = currentLoadGenerations();
+                      askDelete({
+                        name: row.membership.name,
+                        // Not awaited: after a timeout the reload waits 30 s, and the dialog would stay locked.
+                        onConfirm: () => { void save(memberships.filter(m => m.id !== id), 'Membership deleted', builtAt); },
+                      });
+                    }}
+                  />
+                </OpenRow>
+              );
+            })}
+          </ul>
+        </>
+      )}
+      <MembershipSheet key={sheet.key} membership={sheet.membership} open={sheet.open} onOpenChange={next => { if (!next) close(sheet.key); }} onSave={store} saving={saving} />
       {deleteDialog}
-    </>
+    </section>
+  );
+}
+
+/** A row closed: two lines at most, and all of its words once open. */
+function Face({ row: { membership: m, share }, open }: { row: MembershipFee; open: boolean }) {
+  const words = cn('[overflow-wrap:anywhere]', !open && 'line-clamp-2');
+  const today = toISODate(new Date());
+  const date = membershipDate(m.renewsOn, share > 0, today);
+  const word = date?.ranOut ? 'Ran out' : share > 0 ? 'Renews' : 'Runs out';
+  // The year only where the day and month alone could be taken for the coming one.
+  const day = date && formatDayMonth(date.on, { withYear: date.ranOut || date.on >= `${Number(today.slice(0, 4)) + 1}${today.slice(4)}` });
+  return (
+    <span className={cn(COLUMNS, 'flex items-center gap-3 text-sm')}>
+      <MerchantAvatar merchant={m.name} />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <b className={words}>{m.name}</b>
+        <span className={cn(words, 'text-xs text-muted-foreground [@container(min-width:54rem)]:hidden')}>{KINDS[m.type]}{m.status && ` · ${m.status}`}</span>
+        {date && <span className="text-xs text-muted-foreground [@container(min-width:54rem)]:hidden">{word} <span className="whitespace-nowrap">{day}</span></span>}
+      </span>
+      <span className="hidden text-xs [@container(min-width:54rem)]:block">{KINDS[m.type]}</span>
+      <span className="hidden text-xs [@container(min-width:54rem)]:block"><span className={words}>{m.status}</span></span>
+      <span className="hidden text-xs text-muted-foreground [@container(min-width:54rem)]:block"><span className={words}>{m.useCase}</span></span>
+      <span className="hidden text-xs tabular-nums [@container(min-width:54rem)]:block">{date && <><span className={cn(!date.ranOut && 'sr-only')}>{word} </span><span className="whitespace-nowrap">{day}</span></>}</span>
+      {share > 0 ? (
+        // Fee over share on the narrowest phone; then share, fee and a bar under both; then three columns.
+        <span className="flex shrink-0 flex-col items-end tabular-nums [@container(min-width:19rem)]:grid [@container(min-width:19rem)]:w-[calc(var(--fee)+2.75rem)] [@container(min-width:19rem)]:grid-cols-[1fr_auto] [@container(min-width:19rem)]:items-baseline [@container(min-width:19rem)]:gap-y-1 [@container(min-width:54rem)]:contents">
+          <b className="[@container(min-width:19rem)]:col-start-2 [@container(min-width:19rem)]:row-start-1 [@container(min-width:54rem)]:col-start-9 [@container(min-width:54rem)]:text-right">{pounds(m.annualFee)}<span className="sr-only"> a year,</span></b>
+          <span className="text-xs text-muted-foreground [@container(min-width:19rem)]:row-start-1 [@container(min-width:54rem)]:col-start-8 [@container(min-width:54rem)]:text-right">{percent(share)}<span className="sr-only"> of all fees</span></span>
+          <span aria-hidden="true" className="hidden h-2 overflow-hidden rounded-full bg-muted [@container(min-width:19rem)]:col-span-2 [@container(min-width:19rem)]:block [@container(min-width:54rem)]:col-span-1 [@container(min-width:54rem)]:col-start-7 [@container(min-width:54rem)]:row-start-1">
+            <span className="block h-full rounded-full bg-chart-1" style={{ width: `${share}%` }} />
+          </span>
+        </span>
+      ) : <span className="shrink-0 text-muted-foreground [@container(min-width:54rem)]:col-start-9 [@container(min-width:54rem)]:text-right">Free</span>}
+    </span>
+  );
+}
+
+const PILL = 'flex-1 px-2 [@container(min-width:54rem)]:flex-none [@container(min-width:54rem)]:px-5';
+
+function Details({ row: { membership: m, monthly }, saving, onEdit, onDelete }: { row: MembershipFee; saving: boolean; onEdit: () => void; onDelete: () => void }) {
+  const { links, openThing } = useThings();
+  const shop = shopKey(m.name);
+  return (
+    <div className="flex flex-col gap-3 text-sm [@container(min-width:54rem)]:flex-row [@container(min-width:54rem)]:items-center [@container(min-width:54rem)]:justify-between">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+        <dt className="text-muted-foreground [@container(min-width:54rem)]:hidden">Used for</dt>
+        <dd className="[overflow-wrap:anywhere] [@container(min-width:54rem)]:hidden">{m.useCase || 'Not filled in'}</dd>
+        {monthly > 0 && <><dt className="text-muted-foreground">A month</dt><dd className="font-bold tabular-nums">{formatGBP(monthly)}</dd></>}
+      </dl>
+      <div className="flex gap-2">
+        {/* Only where payments to a shop of this name are on record. */}
+        {links().brief(shop) && <Button variant="outline" aria-label={`Payments to ${m.name}`} className={cn(PILL, 'bg-card')} onClick={() => openThing(shop)}>Payments</Button>}
+        <Button variant="outline" aria-label={`Edit ${m.name}`} className={cn(PILL, 'bg-card')} onClick={onEdit}>Edit</Button>
+        <Button variant="outline" aria-label={`Delete ${m.name}`} className={cn(PILL, 'bg-card text-destructive')} disabled={saving} onClick={onDelete}>Delete</Button>
+      </div>
+    </div>
   );
 }

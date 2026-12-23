@@ -1206,6 +1206,7 @@ export type Database = {
           is_default: boolean
           name: string
           profile_id: string | null
+          renews_on: string | null
           status: string | null
           type: string
           updated_at: string
@@ -1219,6 +1220,7 @@ export type Database = {
           is_default?: boolean
           name: string
           profile_id?: string | null
+          renews_on?: string | null
           status?: string | null
           type: string
           updated_at?: string
@@ -1231,6 +1233,7 @@ export type Database = {
           is_default?: boolean
           name?: string
           profile_id?: string | null
+          renews_on?: string | null
           status?: string | null
           type?: string
           updated_at?: string

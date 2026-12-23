@@ -145,6 +145,8 @@ export interface Membership {
   status: string; // e.g., "Silver", "Active"
   annualFee: number;
   useCase?: string;
+  /** `YYYY-MM-DD` as typed; `membershipDate` works out the one to show. */
+  renewsOn?: string;
 }
 
 export interface BudgetItem {

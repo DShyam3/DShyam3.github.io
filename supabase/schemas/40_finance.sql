@@ -226,10 +226,14 @@ CREATE TABLE IF NOT EXISTS "public"."finance_memberships" (
     "annual_fee" numeric DEFAULT 0 NOT NULL,
     "use_case" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "renews_on" "date"
 );
 
 ALTER TABLE "public"."finance_memberships" OWNER TO "postgres";
+
+COMMENT ON COLUMN "public"."finance_memberships"."renews_on" IS
+    'The day it renews, or runs out when there is no fee, as typed. NULL when not known. The next yearly date is worked out in the app and never written back.';
 
 CREATE TABLE IF NOT EXISTS "public"."finance_recurring_bills" (
     "id" "text" NOT NULL,
