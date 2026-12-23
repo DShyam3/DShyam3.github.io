@@ -788,7 +788,13 @@ press and every night. A brand one logo service lacks is looked for in the App S
 website's own icon; one found nowhere shows initials and is tried again each month. Money moved
 between your own accounts, interest and card payments wear the bank's logo: the bank at the other
 end of the transfer when it is known, otherwise the bank the row is on. Cash gets a plain sign.
-People and independent shops get grey initials, and their names are never sent to any logo service. Confirmed transfers are left out of spending and income everywhere figures are shown: Today, Spending and Cash flow. The payments list still shows them.
+An employer or school on the About page wears its logo from there on its payments too. Everyone else
+gets grey initials, and their names are never sent to any logo service. **Review** has a No logo list
+of the shops showing initials, most used first, with each shop's payments counted. Add logo saves a
+picture for a shop, and every payment to it wears that picture from then on; the added ones can be
+checked and removed there. Ticking shops writes a request to copy into any AI agent, asking it to
+find their logos: it holds the ticked names and nothing else. The list is not counted in the things
+to check. Confirmed transfers are left out of spending and income everywhere figures are shown: Today, Spending and Cash flow. The payments list still shows them.
 
 **Bills** holds bills and subscriptions on one page. Its header shows what is left to pay this month, what is paid, subscriptions a year, and the dearest month ahead. A weekly bill counts once for each of its weeks in the month, and its row says how many are paid and shows the first that is not. Below come this month's bills, the months ahead, a calendar, subscriptions by yearly cost and suggestions. Recurring payments are suggested from repeated spending at the same shop and account in imported bank records, without an AI key. Weekly, monthly and quarterly patterns need at least three payment dates; annual patterns need two. Each suggestion shows its payment history and latest amount, and flags an older pattern as possibly stopped. Add makes it a bill; No dismisses it as not recurring, and a dismissed payment stays out of suggestions until it is shown again from Not active. You can add bills manually, edit them, and restore inactive or dismissed entries. A bill can name the open credit card it pays off ("Pays off a card" in the Add and Edit bill cards). The confirmed payment date stays separate from the latest payment seen in bank records. Only active bills count toward the totals. Adding, editing, deleting or marking a bill paid leaves bank balances unchanged.
 

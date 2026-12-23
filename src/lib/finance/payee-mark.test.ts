@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveMerchant } from './merchant';
-import { bankMark, payeeMark, paymentBanks } from './payee-mark';
+import { bankMark, payeeMark, paymentBanks, logoKey } from './payee-mark';
 
 const brandSlug = (raw: string) => {
   const mark = payeeMark(raw);
@@ -93,4 +93,18 @@ describe('bankMark', () => {
   it.each([['LLOYDS', 'lloyds'], ['SANTANDER-PERSONAL', 'santander'], ['AMEX', 'american-express'], ['Trading 212', 'trading212'], ['Chase', 'chase']])(
     'knows %s', (issuer, slug) => expect(bankMark(issuer)).toMatchObject({ kind: 'brand', slug }),
   );
+});
+
+describe('logoKey', () => {
+  it.each([
+    ['a brand by its own slug', 'TESCO STORES 2891', 'tesco'],
+    ['a shop by its first two words', 'Harris Barbers Leeds Gb', 'shop:harris-barbers'],
+    ['the same shop past bank wording', 'CARD PAYMENT TO Harris Barbers 0042', 'shop:harris-barbers'],
+    ['a pub apart from the phone network', 'THREE GREYHOUNDS LONDON', 'shop:three-greyhounds'],
+    ['a name that needs a third word', 'University of York', 'shop:university-of-york'],
+    ['a saint’s name past the saint', 'St Johns Ambulance', 'shop:st-johns-ambulance'],
+    ['nothing for money sent by a person', 'Sent from Jane Doe', ''],
+    ['nothing where no shop is named', 'GB', ''],
+    ['nothing for money between accounts', 'To Savings', ''],
+  ])('files %s', (_, raw, key) => expect(logoKey(payeeMark(raw))).toBe(key));
 });

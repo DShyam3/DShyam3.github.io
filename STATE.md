@@ -1,9 +1,14 @@
 # State
-Updated 2026-12-23. Branch `claude/finance-five-tabs`.
+Updated 2026-12-23. Branch `claude/clever-cerf-j1k6pk`.
 
-**This round is committed and pushed to `main` with the owner's yes.** Its one migration went to hosted first.
+## On the branch only, not on `main` and not on hosted: logos the owner can add
+- Payments from an About page employer or school wear its logo (`payerLogo`). Review has a No logo list: Add logo, or tick shops and copy a prompt for any agent. Added pictures go in `merchant-logos/own/`, their rows marked `owner`.
+- **Release order: deploy `merchant-logo-cache` first, then `main`.** The hosted v31 deletes `owner` rows on its next run.
+- Checked in a browser with a made-up ledger and a stand-in backend. Not tried: a real upload to hosted, an iPhone, HEIC pictures.
 
-## This round (2026-12-23)
+**The round below is committed and pushed to `main` with the owner's yes.** Its one migration went to hosted first.
+
+## Finance round (2026-12-23, on `main`)
 - Budgets: Month / Year switch; lines that come round every 1 to 52 weeks, with the cost each time; Comes round card; goals under Put away, counted once.
 - Plan: a line says how far the goals are above or below what the budgets leave.
 - Student loan: whole pounds a month; Plan 2 thresholds held to April 2030, then RPI; RPI 2.5% where no rate is published; course-end prompt. The owner's course end date is saved on hosted.

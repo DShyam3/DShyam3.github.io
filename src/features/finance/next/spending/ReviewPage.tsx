@@ -1,6 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
 import { calculateRuleImpact, canonicalMerchantName, type CategoryRule } from '@/lib/finance';
 import { refundFingerprint } from '@/lib/finance/tx-fixes';
 import { formatDate, formatDayMonth, formatShortDate } from '@/lib/format-date';
@@ -9,15 +13,18 @@ import { CategoryRulesDialog } from '../../components/CategoryRulesDialog';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
 import { useFinanceData } from '../../FinanceDataContext';
 import { pathForTab } from '../../surfaces';
+import { EmployerOrgsContext, payerLogo } from '../../employer-logo';
+import { bundledMerchantLogo } from '../../merchant-logo-assets';
+import { addOwnLogo, MERCHANT_LOGOS_QUERY_KEY, ownLogoKeys, removeOwnLogo, useMerchantLogoIndex, useMerchantLogos } from '../../useMerchantLogos';
 import { useReviewShortcuts } from '../../useReviewShortcuts';
 import { formatGBP } from '../../utils/calculations';
 import { PageHead } from '../PageHead';
 import { CARD, LINK, Seg, SEG_BAR } from '../ui';
 import { CategorySelect, useCategoryOptions } from './CategorySelect';
-import { rulesByUse, type UnfiledShop } from './review-model';
+import { logoPrompt, rulesByUse, shopOfKey, shopsWithoutLogo, type ShopWithoutLogo, type UnfiledShop } from './review-model';
 import { useAnswerTransfer, type ReviewLists } from './useReviewLists';
 
-const VIEWS = ['all', 'category', 'transfers', 'fixes', 'rules'] as const;
+const VIEWS = ['all', 'category', 'transfers', 'fixes', 'logos', 'rules'] as const;
 type View = (typeof VIEWS)[number];
 
 const PAGE = 20;
@@ -64,11 +71,13 @@ export default function ReviewPage({ lists }: { lists: ReviewLists }) {
     next.scrollIntoView({ block: 'nearest' });
   }, [busy]);
   const { unfiled, transfers, fixes, total } = lists;
+  const noLogo = useShopsWithoutLogo();
   const labels: Record<View, string> = {
     all: `All ${total}`,
     category: `No category ${unfiled.payments}`,
     transfers: `Transfers ${transfers.rows.length}`,
     fixes: `Refunds and fixes ${fixes}`,
+    logos: noLogo ? `No logo ${noLogo.length}` : 'No logo',
     rules: 'Rules',
   };
   const all = view === 'all';
@@ -84,6 +93,7 @@ export default function ReviewPage({ lists }: { lists: ReviewLists }) {
 
       {(view === 'category' || (all && unfiled.payments > 0)) && <NoCategory key={view} lists={lists} answering={answering} short={all} onMore={() => setView('category')} />}
       {(all || view === 'transfers') && <Transfers key={`t-${view}`} lists={lists} answering={answering} short={all} onMore={() => setView('transfers')} />}
+      {(view === 'logos' || (all && noLogo && noLogo.length > 0)) && <Logos key={`l-${view}`} shops={noLogo} answering={answering} short={all} onMore={() => setView('logos')} />}
       <div className={cn('grid items-start gap-6', all && '[@container(min-width:58rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
         {(all || view === 'fixes') && <Fixes key={`f-${view}`} lists={lists} answering={answering} short={all} onMore={() => setView('fixes')} />}
         {(all || view === 'rules') && <Rules short={all} onMore={() => setView('rules')} />}
@@ -289,9 +299,11 @@ interface UndoRow {
   key: string;
   title: string;
   detail: string;
-  amount: number;
+  amount?: number;
   undo: () => Promise<unknown>;
   action?: string;
+  /** A shop whose logo stands beside the row. */
+  mark?: string;
 }
 
 function UndoList({ rows, answering }: { rows: readonly UndoRow[]; answering: Answering }) {
@@ -302,11 +314,12 @@ function UndoList({ rows, answering }: { rows: readonly UndoRow[]; answering: An
       <ul className="divide-y divide-border">
         {rows.slice(0, limit).map(row => (
           <li key={row.key} className={cn('flex items-center gap-3 py-2 text-sm', RING)}>
+            {row.mark && <MerchantAvatar merchant={row.mark} />}
             <span className="min-w-0 flex-1">
               <span className="block truncate">{row.title}</span>
               <span className="block truncate text-xs text-muted-foreground">{row.detail}</span>
             </span>
-            <span className="shrink-0 tabular-nums">{formatGBP(row.amount)}</span>
+            {row.amount !== undefined && <span className="shrink-0 tabular-nums">{formatGBP(row.amount)}</span>}
             <Button type="button" variant="outline" className="h-11 shrink-0 bg-card" disabled={answering.busy} onClick={() => answering.run(row.undo)} aria-label={`${row.action ?? 'Undo'}: ${row.title}`}>{row.action ?? 'Undo'}</Button>
           </li>
         ))}
@@ -399,6 +412,110 @@ function Fixes({ lists, answering, short, onMore }: { lists: ReviewLists; answer
         </div>
       )}
       {checking && <UndoList rows={answered} answering={answering} />}
+    </Section>
+  );
+}
+
+/* ---- No logo ---- */
+
+/** Null until the logos have loaded: before then every brand would be asked about. */
+function useShopsWithoutLogo(): ShopWithoutLogo[] | null {
+  const { mockTransactions, transferExcludedIds } = useFinanceData();
+  const { data: logos } = useMerchantLogoIndex();
+  const orgs = useContext(EmployerOrgsContext);
+  return useMemo(
+    () => !logos ? null : shopsWithoutLogo(mockTransactions, transferExcludedIds, (mark, key) =>
+      logos.has(key) || (mark.kind === 'brand' ? Boolean(bundledMerchantLogo(mark.slug)) : mark.kind === 'initials' && Boolean(payerLogo(mark.label, orgs)))),
+    [mockTransactions, transferExcludedIds, logos, orgs],
+  );
+}
+
+function Logos({ shops: found, answering, short, onMore }: { shops: readonly ShopWithoutLogo[] | null; answering: Answering; short: boolean; onMore: () => void }) {
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const shops = found ?? [];
+  const own = ownLogoKeys(useMerchantLogos());
+  const [limit, setLimit] = useState(short ? 5 : PAGE);
+  // Ticked by the owner, never for them: a bank row can be a person, and only the owner knows which.
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const [checking, setChecking] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const picking = useRef<ShopWithoutLogo | null>(null);
+  const shown = shops.slice(0, limit);
+  const asked = shown.filter(shop => ticked.has(shop.key));
+  const change = async (task: () => Promise<void>, done: string) => {
+    try {
+      await task();
+      await queryClient.invalidateQueries({ queryKey: MERCHANT_LOGOS_QUERY_KEY });
+      toast({ title: done });
+    } catch (error) {
+      toast({ title: error instanceof Error ? error.message : 'That did not work. Try again.', variant: 'destructive' });
+    }
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(logoPrompt(asked));
+      toast({ title: 'Prompt copied' });
+    } catch {
+      toast({ title: 'Could not copy. Select the text and copy it.', variant: 'destructive' });
+    }
+  };
+  return (
+    <Section
+      title={shops.length === 0 ? 'No logo' : `No logo · ${plural(shops.length, 'shop')}`}
+      aside={short && shops.length > limit && <Aside onClick={onMore}>{shops.length - limit} more</Aside>}
+    >
+      {!found ? <Quiet>The logos have not loaded, so none are asked about.</Quiet> : shops.length === 0 ? <Quiet>Every shop has a logo.</Quiet> : (
+        <>
+          <Quiet>No logo was found for these. Add one yourself, or tick some and ask an agent to find them. One picture covers every payment to that shop.</Quiet>
+
+          <input
+            ref={picker} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/heic" aria-label="Logo picture" className="hidden"
+            onChange={e => {
+              const file = e.target.files?.[0];
+              const shop = picking.current;
+              e.target.value = '';
+              if (file && shop) answering.run(() => change(() => addOwnLogo(shop.key, file), `Logo added for ${shop.label}`));
+            }}
+          />
+          <ul>
+            {shown.map(shop => (
+              <li key={shop.key} className={cn(ROW, 'grid-cols-[auto_auto_minmax(0,1fr)_auto] gap-x-3')}>
+                <label className="flex min-h-11 items-center pr-1">
+                  <Checkbox aria-label={`Ask an agent about ${shop.label}`} checked={ticked.has(shop.key)} onCheckedChange={() => setTicked(now => { const next = new Set(now); if (!next.delete(shop.key)) next.add(shop.key); return next; })} />
+                </label>
+                <MerchantAvatar merchant={shop.label} />
+                <div className="min-w-0">
+                  <div className="break-words font-bold">{shop.label}</div>
+                  <div className="text-xs text-muted-foreground">{plural(shop.count, 'payment')}</div>
+                </div>
+                <Button type="button" variant="outline" className="h-11" disabled={answering.busy} aria-label={`Add a logo for ${shop.label}`} onClick={() => { picking.current = shop; picker.current?.click(); }}>Add logo</Button>
+              </li>
+            ))}
+          </ul>
+          {!short && limit < shops.length && <Button type="button" variant="outline" className="h-11 self-start" onClick={() => setLimit(limit + PAGE)}>Show more shops</Button>}
+          {asked.length > 0 && (
+            <section aria-label="Ask an agent" className="flex flex-col gap-3 rounded-xl bg-muted p-4">
+              <h3 className="text-sm font-bold">Ask an agent about {plural(asked.length, 'shop')}</h3>
+              <p className="text-sm">Paste this into any agent, then add the pictures it finds above. Whoever runs the agent will see these names, so leave people unticked.</p>
+              <Textarea readOnly aria-label="Prompt for an agent" value={logoPrompt(asked)} rows={10} className="bg-card text-base sm:text-sm" />
+              <Button type="button" className="h-11 self-start" onClick={() => void copy()}>Copy prompt</Button>
+            </section>
+          )}
+        </>
+      )}
+      {!short && own.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          <span>You added {plural(own.length, 'logo')}.</span>
+          <Aside expanded={checking} onClick={() => setChecking(open => !open)}>{checking ? 'Hide them' : 'Check or remove them'}</Aside>
+        </div>
+      )}
+      {!short && checking && (
+        <UndoList
+          answering={answering}
+          rows={own.map(key => ({ key, title: shopOfKey(key), detail: 'Added by you', mark: shopOfKey(key), action: 'Remove', undo: () => change(() => removeOwnLogo(key), `Logo removed for ${shopOfKey(key)}`) }))}
+        />
+      )}
     </Section>
   );
 }

@@ -8,7 +8,7 @@
  */
 
 import { merchantInitials, normaliseMerchant, type MerchantVisual } from './merchant';
-import { brandOf } from './merchant-category';
+import { brandOf, merchantPatternFor, wordsAfterBankWording } from './merchant-category';
 import type { ConfirmedTransferLink } from './transfer-detection';
 
 export type PayeeMark =
@@ -50,6 +50,24 @@ export const payeeMark = (raw: string, ownMoney = false): PayeeMark => {
   if (ownMoney) return { kind: 'transfer' };
   const name = text.replace(DIRECTION, '');
   return { kind: 'initials', label: name, initials: merchantInitials(name) };
+};
+
+/** Two words ending in one of these name nobody yet: `University of`, `Caffe di`. */
+const JOINING = /^(?:st|saint) | (?:of|di|de|du|da|la|le|the|and|in|at|on|for|n)$/;
+
+/**
+ * The logo index key for a mark: a brand's own slug, or `shop:` and the two
+ * words a category rule would use, three where two are not yet a name. The
+ * prefix keeps the pub Three Greyhounds away from the phone network's logo.
+ * Empty when the text names nobody clearly.
+ */
+export const logoKey = (mark: PayeeMark): string => {
+  if (mark.kind === 'brand') return mark.slug;
+  if (mark.kind !== 'initials' || /^(?:sent from|sent to|bill payment)\b/i.test(mark.label)) return '';
+  const two = merchantPatternFor(mark.label);
+  const words = wordsAfterBankWording(mark.label);
+  const shop = JOINING.test(two) ? [two, words[words.indexOf(two.split(' ')[1]!) + 1]].filter(Boolean).join(' ') : two;
+  return shop && `shop:${shop.replace(/ /g, '-')}`;
 };
 
 interface BankRow { id: string; name: string; merchant?: string; accountId?: string; bankAccountId?: string }

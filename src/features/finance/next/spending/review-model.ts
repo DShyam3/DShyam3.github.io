@@ -2,7 +2,9 @@
 
 import type { BankAccount } from '@/lib/finance/types';
 import { matchesCategoryRule, type CategoryRule } from '@/lib/finance/category-rules';
-import { merchantPatternFor, unfiledMerchants, type UnfiledMerchant } from '@/lib/finance/merchant-category';
+import { canonicalMerchantName } from '@/lib/finance/merchant';
+import { merchantPatternFor, unfiledMerchants, wordsAfterBankWording, type UnfiledMerchant } from '@/lib/finance/merchant-category';
+import { logoKey, payeeMark, type PayeeMark } from '@/lib/finance/payee-mark';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
 import {
   findCrossCurrencyTransferCandidates, findSingleLegTransferCandidates, findTransferCycles, findTransferPairCandidates,
@@ -51,6 +53,67 @@ export function unfiledShops(
   });
   return { shops, payments: open.length, loose: open.length - shops.reduce((sum, shop) => sum + shop.count, 0) };
 }
+
+/* ---- No logo ---- */
+
+export interface ShopWithoutLogo {
+  /** Where its logo would be saved (`logoKey`). */
+  key: string;
+  /** As much of the name as its payments agree on, so `Harris Barbers Leeds` where every one says so. */
+  label: string;
+  count: number;
+}
+
+/** A person, who has no logo: a name the money went to or came from, or one with a title. */
+const PERSON = /^(?:(?:bill\s+)?payment\s+|transfer\s+|sent\s+|fpi\s+|fpo\s+)?(?:to|from)\s|^(?:fpi|fpo|mr|mrs|ms|miss|dr)\s/i;
+
+const capitalised = (words: readonly string[]): string => words.map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+
+/** The shops that show initials, most used first. */
+export function shopsWithoutLogo(
+  transactions: readonly MockTransaction[],
+  ownMoney: ReadonlySet<string>,
+  hasLogo: (mark: PayeeMark, key: string) => boolean,
+): ShopWithoutLogo[] {
+  const shops = new Map<string, { key: string; brand?: string; words: string[]; count: number }>();
+  for (const tx of transactions) {
+    const raw = (tx.merchant || tx.name).trim();
+    if (ownMoney.has(tx.id) || PERSON.test(raw)) continue;
+    const mark = payeeMark(raw);
+    const key = logoKey(mark);
+    const words = wordsAfterBankWording(raw);
+    const seen = shops.get(key);
+    if (seen) {
+      seen.count += 1;
+      const differs = seen.words.findIndex((word, i) => word !== words[i]);
+      if (differs >= 0) seen.words.length = differs;
+    } else if (key && !hasLogo(mark, key)) shops.set(key, { key, brand: mark.kind === 'brand' ? mark.label : undefined, words, count: 1 });
+  }
+  return [...shops.values()].map(({ key, brand, words, count }) => {
+    const own = shopOfKey(key);
+    // A reference in front of the name leaves the shared words without it.
+    const shared = capitalised(words);
+    return { key, label: brand ?? (shared.startsWith(own) ? shared : own), count };
+  }).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+}
+
+/** A `logoKey` as a name. A shop's is only capitalised: the pub Three Greyhounds is not the phone network. */
+export const shopOfKey = (key: string): string =>
+  key.startsWith('shop:') ? capitalised(key.slice(5).split('-')) : canonicalMerchantName(key);
+
+/** A request any AI agent can act on. Names only: no amounts, dates or accounts. */
+export const logoPrompt = (shops: readonly ShopWithoutLogo[]): string => `Find the official logo for each UK shop or company below.
+
+For each one:
+- Prefer the square app icon or social media picture. Otherwise use the logo from its official website.
+- Give me a PNG, JPEG or WebP file, not SVG. At least 256 x 256 pixels, square, with the whole logo showing on a plain background.
+- Attach the file, or give a link that opens the picture itself, and the official page it came from.
+- Name the file after the shop, exactly as I wrote it.
+
+The names come from bank statements, so some are cut short, misspelt or followed by a town. Work out the real company first and tell me who you think it is. If you are not sure, or it is a person or has no logo, say so and skip it. Do not guess, and do not draw or generate a logo.
+
+${shops.map(shop => `- ${shop.label}`).join('\n')}
+`;
 
 /* ---- Possible transfers ---- */
 

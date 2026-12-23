@@ -4423,3 +4423,15 @@ Reason: every total that reads a month stays right, whatever the rhythm of the l
 Decision: the per-section switch is gone, and the corner brackets and double frames went with it. Card padding is 16px, then 24px on wider screens, everywhere, and tests hold it.
 
 Reason: a size limit written in rem had silently removed every `max-[699px]` rule, so the test now requires px.
+
+### Logos the owner adds — 2026-12-23
+
+Decision: a logo the owner adds goes in the `merchant-logos` bucket beside the fetched ones, under a random name, with its row marked `owner`. The nightly job leaves those rows alone.
+
+Reason: one index answers for every logo. The bucket is public and a shop's name is spend history, so the file name says nothing. The job can fetch its own logos again, not these.
+
+Rejected: copying the About page's logos into the bucket. Payments read the same file the About page shows, so there is no second copy to keep in step; two are SVG, which the bucket refuses because it can carry scripts.
+
+Decision: the request for an AI agent holds only the names the owner ticks, and nothing is ticked for them.
+
+Reason: a bank row can be a person, and no rule tells every person from a shop.

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { ArrowLeftRight, Banknote, CreditCard, Percent, PiggyBank } from 'lucide-react';
-import { bankMark, payeeMark } from '@/lib/finance';
+import { bankMark, logoKey, payeeMark } from '@/lib/finance';
 import { cn } from '@/lib/utils';
+import { EmployerOrgsContext, payerLogo } from '../employer-logo';
 import { bundledMerchantLogo } from '../merchant-logo-assets';
 import { useMerchantLogos } from '../useMerchantLogos';
 
@@ -12,7 +13,7 @@ const SIGN = { transfer: ArrowLeftRight, savings: PiggyBank, interest: Percent, 
 
 /**
  * The mark beside a payment: a brand's logo, the bank's for money that went to
- * no shop, or quiet initials. Only logos carry colour, so they are what the
+ * no shop, an employer's from the About page, one the owner added, or quiet initials. Only logos carry colour, so they are what the
  * eye picks out of a list (`payeeMark` decides which one a row gets).
  */
 export function MerchantAvatar({ merchant, fallbackName, ownMoney = false, bank, className }: {
@@ -26,24 +27,34 @@ export function MerchantAvatar({ merchant, fallbackName, ownMoney = false, bank,
   className?: string;
 }) {
   const logos = useMerchantLogos();
-  // The logo that failed, not a flag: a list reuses this element for another shop.
-  const [failed, setFailed] = useState<string>();
+  const orgs = useContext(EmployerOrgsContext);
+  // The logos that failed, not a flag: a list reuses this element for another shop.
+  const [failed, setFailed] = useState<string[]>([]);
   const name = merchant?.trim() || fallbackName?.trim() || '';
   const payee = payeeMark(name, ownMoney);
   const wearsBank = !name || payee.kind === 'transfer' || payee.kind === 'savings' || payee.kind === 'interest' || payee.kind === 'card';
   const mark = bank && wearsBank ? bankMark(bank) : payee;
   const base = cn('grid size-9 shrink-0 place-items-center overflow-hidden', MARK_SHAPE, className);
 
-  if (mark.kind === 'brand') {
-    const logo = bundledMerchantLogo(mark.slug) ?? logos.get(mark.slug);
-    if (logo && logo !== failed) {
+  if (mark.kind === 'brand' || mark.kind === 'initials') {
+    const logo = (mark.kind === 'brand' ? bundledMerchantLogo(mark.slug) : undefined) ?? logos.get(logoKey(mark));
+    if (logo && !failed.includes(logo)) {
       // Drawn slightly past the tile's edge, since some icon files carry a thin white frame.
       return (
         <span aria-hidden="true" title={mark.label} className={cn(base, 'bg-white ring-1 ring-black/10 dark:ring-white/15')}>
-          <img src={logo} alt="" className="no-outline size-full scale-105 object-contain" loading="lazy" decoding="async" onError={() => setFailed(logo)} />
+          <img src={logo} alt="" className="no-outline size-full scale-105 object-contain" loading="lazy" decoding="async" onError={() => setFailed(list => [...list, logo])} />
         </span>
       );
     }
+  }
+
+  const employer = mark.kind === 'initials' ? payerLogo(mark.label, orgs) : null;
+  if (employer && !failed.includes(employer)) {
+    return (
+      <span aria-hidden="true" className={cn(base, 'bg-white p-1 ring-1 ring-black/10 dark:ring-white/15')}>
+        <img src={employer} alt="" className="no-outline size-full object-contain" loading="lazy" decoding="async" onError={() => setFailed(list => [...list, employer])} />
+      </span>
+    );
   }
 
   const Sign = mark.kind === 'brand' || mark.kind === 'initials' ? null : SIGN[mark.kind];
