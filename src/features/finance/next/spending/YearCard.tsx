@@ -69,7 +69,7 @@ export function YearCard({ year, months, today }: { year: number; months: readon
     <section aria-label={title} className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <h2 className="text-base font-bold">{title}</h2>
-        <Link to={pathForTab('merchants')} className={LINK}>Merchants →</Link>
+        <Link to={pathForTab('merchants')} className={LINK}>Shops →</Link>
       </div>
       <dl className="m-0 text-sm">
         {lines.map(([term, value]) => (

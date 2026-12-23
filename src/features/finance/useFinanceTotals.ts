@@ -30,6 +30,7 @@ export function useFinanceTotals() {
     bankHolidaysList,
     breakdownRateMode,
     unloaded,
+    budgets,
   } = useFinanceData();
   const budgetFailed = unloaded.includes('budget_categories');
 
@@ -55,8 +56,8 @@ export function useFinanceTotals() {
         : results.workingDaysExcludingLeave;
     const nextPayday = getNextPaydayDetails(settings, bankHolidaysList);
     const totalBudget = budgetCategories.reduce((sum, cat) => sum + getCategoryBudget(cat), 0);
-    /** The budget for needs and wants. Money set aside to save is not there to spend. */
-    const spendingBudget = budgetCategories.reduce((sum, cat) => sum + (cat.group === 'savings' ? 0 : getCategoryBudget(cat)), 0);
+    /** Needs and wants this month, with what earlier months left or overspent. `amount` alone says whether one is set. */
+    const spendingBudget = budgets.spending(toISODate(new Date()).slice(0, 7));
     const totalSpent = budgetCategories.reduce((sum, cat) => sum + getCategorySpent(cat), 0);
     const currentMonth = new Date().getMonth() + 1;
     const allBudgetItems = budgetCategories.flatMap(cat =>
@@ -115,5 +116,6 @@ export function useFinanceTotals() {
     bankHolidaysList,
     breakdownRateMode,
     budgetFailed,
+    budgets,
   ]);
 }

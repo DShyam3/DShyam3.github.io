@@ -496,6 +496,7 @@ export type Database = {
       }
       finance_budget_categories: {
         Row: {
+          budget_history: Json
           budgeted: number
           created_at: string
           emoji: string | null
@@ -509,6 +510,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          budget_history?: Json
           budgeted?: number
           created_at?: string
           emoji?: string | null
@@ -521,6 +523,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          budget_history?: Json
           budgeted?: number
           created_at?: string
           emoji?: string | null

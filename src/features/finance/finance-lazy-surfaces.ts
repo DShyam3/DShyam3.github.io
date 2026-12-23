@@ -42,7 +42,7 @@ export {
   type TabKey,
 };
 
-export const ActivityPage = lazy(sectionChunks.transactions);
+export const SpendingPage = lazy(sectionChunks.transactions);
 export const ReviewPage = lazy(sectionChunks.review);
 export const BillsPage = lazy(sectionChunks.recurrings);
 export const CashFlowPage = lazy(sectionChunks['cash-flow']);
@@ -52,7 +52,7 @@ export const GoalsSurface = lazy(sectionChunks.goals);
 export const ScenariosSurface = lazy(sectionChunks.scenarios);
 export const RetirementSurface = lazy(sectionChunks.retirement);
 export const TransfersSurface = lazy(sectionChunks.transfers);
-export const BudgetSurface = lazy(sectionChunks.budget);
+export const BudgetsPage = lazy(sectionChunks.budget);
 export const AccountsSurface = lazy(sectionChunks.accounts);
 export const DebtsSurface = lazy(sectionChunks.debts);
 export const StudentLoanSurface = lazy(sectionChunks['student-loan']);

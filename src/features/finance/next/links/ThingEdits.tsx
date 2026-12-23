@@ -9,9 +9,9 @@ import { resolveMerchant } from '@/lib/finance/merchant';
 import { tickIsForEarlierDate } from '@/lib/finance/recurring-detection';
 import { openAndDownload } from '@/lib/download';
 import { useFinanceData } from '../../FinanceDataContext';
-import type { Goal } from '../../finance-types';
+import type { BudgetCategory, Goal } from '../../finance-types';
 import { signedDocumentUrl } from '../../finance-storage';
-import { formatGBP } from '../../utils/calculations';
+import { formatGBP, poundsOf } from '../../utils/calculations';
 import { pathForIncome } from '../income/paths';
 import { CategorySelect, useCategoryOptions } from '../spending/CategorySelect';
 import { usePaymentEditor } from '../spending/usePaymentEditor';
@@ -51,12 +51,6 @@ function DayEdits({ date }: { date: string }) {
     </div>
   );
 }
-
-/** £1,234.50 as typed, or null for anything that is not an amount of nought or more. */
-const poundsOf = (text: string): number | null => {
-  const clean = text.replace(/[£,\s]/g, '');
-  return /^\d+(\.\d{0,2})?$|^\.\d{1,2}$/.test(clean) ? Math.round(Number(clean) * 100) / 100 : null;
-};
 
 /** One amount and its button. Saved by Enter or the button, never while half typed. */
 function MoneyField({ label, value, action = 'Save', onSave }: {
@@ -101,7 +95,7 @@ function PaymentEdits({ id, onGone }: { id: string; onGone: () => void }) {
   const { mockTransactions } = useFinanceData();
   const { panel, dialogs } = usePaymentEditor(ids => { if (ids.has(id)) onGone(); });
   const payment = mockTransactions.find(tx => tx.id === id);
-  return payment ? <>{panel(payment, true)}{dialogs}</> : null;
+  return payment ? <>{panel(payment)}{dialogs}</> : null;
 }
 
 function ShopEdits({ slug }: { slug: string }) {
@@ -127,20 +121,36 @@ function ShopEdits({ slug }: { slug: string }) {
 }
 
 function CategoryEdits({ name }: { name: string }) {
-  const { budgetCategories, setBudgetCategories, saveDataToSupabase } = useFinanceData();
+  const { budgetCategories, budgets, datedBudget, setBudgetCategories, saveDataToSupabase } = useFinanceData();
+  const [busy, setBusy] = useState(false);
   const group = budgetCategories.find(b => b.name.trim().toLowerCase() === name.trim().toLowerCase());
   // A savings budget is the sum of its lines, so it is set on them.
   if (!group || group.group === 'savings') return null;
+  const month = toISODate(new Date()).slice(0, 7);
+  const save = (next: Partial<BudgetCategory>) => {
+    const updated = datedBudget(budgetCategories.map(b => (b.id === group.id ? { ...b, ...next } : b)));
+    setBudgetCategories(updated);
+    return saveDataToSupabase('budget', updated);
+  };
   return (
-    <MoneyField
-      label="Budget each month"
-      value={group.budgeted || 0}
-      onSave={budgeted => {
-        const updated = budgetCategories.map(b => (b.id === group.id ? { ...b, budgeted } : b));
-        setBudgetCategories(updated);
-        return saveDataToSupabase('budget', updated);
-      }}
-    />
+    <div className="flex flex-col gap-2">
+      <MoneyField label="Budget each month" value={group.budgeted || 0} onSave={budgeted => save({ budgeted })} />
+      {budgets.of(group.id, month).carried !== 0 && (
+        <Button
+          type="button"
+          variant="secondary"
+          className="h-11 self-start aria-disabled:opacity-50"
+          aria-disabled={busy}
+          onClick={() => {
+            if (busy) return;
+            setBusy(true);
+            void save({ history: [{ from: month, amount: group.budgeted }] }).finally(() => setBusy(false));
+          }}
+        >
+          Forget earlier months
+        </Button>
+      )}
+    </div>
   );
 }
 

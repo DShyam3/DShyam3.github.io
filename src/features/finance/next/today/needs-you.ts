@@ -28,7 +28,7 @@ export interface NeedsYouItem {
 }
 
 const BILLS = pathForTab('recurrings');
-const ACTIVITY = pathForTab('transactions');
+const SPENDING = pathForTab('transactions');
 const REVIEW = pathForTab('review');
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -47,7 +47,7 @@ const fromAlert = (alert: FinanceAlert): Omit<NeedsYouItem, 'key' | 'severity'> 
     case 'emergency_fund_short':
       return { title: 'Emergency fund is short', detail: `${formatGBP(alert.shortfall)} under its ${formatGBP(alert.target)} target`, to: pathForTab('goals'), action: 'Goals' };
     case 'over_budget':
-      return { title: 'Spending is over budget', detail: `${formatGBP(alert.overBy)} past this month's budget`, to: pathForTab('budget'), action: 'Budget' };
+      return { title: 'Spending is over budget', detail: `${formatGBP(alert.overBy)} past this month's budget`, to: SPENDING, action: 'Spending' };
     case 'no_budget':
       return { title: 'No spending budget set', detail: 'Nothing to measure this month against', to: pathForTab('budget'), action: 'Set one' };
     case 'goal_off_track':
@@ -86,13 +86,13 @@ const fromAlert = (alert: FinanceAlert): Omit<NeedsYouItem, 'key' | 'severity'> 
 const fromInsight = (insight: FinanceInsight): Omit<NeedsYouItem, 'key' | 'severity' | 'dismiss'> => {
   switch (insight.code) {
     case 'duplicate_charge':
-      return { title: `${insight.merchantName} charged ${insight.count} times`, detail: `${formatGBP(insight.amount)} each on ${formatDayMonth(insight.date)}`, to: ACTIVITY, action: 'Check' };
+      return { title: `${insight.merchantName} charged ${insight.count} times`, detail: `${formatGBP(insight.amount)} each on ${formatDayMonth(insight.date)}`, to: SPENDING, action: 'Check' };
     case 'subscription_price_hike':
       return { title: `${insight.merchantName} went up`, detail: `${formatGBP(insight.from)} to ${formatGBP(insight.to)}, +${insight.deltaPercent}%`, to: BILLS, action: 'Bills' };
     case 'annual_renewal_soon':
       return { title: `${insight.merchantName} renews soon`, detail: `${formatGBP(insight.amount)} on ${formatDayMonth(insight.nextExpectedDate)}`, to: BILLS, action: 'Bills' };
     case 'fee_leak':
-      return { title: `${formatGBP(insight.total12m)} in bank charges`, detail: `${plural(insight.count, 'currency, interest or bank fee', 'currency, interest and bank fees')} in 12 months`, to: ACTIVITY, action: 'Check' };
+      return { title: `${formatGBP(insight.total12m)} in bank charges`, detail: `${plural(insight.count, 'currency, interest or bank fee', 'currency, interest and bank fees')} in 12 months`, to: SPENDING, action: 'Check' };
   }
 };
 

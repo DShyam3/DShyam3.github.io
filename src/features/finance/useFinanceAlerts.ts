@@ -9,8 +9,7 @@ import { useMemo } from 'react';
 import { useFinanceData } from './FinanceDataContext';
 import { useFinanceTotals } from './useFinanceTotals';
 import { useRecurringEvidence } from './useRecurringEvidence';
-import { useEverydayLedger } from './useSpendingLedger';
-import { cashRateOf, deriveAlerts, deriveFinanceChangeSummary, rateInForce, type FinanceAlert } from '@/lib/finance';
+import { cashRateOf, deriveAlerts, rateInForce, type FinanceAlert } from '@/lib/finance';
 import { evidenceOf, settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { taxYearOf } from '@/lib/finance/payslip';
 import { findPayslipTransactionCandidates, unambiguousPayslipMatches } from '@/lib/finance/payslip-reconciliation';
@@ -26,14 +25,11 @@ export function useFinanceAlerts(today: string, review?: ReviewLists): FinanceAl
     payslips, payslipReconciliations, mockTransactions, settings, unloaded, recurringDataReady, transferExclusionsFailed,
   } = useFinanceData();
   const { budgetFailed, spendingBudget, currentMonth } = useFinanceTotals();
-  const everydayLedger = useEverydayLedger();
   const recurringEvidence = useRecurringEvidence(true);
   const { suggestions, openShares } = usePeople(today);
   // Review's own list, so its page never opens on a different number.
   const own = useReviewLists(review === undefined);
   const { unfiled } = review ?? own;
-  // Month to date from the bank, against needs and wants: the same two figures Today's tiles show.
-  const spentThisMonth = useMemo(() => deriveFinanceChangeSummary(everydayLedger, today).current.spending, [everydayLedger, today]);
 
   const bankSettledBillIds = useMemo(
     () => settledBillIdsForCurrentMonth(recurrings, today, evidenceOf(recurringEvidence)),
@@ -88,9 +84,9 @@ export function useFinanceAlerts(today: string, review?: ReviewLists): FinanceAl
 
   return deriveAlerts(
     {
-      hasBudget: spendingBudget > 0 || (budgetFailed ? null : false),
-      totalBudget: spendingBudget,
-      totalSpent: spentThisMonth,
+      hasBudget: spendingBudget.amount > 0 || (budgetFailed ? null : false),
+      totalBudget: spendingBudget.total,
+      totalSpent: spendingBudget.spent,
       liquidAssets,
       cashRatePercent: cashRateOf(bankAccounts),
       // With no accounts loaded, cash reads as £0 and the fund as wholly missing.

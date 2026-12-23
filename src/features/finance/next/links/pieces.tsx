@@ -6,7 +6,7 @@ import { MARK_SHAPE, MerchantAvatar } from '../../components/MerchantAvatar';
 import { axisMoney } from '../income/overview-model';
 import { keptTicks } from '../today/today-model';
 import { useThings } from './context';
-import { money, monthName, splitKey, type ThingKey, type ThingKind, type ThingView } from './things';
+import { addMonths, money, monthName, splitKey, type ThingKey, type ThingKind, type ThingView } from './things';
 
 export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 /** A row or pill that opens something. */
@@ -53,20 +53,35 @@ export function ThingLink({ thing, className }: { thing: ThingKey; className?: s
 }
 
 /** Twelve bars, one a month, on a labelled axis. Pressing one names it, and the card's figure and payments follow. */
-export function MonthBars({ bars, today, onPick }: { bars: NonNullable<ThingView['bars']>; today: string; onPick: (month: string) => void }) {
-  const { months, on, limit } = bars;
-  const ticks = keptTicks([...months.map(m => m.value), limit ?? 0]);
+export function MonthBars({ bars, today, onPick, tall, first }: {
+  bars: NonNullable<ThingView['bars']>;
+  today: string;
+  onPick: (month: string) => void;
+  /** A page's own chart, with the chosen month's figure already above it. */
+  tall?: boolean;
+  /** The oldest month there is, where the bars can move back to it. */
+  first?: string;
+}) {
+  const { months, on } = bars;
+  const at0 = (limit: number) => Math.max(0, limit);
+  const chosenAt = months.findIndex(m => m.month === on);
+  const chosenLimit = months[chosenAt]?.limit;
+  const height = tall ? 'h-36' : 'h-28';
+  const ticks = keptTicks([...months.map(m => m.value), ...months.map(m => at0(m.limit ?? 0))]);
   if (ticks.length === 0) return null;
   const [low, high] = [ticks[0]!, ticks[ticks.length - 1]!];
   const at = (value: number) => ((value - low) / (high - low)) * 100;
   return (
     <figure className="m-0 flex flex-col gap-1">
       <figcaption className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        {bars.what} each month{limit ? `, budget ${money(limit)}` : ''}
+        {bars.what} each month{chosenLimit !== undefined && ', line at the budget'}
         {/* On a phone a bar is half as wide as a fingertip. */}
         <span className="-my-2 -mr-3 flex shrink-0">
           {([[-1, 'Previous month', ChevronLeft], [1, 'Next month', ChevronRight]] as const).map(([by, label, Icon]) => {
-            const to = months[months.findIndex(m => m.month === on) + by]?.month;
+            // With no month chosen, back starts at the newest.
+            const next = chosenAt < 0 ? undefined : addMonths(on, by);
+            const to = chosenAt < 0 ? (by < 0 ? months[months.length - 1]!.month : undefined)
+              : months[chosenAt + by] || (first && by < 0 && next! >= first) ? next : undefined;
             return (
               <button key={label} type="button" aria-label={label} aria-disabled={!to} onClick={() => { if (to) onPick(to); }} className={cn('grid size-11 place-items-center rounded-full text-foreground aria-disabled:opacity-40', PRESS)}>
                 <Icon className="size-4" aria-hidden="true" />
@@ -77,20 +92,20 @@ export function MonthBars({ bars, today, onPick }: { bars: NonNullable<ThingView
       </figcaption>
       {/* Room for the chosen bar's own figure above it, and the axis figures that sit half outside. */}
       <div className="flex gap-2 pb-2 pt-5">
-        <div aria-hidden="true" className="relative h-28 w-10 shrink-0 text-xs tabular-nums text-muted-foreground">
+        <div aria-hidden="true" className={cn('relative w-10 shrink-0 text-xs tabular-nums text-muted-foreground', height)}>
           {ticks.map(tick => <span key={tick} className="absolute right-0 translate-y-1/2" style={{ bottom: `${at(tick)}%` }}>{tick < 0 && '−'}{axisMoney(Math.abs(tick))}</span>)}
         </div>
-        <div role="group" aria-label={`${bars.what} by month`} className="relative flex h-28 min-w-0 flex-1">
+        <div role="group" aria-label={`${bars.what} by month`} className={cn('relative flex min-w-0 flex-1', height)}>
           {ticks.map(tick => <span key={tick} aria-hidden="true" className={cn('absolute inset-x-0 border-t', tick === 0 ? 'border-input' : 'border-border')} style={{ bottom: `${at(tick)}%` }} />)}
-          {months.map(({ month, value }, i) => {
+          {months.map(({ month, value, limit, over }, i) => {
             const chosen = month === on;
-            const bad = value < 0 || (limit !== undefined && value > limit);
+            const bad = value < 0 || (over ?? (limit !== undefined && value > limit));
             return (
               <button
                 key={month}
                 type="button"
                 aria-pressed={chosen}
-                aria-label={`${monthName(month, today)}: ${money(value)}`}
+                aria-label={`${monthName(month, today)}: ${money(value)}${limit === undefined ? '' : `, budget ${money(limit)}`}`}
                 onClick={() => onPick(month)}
                 className={cn('group relative h-full !min-w-0 flex-1 rounded-lg', FOCUS)}
               >
@@ -101,7 +116,8 @@ export function MonthBars({ bars, today, onPick }: { bars: NonNullable<ThingView
                   )}
                   style={{ bottom: `${at(Math.min(0, value))}%`, height: `${(Math.abs(value) / (high - low)) * 100}%` }}
                 />
-                {chosen && (
+                {limit !== undefined && <span aria-hidden="true" className="absolute inset-x-[4%] border-t-2 border-foreground/60" style={{ bottom: `${at(at0(limit))}%` }} />}
+                {chosen && !tall && (
                   <b
                     aria-hidden="true"
                     className={cn('pointer-events-none absolute z-10 whitespace-nowrap rounded bg-card px-1 text-xs tabular-nums', i > 8 ? 'right-0' : i < 3 ? 'left-0' : 'left-1/2 -translate-x-1/2')}
@@ -111,7 +127,6 @@ export function MonthBars({ bars, today, onPick }: { bars: NonNullable<ThingView
               </button>
             );
           })}
-          {limit !== undefined && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-foreground/60" style={{ bottom: `${at(limit)}%` }} />}
         </div>
       </div>
       <div aria-hidden="true" className="ml-12 flex text-xs text-muted-foreground">
@@ -122,8 +137,8 @@ export function MonthBars({ bars, today, onPick }: { bars: NonNullable<ThingView
 }
 
 /** How full something is. */
-export const ShareBar = ({ value, of, over }: { value: number; of: number; over?: boolean }) => (
-  <span aria-hidden="true" className="block h-3 overflow-hidden rounded-full bg-muted">
+export const ShareBar = ({ value, of, over, thin }: { value: number; of: number; over?: boolean; thin?: boolean }) => (
+  <span aria-hidden="true" className={cn('block overflow-hidden rounded-full bg-muted', thin ? 'h-2' : 'h-3')}>
     <span className={cn('block h-full rounded-full', over ? 'bg-destructive' : 'bg-chart-2')} style={{ width: `${of > 0 ? Math.min(100, Math.max(0, (value / of) * 100)) : 0}%` }} />
   </span>
 );

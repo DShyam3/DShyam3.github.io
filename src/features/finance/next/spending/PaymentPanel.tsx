@@ -8,20 +8,16 @@ import { formatDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import type { MockTransaction } from '../../finance-types';
-import { formatGBP, formatWholeGBP } from '../../utils/calculations';
+import { formatGBP } from '../../utils/calculations';
 import { LINK } from '../ui';
-import { axisStep, refundChoices, shopYear } from './activity-model';
+import { refundChoices } from './activity-model';
 import { PlainSelect } from './AddPaymentSheet';
 import { CategorySelect, type CategoryOption } from './CategorySelect';
 
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const pill = 'inline-flex shrink-0 items-center rounded-full px-2 py-1 text-xs font-bold';
 const row = 'flex items-start justify-between gap-4 border-b border-border py-3 text-sm';
 
 interface Props {
   payment: MockTransaction;
-  /** Inside a card that already names the shop, the amount and the account. */
-  bare?: boolean;
   /** The category the classifier filled in, when nobody has filed it. */
   guess?: string;
   reimbursed: boolean;
@@ -29,14 +25,13 @@ interface Props {
   onChange: (change: Partial<MockTransaction>) => void;
   onSplit: () => void;
   onDelete: () => void;
-  onShop: () => void;
   onEditRule: (rule: CategoryRule) => void;
 }
 
-/** One payment: what it was, where it counts, and what can be done with it. Mount it with a `key` of the payment's id. */
-export function PaymentPanel({ payment, bare, guess, reimbursed, categories, onChange, onSplit, onDelete, onShop, onEditRule }: Props) {
+/** Where one payment counts and what can be done with it, inside the card that names it. Mount it with a `key` of the payment's id. */
+export function PaymentPanel({ payment, guess, reimbursed, categories, onChange, onSplit, onDelete, onEditRule }: Props) {
   const {
-    mockTransactions, spendingLedger, bankAccounts, categoryRules, saveCategoryRule,
+    mockTransactions, categoryRules, saveCategoryRule,
     paymentSplits, storedSplits, splitsAvailable,
     transferExcludedIds, transferLinks, autoTransferLinks, deleteTransferLink, dismissTransferPair, decideTransferSingleLeg,
     transactionNetting, transactionNettingAvailable, saveTransactionNetting, deleteTransactionNetting,
@@ -50,8 +45,6 @@ export function PaymentPanel({ payment, bare, guess, reimbursed, categories, onC
   };
 
   const { id } = payment;
-  const shop = canonicalMerchantName(payment.merchant || payment.name);
-  const account = bankAccounts.find(a => a.id === (payment.bankAccountId || payment.accountId));
   const fromBank = id.startsWith('tl_') || id.startsWith('stmt_');
   const bankText = payment.merchant || payment.name;
   const ownMoney = transferExcludedIds.has(id);
@@ -60,7 +53,6 @@ export function PaymentPanel({ payment, bare, guess, reimbursed, categories, onC
   const brokenSplit = !parts && storedSplits.some(part => part.transactionId === id);
   const unfiled = isUncategorisedTransaction(payment);
 
-  const year = useMemo(() => (ownMoney || payment.amount <= 0 ? null : shopYear(spendingLedger, payment)), [ownMoney, spendingLedger, payment]);
   const refunds = transactionNetting.filter(link => link.parentTransactionId === id);
   const refundOf = transactionNetting.find(link => link.inflowTransactionId === id);
   const paymentOf = (transactionId: string) => mockTransactions.find(tx => tx.id === transactionId);
@@ -84,21 +76,7 @@ export function PaymentPanel({ payment, bare, guess, reimbursed, categories, onC
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      {!bare && (
-        <div className="flex min-w-0 flex-col gap-2">
-          <h2 className="break-words text-base font-bold">{shop}</h2>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className={cn('break-all text-3xl font-bold tabular-nums', payment.amount < 0 && 'text-positive')}>
-              {payment.amount < 0 && '+'}{formatGBP(Math.abs(payment.amount))}
-            </span>
-            <span className={cn(pill, fromBank ? 'bg-positive/10 text-positive' : 'bg-muted text-muted-foreground')}>{fromBank ? 'Settled' : 'Added by you'}</span>
-          </div>
-        </div>
-      )}
-
       <dl className="empty:hidden">
-        {!bare && <div className={row}><dt className="text-muted-foreground">Date</dt><dd className="text-right font-bold">{formatDate(payment.date)}</dd></div>}
-        {!bare && <div className={row}><dt className="text-muted-foreground">Account</dt><dd className="min-w-0 break-words text-right font-bold">{account?.name ?? 'None'}</dd></div>}
         {fromBank && <div className={row}><dt className="shrink-0 text-muted-foreground">Bank text</dt><dd className="min-w-0 break-words text-right font-bold">{bankText}</dd></div>}
         {ownMoney && <div className={row}><dt className="text-muted-foreground">Counts as</dt><dd className="text-right font-bold">Your own money moving, not spending</dd></div>}
       </dl>
@@ -153,13 +131,6 @@ export function PaymentPanel({ payment, bare, guess, reimbursed, categories, onC
           <span className="min-w-0 break-words">Taken off {paymentOf(refundOf.parentTransactionId)?.name ?? 'a payment'}</span>
           <Button type="button" variant="outline" size="sm" className="h-11" disabled={busy} onClick={() => void run(() => deleteTransactionNetting(refundOf.id))}>Undo</Button>
         </div>
-      )}
-
-      {!bare && year && year.visits > 0 && (
-        <>
-          <ShopYearChart year={year} month={Number(payment.date.slice(5, 7)) - 1} />
-          <button type="button" onClick={onShop} className={cn(LINK, 'self-start')}>Open {shop} →</button>
-        </>
       )}
 
       {!unfiled && pattern && (rule ? (
@@ -237,37 +208,6 @@ function RefundPicker({ payment, busy, onPick, onClose }: {
         ))}
       </ul>
     </section>
-  );
-}
-
-/** Twelve bars, one a month, with this payment's own month named. */
-function ShopYearChart({ year, month }: { year: ReturnType<typeof shopYear>; month: number }) {
-  const step = axisStep(Math.max(...year.months));
-  const top = step * 2;
-  return (
-    <figure className="m-0 flex flex-col gap-3">
-      <figcaption className="text-sm font-bold">Here in {year.year}: {formatGBP(year.spent)} over {year.visits} {year.visits === 1 ? 'visit' : 'visits'}</figcaption>
-      <div className="flex gap-2" role="img" aria-label={`Spent here by month: ${year.months.map((m, i) => (m > 0 ? `${MONTHS[i]} ${formatGBP(m)}` : '')).filter(Boolean).join(', ')}`}>
-        <div className="relative h-24 w-10 shrink-0 text-xs tabular-nums text-muted-foreground" aria-hidden="true">
-          {[0, step, top].map(tick => <span key={tick} className="absolute right-0 translate-y-1/2" style={{ bottom: `${(tick / top) * 100}%` }}>{formatWholeGBP(tick)}</span>)}
-        </div>
-        <div className="min-w-0 flex-1" aria-hidden="true">
-          <div className="relative grid h-24 grid-cols-12 items-end gap-1 border-b border-border">
-            {[step, top].map(tick => <span key={tick} className="absolute inset-x-0 border-t border-border" style={{ bottom: `${(tick / top) * 100}%` }} />)}
-            {year.months.map((spent, i) => (
-              <span key={i} className={cn('relative rounded-t-sm', i === month ? 'bg-chart-2' : 'bg-chart-2/35')} style={{ height: `${(spent / top) * 100}%` }}>
-                {i === month && spent > 0 && (
-                  <b className={cn('absolute bottom-full whitespace-nowrap bg-card px-1 text-xs', i > 8 ? 'right-0' : i < 3 ? 'left-0' : 'left-1/2 -translate-x-1/2')}>{formatWholeGBP(spent)}</b>
-                )}
-              </span>
-            ))}
-          </div>
-          <div className="grid grid-cols-12 gap-1 pt-1 text-center text-xs text-muted-foreground">
-            {MONTHS.map((name, i) => <span key={name} className={cn(i === month && 'font-bold text-foreground')}>{name[0]}</span>)}
-          </div>
-        </div>
-      </div>
-    </figure>
   );
 }
 

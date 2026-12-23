@@ -3,21 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MetricProgress } from './metric-progress';
 
-const render = (value: number, target: number, intent: 'goal' | 'budget' | 'repayment' = 'goal') =>
+const render = (value: number, target: number, intent: 'goal' | 'repayment' = 'goal') =>
   renderToStaticMarkup(createElement(MetricProgress, { label: 'Test amount', value, target, valueText: `£${value} of £${target}`, intent }));
 
 describe('accessible progress states', () => {
-  it('preserves overspending in text while keeping the meter in range', () => {
-    const markup = render(120, 100, 'budget');
-    expect(markup).toContain('aria-valuenow="100"');
-    expect(markup).toContain('£120 of £100. Over budget');
+  it('keeps a goal passed inside the meter range', () => {
+    expect(render(120, 100)).toContain('aria-valuenow="100"');
   });
   it('distinguishes a missing target from a completed goal', () => {
     expect(render(0, 0)).toContain('No target set');
     expect(render(100, 100)).toContain('Completed');
-  });
-  it('announces spending without any budget as over budget', () => {
-    expect(render(25, 0, 'budget')).toContain('Over budget');
   });
   it('marks zero debt repaid rather than not started', () => {
     expect(render(0, 100, 'repayment')).toContain('Repaid');

@@ -27,6 +27,10 @@ describe('withoutSavings', () => {
     expect(withoutSavings([{ category: null, amount: 5 }], [{ name: 'Savings', group: 'savings', items: [{ name: ' ' }] }])).toHaveLength(1);
   });
 
+  it('takes a payment with no category for Other, as the budgets do', () => {
+    expect(withoutSavings([{ category: null, amount: 5 }], [{ name: 'Pots', group: 'savings', items: [{ name: 'Other' }] }])).toEqual([]);
+  });
+
   it('keeps everything when no budget has loaded', () => {
     expect(withoutSavings([{ category: 'Savings', amount: 5 }], [])).toHaveLength(1);
   });

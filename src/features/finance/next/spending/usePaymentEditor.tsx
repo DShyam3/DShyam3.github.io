@@ -5,7 +5,6 @@ import { CategoryRulesDialog } from '../../components/CategoryRulesDialog';
 import { useFinanceData } from '../../FinanceDataContext';
 import type { MockTransaction } from '../../finance-types';
 import { useThings } from '../links/context';
-import { shopKey } from '../links/things';
 import { guessedCategories } from './activity-model';
 import { useCategoryOptions, type CategoryOption } from './CategorySelect';
 import { PaymentPanel } from './PaymentPanel';
@@ -18,19 +17,19 @@ export interface PaymentEditor {
   update: (id: string, next: Partial<MockTransaction>) => void;
   remove: (ids: ReadonlySet<string>) => void;
   askDelete: (request: DeleteConfirmRequest) => void;
-  /** One payment's controls. `bare` leaves out what a card around them already says. */
-  panel: (payment: MockTransaction, bare?: boolean) => ReactNode;
+  /** One payment's controls. */
+  panel: (payment: MockTransaction) => ReactNode;
   /** The dialogs those controls open. Draw them once. */
   dialogs: ReactNode;
 }
 
-/** Changing a payment, wherever it is shown: Activity's side panel and a payment's own card. */
+/** Changing payments: one in its own card, or several picked in the list. */
 export function usePaymentEditor(onRemoved?: (ids: ReadonlySet<string>) => void): PaymentEditor {
   const {
     mockTransactions: transactions, spendingLedger, payslips, payslipReimbursementLinks, storedSplits, savePaymentSplit,
     categoryRules, saveCategoryRule, deleteCategoryRule, deleteFinanceRows, fetchSupabaseData,
   } = useFinanceData();
-  const { updateTransactions, openThing } = useThings();
+  const { updateTransactions } = useThings();
   const categories = useCategoryOptions();
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const [splitting, setSplitting] = useState<{ id: string; open: boolean; key: number }>({ id: '', open: false, key: 0 });
@@ -65,10 +64,9 @@ export function usePaymentEditor(onRemoved?: (ids: ReadonlySet<string>) => void)
   const splitPayment = transactions.find(tx => tx.id === splitting.id);
   return {
     categories, guesses, update, remove, askDelete,
-    panel: (payment, bare) => (
+    panel: payment => (
       <PaymentPanel
         key={payment.id}
-        bare={bare}
         payment={payment}
         guess={guesses.get(payment.id)}
         reimbursed={reimbursed.has(payment.id)}
@@ -76,7 +74,6 @@ export function usePaymentEditor(onRemoved?: (ids: ReadonlySet<string>) => void)
         onChange={next => update(payment.id, next)}
         onSplit={() => setSplitting(s => ({ id: payment.id, open: true, key: s.key + 1 }))}
         onDelete={() => askDelete({ name: payment.name, onConfirm: () => remove(new Set([payment.id])) })}
-        onShop={() => openThing(shopKey(payment.merchant || payment.name))}
         onEditRule={setRule}
       />
     ),

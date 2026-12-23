@@ -13,9 +13,9 @@ import { useFinanceTarget } from './FinanceSession';
 import { useCoalescedSave } from './useCoalescedSave';
 import {
   AccountsSurface,
-  BudgetSurface,
+  BudgetsPage,
   buildAddedRecurringBill,
-  ActivityPage,
+  SpendingPage,
   BillsPage,
   CashFlowPage,
   TodaySurface,
@@ -55,12 +55,13 @@ import { ExportCard } from './next/export/ExportCard';
 import { FindCard } from './next/find/FindCard';
 import { LinksProvider } from './next/links/LinksProvider';
 import { HeadSlotsContext } from './next/PageHead';
+import { LINK } from './next/ui';
 import { useReviewLists } from './next/spending/useReviewLists';
 import { INCOME_SUBTABS, INCOME_SUBTITLES, incomeSubFromPath, pathForIncome } from './next/income/paths';
 import { FinanceSectionBoundary, FinanceSectionLoading } from './components/FinanceSectionBoundary';
 import { Button } from '@/components/ui/button';
 import { coversAllProfileData, describeTables, isSharedTable } from './unloaded-tables';
-import { Download, Eye, EyeOff, Loader2, Plus, Search } from 'lucide-react';
+import { ChevronLeft, Download, Eye, EyeOff, Loader2, Plus, Search } from 'lucide-react';
 import { useHiddenFigures } from './useHiddenFigures';
 import type {
   BudgetCategory,
@@ -117,6 +118,7 @@ function FinanceView() {
     registerBeforeLoadFlush,
     refreshIfStale,
     setBudgetCategories,
+    datedBudget,
     setInvestmentHoldings,
     setInvestmentActivities,
     setMockTransactions,
@@ -185,15 +187,16 @@ function FinanceView() {
         to: pathForIncome(t.key),
         active: t.key === (incomeSub === 'breakdown' ? '' : incomeSub),
       }))
-    : (surface.tabs as readonly TabKey[])
-        .filter(tab => tab !== 'transfers' || profiles.length > 1 || activeTab === 'transfers')
-        .map(tab => ({
-          key: tab,
-          label: tab === 'review' && review.total > 0 ? `${TAB_LABELS.review} · ${review.total}` : TAB_LABELS[tab],
-          to: pathForTab(tab),
-          active: tab === activeTab,
-          onPointerEnter: () => { void sectionChunks[tab](); },
-        }));
+    // Spending is one page. The rest of it opens from the part it belongs to, and leads back.
+    : activeSurface === 'spending' ? []
+    : (surface.tabs as readonly TabKey[]).map(tab => ({
+        key: tab,
+        label: TAB_LABELS[tab],
+        to: pathForTab(tab),
+        active: tab === activeTab,
+        onPointerEnter: () => { void sectionChunks[tab](); },
+      }));
+  const insideSpending = activeSurface === 'spending' && activeTab !== 'transactions';
 
   // The provider outlives this view (FinanceSession), so a return visit finds
   // its rows already loaded. Re-read them behind the ones on screen if they
@@ -286,8 +289,9 @@ function FinanceView() {
     const owner = profileId;
     try {
       if (budget) {
-        if (!(await saveDataToSupabase('budget', budget)) || recurringProfile.current !== owner) return false;
-        setBudgetCategories(budget);
+        const dated = datedBudget(budget);
+        if (!(await saveDataToSupabase('budget', dated)) || recurringProfile.current !== owner) return false;
+        setBudgetCategories(dated);
       }
       const saved = await saveDataToSupabase('recurrings', updated);
       if (!saved || recurringProfile.current !== owner) return false;
@@ -394,7 +398,6 @@ function FinanceView() {
   const {
     allBudgetItems,
     currentMonth,
-    totalSpent,
   } = useFinanceTotals();
 
   // Calculate next payday details
@@ -699,21 +702,24 @@ function FinanceView() {
         {/* `relative` keeps screen-reader-only text inside the scroll area; loose, it lets the whole document scroll. */}
         <div className="relative flex w-full min-w-0 flex-col pb-24 pt-4 lg:pb-8 lg:pt-2">
             <header className="flex flex-col gap-1">
-              <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-3">
-                <h1 className="min-w-0 text-2xl font-medium tracking-tight sm:text-3xl">{surface.label}</h1>
-                {/* Cash flow's row of ranges is too long to sit beside the title on a phone. */}
-                <div ref={setHeadActions} className={cn('ml-auto flex min-w-0 items-center gap-2 empty:hidden', (activeTab === 'cash-flow' || activeTab === 'merchants') && 'max-lg:order-last max-lg:w-full')} />
-                <div className="flex shrink-0 items-center gap-2 empty:hidden lg:hidden">
-                  {controls}
+              {insideSpending && (
+                <div className="flex items-center justify-between gap-2 max-lg:mb-2">
+                  <Link to={pathForTab('transactions')} className={cn(LINK, '-ml-1 my-0')}><ChevronLeft className="size-4" aria-hidden="true" />Spending</Link>
+                  <div className="flex shrink-0 items-center gap-2 lg:hidden">{controls}</div>
                 </div>
+              )}
+              <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-3">
+                <h1 className="min-w-0 text-2xl font-medium tracking-tight sm:text-3xl">{insideSpending ? TAB_LABELS[activeTab] : surface.label}</h1>
+                {/* Some rows are too long to sit beside the title on a phone. */}
+                <div ref={setHeadActions} className={cn('ml-auto flex min-w-0 items-center gap-2 empty:hidden', (activeTab === 'cash-flow' || activeTab === 'merchants' || activeTab === 'transactions') && 'max-lg:order-last max-lg:w-full', activeTab === 'transactions' && 'flex-wrap')} />
+                {!insideSpending && <div className="flex shrink-0 items-center gap-2 empty:hidden lg:hidden">{controls}</div>}
               </div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
                 {/* The page's own words go in a box of their own: React clears this line's text when it changes, and anything beside it. */}
-                <p className="min-h-5">
+                <p className={cn('min-h-5', activeTab === 'transactions' && 'hidden')}>
                   <span ref={setHeadSubtitle} />
                   {activeSurface === 'home' ? dayFormat.format(new Date())
                     : activeSurface === 'income' ? INCOME_SUBTITLES[incomeSub]
-                    : activeTab === 'budget' ? 'What is planned and what is spent'
                     : activeTab === 'transfers' ? 'Money moved between two profiles'
                     : SUBTITLES[activeSurface]}
                 </p>
@@ -781,7 +787,7 @@ function FinanceView() {
             {!hasLoaded ? <FinanceSectionLoading slowAfterMs={60_000} /> : <Suspense fallback={<FinanceSectionLoading />}>
               {activeTab === 'dashboard' && <TodaySurface key={profileId} review={review} />}
               {activeTab === 'tax-income' && <IncomeSurface onMoreSettings={() => setIsSettingsOpen(true)} />}
-              {activeTab === 'budget' && <BudgetSurface totalSpent={totalSpent} />}
+              {activeTab === 'budget' && <BudgetsPage />}
               {activeTab === 'cash-flow' && <CashFlowPage />}
               {activeTab === 'merchants' && <MerchantsPage />}
               {activeTab === 'review' && <ReviewPage key={profileId} lists={review} />}
@@ -813,7 +819,7 @@ function FinanceView() {
                 />
               )}
               {activeTab === 'transactions' && (
-                <ActivityPage key={profileId} possibleTransfers={review.transfers.ids} />
+                <SpendingPage key={profileId} possibleTransfers={review.transfers.ids} toReview={review.total} />
               )}
               {activeTab === 'investments' && (
                 <InvestmentsTab

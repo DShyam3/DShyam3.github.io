@@ -50,10 +50,16 @@ CREATE TABLE IF NOT EXISTS "public"."finance_budget_categories" (
     "group_type" "text",
     "emoji" "text",
     "created_at" timestamp with time zone DEFAULT "now"() NOT NULL,
-    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL
+    "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    "budget_history" "jsonb" DEFAULT '[]'::"jsonb" NOT NULL,
+    CONSTRAINT "finance_budget_categories_budget_history_check"
+        CHECK ("jsonb_typeof"("budget_history") = 'array')
 );
 
 ALTER TABLE "public"."finance_budget_categories" OWNER TO "postgres";
+
+COMMENT ON COLUMN "public"."finance_budget_categories"."budget_history" IS
+    'What the monthly budget was, and from when: [{"from":"2026-12","amount":300}], oldest first. The first entry is the month carry-over starts. What carries into a month is worked out from this and the payments, never stored.';
 
 CREATE TABLE IF NOT EXISTS "public"."finance_budget_items" (
     "id" "text" NOT NULL,

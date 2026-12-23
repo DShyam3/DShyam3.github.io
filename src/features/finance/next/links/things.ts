@@ -8,16 +8,19 @@
 
 import { forecastBalance, type BalanceForecastInput } from '@/lib/finance/balance-forecast';
 import { scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
+import { countsUnder, type Budgets } from '@/lib/finance/budget-carry';
 import { monthlyCashFlow, type CashFlowMonth } from '@/lib/finance/cash-flow';
 import { epochDay } from '@/lib/finance/dates';
 import type { UserHoliday } from '@/lib/finance/holiday-core';
-import { canonicalMerchantName, resolveMerchant } from '@/lib/finance/merchant';
+import { canonicalMerchantName } from '@/lib/finance/merchant';
 import { dueOn, moneyDays, type MoneyCalendarInput, type MoneyDay } from '@/lib/finance/money-calendar';
 import { sumPayslips, type Payslip } from '@/lib/finance/payslip';
 import { isActiveRecurring, recurringPayments } from '@/lib/finance/recurring-detection';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
 import { monthsToTarget } from '@/lib/finance/tools';
 import { formatDayMonth } from '@/lib/format-date';
+import { monthRange, shopId } from '../spending/activity-model';
+import { carryText, leftText } from '../spending/spending-model';
 import type { BankAccount, BudgetCategory, Debt, Goal, MockTransaction, RecurringBill } from '../../finance-types';
 import { billsThisMonth } from '../../finance-defaults';
 import { pathForTab } from '../../surfaces';
@@ -42,8 +45,6 @@ export const splitKey = (key: unknown): { kind: ThingKind; id: string } | null =
 };
 
 const shopNameOf = (tx: Pick<MockTransaction, 'merchant' | 'name'>): string => tx.merchant || tx.name;
-/** A name with no Latin letters has no slug, and is its own shop rather than one with every other such name. */
-const shopId = (raw: string): string => resolveMerchant(raw).slug || raw.trim().toLowerCase();
 export const shopKey = (raw: string): ThingKey => keyOf('shop', shopId(raw));
 export const dayKey = (date: string): ThingKey => keyOf('day', date.slice(0, 10));
 export const categoryKey = (name: string): ThingKey => keyOf('category', name.trim());
@@ -63,8 +64,8 @@ export interface LinkData {
   bills: readonly RecurringBill[];
   /** False while bills or transfers have not loaded: payments then prove nothing about a bill. */
   billsReady: boolean;
-  budgets: readonly BudgetCategory[];
-  budgetOf: (category: BudgetCategory) => number;
+  budgetCategories: readonly BudgetCategory[];
+  budgets: Budgets;
   goals: readonly Goal[];
   debts: readonly Debt[];
   payslips: readonly Payslip[];
@@ -77,7 +78,14 @@ export interface LinkData {
   bankHolidays: Readonly<Record<string, string>>;
 }
 
-export interface MonthValue { month: string; value: number }
+export interface MonthValue {
+  month: string;
+  value: number;
+  /** What that month had to spend. */
+  limit?: number;
+  /** Whether it went over, where the bar holds more than the limit is for. */
+  over?: boolean;
+}
 
 export interface ThingView {
   name: string;
@@ -89,7 +97,7 @@ export interface ThingView {
   /** One quiet line under it. */
   more?: string;
   /** Twelve months ending with the newest that matters, the chosen one named. */
-  bars?: { what: string; months: MonthValue[]; on: string; limit?: number };
+  bars?: { what: string; months: MonthValue[]; on: string };
   /** How full: a goal, a debt paid off, a card's limit, a budget. */
   share?: { value: number; of: number; over?: boolean };
   /** Where a payslip's gross went. */
@@ -211,7 +219,8 @@ export function buildLinks(data: LinkData): Links {
   const filed = new Map<string, (MockTransaction & { partOf?: string })[]>();
   const spelling = new Map<string, string>();
   for (const tx of [...data.categoryLedger].filter(row => row.amount > 0 && row.date.slice(0, 10) <= today).sort(newestFirst)) {
-    const name = nameFor(tx);
+    // No category at all is Other, which can have a budget. The bank's old buckets are no category anyone picked.
+    const name = nameFor(tx) || (tx.category?.trim() ? '' : countsUnder(tx.category));
     if (!name) continue;
     push(filed, lower(name), tx);
     if (!spelling.has(lower(name))) spelling.set(lower(name), name);
@@ -219,14 +228,13 @@ export function buildLinks(data: LinkData): Links {
 
   /** A budget group with the lines inside it, or one line, or a plain name. Only a group has a budget: Budget sets none on a line. */
   const categoryOf = (id: string) => {
-    const group = data.budgets.find(b => lower(b.name) === lower(id));
-    if (group) return { name: group.name, emoji: group.emoji, names: [group.name, ...group.items.map(i => i.name)], budget: data.budgetOf(group), items: group.items, group: null };
-    for (const parent of data.budgets) {
-      const item = parent.items.find(i => lower(i.name) === lower(id));
-      if (item) return { name: item.name, emoji: item.emoji || parent.emoji, names: [item.name], budget: 0, items: [], group: parent };
-    }
+    const group = data.budgetCategories.find(b => lower(b.name) === lower(id));
+    if (group) return { id: group.id, name: group.name, emoji: group.emoji, names: data.budgets.namesOf(group.id), items: group.items, group: null };
+    const parent = data.budgetCategories.find(b => b.id === data.budgets.ownerOf(id));
+    const item = parent?.items.find(i => lower(i.name) === lower(id));
+    if (parent && item) return { id: null, name: item.name, emoji: item.emoji || parent.emoji, names: [item.name], items: [], group: parent };
     const name = spelling.get(lower(id));
-    return name ? { name, emoji: undefined, names: [name], budget: 0, items: [], group: null } : null;
+    return name ? { id: null, name, emoji: undefined, names: [name], items: [], group: null } : null;
   };
   const rowsIn = (names: readonly string[]) => [...new Set(names.map(lower))].flatMap(name => filed.get(name) ?? []).sort(newestFirst);
 
@@ -256,7 +264,7 @@ export function buildLinks(data: LinkData): Links {
   };
 
   const billCategory = (bill: RecurringBill): string | undefined => {
-    const item = bill.linkedBudgetItemId ? data.budgets.flatMap(b => b.items).find(i => i.id === bill.linkedBudgetItemId) : undefined;
+    const item = bill.linkedBudgetItemId ? data.budgetCategories.flatMap(b => b.items).find(i => i.id === bill.linkedBudgetItemId) : undefined;
     return item?.name ?? bill.category;
   };
   const billSlug = (bill: RecurringBill): string => slugOf(bill.provider || bill.name);
@@ -276,7 +284,7 @@ export function buildLinks(data: LinkData): Links {
   const isStudent = (debt: Debt) => debt.type === 'student' || debt.repaymentType === 'income_contingent';
 
   /** Twelve months ending now, or with the last month that had any, and the month to name. */
-  const bars = (what: string, rows: readonly { date: string; amount: number }[], picked?: string, limit?: number) => {
+  const bars = (what: string, rows: readonly { date: string; amount: number }[], picked?: string, limitOf?: (month: string) => number | undefined) => {
     const sums = new Map<string, number>();
     for (const row of rows) {
       const month = row.date.slice(0, 7);
@@ -284,10 +292,13 @@ export function buildLinks(data: LinkData): Links {
     }
     const last = [...sums.keys()].sort().pop();
     const end = last && last < addMonths(thisMonth, -11) ? last : thisMonth;
-    const months = Array.from({ length: 12 }, (_, i) => addMonths(end, i - 11)).map(month => ({ month, value: (sums.get(month) ?? 0) / 100 }));
+    const months = Array.from({ length: 12 }, (_, i) => addMonths(end, i - 11)).map(month => {
+      const limit = limitOf?.(month);
+      return { month, value: (sums.get(month) ?? 0) / 100, ...(limit !== undefined && { limit }) };
+    });
     const on = picked && months.some(m => m.month === picked) ? picked
-      : limit ? end : [...months].reverse().find(m => m.value > 0)?.month ?? end;
-    return { what, months, on, ...(limit ? { limit } : {}) };
+      : limitOf?.(end) !== undefined ? end : [...months].reverse().find(m => m.value > 0)?.month ?? end;
+    return { what, months, on };
   };
   const inMonth = <T extends { date: string }>(rows: readonly T[], month: string) => rows.filter(row => row.date.startsWith(month));
   const ids = (rows: readonly (MockTransaction & { partOf?: string })[]) => [...new Set(rows.map(tx => tx.partOf ?? tx.id))];
@@ -296,6 +307,7 @@ export function buildLinks(data: LinkData): Links {
     for (const tx of rows) sums.set(tx.partOf ?? tx.id, (sums.get(tx.partOf ?? tx.id) ?? 0) + pence(tx.amount));
     return new Map([...sums].map(([id, sum]) => [id, sum / 100] as const));
   };
+  const inMonthOf = (date: string) => { const { from, to } = monthRange(date.slice(0, 7)); return { from, to }; };
   const activity = (params: Record<string, string>) => `${pathForTab('transactions')}?${new URLSearchParams(params)}`;
 
   const brief = (key: string): Brief | null => {
@@ -384,7 +396,7 @@ export function buildLinks(data: LinkData): Links {
             keyOf('month', tx.date.slice(0, 7)),
           ], 8),
           payments: [],
-          page: { to: activity({ tx: id }), label: 'See it in Activity' },
+          page: { to: activity({ shop: slugOf(shopNameOf(tx)), ...inMonthOf(tx.date) }), label: 'See it in Spending' },
         };
       }
       case 'shop': {
@@ -403,21 +415,23 @@ export function buildLinks(data: LinkData): Links {
           ]),
           payments: ids(now),
           counted: countedIn(now),
-          page: { to: activity({ q: name }), label: `All ${plural(rows.length, 'payment')}` },
+          page: { to: activity({ shop: id }), label: `All ${plural(rows.length, 'payment')}` },
         };
       }
       case 'category': {
         const category = categoryOf(id)!;
         const rows = rowsIn(category.names);
-        const chart = bars('Spent', rows, picked, category.budget);
+        const budgetIn = (month: string) => (category.id ? data.budgets.of(category.id, month) : { amount: 0, carried: 0, total: 0 });
+        const chart = bars('Spent', rows, picked, month => (budgetIn(month).amount > 0 ? budgetIn(month).total : undefined));
         const now = inMonth(rows, chart.on);
         const spent = total(now);
-        const left = (pence(category.budget) - pence(spent)) / 100;
+        const budget = budgetIn(chart.on);
         const where = `in ${monthName(chart.on, today)}`;
         const recent = now.length ? now : rows;
         return {
-          name: category.name, figure: money(spent), bad: category.budget > 0 && left < 0,
-          note: category.budget > 0 ? `${where}, ${money(Math.abs(left))} ${left < 0 ? 'over' : 'left of'} ${money(category.budget)}` : where,
+          name: category.name, figure: money(spent), bad: budget.amount > 0 && pence(spent) > pence(budget.total),
+          note: budget.amount > 0 ? `${where}, ${leftText(spent, budget)}` : where,
+          more: carryText(budget) ?? undefined,
           bars: chart,
           links: links(self, [
             category.group && categoryKey(category.group.name),
@@ -428,9 +442,7 @@ export function buildLinks(data: LinkData): Links {
           ], 8),
           payments: ids(now),
           counted: countedIn(now),
-          page: category.items.length
-            ? { to: pathForTab('budget'), label: 'Open Budget' }
-            : { to: activity({ category: category.name }), label: 'All payments' },
+          page: { to: activity({ ...(category.id ? { group: category.id } : { category: category.name }), ...inMonthOf(chart.on) }), label: 'See it in Spending' },
         };
       }
       case 'account': {
@@ -606,7 +618,7 @@ export function buildLinks(data: LinkData): Links {
           ], Infinity),
           payments: day.payments,
           counted: countedIn(data.ledger.filter(tx => tx.date.startsWith(id))),
-          page: been ? { to: activity({ from: id, to: id }), label: mine > 0 ? `See ${mine === 1 ? 'it' : `all ${mine}`} in Activity` : 'Open Activity' }
+          page: been ? { to: activity({ from: id, to: id }), label: mine > 0 ? `See ${mine === 1 ? 'it' : `all ${mine}`} in Spending` : 'Open Spending' }
             : pay && due === 0 ? { to: pathForIncome(''), label: 'Open Income' } : { to: pathForTab('recurrings'), label: 'Open Bills' },
         };
       }
@@ -621,7 +633,7 @@ export function buildLinks(data: LinkData): Links {
     if (!everything) {
       const months: string[] = [];
       for (let m = thisMonth; cashMonth(m) && months.length < 36; m = addMonths(m, -1)) months.push(m);
-      const categories = new Map([...data.budgets.flatMap(b => [b.name, ...b.items.map(i => i.name)]), ...spelling.values()]
+      const categories = new Map([...data.budgetCategories.flatMap(b => [b.name, ...b.items.map(i => i.name)]), ...spelling.values()]
         .filter(name => name.trim()).map(name => [lower(name), name] as const));
       const keys: ThingKey[] = [
         ...[...categories.values()].map(categoryKey),

@@ -1,33 +1,35 @@
 # State
-Updated 2026-12-23. Travel release on top of `675ce74e` targeting `main`. Confirm the Pages run after push.
+Updated 2026-12-23. Branch `claude/finance-five-tabs`, pushed to `main`.
+
+## Last closed: Spending on one page, with budget carry-over (on `main`)
+- `next/spending/SpendingPage.tsx`: months, categories, shops and payments narrow each other. `BudgetsPage.tsx` replaces the old Budget tab; the row of tabs is gone and inner pages lead back.
+- `src/lib/finance/budget-carry.ts`: overspending comes off next month, money left over is added, worked out from payments and `budget_history` each time.
+- `20261222230000_finance_budget_history.sql` is on hosted: 21 categories start at December 2026 with the budget they had.
+- `datedBudgets` restarts a category's carry when a rename or line change moves its earlier payments; every budget save goes through `datedBudget`.
+- `reviewer` (Opus) read it twice: 13 findings, then 8 on the fixes; all fixed.
+- Checked on a local made-up profile only (since deleted): 320 to 1360px, light and dark, long names, seven-figure sums, add, edit, rename, delete, a bad amount refused, card links.
 ## Travel release
 - Hosted planner migration `20261221210000` applied. Read-only checks confirmed the migration record and policies in `pg_policies`. Both tables require admin and owner access and deny anonymous access.
 - Local demo checks covered Notes review, pinning at 375 px, scheduling, preview, custom packing, an Inventory camera and signed-in ferry replay. Cross-tab sign-out closed journey details and hid private layers and Planner, including on a static build. Demo records removed.
 - One trip appeared only after reload, cause unknown. A dev reload FinanceSession error did not recur on the static build. Trip previews now exclude local photo locations.
 - Synthetic JPEG passed EXIF extraction. File selection expired. Verify real-file heatmap, hosted privacy and metadata removal (plan 8.F). No personal photos or notes imported.
 - iPhone Safari Simulator covered pinch and labels. Check wheel, Mac Safari trackpad gestures, physical phones, signed-in import and link or track saves live. Fast zoom can outrun tiles. Nearby labels depend on coverage and can miss on coasts. Invalid track fallback has test coverage only.
-## Last closed: one money calendar
-- A wall calendar replaces "Next 14 days" on Today and the old calendar on Bills (`src/features/finance/next/calendar/`, rules in `src/lib/finance/money-calendar.ts`). Days are linked things with their own card; Leave shows paydays; Activity's day headings open the day.
-- Weekly bills count once per week in every monthly total (`weeksThisMonth`).
-- Every bank payment settles its own bill date (`BillEvidence`). With the latest alone, last month's bill turned late the day this month's was paid.
-- `bankHolidaysList` is this year and next, so payday agrees everywhere across New Year.
-- `reviewer` found 18 points. All fixed, bar one older than this work: item g in the plan.
-- Checked on a local made-up profile only: 320 to 1360px, light and dark, keyboard, reduced motion, awkward data.
 ## Finance logos (on `main`)
 - One rounded-square mark across Finance (`MARK_SHAPE`); own transfers wear the bank's logo (`payee-mark.ts`, `usePaymentBank`). The calendar uses them.
 - `merchant-logo-cache` v28 is deployed but has not run: until the owner's next bank sync HMRC keeps its wrong picture and new chains show initials.
 ## Live since 2026-12-22, still open
-- Migration `20261222120000_finance_transaction_splits.sql` is on the LOCAL stack only, NOT hosted. Splitting a payment stays hidden on the live site until it is applied (`supabase db push --remote`, dry run first).
-- Three small review points left: an added payment says "added" up to a second before its save is confirmed (a failed save then says so); Safe to spend is worked out a second time while its card is open; one month helper exists in three files.
+- `20261222120000_finance_transaction_splits.sql` is on hosted since 2026-12-23 and matches the local stack; no payment has been split there yet.
+- `supabase db push` had refused while `20261221210000_travel_planner` was not on `main`. It is now, and both Finance files are recorded, so a dry run should list nothing.
+- Small review points left: an added payment says "added" up to a second before its save is confirmed (a failed save then says so); Safe to spend is worked out a second time while its card is open; one month helper exists in three files.
+
 ## Next
-Spending on one page, with budget carry-over. `REHAUL_PLAN.md`, "Finance redesign — what is left", items a to g.
+Income on one page. `REHAUL_PLAN.md`, "Finance redesign — what is left", items a to f.
+
 ## Blockers and owner decisions
 - Owner to run a bank sync; then check `finance_merchant_logos` for HMRC and the new chains.
-- Owner's yes to apply the split migration to hosted.
-- Owner to confirm: overspending comes off next month (blocks budget carry-over).
 - Owner to pick the price source for investments (blocks Net worth).
 - Owner: Supabase's Postgres minor upgrade from the dashboard. Not offered on 2026-12-21; raise again from January 2027 with a fresh copy. Afterwards `supabase link`, then rebuild the local stack.
-- Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top merchants on Merchants.
+- Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top shops on Shops.
 - Owner's yes needed to delete 19 unused Finance PDFs (1.75 MB, same MD5 as payslip PDFs in use). Nothing deleted.
 - Owner must supply the employer pension amounts for three hosted payslips this tax year; they are pictures with no employer share.
 ## Not checked
@@ -58,5 +60,5 @@ Spending on one page, with budget carry-over. `REHAUL_PLAN.md`, "Finance redesig
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| Money calendar, on top of the logos | 2026-12-22 | Lint 0, typecheck, 4,375 tests, build, Impeccable on `src/` 0 issues with 3 advisories. |
 | Travel release on top of Money calendar | 2026-12-23 | Clean lint, both typechecks, 4,384 app tests, 187 function tests and build passed. Impeccable source 0. Launch score 92/100, beta only. |
+| Spending on one page, on top of the Travel release | 2026-12-23 | lint 0/0, typecheck, 4,415 tests in 252 files, build. Impeccable 0 issues (3 advisories) before the merge. |

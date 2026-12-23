@@ -177,17 +177,14 @@ calculator scenario; the wider pass below remains open.
 
 The owner approved the rethink on 2026-12-22: far less text, and everything linking to everything it touches. The linked cards, Today, Add, Find or ask and Export are built (`FEATURES.md`, Finance). The rest of the site takes the white-card look after Finance. What is left, in order:
 
-a. **Spending as one page.** Months, categories, shops and payments filter each other, with budget carry-over. Still to confirm with the owner: overspending comes off next month.
-b. **Income as one page.** Pay split bar, salary slider, payslips and leave together.
-c. **Net worth.** Own against owe, drawn to size, with investment prices. The owner picks the price source. `netWorthParts`, `netWorthChangeSince` and `startOfMonth` are kept unused for it.
-d. **Plan.** One timeline with a "put away each month" slider.
-e. **The white-card look for the rest of the site.**
-f. **The money calendar in Apple and Google Calendar.** Asked for by the owner for later (2026-12-22). A read-only `.ics` feed from an edge function at a secret, replaceable link, subscribed to once in each app. Every entry needs a fixed id (`bill-<id>-<date>`, `pay-<date>`) so a change moves it rather than doubling it, and links back with `?day=YYYY-MM-DD`, which the calendar already reads. The rules in `money-calendar.ts` are pure, so the function can share them. Owner to decide whether amounts go in or only names, because anyone with the link can read it. Google refreshes a subscribed calendar slowly, up to about a day.
-g. **What if and the bank.** "Left this month" on the What if page takes off every bill not ticked by hand, bank payments or not, so it reads lower than Bills. Give `useFinanceTotals` the evidence the other pages use when that page is rebuilt.
+a. **Income as one page.** Pay split bar, salary slider, payslips and leave together.
+b. **Net worth.** Own against owe, drawn to size, with investment prices. The owner picks the price source. `netWorthParts`, `netWorthChangeSince` and `startOfMonth` are kept unused for it.
+c. **Plan.** One timeline with a "put away each month" slider.
+d. **The white-card look for the rest of the site.**
+e. **The money calendar in Apple and Google Calendar.** Asked for by the owner for later (2026-12-22). A read-only `.ics` feed from an edge function at a secret, replaceable link, subscribed to once in each app. Every entry needs a fixed id (`bill-<id>-<date>`, `pay-<date>`) so a change moves it rather than doubling it, and links back with `?day=YYYY-MM-DD`, which the calendar already reads. The rules in `money-calendar.ts` are pure, so the function can share them. Owner to decide whether amounts go in or only names, because anyone with the link can read it. Google refreshes a subscribed calendar slowly, up to about a day.
+f. **What if and the bank.** "Left this month" on the What if page takes off every bill not ticked by hand, bank payments or not, so it reads lower than Bills. Give `useFinanceTotals` the evidence the other pages use when that page is rebuilt. What if and the chat also still total budget lines from their typed "usual cost", where Spending and Today use payments.
 
 Must not be lost on the way: student loan detail, retirement and forecast settings, credit reports, memberships, and file imports.
-
-Known gap: Budget's own "spent" uses typed amounts and ticked bills, not payments, and only budget groups have a budget.
 
 ### Unblocked, and the only implementation items outstanding
 
@@ -663,15 +660,8 @@ arithmetic over rows already held.
 - **Subscription audit: unused for N months** — needs a usage signal the rows
   do not hold. Price rises and yearly cost are built.
 
-**Gaps against Copilot and Treasury.** Two more, from comparing the two
-products' feature sets. Unlike the list above, not all are arithmetic over rows
-already held: one needs a column, and the other a table and a data source.
-- **Budget rollover** — per budget item, unspent money carries into next month.
-  Derive it from history rather than storing a running balance, for the same
-  reason debt balances are anchored rather than floating: a month's rollover is
-  the sum of budget minus spent since the item's rollover start. Needs a flag
-  and a start month. *Decide:* whether overspend carries too, and whether it
-  resets at the tax year or never
+**Gap against Copilot and Treasury.** One more, from comparing the two
+products' feature sets. It needs a table and a data source.
 - **Investment prices, benchmark and allocation** — holdings carry import cost
   only, and the importer never invents a price; that rule stays. Needs a price
   source behind an Edge Function (key server-side, fixed URLs, never one the
@@ -683,8 +673,8 @@ already held: one needs a column, and the other a table and a data source.
   holdings × prices, converted to GBP. Allocation by asset class or sector
   needs per-holding metadata nothing supplies today
 
-Order within these: category rules go with the review queue; splitting,
-rollover and prices stand alone. Splitting touches the most figures, so it
+Order within these: category rules go with the review queue; splitting
+and prices stand alone. Splitting touches the most figures, so it
 wants a `reviewer` pass before it lands.
 
 **Forecast follow-ups** — day-to-day spending is not modelled; overdraft limits

@@ -353,6 +353,7 @@ export const budgetCategoryRow = (c: BudgetCategory, profileId: string) => ({
   budgeted: c.budgeted,
   group_type: c.group || null,
   emoji: c.emoji || null,
+  budget_history: (c.history ?? []).map(({ from, amount }) => ({ from, amount })),
 }) satisfies TablesInsert<'finance_budget_categories'>;
 
 export const budgetItemRow = ({ item: i, categoryId }: { item: BudgetItem; categoryId: string }, profileId: string) => ({

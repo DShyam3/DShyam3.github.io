@@ -57,15 +57,17 @@ export default function TodayPage({ review }: { review: ReviewLists }) {
     const [cash] = monthlyCashFlow(toCashRows(categoryLedger.filter(soFar)), month, month, month);
     const paid = billPaymentsIn(month, everydayLedger, bills, today);
     const [everyday] = monthlyCashFlow(toCashRows(everydayLedger.filter(tx => soFar(tx) && !paid.has(tx.id))), month, month, month);
+    const spent = deriveFinanceChangeSummary(everydayLedger, today).current.spending;
     const dueNow = bills.filter(bill => isDueThisMonth(bill, currentMonth));
     return {
       money: monthMoney({
         today, forecast, goals,
         landed: cash?.income ?? 0,
-        spent: deriveFinanceChangeSummary(everydayLedger, today).current.spending,
+        spent,
         billsSeen: [...paid.values()].reduce((sum, { amount }) => sum + amount, 0),
         bills: { gone: billsGone(paid, dueNow.filter(bill => settled.has(bill.id)), weeks), left: billsThisMonth(bills, currentMonth, settled, weeks).left },
-        budget: spendingBudget,
+        // Spending with no budget uses none of it up.
+        budget: spendingBudget.amount > 0 ? spendingBudget.total + Math.max(0, spent - spendingBudget.spent) : 0,
       }),
       faces: {
         bills: dueNow

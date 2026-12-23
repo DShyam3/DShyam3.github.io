@@ -2,7 +2,8 @@
  * The five finance surfaces (REHAUL_PLAN.md 7.C), in menu order.
  *
  * Each surface is one item in the finance menu and each tab inside it a sub
- * tab, so Budget is part of Spending rather than a destination of its own.
+ * tab. Spending has no row of them: its first tab is the page, and the others
+ * open from the part of it they belong to.
  * (Time Spent has since left Finance for Thoughts, as "A year in hours": it
  * never read a figure from the ledger.)
  *
@@ -23,13 +24,13 @@ export type TabKey = (typeof SURFACES)[number]['tabs'][number];
 /** Sub tab labels, shown under a surface's title. */
 export const TAB_LABELS: Record<TabKey, string> = {
   dashboard: 'Today',
-  transactions: 'Activity',
+  transactions: 'Payments',
   review: 'Review',
-  budget: 'Budget',
+  budget: 'Budgets',
   recurrings: 'Bills',
   transfers: 'Between profiles',
   'cash-flow': 'Cash flow',
-  merchants: 'Merchants',
+  merchants: 'Shops',
   forecast: 'Forecast',
   goals: 'Goals',
   scenarios: 'What if',

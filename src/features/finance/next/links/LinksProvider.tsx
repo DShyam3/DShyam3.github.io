@@ -31,9 +31,9 @@ export function LinksProvider({ actions, ready, children }: {
 }) {
   const {
     mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
-    budgetCategories, goals, debts, payslips, payslipReconciliations, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap,
+    budgetCategories, budgets, goals, debts, payslips, payslipReconciliations, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap,
   } = useFinanceData();
-  const { getCategoryBudget, results } = useFinanceTotals();
+  const { results } = useFinanceTotals();
   const annualNetPay = results.netTakeHome;
   const bankOf = usePaymentBank();
   const today = toISODate(new Date());
@@ -57,8 +57,8 @@ export function LinksProvider({ actions, ready, children }: {
         accounts: bankAccounts,
         bills: allRecurrings,
         billsReady: recurringDataReady && !transferExclusionsFailed,
-        budgets: budgetCategories,
-        budgetOf: getCategoryBudget,
+        budgetCategories,
+        budgets,
         goals,
         debts,
         payslips,
@@ -75,7 +75,7 @@ export function LinksProvider({ actions, ready, children }: {
     };
   }, [
     today, mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankOf, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
-    budgetCategories, getCategoryBudget, goals, debts, payslips, payslipReconciliations, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap, annualNetPay,
+    budgetCategories, budgets, goals, debts, payslips, payslipReconciliations, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap, annualNetPay,
   ]);
 
   const { pathname, search, hash, state, key: entry } = useLocation();

@@ -31,7 +31,7 @@ import { calendarParts, getDaysInMonth } from './dates';
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
-/** A signed amount on a date (`YYYY-MM-DD`). Named for the lib: `DatedAmount` is spend-history's. */
+/** A signed amount on a date (`YYYY-MM-DD`). Named for the lib, which exports it. */
 export interface StudentLoanDatedAmount {
   date: string;
   amount: number;

@@ -37,7 +37,6 @@ export * from './payslip-reimbursement';
 export * from './retirement';
 export * from './review';
 export * from './scenario';
-export * from './spend-history';
 export * from './statement-import';
 export * from './student-loan';
 export * from './student-loan-check';

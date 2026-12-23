@@ -408,7 +408,7 @@ export const mergeMissingDefaultCategories = (loaded: BudgetCategory[], defaults
 // and recurring-bill matching). This is the version actually driving the
 // live budget calculations on this page; do not replace it without
 // reconciling the two implementations first.
-export const getBudgetItemSpent = (item: BudgetItem, bankAccounts: BankAccount[], recurrings: RecurringBill[]) => {
+const getBudgetItemSpent = (item: BudgetItem, bankAccounts: BankAccount[], recurrings: RecurringBill[]) => {
   if (item.linkedAccountId) {
     const acc = bankAccounts.find(a => a.id === item.linkedAccountId);
     return acc ? acc.balance : item.spent;
@@ -474,6 +474,9 @@ export const getPlanName = (plan: FinanceSettings['studentLoanPlan']) => {
 
 export { asBudgetGroup } from './finance-narrow';
 
+/** What a savings line puts away a month. The old Budget page kept it under `spent`. */
+export const savingsAmount = (item: BudgetItem): number => item.budgeted || item.spent || 0;
+
 /**
  * The budget arithmetic several views share.
  *
@@ -498,7 +501,7 @@ export const makeBudgetMath = (
 
   const getCategoryBudget = (cat: BudgetCategory) => {
     if (cat.group === 'savings') {
-      return cat.items.filter(item => isItemActive(item, cat)).reduce((s, i) => s + (i.budgeted || 0), 0);
+      return cat.items.filter(item => isItemActive(item, cat)).reduce((s, i) => s + savingsAmount(i), 0);
     }
     return cat.budgeted !== undefined ? cat.budgeted : cat.items.reduce((s, i) => s + (i.budgeted || 0), 0);
   };

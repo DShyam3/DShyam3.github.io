@@ -37,6 +37,12 @@ export const calculateWeekends = (year: number): number => {
   return count;
 };
 
+/** £1,234.50 as typed, or null for anything that is not an amount of nought or more. */
+export const poundsOf = (text: string): number | null => {
+  const clean = text.replace(/[£,\s]/g, '');
+  return /^\d+(\.\d{0,2})?$|^\.\d{1,2}$/.test(clean) ? Math.round(Number(clean) * 100) / 100 : null;
+};
+
 export const formatGBP = (num: number) => {
   return new Intl.NumberFormat('en-GB', {
     style: 'currency',

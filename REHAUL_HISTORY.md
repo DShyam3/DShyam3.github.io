@@ -4301,3 +4301,27 @@ Rejected: fetching every logo again at one size. All 82 cached were looked at; o
 Publishing a trip leaves the owner’s saved places and packing list private. A trip can include ideas the owner never visited and personal equipment they would never put in a public journal. Planned journeys appear in the trip preview and stay out of completed journey totals.
 
 The heatmap reads original GPS data on the device and forgets it when Travel closes. This keeps the existing journal upload rule intact. Uploaded copies lose their metadata before they leave the device.
+
+### Overspending comes off next month — 2026-12-22
+
+Decision (owner): what a category overspends in one month comes off its budget the next. Money left over is added the same way.
+
+Decision: the carry is worked out from payments and dated budget amounts (`budget_history`) every time, never stored as a running balance. A payment filed late or corrected then changes every month after it, and there is no balance to drift from the payments behind it.
+
+Decision: it starts in December 2026 for budgets that already existed, because only today's amounts were ever stored. Earlier months are drawn against that first amount and carry nothing.
+
+Decision: a category's carry starts again in the current month when a rename, or a line added, removed or moved, changes which of its earlier payments count in it, and when it turns between savings and spending. Payments are matched to a category by name, so without this a rename would leave its old payments behind and read as months of money left. Changing the amount alone restarts nothing. The rule is `datedBudgets`, and every save of a budget goes through it.
+
+Decision: "left" on the whole month measures only spending inside a budget. What was spent with no budget is named beside it, not taken off.
+
+Decision: a month with no budget ends the carry, and money put away never carries. "Forget earlier months" on a category's card is the way out of a debt from a one-off month.
+
+Decision: spent is always payments. The old Budget page added up amounts typed on each line and bills ticked by hand, so it disagreed with Today and Cash flow. Lines keep a "usual cost" that only What if and the chat read.
+
+Rejected: a reset each tax year. A budget is lived by the month, and the forget button covers the need.
+
+### Spending is one page — 2026-12-22
+
+Decision: months, categories, shops and payments sit on one page and narrow each other, instead of a tab each. The row of seven tabs is gone; the pages still needed open from the part they belong to.
+
+Reason: "what did I spend on food at that shop in October" took three tabs and could not be asked in one place.

@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { BankAccount, MockTransaction } from '../../finance-types';
 import {
-  axisStep, filterPayments, guessedCategories, monthRange, needsCategory, paymentDays, paymentMonths, paymentRows,
-  refundChoices, shopYear, spentInMonth, wholeMonth, type PaymentFilter,
+  filterPayments, guessedCategories, monthRange, needsCategory, paymentDays, paymentMonths, paymentRows,
+  refundChoices, shopId, wholeMonth, type PaymentFilter,
 } from './activity-model';
+import { justThis } from './spending-model';
 
 const tx = (id: string, date: string, amount: number, rest: Partial<MockTransaction> = {}): MockTransaction => ({
   id, date, amount, name: 'Greenleaf Market', category: 'Groceries', isReviewed: true, ...rest,
 });
-const ALL: PaymentFilter = { query: '', category: null, account: null, from: null, to: null, kind: 'all', sort: 'newest' };
+const ALL: PaymentFilter = { query: '', category: null, shop: null, account: null, from: null, to: null, kind: 'all', sort: 'newest' };
 const none = new Set<string>();
 const noSplits = new Map();
 const ids = (rows: readonly MockTransaction[]) => rows.map(row => row.id);
@@ -26,16 +27,21 @@ describe('filterPayments', () => {
   const run = (filter: Partial<PaymentFilter>) => ids(filterPayments(rows, { ...ALL, ...filter }, splits, own, new Map([['e', 'Fun']])));
 
   it('shows everything, newest first', () => expect(run({})).toEqual(['b', 'e', 'd', 'a', 'c']));
+  it('finds one shop whose name has no Latin letters, and not the others', () => {
+    const foreign = [tx('x', '2026-12-01', 5, { name: '東京' }), tx('y', '2026-12-02', 6, { name: '大阪' }), tx('z', '2026-12-03', 7, { name: '1234' })];
+    const found = (filter: Partial<PaymentFilter>) => ids(filterPayments(foreign, { ...ALL, ...filter }, noSplits, none, new Map()));
+    expect([found({ shop: shopId('東京') }), found({ query: '1234' })]).toEqual([['x'], ['z']]);
+  });
   it('keeps both ends of a range', () => expect(run({ from: '2026-12-01', to: '2026-12-05' })).toEqual(['d', 'a']));
   it('finds a split payment once, under each of its parts', () => {
-    expect(run({ category: 'Groceries' })).toEqual(['a']);
-    expect(run({ category: 'Home' })).toEqual(['a']);
+    expect(run({ category: justThis('Groceries') })).toEqual(['a']);
+    expect(run({ category: justThis('Home') })).toEqual(['a']);
     expect(run({ query: 'home' })).toEqual(['a']);
   });
   it('finds a payment under the category it counts in, guessed or blank', () => {
-    expect(run({ category: 'Fun' })).toEqual(['e']);
-    expect(run({ category: 'General' })).toEqual([]);
-    expect(run({ category: 'Other' })).toEqual(['d']);
+    expect(run({ category: justThis('Fun') })).toEqual(['e']);
+    expect(run({ category: justThis('General') })).toEqual([]);
+    expect(run({ category: justThis('Other') })).toEqual(['d']);
   });
   it('searches names, notes and amounts', () => {
     expect(run({ query: 'gig' })).toEqual(['e']);
@@ -44,6 +50,10 @@ describe('filterPayments', () => {
   });
   it('finds a shop by the tidied name shown on screen', () => {
     expect(run({ query: 'thread loom' })).toEqual(['b']);
+  });
+  it('keeps one shop, and every name of a category', () => {
+    expect(run({ shop: 'thread-loom' })).toEqual(['b']);
+    expect(run({ category: { label: 'Home', names: ['home', 'shopping'] } })).toEqual(['b', 'a']);
   });
   it('matches an account by either id', () => expect(run({ account: 'card' })).toEqual(['b', 'c']));
   it('leaves own money out of in and out, and out of what needs a category', () => {
@@ -71,13 +81,6 @@ describe('months', () => {
     expect(wholeMonth('2026-12-01', '2026-12-30')).toBeNull();
     expect(wholeMonth(null, null)).toBeNull();
   });
-  it('sums a month as Cash flow does: a refund comes off, pay does not', () => {
-    const ledger = [
-      tx('a', '2026-12-01', 50), tx('b', '2026-12-02', -10), tx('c', '2026-12-03', -2000, { category: 'Income', name: 'Pay' }), tx('d', '2026-11-03', 9),
-    ];
-    expect(spentInMonth(ledger, '2026-12', '2026-12')).toBe(spentInMonth(ledger.slice(0, 2), '2026-12', '2026-12'));
-    expect(spentInMonth([], '2026-12', '2026-12')).toBe(0);
-  });
 });
 
 describe('paymentDays', () => {
@@ -100,19 +103,6 @@ describe('guessedCategories', () => {
     const raw = [tx('a', '2026-12-01', 5, { category: '' }), tx('b', '2026-12-01', 5), tx('c', '2026-12-01', 5, { category: 'General' })];
     const ledger = [{ ...raw[0]!, category: 'Fun' }, raw[1]!, raw[2]!];
     expect([...guessedCategories(raw, ledger)]).toEqual([['a', 'Fun']]);
-  });
-});
-
-describe('shopYear', () => {
-  it("counts the shop's payments in the payment's own year", () => {
-    const paid = tx('a', '2026-12-20', 64.2);
-    const year = shopYear([paid, tx('b', '2026-01-03', 10.1), tx('c', '2025-12-20', 99), tx('d', '2026-02-01', -5), tx('e', '2026-02-01', 7, { name: 'Otter Tickets' })], paid);
-    expect(year).toMatchObject({ year: 2026, visits: 2, spent: 74.3 });
-    expect(year.months[0]).toBe(10.1);
-    expect(year.months[11]).toBe(64.2);
-  });
-  it('steps its axis in round numbers', () => {
-    expect([0, 7, 64.2, 216, 1234].map(axisStep)).toEqual([1, 5, 50, 150, 1000]);
   });
 });
 

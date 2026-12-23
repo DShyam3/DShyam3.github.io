@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { billsThisMonth, currentTaxYear, isPetsCategory } from './finance-defaults';
+import { billsThisMonth, currentTaxYear, isPetsCategory, makeBudgetMath } from './finance-defaults';
 import type { RecurringBill } from './finance-types';
 import type { BudgetCategory } from './finance-types';
 
@@ -67,5 +67,13 @@ describe('billsThisMonth', () => {
       bill({ id: 'old', status: 'inactive' }),
       bill({ id: 'yearly', frequency: 'annually', dueMonth: 3 }),
     ], 12, new Set())).toEqual({ total: 0, paid: 0, left: 0, count: 0, paidCount: 0 });
+  });
+});
+
+describe('getCategoryBudget', () => {
+  it('counts a savings line the old Budget page kept under spent', () => {
+    const line = (id: string, budgeted: number, spent: number) => ({ id, name: id, budgeted, spent });
+    const savings: BudgetCategory = { id: 's', name: 'Savings', group: 'savings', budgeted: 0, items: [line('Rainy day', 200, 200), line('ISA', 0, 150)] };
+    expect(makeBudgetMath(undefined, [], []).getCategoryBudget(savings)).toBe(350);
   });
 });

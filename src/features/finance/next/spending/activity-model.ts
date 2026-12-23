@@ -1,20 +1,22 @@
-/** The list, filters and small sums behind Spending, Activity. Pure: rows in, rows and pounds out. */
+/** The list, filters and small sums behind Spending's payments. Pure: rows in, rows and pounds out. */
 
 import type { Cell } from '@/lib/csv';
-import { monthlyCashFlow } from '@/lib/finance/cash-flow';
+import { categoryName, countsUnder } from '@/lib/finance/budget-carry';
 import { epochDay, getDaysInMonth } from '@/lib/finance/dates';
 import { canonicalMerchantName, resolveMerchant } from '@/lib/finance/merchant';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
 import { REFUND_MATCH_WINDOW_DAYS } from '@/lib/finance/tx-netting';
 import type { SplitPart } from '@/lib/finance/tx-splits';
 import type { BankAccount, Goal, MockTransaction } from '../../finance-types';
+import type { CategoryPick } from './spending-model';
 
 export type PaymentKind = 'all' | 'out' | 'in' | 'own' | 'no-category';
 export type PaymentSort = 'newest' | 'oldest' | 'largest' | 'smallest';
 
 export interface PaymentFilter {
   query: string;
-  category: string | null;
+  category: CategoryPick | null;
+  shop: string | null;
   account: string | null;
   /** YYYY-MM-DD, both ends included. Null on both is all time. */
   from: string | null;
@@ -27,21 +29,23 @@ type Splits = ReadonlyMap<string, readonly SplitPart[]>;
 type Guesses = ReadonlyMap<string, string>;
 
 const toPence = (amount: number): number => Math.round(amount * 100);
-const shopSlug = (tx: Pick<MockTransaction, 'merchant' | 'name'>): string => resolveMerchant(tx.merchant || tx.name).slug;
+/** A name with no Latin letters has no slug, and is its own shop rather than one with every other such name. */
+export const shopId = (raw: string): string => resolveMerchant(raw).slug || raw.trim().toLowerCase();
+export const shopSlug = (tx: Pick<MockTransaction, 'merchant' | 'name'>): string => shopId(tx.merchant || tx.name);
 
 /** A payment nobody has filed: not split, and not the owner's own money moving. */
 export const needsCategory = (tx: MockTransaction, splits: Splits, ownMoney: ReadonlySet<string>): boolean =>
   isUncategorisedTransaction(tx) && !splits.has(tx.id) && !ownMoney.has(tx.id);
 
 /** The category a whole payment counts under, named as Cash flow names it. */
-export const countedAs = (tx: MockTransaction, guesses: Guesses): string => guesses.get(tx.id) ?? (tx.category?.trim() || 'Other');
+export const countedAs = (tx: MockTransaction, guesses: Guesses): string => guesses.get(tx.id) ?? countsUnder(tx.category);
 
 const matchesQuery = (tx: MockTransaction, query: string, splits: Splits, guesses: Guesses): boolean => {
   const text = [tx.name, tx.merchant, tx.category, guesses.get(tx.id), tx.notes, ...(tx.tags ?? []), ...(splits.get(tx.id) ?? []).map(part => part.category)];
   if (text.some(value => value?.toLowerCase().includes(query))) return true;
   // The name on screen is a tidied one, and Cash flow links by it.
   const raw = tx.merchant || tx.name;
-  if (canonicalMerchantName(raw).toLowerCase().includes(query) || resolveMerchant(raw).slug === resolveMerchant(query).slug) return true;
+  if (canonicalMerchantName(raw).toLowerCase().includes(query) || shopId(raw) === shopId(query)) return true;
   const digits = query.replace(/[£,\s]/g, '');
   return /^\d+(\.\d*)?$/.test(digits) && Math.abs(tx.amount).toFixed(2).startsWith(digits);
 };
@@ -54,15 +58,17 @@ export function filterPayments(
   guesses: Guesses,
 ): MockTransaction[] {
   const query = filter.query.trim().toLowerCase();
+  const names = filter.category && new Set(filter.category.names);
   const rows = transactions.filter(tx => {
     const day = tx.date.slice(0, 10);
     if (filter.from && day < filter.from) return false;
     if (filter.to && day > filter.to) return false;
     if (filter.account && tx.bankAccountId !== filter.account && tx.accountId !== filter.account) return false;
-    if (filter.category) {
+    if (names) {
       const parts = splits.get(tx.id);
-      if (parts ? !parts.some(part => part.category === filter.category) : countedAs(tx, guesses) !== filter.category) return false;
+      if (parts ? !parts.some(part => names.has(categoryName(part.category))) : !names.has(categoryName(countedAs(tx, guesses)))) return false;
     }
+    if (filter.shop && shopSlug(tx) !== filter.shop) return false;
     if (filter.kind === 'out' && (tx.amount <= 0 || ownMoney.has(tx.id))) return false;
     if (filter.kind === 'in' && (tx.amount >= 0 || ownMoney.has(tx.id))) return false;
     if (filter.kind === 'own' && !ownMoney.has(tx.id)) return false;
@@ -95,18 +101,6 @@ export const wholeMonth = (from: string | null, to: string | null): string | nul
   const range = monthRange(month);
   return range.from === from && range.to === to ? month : null;
 };
-
-/** Money out in one month: the same sum, over the same rows, as Out on Cash flow. */
-export const spentInMonth = (ledger: readonly MockTransaction[], month: string, thisMonth: string): number =>
-  monthlyCashFlow(
-    ledger.filter(tx => tx.date.startsWith(month)).map(tx => ({
-      id: tx.id, date: tx.date, name: tx.name, amount: tx.amount, category: tx.category,
-      accountId: tx.bankAccountId || tx.accountId || null, payer: tx.merchant || tx.name,
-    })),
-    month,
-    month,
-    thisMonth,
-  ).reduce((sum, m) => sum + m.spend, 0);
 
 export interface PaymentDay {
   date: string;
@@ -141,35 +135,6 @@ export function guessedCategories(
   const unfiled = new Set(transactions.filter(isUncategorisedTransaction).map(tx => tx.id));
   return new Map(ledger.filter(tx => unfiled.has(tx.id) && !isUncategorisedTransaction(tx)).map(tx => [tx.id, tx.category]));
 }
-
-export interface ShopYear {
-  year: number;
-  visits: number;
-  spent: number;
-  /** January first, twelve months. */
-  months: number[];
-}
-
-/** What went to one payment's shop in that payment's year, as the Merchants page counts it. */
-export function shopYear(ledger: readonly MockTransaction[], payment: MockTransaction): ShopYear {
-  const slug = shopSlug(payment);
-  const year = payment.date.slice(0, 4);
-  const pence = Array.from({ length: 12 }, () => 0);
-  let visits = 0;
-  for (const tx of ledger) {
-    if (tx.amount <= 0 || !tx.date.startsWith(year) || shopSlug(tx) !== slug) continue;
-    visits += 1;
-    pence[Number(tx.date.slice(5, 7)) - 1]! += toPence(tx.amount);
-  }
-  return { year: Number(year), visits, spent: pence.reduce((sum, p) => sum + p, 0) / 100, months: pence.map(p => p / 100) };
-}
-
-/** A round axis step, so two steps reach the highest bar. */
-export const axisStep = (highest: number): number => {
-  if (highest <= 0) return 1;
-  const size = 10 ** Math.floor(Math.log10(highest / 2));
-  return [1, 1.5, 2, 2.5, 5, 10].map(n => n * size).find(step => step * 2 >= highest) ?? size * 10;
-};
 
 /** Money in that could be this payment, or what is left of it, coming back: the same shop first, then the soonest. */
 export function refundChoices(

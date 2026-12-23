@@ -51,6 +51,7 @@ import {
   type TransactionFix,
   type TransactionNettingKind,
 } from '@/lib/finance';
+import { buildBudgets, datedBudgets, readHistory } from '@/lib/finance/budget-carry';
 import { applyTransactionSplits, liveSplits, type SplitPart, type StoredSplitPart } from '@/lib/finance/tx-splits';
 import {
   findAutoInternalSingleLegs,
@@ -125,6 +126,7 @@ import {
   DEFAULT_RECURRING_TEMPLATES,
   mergeMissingDefaultCategories,
   presetsToDefaultCategories,
+  makeBudgetMath,
 } from './finance-defaults';
 import { createLateWrites } from './late-writes';
 import {
@@ -2147,7 +2149,7 @@ function useProvideFinanceData() {
             .range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_credit_scores').select('id, is_default, bureau, date, score, storage_path', { count: 'exact' }))
             .order('date').order('id').range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_budget_categories').select('id, is_default, is_template, name, budgeted, group_type, emoji', { count: 'exact' }))
+          selectAllPages((from, to) => scoped(supabase.from('finance_budget_categories').select('id, is_default, is_template, name, budgeted, group_type, emoji, budget_history', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_budget_items').select('id, is_default, is_template, category_id, name, budgeted, spent, linked_account_id, emoji, provider', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
@@ -2488,7 +2490,8 @@ function useProvideFinanceData() {
             budgeted: Number(cat.budgeted) || 0,
             group: asBudgetGroup(cat.group_type),
             items: catItems,
-            emoji: cat.emoji || undefined
+            emoji: cat.emoji || undefined,
+            history: readHistory(cat.budget_history),
           };
         });
 
@@ -3668,6 +3671,18 @@ function useProvideFinanceData() {
   const spendingLedger = useMemo(() => applyTransactionNetting(mlCategorised, transactionNetting), [mlCategorised, transactionNetting]);
   /** The same money by category: a split payment as its parts, every other row as it is. */
   const categoryLedger = useMemo(() => applyTransactionSplits(spendingLedger, paymentSplits), [spendingLedger, paymentSplits]);
+  // With no payments every earlier month would look unspent.
+  const paymentsFailed = unloaded.includes('transactions');
+  /** Every category's budget by month, with what the months before left or overspent. */
+  const budgets = useMemo(
+    () => buildBudgets(
+      paymentsFailed ? budgetCategories.map(c => ({ ...c, history: undefined })) : budgetCategories,
+      makeBudgetMath(settings.activeSavingsTypes, [], []).getCategoryBudget, categoryLedger, recurringToday,
+    ),
+    [budgetCategories, paymentsFailed, settings.activeSavingsTypes, categoryLedger, recurringToday],
+  );
+  /** Changed budgets, ready to show and save: every change to a budget goes through this. Dated when saved: a page left open past midnight must not rewrite last month's. */
+  const datedBudget = (next: BudgetCategory[]) => datedBudgets(budgetCategories, next, paymentsFailed ? null : categoryLedger, todayInLocalTimezone());
   // Without this list a dismissed suggestion would be offered again, and "Apply
   // all" would make it, so no suggestion is offered until the list loads.
   const hiddenSuggestionsFailed = unloaded.includes('dismissed_suggestions');
@@ -3817,6 +3832,8 @@ function useProvideFinanceData() {
     allRecurrings: visibleRecurrings,
     spendingLedger,
     categoryLedger,
+    budgets,
+    datedBudget,
     recurringDataReady: recurringRowsLoaded(hasLoaded && lastLoadedProfileRef.current === profileId, blockedSaveKeysFor(profileId)),
     saveDataToSupabase,
     currentLoadGenerations,

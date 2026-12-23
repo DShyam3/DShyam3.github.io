@@ -1,3 +1,4 @@
+import type { BudgetAmount } from './budget-carry';
 import type {
   DebtObservation,
   RatePeriod,
@@ -163,6 +164,8 @@ export interface BudgetCategory {
   group?: 'needs' | 'wants' | 'savings';
   items: BudgetItem[];
   emoji?: string;
+  /** What the budget was, and from when. `datedBudgets` keeps it up to date, so every save goes through it. */
+  history?: readonly BudgetAmount[];
 }
 
 export interface RecurringBill {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { buildBudgets } from '@/lib/finance/budget-carry';
 import { applyTransactionSplits } from '@/lib/finance/tx-splits';
 import type { BankAccount, BudgetCategory, Debt, Goal, MockTransaction, RecurringBill } from '../../finance-types';
 import type { Payslip } from '@/lib/finance/payslip';
@@ -22,7 +23,7 @@ const payments = [
   tx('t8', '2026-12-29', 'Corner Shop', 999),
 ];
 const ledger = payments.filter(p => p.id !== 't5');
-const budgets: BudgetCategory[] = [
+const budgetCategories: BudgetCategory[] = [
   { id: 'food', name: 'Food', budgeted: 45, group: 'needs', items: [{ id: 'groceries', name: 'Groceries', budgeted: 45, spent: 0 }] },
   { id: 'home', name: 'Home', budgeted: 30, group: 'needs', items: [{ id: 'net', name: 'Broadband', budgeted: 30, spent: 0 }] },
 ];
@@ -33,10 +34,12 @@ const debts: Debt[] = [
 ];
 const slip: Payslip = { id: 'p1', payDate: '2026-12-01', gross: 2600, incomeTax: 300, nationalInsurance: 150, pensionEmployee: 100, pensionEmployer: 100, studentLoan: 50, otherDeductions: 0, net: 2000 };
 
+const split = applyTransactionSplits(ledger, new Map([['t4', [{ category: 'Gifts', amount: 60 }, { category: 'Groceries', amount: 40 }]]]));
+
 const data = (more: Partial<LinkData> = {}): LinkData => ({
   today: '2026-12-22',
   payments, ledger, bankOf: () => undefined, ownMoney: new Set(['t5']),
-  categoryLedger: applyTransactionSplits(ledger, new Map([['t4', [{ category: 'Gifts', amount: 60 }, { category: 'Groceries', amount: 40 }]]])),
+  categoryLedger: split,
   accounts: [account('everyday', 'checking', 900), account('card', 'credit', -150, { creditLimit: 1000 }), account('saver', 'savings', 400)],
   bills: [
     bill('b1', 'Fibre Co', 30, { dueDate: 3, linkedAccountId: 'everyday', category: 'Broadband' }),
@@ -46,7 +49,7 @@ const data = (more: Partial<LinkData> = {}): LinkData => ({
     bill('b5', 'Old gym', 20, { status: 'inactive' }),
   ],
   billsReady: true,
-  budgets, budgetOf: b => b.budgeted, goals: [goal], debts, payslips: [slip], payslipPayments: new Map([['p1', 't6']]),
+  budgetCategories, budgets: buildBudgets(budgetCategories, b => b.budgeted, split, '2026-12-22'), goals: [goal], debts, payslips: [slip], payslipPayments: new Map([['p1', 't6']]),
   pay: { schedule: 'monthly_date', opts: { payDayOfMonth: 24 }, bankHolidays: [], annualNetPay: 24_000 },
   daysOff: [{ id: 'h', startDate: '2026-12-29', endDate: '2026-12-29', occasion: 'Christmas break', count: 1 }], bankHolidays: { '2026-12-25': 'Christmas Day' },
   ...more,
@@ -85,6 +88,27 @@ describe('views', () => {
     expect(food.payments).toEqual(['t1', 't4', 't2']);
     expect(food.links).toContain('category:Groceries');
     expect(links.view(categoryKey('Gifts'))!.figure).toBe('£60.00');
+  });
+  it('leads to Spending on the month it shows', () => {
+    const to = (key: string, month?: string) => links.view(key, month)!.page!.to.split('?')[1];
+    expect(to(categoryKey('Food'))).toBe('group=food&from=2026-12-01&to=2026-12-31');
+    expect(to(categoryKey('Groceries'), '2026-11')).toBe('category=Groceries&from=2026-11-01&to=2026-11-30');
+    expect(to(keyOf('payment', 't3'))).toBe('shop=corner-shop&from=2026-11-01&to=2026-11-30');
+  });
+  it('takes last month’s overspending off the budget, and says so', () => {
+    const history = [{ from: '2026-11', amount: 20 }];
+    const food = [{ ...budgetCategories[0]!, budgeted: 45, history }, budgetCategories[1]!];
+    const view = buildLinks(data({ budgetCategories: food, budgets: buildBudgets(food, b => b.budgeted, split, '2026-12-22') })).view(categoryKey('Food'))!;
+    expect([view.note, view.more]).toEqual(['in December, £50.10 over £40.00', '£45.00 a month, less £5.00 overspent before']);
+    expect(view.bars!.months.slice(-2).map(m => m.limit)).toEqual([20, 40]);
+  });
+  it('draws the budget only on months that had one', () => {
+    const lines = (from: { from: string; amount: number }[], budgeted: number) => {
+      const food = [{ ...budgetCategories[0]!, budgeted, history: from }, budgetCategories[1]!];
+      return buildLinks(data({ budgetCategories: food, budgets: buildBudgets(food, b => b.budgeted, split, '2026-12-22') })).view(categoryKey('Food'))!.bars!.months.slice(-2).map(m => m.limit);
+    };
+    expect(lines([{ from: '2026-11', amount: 0 }, { from: '2026-12', amount: 45 }], 45)).toEqual([undefined, 45]);
+    expect(lines([{ from: '2026-11', amount: 20 }, { from: '2026-12', amount: 0 }], 0)).toEqual([20, undefined]);
   });
   it('gives a split payment every category it was filed under', () => {
     expect(links.view(keyOf('payment', 't4'))!.links).toEqual(expect.arrayContaining(['category:Gifts', 'category:Groceries', 'shop:big-store', 'account:card', 'month:2026-12']));
@@ -181,7 +205,7 @@ it('says what each payment counts for, so an export adds up to the card', () => 
 describe('days', () => {
   it('says what went on a day that has been, with its payments and its month', () => {
     const view = links.view(dayKey('2026-12-10'))!;
-    expect(view).toMatchObject({ name: 'Thu 10 Dec', figure: '£100.00', note: 'spent, 1 payment', payments: ['t4'], page: { label: 'See it in Activity' } });
+    expect(view).toMatchObject({ name: 'Thu 10 Dec', figure: '£100.00', note: 'spent, 1 payment', payments: ['t4'], page: { label: 'See it in Spending' } });
     expect(view.links).toEqual([keyOf('month', '2026-12')]);
   });
 

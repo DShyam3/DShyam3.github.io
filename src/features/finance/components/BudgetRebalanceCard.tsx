@@ -21,6 +21,7 @@ export function BudgetRebalanceCard() {
   const {
     budgetCategories,
     setBudgetCategories,
+    datedBudget,
     saveDataToSupabase,
     categoryLedger,
     dismissedSuggestions,
@@ -55,10 +56,10 @@ export function BudgetRebalanceCard() {
     setBusy(true);
     try {
       const updates = new Map(proposal.suggestions.map(s => [s.categoryId, s.suggestedBudget]));
-      const next = budgetCategories.map(cat => {
+      const next = datedBudget(budgetCategories.map(cat => {
         const nextBudget = updates.get(cat.id);
         return nextBudget !== undefined ? { ...cat, budgeted: nextBudget } : cat;
-      });
+      }));
       setBudgetCategories(next);
       await saveDataToSupabase('budget', next);
     } finally {

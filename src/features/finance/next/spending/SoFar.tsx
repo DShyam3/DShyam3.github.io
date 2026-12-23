@@ -1,5 +1,6 @@
 import { useMemo, useState, type PointerEvent, type ReactNode } from 'react';
 import { canonicalMerchantName, isUncategorisedTransaction } from '@/lib/finance';
+import { categoryName, countsUnder } from '@/lib/finance/budget-carry';
 import { deriveFinanceChangeSummary, topSpendingChanges } from '@/lib/finance/change-summary';
 import { epochDay, isoOfEpochDay } from '@/lib/finance/dates';
 import { computeSpendPacing, inferPaydayFromRecords, largestPayment, type SpendCycleMode } from '@/lib/finance/pacing';
@@ -17,7 +18,7 @@ import { CARD, Seg, SEG_BOX } from '../ui';
 
 /** This month as it goes: the pace of spending against the usual one, and which categories moved. */
 export function SoFar({ today }: { today: string }) {
-  const { mockTransactions, spendingLedger, payslips, settings } = useFinanceData();
+  const { mockTransactions, spendingLedger, payslips, settings, budgetCategories, budgets } = useFinanceData();
   const everydayLedger = useEverydayLedger();
   const { spendingBudget } = useFinanceTotals();
   const [mode, setMode] = useState<SpendCycleMode>('payday');
@@ -33,17 +34,22 @@ export function SoFar({ today }: { today: string }) {
     () => mockTransactions.reduce<string | undefined>((min, tx) => (min === undefined || tx.date < min ? tx.date : min), undefined),
     [mockTransactions],
   );
-  const pacing = useMemo(
-    () => computeSpendPacing({
-      transactions: everydayLedger,
+  const pacing = useMemo(() => {
+    const paceOf = (transactions: typeof everydayLedger) => computeSpendPacing({
+      transactions,
       today,
       cycleMode: payDay === null ? 'calendar' : mode,
       payDayOfMonth: payDay,
-      monthlyBudget: spendingBudget > 0 ? spendingBudget : null,
+      monthlyBudget: spendingBudget.amount > 0 ? Math.max(0, spendingBudget.total) : null,
       recordsStart,
-    }),
-    [everydayLedger, today, mode, payDay, spendingBudget, recordsStart],
-  );
+    });
+    const all = paceOf(everydayLedger);
+    if (all.deltaVsHistorical !== null || spendingBudget.amount <= 0) return all;
+    // Against the budget, only what has one: the rest would read as going over it.
+    const month = today.slice(0, 7);
+    const names = new Set(budgetCategories.filter(c => budgets.of(c.id, month).amount > 0).flatMap(c => budgets.namesOf(c.id)));
+    return paceOf(everydayLedger.filter(tx => names.has(categoryName(countsUnder(tx.category)))));
+  }, [everydayLedger, today, mode, payDay, spendingBudget, recordsStart, budgetCategories, budgets]);
   const biggest = useMemo(() => largestPayment(everydayLedger, pacing.cycleStart, today), [everydayLedger, pacing.cycleStart, today]);
   const usual = pacing.deltaVsHistorical !== null;
   const delta = pacing.deltaVsHistorical ?? pacing.deltaVsBudget;
@@ -53,7 +59,7 @@ export function SoFar({ today }: { today: string }) {
       <section aria-label="Spending pace" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold">
-            {formatWholeGBP(pacing.actualToDate)} spent {pacing.cycleMode === 'payday' ? 'since payday' : 'this month'}
+            {formatWholeGBP(pacing.actualToDate)} spent {!usual && delta !== null && 'from your budget '}{pacing.cycleMode === 'payday' ? 'since payday' : 'this month'}
             {delta !== null && Math.abs(delta) >= 0.5 && <span className="font-normal text-muted-foreground">, {formatWholeGBP(Math.abs(delta))} {delta < 0 ? 'under' : 'over'} your {usual ? 'usual pace' : 'budget pace'}</span>}
           </h2>
           {payDay !== null && (

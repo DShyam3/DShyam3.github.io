@@ -161,7 +161,7 @@ export function computeSpendPacing(params: {
   const { transactions, today, cycleMode, payDayOfMonth, monthlyBudget, recordsStart } = params;
   const effectiveMode: SpendCycleMode = cycleMode === 'payday' && payDayOfMonth && payDayOfMonth >= 1 ? 'payday' : 'calendar';
   const { start, end } = cycleBounds(today, effectiveMode, payDayOfMonth ?? 1);
-  const hasBudget = typeof monthlyBudget === 'number' && Number.isFinite(monthlyBudget) && monthlyBudget > 0;
+  const hasBudget = typeof monthlyBudget === 'number' && Number.isFinite(monthlyBudget) && monthlyBudget >= 0;
   const startDay = epochDay(start) ?? 0;
   const endDay = epochDay(end) ?? startDay;
   const todayDay = Math.min(endDay, Math.max(startDay, epochDay(today) ?? startDay));

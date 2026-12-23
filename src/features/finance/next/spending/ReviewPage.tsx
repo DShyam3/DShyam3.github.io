@@ -190,7 +190,7 @@ function NoCategory({ lists, answering, short, onMore }: { lists: ReviewLists; a
       {loose > 0 && (
         <p className="text-sm">
           {plural(loose, 'payment has', 'payments have')} no clear shop name.{' '}
-          <Link to={`${pathForTab('transactions')}?kind=no-category`} className={LINK}>Sort in Activity →</Link>
+          <Link to={`${pathForTab('transactions')}?kind=no-category`} className={LINK}>See them in Spending →</Link>
         </p>
       )}
       {shops.length > 0 && (

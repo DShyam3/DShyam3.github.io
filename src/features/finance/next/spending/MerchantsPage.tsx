@@ -77,7 +77,7 @@ export default function MerchantsPage() {
   if (!data) {
     if (!hasLoaded) {
       return (
-        <div className="flex flex-col gap-2" role="status" aria-label="Loading merchants">
+        <div className="flex flex-col gap-2" role="status" aria-label="Loading shops">
           <Skeleton className="h-8 w-48 rounded-lg" />
           {[0, 1, 2, 3, 4].map(i => <Skeleton key={i} className="h-11 w-full rounded-lg" />)}
         </div>
@@ -101,13 +101,13 @@ export default function MerchantsPage() {
   return (
     <div className="flex min-w-0 flex-col">
       <PageHead
-        subtitle={`${data.year === 'all' ? 'All years' : data.year} · ${formatGBP(data.total)} spent at ${data.merchantCount} ${data.merchantCount === 1 ? 'merchant' : 'merchants'}`}
+        subtitle={`${data.year === 'all' ? 'All years' : data.year} · ${formatGBP(data.total)} spent at ${data.merchantCount} ${data.merchantCount === 1 ? 'shop' : 'shops'}`}
       >
         <div className="relative w-full sm:w-64">
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            aria-label="Find a merchant"
-            placeholder="Find a merchant"
+            aria-label="Find a shop"
+            placeholder="Find a shop"
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="h-11 rounded-full border-transparent bg-card pl-9 pr-11 shadow-card"
@@ -125,9 +125,9 @@ export default function MerchantsPage() {
         </div>
       </PageHead>
 
-      <section aria-label="Top merchants" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4 sm:p-6 [container-type:inline-size]')}>
+      <section aria-label="Top shops" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4 sm:p-6 [container-type:inline-size]')}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-bold">Top merchants of {yearName}</h2>
+          <h2 className="text-base font-bold">Top shops of {yearName}</h2>
           <div className="flex flex-wrap items-center gap-2">
             {earlier.length > 0 && (
               <Select value={typeof year === 'number' && earlier.includes(year) ? String(year) : ''} onValueChange={v => pick(Number(v))}>
@@ -147,12 +147,12 @@ export default function MerchantsPage() {
         </div>
 
         {query && rows.length === 0 ? (
-          <p role="status" className="text-sm text-muted-foreground">No merchant matches.</p>
+          <p role="status" className="text-sm text-muted-foreground">No shop matches.</p>
         ) : (
           <table className="w-full table-fixed text-sm tabular-nums">
             <thead>
               <tr className="text-right text-xs text-muted-foreground">
-                <th scope="col" className="py-2 text-left font-normal">Merchant</th>
+                <th scope="col" className="py-2 text-left font-normal">Shop</th>
                 <th scope="col" className={cn('w-20 py-2 pl-3 font-normal', MID)}>Visits</th>
                 <th scope="col" className={cn('w-28 py-2 pl-3 font-normal', MID)}>Average</th>
                 <th scope="col" className="w-28 py-2 pl-3 font-normal [@container(min-width:40rem)]:w-32">Spent</th>
@@ -197,7 +197,7 @@ export default function MerchantsPage() {
                     >
                       <span aria-hidden="true" className={tile}>+</span>
                       <span className="flex min-w-0 flex-col">
-                        <span className="font-bold">{rest.count} more {rest.count === 1 ? 'merchant' : 'merchants'}</span>
+                        <span className="font-bold">{rest.count} more {rest.count === 1 ? 'shop' : 'shops'}</span>
                         <span className={cn(sub, NARROW_ONLY)}>{visitsText(rest.visits)}</span>
                       </span>
                     </button>
