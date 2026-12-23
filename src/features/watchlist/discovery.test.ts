@@ -38,6 +38,40 @@ const makeDiscoveryItem = (overrides: Partial<DiscoveryItem>): DiscoveryItem => 
 const weekZero = new Date(0);
 
 describe('discoverySeeds', () => {
+  it('rotates recurring creators into the first page alongside the latest watch', () => {
+    const favourites = Array.from({ length: 32 }, (_, i) => makeFavourite({
+      tmdb_id: i + 1, media_type: 'tv', created_at: i < 30 ? '2025-01-01' : '2024-01-01',
+    }));
+    const shows = [31, 32, 33].map(id => makeWatchlistItem({
+      id: String(id), tmdb_id: id, category: 'TV Shows', creators: id === 33 ? [] : ['Shared Creator'],
+      watched_at: id === 33 ? '2026-12-01' : null,
+      seasons: [{ season_number: 1, episodes: [{ title: 'Pilot', episode_number: 1, watched: true, release_date: '2026-01-01' }] }],
+    }));
+    const promoted = new Set<number>();
+    for (let i = 0; i < 6; i++) {
+      const seeds = discoverySeeds(shows, favourites, new Date(Date.UTC(2026, 11, 2 + i * 7)), 'tv');
+      const first = seeds.slice(0, 4).map(s => s.id);
+      expect(first).toContain(33);
+      const credits = first.filter(id => id === 31 || id === 32);
+      expect(credits).toHaveLength(1);
+      promoted.add(credits[0]);
+      expect(new Set(seeds.map(s => s.id)).size).toBe(33);
+      expect(seeds).toHaveLength(33);
+    }
+    expect(promoted.size).toBe(2);
+  });
+
+  it('uses the season average unless the show has a rating, including for favourites', () => {
+    const seasons = [4, 6].map((personal_rating, i) => ({ season_number: i + 1, personal_rating, episodes: [] }));
+    const show = makeWatchlistItem({ title: 'Story', tmdb_id: 7, category: 'TV Shows', seasons });
+    expect(discoverySeeds([show], [makeFavourite({ tmdb_id: 7, media_type: 'tv' })], weekZero)).toEqual([]);
+    expect(discoverySeeds([{ ...show, personal_rating: 9 }], [], weekZero)[0])
+      .toMatchObject({ reason: 'Because you rated Story 9/10', seen: true, limit: SEED_LIMITS.loved });
+    const high = { ...show, seasons: seasons.map(s => ({ ...s, personal_rating: s.personal_rating + 4 })) };
+    expect(discoverySeeds([high], [], weekZero)[0])
+      .toMatchObject({ reason: 'Because you rated seasons of Story highly', seen: true, limit: SEED_LIMITS.loved });
+  });
+
   it('keeps one recent watch in each weekly first batch without losing the rotated titles', () => {
     const favourites = Array.from({ length: 30 }, (_, i) => makeFavourite({ tmdb_id: i + 1 }));
     const items = [
@@ -390,6 +424,17 @@ describe('per-seed shares', () => {
 describe('justLoggedSeeds', () => {
   const today = new Date(2026, 10, 18, 12);
   const film = (overrides: Partial<WatchlistItem>) => makeWatchlistItem({ category: 'Movies', ...overrides });
+
+  it('picks a newly high season score only once and respects a low show rating', () => {
+    const show = (personal_rating: number) => makeWatchlistItem({
+      title: 'Story', tmdb_id: 7, category: 'TV Shows', seasons: [{ season_number: 1, personal_rating, episodes: [] }],
+    });
+    const before = loggedStates([show(7)], today);
+    expect(justLoggedSeeds(before, [show(9)], [], today)[0])
+      .toMatchObject({ reason: 'Because you rated seasons of Story highly', seen: true, limit: SEED_LIMITS.loved });
+    expect(justLoggedSeeds(loggedStates([show(9)], today), [show(9)], [], today)).toEqual([]);
+    expect(justLoggedSeeds(before, [{ ...show(9), personal_rating: 4 }], [], today)).toEqual([]);
+  });
 
   it('picks titles seen for the first time or newly rated 8 and up, nothing else', () => {
     const before = loggedStates([

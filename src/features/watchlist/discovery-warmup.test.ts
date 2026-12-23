@@ -9,6 +9,7 @@ import { historyFilmsQuery, personCreditsQuery, upcomingQuery } from './discover
 import { buildTasteProfiles } from './taste-profile';
 import { watchlistLibraryQuery } from './library-query';
 import { watchlistRatingsQuery } from './ratings-query';
+import { titleDetailsQuery } from './title-details-query';
 import { dismissedSuggestionsQuery } from './useDismissedSuggestions';
 
 const { invoke, rpc } = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn() }));
@@ -58,6 +59,27 @@ it('warms the selected media from watched and rated titles and shares fresh sour
   const pages = buildPublicSnapshot(client).state.queries.filter(q => q.queryKey[1] === 'discovery-source');
   expect(pages).toHaveLength(1);
   expect(JSON.stringify(pages)).not.toContain('Private seed');
+});
+
+it('warms a recurring lead from cached credits without extra calls or personal reasons on disk', async () => {
+  vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'watchlist-news-type' ? 'movie' : 'might_like' });
+  const films = [40, 41].map(id => ({
+    id: String(id), title: 'Private title', tmdb_id: id, category: 'Movies' as const, watched: true, created_at: '',
+  }));
+  const favourites = Array.from({ length: 40 }, (_, i) => ({
+    id: String(i), title: 'Favourite', tmdb_id: i + 1, media_type: 'movie' as const,
+    category: 'Hollywood' as const, created_at: i === 39 ? '2020-01-01' : '2026-01-01', facts: {},
+  }));
+  client.setQueryData(watchlistLibraryQuery.queryKey, { watchlist: films, favourites });
+  const credits = { top_cast: ['Recurring lead'], description: '' };
+  client.setQueryData(titleDetailsQuery.queryKey, {
+    titles: { 'Movies:40': credits, 'Movies:41': credits }, episodes: {}, seasonTrailers: {},
+  });
+  for (const task of await plannedTasks()) await task();
+  expect(endpoints()).toHaveLength(4);
+  expect(endpoints()).toContain('movie/40/recommendations');
+  const raw = buildPublicSnapshot(client).state.queries.filter(q => q.queryKey[1] === 'discovery-source');
+  expect(JSON.stringify(raw)).not.toContain('Recurring lead');
 });
 
 it('works without storage, preparing both media and the default Upcoming query just once', async () => {
