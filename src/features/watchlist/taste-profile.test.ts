@@ -9,6 +9,7 @@ import {
   buildTasteProfiles,
   libraryTasteTitles,
   recommendationFitScore,
+  recurringPlotTerms,
   tasteGenres,
   tasteScore,
   tasteSummary,
@@ -111,6 +112,69 @@ describe('buildTasteProfile', () => {
 
   it('is empty when nothing carries weight', () => {
     expect(buildTasteProfile([{ media: 'movie', genreIds: [28], weight: 0 }])).toBe(EMPTY_TASTE);
+  });
+});
+
+describe('For you preferences', () => {
+  const match = { genre_ids: [18, 80], original_language: 'en' };
+  const base = { media: 'tv' as const, genreIds: [80, 18, 35], language: 'en', weight: 4 };
+
+  it('uses repeated genre pairs even when other tags differ, within one language and medium', () => {
+    const profile = buildTasteProfiles([base, { ...base, genreIds: [18, 80, 9648] }]);
+    expect(recommendationFitScore(profile.tv, match)).toBeGreaterThan(tasteScore(profile.tv, match));
+    expect(recommendationFitScore(profile.movie, match)).toBe(0);
+    const otherLanguage = buildTasteProfile([base, { ...base, language: 'fr' }]);
+    expect(recommendationFitScore(otherLanguage, match)).toBeCloseTo(tasteScore(otherLanguage, match));
+  });
+
+  it('requires a second dismissal to penalise a partial match and ignores skips', () => {
+    const feedback = new Map<string, DismissalAnswer>();
+    const scoreChange = () => {
+      const taste = buildTasteProfile([{ ...base, weight: 1 }, ...answerTasteTitles(feedback, new Set())]);
+      return recommendationFitScore(taste, match) - tasteScore(taste, match);
+    };
+    const reject: DismissalAnswer = {
+      reason: 'not_interested', answeredAt: '2026-12-01T00:00:00Z', source: 'you_might_like',
+      facts: { genreIds: [18, 80, 28], language: 'en', year: null },
+    };
+    feedback.set('tv:1', reject);
+    feedback.set('tv:2', { ...reject, reason: 'skip' });
+    expect(scoreChange()).toBeCloseTo(0);
+    feedback.set('tv:2', reject);
+    expect(scoreChange()).toBeLessThan(0);
+    feedback.delete('tv:1');
+    expect(scoreChange()).toBeCloseTo(0);
+  });
+
+  it('uses real watch dates only for the owner and fades the recent genre boost', () => {
+    const item: WatchlistItem = {
+      id: '1', title: 'Case', created_at: '', category: 'Movies', watched: true,
+      genre_ids: [18, 80], original_language: 'en', watched_at: '2026-01-01',
+    };
+    const delta = (day: string, owner = true) => {
+      const p = buildTasteProfile(libraryTasteTitles([item], [], owner, new Date(day)));
+      return recommendationFitScore(p, match) - tasteScore(p, match);
+    };
+    expect(delta('2026-01-01')).toBeGreaterThan(delta('2026-02-01'));
+    expect(delta('2026-02-01')).toBeGreaterThan(0);
+    expect(delta('2026-04-01')).toBeCloseTo(0);
+    expect(delta('2026-01-01', false)).toBeCloseTo(0);
+  });
+
+  it('recognises distinctive synopsis vocabulary across strong likes only once per title', () => {
+    const titles = [
+      { ...base, overview: 'Family of astronauts. Space space space.' },
+      { ...base, overview: 'Astronauts return to family.' },
+      { ...base, overview: 'Family comedy', weight: 1 },
+      { ...base, overview: 'Family holiday', weight: 1 },
+      { ...base, overview: 'Space', media: 'movie' as const },
+    ];
+    const profile = { ...buildTasteProfiles(titles).tv, plotTerms: recurringPlotTerms(titles, 'tv') };
+    expect(profile.plotTerms).toEqual(new Set(['astronauts']));
+    const score = (overview: string) => recommendationFitScore(profile, { ...match, overview });
+    expect(score('Astronauts aboard')).toBeGreaterThan(score('Family comedy'));
+    expect(score('Astronauts')).toEqual(score('Astronauts astronauts'));
+    expect(score('Family comedy')).toEqual(score(''));
   });
 });
 

@@ -1,6 +1,7 @@
 import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
 import { libraryShelf, libraryStatus, nextAirDate, type LibraryType } from './library-state';
-import { avoidedGenres, recentWatchWeight, SEEN_STATUSES, type TasteProfile } from './taste-profile';
+import { avoidedGenres, effectiveRating, recentWatchWeight, SEEN_STATUSES, type TasteProfile } from './taste-profile';
+import { preferredCreditSeeds } from './credit-seeds';
 import type { TMDBSearchItem } from './tmdb-types';
 import { languageDisplayName } from './language-groups';
 
@@ -55,11 +56,14 @@ export const mediaOf = (item: WatchlistItem): DiscoveryMedia => (item.category =
 export const SEED_LIMITS = { loved: 6, seen: 4, saved: 2 } as const;
 const seedLimit = (loved: boolean, seen: boolean) => (loved ? SEED_LIMITS.loved : seen ? SEED_LIMITS.seen : SEED_LIMITS.saved);
 /** Rated, or seen or part-seen by its status: a rating is only given to what was watched. */
-const seenInLibrary = (item: WatchlistItem, today: Date) => item.personal_rating != null || SEEN_STATUSES.has(libraryStatus(item, today));
+const seenInLibrary = (item: WatchlistItem, today: Date, rating: number | null) => rating != null || SEEN_STATUSES.has(libraryStatus(item, today));
+const ratingReason = (item: WatchlistItem) => item.personal_rating == null
+  ? `Because you rated seasons of ${item.title} highly`
+  : `Because you rated ${item.title} ${item.personal_rating}/10`;
 /** Hidden, stopped and low-scored titles are never seeds. */
-const usableSeed = (item: WatchlistItem) =>
+const usableSeed = (item: WatchlistItem, rating: number | null) =>
   Boolean(item.tmdb_id) && item.library_state !== 'hidden' && item.library_state !== 'stopped'
-  && (item.personal_rating == null || item.personal_rating >= 6);
+  && (rating == null || rating >= 6);
 const favouriteKeysOf = (favourites: FavouriteItem[]) =>
   new Set(favourites.flatMap((item) => (item.tmdb_id ? [discoveryKey(item.media_type, item.tmdb_id)] : [])));
 
@@ -85,26 +89,32 @@ export function discoverySeeds(
   today = new Date(),
   type: LibraryType = 'all',
 ): DiscoverySeed[] {
-  const usable = watchlist.filter((item) => (type === 'all' || mediaOf(item) === type) && usableSeed(item));
-  const blocked = new Set(
-    watchlist.filter((item) => item.tmdb_id && !usableSeed(item)).map((item) => discoveryKey(mediaOf(item), item.tmdb_id!)),
-  );
+  const ratings = new Map<WatchlistItem, number>();
+  const blocked = new Set<string>();
+  const usable = watchlist.filter((item) => {
+    if (!item.tmdb_id || (type !== 'all' && mediaOf(item) !== type)) return false;
+    const rating = effectiveRating(item);
+    if (rating != null) ratings.set(item, rating);
+    if (usableSeed(item, rating)) return true;
+    blocked.add(discoveryKey(mediaOf(item), item.tmdb_id));
+    return false;
+  });
   const favouriteKeys = favouriteKeysOf(favourites);
   // Once per title: status walks a series' episodes, and the sort below asks often.
   const status = new Map(usable.map((item) => [item, libraryStatus(item, today)]));
-  const seenOf = new Set(usable.filter((item) => item.personal_rating != null || SEEN_STATUSES.has(status.get(item)!)));
+  const seenOf = new Set(usable.filter((item) => ratings.has(item) || SEEN_STATUSES.has(status.get(item)!)));
   const seed = (item: WatchlistItem, reason: string): DiscoverySeed => {
     const seen = seenOf.has(item);
-    const loved = favouriteKeys.has(discoveryKey(mediaOf(item), item.tmdb_id!)) || (item.personal_rating ?? 0) >= 9;
+    const loved = favouriteKeys.has(discoveryKey(mediaOf(item), item.tmdb_id!)) || (ratings.get(item) ?? 0) >= 9;
     return { id: item.tmdb_id!, media: mediaOf(item), title: item.title, reason, limit: seedLimit(loved, seen), seen };
   };
 
   const hasFranchise = (item: WatchlistItem) => item.collection_id != null || Boolean(item.franchise);
 
   const rated = usable
-    .filter((item) => (item.personal_rating ?? 0) >= 8)
-    .sort((a, b) => (b.personal_rating ?? 0) - (a.personal_rating ?? 0) || Number(hasFranchise(b)) - Number(hasFranchise(a)) || a.title.localeCompare(b.title))
-    .map((item) => seed(item, `Because you rated ${item.title} ${item.personal_rating}/10`));
+    .filter((item) => (ratings.get(item) ?? 0) >= 8)
+    .sort((a, b) => ratings.get(b)! - ratings.get(a)! || Number(hasFranchise(b)) - Number(hasFranchise(a)) || a.title.localeCompare(b.title))
+    .map((item) => seed(item, ratingReason(item)));
   const favoured = favourites
     .filter((item) => (type === 'all' || item.media_type === type) && item.tmdb_id && !blocked.has(discoveryKey(item.media_type, item.tmdb_id)))
     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '') || a.title.localeCompare(b.title))
@@ -143,12 +153,24 @@ export function discoverySeeds(
   const offset = (weekIndex(today) * SEEDS_PER_PAGE) % strong.length;
   const rotated = [...strong.slice(offset), ...strong.slice(0, offset), ...ordered.slice(ROTATING_POOL)];
   // Keep one current watch in the first batch even when the weekly rotation passes it.
-  const latest = dated.find(item => recentWatchWeight(item, status.get(item)!, today) > 0);
+  const latest = dated.find(item => recentWatchWeight(item, status.get(item)!, today, ratings.get(item) ?? null) > 0);
   if (latest) {
     const index = rotated.findIndex(s => s.media === mediaOf(latest) && s.id === latest.tmdb_id);
     if (index >= SEEDS_PER_PAGE) {
       const [current] = rotated.splice(index, 1);
       rotated.splice(SEEDS_PER_PAGE - 1, 0, current);
+    }
+  }
+  if (rotated.length > SEEDS_PER_PAGE) {
+    const preferred = preferredCreditSeeds(usable, favouriteKeys, seenOf, ratings);
+    const matches = preferred.size ? rotated.filter(s => preferred.has(discoveryKey(s.media, s.id))) : [];
+    if (matches.length && rotated.indexOf(matches[0]) >= SEEDS_PER_PAGE) {
+      const pick = matches[Math.abs(weekIndex(today)) % matches.length];
+      const last = rotated[SEEDS_PER_PAGE - 1];
+      const slot = latest && last.media === mediaOf(latest) && last.id === latest.tmdb_id ? SEEDS_PER_PAGE - 2 : SEEDS_PER_PAGE - 1;
+      rotated.splice(rotated.indexOf(pick), 1);
+      const [displaced] = rotated.splice(slot, 1, pick);
+      rotated.splice(SEEDS_PER_PAGE, 0, displaced);
     }
   }
   return rotated;
@@ -446,9 +468,11 @@ export function forYouTiles(
 export interface LoggedState { seen: boolean; rating: number | null }
 
 export function loggedStates(watchlist: WatchlistItem[], today = new Date()): Map<string, LoggedState> {
-  return new Map(watchlist.flatMap((item) => (item.tmdb_id
-    ? [[discoveryKey(mediaOf(item), item.tmdb_id), { seen: seenInLibrary(item, today), rating: item.personal_rating ?? null }] as const]
-    : [])));
+  return new Map(watchlist.flatMap((item) => {
+    if (!item.tmdb_id) return [];
+    const rating = effectiveRating(item);
+    return [[discoveryKey(mediaOf(item), item.tmdb_id), { seen: seenInLibrary(item, today, rating), rating }] as const];
+  }));
 }
 
 /**
@@ -464,19 +488,20 @@ export function justLoggedSeeds(
   today = new Date(),
 ): DiscoverySeed[] {
   const favouriteKeys = favouriteKeysOf(favourites);
-  return watchlist.filter(usableSeed).flatMap((item): DiscoverySeed[] => {
+  return watchlist.flatMap((item): DiscoverySeed[] => {
+    const rating = effectiveRating(item);
+    if (!usableSeed(item, rating)) return [];
     const key = discoveryKey(mediaOf(item), item.tmdb_id!);
     const was = before.get(key);
-    const rating = item.personal_rating ?? 0;
-    const rated = rating >= 8 && (was?.rating ?? 0) < 8;
+    const rated = (rating ?? 0) >= 8 && (was?.rating ?? 0) < 8;
     // `was?.seen` first: a series' seen check walks every episode.
-    if (!rated && (was?.seen || !seenInLibrary(item, today))) return [];
+    if (!rated && (was?.seen || !seenInLibrary(item, today, rating))) return [];
     return [{
       id: item.tmdb_id!,
       media: mediaOf(item),
       title: item.title,
-      reason: rated ? `Because you rated ${item.title} ${rating}/10` : `Because you just watched ${item.title}`,
-      limit: seedLimit(favouriteKeys.has(key) || rating >= 9, true),
+      reason: rated ? ratingReason(item) : `Because you just watched ${item.title}`,
+      limit: seedLimit(favouriteKeys.has(key) || (rating ?? 0) >= 9, true),
       seen: true,
     }];
   });

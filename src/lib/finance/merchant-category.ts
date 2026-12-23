@@ -111,14 +111,19 @@ export const namesOtherBusiness = (raw: string): boolean =>
 
 // Brands named by an everyday word, filed only when nothing else follows the
 // name: `THREE HORSESHOES` is a pub, `APPLE TREE CAFE` a café.
-const EVERYDAY_WORD_BRANDS = new Set(['three', 'sky', 'apple', 'bolt', 'o2', 'steam', 'vue']);
+const EVERYDAY_WORD_BRANDS = new Set([
+  'three', 'sky', 'apple', 'bolt', 'o2', 'steam', 'vue',
+  // Logo only: also a wood, a fruit, an arena, a first name or a surname.
+  'forest', 'lime', 'leon', 'wise', 'lush', 'habitat', 'hilton', 'clarks', 'emirates',
+  'nisa', 'aviva', 'chanel', 'ovo', 'ica', 'gails', 'levis', 'starling-bank',
+]);
 const REFERENCE_WORDS = new Set(['uk', 'gb', 'ltd', 'limited', 'plc', 'com', 'co', 'www']);
 
 /** The brand alone, a spelling the directory knows (`bolt-eu`), or the brand and a reference (`O2 - D2321`). */
 const isPlainSpelling = (alias: string): boolean => {
   const words = alias.split('-');
   for (let take = words.length; take > 1; take--) {
-    if (MERCHANT_DIRECTORY[words.slice(0, take).join('-')]) return true;
+    if (LOGO_DIRECTORY[words.slice(0, take).join('-')]) return true;
   }
   return words.slice(1).every(word => REFERENCE_WORDS.has(word) || /\d/.test(word));
 };

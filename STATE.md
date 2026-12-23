@@ -1,9 +1,9 @@
 # State
-Updated 2026-12-23. Branch `claude/finance-five-tabs`. Spending is on `main`; the round below is not committed.
+Updated 2026-12-23. Branch `claude/finance-five-tabs`. Pushed to `main`.
 
-## Last closed: the owner's phone review of Finance (in the tree, NOT committed or live)
+## Last closed: the owner's phone review of Finance (on `main`)
 - Site colours and fonts are back: `theme/cards.css` is corners and shadows only. "Income & tax" is now "Income".
-- Pay goes by the bank: `src/lib/finance/pay-received.ts` feeds the calendars, forecast and Safe to spend. Until this is live, December's early pay is counted again from 31 December.
+- Pay goes by the bank: `src/lib/finance/pay-received.ts` feeds the calendars, forecast and Safe to spend. Before it, December's early pay would have been counted again from 31 December.
 - Pay is filed as Income by itself; "Is this your pay?" comes on Today, after late bills.
 - All Finance calendars draw from `next/calendar/parts.tsx`: one bar per run of days off, no rings, page turn or dots. The date picker (shared with Travel) follows, and a range can now be picked in the payments filter, which had only ever taken one day.
 - New: a column per extra £10k (`KeptChart.tsx`), one bar with rows for the month's money (`MonthFlow.tsx`), payslip figures that never break.
@@ -20,13 +20,15 @@ Updated 2026-12-23. Branch `claude/finance-five-tabs`. Spending is on `main`; th
 - iPhone Safari Simulator covered pinch and labels. Check wheel, Mac Safari trackpad gestures, physical phones, signed-in import and link or track saves live. Fast zoom can outrun tiles. Nearby labels depend on coverage and can miss on coasts. Invalid track fallback has test coverage only.
 ## Finance logos (on `main`)
 - One rounded-square mark across Finance (`MARK_SHAPE`); own transfers wear the bank's logo (`payee-mark.ts`, `usePaymentBank`). The calendar uses them.
-- `merchant-logo-cache` v28 is deployed. The owner said on 2026-12-22 that the logos have all updated; the HMRC picture was not looked at since.
+- `merchant-logo-cache` v31 is on hosted and matches the repo: Brandfetch, then the App Store, then the site icon. 262 of the ledger's 264 recognised brands have a logo; the other two had none anywhere and show initials.
+- Cron job `merchant-logo-nightly` runs it at 05:20 UTC (migration `20261223080000` recorded on hosted). Its request was run by hand; no nightly run has happened yet.
+- All 153 new logos were looked at on 2026-12-23. Three were the wrong picture and are no longer named in the directory; one, a restaurant chain's, is plausible but unconfirmed.
 ## Live since 2026-12-22, still open
 - `20261222120000_finance_transaction_splits.sql` is on hosted since 2026-12-23 and matches the local stack; no payment has been split there yet.
 - Small review points left: an added payment says "added" up to a second before its save is confirmed (a failed save then says so); Safe to spend is worked out a second time while its card is open; one month helper exists in three files.
 
 ## Next
-Commit and push the round above (owner's yes); no build may branch off before that. Then the six goals in `REHAUL_PLAN.md`, "Finance redesign — what is left": mock-ups first, the owner picks, then builds side by side by the file table there.
+The six goals in `REHAUL_PLAN.md`, "Finance redesign — what is left": mock-ups first, the owner picks, then builds side by side by the file table there, each from `main`. Accounts by bank is picked (A). Budgets and Credit reports wait for a pick; Plan, Memberships and Student loan are being drawn.
 
 ## Blockers and owner decisions
 - Owner to pick the price source for investments (blocks Net worth).
@@ -37,7 +39,7 @@ Commit and push the round above (owner's yes); no build may branch off before th
 ## Not checked
 - The new Finance pages and logos with the owner's real data, in Safari, or on a real iPhone (touch drag on the leave calendar, card animations). The pay question and Income filing on real payments, and Travel's date picker after its restyle.
 - Real payslip and broker files through Add; a half day or sick day saved from the new calendar; a statement import saved through Add; recording a transfer on Between profiles.
-- `typecheck:functions` (no edge function changed) and `ship-check`. No `floorplan/` folder in this worktree, so its refresh was not run.
+- `ship-check`. No `floorplan/` folder in this worktree, so its refresh was not run.
 
 ## Findings
 - After a wrong payslip match is undone, that payer's rows can stay shown as Income until the page is reloaded. Nothing wrong is saved.
@@ -63,5 +65,4 @@ Commit and push the round above (owner's yes); no build may branch off before th
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| Phone review round, on `431b4e12` (one Watchlist commit behind `main`) | 2026-12-23 | lint 0/0, typecheck, 4,425 tests in 253 files, build, Impeccable 0 issues (3 advisories). `reviewer` (Opus): 13 findings, 12 fixed, the last one under Findings. |
-| Spending on one page, on top of the Travel release | 2026-12-23 | lint 0/0, typecheck, 4,415 tests in 252 files, build. Impeccable 0 issues (3 advisories) before the merge. |
+| Phone review round joined with the Watchlist and nightly logo work | 2026-12-23 | lint 0/0, typecheck, `typecheck:functions` (every function), 4,440 tests in 253 files, build, Impeccable 0 issues (3 advisories). `reviewer` (Opus) read the Finance round: 13 findings, 12 fixed, the last one under Findings. |

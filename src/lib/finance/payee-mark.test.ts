@@ -20,7 +20,7 @@ describe('payeeMark', () => {
     expect(brandSlug(raw)).toBe(slug);
   });
 
-  it.each(['THREE GREYHOUNDS LONDON GB', 'O2 VICTORIA WAREHOUSE MANCHESTER GB', 'Apple Tree Cafe'])(
+  it.each(['THREE GREYHOUNDS LONDON GB', 'Leon Smith', 'The Lime Leaf', 'Forest Road Cafe', 'Hilton Park Services', 'David Lloyd', 'Nisa Khan', 'OVO ARENA WEMBLEY', 'O2 VICTORIA WAREHOUSE MANCHESTER GB', 'Apple Tree Cafe'])(
     'does not lend %s a logo it only shares a word with',
     raw => expect(brandSlug(raw)).toBeNull(),
   );
