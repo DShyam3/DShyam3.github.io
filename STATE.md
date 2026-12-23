@@ -15,7 +15,7 @@ Updated 2026-12-23. Branch `claude/gracious-cori-0jlqmk`.
 ## Also 2026-12-23: Watchlist episode ratings (on `main` with the owner's yes)
 - On a phone one or two seasons are tiles, up to five across; three or more keep the grid at full width.
 - Rating cells no longer overlap on touch screens. With many seasons the grid scrolls sideways, and its E labels scroll away with it.
-- The spacing guide has a 4px step and *Packed grids*. Open: the rest of the inspector sheet (synopsis, facts) still has 12px gaps where the guide says 16px.
+- The spacing guide has a 4px step and *Packed grids*, and the whole inspector sheet follows the 16px step. On a phone its creator and cast names sit three across. This last part is on `claude/gracious-cori-0jlqmk` only: not on `main`, not live.
 
 ## Owner decisions waiting
 - Investment price source (blocks Net worth).
@@ -31,7 +31,7 @@ Updated 2026-12-23. Branch `claude/gracious-cori-0jlqmk`.
 ## Not checked
 - The pictures round on the owner's real payments, a real iPhone or iPad; the bill card inside Safari itself.
 - A real iPhone or Safari; real data; "What if I spend" pressed live; the pay question and Income filing on real payments; Travel's date picker after its restyle.
-- The new heatmap tiles on a real iPhone or in Safari: checked in Chromium phone emulation at 402px, 360px (larger display) and 320px with invented data, not in the real sheet.
+- The new heatmap tiles on a real iPhone or in Safari: checked in Chromium phone emulation at 402px, 360px (larger display) and 320px with invented data, and in the real sheet with a made-up series and a stand-in backend.
 - `ship-check` not run: no `floorplan/` folder in this worktree.
 
 ## Closed (on origin/main)

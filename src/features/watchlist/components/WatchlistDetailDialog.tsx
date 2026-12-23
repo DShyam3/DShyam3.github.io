@@ -351,7 +351,7 @@ export function WatchlistDetailDialog({
       node: (
         <div className="space-y-4">
           {/* 2B Atmospheric Hero Banner (`dark` ensures dark-ink wordmarks like Paramount+/Disney+/Apple TV+ invert cleanly even in light mode) */}
-          <div className="dark relative -mx-4 -mt-4 overflow-hidden bg-slate-950 px-4 pb-4 pt-5 text-white">
+          <div className="dark relative -mx-4 -mt-4 overflow-hidden bg-slate-950 px-4 pb-4 pt-4 text-white">
             {backdropUrl ? (
               <img
                 src={backdropUrl}
@@ -629,7 +629,7 @@ export function WatchlistDetailDialog({
           {(showSynopsis || showCredits) ? (
             <div
               className={cn(
-                'grid grid-cols-1 gap-3 text-xs',
+                'grid grid-cols-1 gap-4 text-xs',
                 showSynopsis && showCredits && 'sm:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] sm:items-start',
               )}
             >
@@ -643,12 +643,12 @@ export function WatchlistDetailDialog({
                   leads={isTVShow ? item.creators : item.directors}
                   cast={activeCast}
                   className={cn(
-                    showSynopsis && 'border-t border-border/60 pt-3 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0',
+                    showSynopsis && 'border-t border-border/60 pt-4 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0',
                   )}
                 />
               ) : detailsPending ? (
                 <CreditsPlaceholder
-                  className={cn(showSynopsis && 'border-t border-border/60 pt-3 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0')}
+                  className={cn(showSynopsis && 'border-t border-border/60 pt-4 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0')}
                 />
               ) : null}
             </div>
@@ -705,7 +705,7 @@ export function WatchlistDetailDialog({
 
           {/* Quiet 1-line Utility Footer */}
           {(onResync || handleDelete) ? (
-            <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-3 text-xs">
+            <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-4 text-xs">
               {onResync ? (
                 <button
                   type="button"

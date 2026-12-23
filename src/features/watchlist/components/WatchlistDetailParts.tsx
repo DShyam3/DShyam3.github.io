@@ -171,7 +171,7 @@ function ClickableNameList({
 /** CreditsList's column layout while its names load: the same two blocks, no text. */
 export function CreditsPlaceholder({ className }: { className?: string }) {
   return (
-    <div aria-hidden="true" className={cn('space-y-3', className)}>
+    <div aria-hidden="true" className={cn('space-y-4', className)}>
       <div className="space-y-1">
         <Skeleton className="h-2.5 w-16" />
         <Skeleton className="h-3 w-28" />
@@ -185,6 +185,10 @@ export function CreditsPlaceholder({ className }: { className?: string }) {
     </div>
   );
 }
+
+/** Three names across on a phone, where a 44px line each left most of the width
+    empty; a fixed three, so another season's cast never adds a line. */
+const NAME_ROW = 'grid grid-cols-3 gap-x-3 sm:block sm:space-y-1';
 
 /** "Directed by" / "Created by" and "Starring" rows. Renders nothing when both lists are empty. */
 export function CreditsList({
@@ -207,19 +211,19 @@ export function CreditsList({
   return (
     <>
       {layout === 'column' ? (
-        <div className={cn('space-y-3 text-xs', className)}>
+        <div className={cn('space-y-4 text-xs', className)}>
           {hasLeads && leads ? (
             <div className="space-y-1">
               <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                 {kind === 'tv' ? 'Created by' : 'Directed by'}
               </div>
-              <ul className="space-y-1">
+              <ul className={NAME_ROW}>
                 {leads.slice(0, 3).map((name) => (
-                  <li key={name}>
+                  <li key={name} className="min-w-0">
                     <button
                       type="button"
                       onClick={() => setSelectedPerson(name)}
-                      className="cursor-pointer text-left leading-snug text-foreground underline decoration-border/70 underline-offset-4 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="max-w-full cursor-pointer break-words text-left leading-snug text-foreground underline decoration-border/70 underline-offset-4 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {name}
                     </button>
@@ -233,15 +237,15 @@ export function CreditsList({
               <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                 Starring
               </div>
-              <ul className="space-y-1">
+              <ul className={NAME_ROW}>
                 {/* Three, as the library stores: a season's longer cast
                     swapping in must not add a line. */}
                 {cast.slice(0, 3).map((name) => (
-                  <li key={name}>
+                  <li key={name} className="min-w-0">
                     <button
                       type="button"
                       onClick={() => setSelectedPerson(name)}
-                      className="cursor-pointer text-left leading-snug text-foreground underline decoration-border/70 underline-offset-4 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="max-w-full cursor-pointer break-words text-left leading-snug text-foreground underline decoration-border/70 underline-offset-4 transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       {name}
                     </button>
