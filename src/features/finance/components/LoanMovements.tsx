@@ -106,7 +106,7 @@ export function LoanMovements({ loan }: { loan: Debt }) {
       )}
 
       {adding ? (
-        <form onSubmit={add} className="grid grid-cols-1 gap-3 rounded-xl bg-card p-4 sm:grid-cols-2 [&>*]:min-w-0">
+        <form onSubmit={add} className="grid grid-cols-1 gap-3 rounded-xl bg-card p-4 [@container(min-width:20rem)]:grid-cols-2 [&>*]:min-w-0">
           <div className="col-span-full space-y-2">
             <Label htmlFor={`${id}-kind`} className="text-xs text-muted-foreground">What happened</Label>
             <Select value={kind} onValueChange={v => setKind(v as Movement)}>

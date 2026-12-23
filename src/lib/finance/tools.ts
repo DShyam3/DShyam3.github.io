@@ -138,15 +138,3 @@ export const executeTool = (
       return { tool: name as ToolName, error: `unknown tool: ${name}` };
   }
 };
-
-/** Months to reach a goal at its current rate; null when nothing is going in. */
-export const monthsToTarget = (
-  targetAmount: number,
-  currentAmount: number,
-  monthlyContribution: number,
-): number | null => {
-  const remaining = targetAmount - currentAmount;
-  if (remaining <= 0) return 0;
-  if (monthlyContribution <= 0) return null;
-  return Math.ceil(remaining / monthlyContribution);
-};

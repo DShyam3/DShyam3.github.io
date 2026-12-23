@@ -202,6 +202,8 @@ export function useMyLoan(loan: Debt, guesses: Assumptions) {
     incomeNow,
     taxYearNow,
     rate,
+    /** Plan 2 after the course: this year's rate goes by income not yet known, so it is an estimate. */
+    rateByIncome: plan === 'plan2' && rate.phase === 'repayment',
     ratesPublished: !!rowNow,
     roundedRate,
     storedRateStale: Math.abs(loan.interestRate - roundedRate) >= 0.01,

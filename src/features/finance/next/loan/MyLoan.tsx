@@ -18,7 +18,7 @@ import { pathForIncome } from '../income/paths';
 import { CARD, FIGURE, LINK, ROW } from '../ui';
 import { Est, HALVES, Line, LINES, PAGE, STAYS, VERDICT } from './bits';
 import { BuildUp } from './BuildUp';
-import { awayFrom, percent, roughly, signed, taxYearLabel, verdictOf } from './loan-model';
+import { awayFrom, monthName, percent, roughly, signed, taxYearLabel, verdictOf } from './loan-model';
 import { LoanRows, NoRatesNotice, Notice, Notices, RowFace, useLoanRows, type LoanRow } from './LoanRows';
 import { Rates } from './Rates';
 import { ThisMonth } from './ThisMonth';
@@ -128,7 +128,7 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
       { key: 'build', icon: Layers, name: 'How the balance built up', body: () => <BuildUp walk={mine.walk} pending={mine.pending} owed={mine.owed} checked={!!latestReading} /> },
       {
         key: 'ledger', icon: Table2, name: 'Paid and interest',
-        figure: ledgerNow && !ledgerNow.anchored ? `${signed(ledgerNow.owedChange, formatWholeGBP)}/mo` : undefined,
+        figure: ledgerNow && !ledgerNow.anchored ? `${signed(ledgerNow.owedChange, formatWholeGBP)}/mo${ledgerNow.paymentSource === 'modelled' ? ' est.' : ''}` : undefined,
         body: () => (
           <div className="flex min-w-0 flex-col gap-2">
             <StudentLoanLedger result={result} today={today} realTerms={real} anchorDate={latestReading?.date} />
@@ -182,7 +182,7 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
               {/* Beside the facts it has the card less their column. */}
               <p className={cn(VERDICT, '[@container(min-width:34rem)]:text-[min(1.75rem,calc((100cqi-19.5rem)/13.2))]')}>{verdict} <b>{when}</b></p>
               <p className="m-0 text-sm text-muted-foreground">
-                {away && `${away}. `}
+                {away && `${away} on current pay. `}
                 {leftToPay < 1 && result.outcome === 'cleared' ? 'Nothing left to pay.' : <>You pay <b className="whitespace-nowrap tabular-nums text-foreground">{roughly(leftToPay)}</b><Est />{real && ' in today’s money'}</>}
               </p>
             </div>
@@ -191,8 +191,8 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
           )}
           <dl className="m-0 mt-4 flex justify-between gap-3 [@container(min-width:34rem)]:mt-1 [@container(min-width:34rem)]:flex-col [@container(min-width:34rem)]:gap-1">
             <Fact label={<>Owed{mine.estimated && <Est />}</>}>{formatWholeGBP(mine.owed)}</Fact>
-            <Fact label={firstDue > today ? `From ${firstDue.slice(0, 4)}` : 'From pay'}>{formatWholeGBP(mine.ended ? 0 : mine.monthly)}<small className="text-xs font-normal text-muted-foreground">/mo</small></Fact>
-            <Fact label={<>Interest{!mine.ratesPublished && <Est />}</>}>{percent(mine.rate.rate)}</Fact>
+            <Fact label={<>{firstDue > today ? `From ${firstDue.slice(0, 4)}` : 'From pay'}{!mine.ended && <Est />}</>}>{formatWholeGBP(mine.ended ? 0 : mine.monthly)}<small className="text-xs font-normal text-muted-foreground">/mo</small></Fact>
+            <Fact label={<>Interest{(!mine.ratesPublished || mine.rateByIncome) && <Est />}</>}>{percent(mine.rate.rate)}</Fact>
           </dl>
         </div>
 
@@ -204,7 +204,7 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
             real={real}
             onReal={onReal}
             first={ledgerNow
-              ? <ThisMonth month={ledgerNow} since={ledgerNow.anchored && latestReading ? formatDayMonth(latestReading.date) : undefined} />
+              ? <ThisMonth month={ledgerNow} since={!ledgerNow.anchored ? undefined : latestReading ? `Since SLC’s balance on ${formatDayMonth(latestReading.date)}` : `The rest of ${monthName(ledgerNow.date)}`} />
               : <p className="m-0 text-sm">Nothing moves this month.</p>}
           />
         )}

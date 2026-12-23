@@ -11,6 +11,8 @@
  * keeps this module pure and translatable.
  */
 
+import { monthsUntil, planGoals, savedParts } from './goal-plan';
+
 export type AlertSeverity = 'critical' | 'warning' | 'info';
 
 export type FinanceAlert =
@@ -209,15 +211,6 @@ const SEVERITY_ORDER: Record<AlertSeverity, number> = { critical: 0, warning: 1,
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-/** Whole months from `today` to `target`, or null when there is no target. */
-const monthsUntil = (today: string, target: string): number | null => {
-  if (!target) return null;
-  const [ty, tm] = target.split('-').map(Number);
-  const [ny, nm] = today.split('-').map(Number);
-  if (!ty || !tm || !ny || !nm) return null;
-  return (ty - ny) * 12 + (tm - nm);
-};
-
 export interface CreditUse { owed: number; limit: number; percent: number }
 
 /**
@@ -301,12 +294,14 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
     });
   }
 
+  // The same dates Plan gives: a finished goal's money moves on to the rest.
+  const plan = planGoals(input.goals, savedParts(input.goals), 600);
   for (const goal of input.goals) {
     const remaining = goal.targetAmount - goal.currentAmount;
     if (remaining <= 0 || goal.monthlyContribution <= 0) continue;
     const monthsAvailable = monthsUntil(today, goal.targetDate);
     if (monthsAvailable === null) continue;
-    const monthsNeeded = Math.ceil(remaining / goal.monthlyContribution);
+    const monthsNeeded = plan.doneIn.get(goal.id) ?? Math.ceil(remaining / goal.monthlyContribution);
     if (monthsNeeded > monthsAvailable) {
       alerts.push({
         code: 'goal_off_track',

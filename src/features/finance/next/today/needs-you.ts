@@ -51,7 +51,7 @@ const fromAlert = (alert: FinanceAlert): Omit<NeedsYouItem, 'key' | 'severity'> 
     case 'no_budget':
       return { title: 'No spending budget set', detail: 'Nothing to measure this month against', to: pathForTab('budget'), action: 'Set one' };
     case 'goal_off_track':
-      return { title: `${alert.goalName} will miss its date`, detail: `Needs ${plural(alert.monthsNeeded, 'month', 'months')} at this rate, has ${alert.monthsAvailable}`, to: pathForTab('goals'), action: 'Goals' };
+      return { title: `${alert.goalName} will miss its date`, detail: `Needs about ${plural(alert.monthsNeeded, 'month', 'months')}, has ${alert.monthsAvailable}`, to: `${pathForTab('goals')}?goal=${encodeURIComponent(alert.goalId)}`, action: 'Open goal' };
     case 'costly_debt_beside_cash':
       return {
         title: `${alert.highestAprDebtName} costs more than cash earns`,

@@ -1,18 +1,14 @@
 # State
 Updated 2026-12-23. Branch `claude/finance-five-tabs`. Pushed to `main`.
 
-## Last closed: the owner's phone review of Finance (on `main`)
-- Site colours and fonts are back: `theme/cards.css` is corners and shadows only. "Income & tax" is now "Income".
-- Pay goes by the bank: `src/lib/finance/pay-received.ts` feeds the calendars, forecast and Safe to spend. Before it, December's early pay would have been counted again from 31 December.
-- Pay is filed as Income by itself; "Is this your pay?" comes on Today, after late bills.
-- All Finance calendars draw from `next/calendar/parts.tsx`: one bar per run of days off, no rings, page turn or dots. The date picker (shared with Travel) follows, and a range can now be picked in the payments filter, which had only ever taken one day.
-- New: a column per extra £10k (`KeptChart.tsx`), one bar with rows for the month's money (`MonthFlow.tsx`), payslip figures that never break.
-- Checked on a local made-up profile only (since deleted): 320, 440 and 1280px, light and dark contrast.
-## Closed before it: Spending on one page, with budget carry-over (on `main`)
-- `next/spending/SpendingPage.tsx`: months, categories, shops and payments narrow each other. `BudgetsPage.tsx` replaces the old Budget tab; the row of tabs is gone and inner pages lead back.
-- `src/lib/finance/budget-carry.ts`: overspending comes off next month, money left over is added, worked out from payments and `budget_history` each time.
-- `20261222230000_finance_budget_history.sql` is on hosted: 21 categories start at December 2026 with the budget they had.
-- `datedBudgets` restarts a category's carry when a rename or line change moves its earlier payments; every budget save goes through `datedBudget`.
+## Last closed: six Finance pages rebuilt (on `main`)
+- Budgets, Plan, Accounts by bank, Credit reports, Memberships and Student loan, all option A. Why each is as it is: `REHAUL_HISTORY.md`, *Six Finance pages, one app*.
+- Every list opens through `OpenRow`. Plan is one page (`next/plan/PlanPage.tsx`); old Goals, Forecast, What if and Retirement links open it at that part. `goal-plan.ts` is the one sum for a goal's date on Plan, Today and the goal's card.
+- `20261223123000_finance_membership_renewal_date.sql` is on hosted: `finance_memberships.renews_on`, empty until the owner types dates.
+- Hosted data, on the owner's word: the missing employer pension on three payslips this tax year is filled in; one of the three is worked out from the employee amount.
+- Seen in the running app with made-up data only (since deleted): 320 to 1920px, light and dark. Saved locally: a balance, a score, a renewal date, a goal's amount, a loan rate, a loan balance. "What if I spend" was not pressed in the running app (tests only).
+## Closed before it (on `main`)
+- Phone review: site colours are back, pay goes by the bank (`pay-received.ts`), one set of calendar parts. Spending on one page with budget carry-over (`budget-carry.ts`; every budget save goes through `datedBudget`).
 ## Travel release
 - Hosted planner migration `20261221210000` applied. Read-only checks confirmed the migration record and policies in `pg_policies`. Both tables require admin and owner access and deny anonymous access.
 - Local demo checks covered Notes review, pinning at 375 px, scheduling, preview, custom packing, an Inventory camera and signed-in ferry replay. Cross-tab sign-out closed journey details and hid private layers and Planner, including on a static build. Demo records removed.
@@ -28,24 +24,20 @@ Updated 2026-12-23. Branch `claude/finance-five-tabs`. Pushed to `main`.
 - Small review points left: an added payment says "added" up to a second before its save is confirmed (a failed save then says so); Safe to spend is worked out a second time while its card is open; one month helper exists in three files.
 
 ## Next
-The six goals in `REHAUL_PLAN.md`, "Finance redesign — what is left"; the owner picked option A for all six. **Local only, nothing of this is live.**
-- Joined on `claude/finance-five-tabs`: Budgets, Accounts by bank, Credit reports, Memberships.
-- Still to join: Student loan (being built, `claude/finance-loan`), then Plan (not started; decisions in its `plan-build.md`).
-- Then: `FEATURES.md` for those two (the four are in), the plan and history, every check, the `reviewer`, and live. The owner has said yes to joining, to the renewal date and to going live once all six are ready.
-- **Order:** migration `20261223123000` (one nullable column on `finance_memberships`) goes to hosted before the code. Without it memberships do not load and nothing on Accounts saves.
+`REHAUL_PLAN.md`, *Finance redesign — what is left*: investment prices, the calendar feed, the card look for the rest of the site, one monthly amount for a goal. Only the card look needs no answer from the owner first.
 
 ## Blockers and owner decisions
 - Owner to pick the price source for investments (blocks Net worth).
 - Owner: Supabase's Postgres minor upgrade from the dashboard. Not offered on 2026-12-21; raise again from January 2027 with a fresh copy. Afterwards `supabase link`, then rebuild the local stack.
 - Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top shops on Shops.
-- Owner's yes needed to delete 19 unused Finance PDFs (1.75 MB, same MD5 as payslip PDFs in use). Nothing deleted.
-- Owner must supply the employer pension amounts for three hosted payslips this tax year; they are pictures with no employer share.
+- Owner: calendar feed with amounts or names only; a live database change to join a goal's amount to Put away.
 ## Not checked
-- The new Finance pages and logos with the owner's real data, in Safari, or on a real iPhone (touch drag on the leave calendar, card animations). The pay question and Income filing on real payments, and Travel's date picker after its restyle.
+- Any of the new Finance pages with the owner's real data, in Safari, or on a real iPhone. The pay question and Income filing on real payments, and Travel's date picker after its restyle.
 - Real payslip and broker files through Add; a half day or sick day saved from the new calendar; a statement import saved through Add; recording a transfer on Between profiles.
 - `ship-check`. No `floorplan/` folder in this worktree, so its refresh was not run.
 
 ## Findings
+- With two student loans each payslip deduction counts in full against both (older than the rebuild).
 - After a wrong payslip match is undone, that payer's rows can stay shown as Income until the page is reloaded. Nothing wrong is saved.
 - Matching a part refund to the newest payment of a subscription makes its price look lower, on Bills and in Today's price alerts.
 
@@ -69,5 +61,4 @@ The six goals in `REHAUL_PLAN.md`, "Finance redesign — what is left"; the owne
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| Four of the six Finance pages joined, local only | 2026-12-23 | lint 0/0, typecheck, 4,505 tests in 261 files, build, Impeccable 0 issues (3 advisories); `typecheck:functions` earlier the same hour. Seen in the running app with made-up data at 320, 440, 820, 1440 and 1920px. `reviewer` (Opus) on the joining: no bugs, one risk and three stale lines, fixed. |
-| Phone review round joined with the Watchlist and nightly logo work | 2026-12-23 | lint 0/0, typecheck, `typecheck:functions` (every function), 4,440 tests in 253 files, build, Impeccable 0 issues (3 advisories). `reviewer` (Opus) read the Finance round: 13 findings, 12 fixed, the last one under Findings. |
+| Six Finance pages joined, with the review's fixes | 2026-12-23 | lint 0/0, typecheck, `typecheck:functions`, 4,576 tests in 264 files, build, Impeccable 0 issues (3 advisories). `reviewer` (Opus) read it twice: no bug in saving; every finding fixed. |

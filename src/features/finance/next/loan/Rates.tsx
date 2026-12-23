@@ -21,7 +21,7 @@ function Now({ mine }: { mine: MyLoan }) {
   const { plan, rate, incomeNow, taxYearNow, incomes } = mine;
   const { rpi, rateCap } = rate.assumptions;
   const capped = rateCap > 0 && Math.abs(rate.rate - rateCap) < 0.005;
-  const byIncome = plan === 'plan2' && rate.phase === 'repayment';
+  const byIncome = mine.rateByIncome;
   const why = plan === 'plan2' ? `RPI ${rpi}% + 3% until the April after your course`
     : plan === 'plan5' ? `RPI ${rpi}%`
     : plan === 'postgrad' ? `RPI ${rpi}% + 3%`
@@ -32,7 +32,7 @@ function Now({ mine }: { mine: MyLoan }) {
         <dl className={LINES}>
           {byIncome && <Line label="Charged all year (RPI)" value={percent(rate.provisional)} />}
           {byIncome && <Line label={`Added later, on ${formatWholeGBP(incomeNow)}`} value={`+${percent(rate.rate - rate.provisional)}`} />}
-          <Line sum label={mine.ratesPublished ? 'Interest this year' : 'Interest this year, assumed'} value={percent(rate.rate)} />
+          <Line sum label={<>{mine.ratesPublished ? 'Interest this year' : 'Interest this year, assumed'}{byIncome && <Est />}</>} value={percent(rate.rate)} />
         </dl>
         {(!byIncome || capped) && <p className="m-0 text-xs text-muted-foreground">{[!byIncome && why, capped && `held at the ${percent(rateCap)} cap`].filter(Boolean).join(', ')}</p>}
       </div>

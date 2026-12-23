@@ -838,9 +838,17 @@ Category rules, local ML, Review and Merchant Dossiers:
 
 ### Plan
 
-**Forecast** — the projected balance of the checking accounts for each of the next 60 days. It starts from their balances today, takes off each active bill not yet paid or seen in the bank, and adds modelled take-home on each payday. It shows the lowest point, the first day below zero and the balance in 60 days, with a chart and a list of pay and bills by date. Day-to-day spending is not included. Closed current accounts are left out. Bills paid from another account, and past bills not confirmed, are listed rather than subtracted. Pay that has already arrived a few days before payday is not counted twice. If take-home pay cannot be modelled, the forecast says pay is not included. A warning appears when transfers fail to load, because bills may then not match their bank payments.
+Plan is one page. An old link to Goals, Forecast, What if or Retirement opens it at that part. On a wide screen it stands in two columns.
 
-**Goals** and a "what if" scenario engine for testing a change before making it.
+**Put away each month** moves what all goals get together, shared as they are now, and shows what stays spare after needs and wants. Moving it changes every date on the page as a trial. Nothing is kept until Save, and Undo puts it back.
+
+**What if I spend** tries one sum in a month you pick. It says whether it fits, the first month it would, and what it does to the balance, the emergency fund, the goals and later life. Nothing is saved.
+
+**Next 60 days** is the projected balance of the current accounts. It starts from today's balances, takes off each active bill not yet paid or seen in the bank and what is put away, and adds modelled take-home on each payday. It shows the lowest point, the first day below zero and what is left at the end, then each payment with the balance after it. Day-to-day spending is not included. Bills not confirmed, bills with no date, and bills paid from another account are listed, not counted. Pay that has already arrived is not counted twice. It says when pay is not set, or when transfers failed to load.
+
+**Goals** are in the order they will be reached, each with its month, how far it is, what it gets a month and how late it would be. A finished goal's money is assumed to move on to the others, and the page says so. A row opens to change its amount, offers the amount that would make its date or a date it can make, and holds its start, its account, every payment in, a chart of them, Add money, Edit and Archive. One goal can be the emergency fund. Today and the goal's own card give the same dates.
+
+**Later in life** shows, as estimates in today's money, when pensions unlock, what there is when you stop work, and the State Pension. Settings holds birth year, the age to stop, growth, National Insurance years, and the pension allowances.
 
 Budget and recurring defaults are generic UK: Home section covers Rent, Council Tax, Energy, Water, Internet, Phone; Transport covers Car Insurance, Fuel, Public Transport; Entertainment includes 10 streaming services (Netflix, Prime Video, Disney+, Apple TV+, Sky, NOW, Paramount+, Discovery+, YouTube Premium, Crunchyroll); Subscriptions starts empty. Payslip employer logos are matched from experience and education rows by whole-word slug (with support for configured experience `aliases`, camelCase/unspaced compound names, and multi-word initialisms of 3 or more letters), longest match wins.
 
@@ -883,7 +891,19 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
   interest rate through a numerical solver. Inline balance recording with a form
   showing the expected balance on that date and the gap against the actual
   statement
-- **Student Loan** — SLC charges Plan 2 interest at RPI during the tax year; the
+- **Student Loan** — opens on how the loan ends, cleared or written off, when,
+  and what you pay until then. Beside it are what you owe, what comes off pay
+  each month and the interest rate. Six columns show what you owe over the
+  years, in today's money or not; pressing one shows the sum behind it. Below,
+  rows open in place: how the balance built up, paid and interest by month or
+  tax year, month by month to the end, SLC's balances, borrowing and refunds,
+  and rates and assumptions. With more than one loan there is a picker. A
+  warning appears when the saved rate is not the one the rules give, when no
+  published rate covers today, or when payslips do not match the pension
+  setting. On a wide screen the picture stays beside the rows. The simulator is
+  its own page, for any loan, course and pay; it saves nothing.
+
+  SLC charges Plan 2 interest at RPI during the tax year; the
   income-linked part accrues monthly and lands in a later month (typically 6
   after the tax year ends, editable as "Income-linked interest lands"). The
   headline builds the end-of-month figure from SLC's balance on its date, one
@@ -891,16 +911,10 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
   rate applied to every month), income-linked interest that has landed, payslip
   deductions up to the latest payslip, and an estimate from pay for months with
   no payslip. Income by tax year is derived from payslips and sets each year's
-  Plan 2 rate. Two views: your loan showing balance from latest SLC
-  statement, accrued interest, and payslip deductions replacing modelled ones up
-  to the latest payslip, plus how much you borrowed (summed from recorded
-  borrowing, or the amount entered when none is recorded) and how far the current
-  balance sits above or below it; and a simulator for any loan with course details.
+  Plan 2 rate.
   The simulator and inferred course end ignore draws with invalid calendar dates
   or non-finite amounts, while retaining valid negative and zero draws.
-  Month-by-month timeline with a scrubber and play control, showing balance,
-  interest rate, monthly payment and repaid-so-far. Totals: total repaid,
-  written off, peak balance, interest added. Refunds and payments made outside
+  Refunds and payments made outside
   payroll are recorded inline. Published rates editor stores dated rows for
   each rate change (from, RPI, cap, Plan 2 threshold, Plan 2 full-rate income,
   Bank Rate), and a notice appears when no row covers today — the yearly update
@@ -912,7 +926,7 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
 
   Repayments are worked out from current pay, from the current tax year onward, so a low-paid month earlier in the year does not lower the deductions after it. The year's income still sets that year's Plan 2 interest rate. Loan pay is gross less salary sacrifice when your pay settings say salary sacrifice, both in the projection and for payslip income; a payslip paid before a recorded change of pension method uses the old one. A note appears when the latest payslip's deduction shows a different pay basis from the pension type in Setup.
 
-  A Repaid and interest card shows, by month and by tax year, what was repaid, the interest added (including income-linked interest still to come), the net change in what is owed, and the balance. Estimated months and years carry an est. tag, and a lead sentence says what this month did.
+  Paid and interest shows, by month and by tax year, what was repaid, the interest added (including income-linked interest still to come), the net change in what is owed, and the balance. Estimated months and years carry an est. tag, and a lead sentence says what this month did.
 
   Checking SLC's figures compares recorded SLC balances with the model. For each pair of balances it works out the rate SLC charged and sets it against the model's rate. When SLC's rate is higher, it says whether a payslip deduction HMRC has not yet passed on, or income-linked interest the model expected to land by then, explains the gap. When borrowing is recorded, it rebuilds the balance from that borrowing and compares it with SLC's figure.
 
@@ -923,7 +937,6 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
   as uninvested cash so positions and cash cannot be counted twice. The
   importer never invents a price: a missing or non-GBP cost stays explicitly
   unknown and is excluded from returns until reviewed
-- **Retirement** — projection from current position
 
 ### Income
 

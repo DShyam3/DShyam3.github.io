@@ -24,7 +24,7 @@ import { formatDayMonth } from '@/lib/format-date';
 import { useFinanceData } from '../FinanceDataContext';
 
 const SOURCE_LABEL: Record<DebtObservation['source'], string> = {
-  provider: 'Online account',
+  provider: 'Online',
   statement: 'Statement',
   manual: 'Other',
 };
@@ -123,46 +123,49 @@ export function BalanceRecords({
         <p className="text-xs text-muted-foreground">None yet. Add the balance your lender shows.</p>
       )}
 
-      <form onSubmit={submit} className="grid grid-cols-1 gap-3 rounded-2xl bg-muted/40 p-4 sm:grid-cols-2 [&>*]:min-w-0">
-        <div className="space-y-2">
-          <Label htmlFor={`${id}-balance`} className="text-xs text-muted-foreground">Balance (£)</Label>
-          <Input id={`${id}-balance`} inputMode="decimal" required value={balance} onChange={e => setBalance(e.target.value)} className="tabular-nums" />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor={`${id}-asof`} className="text-xs text-muted-foreground">As of</Label>
-          <Input id={`${id}-asof`} type="date" required max={today} value={asOf} onChange={e => setAsOf(e.target.value)}  />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor={`${id}-source`} className="text-xs text-muted-foreground">From</Label>
-          <Select value={source} onValueChange={v => setSource(v as DebtObservation['source'])}>
-            <SelectTrigger id={`${id}-source`}><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {(Object.keys(SOURCE_LABEL) as DebtObservation['source'][]).map(s => (
-                <SelectItem key={s} value={s}>{SOURCE_LABEL[s]}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor={`${id}-note`} className="text-xs text-muted-foreground">Note</Label>
-          <Input id={`${id}-note`} value={note} onChange={e => setNote(e.target.value)}  />
-        </div>
-        {gap !== undefined && expected !== undefined && (
-          <p className="col-span-full text-xs text-muted-foreground" aria-live="polite">
-            Expected about <span className="tabular-nums text-foreground">{formatGBP(expected)}</span> on that date
-            {Math.abs(gap) < 1
-              ? ', so this matches.'
-              : <>, so this is <span className="tabular-nums text-foreground">{formatGBP(Math.abs(gap))}</span> {gap > 0 ? 'higher' : 'lower'}.</>}
-          </p>
-        )}
-        {explained && (
-          <p className="col-span-full text-xs text-muted-foreground" aria-live="polite">{explained}</p>
-        )}
-        <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">{hint}</p>
-          <Button type="submit" disabled={saving}>Record balance</Button>
-        </div>
-      </form>
+      {/* Two boxes a row by the room it has: this form also stands in half a page. */}
+      <div className="[container-type:inline-size]">
+        <form onSubmit={submit} className="grid grid-cols-1 gap-3 rounded-2xl bg-muted/40 p-4 [@container(min-width:20rem)]:grid-cols-2 [&>*]:min-w-0">
+          <div className="space-y-2">
+            <Label htmlFor={`${id}-balance`} className="text-xs text-muted-foreground">Balance (£)</Label>
+            <Input id={`${id}-balance`} inputMode="decimal" required value={balance} onChange={e => setBalance(e.target.value)} className="tabular-nums" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor={`${id}-asof`} className="text-xs text-muted-foreground">As of</Label>
+            <Input id={`${id}-asof`} type="date" required max={today} value={asOf} onChange={e => setAsOf(e.target.value)}  />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor={`${id}-source`} className="text-xs text-muted-foreground">From</Label>
+            <Select value={source} onValueChange={v => setSource(v as DebtObservation['source'])}>
+              <SelectTrigger id={`${id}-source`} className="[@media(pointer:coarse)]:min-h-11"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(Object.keys(SOURCE_LABEL) as DebtObservation['source'][]).map(s => (
+                  <SelectItem key={s} value={s}>{SOURCE_LABEL[s]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor={`${id}-note`} className="text-xs text-muted-foreground">Note</Label>
+            <Input id={`${id}-note`} value={note} onChange={e => setNote(e.target.value)}  />
+          </div>
+          {gap !== undefined && expected !== undefined && (
+            <p className="col-span-full text-xs text-muted-foreground" aria-live="polite">
+              Expected about <span className="tabular-nums text-foreground">{formatGBP(expected)}</span> on that date
+              {Math.abs(gap) < 1
+                ? ', so this matches.'
+                : <>, so this is <span className="tabular-nums text-foreground">{formatGBP(Math.abs(gap))}</span> {gap > 0 ? 'higher' : 'lower'}.</>}
+            </p>
+          )}
+          {explained && (
+            <p className="col-span-full text-xs text-muted-foreground" aria-live="polite">{explained}</p>
+          )}
+          <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-muted-foreground">{hint}</p>
+            <Button type="submit" disabled={saving}>Record balance</Button>
+          </div>
+        </form>
+      </div>
       {deleteDialog}
     </section>
   );

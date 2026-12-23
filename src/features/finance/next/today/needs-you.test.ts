@@ -52,7 +52,7 @@ describe('needsYou', () => {
     const goal = (goalId: string): FinanceAlert => ({ code: 'goal_off_track', severity: 'warning', goalId, goalName: 'Trip', monthsNeeded: 1, monthsAvailable: 0 });
     const items = needsYou({ ...none, alerts: [goal('a'), goal('b')] });
     expect(items.map(i => i.key)).toEqual(['goal:a', 'goal:b']);
-    expect(items[0].detail).toBe('Needs 1 month at this rate, has 0');
+    expect(items[0].detail).toBe('Needs about 1 month, has 0');
   });
 
   it('names several drifted budgets together', () => {

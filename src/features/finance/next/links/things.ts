@@ -18,7 +18,7 @@ import type { ReceivedPay } from '@/lib/finance/pay-received';
 import { sumPayslips, type Payslip } from '@/lib/finance/payslip';
 import { isActiveRecurring, recurringPayments } from '@/lib/finance/recurring-detection';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
-import { monthsToTarget } from '@/lib/finance/tools';
+import { planGoals, savedParts } from '@/lib/finance/goal-plan';
 import { formatDayMonth } from '@/lib/format-date';
 import { monthRange, shopId } from '../spending/activity-model';
 import { carryText, leftText } from '../spending/spending-model';
@@ -196,6 +196,7 @@ export function buildLinks(data: LinkData): Links {
   const accountById = new Map(data.accounts.map(a => [a.id, a]));
   const billById = new Map(bills.map(b => [b.id, b]));
   const goalById = new Map(data.goals.map(g => [g.id, g]));
+  const goalPlan = planGoals(data.goals, savedParts(data.goals), 600);
   const debtById = new Map(data.debts.map(d => [d.id, d]));
   const payslipById = new Map(data.payslips.map(p => [p.id, p]));
   const payslipOfPayment = new Map([...data.payslipPayments].map(([slip, tx]) => [tx, slip]));
@@ -514,12 +515,12 @@ export function buildLinks(data: LinkData): Links {
       }
       case 'goal': {
         const goal = goalById.get(id)!;
-        const months = monthsToTarget(goal.targetAmount, goal.currentAmount, goal.monthlyContribution ?? 0);
+        const months = goal.currentAmount >= goal.targetAmount ? 0 : goalPlan.doneIn.get(id) ?? null;
         const put = goal.contributions.filter(c => c.amount > 0);
         const chart = put.length ? bars('Put in', put, picked) : undefined;
         return {
           name, figure: money(goal.currentAmount),
-          note: `of ${money(goal.targetAmount)}, ${months === 0 ? 'done' : months === null ? 'nothing going in' : `there by ${monthName(addMonths(thisMonth, months), today)}`}`,
+          note: `of ${money(goal.targetAmount)}, ${months === 0 ? 'done' : goal.status === 'archived' ? 'archived' : months !== null ? `there about ${monthName(addMonths(thisMonth, months), today)}` : (goal.monthlyContribution ?? 0) > 0 ? 'out of reach' : 'nothing going in'}`,
           share: { value: goal.currentAmount, of: goal.targetAmount },
           bars: chart,
           links: links(self, [
@@ -527,7 +528,7 @@ export function buildLinks(data: LinkData): Links {
             ...data.goals.filter(g => g.id !== id && g.status !== 'archived').slice(0, 2).map(g => keyOf('goal', g.id)),
           ]),
           payments: ids(data.payments.filter(tx => tx.goalId === id).sort(newestFirst)),
-          page: { to: `${pathForTab('goals')}?goal=${encodeURIComponent(id)}`, label: 'Open Goals' },
+          page: { to: `${pathForTab('goals')}?goal=${encodeURIComponent(id)}`, label: 'Open Plan' },
         };
       }
       case 'debt': {

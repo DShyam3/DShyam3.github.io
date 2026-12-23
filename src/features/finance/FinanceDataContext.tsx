@@ -339,9 +339,8 @@ function useProvideFinanceData() {
   });
 
 
-  // Mirrors of loaded settings that the settings form edits, and the goal the
-  // goals view opens on. Initialised from data, so they live with the data.
-  const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  // Mirrors of loaded settings that the settings form edits. Initialised from
+  // data, so they live with the data.
   const [payDayInput, setPayDayInput] = useState(settings.payDayOfMonth?.toString() || '25');
   const [paydaySchedule, setPaydaySchedule] = useState<FinanceSettings['paydaySchedule']>(() => settings.paydaySchedule || 'monthly_date');
   const [paydayWeekday, setPaydayWeekday] = useState<number>(() => settings.paydayWeekday !== undefined ? settings.paydayWeekday : 5);
@@ -2357,14 +2356,12 @@ function useProvideFinanceData() {
         goalIdsRef.current = new Map(activeGoals.map((g, at) => [g.id, mappedGoals[at].id]));
         if (!goalsRes.error && !contributionsRes.error) {
           setGoals(mappedGoals);
-          if (mappedGoals.length > 0) setSelectedGoalId(mappedGoals[0].id);
           rememberStoredRows('finance_goals', goalsOwned ? mappedGoals : [], g => goalRow(g, profileId), profileId, true);
           rememberStoredRows('finance_goal_contributions', goalsOwned ? contributionsOf(mappedGoals) : [], c => contributionRow(c, profileId), profileId, true);
           markLoaded('finance_goals', mappedGoals);
           markLoaded('finance_goal_contributions', mappedGoals.flatMap(g => g.contributions));
         } else if (clearing.has('goals') || clearing.has('goal_contributions')) {
           setGoals([]);
-          setSelectedGoalId(null);
         }
 
         if (!bankAccountsRes.error) {
@@ -3858,7 +3855,6 @@ function useProvideFinanceData() {
     refreshIfStale,
     deleteFinanceRows,
     savingDb,
-    selectedGoalId,
     categoryRules,
     setCategoryRules,
     saveCategoryRule,
@@ -3890,7 +3886,6 @@ function useProvideFinanceData() {
     setRecurringTemplates,
     setRecurrings,
     setSavingDb,
-    setSelectedGoalId,
     setSettings,
     settings,
   };

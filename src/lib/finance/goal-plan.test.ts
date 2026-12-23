@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { isSaving, monthsUntil, neededFor, overByYear, partsTotal, planGoals, plannedMoves, savedParts, shareOut, type PlannedGoal } from './goal-plan';
-import { monthsToTarget } from './tools';
 
 const goal = (id: string, targetAmount: number, currentAmount: number, monthlyContribution = 0, status?: PlannedGoal['status']): PlannedGoal =>
   ({ id, targetAmount, currentAmount, monthlyContribution, status });
@@ -40,18 +39,17 @@ describe('the parts', () => {
 });
 
 describe('planGoals', () => {
-  it('agrees with monthsToTarget for a goal on its own', () => {
-    for (const [target, saved, part] of [[1000, 0, 100], [1000, 0, 300], [1000, 999.99, 5], [30000, 6000, 333.33]] as const) {
+  it('counts whole months for a goal on its own', () => {
+    for (const [target, saved, part, months] of [[1000, 0, 100, 10], [1000, 0, 300, 4], [1000, 999.99, 5, 1], [30000, 6000, 333.33, 73]] as const) {
       const only = goal('only', target, saved, part);
-      expect(planGoals([only], savedParts([only]), 600).doneIn.get('only')).toBe(monthsToTarget(target, saved, part));
+      expect(planGoals([only], savedParts([only]), 600).doneIn.get('only')).toBe(months);
     }
   });
 
   it('passes a finished goal’s money to the goal still open', () => {
     const plan = planGoals([rainy, house], savedParts([rainy, house]), 600);
-    // 20 months of 150. By then the house has 12,000; the last 18,000 goes in at 450.
+    // 20 months of 150. By then the house has 12,000; the last 18,000 goes in at 450. Alone it would take 80.
     expect(plan.doneIn).toEqual(new Map([['rainy', 20], ['house', 60]]));
-    expect(monthsToTarget(30000, 6000, 300)).toBe(80);
     expect(plan.allDoneIn).toBe(60);
   });
 

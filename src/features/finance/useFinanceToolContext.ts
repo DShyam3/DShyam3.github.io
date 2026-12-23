@@ -11,7 +11,8 @@ import { useFinanceData } from './FinanceDataContext';
 import { useFinanceTotals } from './useFinanceTotals';
 import { useScenarioState } from './useScenarioState';
 import { useFinanceAlerts } from './useFinanceAlerts';
-import { monthsToTarget, toISODate, type FinanceToolContext } from '@/lib/finance';
+import { toISODate, type FinanceToolContext } from '@/lib/finance';
+import { planGoals, savedParts } from '@/lib/finance/goal-plan';
 
 export function useFinanceToolContext(): FinanceToolContext {
   const { goals } = useFinanceData();
@@ -22,6 +23,8 @@ export function useFinanceToolContext(): FinanceToolContext {
   const scenario = useScenarioState();
   // The local day: toISOString() is the UTC day, yesterday until 01:00 in BST.
   const alerts = useFinanceAlerts(toISODate(new Date()));
+
+  const plan = planGoals(goals, savedParts(goals), 600);
 
   return {
     position: {
@@ -47,7 +50,7 @@ export function useFinanceToolContext(): FinanceToolContext {
         currentAmount: g.currentAmount,
         monthlyContribution: g.monthlyContribution ?? 0,
         isEmergencyFund: g.isEmergencyFund ?? false,
-        monthsToTarget: monthsToTarget(g.targetAmount, g.currentAmount, g.monthlyContribution ?? 0),
+        monthsToTarget: g.currentAmount >= g.targetAmount ? 0 : plan.doneIn.get(g.id) ?? null,
       })),
   };
 }

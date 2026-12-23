@@ -117,6 +117,13 @@ describe('goals', () => {
     expect(a[0]).toMatchObject({ code: 'goal_off_track', monthsNeeded: 6, monthsAvailable: 3 });
   });
 
+  it("counts a finished goal's money as moving on to the rest, as Plan does", () => {
+    // Trip is full after one month, so its 500 joins Japan's 500: 3,000 takes 4 months, not 6.
+    const trip = { id: 'g2', name: 'Trip', targetAmount: 500, currentAmount: 0, targetDate: '', monthlyContribution: 500 };
+    const a = deriveAlerts({ ...base, goals: [{ ...goal, monthlyContribution: 500 }, trip] }, '2026-09-15');
+    expect(a).toMatchObject([{ goalId: 'g1', monthsNeeded: 4, monthsAvailable: 3 }]);
+  });
+
   it('says nothing when the rate is enough', () => {
     const a = deriveAlerts({ ...base, goals: [{ ...goal, monthlyContribution: 1200 }] }, '2026-09-15');
     expect(codes(a)).toEqual([]);

@@ -4369,3 +4369,25 @@ Rejected: rings on both. They belonged to a page that turned, and the owner did 
 Decision (owner): the stacked step chart with its two tables was "not a nice ui or ux graph". A column for each £10,000 above the salary replaces all three, and the reasons for a step show for the column that is pressed.
 
 Boundary: it starts at the salary typed in. Stretches of salary below it are no longer drawn.
+
+### Six Finance pages, one app — 2026-12-23
+
+Two mock-ups were drawn for each of Budgets, Plan, Accounts, Credit reports, Memberships and Student loan. The owner picked option A for all six, and asked that they be "cohesive throughout the page".
+
+Decision: a list opens one way everywhere. A chevron down opens a box under the row; a chevron right leads to a card or another page; the row itself is never tinted. Where a mock-up differed, the shared row won.
+
+Decision: a bank is one row, and what is owed is never taken from what is in it. One net figure would hide a card debt behind a balance.
+
+Decision: a credit score is read against its own bureau's maximum and in that bureau's words. The three scales are not comparable, so the made-up overall standing and its tiers are gone. The bureau's name leads and the app it is read in stands beside it, on all three.
+
+Decision: a membership has one renewal date, as typed. The next yearly date is worked out in the app and never written back.
+
+Decision: Plan is one page, because goals, the next 60 days, a big purchase and later life move each other. A slider or a what-if is a trial until Save.
+
+Decision: a finished goal's money is assumed to move on to the goals still open. `src/lib/finance/goal-plan.ts` is the one sum for a goal's date; Plan, Today's late goal and the goal's card all use it. Before it, each goal was worked out alone and the same goal had two dates.
+
+Decision: "Left this month" is the budget with what earlier months left, less payments seen and bills still to pay, the same evidence Today and Budgets use. It had taken off only bills ticked by hand and no real spending. Safe to spend did not move; a test holds that.
+
+Decision: the student loan page answers how the loan ends first, then shows what is owed by year. The engine did not change.
+
+Rejected: joining a goal's monthly amount to Budgets' Put away in this round. It needs a database change of its own.

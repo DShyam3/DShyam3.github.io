@@ -175,46 +175,18 @@ calculator scenario; the wider pass below remains open.
 
 ### Finance redesign — what is left
 
-The owner's verdict on 2026-12-23: Payments, Bills, Cash flow, Income and Accounts are "nice", so they keep their design. "Income as one page" is dropped on that reading. Today, Investments and Debts were not mentioned and are left alone. Six goals are left, in the owner's words where quoted, and one session can take each by its number.
+The six pages (Budgets, Plan, Accounts, Credit reports, Memberships, Student loan) are built; see `REHAUL_HISTORY.md`, *Six Finance pages, one app*. Payments, Bills, Cash flow and Income are "nice" to the owner and keep their design.
 
-Every goal has two stages. **Mock-up:** two options on one private artifact page, at 440px and 1280px, made-up data, nothing changed in the repo; the owner picks. **Build:** only after the pick.
+**Rules that stay for any Finance page.** Every list opens through `OpenRow` (*Rows that open* in `DESIGN_SYSTEM.md`). "It should also look good on other screens not just phone": look at 320, 440, 820, 1280, 1440 and 1920px, use the width with columns, and keep a figure at the right edge of its row. No wasted space, no picture that needs decoding, no amount broken across lines.
 
-| Goal | Wrong today | What good looks like | Must keep |
-|---|---|---|---|
-| **1. Budgets**, picked 2026-12-23: option A, open a row ([mock-up](https://claude.ai/artifact/7Q5Vp9d7Gv3dSLLXH3NmdM)) "needs a better ux and ui" | The page lists amounts and never says what is spent or left. Lines are pills that look like buttons | Each category shows what is left, with a bar, and what came over from last month. Changing an amount happens in place, with what it does to the month beside it | Needs, Wants and Put away; lines with their usual cost; presets; the note on which payments a rename moves; "Forget earlier months"; Rebalance |
-| **2. Plan**, picked 2026-12-23: option A, dates ([mock-up](https://claude.ai/artifact/GiHGfzaex5ziYrbGkB1J8d)) "needs an entire redesign" | Goals, Forecast, What if and Retirement are four tabs that do not know about each other. What if opens as an empty page | One page and one timeline, from the next 60 days through each goal to retirement, with a "put away each month" slider that moves all of it | Goal states, dates and linked accounts; the 60-day list of pay and bills; every retirement and forecast setting, State Pension and allowances included; old addresses still open |
-| **3. Accounts by bank**, picked 2026-12-23: option A, one list ([mock-up](https://claude.ai/artifact/8ZukZMLhPuVodJVWdPRzzf)) "group multiple accounts within the same bank into one and then click to expand" | A card for every account, so a bank with five accounts fills the screen | One row a bank: logo, name, what is in it, what is owed, how many. Pressing it opens its accounts. What is owed is never netted off what is in | The inspector and its history, sort code and last four, closed accounts, connect and sync state, consent running out, add and edit |
-| **4. Credit reports**, picked 2026-12-23: option A, a card on Accounts ([mock-up](https://claude.ai/artifact/7bWWBrnUKxPNMacez2vR7Q)) "needs an entire redesign" | Three tall gauges on three different scales, each with its own band bar and chart | The three read together at a glance: each against its own maximum, the band in words, the change since last time. Logging a month is one step | Every past score, the archived report files, the monthly reminder's link. Reading a score out of a PDF does not exist today, only storing the file |
-| **5. Memberships**, picked 2026-12-23: option A, the list ([mock-up](https://claude.ai/artifact/SCBTMvE9QzasjFYxW7S6kX)) "same ... and potential logos" | A six-column table that scrolls sideways on a phone, with no logos | A row each with a logo, tier or points, and what it costs a year, opening one card | Points, cashback, miles and perks; fee; use; add, edit and delete. New, with the owner's yes: a renewal date, one nullable column on `finance_memberships` |
-| **6. Student loan**, picked 2026-12-23: option A, what you owe by year ([mock-up](https://claude.ai/artifact/Ds6WVpAcrC9en2MLj5kEqU)) "too much text and can also do with a redesign" | Seven sections, the balance shown twice at the top, about 400 words with almost no data in it | One question answered first: is it cleared or written off, when, and what it costs until then. One picture, three figures, the rest a press away. The simulator apart | The balance build-up, Repaid and interest, recorded balances, refunds and borrowing, "Checking SLC's figures", published rates, income by tax year, assumptions |
-
-**Files each build owns.** No file is in two rows, so builds can run side by side, three at a time at most: they share one computer and one local database. First 1, 3 and 4 with 5; then 2 and 6.
-
-| Goal | Owns | Test server |
-|---|---|---|
-| 1 | `next/spending/BudgetsPage.tsx`, `components/BudgetRebalanceCard.tsx`, `components/BudgetPresetField.tsx`, `budget-preset-groups.ts` | `dev:test` |
-| 2 | `surfaces/{Goals,Forecast,Scenarios,Retirement}Surface.tsx`, `useScenarioState.ts`, a new `next/plan/`, and the wiring: `surfaces.ts`, `FinancePage.tsx`, `finance-lazy-surfaces.ts`, `section-chunks.ts` | `dev:test:8085` |
-| 3 | `surfaces/AccountsSurface.tsx`, `components/{BankAccountsSection,AccountInspector,HistoricalNetWorthCard}.tsx`, a new `next/accounts/` | `dev:test:8083` |
-| 4 and 5, one session | `components/{CreditReportsSection,MembershipsSection}.tsx`, a new `next/credit/` and `next/memberships/`, both keeping the names `AccountsSurface` imports | `dev:test:8084` |
-| 6 | `surfaces/StudentLoanSurface.tsx`, `components/{StudentLoanTimeline,StudentLoanLedger,StudentLoanChecks,LoanMovements,PublishedRates}.tsx`, a new `next/loan/` | `dev:test` |
-
-**Rules for every build.**
-- One app, not six pages. The owner, picking Plan: "change some of the other responses I have given on others so everything is cohesive throughout the page", "And the app". Every list opens through `OpenRow` in `next/ui.tsx` (*Rows that open* in `DESIGN_SYSTEM.md`). Where a mock-up differs, the shared row wins: Budgets does not tint the row, Credit reports puts the chevron at the right edge and the detail in the box, and the Student loan rows open in place instead of in a card. The Simulator stays its own page.
-- Shared, so read but never edited: `FinanceDataContext.tsx`, `next/ui.tsx`, `next/links/`, `components/{SurfaceHero,BalanceRecords,DebtFormDialog,MerchantAvatar,BankLogo}.tsx`, `src/theme/`, `tailwind.config.ts`, and all documents. A change one of them needs goes in the final report.
-- *Card look* and the chart rules in `DESIGN_SYSTEM.md`, and the owner's three corrections of December 2026: no wasted space on a phone, no picture that needs decoding, no amount broken across lines.
-- "It should also look good on other screens not just phone" (the owner, 2026-12-23). Look at 320, 440, 820, 1280, 1440 and 1920px. Use the width with columns; keep a figure at the right edge of its row, never floating with a gap beside it.
-- Every figure comes from code that already exists or a tested module under `src/lib/finance/`.
-- A made-up local profile with its own id, deleted afterwards. Never the owner's figures, never a hosted write.
-- Its own worktree and branch, committed there. Not pushed, not merged.
-
-**Joining them.** One session merges the finished branches, makes the shared changes they asked for, rewrites the documents once, runs every check and the `reviewer`, then pushes. The owner said yes on 2026-12-23 to joining, to the renewal date on the live database, and to going live once all six are ready.
-
-**After the six, in order.**
+**Next, in order.**
 a. **Investment prices** (8.H). The owner picks the price source.
 b. **The card look for the rest of the site.** Rounder corners and softer shadows only; the site's colours and fonts stay.
 c. **The money calendar in Apple and Google Calendar.** Asked for by the owner for later (2026-12-22). A read-only `.ics` feed from an edge function at a secret, replaceable link, subscribed to once in each app. Every entry needs a fixed id (`bill-<id>-<date>`, `pay-<date>`) so a change moves it rather than doubling it, and links back with `?day=YYYY-MM-DD`, which the calendar already reads. The rules in `money-calendar.ts` are pure, so the function can share them. Owner to decide whether amounts go in or only names, because anyone with the link can read it. Google refreshes a subscribed calendar slowly, up to about a day.
 
-**Known faults to settle on the way.** Goal 2: "Left this month" on What if takes off every bill not ticked by hand, bank payments or not, so it reads lower than Bills; give `useFinanceTotals` the evidence the other pages use. What if and the chat also still total budget lines from their typed "usual cost", where Spending and Today use payments. Goal 5: a logo for a company the site does not know yet needs a line in the logo function and a deploy, which needs the owner's yes; until then it shows initials.
+d. **One monthly amount for a goal.** `finance_goals.monthly_contribution` (Plan, Today) and Budgets' Put away (`finance_budget_items.budgeted`) are stored apart and can differ. Joining them needs an optional `goal_id` on `finance_budget_items`, a live database change, so the owner's yes first. With it, count own-account transfers filed under a Put away category in `FinanceDataContext.tsx`, so Budgets can say what is still to go.
+
+**Known limits.** With two student loans, each payslip deduction counts in full against both. A logo for a company the site does not know yet needs a line in the logo function and a deploy, which needs the owner's yes; until then it shows initials. `useFinanceToolContext.ts` has no caller until the chat box is back.
 
 ### Unblocked, and the only implementation items outstanding
 

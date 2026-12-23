@@ -135,7 +135,11 @@ describe('views', () => {
   });
   it('measures a card against its limit, a goal against its target, and a loan that grew against nothing', () => {
     expect(links.view(keyOf('account', 'card'))).toMatchObject({ figure: '−£150.00', note: '15% of a £1,000 limit' });
-    expect(links.view(keyOf('goal', 'g1'))).toMatchObject({ note: 'of £1,000, there by June 2027', share: { value: 400, of: 1000 } });
+    expect(links.view(keyOf('goal', 'g1'))).toMatchObject({ note: 'of £1,000, there about June 2027', share: { value: 400, of: 1000 } });
+    const goalNote = (more: Partial<Goal>) => buildLinks(data({ goals: [{ ...goal, ...more }] })).view(keyOf('goal', 'g1'))!.note;
+    expect(goalNote({ status: 'archived' })).toBe('of £1,000, archived');
+    expect(goalNote({ targetAmount: 9_000_000, monthlyContribution: 1 })).toMatch(/out of reach$/);
+    expect(goalNote({ monthlyContribution: 0 })).toMatch(/nothing going in$/);
     expect(links.view(keyOf('debt', 'd1'))!.share).toEqual({ value: 400, of: 1000 });
     expect(links.view(keyOf('debt', 'd2'))!.share).toBeUndefined();
   });

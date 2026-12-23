@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { executeTool, monthsToTarget, TOOL_SCHEMAS, type FinanceToolContext } from './tools';
+import { executeTool, TOOL_SCHEMAS, type FinanceToolContext } from './tools';
 
 const context: FinanceToolContext = {
   position: {
@@ -89,19 +89,5 @@ describe('TOOL_SCHEMAS', () => {
   it('marks amount as required on the scenario tool', () => {
     const t = TOOL_SCHEMAS.find(s => s.name === 'run_spend_scenario');
     expect(t?.input_schema.required).toEqual(['amount']);
-  });
-});
-
-describe('monthsToTarget', () => {
-  it('counts whole months at the current rate', () => {
-    expect(monthsToTarget(3000, 600, 300)).toBe(8);
-  });
-
-  it('is zero for a goal already met', () => {
-    expect(monthsToTarget(1000, 1000, 50)).toBe(0);
-  });
-
-  it('is null, not Infinity, for an unfunded goal', () => {
-    expect(monthsToTarget(3000, 600, 0)).toBeNull();
   });
 });
