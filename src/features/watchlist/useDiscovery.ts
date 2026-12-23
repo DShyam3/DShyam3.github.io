@@ -71,11 +71,13 @@ import { visibleLibraryFor, type LibraryType } from './library-state';
 import { tvSeedIdsOf } from './wikidata-cache-query';
 import { useNotSeen } from './useNotSeen';
 import {
+  answerTasteTitles,
   buildTasteProfiles,
+  libraryTasteTitles,
   recommendationFitScore,
+  recurringPlotTerms,
   tasteScore,
   tasteSummary,
-  tasteTitles,
   type TasteProfile,
 } from './taste-profile';
 import { languageDisplayName } from './language-groups';
@@ -210,12 +212,26 @@ export function useDiscovery(type: LibraryType, visible: {
   const movieSeeds = useMemo(() => discoverySeeds(watchlist, favourites, today, 'movie'), [watchlist, favourites, week]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `week` stands in for `today`.
   const tvSeeds = useMemo(() => discoverySeeds(watchlist, favourites, today, 'tv'), [watchlist, favourites, week]);
-  // Keep each page's sources stable, but rank unseen matches using current answers.
-  const liveTaste = useMemo(
-    () => buildTasteProfiles(tasteTitles(watchlist, favourites, answers, isAdmin, today)),
+  // A skip or dismissal changes the ranking without rescanning the library's synopses.
+  const libraryTaste = useMemo(() => {
+    const titles = libraryTasteTitles(watchlist, favourites, isAdmin, today);
+    return {
+      titles,
+      keys: knownDiscoveryKeys(watchlist, favourites, new Set()),
+      movie: recurringPlotTerms(titles, 'movie'),
+      tv: recurringPlotTerms(titles, 'tv'),
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `week` stands in for `today`.
-    [watchlist, favourites, isAdmin, answers, week],
-  );
+  }, [watchlist, favourites, isAdmin, week]);
+  const liveTaste = useMemo(() => {
+    const feedback = answerTasteTitles(answers, libraryTaste.keys, today);
+    const profiles = buildTasteProfiles([...libraryTaste.titles, ...feedback]);
+    return {
+      movie: { ...profiles.movie, plotTerms: libraryTaste.movie },
+      tv: { ...profiles.tv, plotTerms: libraryTaste.tv },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `week` stands in for `today`.
+  }, [libraryTaste, answers, week]);
   const libraryReady = !loading && ratingsStatus !== 'loading';
   const feedsReady = libraryReady && answersSettled;
   const recommendationFeed = (media: DiscoveryMedia, seeds: DiscoverySeed[]) => ({
@@ -255,8 +271,8 @@ export function useDiscovery(type: LibraryType, visible: {
   // `interleaveFreshBySeed`). Dismissing a tile lets that seed's next title
   // in at the end of its turns.
   const knownKeys = useMemo(
-    () => knownDiscoveryKeys(watchlist, favourites, hiddenFromSuggestions),
-    [watchlist, favourites, hiddenFromSuggestions],
+    () => new Set([...libraryTaste.keys, ...hiddenFromSuggestions]),
+    [libraryTaste.keys, hiddenFromSuggestions],
   );
   const tasteWords = useMemo(() => ({
     movie: feedsReady ? tasteSummary(liveTaste.movie, languageDisplayName) : null,
@@ -314,11 +330,8 @@ export function useDiscovery(type: LibraryType, visible: {
       const data = justLoggedPages[index]?.data;
       if (!data) return [];
       const score = (item: DiscoveryItem) => recommendationFitScore(liveTaste[seed.media], {
-        genre_ids: item.genre_ids,
+        ...item,
         year: yearOf(discoveryDate(item)),
-        original_language: item.original_language,
-        vote_average: item.vote_average,
-        vote_count: item.vote_count,
       });
       return interleaveFreshBySeed(sourceItems(seedSources([seed], 0, seed.media)[0], data), knownKeys, score, () => seed.limit, shownBySeed.current[type]);
     }),
@@ -666,13 +679,7 @@ export function useDiscovery(type: LibraryType, visible: {
         const consensusCount = Math.max(1, seedNamesByKey.get(key)?.length ?? 1);
         return recommendationFitScore(
           liveTaste[item.media],
-          {
-            genre_ids: item.genre_ids,
-            year: yearOf(discoveryDate(item)),
-            original_language: item.original_language,
-            vote_average: item.vote_average,
-            vote_count: item.vote_count,
-          },
+          { ...item, year: yearOf(discoveryDate(item)) },
           consensusCount,
         ) + (lovedPeopleKeys.has(key) ? PEOPLE_AFFINITY_BOOST : 0);
       };

@@ -8,6 +8,8 @@ import {
 } from './discovery-requests';
 import { discoverySourceOptions } from './discovery-source-cache';
 import { watchlistLibraryQuery } from './library-query';
+import { titleDetailsQuery } from './title-details-query';
+import { titleKey } from './title-ref';
 import { applyRatings, watchlistRatingsQuery } from './ratings-query';
 import { buildTasteProfiles, tasteTitles } from './taste-profile';
 import { dismissedSuggestionsQuery } from './useDismissedSuggestions';
@@ -38,7 +40,13 @@ export async function prepareDiscovery(client: QueryClient, enqueue: (tasks: Tas
     client.fetchQuery({ ...watchlistRatingsQuery, meta }),
   ]).then(([{ watchlist, favourites }, ratings]) => {
     const rated = applyRatings(watchlist, ratings);
-    const sources = media.map(kind => seedSources(discoverySeeds(rated, favourites, today, kind), 0, kind));
+    // Match the grid's cached credits without fetching details or rebuilding episode lists.
+    const titles = client.getQueryData(titleDetailsQuery.queryKey)?.titles;
+    const withCredits = titles ? rated.map(item => {
+      const credits = titles[titleKey(item)];
+      return credits ? { ...item, directors: credits.directors, creators: credits.creators, top_cast: credits.top_cast } : item;
+    }) : rated;
+    const sources = media.map(kind => seedSources(discoverySeeds(withCredits, favourites, today, kind), 0, kind));
     const tasks = recommendationTasks(client, takeTurns(sources));
     if (!upcoming && type !== 'tv') {
       tasks.push(async () => {

@@ -78,6 +78,8 @@ export interface TasteTitle {
   language?: string | null;
   weight: number;
   dismissed?: boolean;
+  recent?: number;
+  overview?: string;
 }
 
 /** Per dimension, each value's like share less part of its dislike share. */
@@ -87,6 +89,9 @@ export interface TasteProfile {
   language: ReadonlyMap<string, number>;
   dismissedMatches?: ReadonlyMap<string, number>;
   lovedMatches?: ReadonlyMap<string, number>;
+  pairFit?: ReadonlyMap<string, number>;
+  recentGenres?: ReadonlyMap<string, number>;
+  plotTerms?: ReadonlySet<string>;
 }
 
 export const EMPTY_TASTE: TasteProfile = { genre: new Map(), decade: new Map(), language: new Map() };
@@ -99,7 +104,7 @@ export const EMPTY_TASTE: TasteProfile = { genre: new Map(), decade: new Map(), 
  * year; favourites are public).
  */
 /** Effective personal rating: movie rating, or mean of rated TV seasons. */
-function effectiveRating(item: WatchlistItem): number | null {
+export function effectiveRating(item: WatchlistItem): number | null {
   if (item.personal_rating != null) return item.personal_rating;
   const seasonRatings = (item.seasons ?? [])
     .map((s) => s.personal_rating)
@@ -129,6 +134,8 @@ export function libraryTasteTitles(
       year: yearOf(item.year ?? item.release_date),
       language: item.original_language,
       weight: titleWeight({ status, rating, favourite: key != null && favouriteKeys.has(key) }) + recent,
+      recent,
+      overview: isAdmin && status !== 'Hidden' && status !== 'Stopped watching' ? item.description : undefined,
     };
   });
   for (const item of favourites) {
@@ -199,6 +206,38 @@ const decadeOf = (year?: number | null) => (year && Number.isFinite(year) ? Math
 // TMDB returns the same genres in different orders. Use the normalised set.
 const matchKey = (genres: number[], language: string) => language + ':' + genres.sort((a, b) => a - b).join(',');
 
+function genrePairs(genres: number[], language: string) {
+  const keys: string[] = [];
+  for (let i = 0; i < genres.length; i++) {
+    for (let j = i + 1; j < genres.length; j++) keys.push(matchKey([genres[i], genres[j]], language));
+  }
+  return keys;
+}
+
+const plotWords = (overview: string) => new Set(typeof overview === 'string' ? overview.toLowerCase().match(/\p{L}{5,}/gu) : []);
+
+// Keep words repeated across strong likes and at least twice as common there
+// as in the wider library. A long synopsis gets one vote per word.
+export function recurringPlotTerms(titles: readonly TasteTitle[], media: DiscoveryMedia) {
+  const loved = new Map<string, number>();
+  const all = new Map<string, number>();
+  let plots = 0, strong = 0;
+  for (const title of titles) {
+    if (title.media !== media || typeof title.overview !== 'string' || !title.overview) continue;
+    plots++;
+    if (title.weight >= 3) strong++;
+    for (const word of plotWords(title.overview)) {
+      add(all, word, 1);
+      if (title.weight >= 3) add(loved, word, 1);
+    }
+  }
+  const terms = new Set<string>();
+  for (const [word, count] of loved) {
+    if (count >= 2 && count * plots >= 2 * strong * (all.get(word) ?? 0)) terms.add(word);
+  }
+  return terms;
+}
+
 /**
  * The profile from weighted titles. Likes and dislikes are counted apart:
  * each value's share of the liking in its dimension, less `DISLIKE_WEIGHT`
@@ -217,6 +256,9 @@ export function buildTasteProfile(titles: readonly TasteTitle[]): TasteProfile {
   const sides = { like: newSide(), dislike: newSide() };
   const dismissedMatches = new Map<string, number>();
   const lovedMatches = new Map<string, number>();
+  const pairLikes = new Map<string, number>();
+  const pairDismissals = new Map<string, number>();
+  const recentGenres = new Map<string, number>();
   for (const title of titles) {
     if (!title.weight) continue;
     const side = title.weight > 0 ? sides.like : sides.dislike;
@@ -226,6 +268,10 @@ export function buildTasteProfile(titles: readonly TasteTitle[]): TasteProfile {
     // Only favourites and ratings of 8+ reach three, even with a recent watch.
     if ((title.dismissed || title.weight >= 3) && genres.length && title.language) {
       add(title.dismissed ? dismissedMatches : lovedMatches, matchKey(genres, title.language), 1);
+      for (const pair of genrePairs(genres, title.language)) add(title.dismissed ? pairDismissals : pairLikes, pair, 1);
+    }
+    if (title.recent && title.language) {
+      for (const genre of genres) add(recentGenres, title.language + ':' + genre, title.recent / genres.length);
     }
     for (const id of genres) add(side.genre, id, weight / genres.length);
     const d = decadeOf(title.year);
@@ -242,12 +288,23 @@ export function buildTasteProfile(titles: readonly TasteTitle[]): TasteProfile {
     for (const [key, value] of dislikes) out.set(key, (out.get(key) ?? 0) - dislikeWeight * (value / dislikeTotal));
     return out;
   };
+  // Require independent examples. Balance the much larger dismissal history
+  // against the number of favourites and ratings in this medium.
+  const pairFit = new Map<string, number>();
+  const scale = Math.min(1, (sum(lovedMatches) + DISLIKE_PRIOR) / (sum(dismissedMatches) + DISLIKE_PRIOR));
+  for (const pair of new Set([...pairLikes.keys(), ...pairDismissals.keys()])) {
+    const likes = Math.max(0, (pairLikes.get(pair) ?? 0) - 1);
+    const dislikes = Math.max(0, (pairDismissals.get(pair) ?? 0) - 1) * scale;
+    pairFit.set(pair, (0.14 * likes - 0.18 * dislikes) / (likes + dislikes + 2));
+  }
   return {
     genre: contrast(sides.like.genre, sides.dislike.genre),
     decade: contrast(sides.like.decade, sides.dislike.decade),
     language: contrast(sides.like.language, sides.dislike.language),
     dismissedMatches,
     lovedMatches,
+    pairFit,
+    recentGenres,
   };
 }
 
@@ -324,11 +381,26 @@ export function recommendationFitScore(
     original_language?: string | null;
     vote_average?: number | null;
     vote_count?: number | null;
+    overview?: string | null;
   },
   consensusCount = 1,
 ): number {
   let score = tasteScore(profile, title);
   const lang = title.original_language?.trim().toLowerCase();
+  if (lang && title.genre_ids?.length) {
+    const genres = tasteGenres(title.genre_ids);
+    const pairs = genrePairs(genres, lang);
+    if (pairs.length) score += pairs.reduce((n, key) => n + (profile.pairFit?.get(key) ?? 0), 0) / pairs.length;
+    const recent = genres.reduce((n, id) => n + (profile.recentGenres?.get(lang + ':' + id) ?? 0), 0) / genres.length;
+    score += 0.12 * recent / (recent + 1);
+  }
+  if (profile.plotTerms?.size && title.overview) {
+    let hits = 0;
+    for (const word of plotWords(title.overview)) {
+      if (profile.plotTerms.has(word) && ++hits === 3) break;
+    }
+    score += hits * 0.03;
+  }
   if (lang && profile.language.size > 0 && (profile.language.get(lang) ?? 0) <= 0) {
     score -= 0.18;
   }
