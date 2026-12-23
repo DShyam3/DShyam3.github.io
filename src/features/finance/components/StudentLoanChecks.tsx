@@ -1,132 +1,96 @@
 import { InfoTip } from '@/components/ui/info-tip';
 /**
- * Is SLC charging what it should? The model's rate set against the rate two of
- * SLC's own balances imply, and the balance rebuilt from borrowing set against
- * the latest one.
- *
- * Every figure comes from `lib/finance`: `studentLoanReadingCheck` does the
- * whole comparison for a pair of readings, given the simulation re-run from the
- * first, and `simulateStudentLoan` supplies `anchorCheck`. This only gathers
- * the inputs and phrases the answer.
+ * Is SLC charging what it should? The rate two of SLC's own balances imply,
+ * against the rate the rules give, and the balance rebuilt from borrowing
+ * against the latest one. The comparing is done by `lib/finance`.
  */
 
-import { useMemo } from 'react';
+import { Fragment } from 'react';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { formatDayMonth } from '@/lib/format-date';
-import {
-  MIN_RATE_CHECK_DAYS,
-  studentLoanReadingCheck,
-  type BalanceReading,
-  type StudentLoanDatedAmount,
-  type StudentLoanRateCheck,
-  type StudentLoanReadingChecked,
-  type StudentLoanSimResult,
-} from '@/lib/finance';
+import { MIN_RATE_CHECK_DAYS, type BalanceReading, type StudentLoanSimResult } from '@/lib/finance';
+import { cn } from '@/lib/utils';
+import { Line, LINES } from '../next/loan/bits';
+import { signed, type PairCheck } from '../next/loan/loan-model';
 
-type SimulateFrom = (anchor: BalanceReading) => StudentLoanSimResult;
-
-const pct = (rate: number) => `${rate.toFixed(2)}%`;
-
-/** "your last payslip deduction (£111.11)" / "your last 2 payslip deductions (£111.11)". */
-const lastDeductions = (w: NonNullable<StudentLoanRateCheck['withoutLatest']>) =>
-  `your last ${w.count === 1 ? 'payslip deduction' : `${w.count} payslip deductions`} (${formatGBP(w.amount)})`;
-
-/** What the income-linked interest the model expected has to do with the result, if anything. */
-const topUpNote = (c: StudentLoanReadingChecked) =>
-  c.withoutTopUp
-    ? `Matches if ${formatGBP(c.topUpAssumed)} of income-linked interest has not landed yet.`
-    : c.verdict === 'matches' && c.topUpAssumed > 0
-      ? `Allows for ${formatGBP(c.topUpAssumed)} of income-linked interest.`
-      : '';
-
-/** For a balance typed but not yet saved: the rate it implies, and any late money that would explain a gap. */
-export const impliedRateNote = (from: BalanceReading, c: StudentLoanReadingChecked) =>
-  [
-    `SLC charged ${pct(c.impliedRate)} a year since ${formatDayMonth(from.date)}; expected ${pct(c.expectedRate)}.`,
-    c.withoutLatest && `Matches if SLC hasn't received ${lastDeductions(c.withoutLatest)}.`,
-    topUpNote(c),
-  ].filter(Boolean).join(' ');
-
-function rateLine(c: StudentLoanReadingChecked) {
-  const rates = `SLC charged ${pct(c.impliedRate)} a year; expected ${pct(c.expectedRate)}.`;
-  const w = c.withoutLatest;
-  const verdict = c.verdict === 'matches'
-    ? `${rates} That matches.`
-    : c.verdict === 'higher'
-      ? w
-        ? `${rates} SLC's balance is ${formatGBP(c.gap)} higher than that explains; matches if SLC hasn't received ${lastDeductions(w)}.`
-        : `SLC charged more than expected (${pct(c.impliedRate)} against ${pct(c.expectedRate)}).`
-      : `SLC charged less than expected (${pct(c.impliedRate)} against ${pct(c.expectedRate)}).`;
-  return [verdict, topUpNote(c)].filter(Boolean).join(' ');
-}
+const VERDICT = { matches: 'Match', higher: 'Higher', lower: 'Lower' } as const;
 
 export function StudentLoanChecks({
-  observations,
-  payments,
-  adjustments,
-  simulateFrom,
+  readings,
+  pairs,
   anchorCheck,
   hasBorrowing,
 }: {
   /** SLC's verified balances, oldest first, each on the date SLC shows. */
-  observations: BalanceReading[];
-  /** Payroll deductions: positive amounts. */
-  payments: StudentLoanDatedAmount[];
-  /** Signed: borrowing and refunds raise the balance, payments you made lower it. */
-  adjustments: StudentLoanDatedAmount[];
-  /** The projection re-run from a different verified balance. */
-  simulateFrom: SimulateFrom;
+  readings: BalanceReading[];
+  pairs: PairCheck[];
   anchorCheck: StudentLoanSimResult['anchorCheck'];
   hasBorrowing: boolean;
 }) {
-  const lines = useMemo(() => {
-    const out: { key: string; text: string }[] = [];
-    if (observations.length === 1) {
-      out.push({
-        key: 'next',
-        text: `Record your next SLC balance to see the rate SLC actually charged since ${formatDayMonth(observations[0].date, { withYear: true })}.`,
-      });
-    }
-    // Newest pair first, three at most.
-    for (let i = observations.length - 1; i >= Math.max(1, observations.length - 3); i--) {
-      const from = observations[i - 1];
-      const to = observations[i];
-      const check = studentLoanReadingCheck({ from, to, payments, adjustments, months: simulateFrom(from).months });
-      const span = `${formatDayMonth(from.date)} to ${formatDayMonth(to.date, { withYear: true })}`;
-      if (check.status === 'checked') out.push({ key: `pair-${i}`, text: `${span}: ${rateLine(check)}` });
-      else if (check.status === 'too_close') {
-        out.push({ key: `pair-${i}`, text: `${span}: Too close together to tell (${check.days} days apart; it needs ${MIN_RATE_CHECK_DAYS}).` });
-      }
-    }
-    return out;
-  }, [observations, payments, adjustments, simulateFrom]);
-
-  const rebuilt = (() => {
-    if (!anchorCheck) return hasBorrowing ? null : 'Add what you borrowed in Edit to check SLC\'s figure.';
-    // Without a verified balance the run is anchored on the balance saved on the loan, which is not SLC's.
-    if (observations.length === 0) return null;
-    const { gap } = anchorCheck;
-    const difference = gap === 0 ? 'the same as SLC' : `${formatGBP(Math.abs(gap))} ${gap > 0 ? 'higher' : 'lower'} at SLC`;
-    return `Rebuilt from what you borrowed: ${formatGBP(anchorCheck.rebuiltBalance)} on ${formatDayMonth(anchorCheck.date, { withYear: true })}, against SLC's ${formatGBP(anchorCheck.slcBalance)} (${difference}).`;
-  })();
-
-  if (lines.length === 0 && !rebuilt) return null;
+  // Without a verified balance the run starts from the balance saved on the loan, which is not SLC's.
+  const rebuilt = readings.length > 0 ? anchorCheck : undefined;
+  const borrowingMissing = !anchorCheck && !hasBorrowing;
+  if (readings.length !== 1 && pairs.length === 0 && !rebuilt && !borrowingMissing) return null;
 
   return (
-    <div className="space-y-2 border-t border-border pt-5">
+    <section aria-label="Checking SLC's figures" className="flex min-w-0 flex-col gap-3 border-t border-border pt-4">
       <div className="flex min-w-0 items-center gap-2">
-        <h4 className="text-sm font-semibold">Checking SLC&apos;s figures</h4>
+        <h4 className="text-sm font-semibold">Was the rate right?</h4>
         <InfoTip title="Checking SLC's figures">
           <p>HMRC passes payslip deductions to SLC with a delay, so a recent one can explain a higher balance.</p>
           <p>A payment or refund not recorded here can explain a lower one.</p>
-          <p>A payment SLC hasn’t received, or a top-up that has landed, can explain a higher one.</p>
+          <p>A payment SLC hasn&rsquo;t received, or a top-up that has landed, can explain a higher one.</p>
           <p>Repayments before your first payslip are estimated from salary.</p>
         </InfoTip>
       </div>
-      <ul className="space-y-2 text-xs text-muted-foreground">
-        {lines.map(l => <li key={l.key}>{l.text}</li>)}
-        {rebuilt && <li>{rebuilt}</li>}
-      </ul>
-    </div>
+
+      {readings.length === 1 && (
+        <p className="m-0 text-xs text-muted-foreground">Record your next SLC balance to see the rate charged since {formatDayMonth(readings[0].date, { withYear: true })}.</p>
+      )}
+
+      {pairs.length > 0 && (
+        <table className="w-full text-xs">
+          <caption className="sr-only">The rate SLC charged between its balances</caption>
+          <thead>
+            <tr className="text-left text-muted-foreground">
+              <th scope="col" className="pb-2 font-normal">Between</th>
+              <th scope="col" className="pb-2 pl-2 text-right font-normal">Charged</th>
+              <th scope="col" className="pb-2 pl-2 text-right font-normal">Expected</th>
+              <th scope="col" className="pb-2 pl-2"><span className="sr-only">Result</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {pairs.map(({ from, to, check, notes }) => (
+              <Fragment key={`${from.date}-${to.date}`}>
+                <tr>
+                  <th scope="row" className="py-1 text-left font-normal">
+                    <span className="whitespace-nowrap">{formatDayMonth(from.date)} to</span> <span className="whitespace-nowrap">{formatDayMonth(to.date, { withYear: true })}</span>
+                  </th>
+                  {check.status === 'checked' ? (
+                    <>
+                      <td className="py-1 pl-2 text-right tabular-nums">{check.impliedRate.toFixed(2)}%</td>
+                      <td className="py-1 pl-2 text-right tabular-nums">{check.expectedRate.toFixed(2)}%</td>
+                      <td className={cn('py-1 pl-2 text-right font-medium', check.verdict === 'matches' && 'text-positive')}>{VERDICT[check.verdict]}</td>
+                    </>
+                  ) : (
+                    <td colSpan={3} className="py-1 pl-2 text-right text-muted-foreground">{check.days} days apart; needs {MIN_RATE_CHECK_DAYS}</td>
+                  )}
+                </tr>
+                {notes.length > 0 && <tr><td colSpan={4} className="pb-2 text-muted-foreground">{notes.join(' ')}</td></tr>}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      {rebuilt && (
+        <dl className={LINES}>
+          <Line label="From what you borrowed" value={formatGBP(rebuilt.rebuiltBalance)} />
+          <Line label={`SLC, ${formatDayMonth(rebuilt.date, { withYear: true })}`} value={formatGBP(rebuilt.slcBalance)} />
+          {rebuilt.gap !== 0 && <Line label="Difference" value={signed(rebuilt.gap)} />}
+        </dl>
+      )}
+      {borrowingMissing && <p className="m-0 text-xs text-muted-foreground">Add what you borrowed in Edit to check SLC&rsquo;s figure.</p>}
+    </section>
   );
 }
