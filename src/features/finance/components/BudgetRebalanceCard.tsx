@@ -1,23 +1,19 @@
 import { useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Sparkles } from 'lucide-react';
-import { Bar, BarChart, ResponsiveContainer, Tooltip as RechartsTooltip, XAxis, YAxis } from 'recharts';
+import { ArrowRight, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useFinanceData } from '../FinanceDataContext';
-import { formatGBP } from '../utils/calculations';
-import { toISODate } from '@/lib/finance/dates';
 import { detectBudgetDrift } from '@/lib/finance/budget-drift';
+import { toISODate } from '@/lib/finance/dates';
 import { cn } from '@/lib/utils';
+import { useFinanceData } from '../FinanceDataContext';
+import { FOCUS } from '../next/links/pieces';
+import { CARD } from '../next/ui';
+import { formatGBP, getCategoryDefaultEmoji } from '../utils/calculations';
 
-const shortMonth = (ym: string): string => {
-  const m = Number(ym.slice(5, 7));
-  return ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'][m - 1] ?? ym;
-};
-
-/**
- * Copilot-style "Spots trends, suggests fixes" Budget Rebalance card.
- * Shows a 6-month trend chart for shifted categories + 1-click Rebalance.
- */
-export function BudgetRebalanceCard() {
+/** Budgets that no longer fit what goes, with the amounts that would. Folded on a phone, where it stands above the list. */
+export function BudgetRebalanceCard({ onGone }: {
+  /** The card has gone, and what was pressed with it. */
+  onGone: () => void;
+}) {
   const {
     budgetCategories,
     setBudgetCategories,
@@ -28,6 +24,7 @@ export function BudgetRebalanceCard() {
     hiddenSuggestionsFailed,
     dismissSuggestion,
   } = useFinanceData();
+  const [open, setOpen] = useState(() => window.matchMedia('(min-width: 1160px)').matches);
   const [busy, setBusy] = useState(false);
 
   const today = toISODate(new Date());
@@ -35,143 +32,54 @@ export function BudgetRebalanceCard() {
     () => detectBudgetDrift(budgetCategories, categoryLedger, today, dismissedSuggestions),
     [budgetCategories, categoryLedger, today, dismissedSuggestions],
   );
-
-  const chartData = useMemo(() => {
-    if (!proposal) return [];
-    const primary = proposal.suggestions[0];
-    const secondary = proposal.suggestions[1];
-    return proposal.months.map((month, idx) => ({
-      label: shortMonth(month),
-      first: primary?.monthlyHistory[idx]?.spend ?? 0,
-      second: secondary?.monthlyHistory[idx]?.spend ?? 0,
-    }));
-  }, [proposal]);
-
   if (!proposal || hiddenSuggestionsFailed) return null;
+  const { suggestions, netMonthlyDelta, fingerprint } = proposal;
 
-  const primary = proposal.suggestions[0]!;
-  const secondary = proposal.suggestions[1];
-
-  const handleRebalance = async () => {
+  const run = async (work: () => Promise<boolean>) => {
+    if (busy) return;
     setBusy(true);
-    try {
-      const updates = new Map(proposal.suggestions.map(s => [s.categoryId, s.suggestedBudget]));
-      const next = datedBudget(budgetCategories.map(cat => {
-        const nextBudget = updates.get(cat.id);
-        return nextBudget !== undefined ? { ...cat, budgeted: nextBudget } : cat;
-      }));
-      setBudgetCategories(next);
-      await saveDataToSupabase('budget', next);
-    } finally {
-      setBusy(false);
-    }
+    try { if (await work()) onGone(); } finally { setBusy(false); }
   };
-
-  const handleDismiss = async () => {
-    setBusy(true);
-    try {
-      await dismissSuggestion(proposal.fingerprint);
-    } finally {
-      setBusy(false);
-    }
+  const rebalance = async () => {
+    const amounts = new Map(suggestions.map(s => [s.categoryId, s.suggestedBudget]));
+    const next = datedBudget(budgetCategories.map(c => (amounts.has(c.id) ? { ...c, budgeted: amounts.get(c.id)! } : c)));
+    setBudgetCategories(next);
+    const saved = await saveDataToSupabase('budget', next);
+    if (!saved) setBudgetCategories(now => (now === next ? budgetCategories : now));
+    return saved;
   };
-
-  const deltaCopy = proposal.netMonthlyDelta < 0
-    ? `Your total budget will decrease by ${formatGBP(Math.abs(proposal.netMonthlyDelta))}/mo.`
-    : proposal.netMonthlyDelta > 0
-      ? `Your total budget will increase by ${formatGBP(proposal.netMonthlyDelta)}/mo.`
-      : 'Your total monthly budget stays neutral.';
 
   return (
-    <section
-      aria-label="Budget suggestions"
-      className="surface-card p-5 space-y-4"
-    >
-      <div className="space-y-1">
-        <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-          <Sparkles className="h-4 w-4 shrink-0" />
-          <span>Budget suggestions</span>
-        </div>
-        <p className="text-xs text-muted-foreground">
-          Recent 3-month spending shifted. {deltaCopy}
-        </p>
-      </div>
-
-      {chartData.length > 0 && (
-        <div className="rounded-xl bg-well p-3 space-y-2">
-          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-chart-4" />
-              {primary.categoryName}
-            </span>
-            {secondary && (
-              <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-2 rounded-full bg-chart-2" />
-                {secondary.categoryName}
-              </span>
-            )}
-          </div>
-          <div className="h-32 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
-                <XAxis dataKey="label" tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }} tickLine={false} axisLine={false} width={44} tickFormatter={v => `£${v}`} />
-                <RechartsTooltip formatter={(v: number) => formatGBP(v)} />
-                <Bar dataKey="first" name={primary.categoryName} fill="hsl(var(--chart-4))" radius={[4, 4, 0, 0]} />
-                {secondary && (
-                  <Bar dataKey="second" name={secondary.categoryName} fill="hsl(var(--chart-2))" radius={[4, 4, 0, 0]} />
-                )}
-              </BarChart>
-            </ResponsiveContainer>
+    <section aria-label="Rebalance" className={cn(CARD, 'min-w-0 p-5 sm:p-6')}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cn('-my-2 flex min-h-11 w-full items-center justify-between gap-3 rounded-xl text-left', FOCUS)}>
+        <span className="min-w-0">
+          <span className="block text-base font-bold">Rebalance {suggestions.length === 1 ? 'a budget' : `${suggestions.length} budgets`}</span>
+          <span className="block truncate text-xs text-muted-foreground">{suggestions.map(s => s.categoryName).join(', ')}</span>
+        </span>
+        <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-180')} />
+      </button>
+      {open && (
+        <div className="mt-4 flex flex-col gap-3">
+          <ul className="flex flex-col gap-2 text-sm">
+            {suggestions.map(s => (
+              <li key={s.categoryId} className="flex flex-wrap items-baseline gap-x-3">
+                <span aria-hidden="true" className="w-6 text-center">{s.emoji || getCategoryDefaultEmoji(s.categoryName)}</span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{s.categoryName}</span>
+                <span className="ml-auto inline-flex items-center gap-2 whitespace-nowrap tabular-nums">
+                  <span className="text-muted-foreground">{formatGBP(s.currentBudget)}</span>
+                  <ArrowRight aria-label="to" className="size-4 text-muted-foreground" />
+                  <b>{formatGBP(s.suggestedBudget)}</b>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {netMonthlyDelta !== 0 && <p className="text-xs tabular-nums text-muted-foreground">{formatGBP(Math.abs(netMonthlyDelta))} {netMonthlyDelta > 0 ? 'more' : 'less'} a month in all</p>}
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" className="h-11 aria-disabled:opacity-50" aria-disabled={busy} onClick={() => void run(() => dismissSuggestion(fingerprint))}>Not now</Button>
+            <Button type="button" className="h-11 flex-1 aria-disabled:opacity-50" aria-disabled={busy} onClick={() => void run(rebalance)}>Rebalance</Button>
           </div>
         </div>
       )}
-
-      <div className="space-y-2">
-        {proposal.suggestions.map(item => (
-          <div
-            key={item.categoryId}
-            className="flex items-center justify-between gap-3 rounded-xl bg-well px-3 py-2 text-xs"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              {item.emoji && <span>{item.emoji}</span>}
-              <span className="font-semibold text-foreground truncate">{item.categoryName}</span>
-            </div>
-            <div className="flex items-center gap-2 shrink-0 tabular-nums">
-              <span className="text-muted-foreground">{formatGBP(item.currentBudget)}</span>
-              <span className="text-muted-foreground">→</span>
-              <span className="font-bold text-foreground">{formatGBP(item.suggestedBudget)}</span>
-              {item.direction === 'down' ? (
-                <ArrowDownRight className={cn('h-3.5 w-3.5 text-positive')} />
-              ) : (
-                <ArrowUpRight className={cn('h-3.5 w-3.5 text-chart-4')} />
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-2 gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => void handleDismiss()}
-          className="rounded-full text-muted-foreground"
-       >
-          Dismiss
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={busy}
-          onClick={() => void handleRebalance()}
-          className="rounded-full"
-       >
-          Rebalance
-        </Button>
-      </div>
     </section>
   );
 }
