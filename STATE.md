@@ -10,10 +10,15 @@ Updated 2026-12-23. Branch `claude/finance-five-tabs`.
 - Calendar: day number in the middle, logos beneath. Watchlist days have no boxes. One card look and one set of spaces.
 
 ## Owner decisions waiting
-- Real loan and pay figures sat in public test files until this round. The files now use invented ones (a last comment in `loan-model.ts` is fixed but not pushed). The old ones are still in about 50 file versions since 2026-09-07; rewriting public history waits for the owner's clear yes.
 - Investment price source (blocks Net worth).
 - Calendar feed: amounts or names only, since anyone with the link can read it.
 - Supabase Postgres minor upgrade from the dashboard: not offered 2026-12-21; raise again from January 2027 with a fresh copy, then `supabase link` and rebuild the local stack.
+
+## Public history was rewritten (2026-12-23, owner's yes)
+- The owner's real loan, pay and balance figures are out of every version on `main` and the three older GitHub branches. Commit ids from 2026-09-06 on are new, so ids quoted in older documents no longer match.
+- **Never pull, merge or push the old history.** Folders made before this still have it. Move your own commits over first: `git fetch origin`, then `git rebase --onto origin/main <last old commit that is not yours>`.
+- GitHub still keeps copies in closed pull requests; only its Support can clear those, and the owner has to ask.
+- Tests, comments, commit messages and documents use invented figures only.
 
 ## Not checked
 - A real iPhone or Safari; real data; "What if I spend" pressed live; the pay question and Income filing on real payments; Travel's date picker after its restyle.
