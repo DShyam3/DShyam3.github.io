@@ -181,12 +181,9 @@ The six pages (Budgets, Plan, Accounts, Credit reports, Memberships, Student loa
 
 **Next, in order.**
 a. **Investment prices** (8.H). The owner picks the price source.
-b. **The card look for the rest of the site.** Rounder corners and softer shadows only; the site's colours and fonts stay.
-c. **The money calendar in Apple and Google Calendar.** Asked for by the owner for later (2026-12-22). A read-only `.ics` feed from an edge function at a secret, replaceable link, subscribed to once in each app. Every entry needs a fixed id (`bill-<id>-<date>`, `pay-<date>`) so a change moves it rather than doubling it, and links back with `?day=YYYY-MM-DD`, which the calendar already reads. The rules in `money-calendar.ts` are pure, so the function can share them. Owner to decide whether amounts go in or only names, because anyone with the link can read it. Google refreshes a subscribed calendar slowly, up to about a day.
+b. **The money calendar in Apple and Google Calendar.** Asked for by the owner for later (2026-12-22). A read-only `.ics` feed from an edge function at a secret, replaceable link, subscribed to once in each app. Every entry needs a fixed id (`bill-<id>-<date>`, `pay-<date>`) so a change moves it rather than doubling it, and links back with `?day=YYYY-MM-DD`, which the calendar already reads. The rules in `money-calendar.ts` are pure, so the function can share them. Owner to decide whether amounts go in or only names, because anyone with the link can read it. Google refreshes a subscribed calendar slowly, up to about a day.
 
-d. **One monthly amount for a goal.** `finance_goals.monthly_contribution` (Plan, Today) and Budgets' Put away (`finance_budget_items.budgeted`) are stored apart and can differ. Joining them needs an optional `goal_id` on `finance_budget_items`, a live database change, so the owner's yes first. With it, count own-account transfers filed under a Put away category in `FinanceDataContext.tsx`, so Budgets can say what is still to go.
-
-**Known limits.** With two student loans, each payslip deduction counts in full against both. A logo for a company the site does not know yet needs a line in the logo function and a deploy, which needs the owner's yes; until then it shows initials. `useFinanceToolContext.ts` has no caller until the chat box is back.
+**Known limits.** With two student loans, each payslip deduction counts in full against both. A logo for a company the site does not know yet needs a line in the logo function and a deploy, which needs the owner's yes; until then it shows initials. `useFinanceToolContext.ts` has no caller until the chat box is back. A line that comes round has no reminder on the calendar; its next payment is filed under it only if the owner makes a shop rule or files it. Money moved between the owner's own accounts is still not counted as put away.
 
 ### Unblocked, and the only implementation items outstanding
 

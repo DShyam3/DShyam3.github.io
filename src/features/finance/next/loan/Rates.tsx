@@ -43,7 +43,7 @@ function Now({ mine }: { mine: MyLoan }) {
             {incomes.slice(-4).reverse().map(i => (
               <Line
                 key={i.taxYear}
-                label={<>{taxYearLabel(i.taxYear)}{i.basis !== 'actual' && <small className="text-xs text-muted-foreground"> {i.basis === 'projected' ? 'not over yet' : 'scaled up'}</small>}</>}
+                label={<>{taxYearLabel(i.taxYear)}{(i.basis === 'projected' || i.payslips < 12) && <small className="text-xs text-muted-foreground"> {i.basis === 'projected' ? 'not over yet' : i.payslips === 1 ? '1 payslip' : `${i.payslips} payslips`}</small>}</>}
                 value={<>{formatWholeGBP(i.income)}{i.basis !== 'actual' && i.taxYear >= taxYearNow && <Est />}</>}
               />
             ))}
@@ -65,8 +65,7 @@ function Assumed({ guesses, plan, id }: { guesses: Assumptions; plan: StudentLoa
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3 [@container(min-width:36rem)]:grid-cols-3">
         {field('payRises', 'Pay rises, % a year')}
-        {field('thresholdGrowth', 'Threshold rises, % a year')}
-        {field('rpi', 'RPI, %')}
+        {field('rpi', 'RPI in later years, %')}
         {field('rateCap', 'Interest cap, %')}
         {field('inflation', 'Inflation, % a year')}
         {plan === 'plan2' && field('upperInterestThreshold', 'Full rate at, £ a year')}
@@ -88,7 +87,11 @@ function Assumed({ guesses, plan, id }: { guesses: Assumptions; plan: StudentLoa
               {rowNow
                 ? `Until ${monthYear(`${Number(rowNow.effectiveFrom.slice(0, 4)) + 1}-${rowNow.effectiveFrom.slice(5)}`)} the published rates apply: RPI ${rowNow.rpi}%${rowNow.rateCap !== null ? `, capped at ${rowNow.rateCap}%` : ''}${rowNow.plan2UpperThreshold ? `, full rate from ${formatGBP(rowNow.plan2UpperThreshold)}` : ''}.`
                 : 'No published rates cover today, so the figures above apply throughout.'}
-              {' '}Bank Rate, inflation, threshold rises and pay rises are planning guesses.
+              {' '}Everything here is a guess for the years after.
+            </li>
+            <li>
+              Thresholds rise with RPI each April.{plan === 'plan2' && ' Plan 2’s are frozen until April 2030.'}
+              {plan === 'postgrad' && ' The postgraduate one has not moved since 2019, so this is a guess.'}
             </li>
             {plan === 'plan2' && (
               <li>

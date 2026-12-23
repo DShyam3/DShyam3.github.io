@@ -195,7 +195,7 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
   ].filter((fact): fact is [string, string] => Array.isArray(fact));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <DialogHeader className="pr-10">
         <div className="flex min-w-0 items-start gap-3">
           {logo && (

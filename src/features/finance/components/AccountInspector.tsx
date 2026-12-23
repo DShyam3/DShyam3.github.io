@@ -111,7 +111,7 @@ function AccountBody({ account, link, onRenew, renewing, saving, onEdit, onToggl
 
   return (
     // One box, so the room for the close button falls on the first line only.
-    <div className="flex min-w-0 flex-col gap-5 !pr-0">
+    <div className="flex min-w-0 flex-col gap-4 !pr-0">
       <div className="flex min-w-0 items-center gap-3 pr-10">
         <BankLogo name={issuer || account.name} className="size-12 text-base" />
         <div className="min-w-0">

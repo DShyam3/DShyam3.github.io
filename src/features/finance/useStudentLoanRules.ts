@@ -10,7 +10,7 @@
 
 import { useCallback } from 'react';
 import {
-  STUDENT_LOAN_DEFAULT_ASSUMPTIONS,
+  STUDENT_LOAN_LATER_ASSUMPTIONS,
   assumptionsFor,
   engineStudentLoanPlanRules,
   firstRepaymentDue,
@@ -52,7 +52,7 @@ export function useStudentLoanRules() {
     const phase: StudentLoanPhase = !courseEnd || today <= courseEnd
       ? 'study'
       : today < firstRepaymentDue(courseEnd) ? 'pre_repayment' : 'repayment';
-    const a = assumptionsFor(STUDENT_LOAN_DEFAULT_ASSUMPTIONS, rowNow);
+    const a = assumptionsFor(STUDENT_LOAN_LATER_ASSUMPTIONS, rowNow);
     const threshold = repaymentThreshold(plan);
     const rate = studentLoanInterestRate(plan, phase, income, threshold, a.upperInterestThreshold, a);
     const provisional = plan === 'plan2' && phase === 'repayment'

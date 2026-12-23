@@ -76,13 +76,19 @@ CREATE TABLE IF NOT EXISTS "public"."finance_budget_items" (
     "updated_at" timestamp with time zone DEFAULT "now"() NOT NULL,
     -- Free-text name of who supplies this item, distinct from its own name:
     -- item "Phone", provider "O2".
-    "provider" "text"
+    "provider" "text",
+    "every_weeks" smallint,
+    CONSTRAINT "finance_budget_items_every_weeks_check"
+        CHECK ("every_weeks" BETWEEN 1 AND 52)
 );
 
 ALTER TABLE "public"."finance_budget_items" OWNER TO "postgres";
 
 COMMENT ON COLUMN "public"."finance_budget_items"."provider" IS
     'Free-text name of who supplies this item (e.g. item "Phone", provider "O2"). Nullable; no length CHECK -- the client caps input.';
+
+COMMENT ON COLUMN "public"."finance_budget_items"."every_weeks" IS
+    'Weeks between payments of this line, e.g. 8 for a haircut every 8 weeks; NULL is every month. "spent" stays the cost a month, so the cost each time is worked out from the two and never stored.';
 
 CREATE TABLE IF NOT EXISTS "public"."finance_budget_presets" (
     "id" "text" DEFAULT ("gen_random_uuid"())::"text" NOT NULL,

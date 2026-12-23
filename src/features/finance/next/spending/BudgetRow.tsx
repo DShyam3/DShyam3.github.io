@@ -2,7 +2,8 @@ import type { FormEvent, ReactNode } from 'react';
 import { ChevronRight, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { MonthBudget } from '@/lib/finance/budget-carry';
-import { spareOfPay, stepBudget } from '@/lib/finance/budget-plan';
+import { addPounds, spareOfPay, stepBudget } from '@/lib/finance/budget-plan';
+import { costEachTime } from '@/lib/finance/budget-year';
 import { cn } from '@/lib/utils';
 import type { BudgetCategory, BudgetItem } from '../../finance-types';
 import { formatGBP, getCategoryDefaultEmoji, poundsOf } from '../../utils/calculations';
@@ -11,7 +12,7 @@ import { FOCUS, PRESS, ThingName } from '../links/pieces';
 import { addMonths, categoryKey, monthName } from '../links/things';
 import { LINK, OpenRow } from '../ui';
 import type { Plan } from './BudgetForms';
-import { asTyped, glance, lineAmount, pounds, signed } from './budgets-model';
+import { asTyped, everyText, glance, lineAmount, pounds, signed } from './budgets-model';
 
 type Month = MonthBudget & { left: number };
 
@@ -59,9 +60,11 @@ export const focusRow = (id: string, show = false) => requestAnimationFrame(() =
 });
 
 /** A category as one press: what is left, how much of it has gone, and what came over. */
-export function BudgetRow({ row: { category, budget, spent, usual }, month, unknown, open, onToggle, children }: {
+export function BudgetRow({ row: { category, budget, spent, usual }, month, yearly, unknown, open, onToggle, children }: {
   row: CategoryMonth;
   month: string;
+  /** The row holds a whole year, where what was spent says more than what is left. */
+  yearly?: boolean;
   /** Payments did not load, so nothing is known but the budget. */
   unknown: boolean;
   open: boolean;
@@ -75,7 +78,8 @@ export function BudgetRow({ row: { category, budget, spent, usual }, month, unkn
     : none ? `${glance(spent)} ${away ? 'put away' : 'spent'}`
       // Money moved between own accounts is not in what was seen, so what is short of the plan is not said to be missing.
       : away ? (spent <= 0 ? `${glance(budget.amount)} a month` : budget.left > 0 ? `${glance(spent)} put away` : 'Done')
-        : `${glance(budget.left)} ${budget.left < 0 ? 'over' : 'left'}`;
+        : yearly && budget.left >= 0 ? `${glance(spent)} spent`
+          : `${glance(budget.left)} ${budget.left < 0 ? 'over' : 'left'}`;
   const face = (
     <span id={`budget-${category.id}`} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 gap-y-1">
       <span aria-hidden="true" className="row-span-3 text-center text-lg leading-5">{category.emoji || getCategoryDefaultEmoji(category.name)}</span>
@@ -86,13 +90,14 @@ export function BudgetRow({ row: { category, budget, spent, usual }, month, unkn
       {!plain && !none && <span className="py-1"><BudgetBar spent={away ? Math.min(spent, budget.total) : spent} total={budget.total} /></span>}
       {!plain && (none
         ? <span className="text-xs text-muted-foreground">No budget yet{usual !== null && <>, usually <span className="whitespace-nowrap">{glance(usual)}</span></>}</span>
-        : <BudgetLine spent={spent} total={budget.total} carried={budget.carried} month={month} />)}
+        : yearly ? <span className="text-xs tabular-nums text-muted-foreground">{percentOf(spent, budget.total)}% of {glance(budget.total)}</span>
+          : <BudgetLine spent={spent} total={budget.total} carried={budget.carried} month={month} />)}
     </span>
   );
   return <OpenRow open={open} onToggle={onToggle} face={face}><div className="flex min-w-0 flex-col gap-3">{children}</div></OpenRow>;
 }
 
-const SMALL_LINK = cn('inline-flex min-h-11 items-center justify-end rounded text-xs text-muted-foreground underline decoration-border underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground', FOCUS);
+export const SMALL_LINK = cn('inline-flex min-h-11 items-center justify-end rounded text-xs text-muted-foreground underline decoration-border underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground', FOCUS);
 const Was = ({ now, was }: { now: number; was: number }) => (now === was ? null : <span className="whitespace-nowrap text-xs text-muted-foreground">was {pounds(was)}</span>);
 // The last column holds "was £280.00" from the start, so the amounts do not shift when it shows.
 const SUMS = 'grid grid-cols-[minmax(0,1fr)_auto_minmax(4.5rem,auto)] items-center gap-x-3 [@container(min-width:24rem)]:grid-cols-[minmax(0,1fr)_auto_minmax(5.5rem,auto)]';
@@ -134,6 +139,7 @@ export function BudgetPanel({ row: { category, budget, was, spent, usual }, mont
   const wrong = shown.trim() !== '' && poundsOf(shown) === null;
   const changed = budget.amount !== was.amount;
   const [spare, spareWas] = [spareOfPay(plan.pay, plan.budgeted + more), spareOfPay(plan.pay, plan.budgeted)];
+  const together = addPounds(...lines.map(line => lineAmount(line, category.group)));
   const step = (way: 1 | -1) => onType(asTyped(stepBudget(budget.amount, way)));
   const payments = <ThingName thing={categoryKey(category.name)} className={SMALL_LINK}>Payments<span className="sr-only"> in {category.name}</span></ThingName>;
   return (
@@ -197,18 +203,22 @@ export function BudgetPanel({ row: { category, budget, was, spent, usual }, mont
       )}
 
       <section aria-label={`Lines in ${category.name}`} className={cn((!away || spent > 0) && 'border-t border-border pt-3')}>
-        <h3 className="flex justify-between gap-3 text-xs"><b>Lines</b>{lines.length > 0 && <span className="text-muted-foreground">{away ? 'put away a month' : 'usual cost'}</span>}</h3>
+        <h3 className="flex justify-between gap-3 text-xs"><b>Lines</b>{lines.length > 0 && <span className="text-muted-foreground">{away ? 'put away a month' : 'usual cost a month'}</span>}</h3>
         <ul>
           {lines.map(line => (
             <li key={line.id}>
               <button type="button" onClick={() => onLine(line)} className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg text-sm', PRESS)}>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{line.name}{line.provider && <span className="text-xs text-muted-foreground"> {line.provider}</span>}</span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{line.name}{line.provider && <span className="text-xs text-muted-foreground"> {line.provider}</span>}{!away && line.everyWeeks && line.spent > 0 && <span className="block text-xs text-muted-foreground">{formatGBP(costEachTime(line.spent, line.everyWeeks))} {everyText(line.everyWeeks)}</span>}</span>
                 {lineAmount(line, category.group) > 0 && <span className="shrink-0 font-bold tabular-nums">{formatGBP(lineAmount(line, category.group))}</span>}
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               </button>
             </li>
           ))}
         </ul>
+        {/* What comes round is easy to leave out of a month's budget. */}
+        {!away && together > budget.amount && lines.some(line => line.everyWeeks) && (
+          <button type="button" onClick={() => { onType(asTyped(together)); focusRow(category.id); }} className={cn(SMALL_LINK, 'justify-start text-left')}>Make the budget {formatGBP(together)}, what the lines come to</button>
+        )}
         <div className="flex flex-wrap justify-between gap-x-4">
           <button type="button" onClick={() => onLine(null)} className={cn(LINK, 'my-0')}>Add a line</button>
           <button type="button" onClick={onName} className={cn(LINK, 'my-0')}>Name, kind or delete</button>

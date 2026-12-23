@@ -88,6 +88,8 @@ export interface MonthValue {
   limit?: number;
   /** Whether it went over, where the bar holds more than the limit is for. */
   over?: boolean;
+  /** Not paid yet, only expected. */
+  expected?: boolean;
 }
 
 export interface ThingView {

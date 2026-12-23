@@ -118,7 +118,7 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
   const step = 'grid size-11 place-items-center rounded-full text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground';
 
   return (
-    <section aria-label="Needs you" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-5')}>
+    <section aria-label="Needs you" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4 sm:p-6')}>
       <div className="flex items-start justify-between gap-2">
         <h2 ref={title} tabIndex={-1} className="flex min-w-0 items-center gap-2 text-base font-bold outline-none [overflow-wrap:anywhere]">
           {!question && !incomplete && <Check className="size-4 shrink-0 text-positive" aria-hidden="true" />}

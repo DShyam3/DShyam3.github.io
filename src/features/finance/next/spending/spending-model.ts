@@ -141,7 +141,9 @@ export function categoryGroups(view: SpendingView, categories: readonly BudgetCa
     }));
     const spent = lines.reduce((sum, line) => sum + pence(line.spent), 0) / 100;
     const set = month ? budgets.of(category.id, month) : null;
-    const budget = set && set.amount > 0 ? set : null;
+    // Some of it went into a goal, which has its own amount.
+    const fair = key !== 'savings' || !month || pence(budgets.spent(category.id, month)) === pence(spent);
+    const budget = set && set.amount > 0 && fair ? set : null;
     if (spent === 0 && !budget) continue;
     put(key, { name: category.name, pick: { label: category.name, names }, spent, share: shareOf(key, spent), budget, lines: lines.length > 1 ? lines : [] });
   }

@@ -6,6 +6,7 @@ import { deriveFinanceChangeSummary } from '@/lib/finance/change-summary';
 import { deriveFinanceInsights } from '@/lib/finance/insights';
 import { billPaymentsIn, billsGone, billsToAsk, monthMoney } from '@/lib/finance/month-money';
 import { detectSubscriptionLifecycles } from '@/lib/finance/subscription-lifecycle';
+import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import type { MockTransaction } from '../../finance-types';
 import { billsThisMonth, isDueThisMonth } from '../../finance-defaults';
@@ -13,6 +14,7 @@ import { useFinanceAlerts } from '../../useFinanceAlerts';
 import { useFinanceTotals } from '../../useFinanceTotals';
 import { useEverydayLedger, useSpendingLedger } from '../../useSpendingLedger';
 import { MoneyCalendar } from '../calendar/MoneyCalendar';
+import { STACK } from '../ui';
 import { categoryKey, keyOf } from '../links/things';
 import { toCashRows } from '../spending/cash-flow-model';
 import type { ReviewLists } from '../spending/useReviewLists';
@@ -80,13 +82,13 @@ export default function TodayPage({ review }: { review: ReviewLists }) {
   }, [categoryLedger, everydayLedger, recurrings, currentMonth, settled, weeks, forecast, goals, spendingBudget, today, month]);
 
   return (
-    <div className="relative flex min-w-0 flex-col gap-4 [container-type:inline-size]">
+    <div className={cn(STACK, 'relative')}>
       {exclusionsUnreliable && (
         <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
           Transfers did not load, so there are no figures to trust yet.
         </p>
       )}
-      <div className="grid gap-4 [@container(min-width:56rem)]:grid-cols-[20rem_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-[20rem_minmax(0,1fr)]">
         {/* The dial is the tall one, so the other two stack beside it. */}
         <div className="flex min-w-0 flex-col [@container(min-width:56rem)]:row-span-2"><Dial safe={safe} why={why} today={today} /></div>
         <NeedsYou

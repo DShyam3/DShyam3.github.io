@@ -50,7 +50,7 @@ export function BudgetRebalanceCard({ onGone }: {
   };
 
   return (
-    <section aria-label="Rebalance" className={cn(CARD, 'min-w-0 p-5 sm:p-6')}>
+    <section aria-label="Rebalance" className={cn(CARD, 'min-w-0 p-4 sm:p-6')}>
       <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cn('-my-2 flex min-h-11 w-full items-center justify-between gap-3 rounded-xl text-left', FOCUS)}>
         <span className="min-w-0">
           <span className="block text-base font-bold">Rebalance {suggestions.length === 1 ? 'a budget' : `${suggestions.length} budgets`}</span>

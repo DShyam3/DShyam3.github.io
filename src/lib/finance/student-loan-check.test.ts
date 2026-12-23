@@ -12,14 +12,14 @@ import {
   type StudentLoanDatedAmount,
 } from './student-loan-check';
 
-// The hand-checked fixture: a real Plan 2 loan, read at 7 Sept and 31 Oct 2026.
-const FROM: BalanceReading = { date: '2026-09-07', balance: 11111.11 };
-const REFUND: StudentLoanDatedAmount[] = [{ date: '2026-09-23', amount: 111 }];
+// The hand-checked fixture: an invented Plan 2 loan, read at 10 Sept and 31 Oct 2026.
+const FROM: BalanceReading = { date: '2026-09-10', balance: 60000 };
+const REFUND: StudentLoanDatedAmount[] = [{ date: '2026-09-20', amount: 100 }];
 const SEPT_AND_OCT: StudentLoanDatedAmount[] = [
-  { date: '2026-09-30', amount: 111 },
-  { date: '2026-10-31', amount: 111 },
+  { date: '2026-09-30', amount: 120 },
+  { date: '2026-10-31', amount: 120 },
 ];
-const TO: BalanceReading = { date: '2026-10-31', balance: 11111.1 };
+const TO: BalanceReading = { date: '2026-10-31', balance: 60202.29 };
 
 const replayFixture = (over: Partial<Parameters<typeof replayStudentLoanBalance>[0]> = {}) =>
   replayStudentLoanBalance({
@@ -32,48 +32,48 @@ const replayFixture = (over: Partial<Parameters<typeof replayStudentLoanBalance>
   });
 
 describe('replayStudentLoanBalance', () => {
-  it('reproduces the hand-checked fixture: 11111.11 after September, 11111.11 after October', () => {
-    expect(replayFixture({ toDate: '2026-09-30', payments: [SEPT_AND_OCT[0]] })).toBe(11111.11);
-    expect(replayFixture()).toBe(11111.1);
+  it('reproduces the hand-checked fixture: 60116.89 after September, 60202.29 after October', () => {
+    expect(replayFixture({ toDate: '2026-09-30', payments: [SEPT_AND_OCT[0]] })).toBe(60116.89);
+    expect(replayFixture()).toBe(60202.29);
   });
 
   it('charges the refund interest for the rest of its own month, and the payment none', () => {
-    // 11111.11 (after the refund) * 4.1%/12 * 23/30 = 111.11, before the 111 comes off.
+    // 60,100 (after the refund) * 4.1%/12 * 20/30 = 136.89, before the 120 comes off.
     const withRefund = replayFixture({ toDate: '2026-09-30', payments: [] });
     const withoutRefund = replayFixture({ toDate: '2026-09-30', payments: [], adjustments: [] });
-    expect(withRefund).toBe(11111.11);
-    expect(withoutRefund).toBe(11111.11 + 0 + Math.round(11111.11 * (0.041 / 12) * (23 / 30) * 100) / 100);
+    expect(withRefund).toBe(60236.89);
+    expect(withoutRefund).toBe(60000 + 0 + Math.round(60000 * (0.041 / 12) * (20 / 30) * 100) / 100);
   });
 
   it('prorates a partial last month by the day, and leaves out a payment dated after toDate', () => {
     // October's 15 of 31 days; the payment dated 31 Oct is outside (from, toDate].
-    expect(replayFixture({ toDate: '2026-10-15' })).toBe(11111.11);
+    expect(replayFixture({ toDate: '2026-10-15' })).toBe(60216.28);
   });
 
   it('prorates both ends when from and to share a month', () => {
-    // 11111.11 * 4.1%/12 * 20/30 = 111.11
-    expect(replayFixture({ toDate: '2026-09-27', payments: [], adjustments: [] })).toBe(11111.11);
+    // 60,000 * 4.1%/12 * 17/30 = 116.17
+    expect(replayFixture({ toDate: '2026-09-27', payments: [], adjustments: [] })).toBe(60116.17);
   });
 
   it('is the from balance, to the penny, when toDate is the from date', () => {
-    expect(replayFixture({ toDate: '2026-09-07', payments: [], adjustments: [] })).toBe(11111.11);
+    expect(replayFixture({ toDate: '2026-09-10', payments: [], adjustments: [] })).toBe(60000);
     // Nothing dated on the reading's own day counts: the balance already reflects it.
     expect(
       replayFixture({
-        toDate: '2026-09-07',
-        payments: [{ date: '2026-09-07', amount: 500 }],
-        adjustments: [{ date: '2026-09-07', amount: 900 }],
+        toDate: '2026-09-10',
+        payments: [{ date: '2026-09-10', amount: 500 }],
+        adjustments: [{ date: '2026-09-10', amount: 900 }],
       }),
-    ).toBe(11111.11);
+    ).toBe(60000);
   });
 
   it('is undefined when toDate is before the from date', () => {
-    expect(replayFixture({ toDate: '2026-09-06' })).toBeUndefined();
+    expect(replayFixture({ toDate: '2026-09-09' })).toBeUndefined();
   });
 
   it('is undefined for a non-finite balance or rate, or a date that is not a real day', () => {
-    expect(replayFixture({ from: { date: '2026-09-07', balance: NaN } })).toBeUndefined();
-    expect(replayFixture({ from: { date: '2026-09-07', balance: Infinity } })).toBeUndefined();
+    expect(replayFixture({ from: { date: '2026-09-10', balance: NaN } })).toBeUndefined();
+    expect(replayFixture({ from: { date: '2026-09-10', balance: Infinity } })).toBeUndefined();
     expect(replayFixture({ annualRate: NaN })).toBeUndefined();
     expect(replayFixture({ annualRate: Infinity })).toBeUndefined();
     expect(replayFixture({ toDate: '2026-02-30' })).toBeUndefined();
@@ -85,22 +85,22 @@ describe('replayStudentLoanBalance', () => {
       payments: [...SEPT_AND_OCT, { date: '2026-10-10', amount: NaN }, { date: '2026-10-11', amount: Infinity }],
       adjustments: [...REFUND, { date: '2026-10-12', amount: NaN }],
     });
-    expect(noisy).toBe(11111.1);
+    expect(noisy).toBe(60202.29);
   });
 
   it('skips an entry whose date is not a real day', () => {
     const noisy = replayFixture({
       payments: [...SEPT_AND_OCT, { date: '2026-10-40', amount: 9999 }, { date: 'soon', amount: 9999 }],
     });
-    expect(noisy).toBe(11111.1);
+    expect(noisy).toBe(60202.29);
   });
 
   it('counts only entries dated in (from, toDate]', () => {
     const outside = replayFixture({
-      payments: [...SEPT_AND_OCT, { date: '2026-09-07', amount: 500 }, { date: '2026-09-01', amount: 500 }, { date: '2026-11-01', amount: 500 }],
-      adjustments: [...REFUND, { date: '2026-09-07', amount: 900 }, { date: '2026-08-31', amount: 900 }, { date: '2026-11-15', amount: 900 }],
+      payments: [...SEPT_AND_OCT, { date: '2026-09-10', amount: 500 }, { date: '2026-09-01', amount: 500 }, { date: '2026-11-01', amount: 500 }],
+      adjustments: [...REFUND, { date: '2026-09-10', amount: 900 }, { date: '2026-08-31', amount: 900 }, { date: '2026-11-15', amount: 900 }],
     });
-    expect(outside).toBe(11111.1);
+    expect(outside).toBe(60202.29);
   });
 
   it('a negative adjustment (a voluntary payment) lowers the balance and its interest', () => {
@@ -176,11 +176,11 @@ describe('replayStudentLoanBalance', () => {
 
   it('gives a negative rate a balance that falls', () => {
     const down = replayFixture({ annualRate: -2, payments: [], adjustments: [] });
-    expect(down).toBeLessThan(11111.11);
+    expect(down).toBeLessThan(60000);
   });
 
   it('takes empty input as pure interest', () => {
-    expect(replayFixture({ payments: [], adjustments: [] })).toBeGreaterThan(11111.11);
+    expect(replayFixture({ payments: [], adjustments: [] })).toBeGreaterThan(60000);
   });
 });
 
@@ -193,8 +193,8 @@ describe('impliedStudentLoanRate', () => {
     expect(result?.annualRate).toBeCloseTo(4.1, 3);
   });
 
-  it('reports the interest the two readings imply: 11111.11 - 11111.11 - 111 + 111 = 111.11', () => {
-    expect(implied()?.interest).toBe(111.11);
+  it('reports the interest the two readings imply: 60,202.29 - 60,000 - 100 + 240 = 342.29', () => {
+    expect(implied()?.interest).toBe(342.29);
   });
 
   it('solves back to the rate it was replayed at, across rates, including zero and negative', () => {
@@ -264,18 +264,18 @@ describe('impliedStudentLoanRate', () => {
   });
 
   it('is undefined for an interval under 28 days, and defined at exactly 28', () => {
-    expect(implied({ to: { date: '2026-10-04', balance: 11111 }, payments: [], adjustments: [] })).toBeUndefined(); // 27 days
-    expect(implied({ to: { date: '2026-10-05', balance: 11111 }, payments: [], adjustments: [] })).toBeDefined(); // 28 days
+    expect(implied({ to: { date: '2026-10-07', balance: 60200 }, payments: [], adjustments: [] })).toBeUndefined(); // 27 days
+    expect(implied({ to: { date: '2026-10-08', balance: 60200 }, payments: [], adjustments: [] })).toBeDefined(); // 28 days
   });
 
   it('is undefined when the interval is backwards or empty', () => {
-    expect(implied({ to: { date: '2026-09-01', balance: 11111 } })).toBeUndefined();
+    expect(implied({ to: { date: '2026-09-01', balance: 59900 } })).toBeUndefined();
     expect(implied({ to: { date: FROM.date, balance: FROM.balance } })).toBeUndefined();
   });
 
   it('is undefined when the from balance is not positive', () => {
-    expect(implied({ from: { date: '2026-09-07', balance: 0 } })).toBeUndefined();
-    expect(implied({ from: { date: '2026-09-07', balance: -100 } })).toBeUndefined();
+    expect(implied({ from: { date: '2026-09-10', balance: 0 } })).toBeUndefined();
+    expect(implied({ from: { date: '2026-09-10', balance: -100 } })).toBeUndefined();
   });
 
   it('is undefined when no rate in [-20, 40] reaches the reading', () => {
@@ -285,19 +285,19 @@ describe('impliedStudentLoanRate', () => {
   });
 
   it('is undefined for non-finite readings or dates that are not real days', () => {
-    expect(implied({ from: { date: '2026-09-07', balance: NaN } })).toBeUndefined();
+    expect(implied({ from: { date: '2026-09-10', balance: NaN } })).toBeUndefined();
     expect(implied({ to: { date: '2026-10-31', balance: NaN } })).toBeUndefined();
     expect(implied({ to: { date: '2026-10-31', balance: Infinity } })).toBeUndefined();
-    expect(implied({ to: { date: '2026-02-30', balance: 11111.1 } })).toBeUndefined();
+    expect(implied({ to: { date: '2026-02-30', balance: 60202.29 } })).toBeUndefined();
   });
 
   it('skips non-finite and out-of-range entries, in the solve and in the interest figure alike', () => {
     const result = implied({
-      payments: [...SEPT_AND_OCT, { date: '2026-10-10', amount: NaN }, { date: '2026-09-07', amount: 500 }, { date: '2026-11-30', amount: 500 }],
-      adjustments: [...REFUND, { date: '2026-10-01', amount: NaN }, { date: '2026-09-07', amount: 900 }],
+      payments: [...SEPT_AND_OCT, { date: '2026-10-10', amount: NaN }, { date: '2026-09-10', amount: 500 }, { date: '2026-11-30', amount: 500 }],
+      adjustments: [...REFUND, { date: '2026-10-01', amount: NaN }, { date: '2026-09-10', amount: 900 }],
     });
     expect(result?.annualRate).toBeCloseTo(4.1, 3);
-    expect(result?.interest).toBe(111.11);
+    expect(result?.interest).toBe(342.29);
   });
 
   it('solves a single-payment interval', () => {
@@ -325,7 +325,7 @@ describe('expectedChargedRate', () => {
   ];
 
   it('is the rate itself inside a single month', () => {
-    expect(expectedChargedRate(months, '2026-09-07', '2026-09-27')).toBe(4.1);
+    expect(expectedChargedRate(months, '2026-09-10', '2026-09-27')).toBe(4.1);
   });
 
   it('weights by day across a rate change on 1 September', () => {
@@ -384,11 +384,11 @@ describe('expectedChargedRate', () => {
 
   it('treats a month listed twice with different rates as ambiguous, but accepts an identical repeat', () => {
     expect(expectedChargedRate([...months, { date: '2026-09-01', chargedRate: 4.5 }], '2026-08-15', '2026-09-15')).toBeUndefined();
-    expect(expectedChargedRate([...months, { date: '2026-09-01', chargedRate: 4.1 }], '2026-09-07', '2026-09-27')).toBe(4.1);
+    expect(expectedChargedRate([...months, { date: '2026-09-01', chargedRate: 4.1 }], '2026-09-10', '2026-09-27')).toBe(4.1);
   });
 
   it('allows a zero charged rate', () => {
-    expect(expectedChargedRate([{ date: '2026-09-01', chargedRate: 0 }], '2026-09-07', '2026-09-27')).toBe(0);
+    expect(expectedChargedRate([{ date: '2026-09-01', chargedRate: 0 }], '2026-09-10', '2026-09-27')).toBe(0);
   });
 });
 
@@ -401,51 +401,51 @@ describe('checkStudentLoanRate', () => {
     expect(result?.verdict).toBe('matches');
     expect(result?.impliedRate).toBeCloseTo(4.1, 3);
     expect(result?.expectedRate).toBe(4.1);
-    expect(result?.interest).toBe(111.11);
+    expect(result?.interest).toBe(342.29);
     expect(result).not.toHaveProperty('withoutLatest');
   });
 
   it('is higher, and blames the October deduction, when SLC has not received it yet', () => {
-    const result = check({ to: { date: '2026-10-31', balance: 11111.1 } });
+    const result = check({ to: { date: '2026-10-31', balance: 60322.29 } });
     expect(result?.verdict).toBe('higher');
     expect(result!.impliedRate).toBeGreaterThan(4.35);
     expect(result?.withoutLatest?.count).toBe(1);
-    expect(result?.withoutLatest?.amount).toBe(111);
+    expect(result?.withoutLatest?.amount).toBe(120);
     expect(result?.withoutLatest?.impliedRate).toBeCloseTo(4.1, 3);
     // The interest is what the readings imply as given, not re-derived without the payment.
-    expect(result?.interest).toBe(111.11);
+    expect(result?.interest).toBe(462.29);
   });
 
   it('drops two payments when one is not enough', () => {
-    const payments = [...SEPT_AND_OCT, { date: '2026-11-30', amount: 111 }];
+    const payments = [...SEPT_AND_OCT, { date: '2026-11-30', amount: 120 }];
     // Only the September deduction has reached SLC.
     const received = replayFixture({ toDate: '2026-11-30', payments: [payments[0]] })!;
-    expect(received).toBe(11111.11);
+    expect(received).toBe(60528.4);
     const result = check({ to: { date: '2026-11-30', balance: received }, payments });
     expect(result?.verdict).toBe('higher');
     expect(result?.withoutLatest?.count).toBe(2);
-    expect(result?.withoutLatest?.amount).toBe(111);
+    expect(result?.withoutLatest?.amount).toBe(240);
     expect(result?.withoutLatest?.impliedRate).toBeCloseTo(4.1, 3);
   });
 
   it('reports the fewest drops that land within tolerance', () => {
     // Neither deduction has reached SLC, but with a wide tolerance dropping one already lands inside it.
     const neither = { date: '2026-10-31', balance: replayFixture({ payments: [] })! };
-    const result = check({ to: neither, tolerance: 3 });
+    const result = check({ to: neither, tolerance: 2 });
     expect(result?.verdict).toBe('higher');
     expect(result?.withoutLatest?.count).toBe(1);
-    expect(result?.withoutLatest?.amount).toBe(111);
+    expect(result?.withoutLatest?.amount).toBe(120);
     // With the default tolerance only both drops explain it.
     const strict = check({ to: neither });
     expect(strict?.withoutLatest?.count).toBe(2);
-    expect(strict?.withoutLatest?.amount).toBe(111);
+    expect(strict?.withoutLatest?.amount).toBe(240);
     expect(strict?.withoutLatest?.impliedRate).toBeCloseTo(4.1, 3);
   });
 
   it('picks the latest payments by date, whatever order they are passed in', () => {
     const payments = [
       { date: '2026-10-31', amount: 180 },
-      { date: '2026-09-30', amount: 111 },
+      { date: '2026-09-30', amount: 120 },
     ];
     const received = replayFixture({ payments: [payments[1]] })!;
     const result = check({ to: { date: '2026-10-31', balance: received }, payments });
@@ -462,11 +462,11 @@ describe('checkStudentLoanRate', () => {
     const received = replayFixture({ payments: [SEPT_AND_OCT[0]] })!;
     const result = check({ to: { date: '2026-10-31', balance: received }, payments });
     expect(result?.withoutLatest?.count).toBe(1);
-    expect(result?.withoutLatest?.amount).toBe(111);
+    expect(result?.withoutLatest?.amount).toBe(120);
   });
 
   it('leaves withoutLatest unset when no one or two deductions explain the gap', () => {
-    const result = check({ to: { date: '2026-10-31', balance: 11111.1 } });
+    const result = check({ to: { date: '2026-10-31', balance: 61202.29 } });
     expect(result?.verdict).toBe('higher');
     expect(result).not.toHaveProperty('withoutLatest');
   });
@@ -491,7 +491,7 @@ describe('checkStudentLoanRate', () => {
   });
 
   it('is lower when SLC charged less than the model, and never offers withoutLatest', () => {
-    const result = check({ to: { date: '2026-10-31', balance: 11111 } });
+    const result = check({ to: { date: '2026-10-31', balance: 60000 } });
     expect(result?.verdict).toBe('lower');
     expect(result!.impliedRate).toBeLessThan(3.85);
     expect(result).not.toHaveProperty('withoutLatest');
@@ -508,8 +508,8 @@ describe('checkStudentLoanRate', () => {
   });
 
   it('is undefined when the implied rate is', () => {
-    expect(check({ to: { date: '2026-09-20', balance: 11111 } })).toBeUndefined(); // under 28 days
-    expect(check({ from: { date: '2026-09-07', balance: 0 } })).toBeUndefined();
+    expect(check({ to: { date: '2026-09-25', balance: 60100 } })).toBeUndefined(); // under 28 days
+    expect(check({ from: { date: '2026-09-10', balance: 0 } })).toBeUndefined();
     expect(check({ to: { date: '2026-10-31', balance: 1_000_000 } })).toBeUndefined();
     expect(check({ to: { date: '2026-10-31', balance: NaN } })).toBeUndefined();
   });
@@ -539,9 +539,9 @@ const MONTHS_WITH_TOP_UP = MONTHS.map(m => (m.date === '2026-10-01' ? { ...m, to
 describe('MIN_RATE_CHECK_DAYS', () => {
   it('is 28, the distance under which no rate is solved', () => {
     expect(MIN_RATE_CHECK_DAYS).toBe(28);
-    const at = (date: string) => impliedStudentLoanRate({ from: FROM, to: { date, balance: 11111 }, payments: [], adjustments: [] });
-    expect(at('2026-10-04')).toBeUndefined(); // 27 days
-    expect(at('2026-10-05')).toBeDefined(); // 28 days
+    const at = (date: string) => impliedStudentLoanRate({ from: FROM, to: { date, balance: 60100 }, payments: [], adjustments: [] });
+    expect(at('2026-10-07')).toBeUndefined(); // 27 days
+    expect(at('2026-10-08')).toBeDefined(); // 28 days
   });
 });
 
@@ -556,42 +556,42 @@ describe('expectedStudentLoanBalanceOn', () => {
       ...over,
     });
 
-  it('reproduces the hand-checked fixture at 4.1%: 11,111.11 on 31 October', () => {
-    // 11,111.11 + 111 refund, 23 of 30 days of September at 4.1%: 111.11, less 111 = 11,111.11;
-    // October on that: 111.11, less 111 = 11,111.11.
-    expect(expected()).toBe(11111.1);
+  it('reproduces the hand-checked fixture at 4.1%: 60,202.29 on 31 October', () => {
+    // 60,000 + 100 refund, 20 of 30 days of September at 4.1%: 136.89, less 120 = 60,116.89;
+    // October on that: 205.40, less 120 = 60,202.29.
+    expect(expected()).toBe(60202.29);
   });
 
-  it('adds a top-up that lands in range as a lump on the first of its month: 11,111.11 + 900 = 11,111.11, then October', () => {
-    // 11,111.11 x 4.1% / 12 = 111.11; 11,111.11 + 111.11 - 111 = 11,111.11.
-    expect(expected({ months: MONTHS_WITH_TOP_UP })).toBe(11111.11);
+  it('adds a top-up that lands in range as a lump on the first of its month: 60,116.89 + 900 = 61,016.89, then October', () => {
+    // 61,016.89 x 4.1% / 12 = 208.47; 61,016.89 + 208.47 - 120 = 61,105.37.
+    expect(expected({ months: MONTHS_WITH_TOP_UP })).toBe(61105.37);
   });
 
   it("leaves out a top-up in the reading's own month, which the reading already holds", () => {
     const september = MONTHS.map(m => (m.date === '2026-09-01' ? { ...m, topUpApplied: 900 } : m));
-    expect(expected({ months: september })).toBe(11111.1);
+    expect(expected({ months: september })).toBe(60202.29);
   });
 
   it('includes a top-up on the first of the month toDate falls in, and leaves out one after it', () => {
-    // To 1 October: one day of October's interest, on 11,111.11 (11,111.11) or on 11,111.11 + 900 (11,111.11).
-    expect(expected({ toDate: '2026-10-01', payments: [SEPT_AND_OCT[0]] })).toBe(11111.11);
-    expect(expected({ toDate: '2026-10-01', payments: [SEPT_AND_OCT[0]], months: MONTHS_WITH_TOP_UP })).toBe(11111.11);
+    // To 1 October: one day of October's interest, on 60,116.89 (60,123.52) or on 60,116.89 + 900 (61,023.62).
+    expect(expected({ toDate: '2026-10-01', payments: [SEPT_AND_OCT[0]] })).toBe(60123.52);
+    expect(expected({ toDate: '2026-10-01', payments: [SEPT_AND_OCT[0]], months: MONTHS_WITH_TOP_UP })).toBe(61023.62);
     const november = MONTHS.map(m => (m.date === '2026-11-01' ? { ...m, topUpApplied: 900 } : m));
-    expect(expected({ months: november })).toBe(11111.1);
+    expect(expected({ months: november })).toBe(60202.29);
   });
 
   it('counts a top-up only when it is positive and finite', () => {
     for (const topUpApplied of [0, -50, NaN, Infinity]) {
       const months = MONTHS.map(m => (m.date === '2026-10-01' ? { ...m, topUpApplied } : m));
-      expect(expected({ months })).toBe(11111.1);
+      expect(expected({ months })).toBe(60202.29);
     }
   });
 
   it('counts a month listed twice once if the rows agree, and is undefined if they disagree', () => {
-    expect(expected({ months: [...MONTHS_WITH_TOP_UP, { date: '2026-10-01', chargedRate: 4.1, topUpApplied: 900 }] })).toBe(11111.11);
+    expect(expected({ months: [...MONTHS_WITH_TOP_UP, { date: '2026-10-01', chargedRate: 4.1, topUpApplied: 900 }] })).toBe(61105.37);
     expect(expected({ months: [...MONTHS_WITH_TOP_UP, { date: '2026-10-01', chargedRate: 4.1, topUpApplied: 450 }] })).toBeUndefined();
     // A disagreement outside the interval does not matter.
-    expect(expected({ months: [...MONTHS, { date: '2026-12-01', chargedRate: 4.1, topUpApplied: 1 }, { date: '2026-12-01', chargedRate: 4.1, topUpApplied: 2 }] })).toBe(11111.1);
+    expect(expected({ months: [...MONTHS, { date: '2026-12-01', chargedRate: 4.1, topUpApplied: 1 }, { date: '2026-12-01', chargedRate: 4.1, topUpApplied: 2 }] })).toBe(60202.29);
   });
 
   it('replays at the day-weighted mean of the charged rates, across a change of rate', () => {
@@ -600,8 +600,8 @@ describe('expectedStudentLoanBalanceOn', () => {
       { date: '2026-10-01', chargedRate: 4.1, topUpApplied: 0 },
     ];
     const mean = expectedChargedRate(changing, FROM.date, '2026-10-31')!;
-    // 23 days of September at 3.2%, 31 of October at 4.1%.
-    expect(mean).toBeCloseTo((3.2 * 23 + 4.1 * 31) / 54, 10);
+    // 20 days of September at 3.2%, 31 of October at 4.1%.
+    expect(mean).toBeCloseTo((3.2 * 20 + 4.1 * 31) / 51, 10);
     expect(expected({ months: changing })).toBe(
       replayStudentLoanBalance({ from: FROM, toDate: '2026-10-31', annualRate: mean, payments: SEPT_AND_OCT, adjustments: REFUND }),
     );
@@ -609,9 +609,9 @@ describe('expectedStudentLoanBalanceOn', () => {
 
   it('keeps the adjustments it is given alongside the top-ups: a 500 voluntary payment lowers it', () => {
     const adjustments = [...REFUND, { date: '2026-10-12', amount: -500 }];
-    // 11,111.11 - 500 = 11,111.11; interest 111.11; less 111 = 11,111.11.
-    expect(expected({ adjustments })).toBe(11111.11);
-    expect(expected({ adjustments, months: MONTHS_WITH_TOP_UP })).toBeGreaterThan(11111);
+    // 60,116.89 - 500 = 59,616.89; interest 203.69; less 120 = 59,700.59.
+    expect(expected({ adjustments })).toBe(59700.59);
+    expect(expected({ adjustments, months: MONTHS_WITH_TOP_UP })).toBeGreaterThan(60500);
   });
 
   it('does not modify what it is given', () => {
@@ -647,14 +647,14 @@ describe('expectedStudentLoanBalanceOn', () => {
   });
 
   it('is undefined for an empty or backwards interval, or a date that is not a real day', () => {
-    expect(expected({ toDate: '2026-09-07' })).toBeUndefined();
+    expect(expected({ toDate: '2026-09-10' })).toBeUndefined();
     expect(expected({ toDate: '2026-09-01' })).toBeUndefined();
     expect(expected({ toDate: '2026-02-30' })).toBeUndefined();
-    expect(expected({ from: { date: 'soon', balance: 11111.11 } })).toBeUndefined();
+    expect(expected({ from: { date: 'soon', balance: 60000 } })).toBeUndefined();
   });
 
   it('is undefined for a balance that is not finite', () => {
-    expect(expected({ from: { date: '2026-09-07', balance: NaN } })).toBeUndefined();
+    expect(expected({ from: { date: '2026-09-10', balance: NaN } })).toBeUndefined();
   });
 });
 
@@ -671,14 +671,14 @@ describe('studentLoanReadingCheck', () => {
   const to = (balance: number, date = '2026-10-31'): BalanceReading => ({ date, balance });
 
   describe('checked', () => {
-    it("matches when SLC's balance is the model's: 11,111.11 against 11,111.11", () => {
+    it("matches when SLC's balance is the model's: 60,202.29 against 60,202.29", () => {
       const result = reading();
       expect(result).toMatchObject({
         status: 'checked',
         verdict: 'matches',
         expectedRate: 4.1,
-        interest: 111.11,
-        expectedBalance: 11111.1,
+        interest: 342.29,
+        expectedBalance: 60202.29,
         gap: 0,
         topUpAssumed: 0,
       });
@@ -687,38 +687,38 @@ describe('studentLoanReadingCheck', () => {
       expect(result).not.toHaveProperty('withoutTopUp');
     });
 
-    it('is higher by the 111 SLC has not received: the October deduction', () => {
-      // SLC still shows October's balance before the 31 October deduction came off: 11,111.11 + 111.
-      const result = reading({ to: to(11111.1) });
+    it('is higher by the 120 SLC has not received: the October deduction', () => {
+      // SLC still shows October's balance before the 31 October deduction came off: 60,202.29 + 120.
+      const result = reading({ to: to(60322.29) });
       expect(result).toMatchObject({
         status: 'checked',
         verdict: 'higher',
         expectedRate: 4.1,
-        interest: 111.11,
-        expectedBalance: 11111.1,
-        gap: 111,
+        interest: 462.29,
+        expectedBalance: 60202.29,
+        gap: 120,
         topUpAssumed: 0,
-        withoutLatest: { count: 1, amount: 111 },
+        withoutLatest: { count: 1, amount: 120 },
       });
       if (result.status !== 'checked') throw new Error('expected a checked result');
-      expect(result.impliedRate).toBeGreaterThan(6.3);
+      expect(result.impliedRate).toBeGreaterThan(5.4);
       expect(result.withoutLatest!.impliedRate).toBeCloseTo(4.1, 3);
       expect(result).not.toHaveProperty('withoutTopUp');
     });
 
-    it('is lower with a negative gap when SLC shows less than the model: 11,111 against 11,111.11', () => {
-      const result = reading({ to: to(11111) });
-      expect(result).toMatchObject({ status: 'checked', verdict: 'lower', expectedBalance: 11111.1, gap: -111.1, topUpAssumed: 0 });
+    it('is lower with a negative gap when SLC shows less than the model: 60,000 against 60,202.29', () => {
+      const result = reading({ to: to(60000) });
+      expect(result).toMatchObject({ status: 'checked', verdict: 'lower', expectedBalance: 60202.29, gap: -202.29, topUpAssumed: 0 });
       expect(result).not.toHaveProperty('withoutLatest');
       expect(result).not.toHaveProperty('withoutTopUp');
     });
 
     it('rounds the gap to the penny and never reports -0', () => {
-      expect(reading({ to: to(11111.1111) })).toMatchObject({ status: 'checked', gap: 0 });
-      const zero = reading({ to: to(11111.1111) });
+      expect(reading({ to: to(60202.2904) })).toMatchObject({ status: 'checked', gap: 0 });
+      const zero = reading({ to: to(60202.2904) });
       expect(Object.is(zero.status === 'checked' ? zero.gap : NaN, 0)).toBe(true);
-      expect(reading({ to: to(11111.1111) })).toMatchObject({ gap: 0 });
-      expect(reading({ to: to(11111.1111) })).toMatchObject({ gap: 0.01 });
+      expect(reading({ to: to(60202.2949) })).toMatchObject({ gap: 0 });
+      expect(reading({ to: to(60202.2951) })).toMatchObject({ gap: 0.01 });
     });
 
     it('honours the tolerance, defaulting to 0.25 percentage points', () => {
@@ -743,39 +743,39 @@ describe('studentLoanReadingCheck', () => {
     it('passes the given adjustments through: a refund the model was not told about reads as a gap', () => {
       const result = reading({ adjustments: [] });
       expect(result).toMatchObject({ status: 'checked', verdict: 'higher' });
-      // Without the 111 refund the model expects 111 plus its interest (4.1% for 54 days) less.
+      // Without the 100 refund the model expects 100 plus its interest (4.1% for 51 days) less.
       if (result.status !== 'checked') throw new Error('expected a checked result');
-      expect(result.gap).toBeGreaterThan(111);
-      expect(result.gap).toBeLessThan(111);
+      expect(result.gap).toBeGreaterThan(100);
+      expect(result.gap).toBeLessThan(103);
     });
   });
 
   describe('with a top-up the model landed', () => {
     it('counts it as an adjustment: a reading that includes the 900 matches', () => {
-      // 11,111.11 + 900 = 11,111.11; October's 111.11; less 111 = 11,111.11.
-      const result = reading({ to: to(11111.11), months: MONTHS_WITH_TOP_UP });
+      // 60,116.89 + 900 = 61,016.89; October's 208.47; less 120 = 61,105.37.
+      const result = reading({ to: to(61105.37), months: MONTHS_WITH_TOP_UP });
       expect(result).toMatchObject({
         status: 'checked',
         verdict: 'matches',
-        expectedBalance: 11111.11,
+        expectedBalance: 61105.37,
         gap: 0,
         topUpAssumed: 900,
-        interest: 111.11,
+        interest: 345.37,
       });
       // Matching, so there is nothing for "SLC has not added it" to explain.
       expect(result).not.toHaveProperty('withoutTopUp');
     });
 
-    it('names the top-up when the reading leaves it out and the rate then matches: lower by 111.11', () => {
-      // SLC still shows 11,111.11, the balance without the top-up.
-      const result = reading({ to: to(11111.1), months: MONTHS_WITH_TOP_UP });
+    it('names the top-up when the reading leaves it out and the rate then matches: lower by 903.08', () => {
+      // SLC still shows 60,202.29, the balance without the top-up.
+      const result = reading({ to: to(60202.29), months: MONTHS_WITH_TOP_UP });
       expect(result).toMatchObject({
         status: 'checked',
         verdict: 'lower',
-        expectedBalance: 11111.11,
-        gap: -111.11,
+        expectedBalance: 61105.37,
+        gap: -903.08,
         topUpAssumed: 900,
-        interest: -111.11,
+        interest: -557.71,
       });
       if (result.status !== 'checked') throw new Error('expected a checked result');
       expect(result.impliedRate).toBeLessThan(0);
@@ -784,20 +784,20 @@ describe('studentLoanReadingCheck', () => {
     });
 
     it('leaves withoutTopUp unset when the rate is still out without the top-up', () => {
-      // 500 more than the top-up-free balance: 11,111.11. Without the 900 the implied rate is far above 4.1.
-      const result = reading({ to: to(11111.1), months: MONTHS_WITH_TOP_UP });
+      // 500 more than the top-up-free balance: 60,702.29. Without the 900 the implied rate is far above 4.1.
+      const result = reading({ to: to(60702.29), months: MONTHS_WITH_TOP_UP });
       expect(result).toMatchObject({ status: 'checked', verdict: 'lower', topUpAssumed: 900 });
       expect(result).not.toHaveProperty('withoutTopUp');
     });
 
-    it('can name a late payslip deduction with the top-up counted: 11,111.11 is 111 above', () => {
-      const result = reading({ to: to(11111.11), months: MONTHS_WITH_TOP_UP });
+    it('can name a late payslip deduction with the top-up counted: 61,225.37 is 120 above', () => {
+      const result = reading({ to: to(61225.37), months: MONTHS_WITH_TOP_UP });
       expect(result).toMatchObject({
         status: 'checked',
         verdict: 'higher',
-        gap: 111,
+        gap: 120,
         topUpAssumed: 900,
-        withoutLatest: { count: 1, amount: 111 },
+        withoutLatest: { count: 1, amount: 120 },
       });
       expect(result).not.toHaveProperty('withoutTopUp');
     });
@@ -812,7 +812,7 @@ describe('studentLoanReadingCheck', () => {
     });
 
     it('widening the tolerance can make the verdict match without a withoutTopUp', () => {
-      const result = reading({ to: to(11111.1), months: MONTHS_WITH_TOP_UP, tolerance: 12 });
+      const result = reading({ to: to(60202.29), months: MONTHS_WITH_TOP_UP, tolerance: 12 });
       expect(result).toMatchObject({ status: 'checked', verdict: 'matches', topUpAssumed: 900 });
       expect(result).not.toHaveProperty('withoutTopUp');
     });
@@ -822,21 +822,21 @@ describe('studentLoanReadingCheck', () => {
     const invalid = { status: 'invalid' };
 
     it('for a date that is not a real day', () => {
-      expect(reading({ from: { date: '2026-13-40', balance: 11111.11 } })).toEqual(invalid);
-      expect(reading({ to: to(11111.1, '2026-02-30') })).toEqual(invalid);
-      expect(reading({ to: to(11111.1, '') })).toEqual(invalid);
-      expect(reading({ from: { date: 'soon', balance: 11111.11 } })).toEqual(invalid);
+      expect(reading({ from: { date: '2026-13-40', balance: 60000 } })).toEqual(invalid);
+      expect(reading({ to: to(60202.29, '2026-02-30') })).toEqual(invalid);
+      expect(reading({ to: to(60202.29, '') })).toEqual(invalid);
+      expect(reading({ from: { date: 'soon', balance: 60000 } })).toEqual(invalid);
     });
 
     it('for a balance that is not finite', () => {
-      expect(reading({ from: { date: '2026-09-07', balance: NaN } })).toEqual(invalid);
+      expect(reading({ from: { date: '2026-09-10', balance: NaN } })).toEqual(invalid);
       expect(reading({ to: to(Infinity) })).toEqual(invalid);
       expect(reading({ to: to(NaN) })).toEqual(invalid);
     });
 
     it('when the second reading is not after the first', () => {
-      expect(reading({ to: to(11111.11, '2026-09-07') })).toEqual(invalid);
-      expect(reading({ to: to(11111, '2026-09-01') })).toEqual(invalid);
+      expect(reading({ to: to(60000, '2026-09-10') })).toEqual(invalid);
+      expect(reading({ to: to(59900, '2026-09-01') })).toEqual(invalid);
     });
 
     it('for a tolerance that is not finite or is negative, but not for 0', () => {
@@ -852,20 +852,20 @@ describe('studentLoanReadingCheck', () => {
   });
 
   describe('too_close', () => {
-    it('reports the days when the readings are under 28 apart: 27 days from 7 September to 4 October', () => {
-      expect(reading({ to: to(11111, '2026-10-04') })).toEqual({ status: 'too_close', days: 27 });
+    it('reports the days when the readings are under 28 apart: 27 days from 10 September to 7 October', () => {
+      expect(reading({ to: to(60100, '2026-10-07') })).toEqual({ status: 'too_close', days: 27 });
     });
 
     it('is the next day', () => {
-      expect(reading({ to: to(11111, '2026-09-08') })).toEqual({ status: 'too_close', days: 1 });
+      expect(reading({ to: to(60100, '2026-09-11') })).toEqual({ status: 'too_close', days: 1 });
     });
 
-    it('is checked from exactly 28 days: 7 September to 5 October', () => {
-      expect(reading({ to: to(11111, '2026-10-05') }).status).toBe('checked');
+    it('is checked from exactly 28 days: 10 September to 8 October', () => {
+      expect(reading({ to: to(60100, '2026-10-08') }).status).toBe('checked');
     });
 
     it('does not consult the model, so it is too close even with no months', () => {
-      expect(reading({ to: to(11111, '2026-09-20'), months: [] })).toEqual({ status: 'too_close', days: 13 });
+      expect(reading({ to: to(60100, '2026-09-24'), months: [] })).toEqual({ status: 'too_close', days: 14 });
     });
 
     it('counts days across a month and year boundary: 10 December to 6 January is 27', () => {
@@ -898,12 +898,12 @@ describe('studentLoanReadingCheck', () => {
     });
 
     it('when the balance fell further than any rate down to -20% explains', () => {
-      expect(reading({ to: to(50000), months: MONTHS_WITH_TOP_UP })).toEqual({ status: 'unsolvable' });
+      expect(reading({ to: to(58000), months: MONTHS_WITH_TOP_UP })).toEqual({ status: 'unsolvable' });
     });
 
     it('when the first balance is not positive', () => {
-      expect(reading({ from: { date: '2026-09-07', balance: 0 }, to: to(100), payments: [], adjustments: [] })).toEqual({ status: 'unsolvable' });
-      expect(reading({ from: { date: '2026-09-07', balance: -5 }, to: to(100), payments: [], adjustments: [] })).toEqual({ status: 'unsolvable' });
+      expect(reading({ from: { date: '2026-09-10', balance: 0 }, to: to(100), payments: [], adjustments: [] })).toEqual({ status: 'unsolvable' });
+      expect(reading({ from: { date: '2026-09-10', balance: -5 }, to: to(100), payments: [], adjustments: [] })).toEqual({ status: 'unsolvable' });
     });
   });
 
@@ -911,7 +911,7 @@ describe('studentLoanReadingCheck', () => {
     const payments = [...SEPT_AND_OCT];
     const adjustments = [...REFUND];
     const months = MONTHS_WITH_TOP_UP.map(m => ({ ...m }));
-    reading({ to: to(11111.1), payments, adjustments, months });
+    reading({ to: to(60202.29), payments, adjustments, months });
     expect(payments).toEqual(SEPT_AND_OCT);
     expect(adjustments).toEqual(REFUND);
     expect(months).toEqual(MONTHS_WITH_TOP_UP);

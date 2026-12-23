@@ -31,8 +31,12 @@ import {
 import { ukStudentLoanRules } from './uk-tax-core';
 
 describe('studentLoanMonthlyRepayment', () => {
-  it('is 9% of income above the threshold, per month, rounded to pence', () => {
-    expect(studentLoanMonthlyRepayment(40000, 29385, 9)).toBe(79.61);
+  it('is 9% of income above the threshold, per month, in whole pounds as payroll takes it', () => {
+    // 79.61 and 139.61 before rounding down.
+    expect(studentLoanMonthlyRepayment(40000, 29385, 9)).toBe(79);
+    expect(studentLoanMonthlyRepayment(48000, 29385, 9)).toBe(139);
+    // Exactly £9: a floating point hair must not make it 8.
+    expect(studentLoanMonthlyRepayment(30585, 29385, 9)).toBe(9);
   });
 
   it('is zero at or below the threshold', () => {
@@ -91,36 +95,36 @@ describe('incomeByTaxYear', () => {
 
   it('sums 12 monthly payslips as actual for a past tax year', () => {
     const payslips = monthly('2024-04-15', 12, 4000);
-    const rows = incomeByTaxYear(payslips, 50000, '2026-09-23');
+    const rows = incomeByTaxYear(payslips, 50000, '2026-09-20');
     const ty2024 = rows.find(r => r.taxYear === 2024);
     expect(ty2024).toEqual({ taxYear: 2024, income: 48000, basis: 'actual', payslips: 12 });
   });
 
-  it('annualises fewer than 12 payslips for a past tax year', () => {
+  it('does not scale up a past tax year with fewer than 12 payslips: SLC goes by what it paid', () => {
     const payslips = monthly('2025-04-15', 3, 4000);
-    const rows = incomeByTaxYear(payslips, 50000, '2026-09-23');
+    const rows = incomeByTaxYear(payslips, 50000, '2026-09-20');
     const ty2025 = rows.find(r => r.taxYear === 2025);
-    expect(ty2025).toEqual({ taxYear: 2025, income: 48000, basis: 'annualised', payslips: 3 });
+    expect(ty2025).toEqual({ taxYear: 2025, income: 12000, basis: 'actual', payslips: 3 });
   });
 
   it('projects the current tax year from gross so far plus current salary for the remaining months', () => {
     const payslips = monthly('2026-04-15', 5, 3000); // Apr-Aug 2026
-    const rows = incomeByTaxYear(payslips, 60000, '2026-09-23');
+    const rows = incomeByTaxYear(payslips, 60000, '2026-09-20');
     const current = rows.find(r => r.taxYear === 2026);
     // 15,000 so far + 60,000/12 * 7 remaining months (Sep-Mar) = 50,000.
     expect(current).toEqual({ taxYear: 2026, income: 50000, basis: 'projected', payslips: 5 });
   });
 
   it('is currentAnnualSalary outright with no payslips yet this year', () => {
-    const rows = incomeByTaxYear([], 45000, '2026-09-23');
+    const rows = incomeByTaxYear([], 45000, '2026-09-20');
     expect(rows).toEqual([{ taxYear: 2026, income: 45000, basis: 'projected', payslips: 0 }]);
   });
 
   it('puts a 5 April payslip in the earlier tax year, a 6 April payslip in the later one', () => {
-    const rowsBefore = incomeByTaxYear([{ payDate: '2024-04-05', gross: 4000 }], 50000, '2026-09-23');
+    const rowsBefore = incomeByTaxYear([{ payDate: '2024-04-05', gross: 4000 }], 50000, '2026-09-20');
     expect(rowsBefore.find(r => r.payslips === 1)?.taxYear).toBe(2023);
 
-    const rowsAfter = incomeByTaxYear([{ payDate: '2024-04-06', gross: 4000 }], 50000, '2026-09-23');
+    const rowsAfter = incomeByTaxYear([{ payDate: '2024-04-06', gross: 4000 }], 50000, '2026-09-20');
     expect(rowsAfter.find(r => r.payslips === 1)?.taxYear).toBe(2024);
   });
 
@@ -131,20 +135,20 @@ describe('incomeByTaxYear', () => {
       { payDate: '2024-07-15', gross: NaN },
       { payDate: '2024-08-15', gross: Infinity },
     ];
-    const rows = incomeByTaxYear(payslips, 50000, '2026-09-23');
+    const rows = incomeByTaxYear(payslips, 50000, '2026-09-20');
     const ty2024 = rows.find(r => r.taxYear === 2024);
-    expect(ty2024).toEqual({ taxYear: 2024, income: 48000, basis: 'annualised', payslips: 1 });
+    expect(ty2024).toEqual({ taxYear: 2024, income: 4000, basis: 'actual', payslips: 1 });
   });
 
   it('handles a single payslip in the current tax year', () => {
-    const rows = incomeByTaxYear([{ payDate: '2026-04-15', gross: 3000 }], 60000, '2026-09-23');
+    const rows = incomeByTaxYear([{ payDate: '2026-04-15', gross: 3000 }], 60000, '2026-09-20');
     const current = rows.find(r => r.taxYear === 2026);
     // 3,000 so far + 60,000/12 * 11 remaining months (May-Mar) = 58,000.
     expect(current).toEqual({ taxYear: 2026, income: 58000, basis: 'projected', payslips: 1 });
   });
 
   it('is empty of past years, and just the projected current year, with no payslips at all', () => {
-    expect(incomeByTaxYear([], 30000, '2026-09-23')).toHaveLength(1);
+    expect(incomeByTaxYear([], 30000, '2026-09-20')).toHaveLength(1);
   });
 
   it('sorts by taxYear', () => {
@@ -153,7 +157,7 @@ describe('incomeByTaxYear', () => {
       { payDate: '2023-06-15', gross: 4000 },
       { payDate: '2024-06-15', gross: 4000 },
     ];
-    const rows = incomeByTaxYear(payslips, 50000, '2026-09-23');
+    const rows = incomeByTaxYear(payslips, 50000, '2026-09-20');
     expect(rows.map(r => r.taxYear)).toEqual([2023, 2024, 2025, 2026]);
   });
 });
@@ -225,14 +229,14 @@ describe('studentLoanInterestRate', () => {
 });
 
 describe('slcTiming with an anchor partway through a tax year', () => {
-  // Shaped like a real Plan 2 loan: repaying since 2024, balance read off
-  // SLC on 7 September 2026, 2026-27 income above the full-rate threshold.
+  // An invented Plan 2 loan: repaying since 2024, balance read off
+  // SLC on 10 September 2026, 2026-27 income above the full-rate threshold.
   const params = {
     plan: 'plan2' as const,
     draws: [] as StudentLoanDraw[],
     courseEnd: '2023-06-30',
-    salary: 11111,
-    salaryFrom: '2026-09-07',
+    salary: 60000,
+    salaryFrom: '2026-09-10',
     salaryGrowth: 0,
     threshold: 29385,
     thresholdFrom: '2026-04-06',
@@ -245,19 +249,19 @@ describe('slcTiming with an anchor partway through a tax year', () => {
     ],
     // 2025-26 under the threshold: its top-up would land in October 2026,
     // after the anchor, so it is seeded too -- as nothing.
-    incomeByTaxYear: { 2025: 11111.11, 2026: 11111 },
-    anchor: { date: '2026-09-07', balance: 11111.11 },
+    incomeByTaxYear: { 2025: 15000, 2026: 60000 },
+    anchor: { date: '2026-09-10', balance: 60000 },
     slcTiming: { confirmationLagMonths: 6 },
-    today: '2026-09-23',
+    today: '2026-09-20',
   };
 
   it('seeds the top-up for the months of the tax year before the anchor, and accrues the whole anchor month', () => {
     const result = simulateStudentLoan(params);
     const september = result.months.find(m => m.date === '2026-09-01')!;
     // April-August 2026: full 6.2% (3.2 + 3, no cap) against 3.2% charged.
-    const beforeAnchor = 11111.11 * (0.03 / 12) * 5;
+    const beforeAnchor = 60000 * (0.03 / 12) * 5;
     // September: full 6% (capped) against 4.1% charged, for the whole month.
-    const anchorMonth = 11111.11 * (0.019 / 12);
+    const anchorMonth = 60000 * (0.019 / 12);
     expect(september.pendingTopUp).toBeCloseTo(beforeAnchor + anchorMonth, 1);
   });
 
@@ -297,7 +301,7 @@ describe('plan2LowerThreshold on a published row', () => {
     const withLower = simulateStudentLoan({ ...base, rateSchedule: [{ ...row, plan2LowerThreshold: 27295 }] });
     const november = withLower.months.find(m => m.date === '2024-11-01')!;
     // 28,000 is above the published 27,295 but below the grown 29,385.
-    expect(november.payment).toBeCloseTo(((28000 - 27295) * 0.09) / 12, 2);
+    expect(november.payment).toBe(5);
   });
 
   it('falls back to the tax-config threshold without one', () => {
@@ -901,25 +905,25 @@ describe('simulateStudentLoan', () => {
     expect(result.outcome).toBe('horizon');
   });
 
-  it('charges a September anchor on the 7th 23/30 of a month of interest', () => {
+  it('charges a September anchor on the 10th 20/30 of a month of interest', () => {
     const result = simulateStudentLoan({
       plan: 'plan2',
       draws: [],
       courseEnd: '2023-06-30',
       salary: 20000,
-      salaryFrom: '2026-09-07',
+      salaryFrom: '2026-09-10',
       salaryGrowth: 0,
       threshold: 29385,
       thresholdFrom: '2026-04-06',
       repaymentRate: 9,
       writeOffYears: 30,
       assumptions: { ...STUDENT_LOAN_DEFAULT_ASSUMPTIONS, rpi: 4.1, rateCap: 6 },
-      anchor: { date: '2026-09-07', balance: 11111.11 },
-      today: '2026-09-23',
+      anchor: { date: '2026-09-10', balance: 60000 },
+      today: '2026-09-20',
     });
     const september = result.months.find(m => m.date === '2026-09-01')!;
     expect(september.payment).toBe(0);
-    expect(september.balance).toBeCloseTo(11111.11 * (1 + (september.annualRate / 1200) * (23 / 30)), 2);
+    expect(september.balance).toBeCloseTo(60000 * (1 + (september.annualRate / 1200) * (20 / 30)), 2);
   });
 
   describe('known payments', () => {
@@ -975,7 +979,7 @@ describe('simulateStudentLoan', () => {
 
       // Past knownPaymentsUntil (2026-09-22's month): back to modelled.
       expect(byMonth('2026-10-01').paymentSource).toBe('modelled');
-      expect(byMonth('2026-10-01').payment).toBeCloseTo(132.79, 2);
+      expect(byMonth('2026-10-01').payment).toBe(132);
       expect(byMonth('2026-10-01').payment).not.toBe(94);
     });
 
@@ -1128,7 +1132,7 @@ describe('simulateStudentLoan', () => {
       const without = simulateStudentLoan(anchoredParams);
       const withRefund = simulateStudentLoan({
         ...anchoredParams,
-        extraPayments: [{ date: '2023-01-20', amount: -111 }],
+        extraPayments: [{ date: '2023-01-20', amount: -100 }],
       });
 
       const monthWithout = without.months.find(m => m.date === '2023-01-01')!;
@@ -1138,16 +1142,16 @@ describe('simulateStudentLoan', () => {
       // (anchored on the 15th of a 31-day month), so it carries 16/31 of a
       // month's interest too.
       const rate = monthWith.annualRate;
-      expect(monthWith.balance).toBeCloseTo(monthWithout.balance + 111 * (1 + (rate / 1200) * (16 / 31)), 2);
-      expect(monthWith.extra).toBe(-111);
-      expect(monthWith.cumulativePaid).toBeCloseTo(monthWithout.cumulativePaid - 111, 2);
+      expect(monthWith.balance).toBeCloseTo(monthWithout.balance + 100 * (1 + (rate / 1200) * (16 / 31)), 2);
+      expect(monthWith.extra).toBe(-100);
+      expect(monthWith.cumulativePaid).toBeCloseTo(monthWithout.cumulativePaid - 100, 2);
     });
 
     it('ignores a refund dated in the anchor month before the anchor date', () => {
       const without = simulateStudentLoan(anchoredParams);
       const withRefund = simulateStudentLoan({
         ...anchoredParams,
-        extraPayments: [{ date: '2023-01-10', amount: -111 }],
+        extraPayments: [{ date: '2023-01-10', amount: -100 }],
       });
 
       const monthWithout = without.months.find(m => m.date === '2023-01-01')!;
@@ -1266,7 +1270,7 @@ describe('simulateStudentLoan', () => {
       expect(june2026.salary).toBe(52885);
       // 2026 is after the tax year of salaryFrom (2018), so the payment follows
       // the 30,000 salary model, not the 52,885 income.
-      expect(june2026.payment).toBeCloseTo(((30000 - 29385) * 0.09) / 12, 2);
+      expect(june2026.payment).toBe(4);
 
       // A tax year with no override keeps growing from the flat salary model.
       const june2025 = result.months.find(m => m.date === '2025-06-01')!;
@@ -1293,11 +1297,11 @@ describe('simulateStudentLoan', () => {
       // 2019-20 is before salaryFrom's tax year (2020-21): the income entry pays.
       const june2019 = result.months.find(m => m.date === '2019-06-01')!;
       expect(june2019.paymentSource).toBe('modelled');
-      expect(june2019.payment).toBeCloseTo(((52885 - 29385) * 0.09) / 12, 2);
+      expect(june2019.payment).toBe(176);
       // 2020-21 is salaryFrom's own tax year: the salary model pays, though the
       // income entry still sets the interest rate and the reported salary.
       const june2020 = result.months.find(m => m.date === '2020-06-01')!;
-      expect(june2020.payment).toBeCloseTo(((30000 - 29385) * 0.09) / 12, 2);
+      expect(june2020.payment).toBe(4);
       expect(june2020.salary).toBe(52885);
       expect(june2020.annualRate).toBeCloseTo(6, 6);
     });
@@ -1331,9 +1335,9 @@ describe('simulateStudentLoan', () => {
     // the tolerance note on the comparison test below.
     const timingParams = {
       plan: 'plan2' as const,
-      draws: [{ date: '2026-04-06', amount: 12500 }],
+      draws: [{ date: '2026-04-06', amount: 15000 }],
       courseEnd: '2026-03-31',
-      salary: 11111,
+      salary: 60000,
       salaryFrom: '2026-04-06',
       salaryGrowth: 0,
       threshold: 29385,
@@ -1341,7 +1345,7 @@ describe('simulateStudentLoan', () => {
       repaymentRate: 9,
       writeOffYears: 30,
       assumptions: { ...STUDENT_LOAN_DEFAULT_ASSUMPTIONS, rpi: 4.1, rateCap: 6, thresholdGrowth: 0 },
-      today: '2026-09-23',
+      today: '2026-09-20',
     };
 
     it('leaves results identical to a run with no slcTiming field, for undefined', () => {
@@ -1357,7 +1361,7 @@ describe('simulateStudentLoan', () => {
       const result = simulateStudentLoan({ ...timingParams, slcTiming: { confirmationLagMonths: 6 } });
       const byMonth = (date: string) => result.months.find(m => m.date === date)!;
 
-      // Salary 11,111 is above the default upper threshold (52,885): full
+      // Salary 60,000 is above the default upper threshold (52,885): full
       // rate is rpi+3 = 7.1, capped to 6. Provisional is flat rpi = 4.1.
       const june2026 = byMonth('2026-06-01');
       expect(june2026.annualRate).toBeCloseTo(6, 6);
@@ -1385,12 +1389,10 @@ describe('simulateStudentLoan', () => {
       // without compounding it until it lands is structurally not a
       // negligible timing nudge — it measurably changes whether the balance
       // is paying down or growing month to month, so cumulative interest
-      // over a multi-year run genuinely diverges more than that. An
-      // exhaustive sweep of draw sizes against this exact rate/lag pair
-      // found ~2.53% as roughly the closest achievable (this test's £12,500
-      // draw), never under 1%; 3% is used here as a tolerance with headroom
-      // above that empirical floor, not the brief's literal figure. Flagged
-      // rather than silently forced to pass.
+      // over a multi-year run genuinely diverges more than that. This test's
+      // £15,000 draw comes to about 2.6%, never under 1%; 3% is used here as a
+      // tolerance with headroom above that, not the brief's literal figure.
+      // Flagged rather than silently forced to pass.
       const withoutTiming = simulateStudentLoan(timingParams);
       const diff = Math.abs(result.totalInterest - withoutTiming.totalInterest);
       expect(diff / withoutTiming.totalInterest).toBeLessThan(0.03);
@@ -1698,15 +1700,14 @@ describe('studentLoanBorrowedGap', () => {
 });
 
 /**
- * The owner's real loan, reconciled to the penny by hand against SLC's
- * account page: a balance of 11,111.11 on 7 September 2026, a 111 refund and
- * two payroll deductions of 111 since, and a new job paying 11,111 from
- * 3 November while the tax year's income so far averages 11,111.11.
+ * An invented loan, worked by hand: a balance of 60,000 on 10 September 2026,
+ * a 100 refund on the 20th and two payroll deductions of 120 since, and a
+ * salary of 48,000 from 1 November while the tax year's income is 45,000.
  */
-const ownerRow = (effectiveFrom: string, rpi: number, rateCap: number | null): StudentLoanRateRow => ({
+const sampleRow = (effectiveFrom: string, rpi: number, rateCap: number | null): StudentLoanRateRow => ({
   effectiveFrom, rpi, rateCap, plan2LowerThreshold: 29385, plan2UpperThreshold: 52885, bankRate: null,
 });
-const ownerInput: StudentLoanSimInput = {
+const sampleInput: StudentLoanSimInput = {
   plan: 'plan2',
   draws: [],
   courseEnd: '2023-06-30',
@@ -1714,23 +1715,23 @@ const ownerInput: StudentLoanSimInput = {
   threshold: 29385,
   thresholdFrom: '2026-04-06',
   repaymentRate: 9,
-  salary: 11111,
-  salaryFrom: '2026-11-03',
+  salary: 48000,
+  salaryFrom: '2026-11-01',
   salaryGrowth: 3,
-  today: '2026-11-03',
+  today: '2026-11-01',
   assumptions: STUDENT_LOAN_DEFAULT_ASSUMPTIONS,
   slcTiming: { confirmationLagMonths: 6 },
-  // 2025-26 is the first job's real pay, under the threshold, so its top-up
+  // 2025-26 is under the threshold, so its top-up
   // (seeded because it lands in October 2026, after the anchor) is nothing.
-  incomeByTaxYear: { 2025: 11111.11, 2026: 11111.11 },
-  anchor: { date: '2026-09-07', balance: 11111.11 },
-  extraPayments: [{ date: '2026-09-23', amount: -111 }],
-  knownPayments: [{ date: '2026-09-30', amount: 111 }, { date: '2026-10-31', amount: 111 }],
-  rateSchedule: [ownerRow('2026-04-06', 3.2, null), ownerRow('2026-09-01', 4.1, 6)],
+  incomeByTaxYear: { 2025: 15000, 2026: 45000 },
+  anchor: { date: '2026-09-10', balance: 60000 },
+  extraPayments: [{ date: '2026-09-20', amount: -100 }],
+  knownPayments: [{ date: '2026-09-30', amount: 120 }, { date: '2026-10-31', amount: 120 }],
+  rateSchedule: [sampleRow('2026-04-06', 3.2, null), sampleRow('2026-09-01', 4.1, 6)],
 };
 /** The same loan with its borrowing on record, years before the anchor. */
-const ownerWithDraws: StudentLoanSimInput = {
-  ...ownerInput,
+const sampleWithDraws: StudentLoanSimInput = {
+  ...sampleInput,
   draws: academicYearDraws('2020-09-14', [
     { tuition: 9250, maintenance: 4000 },
     { tuition: 9250, maintenance: 4000 },
@@ -1760,48 +1761,68 @@ describe('modelled repayments are charged on current pay, not the tax year incom
   const byDate = (input: StudentLoanSimInput, date: string) =>
     simulateStudentLoan(input).months.find(m => m.date === date)!;
 
-  it("reproduces the owner's September and October balances, which the fix leaves alone", () => {
-    expect(byDate(ownerInput, '2026-09-01').balance).toBe(11111.11);
-    expect(byDate(ownerInput, '2026-10-01').balance).toBe(11111.1);
+  it("reproduces the sample September and October balances, which the fix leaves alone", () => {
+    expect(byDate(sampleInput, '2026-09-01').balance).toBe(60116.89);
+    expect(byDate(sampleInput, '2026-10-01').balance).toBe(60202.29);
   });
 
-  it("charges November's deduction on the 11,111 salary rather than the 11,111.11 income", () => {
-    const nov = byDate(ownerInput, '2026-11-01');
+  it("charges November's deduction on the 48,000 salary rather than the 45,000 income", () => {
+    const nov = byDate(sampleInput, '2026-11-01');
     expect(nov.paymentSource).toBe('modelled');
-    // (11,111 - 29,385) x 9% / 12 = 111.1111. On the income it was 111.11.
-    expect(nov.payment).toBe(111.11);
-    // Nov is 11,111.11 before the payment, whichever pay the payment is on.
-    expect(nov.balance + nov.payment).toBeCloseTo(11111.11, 2);
-    expect(nov.balance).toBe(11111.11);
+    // (48,000 - 29,385) x 9% / 12 = 139.61. On the income it would be 117.11.
+    expect(nov.payment).toBe(139);
+    // Nov is 60,202.29 + 205.69 interest = 60,407.99 before the payment, whichever pay the payment is on.
+    expect(nov.balance + nov.payment).toBeCloseTo(60407.99, 2);
+    expect(nov.balance).toBe(60268.99);
     // The reported salary is still the income, the figure the rate slides on.
-    expect(nov.salary).toBe(11111.11);
+    expect(nov.salary).toBe(45000);
   });
 
-  it('keeps the pending top-up unchanged by the fix: 111.11 after September, 111.11 after November', () => {
-    expect(byDate(ownerInput, '2026-09-01').pendingTopUp).toBe(111.11);
-    expect(byDate(ownerInput, '2026-11-01').pendingTopUp).toBe(111.11);
+  it('keeps the pending top-up unchanged by the fix: 593.51 after September, 784.01 after November', () => {
+    expect(byDate(sampleInput, '2026-09-01').pendingTopUp).toBe(593.51);
+    expect(byDate(sampleInput, '2026-11-01').pendingTopUp).toBe(784.01);
   });
 
   it('charges every later month of the tax year the same, so a low-paid early month does not lower them', () => {
-    const { months } = simulateStudentLoan(ownerInput);
+    const { months } = simulateStudentLoan(sampleInput);
     const modelled = months.filter(m => m.paymentSource === 'modelled' && m.date <= '2027-03-01');
     expect(modelled.map(m => m.date)).toEqual(['2026-11-01', '2026-12-01', '2027-01-01', '2027-02-01', '2027-03-01']);
-    expect(modelled.every(m => m.payment === 111.11)).toBe(true);
+    expect(modelled.every(m => m.payment === 139)).toBe(true);
   });
 
   it("still slides the Plan 2 rate on the year's income", () => {
     // Income 40,000 sits partway up the 29,385 - 52,885 slide: 4.1 + 3 x 10,615 / 23,500.
-    const nov = byDate({ ...ownerInput, incomeByTaxYear: { 2026: 40000 } }, '2026-11-01');
+    const nov = byDate({ ...sampleInput, incomeByTaxYear: { 2026: 40000 } }, '2026-11-01');
     expect(nov.annualRate).toBeCloseTo(4.1 + (3 * 10615) / 23500, 6);
     expect(nov.salary).toBe(40000);
-    expect(nov.payment).toBe(111.11);
+    expect(nov.payment).toBe(139);
   });
 
   it('grows the pay repayments are charged on from the salaryFrom tax year, not from the income entry', () => {
-    // 2027-28 has an income entry of 20,000 but the model says 11,111 x 1.03.
-    const june2027 = byDate({ ...ownerInput, incomeByTaxYear: { 2026: 11111.11, 2027: 20000 } }, '2027-06-01');
+    // 2027-28 has an income entry of 20,000 but the model says 48,000 x 1.03.
+    const june2027 = byDate({ ...sampleInput, incomeByTaxYear: { 2026: 45000, 2027: 20000 } }, '2027-06-01');
     expect(june2027.salary).toBe(20000);
-    expect(june2027.payment).toBe(round2For((11111 * 1.03 - 29385) * 0.09 / 12));
+    // (49,440 - 29,385) x 9% / 12 = 150.41.
+    expect(june2027.payment).toBe(150);
+  });
+});
+
+describe('thresholds beyond the published rows', () => {
+  const flat = { ...STUDENT_LOAN_DEFAULT_ASSUMPTIONS, thresholdGrowth: 10 };
+  const paidIn = (plan: 'plan2' | 'plan5', month: string) =>
+    simulateStudentLoan({
+      plan, draws: [], courseEnd: '2024-05-31', salary: 60000, salaryFrom: '2026-04-06', salaryGrowth: 0, threshold: 30000, thresholdFrom: '2026-04-06',
+      repaymentRate: 9, writeOffYears: 30, assumptions: flat, anchor: { date: '2026-04-06', balance: 200000 }, today: '2026-04-06',
+    }).months.find(m => m.date === month)!.payment;
+
+  it('are held for Plan 2 until April 2030, then rise each April', () => {
+    // (60,000 - 30,000) x 9% / 12, the same for four years; then over 33,000 and 36,300.
+    expect(['2026-06-01', '2027-06-01', '2029-06-01', '2030-03-01'].map(m => paidIn('plan2', m))).toEqual([225, 225, 225, 225]);
+    expect([paidIn('plan2', '2030-04-01'), paidIn('plan2', '2031-04-01')]).toEqual([202, 177]);
+  });
+
+  it('rise from the next April on a plan with no freeze', () => {
+    expect([paidIn('plan5', '2026-06-01'), paidIn('plan5', '2027-04-01')]).toEqual([225, 202]);
   });
 });
 
@@ -1809,7 +1830,7 @@ describe('chargedRate and topUpAccrued', () => {
   const run = (input: StudentLoanSimInput) => simulateStudentLoan(input).months;
 
   it('charges the provisional rate in a split Plan 2 repayment month, while annualRate stays the full rate', () => {
-    const months = run(ownerInput).filter(m => m.date <= '2027-03-01');
+    const months = run(sampleInput).filter(m => m.date <= '2027-03-01');
     expect(months.length).toBeGreaterThan(0);
     for (const m of months) {
       // RPI 4.1 is the provisional rate; the full rate is capped at 6.
@@ -1820,27 +1841,27 @@ describe('chargedRate and topUpAccrued', () => {
 
   it('equals annualRate when slcTiming is off', () => {
     // Up to the write-off month, which is charged nothing.
-    const months = run({ ...ownerInput, slcTiming: undefined }).filter(m => m.date < '2054-04-01');
+    const months = run({ ...sampleInput, slcTiming: undefined }).filter(m => m.date < '2054-04-01');
     expect(months.length).toBeGreaterThan(0);
     expect(months.every(m => m.chargedRate === m.annualRate)).toBe(true);
     expect(months.every(m => m.topUpAccrued === 0)).toBe(true);
   });
 
   it('equals annualRate outside the repayment phase, and accrues no top-up there', () => {
-    const study = run(ownerWithDraws).filter(m => m.phase !== 'repayment');
+    const study = run(sampleWithDraws).filter(m => m.phase !== 'repayment');
     expect(study.length).toBeGreaterThan(0);
     expect(study.every(m => m.chargedRate === m.annualRate)).toBe(true);
     expect(study.every(m => m.topUpAccrued === 0)).toBe(true);
   });
 
   it('equals annualRate for other plans even with slcTiming on', () => {
-    const months = run({ ...ownerInput, plan: 'plan5', rateSchedule: undefined });
+    const months = run({ ...sampleInput, plan: 'plan5', rateSchedule: undefined, salary: 60000 });
     expect(months.every(m => m.chargedRate === m.annualRate)).toBe(true);
     expect(months.every(m => m.topUpAccrued === 0)).toBe(true);
   });
 
   it('is 0 in the write-off month, which still reports the rate that would have applied', () => {
-    const result = simulateStudentLoan({ ...ownerInput, salary: 20000, writeOffYears: 3, incomeByTaxYear: undefined });
+    const result = simulateStudentLoan({ ...sampleInput, salary: 20000, writeOffYears: 3, incomeByTaxYear: undefined });
     expect(result.outcome).toBe('written_off');
     const last = result.months[result.months.length - 1];
     expect(last.chargedRate).toBe(0);
@@ -1850,16 +1871,16 @@ describe('chargedRate and topUpAccrued', () => {
     expect(result.months[result.months.length - 2].chargedRate).toBeGreaterThan(0);
   });
 
-  it("accrues the whole anchor month's top-up on the post-refund balance: 11,111.11 x 1.9% / 12", () => {
-    const sept = run(ownerInput).find(m => m.date === '2026-09-01')!;
-    expect(sept.topUpAccrued).toBe(11.11);
-    const nov = run(ownerInput).find(m => m.date === '2026-11-01')!;
-    expect(nov.topUpAccrued).toBe(81);
+  it("accrues the whole anchor month's top-up on the post-refund balance: 60,100 x 1.9% / 12", () => {
+    const sept = run(sampleInput).find(m => m.date === '2026-09-01')!;
+    expect(sept.topUpAccrued).toBe(95.16);
+    const nov = run(sampleInput).find(m => m.date === '2026-11-01')!;
+    expect(nov.topUpAccrued).toBe(95.32);
   });
 
   it('moves the pending top-up by exactly what it accrues less what lands, month to month', () => {
     // Up to the write-off month, where whatever is still pending is dropped.
-    const months = run(ownerWithDraws).filter(m => m.date < '2054-04-01');
+    const months = run(sampleWithDraws).filter(m => m.date < '2054-04-01');
     expect(months.some(m => m.topUpApplied > 0)).toBe(true);
     for (let i = 1; i < months.length; i++) {
       const delta = months[i].pendingTopUp - months[i - 1].pendingTopUp;
@@ -1879,14 +1900,14 @@ describe('anchorCheck', () => {
   });
 
   it('rebuilds the balance on the anchor date for a loan drawn years before it', () => {
-    const result = simulateStudentLoan(ownerWithDraws);
+    const result = simulateStudentLoan(sampleWithDraws);
     expect(result.months[0].date).toBe('2020-09-01');
     const found = result.anchorCheck!;
-    expect(found.date).toBe('2026-09-07');
-    expect(found.slcBalance).toBe(11111.11);
-    // August's closing balance plus 7/30 of a month at the 4.1% provisional rate.
+    expect(found.date).toBe('2026-09-10');
+    expect(found.slcBalance).toBe(60000);
+    // August's closing balance plus 10/30 of a month at the 4.1% provisional rate.
     const august = result.months.find(m => m.date === '2026-08-01')!;
-    expect(found.rebuiltBalance).toBeCloseTo(august.balance * (1 + (4.1 / 1200) * (7 / 30)), 1);
+    expect(found.rebuiltBalance).toBeCloseTo(august.balance * (1 + (4.1 / 1200) * (10 / 30)), 1);
     // The simulation was well short of SLC, which is what the check exposes.
     expect(found.slcBalance - found.rebuiltBalance).toBeGreaterThan(1000);
   });
@@ -1917,19 +1938,19 @@ describe('anchorCheck', () => {
       expect(found.gap).toBe(83.46);
     });
 
-    it("agrees with the two figures beside it for the owner's loan", () => {
-      const found = check(ownerWithDraws)!;
+    it("agrees with the two figures beside it for the sample loan", () => {
+      const found = check(sampleWithDraws)!;
       expect(found.gap).toBe(round2For(found.slcBalance - found.rebuiltBalance));
       expect(found.gap).toBeGreaterThan(1000);
     });
   });
 
   it('uses the provisional rate, not the full one, in a split Plan 2 repayment month', () => {
-    const result = simulateStudentLoan(ownerWithDraws);
+    const result = simulateStudentLoan(sampleWithDraws);
     const august = result.months.find(m => m.date === '2026-08-01')!;
     const sept = result.months.find(m => m.date === '2026-09-01')!;
     expect(sept.annualRate).toBeCloseTo(6, 9);
-    const atFullRate = august.balance * (1 + (6 / 1200) * (7 / 30));
+    const atFullRate = august.balance * (1 + (6 / 1200) * (10 / 30));
     expect(Math.abs(result.anchorCheck!.rebuiltBalance - atFullRate)).toBeGreaterThan(10);
   });
 
@@ -1957,19 +1978,19 @@ describe('anchorCheck', () => {
   });
 
   it('takes off known payments dated on or before the anchor date in a repayment month inside the window', () => {
-    const base = check(ownerWithDraws)!;
+    const base = check(sampleWithDraws)!;
     const found = check({
-      ...ownerWithDraws,
-      knownPayments: [...ownerWithDraws.knownPayments!, { date: '2026-09-05', amount: 111 }, { date: '2026-09-07', amount: 12.5 }],
+      ...sampleWithDraws,
+      knownPayments: [...sampleWithDraws.knownPayments!, { date: '2026-09-05', amount: 120 }, { date: '2026-09-10', amount: 12.5 }],
     })!;
-    expect(found.rebuiltBalance).toBeCloseTo(base.rebuiltBalance - 111.1, 2);
+    expect(found.rebuiltBalance).toBeCloseTo(base.rebuiltBalance - 132.5, 2);
   });
 
   it('ignores known payments outside the known window', () => {
-    const base = check(ownerWithDraws)!;
+    const base = check(sampleWithDraws)!;
     const found = check({
-      ...ownerWithDraws,
-      knownPayments: [{ date: '2026-09-05', amount: 111 }, { date: '2026-10-31', amount: 111 }],
+      ...sampleWithDraws,
+      knownPayments: [{ date: '2026-09-05', amount: 120 }, { date: '2026-10-31', amount: 120 }],
       knownPaymentsFrom: '2026-10-01',
     })!;
     expect(found.rebuiltBalance).toBe(base.rebuiltBalance);
@@ -1981,7 +2002,7 @@ describe('anchorCheck', () => {
   });
 
   it('is absent when the grid starts at the anchor', () => {
-    const result = simulateStudentLoan(ownerInput);
+    const result = simulateStudentLoan(sampleInput);
     expect(result.months[0].anchored).toBe(true);
     expect(result.anchorCheck).toBeUndefined();
     expect('anchorCheck' in result).toBe(false);
@@ -2011,45 +2032,45 @@ describe('anchorCheck', () => {
 describe('studentLoanLedger', () => {
   const ledger = (input: StudentLoanSimInput) => studentLoanLedger(simulateStudentLoan(input));
   /** A loan too poorly paid to repay, so it is written off in April 2027 with something to write off. */
-  const writtenOffInput: StudentLoanSimInput = { ...ownerInput, salary: 20000, writeOffYears: 3, incomeByTaxYear: undefined };
+  const writtenOffInput: StudentLoanSimInput = { ...sampleInput, salary: 20000, writeOffYears: 3, incomeByTaxYear: undefined };
 
   it('is empty for a run with nothing to simulate', () => {
     expect(studentLoanLedger(simulateStudentLoan({ ...flat6, draws: [] }))).toEqual({ months: [], taxYears: [] });
   });
 
-  it('maps the owner\'s anchor month: a refund, a known deduction, and interest split from the top-up it accrues', () => {
-    const sept = ledger(ownerInput).months[0];
+  it('maps the anchor month: a refund, a known deduction, and interest split from the top-up it accrues', () => {
+    const sept = ledger(sampleInput).months[0];
     expect(sept).toEqual({
       date: '2026-09-01',
       taxYear: 2026,
       phase: 'repayment',
       anchored: true,
       paymentSource: 'known',
-      balance: 11111.11,
-      pendingTopUp: 111.11,
+      balance: 60116.89,
+      pendingTopUp: 593.51,
       drawn: 0,
-      refunded: 111,
+      refunded: 100,
       paidExtra: 0,
-      repaid: 111,
-      interestCharged: 111.11,
+      repaid: 120,
+      interestCharged: 136.89,
       topUpLanded: 0,
-      topUpAccrued: 11.11,
-      interestAccrued: 111.11,
-      // 111 refunded - 111 repaid + 111.11 of interest, added or not.
-      owedChange: 111.11,
+      topUpAccrued: 95.16,
+      interestAccrued: 232.05,
+      // 100 refunded - 120 repaid + 232.05 of interest, added or not.
+      owedChange: 212.05,
       writtenOff: 0,
     });
   });
 
   it('splits a voluntary payment out from a refund, each positive', () => {
     const { months } = ledger({
-      ...ownerInput,
-      extraPayments: [{ date: '2026-09-23', amount: -111 }, { date: '2026-10-12', amount: 500 }],
+      ...sampleInput,
+      extraPayments: [{ date: '2026-09-20', amount: -100 }, { date: '2026-10-12', amount: 500 }],
     });
-    expect(months[0]).toMatchObject({ refunded: 111, paidExtra: 0 });
-    expect(months[1]).toMatchObject({ refunded: 0, paidExtra: 500, repaid: 111 });
-    // Paying 500 and 111 off lowers what is owed by 111, before interest.
-    expect(months[1].owedChange).toBeCloseTo(-111 + months[1].interestAccrued, 2);
+    expect(months[0]).toMatchObject({ refunded: 100, paidExtra: 0 });
+    expect(months[1]).toMatchObject({ refunded: 0, paidExtra: 500, repaid: 120 });
+    // Paying 500 and 120 off lowers what is owed by 620, before interest.
+    expect(months[1].owedChange).toBeCloseTo(-620 + months[1].interestAccrued, 2);
   });
 
   it('carries a negative draw as a negative drawn, lowering what is owed', () => {
@@ -2071,26 +2092,26 @@ describe('studentLoanLedger', () => {
   });
 
   it('turns a single month into a single year', () => {
-    const result = simulateStudentLoan(ownerInput);
+    const result = simulateStudentLoan(sampleInput);
     const one = studentLoanLedger({ ...result, months: result.months.slice(0, 1) });
     expect(one.months).toHaveLength(1);
     expect(one.taxYears).toHaveLength(1);
     expect(one.taxYears[0]).toMatchObject({
       taxYear: 2026, firstMonth: '2026-09-01', lastMonth: '2026-09-01', monthCount: 1,
-      repaid: 111, repaidKnown: 111, repaidModelled: 0, refunded: 111, owedChange: 111.11,
-      closingBalance: 11111.11, closingPending: 111.11, containsAnchor: true,
+      repaid: 120, repaidKnown: 120, repaidModelled: 0, refunded: 100, owedChange: 212.05,
+      closingBalance: 60116.89, closingPending: 593.51, containsAnchor: true,
     });
   });
 
   it('leaves the result it is given untouched', () => {
-    const result = simulateStudentLoan(ownerInput);
+    const result = simulateStudentLoan(sampleInput);
     const before = JSON.stringify(result);
     studentLoanLedger(result);
     expect(JSON.stringify(result)).toBe(before);
   });
 
   it('accounts for every ordinary month: the balance moves by exactly what the ledger says, to the pence rounded', () => {
-    const result = simulateStudentLoan(ownerWithDraws);
+    const result = simulateStudentLoan(sampleWithDraws);
     const { months } = studentLoanLedger(result);
     expect(months).toHaveLength(result.months.length);
     expect(months.some(m => m.topUpLanded > 0)).toBe(true);
@@ -2112,7 +2133,7 @@ describe('studentLoanLedger', () => {
   });
 
   it('accounts for what is owed, not just what is added: owedChange tracks the balance plus the pending top-up', () => {
-    const { months } = studentLoanLedger(simulateStudentLoan(ownerWithDraws));
+    const { months } = studentLoanLedger(simulateStudentLoan(sampleWithDraws));
     for (let i = 1; i < months.length; i++) {
       const m = months[i];
       if (m.anchored || m.writtenOff > 0 || m.date >= '2054-04-01') continue;
@@ -2123,7 +2144,7 @@ describe('studentLoanLedger', () => {
   });
 
   it('keeps interest added and interest accrued apart: a landing top-up is landed, not charged again', () => {
-    const result = simulateStudentLoan(ownerInput);
+    const result = simulateStudentLoan(sampleInput);
     const { months } = studentLoanLedger(result);
     const oct2027 = months.find(m => m.date === '2027-10-01')!;
     const raw = result.months.find(m => m.date === '2027-10-01')!;
@@ -2148,7 +2169,7 @@ describe('studentLoanLedger', () => {
   });
 
   it('reports no write-off for a loan that is cleared', () => {
-    const cleared = simulateStudentLoan({ ...ownerInput, anchor: { date: '2026-09-07', balance: 300 }, knownPayments: undefined });
+    const cleared = simulateStudentLoan({ ...sampleInput, anchor: { date: '2026-09-10', balance: 300 }, knownPayments: undefined });
     expect(cleared.outcome).toBe('cleared');
     expect(studentLoanLedger(cleared).months.every(m => m.writtenOff === 0)).toBe(true);
   });
@@ -2159,7 +2180,7 @@ describe('studentLoanLedger', () => {
     ] as const;
 
     it('sum the months in them, field by field', () => {
-      const { months, taxYears } = studentLoanLedger(simulateStudentLoan(ownerWithDraws));
+      const { months, taxYears } = studentLoanLedger(simulateStudentLoan(sampleWithDraws));
       expect(taxYears.length).toBeGreaterThan(30);
       for (const year of taxYears) {
         const inYear = months.filter(m => m.taxYear === year.taxYear);
@@ -2171,7 +2192,7 @@ describe('studentLoanLedger', () => {
     });
 
     it('cover every month once, in order, with the right bookends', () => {
-      const { months, taxYears } = studentLoanLedger(simulateStudentLoan(ownerWithDraws));
+      const { months, taxYears } = studentLoanLedger(simulateStudentLoan(sampleWithDraws));
       expect(taxYears.reduce((total, y) => total + y.monthCount, 0)).toBe(months.length);
       expect(taxYears.map(y => y.taxYear)).toEqual([...taxYears.map(y => y.taxYear)].sort((a, b) => a - b));
       expect(new Set(taxYears.map(y => y.taxYear)).size).toBe(taxYears.length);
@@ -2185,21 +2206,21 @@ describe('studentLoanLedger', () => {
     });
 
     it('flag the anchor in exactly one year', () => {
-      const { taxYears } = studentLoanLedger(simulateStudentLoan(ownerWithDraws));
+      const { taxYears } = studentLoanLedger(simulateStudentLoan(sampleWithDraws));
       expect(taxYears.filter(y => y.containsAnchor).map(y => y.taxYear)).toEqual([2026]);
     });
 
-    it("split the owner's 2026-27 repayments into 111 known and five modelled months of 111.11", () => {
-      const { taxYears } = studentLoanLedger(simulateStudentLoan(ownerInput));
+    it("split the sample 2026-27 repayments into 240 known and five modelled months of 139", () => {
+      const { taxYears } = studentLoanLedger(simulateStudentLoan(sampleInput));
       expect(taxYears[0]).toMatchObject({
         taxYear: 2026,
         firstMonth: '2026-09-01',
         lastMonth: '2027-03-01',
         monthCount: 7,
-        repaid: 1111.11,
-        repaidKnown: 111,
-        repaidModelled: 111.11,
-        refunded: 111,
+        repaid: 935,
+        repaidKnown: 240,
+        repaidModelled: 695,
+        refunded: 100,
         paidExtra: 0,
         containsAnchor: true,
       });
@@ -2207,7 +2228,7 @@ describe('studentLoanLedger', () => {
     });
 
     it('agree with the simulation on what was drawn', () => {
-      const result = simulateStudentLoan(ownerWithDraws);
+      const result = simulateStudentLoan(sampleWithDraws);
       const { taxYears } = studentLoanLedger(result);
       expect(taxYears.reduce((total, y) => total + y.drawn, 0)).toBeCloseTo(result.totalDrawn, 2);
     });
@@ -2215,43 +2236,43 @@ describe('studentLoanLedger', () => {
 });
 
 describe('studentLoanWalk', () => {
-  const result = simulateStudentLoan(ownerInput);
-  const anchor = ownerInput.anchor!;
+  const result = simulateStudentLoan(sampleInput);
+  const anchor = sampleInput.anchor!;
 
   /** start + drawn + refunded - paidExtra - repaid + topUpLanded + interestCharged, which must be `end`. */
   const added = (w: NonNullable<ReturnType<typeof studentLoanWalk>>): number =>
     // `+ 0` turns the -0 that rounding a hair under zero leaves into 0.
     round2For(w.start + w.drawn + w.refunded - w.paidExtra - w.repaidKnown - w.repaidModelled + w.topUpLanded + w.interestCharged) + 0;
 
-  it("walks the owner's balance from SLC's figure on 7 September to the end of November", () => {
-    expect(studentLoanWalk(result, anchor, '2026-11-03')).toEqual({
-      start: 11111.11,
-      startDate: '2026-09-07',
+  it("walks the sample balance from SLC's figure on 10 September to the end of November", () => {
+    expect(studentLoanWalk(result, anchor, '2026-11-10')).toEqual({
+      start: 60000,
+      startDate: '2026-09-10',
       endMonth: '2026-11-01',
       drawn: 0,
-      refunded: 111,
+      refunded: 100,
       paidExtra: 0,
-      repaidKnown: 111,
+      repaidKnown: 240,
       knownThrough: '2026-10-01',
-      repaidModelled: 111.11,
+      repaidModelled: 139,
       modelledMonths: ['2026-11-01'],
       topUpLanded: 0,
-      // The balancing figure; the three months' own interest is 111.11 + 111.11 + 111.11.
-      interestCharged: 111.11,
+      // The balancing figure: 60,268.99 - 60,000 - 100 + 240 + 139. The three months' own interest is 136.89 + 205.40 + 205.69.
+      interestCharged: 547.99,
       chargedRate: 4.1,
-      end: 11111.11,
+      end: 60268.99,
     });
   });
 
   describe('chargedRate', () => {
     it('is the rate every month in the range was charged at: 4.1% from the anchor in September to November', () => {
-      expect(studentLoanWalk(result, anchor, '2026-11-03')!.chargedRate).toBe(4.1);
+      expect(studentLoanWalk(result, anchor, '2026-11-10')!.chargedRate).toBe(4.1);
       expect(studentLoanWalk(result, anchor, '2026-09-30')!.chargedRate).toBe(4.1);
     });
 
     // Rows of 3.2% from 6 April and 4.1% from 1 September, anchored on 10 July.
     const july = { date: '2026-07-10', balance: 50000 };
-    const mixed = simulateStudentLoan({ ...ownerInput, anchor: july });
+    const mixed = simulateStudentLoan({ ...sampleInput, anchor: july });
 
     it('is the one rate when the range sits before a change of rate: 3.2% through August', () => {
       expect(studentLoanWalk(mixed, july, '2026-07-31')!.chargedRate).toBe(3.2);
@@ -2261,11 +2282,11 @@ describe('studentLoanWalk', () => {
     it('is null once the range crosses the change: July to September, and on to November', () => {
       expect(mixed.months.slice(0, 3).map(m => m.chargedRate)).toEqual([3.2, 3.2, 4.1]);
       expect(studentLoanWalk(mixed, july, '2026-09-30')!.chargedRate).toBeNull();
-      expect(studentLoanWalk(mixed, july, '2026-11-03')!.chargedRate).toBeNull();
+      expect(studentLoanWalk(mixed, july, '2026-11-10')!.chargedRate).toBeNull();
     });
 
     it('does not disturb the sums: the parts still add up to the end balance across the change', () => {
-      for (const toDate of ['2026-08-31', '2026-09-30', '2026-11-03']) {
+      for (const toDate of ['2026-08-31', '2026-09-30', '2026-11-10']) {
         const w = studentLoanWalk(mixed, july, toDate)!;
         expect(added(w)).toBe(w.end);
       }
@@ -2284,11 +2305,11 @@ describe('studentLoanWalk', () => {
     const first = studentLoanWalk(result, anchor, '2026-11-01')!;
     const last = studentLoanWalk(result, anchor, '2026-11-30')!;
     expect(first).toEqual(last);
-    expect(first.end).toBe(11111.11);
+    expect(first.end).toBe(60268.99);
   });
 
   it('adds up to the end balance exactly, for any end month', () => {
-    for (const toDate of ['2026-09-30', '2026-10-15', '2026-11-03', '2027-03-31', '2027-10-01', '2027-11-30']) {
+    for (const toDate of ['2026-09-30', '2026-10-15', '2026-11-10', '2027-03-31', '2027-10-01', '2027-11-30']) {
       const w = studentLoanWalk(result, anchor, toDate)!;
       expect(w).toBeDefined();
       expect(added(w)).toBe(w.end);
@@ -2296,7 +2317,7 @@ describe('studentLoanWalk', () => {
   });
 
   it('puts the balancing interest within 0.05 of the months\' own interest, less any top-up landed', () => {
-    for (const toDate of ['2026-09-30', '2026-10-15', '2026-11-03', '2027-03-31', '2027-10-01', '2027-11-30']) {
+    for (const toDate of ['2026-09-30', '2026-10-15', '2026-11-10', '2027-03-31', '2027-10-01', '2027-11-30']) {
       const w = studentLoanWalk(result, anchor, toDate)!;
       const own = result.months
         .filter(m => m.date >= '2026-09-01' && m.date <= w.endMonth)
@@ -2319,8 +2340,8 @@ describe('studentLoanWalk', () => {
   it('covers just the anchored month when toDate falls in it', () => {
     const w = studentLoanWalk(result, anchor, '2026-09-30')!;
     expect(w).toMatchObject({
-      start: 11111.11, endMonth: '2026-09-01', refunded: 111, repaidKnown: 111, knownThrough: '2026-09-01',
-      repaidModelled: 0, modelledMonths: [], end: 11111.11,
+      start: 60000, endMonth: '2026-09-01', refunded: 100, repaidKnown: 120, knownThrough: '2026-09-01',
+      repaidModelled: 0, modelledMonths: [], end: 60116.89,
     });
   });
 
@@ -2348,18 +2369,18 @@ describe('studentLoanWalk', () => {
   });
 
   it('counts a voluntary payment as paid, separate from a refund', () => {
-    const input = { ...ownerInput, extraPayments: [{ date: '2026-09-23', amount: -111 }, { date: '2026-10-12', amount: 500 }] };
+    const input = { ...sampleInput, extraPayments: [{ date: '2026-09-20', amount: -100 }, { date: '2026-10-12', amount: 500 }] };
     const sim = simulateStudentLoan(input);
-    const w = studentLoanWalk(sim, anchor, '2026-11-03')!;
-    expect(w.refunded).toBe(111);
+    const w = studentLoanWalk(sim, anchor, '2026-11-10')!;
+    expect(w.refunded).toBe(100);
     expect(w.paidExtra).toBe(500);
     expect(added(w)).toBe(w.end);
   });
 
   it('has no known-through month and no modelled months when nothing is known and nothing is modelled', () => {
-    const input: StudentLoanSimInput = { ...ownerInput, knownPayments: undefined, salary: 20000, incomeByTaxYear: undefined };
+    const input: StudentLoanSimInput = { ...sampleInput, knownPayments: undefined, salary: 20000, incomeByTaxYear: undefined };
     const sim = simulateStudentLoan(input);
-    const w = studentLoanWalk(sim, anchor, '2026-11-03')!;
+    const w = studentLoanWalk(sim, anchor, '2026-11-10')!;
     // Salary under the threshold: modelled, but nothing deducted, so not a modelled month.
     expect(sim.months[2].paymentSource).toBe('modelled');
     expect(w.knownThrough).toBeNull();
@@ -2370,20 +2391,20 @@ describe('studentLoanWalk', () => {
   });
 
   it('ends at 0 on the month a loan clears', () => {
-    const cleared = simulateStudentLoan({ ...ownerInput, anchor: { date: '2026-09-07', balance: 300 }, knownPayments: undefined });
+    const cleared = simulateStudentLoan({ ...sampleInput, anchor: { date: '2026-09-10', balance: 300 }, knownPayments: undefined });
     expect(cleared.outcome).toBe('cleared');
-    const w = studentLoanWalk(cleared, { date: '2026-09-07', balance: 300 }, cleared.endDate)!;
+    const w = studentLoanWalk(cleared, { date: '2026-09-10', balance: 300 }, cleared.endDate)!;
     expect(w.end).toBe(0);
     expect(added(w)).toBe(0);
   });
 
   describe('is undefined when there is no honest walk', () => {
     it('with no anchored month', () => {
-      expect(studentLoanWalk(simulateStudentLoan({ ...ownerInput, anchor: undefined }), anchor, '2026-11-03')).toBeUndefined();
+      expect(studentLoanWalk(simulateStudentLoan({ ...sampleInput, anchor: undefined }), anchor, '2026-11-10')).toBeUndefined();
     });
 
     it('with an empty simulation', () => {
-      expect(studentLoanWalk(simulateStudentLoan({ ...flat6, draws: [] }), anchor, '2026-11-03')).toBeUndefined();
+      expect(studentLoanWalk(simulateStudentLoan({ ...flat6, draws: [] }), anchor, '2026-11-10')).toBeUndefined();
     });
 
     it('when toDate is before the anchored month', () => {
@@ -2392,49 +2413,49 @@ describe('studentLoanWalk', () => {
     });
 
     it('when toDate is in a month the simulation never reached', () => {
-      const cleared = simulateStudentLoan({ ...ownerInput, anchor: { date: '2026-09-07', balance: 300 }, knownPayments: undefined });
-      expect(studentLoanWalk(cleared, { date: '2026-09-07', balance: 300 }, '2030-01-01')).toBeUndefined();
+      const cleared = simulateStudentLoan({ ...sampleInput, anchor: { date: '2026-09-10', balance: 300 }, knownPayments: undefined });
+      expect(studentLoanWalk(cleared, { date: '2026-09-10', balance: 300 }, '2030-01-01')).toBeUndefined();
     });
 
     it('when the range runs into the write-off month, where the balance falls by an amount the parts do not explain', () => {
-      const sim = simulateStudentLoan({ ...ownerInput, salary: 20000, writeOffYears: 3, incomeByTaxYear: undefined });
+      const sim = simulateStudentLoan({ ...sampleInput, salary: 20000, writeOffYears: 3, incomeByTaxYear: undefined });
       expect(sim.endDate).toBe('2027-04-01');
       expect(studentLoanWalk(sim, anchor, '2027-03-31')).toBeDefined();
       expect(studentLoanWalk(sim, anchor, '2027-04-30')).toBeUndefined();
     });
 
     it("when the anchor is not the one the simulation was anchored to", () => {
-      expect(studentLoanWalk(result, { date: '2026-10-07', balance: 11111.11 }, '2026-11-03')).toBeUndefined();
+      expect(studentLoanWalk(result, { date: '2026-10-10', balance: 60000 }, '2026-11-10')).toBeUndefined();
     });
 
     it('for a date or balance that is not usable', () => {
       expect(studentLoanWalk(result, anchor, '')).toBeUndefined();
       expect(studentLoanWalk(result, anchor, '2026-13-40')).toBeUndefined();
-      expect(studentLoanWalk(result, { date: 'soon', balance: 11111.11 }, '2026-11-03')).toBeUndefined();
-      expect(studentLoanWalk(result, { date: '2026-09-07', balance: Number.NaN }, '2026-11-03')).toBeUndefined();
+      expect(studentLoanWalk(result, { date: 'soon', balance: 60000 }, '2026-11-10')).toBeUndefined();
+      expect(studentLoanWalk(result, { date: '2026-09-10', balance: Number.NaN }, '2026-11-10')).toBeUndefined();
     });
   });
 });
 
 describe('studentLoanPay', () => {
   it('takes the sacrificed share off gross under salary sacrifice', () => {
-    expect(studentLoanPay(11111, 'salary_sacrifice', 5)).toBe(11111);
+    expect(studentLoanPay(48000, 'salary_sacrifice', 5)).toBe(45600);
     expect(studentLoanPay(40000, 'salary_sacrifice', 12.5)).toBe(35000);
   });
 
   it('leaves gross alone for net pay and relief at source', () => {
-    expect(studentLoanPay(11111, 'net_pay', 5)).toBe(11111);
-    expect(studentLoanPay(11111, 'relief_at_source', 5)).toBe(11111);
+    expect(studentLoanPay(48000, 'net_pay', 5)).toBe(48000);
+    expect(studentLoanPay(48000, 'relief_at_source', 5)).toBe(48000);
   });
 
   it('accepts the whole 0..100 range, ends included', () => {
-    expect(studentLoanPay(11111, 'salary_sacrifice', 0)).toBe(11111);
-    expect(studentLoanPay(11111, 'salary_sacrifice', 100)).toBe(0);
+    expect(studentLoanPay(48000, 'salary_sacrifice', 0)).toBe(48000);
+    expect(studentLoanPay(48000, 'salary_sacrifice', 100)).toBe(0);
   });
 
   it('falls back to gross for a percent that is not finite or outside 0..100', () => {
     for (const percent of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -0.01, 100.01, -5, 250]) {
-      expect(studentLoanPay(11111, 'salary_sacrifice', percent)).toBe(11111);
+      expect(studentLoanPay(48000, 'salary_sacrifice', percent)).toBe(48000);
     }
   });
 
@@ -2468,24 +2489,24 @@ describe('pensionTypeOn', () => {
 });
 
 describe('payslipLoanPay', () => {
-  const payslip = { gross: 1111.11, pensionEmployee: 111.11 };
+  const payslip = { gross: 4000, pensionEmployee: 210 };
 
-  it("is the owner's post-sacrifice pay under salary sacrifice, which is what payroll deducted 111 on", () => {
+  it('is the post-sacrifice pay under salary sacrifice, which gives a deduction of 120', () => {
     const pay = payslipLoanPay(payslip, 'salary_sacrifice');
-    expect(pay).toBe(1111.11);
-    // floor(9% x (1,111.11 - 29,385 / 12)) = floor(111.11)
-    expect(Math.floor(0.09 * (pay - 29385 / 12))).toBe(111);
-    // On gross it would have been 111, so the pension matters.
-    expect(Math.floor(0.09 * (payslip.gross - 29385 / 12))).toBe(111);
+    expect(pay).toBe(3790);
+    // floor(9% x (3,790 - 29,385 / 12)) = floor(120.71)
+    expect(Math.floor(0.09 * (pay - 29385 / 12))).toBe(120);
+    // On gross it would have been 139, so the pension matters.
+    expect(Math.floor(0.09 * (payslip.gross - 29385 / 12))).toBe(139);
   });
 
   it('is gross for net pay and relief at source, whatever the pension figure', () => {
-    expect(payslipLoanPay(payslip, 'net_pay')).toBe(1111.11);
-    expect(payslipLoanPay(payslip, 'relief_at_source')).toBe(1111.11);
+    expect(payslipLoanPay(payslip, 'net_pay')).toBe(4000);
+    expect(payslipLoanPay(payslip, 'relief_at_source')).toBe(4000);
   });
 
   it('is gross when there is no pension under salary sacrifice', () => {
-    expect(payslipLoanPay({ gross: 1111.11, pensionEmployee: 0 }, 'salary_sacrifice')).toBe(1111.11);
+    expect(payslipLoanPay({ gross: 4000, pensionEmployee: 0 }, 'salary_sacrifice')).toBe(4000);
   });
 
   it('rounds away floating point noise in the subtraction', () => {
@@ -2495,35 +2516,35 @@ describe('payslipLoanPay', () => {
   });
 
   it('gives NaN, not a made-up pay, for a pension figure that is not a number', () => {
-    expect(payslipLoanPay({ gross: 1111.11, pensionEmployee: Number.NaN }, 'salary_sacrifice')).toBeNaN();
-    expect(payslipLoanPay({ gross: 1111.11, pensionEmployee: Number.NaN }, 'net_pay')).toBe(1111.11);
+    expect(payslipLoanPay({ gross: 4000, pensionEmployee: Number.NaN }, 'salary_sacrifice')).toBeNaN();
+    expect(payslipLoanPay({ gross: 4000, pensionEmployee: Number.NaN }, 'net_pay')).toBe(4000);
   });
 });
 
 describe('payslipLoanBasis', () => {
-  // The owner's October 2026 payslip: £111 is 9% over the Plan 2 threshold on
-  // pay after the £111.11 pension; on gross it would have been £111.
-  const october = { gross: 1111.11, pensionEmployee: 111.11, studentLoan: 111 };
+  // An invented payslip: £120 is 9% over the Plan 2 threshold on pay after
+  // the £210 pension; on gross it would have been £139.
+  const october = { gross: 4000, pensionEmployee: 210, studentLoan: 120 };
 
   it('reads a deduction taken after the pension as salary sacrifice', () => {
     expect(payslipLoanBasis(october, 29385, 9)).toBe('after_pension');
   });
 
   it('reads a deduction taken on gross as gross', () => {
-    expect(payslipLoanBasis({ ...october, studentLoan: 111 }, 29385, 9)).toBe('gross');
+    expect(payslipLoanBasis({ ...october, studentLoan: 139 }, 29385, 9)).toBe('gross');
   });
 
   it('allows a pound either way for payroll rounding', () => {
-    expect(payslipLoanBasis({ ...october, studentLoan: 111 }, 29385, 9)).toBe('after_pension');
-    expect(payslipLoanBasis({ ...october, studentLoan: 111 }, 29385, 9)).toBe('gross');
+    expect(payslipLoanBasis({ ...october, studentLoan: 121 }, 29385, 9)).toBe('after_pension');
+    expect(payslipLoanBasis({ ...october, studentLoan: 138 }, 29385, 9)).toBe('gross');
   });
 
   it('says nothing when the figure fits neither basis', () => {
-    expect(payslipLoanBasis({ ...october, studentLoan: 120 }, 29385, 9)).toBeUndefined();
+    expect(payslipLoanBasis({ ...october, studentLoan: 80 }, 29385, 9)).toBeUndefined();
   });
 
   it('says nothing when a small pension leaves both bases within a pound', () => {
-    expect(payslipLoanBasis({ ...october, pensionEmployee: 5, studentLoan: 111 }, 29385, 9)).toBeUndefined();
+    expect(payslipLoanBasis({ ...october, pensionEmployee: 8, studentLoan: 138 }, 29385, 9)).toBeUndefined();
   });
 
   it('says nothing without a deduction, without a pension, or with a figure that is not a number', () => {
@@ -2538,14 +2559,14 @@ describe('seeding the previous tax year\'s top-up', () => {
   // An August 2027 statement predates the October 2027 landing of 2026-27's
   // top-up, so SLC's figure leaves all of 2026-27 out and it must still land.
   const august = (date: string): StudentLoanSimInput => ({
-    ...ownerInput,
+    ...sampleInput,
     today: '2027-08-20',
     salaryFrom: '2027-08-20',
-    incomeByTaxYear: { 2026: 11111.11, 2027: 56000 },
+    incomeByTaxYear: { 2026: 45000, 2027: 56000 },
     anchor: { date, balance: 52000 },
     extraPayments: [],
     knownPayments: [],
-    rateSchedule: [ownerRow('2026-04-06', 3.2, null), ownerRow('2026-09-01', 4.1, 6)],
+    rateSchedule: [sampleRow('2026-04-06', 3.2, null), sampleRow('2026-09-01', 4.1, 6)],
   });
 
   it('lands the year before the anchor in October when the anchor is in August', () => {
@@ -2554,7 +2575,7 @@ describe('seeding the previous tax year\'s top-up', () => {
     // 2026-27 on the anchor balance: five months at 3.2% charged against
     // 3.2% + 3% x the income's share of the slide, seven at 4.1% against
     // the 6% cap.
-    const slide = 3 * (11111.11 - 29385) / (52885 - 29385);
+    const slide = 3 * (45000 - 29385) / (52885 - 29385);
     expect(october.topUpApplied).toBeCloseTo(52000 * (5 * slide + 7 * 1.9) / 100 / 12, 1);
   });
 
@@ -2569,7 +2590,7 @@ describe("a top-up landing in the anchor's own month", () => {
   // already holds it, so the simulation must not add it again, whether or not
   // it ran from borrowing before the anchor. 2025-26 income of 40,000 sits
   // partway up the Plan 2 slide, so there is a real top-up to double count.
-  const income = { 2025: 40000, 2026: 11111.11 };
+  const income = { 2025: 40000, 2026: 45000 };
   const anchored = (base: StudentLoanSimInput): StudentLoanSimInput => ({
     ...base,
     incomeByTaxYear: income,
@@ -2579,16 +2600,16 @@ describe("a top-up landing in the anchor's own month", () => {
     simulateStudentLoan(anchored(input)).months.find(m => m.date === '2026-10-01')!;
 
   it('lands nothing in that month, with borrowing before the anchor or without: October topUpApplied is 0 either way', () => {
-    expect(october(ownerWithDraws).topUpApplied).toBe(0);
-    expect(october(ownerInput).topUpApplied).toBe(0);
+    expect(october(sampleWithDraws).topUpApplied).toBe(0);
+    expect(october(sampleInput).topUpApplied).toBe(0);
   });
 
-  it('reaches the same October balance with borrowing as without: 40,000 + 70.54 interest - 111 = 11,111.11', () => {
-    // 40,000 x 4.1% / 12 x 16 of 31 days after the 15th = 70.54; the 111 is the deduction on 31 October.
-    // Before the fix the draws run landed 111.11 on top of this: 11,111.11.
-    const withDraws = october(ownerWithDraws);
-    const without = october(ownerInput);
-    expect(without.balance).toBe(11111.11);
+  it('reaches the same October balance with borrowing as without: 40,000 + 70.54 interest - 120 = 39,950.54', () => {
+    // 40,000 x 4.1% / 12 x 16 of 31 days after the 15th = 70.54; the 120 is the deduction on 31 October.
+    // Before the fix the draws run landed 691.65 on top of this: 40,643.41.
+    const withDraws = october(sampleWithDraws);
+    const without = october(sampleInput);
+    expect(without.balance).toBe(39950.54);
     expect(without.interest).toBe(70.54);
     expect(withDraws.balance).toBe(without.balance);
     expect(withDraws.interest).toBe(without.interest);
@@ -2597,8 +2618,8 @@ describe("a top-up landing in the anchor's own month", () => {
   it('carries on identically afterwards: November agrees too', () => {
     const nov = (input: StudentLoanSimInput) =>
       simulateStudentLoan(anchored(input)).months.find(m => m.date === '2026-11-01')!;
-    expect(nov(ownerWithDraws).balance).toBe(nov(ownerInput).balance);
-    expect(nov(ownerWithDraws).balance).toBe(11111.11);
+    expect(nov(sampleWithDraws).balance).toBe(nov(sampleInput).balance);
+    expect(nov(sampleWithDraws).balance).toBe(39948.04);
   });
 
   describe('anchorCheck, which compares like with like', () => {
@@ -2610,30 +2631,30 @@ describe("a top-up landing in the anchor's own month", () => {
     const near = (a: number, b: number): boolean => Math.abs(a - b) < 0.02;
 
     it('adds the landed top-up to the rebuilt balance: gap = SLC - (rebuilt before the landing + the landed amount)', () => {
-      const sim = simulateStudentLoan(anchored(ownerWithDraws));
+      const sim = simulateStudentLoan(anchored(sampleWithDraws));
       const sept = sim.months.find(m => m.date === '2026-09-01')!;
       // 2025-26's top-up, accrued before the anchor and due on 1 October 2026.
       const due = sept.pendingByTaxYear.find(p => p.taxYear === 2025)!;
-      expect(due).toEqual({ taxYear: 2025, amount: 111.11, landsOn: '2026-10-01' });
+      expect(due).toEqual({ taxYear: 2025, amount: 691.65, landsOn: '2026-10-01' });
       const found = sim.anchorCheck!;
       expect(near(found.rebuiltBalance, preLanding(sim) + due.amount)).toBe(true);
-      expect(found.rebuiltBalance).toBe(11111.11);
-      expect(found.gap).toBe(-1111.11);
+      expect(found.rebuiltBalance).toBe(48410.09);
+      expect(found.gap).toBe(-8410.09);
       expect(near(found.gap, 40000 - (preLanding(sim) + due.amount))).toBe(true);
-      // The same run without the landing would have left 111.11 more of gap.
+      // The same run without the landing would have left 691.65 more of gap.
       expect(near(40000 - preLanding(sim) - found.gap, due.amount)).toBe(true);
     });
 
     it("adds nothing when the anchor's month is not a landing month: lag 7 lands in November", () => {
-      const sim = simulateStudentLoan(anchored({ ...ownerWithDraws, slcTiming: { confirmationLagMonths: 7 } }));
+      const sim = simulateStudentLoan(anchored({ ...sampleWithDraws, slcTiming: { confirmationLagMonths: 7 } }));
       expect(near(sim.anchorCheck!.rebuiltBalance, preLanding(sim))).toBe(true);
-      expect(sim.anchorCheck!.rebuiltBalance).toBe(11111.11);
+      expect(sim.anchorCheck!.rebuiltBalance).toBe(47715.37);
     });
 
     it('adds nothing when the year landing in the anchor month had no top-up to land', () => {
-      // 2025-26 income of 11,111.11 is under the threshold, so there is nothing pending for it.
+      // 2025-26 income of 15,000 is under the threshold, so there is nothing pending for it.
       const sim = simulateStudentLoan({
-        ...ownerWithDraws,
+        ...sampleWithDraws,
         anchor: { date: '2026-10-15', balance: 40000 },
       });
       expect(sim.months.find(m => m.date === '2026-09-01')!.pendingByTaxYear.every(p => p.taxYear !== 2025)).toBe(true);
@@ -2641,14 +2662,14 @@ describe("a top-up landing in the anchor's own month", () => {
     });
 
     it('does not change the anchor check when slcTiming is off, which has nothing to land', () => {
-      const sim = simulateStudentLoan(anchored({ ...ownerWithDraws, slcTiming: undefined }));
+      const sim = simulateStudentLoan(anchored({ ...sampleWithDraws, slcTiming: undefined }));
       const sept = sim.months.find(m => m.date === '2026-09-01')!;
       expect(near(sim.anchorCheck!.rebuiltBalance, sept.balance * (1 + (sept.annualRate / 1200) * (15 / 31)))).toBe(true);
     });
   });
 
   it("leaves only the next year's top-up pending after the landing month, and it does not land again later", () => {
-    for (const input of [ownerWithDraws, ownerInput]) {
+    for (const input of [sampleWithDraws, sampleInput]) {
       const { months } = simulateStudentLoan(anchored(input));
       const after = months.find(m => m.date === '2026-10-01')!;
       expect(after.pendingByTaxYear.map(p => p.taxYear)).toEqual([2026]);
@@ -2660,8 +2681,8 @@ describe("a top-up landing in the anchor's own month", () => {
 
   it('only affects the anchor month: an anchor before the landing month still lands the year in October', () => {
     const august = simulateStudentLoan({
-      ...ownerWithDraws,
-      incomeByTaxYear: { 2026: 11111.11, 2027: 56000 },
+      ...sampleWithDraws,
+      incomeByTaxYear: { 2026: 50000, 2027: 56000 },
       anchor: { date: '2027-08-15', balance: 52000 },
       extraPayments: [],
       knownPayments: [],
@@ -2671,7 +2692,7 @@ describe("a top-up landing in the anchor's own month", () => {
 
   it('lands a top-up whose landing month is after the anchor month, whatever the lag', () => {
     // Lag 7 lands 2025-26 in November 2026, a month after the 15 October anchor.
-    const lag7 = simulateStudentLoan(anchored({ ...ownerWithDraws, slcTiming: { confirmationLagMonths: 7 } }));
+    const lag7 = simulateStudentLoan(anchored({ ...sampleWithDraws, slcTiming: { confirmationLagMonths: 7 } }));
     expect(lag7.months.find(m => m.date === '2026-10-01')!.topUpApplied).toBe(0);
     expect(lag7.months.find(m => m.date === '2026-11-01')!.topUpApplied).toBeGreaterThan(0);
   });
@@ -2680,11 +2701,11 @@ describe("a top-up landing in the anchor's own month", () => {
   // pending top-up accrued on the rebuilt balance before the reset with
   // borrowing, and is seeded on SLC's balance without it.
   it('known approximation: the same anchor shows more pending top-up with borrowing, whose rebuilt balance ran above SLC\'s', () => {
-    const withDraws = october(ownerWithDraws);
-    const without = october(ownerInput);
-    expect(without.pendingTopUp).toBe(111.11);
+    const withDraws = october(sampleWithDraws);
+    const without = october(sampleInput);
+    expect(without.pendingTopUp).toBe(458.9);
     expect(withDraws.pendingTopUp).toBeGreaterThan(without.pendingTopUp);
-    expect(simulateStudentLoan(anchored(ownerWithDraws)).anchorCheck!.gap).toBeLessThan(0);
+    expect(simulateStudentLoan(anchored(sampleWithDraws)).anchorCheck!.gap).toBeLessThan(0);
   });
 });
 
@@ -2693,10 +2714,10 @@ describe('pendingByTaxYear', () => {
     m.pendingByTaxYear.reduce((total, p) => total + p.amount, 0);
   // The August 2027 statement of the seeding tests: 2026-27's top-up is still pending.
   const augustInput = (date: string): StudentLoanSimInput => ({
-    ...ownerInput,
+    ...sampleInput,
     today: '2027-08-20',
     salaryFrom: '2027-08-20',
-    incomeByTaxYear: { 2026: 11111.11, 2027: 56000 },
+    incomeByTaxYear: { 2026: 45000, 2027: 56000 },
     anchor: { date, balance: 52000 },
     extraPayments: [],
     knownPayments: [],
@@ -2706,15 +2727,15 @@ describe('pendingByTaxYear', () => {
 
   it('splits an August anchor\'s pending in two: the year before, landing this October, and the anchor year, a year later', () => {
     const august = at(augustInput('2027-08-15'), '2027-08-01');
-    // 2026-27 on SLC's 52,000: five months at 3.2% charged against 3.2% + 2.747% of slide
-    // (3 x (11,111.11 - 29,385) / 23,500), seven at 4.1% against the 6% cap:
-    // 52,000 x (5 x 2.747186 + 7 x 1.9)% / 12 = 1,111.11.
+    // 2026-27 on SLC's 52,000: five months at 3.2% charged against 3.2% + 1.993% of slide
+    // (3 x (45,000 - 29,385) / 23,500), seven at 4.1% against the 6% cap:
+    // 52,000 x (5 x 1.993404 + 7 x 1.9)% / 12 = 1,008.24.
     // 2027-28: April-July seeded plus August, five months at (6 - 4.1)% on 52,000: 5 x 82.33 = 411.67.
     expect(august.pendingByTaxYear).toEqual([
-      { taxYear: 2026, amount: 1111.11, landsOn: '2027-10-01' },
+      { taxYear: 2026, amount: 1008.24, landsOn: '2027-10-01' },
       { taxYear: 2027, amount: 411.67, landsOn: '2028-10-01' },
     ]);
-    expect(august.pendingTopUp).toBe(1111.11);
+    expect(august.pendingTopUp).toBe(1419.9);
     expect(Math.abs(sum(august) - august.pendingTopUp)).toBeLessThan(0.02);
   });
 
@@ -2723,20 +2744,20 @@ describe('pendingByTaxYear', () => {
     const sept = at(input, '2027-09-01');
     const oct = at(input, '2027-10-01');
     expect(sept.pendingByTaxYear.map(p => p.taxYear)).toEqual([2026, 2027]);
-    expect(oct.topUpApplied).toBe(1111.11);
-    expect(sept.pendingByTaxYear[0]).toEqual({ taxYear: 2026, amount: 1111.11, landsOn: '2027-10-01' });
+    expect(oct.topUpApplied).toBe(1008.24);
+    expect(sept.pendingByTaxYear[0]).toEqual({ taxYear: 2026, amount: 1008.24, landsOn: '2027-10-01' });
     expect(oct.pendingByTaxYear.map(p => p.taxYear)).toEqual([2027]);
     expect(oct.pendingByTaxYear[0].landsOn).toBe('2028-10-01');
   });
 
-  it('is a single year for an anchor after the prior year has landed, and for the owner\'s September anchor', () => {
+  it('is a single year for an anchor after the prior year has landed, and for the sample September anchor', () => {
     const november = at(augustInput('2027-11-15'), '2027-11-01');
     expect(november.pendingByTaxYear).toEqual([{ taxYear: 2027, amount: 658.67, landsOn: '2028-10-01' }]);
     // 2025-26 was under the threshold, so seeds nothing; 2026-27 is the one pending.
-    const sept = at(ownerInput, '2026-09-01');
-    expect(sept.pendingTopUp).toBe(111.11);
-    expect(sept.pendingByTaxYear).toEqual([{ taxYear: 2026, amount: 111.11, landsOn: '2027-10-01' }]);
-    expect(at(ownerInput, '2026-11-01').pendingByTaxYear).toEqual([{ taxYear: 2026, amount: 111.11, landsOn: '2027-10-01' }]);
+    const sept = at(sampleInput, '2026-09-01');
+    expect(sept.pendingTopUp).toBe(593.51);
+    expect(sept.pendingByTaxYear).toEqual([{ taxYear: 2026, amount: 593.51, landsOn: '2027-10-01' }]);
+    expect(at(sampleInput, '2026-11-01').pendingByTaxYear).toEqual([{ taxYear: 2026, amount: 784.01, landsOn: '2027-10-01' }]);
   });
 
   it('starts a new year in April, oldest first, with two years pending between April and the landing month', () => {
@@ -2746,7 +2767,7 @@ describe('pendingByTaxYear', () => {
   });
 
   it('sums to pendingTopUp, within 0.02, in every month of a long run', () => {
-    for (const input of [augustInput('2027-08-15'), ownerWithDraws, ownerInput]) {
+    for (const input of [augustInput('2027-08-15'), sampleWithDraws, sampleInput]) {
       const { months } = simulateStudentLoan(input);
       expect(months.some(m => m.pendingByTaxYear.length > 1)).toBe(true);
       for (const m of months) {
@@ -2764,23 +2785,23 @@ describe('pendingByTaxYear', () => {
   });
 
   it('is empty when slcTiming is off', () => {
-    const { months } = simulateStudentLoan({ ...ownerWithDraws, slcTiming: undefined });
+    const { months } = simulateStudentLoan({ ...sampleWithDraws, slcTiming: undefined });
     expect(months.length).toBeGreaterThan(0);
     expect(months.every(m => m.pendingByTaxYear.length === 0 && m.pendingTopUp === 0)).toBe(true);
   });
 
   it('is empty on another plan even with slcTiming on, and in study and pre-repayment months', () => {
-    const plan5 = simulateStudentLoan({ ...ownerWithDraws, plan: 'plan5', rateSchedule: undefined });
+    const plan5 = simulateStudentLoan({ ...sampleWithDraws, plan: 'plan5', rateSchedule: undefined });
     expect(plan5.months.every(m => m.pendingByTaxYear.length === 0)).toBe(true);
-    const study = simulateStudentLoan(ownerWithDraws).months.filter(m => m.phase !== 'repayment');
+    const study = simulateStudentLoan(sampleWithDraws).months.filter(m => m.phase !== 'repayment');
     expect(study.length).toBeGreaterThan(0);
     expect(study.every(m => m.pendingByTaxYear.length === 0)).toBe(true);
   });
 
   it('is empty when nothing is pending: a year whose income is under the threshold accrues no top-up', () => {
     const { months } = simulateStudentLoan({
-      ...ownerInput,
-      incomeByTaxYear: { 2025: 11111.11, 2026: 20000 },
+      ...sampleInput,
+      incomeByTaxYear: { 2025: 15000, 2026: 20000 },
       salary: 20000,
     });
     expect(months.slice(0, 8).every(m => m.pendingByTaxYear.length === 0 && m.pendingTopUp === 0)).toBe(true);
@@ -2788,7 +2809,7 @@ describe('pendingByTaxYear', () => {
 
   it('is empty in the write-off month, where whatever was pending is dropped and reported as forgone', () => {
     // 35,000 sits partway up the slide, so a top-up accrues; writing off in April 2027 leaves 2026-27's undelivered.
-    const sim = simulateStudentLoan({ ...ownerInput, salary: 35000, writeOffYears: 3, incomeByTaxYear: undefined });
+    const sim = simulateStudentLoan({ ...sampleInput, salary: 35000, writeOffYears: 3, incomeByTaxYear: undefined });
     expect(sim.outcome).toBe('written_off');
     const last = sim.months[sim.months.length - 1];
     const before = sim.months[sim.months.length - 2];

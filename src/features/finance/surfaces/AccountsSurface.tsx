@@ -62,7 +62,7 @@ function More() {
     </>
   );
   return (
-    <section aria-label="More" className={cn(CARD, 'min-w-0 px-4 py-1 text-sm sm:px-5')}>
+    <section aria-label="More" className={cn(CARD, 'min-w-0 px-4 py-1 text-sm sm:px-6')}>
       <ul className="divide-y divide-border">
         <li><Link to={pathForTab('retirement')} className={ROW}>{inside('Pensions', 'When you can take them', pension)}</Link></li>
         {cashback.count > 0 && <li><button type="button" onClick={() => setCashbackOpen(true)} className={ROW}>{inside('Cashback', `Earned since ${cashback.firstDate!.slice(0, 4)}`, cashback.total)}</button></li>}

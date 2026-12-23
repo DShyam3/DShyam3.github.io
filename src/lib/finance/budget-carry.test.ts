@@ -159,6 +159,22 @@ describe('datedBudgets', () => {
   });
 });
 
+describe('savings a goal holds', () => {
+  const savings = { id: 's', name: 'Savings', group: 'savings' as const, items: [{ name: 'Holiday' }, { name: 'ISA' }] };
+  const paid = [{ date: '2026-12-02', amount: 200, category: 'Holiday' }, { date: '2026-12-03', amount: 40, category: 'ISA' }];
+  const built = (held?: ReadonlySet<string>) => buildBudgets([savings], () => 150, paid, '2026-12-23', held);
+  it('leaves what is paid into the goal out of the other lines', () => {
+    expect(built().spent('s', '2026-12')).toBe(240);
+    expect(built(new Set(['holiday'])).spent('s', '2026-12')).toBe(40);
+    // It is still filed there, so it does not turn into spending with no budget.
+    expect(built(new Set(['holiday'])).ownerOf('Holiday')).toBe('s');
+  });
+  it('still counts spending filed under a goal’s name', () => {
+    const wants = { ...savings, group: 'wants' as const };
+    expect(buildBudgets([wants], () => 150, paid, '2026-12-23', new Set(['holiday'])).spent('s', '2026-12')).toBe(240);
+  });
+});
+
 describe('paymentMoves', () => {
   const food = { id: 'food', name: 'Food', items: [{ name: 'Groceries' }] };
   const other = { id: 'other', name: 'Other', items: [] };

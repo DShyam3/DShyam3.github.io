@@ -34,7 +34,13 @@ const ROW = 'flex min-h-14 cursor-pointer items-center justify-start gap-3 round
 export function FindCard({ open, onOpenChange, onExport }: { open: boolean; onOpenChange: (open: boolean) => void; onExport: () => void }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <PillCardContent aria-describedby={undefined} className="sm:max-w-lg" bodyClassName="gap-0 p-0 sm:p-0 [&>:first-child:not(form)]:pr-0">
+      <PillCardContent
+        aria-describedby={undefined}
+        // Pressed to type in, so the keyboard comes with it.
+        onOpenAutoFocus={e => { e.preventDefault(); (e.target as HTMLElement).querySelector('input')?.focus({ preventScroll: true }); }}
+        className="sm:max-w-lg"
+        bodyClassName="gap-0 p-0 sm:p-0 [&>:first-child:not(form)]:pr-0"
+      >
         <SheetTitle className="sr-only">Find or ask</SheetTitle>
         <FindBody onLeave={() => onOpenChange(false)} onExport={onExport} />
       </PillCardContent>

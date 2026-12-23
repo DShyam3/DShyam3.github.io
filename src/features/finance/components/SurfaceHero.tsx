@@ -66,7 +66,7 @@ export function SurfaceHero({ label, value, tone = 'neutral', detail, aside, loa
   return (
     <section
       aria-label={label}
-      className={cn(CARD, 'mb-6 flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-6')}
+      className={cn(CARD, 'mb-6 flex flex-col gap-4 p-4 sm:flex-row sm:items-end sm:justify-between sm:p-6')}
     >
       <div className="min-w-0 space-y-1">
         <Label>{label}</Label>

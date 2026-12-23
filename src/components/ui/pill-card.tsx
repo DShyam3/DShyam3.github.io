@@ -65,6 +65,10 @@ function GrowFromPill({ body }: { body: RefObject<HTMLDivElement> }) {
 
     let at: DOMRect | null = null;
     const place = () => {
+      // A phone's keyboard covers the page without resizing it, so the card keeps to the part still showing. Pinching in shrinks that part too, and is left alone.
+      const view = window.visualViewport;
+      const showing = view && Math.abs(view.scale - 1) < 0.01 && document.documentElement.clientHeight - view.height > 150 ? view : null;
+      card.style.maxHeight = showing ? `${showing.height - 2 * EDGE}px` : '';
       const { offsetWidth: w, offsetHeight: h } = card;
       const now = pill?.getBoundingClientRect();
       // A pill that went away while its card is open leaves the card where it was.
@@ -73,7 +77,7 @@ function GrowFromPill({ body }: { body: RefObject<HTMLDivElement> }) {
       const left = !at ? (window.innerWidth - w) / 2 : at.left + at.width / 2 > window.innerWidth / 2 ? at.right - w : at.left;
       const top = at ? at.top : (window.innerHeight - h) / 2;
       card.style.left = `${clamp(left, window.innerWidth - w)}px`;
-      card.style.top = `clamp(${EDGE}px + env(safe-area-inset-top), ${Math.round(top)}px, 100dvh - ${h + EDGE}px - env(safe-area-inset-bottom))`;
+      card.style.top = showing ? `${showing.offsetTop + clamp(top, showing.height - h)}px` : `clamp(${EDGE}px + env(safe-area-inset-top), ${Math.round(top)}px, 100dvh - ${h + EDGE}px - env(safe-area-inset-bottom))`;
     };
     place();
 
@@ -91,9 +95,13 @@ function GrowFromPill({ body }: { body: RefObject<HTMLDivElement> }) {
     const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
     sizes?.observe(card);
     window.addEventListener('resize', place);
+    window.visualViewport?.addEventListener('resize', place);
+    window.visualViewport?.addEventListener('scroll', place);
     return () => {
       sizes?.disconnect();
       window.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('resize', place);
+      window.visualViewport?.removeEventListener('scroll', place);
       const from = card.getBoundingClientRect();
       // Only when the card has really gone: StrictMode runs this once more on a card still open.
       if (pill && !still) queueMicrotask(() => { if (!card.isConnected && 'animate' in card) shrink(from, pill); });
@@ -121,7 +129,7 @@ export function PillCardContent({ className, bodyClassName, children, onPointerD
         {...openerFocus}
         {...props}
       >
-        <div ref={body} className={cn('app-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden overscroll-contain p-5 sm:p-6 [&>:first-child:not(form)]:pr-10 [&>:first-child]:text-left [&>form:first-child>:first-child]:pr-10', bodyClassName)}>{children}</div>
+        <div ref={body} className={cn('app-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden overscroll-contain p-4 sm:p-6 [&>:first-child:not(form)]:pr-10 [&>:first-child]:text-left [&>form:first-child>:first-child]:pr-10', bodyClassName)}>{children}</div>
         <DialogPrimitive.Close className="absolute right-2 top-2 grid size-11 place-items-center rounded-full bg-card text-muted-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground">
           <X className="size-4" aria-hidden="true" />
           <span className="sr-only">Close</span>

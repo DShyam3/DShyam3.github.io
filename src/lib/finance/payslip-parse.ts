@@ -329,7 +329,7 @@ export function parsePayslipText(text: string): ParsedPayslip {
     }
 
     // If a cumulative/YTD label appears on the right half of a two-column line
-    // (e.g. "Ers Pension TP: 111.11 Ers Pension YTD: 1,111.11"), keep only the
+    // (e.g. "Ers Pension TP: 400.00 Ers Pension YTD: 1,600.00"), keep only the
     // period portion before it; if there is no amount before it, skip the line.
     let line = rawLine;
     const cumMatch = CUMULATIVE.exec(rawLine);
@@ -483,7 +483,7 @@ export function parsePayslipFilename(name: string): Pick<ParsedPayslip, 'payDate
  * row and the figures in the row beneath, aligned by column:
  *
  *     Taxable Pay   Tax    National Insurance   Ers Pension
- *     111.11        111.11 111.11               111.11
+ *     900.00        120.00 60.00                400.00
  *
  * Joining runs into lines loses that, because a label and its figure never
  * share a line. Pairing them needs the x each was drawn at, which is why this

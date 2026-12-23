@@ -96,7 +96,7 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
       <PillCardContent className="sm:max-w-xl" bodyClassName="gap-0 p-0 sm:p-0 [&>:first-child:not(form)]:pr-14">
         {p && (
           <>
-            <div className="flex min-w-0 flex-col gap-1 border-b border-border p-5 pr-14">
+            <div className="flex min-w-0 flex-col gap-1 border-b border-border p-4 pr-14 sm:p-6 sm:pr-14">
               <SheetTitle className="text-lg">{formatDate(p.payDate)}</SheetTitle>
               <SheetDescription className="flex min-w-0 items-center gap-2">
                 {p.employer?.trim() && <EmployerMark employer={p.employer} orgs={orgs} small />}
@@ -104,7 +104,7 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
               </SheetDescription>
             </div>
 
-            <div className="flex flex-col gap-5 p-5 text-sm">
+            <div className="flex flex-col gap-4 p-4 text-sm sm:p-6">
               <div className="flex flex-col gap-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <Label>Take-home</Label>
@@ -239,7 +239,7 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
               </section>
             </div>
 
-            <div className="mt-auto flex flex-wrap gap-2 border-t border-border p-5">
+            <div className="mt-auto flex flex-wrap gap-2 border-t border-border p-4 sm:p-6">
               {p.storagePath && (
                 <button type="button" onClick={() => onOpenPdf(p.storagePath!)} className={`${action} bg-primary font-bold text-primary-foreground`}>
                   Open PDF

@@ -15,6 +15,7 @@ import { useMemo } from 'react';
 import { calculateNetWorth, getDaysInMonth } from '@/lib/finance';
 import { useFinanceData } from './FinanceDataContext';
 import { toISODate } from '@/lib/finance/dates';
+import { partsTotal, savedParts } from '@/lib/finance/goal-plan';
 import { makeBudgetMath } from './finance-defaults';
 import { paydaysMet } from '@/lib/finance/pay-received';
 import { calculateFinance, getNextPaydayDetails } from './finance-calcs';
@@ -27,6 +28,7 @@ export function useFinanceTotals() {
     investmentHoldings,
     recurrings,
     debts,
+    goals,
     bankHolidaysList,
     received,
     breakdownRateMode,
@@ -40,6 +42,7 @@ export function useFinanceTotals() {
       settings.activeSavingsTypes,
       bankAccounts,
       recurrings,
+      goals,
     );
 
     const results = calculateFinance(settings);
@@ -56,7 +59,10 @@ export function useFinanceTotals() {
         ? results.workingDaysIncludingLeave
         : results.workingDaysExcludingLeave;
     const nextPayday = getNextPaydayDetails(settings, bankHolidaysList, paydaysMet(received.pays));
-    const totalBudget = budgetCategories.reduce((sum, cat) => sum + getCategoryBudget(cat), 0);
+    /** What goals get a month, as Plan has it. */
+    const goalsBudget = partsTotal(savedParts(goals));
+    /** Every category, and the goals. */
+    const totalBudget = budgetCategories.reduce((sum, cat) => sum + getCategoryBudget(cat), goalsBudget);
     /** Needs and wants this month, with what earlier months left or overspent. `amount` alone says whether one is set. */
     const spendingBudget = budgets.spending(toISODate(new Date()).slice(0, 7));
     const totalSpent = budgetCategories.reduce((sum, cat) => sum + getCategorySpent(cat), 0);
@@ -69,7 +75,7 @@ export function useFinanceTotals() {
     );
     const { totalAssets, totalDebt, netWorth } = calculateNetWorth(bankAccounts, debts, investmentHoldings);
     const monthlyIncome = results.netTakeHome / 12;
-    const netCashFlow = monthlyIncome - totalSpent;
+    const netCashFlow = monthlyIncome - totalSpent - goalsBudget;
     const hasBudget = totalBudget > 0;
     const todayDateObj = new Date();
     const daysInMonth = getDaysInMonth(todayDateObj.getFullYear(), todayDateObj.getMonth());
@@ -82,6 +88,7 @@ export function useFinanceTotals() {
       budgetFailed,
       currentMonth,
       daysRemainingInMonth,
+      goalsBudget,
       hasBudget,
       monthlyIncome,
       netCashFlow,
@@ -105,6 +112,7 @@ export function useFinanceTotals() {
     investmentHoldings,
     recurrings,
     debts,
+    goals,
     bankHolidaysList,
     received,
     breakdownRateMode,

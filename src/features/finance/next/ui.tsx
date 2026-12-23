@@ -5,6 +5,11 @@ import { cn } from '@/lib/utils';
 /** The pieces the finance pages share. */
 
 export const CARD = 'rounded-2xl bg-card shadow-card';
+/**
+ * A page: cards one under another. The steps are the whole site's: DESIGN_SYSTEM.md, Spacing and containers.
+ * src/theme/card-spacing.test.ts holds cards to them.
+ */
+export const STACK = 'flex min-w-0 flex-col gap-4 [container-type:inline-size] lg:gap-6';
 /** Tall enough to press, without making the line it sits on taller. */
 export const LINK = '-my-2 inline-flex min-h-11 items-center rounded-full text-sm font-medium text-muted-foreground underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 /** The headline figure of a card. */
@@ -21,7 +26,7 @@ export function Label({ children }: { children: string }) {
 /** One headline figure. Two sit side by side on a phone, so the figure is sized to fit £100,000.00 at any width. */
 export function Tile({ label, value, detail, positive }: { label: string; value: string; detail: ReactNode; positive?: boolean }) {
   return (
-    <div className={cn(CARD, 'flex min-w-0 flex-col gap-1 p-4 sm:p-5')}>
+    <div className={cn(CARD, 'flex min-w-0 flex-col gap-1 p-4 sm:p-6')}>
       <Label>{label}</Label>
       <span className={cn(FIGURE, 'text-[clamp(1rem,5.2cqi,1.5rem)] [@container(min-width:60rem)]:text-[1.75rem]')}>{value}</span>
       <span className={cn('text-xs', positive ? 'font-medium text-positive' : 'text-muted-foreground')}>{detail}</span>

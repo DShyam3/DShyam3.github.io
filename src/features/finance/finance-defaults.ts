@@ -9,6 +9,8 @@
  */
 
 import defaultPresets from '@/data/presets.json';
+import { categoryName } from '@/lib/finance/budget-carry';
+import { heldByGoals, type NamedGoal } from '@/lib/finance/goal-plan';
 import { exactTaxYearOf } from '@/lib/finance/student-loan';
 import { DEFAULT_LEAVE_POLICY } from '@/lib/finance';
 import { unscopedId } from '@/features/finance/save-safety';
@@ -489,10 +491,13 @@ export const makeBudgetMath = (
   activeSavingsTypes: string[] | undefined,
   bankAccounts: BankAccount[],
   recurrings: RecurringBill[],
+  goals: readonly NamedGoal[] = [],
 ) => {
-  /** A savings preset the user has switched off does not count toward a total. */
+  const goalNames = heldByGoals(goals);
+  /** A savings preset the user has switched off does not count toward a total. Nor does a line named like a goal, or in a category that is: the goal holds that amount. */
   const isItemActive = (item: BudgetItem, cat: BudgetCategory) => {
     if (cat.group !== 'savings') return true;
+    if (goalNames.has(categoryName(item.name)) || goalNames.has(categoryName(cat.name))) return false;
     const key = item.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
     const isPreset = SAVINGS_PRESETS.some(p => p.name.toLowerCase().replace(/[^a-z0-9]+/g, '_') === key);
     if (!isPreset) return true; // custom item

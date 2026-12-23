@@ -44,17 +44,18 @@ describe('groupPayslipLines', () => {
 describe('estimatePayslipBikTax', () => {
   it('estimates higher-rate (40%) tax on payrolled benefits from the payslip salary', () => {
     const est = estimatePayslipBikTax(slip({
-      gross: 1111.11,
-      pensionEmployee: 111.11,
-      incomeTax: 111.11,
+      gross: 6000,
+      pensionEmployee: 300,
+      incomeTax: 1200,
       lines: [
-        { kind: 'bik', label: 'Dental Insurance', amount: 11.11 },
-        { kind: 'bik', label: 'Medical Insurance', amount: 111.11 },
-        { kind: 'bik', label: 'Travel Insurance', amount: 7.78 },
+        { kind: 'bik', label: 'Dental Insurance', amount: 40 },
+        { kind: 'bik', label: 'Medical Insurance', amount: 100 },
+        { kind: 'bik', label: 'Travel Insurance', amount: 10 },
       ],
     }));
     expect(est).not.toBeNull();
-    expect(est!.tax).toBe(11.11);
+    // (40 + 100 + 10) x 40%.
+    expect(est!.tax).toBe(60);
     expect(Math.round(est!.rate * 100)).toBe(40);
   });
 
@@ -278,48 +279,48 @@ describe('formatPayslipLineLabel', () => {
 });
 
 describe('studentLoanExpectedInTaxYear', () => {
-  // The owner's 2026/27 so far: two months at one job, a June paid by both
-  // employers, then the new job, with the pension sacrificed from August.
-  const owner = [
-    slip({ id: 'apr', payDate: '2026-04-30', gross: 3000, pensionEmployee: 120, studentLoan: 36 }),
-    slip({ id: 'may', payDate: '2026-05-31', gross: 3000, pensionEmployee: 120, studentLoan: 36 }),
-    slip({ id: 'jun-old', payDate: '2026-06-30', gross: 1111.11, pensionEmployee: 11.11, studentLoan: 0 }),
-    slip({ id: 'jun-new', payDate: '2026-06-30', gross: 1111.11, pensionEmployee: 0, studentLoan: 0 }),
-    slip({ id: 'jul', payDate: '2026-07-31', gross: 1111.11, pensionEmployee: 0, studentLoan: 111 }),
-    slip({ id: 'aug', payDate: '2026-08-31', gross: 1111.11, pensionEmployee: 111.11, studentLoan: 111 }),
-    slip({ id: 'sep', payDate: '2026-09-30', gross: 1111.11, pensionEmployee: 111.11, studentLoan: 111 }),
-    slip({ id: 'oct', payDate: '2026-10-31', gross: 1111.11, pensionEmployee: 111.11, studentLoan: 111 }),
+  // An invented 2026/27: one month at one job, a May paid by both employers,
+  // then the new job, with the pension sacrificed from July.
+  const sample = [
+    slip({ id: 'apr', payDate: '2026-04-30', gross: 2800, pensionEmployee: 100, studentLoan: 20 }),
+    slip({ id: 'may-old', payDate: '2026-05-31', gross: 1900, pensionEmployee: 60, studentLoan: 0 }),
+    slip({ id: 'may-new', payDate: '2026-05-31', gross: 1500, pensionEmployee: 0, studentLoan: 0 }),
+    slip({ id: 'jun', payDate: '2026-06-30', gross: 4000, pensionEmployee: 0, studentLoan: 139 }),
+    slip({ id: 'jul', payDate: '2026-07-31', gross: 4000, pensionEmployee: 210, studentLoan: 120 }),
+    slip({ id: 'aug', payDate: '2026-08-31', gross: 4000, pensionEmployee: 210, studentLoan: 120 }),
+    slip({ id: 'sep', payDate: '2026-09-30', gross: 4000, pensionEmployee: 210, studentLoan: 120 }),
+    slip({ id: 'oct', payDate: '2026-10-31', gross: 4000, pensionEmployee: 210, studentLoan: 120 }),
   ];
   const plan2 = { annualThreshold: 29385, ratePercent: 9, pensionType: 'salary_sacrifice' as const };
 
   it('judges each payslip on its own pay, not today\'s salary times the count', () => {
-    // 38 + 38 + 0 + 0 + 111 + 111 x 3. Today's £111.11 x 8 payslips would say
-    // £1,111.11 and call £111 deducted a £111 shortfall.
-    expect(studentLoanExpectedInTaxYear(owner, 2026, plan2)).toBe(111);
-    expect(studentLoanPaidInTaxYear(owner, 2026)).toBe(111);
+    // 22 + 0 + 0 + 139 + 120 x 4. Today's £120.71 x 8 payslips would say
+    // £965.68 and call £639 deducted a £327 shortfall.
+    expect(studentLoanExpectedInTaxYear(sample, 2026, plan2)).toBe(641);
+    expect(studentLoanPaidInTaxYear(sample, 2026)).toBe(639);
   });
 
   it('owes nothing on a payslip under a month\'s threshold, even in a month with two', () => {
-    expect(studentLoanExpectedInTaxYear(owner.filter(p => p.id.startsWith('jun')), 2026, plan2)).toBe(0);
+    expect(studentLoanExpectedInTaxYear(sample.filter(p => p.id.startsWith('may')), 2026, plan2)).toBe(0);
   });
 
   it('charges on gross when the pension is not salary sacrifice', () => {
-    // floor(9% x (1,111.11 - 2,448.75)) = 111 rather than 111.
-    expect(studentLoanExpectedInTaxYear([owner[5]], 2026, { ...plan2, pensionType: 'net_pay' })).toBe(111);
+    // floor(9% x (4,000 - 2,448.75)) = 139 rather than 120.
+    expect(studentLoanExpectedInTaxYear([sample[5]], 2026, { ...plan2, pensionType: 'net_pay' })).toBe(139);
   });
 
   it('keeps payslips from before a change of pension method on the old one', () => {
-    // August and September after pension (111 each), October on gross (111).
+    // August and September after pension (120 each), October on gross (139).
     const changed = { ...plan2, pensionType: 'net_pay' as const, pensionTypeBefore: 'salary_sacrifice' as const, pensionTypeSince: '2026-10-31' };
-    expect(studentLoanExpectedInTaxYear(owner.slice(5), 2026, changed)).toBe(111 * 2 + 111);
+    expect(studentLoanExpectedInTaxYear(sample.slice(5), 2026, changed)).toBe(120 * 2 + 139);
   });
 
   it('counts only the tax year asked for', () => {
-    expect(studentLoanExpectedInTaxYear(owner, 2025, plan2)).toBe(0);
+    expect(studentLoanExpectedInTaxYear(sample, 2025, plan2)).toBe(0);
   });
 
   it('gives no figure when a payslip is not a number, rather than skipping it', () => {
-    expect(studentLoanExpectedInTaxYear([...owner, slip({ id: 'bad', payDate: '2026-11-30', gross: Number.NaN })], 2026, plan2))
+    expect(studentLoanExpectedInTaxYear([...sample, slip({ id: 'bad', payDate: '2026-11-30', gross: Number.NaN })], 2026, plan2))
       .toBeUndefined();
   });
 
@@ -343,12 +344,12 @@ describe('studentLoanExpectedInTaxYear', () => {
 
 describe('findDuplicatePayslip', () => {
   const existing = [
-    slip({ id: 'oi-nov', payDate: '2026-11-30', employer: 'HarbourRobotics' }),
+    slip({ id: 'hr-nov', payDate: '2026-11-30', employer: 'HarbourRobotics' }),
     slip({ id: 'anon-oct', payDate: '2026-10-31', employer: undefined }),
   ];
 
   it('matches same pay date and employer case-insensitively with trimming', () => {
-    expect(findDuplicatePayslip(existing, { payDate: '2026-11-30', employer: ' harbourrobotics ' })?.id).toBe('oi-nov');
+    expect(findDuplicatePayslip(existing, { payDate: '2026-11-30', employer: ' harbourrobotics ' })?.id).toBe('hr-nov');
   });
 
   it('matches when both employers are blank', () => {
@@ -356,7 +357,7 @@ describe('findDuplicatePayslip', () => {
   });
 
   it('ignores the row currently being edited', () => {
-    expect(findDuplicatePayslip(existing, { payDate: '2026-11-30', employer: 'HarbourRobotics', excludeId: 'oi-nov' })).toBeUndefined();
+    expect(findDuplicatePayslip(existing, { payDate: '2026-11-30', employer: 'HarbourRobotics', excludeId: 'hr-nov' })).toBeUndefined();
   });
 
   it('does not match a different employer on the same date', () => {
@@ -364,16 +365,16 @@ describe('findDuplicatePayslip', () => {
   });
 
   it('matches same month and employer when monthFallback is enabled for placeholder dates', () => {
-    expect(findDuplicatePayslip(existing, { payDate: '2026-11-01', employer: 'HarbourRobotics', monthFallback: true })?.id).toBe('oi-nov');
+    expect(findDuplicatePayslip(existing, { payDate: '2026-11-01', employer: 'HarbourRobotics', monthFallback: true })?.id).toBe('hr-nov');
     expect(findDuplicatePayslip(existing, { payDate: '2026-11-01', employer: 'HarbourRobotics', monthFallback: false })).toBeUndefined();
   });
 
   it('matches same pay date, gross, and net even when employer name differs', () => {
-    expect(findDuplicatePayslip(existing, { payDate: '2026-11-30', employer: 'Ellery', gross: 4000, net: 2800 })?.id).toBe('oi-nov');
+    expect(findDuplicatePayslip(existing, { payDate: '2026-11-30', employer: 'Ellery', gross: 4000, net: 2800 })?.id).toBe('hr-nov');
   });
 
   it('matches same month, gross, and net when monthFallback is enabled even if employer differs', () => {
-    expect(findDuplicatePayslip(existing, { payDate: '2026-11-01', employer: 'Ellery', gross: 4000, net: 2800, monthFallback: true })?.id).toBe('oi-nov');
+    expect(findDuplicatePayslip(existing, { payDate: '2026-11-01', employer: 'Ellery', gross: 4000, net: 2800, monthFallback: true })?.id).toBe('hr-nov');
   });
 });
 

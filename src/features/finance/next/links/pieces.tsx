@@ -97,7 +97,7 @@ export function MonthBars({ bars, today, onPick, tall, first }: {
         </div>
         <div role="group" aria-label={`${bars.what} by month`} className={cn('relative flex min-w-0 flex-1', height)}>
           {ticks.map(tick => <span key={tick} aria-hidden="true" className={cn('absolute inset-x-0 border-t', tick === 0 ? 'border-input' : 'border-border')} style={{ bottom: `${at(tick)}%` }} />)}
-          {months.map(({ month, value, limit, over }, i) => {
+          {months.map(({ month, value, limit, over, expected }, i) => {
             const chosen = month === on;
             const bad = value < 0 || (over ?? (limit !== undefined && value > limit));
             return (
@@ -105,18 +105,19 @@ export function MonthBars({ bars, today, onPick, tall, first }: {
                 key={month}
                 type="button"
                 aria-pressed={chosen}
-                aria-label={`${monthName(month, today)}: ${money(value)}${limit === undefined ? '' : `, budget ${money(limit)}`}`}
+                aria-label={`${monthName(month, today)}: ${money(value)}${expected ? ' expected' : ''}${limit === undefined ? '' : `, budget ${money(limit)}`}`}
                 onClick={() => onPick(month)}
                 className={cn('group relative h-full !min-w-0 flex-1 rounded-lg', FOCUS)}
               >
                 <span
                   className={cn(
                     'absolute inset-x-[14%] transition-colors duration-150', value < 0 ? 'rounded-b-md' : 'rounded-t-md',
-                    chosen ? (bad ? 'bg-destructive' : 'bg-chart-2') : 'bg-input [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-muted-foreground/50',
+                    // Not paid yet, so paler; striped would read as written off.
+                    expected && 'opacity-50', chosen ? (bad ? 'bg-destructive' : 'bg-chart-2') : 'bg-input [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-muted-foreground/50',
                   )}
                   style={{ bottom: `${at(Math.min(0, value))}%`, height: `${(Math.abs(value) / (high - low)) * 100}%` }}
                 />
-                {limit !== undefined && <span aria-hidden="true" className="absolute inset-x-[4%] border-t-2 border-foreground/60" style={{ bottom: `${at(at0(limit))}%` }} />}
+                {limit !== undefined && <span aria-hidden="true" className="absolute inset-x-0 border-t-2 border-foreground/60" style={{ bottom: `${at(at0(limit))}%` }} />}
                 {chosen && !tall && (
                   <b
                     aria-hidden="true"
@@ -129,9 +130,16 @@ export function MonthBars({ bars, today, onPick, tall, first }: {
           })}
         </div>
       </div>
-      <div aria-hidden="true" className="ml-12 flex text-xs text-muted-foreground">
-        {months.map(({ month }) => <span key={month} className={cn('min-w-0 flex-1 text-center', month === on && 'font-bold text-foreground')}>{monthName(month, month)[0]}</span>)}
+      {/* Three letters where twelve of them fit side by side, else one. */}
+      <div aria-hidden="true" className="ml-12 [container-type:inline-size]">
+        <div className="flex text-xs tracking-tight text-muted-foreground">
+          {months.map(({ month }) => {
+            const name = monthName(month, month);
+            return <span key={month} className={cn('min-w-0 flex-1 text-center', month === on && 'font-bold text-foreground')}>{name[0]}<span className="hidden [@container(min-width:15.75rem)]:inline">{name.slice(1, 3)}</span></span>;
+          })}
+        </div>
       </div>
+      {months.some(m => m.expected) && <p className="mt-1 text-xs text-muted-foreground">Paler: still to come.</p>}
     </figure>
   );
 }

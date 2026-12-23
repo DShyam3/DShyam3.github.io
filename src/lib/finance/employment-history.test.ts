@@ -483,23 +483,24 @@ describe('linkRolesToPay', () => {
 
 describe('jobPackage', () => {
   const pkg = (): EmploymentRecord =>
-    only(series(['2026-06', '2026-07', '2026-08'], [1111.11, 1111.11, 1111.11], { pensionEmployee: 111.11, pensionEmployer: 111.11 }));
+    only(series(['2026-06', '2026-07', '2026-08'], [4166.67, 4166.67, 4166.67], { pensionEmployee: 208.33, pensionEmployer: 450 }));
 
   it('takes the sacrificed amount out of the employer figure', () => {
-    expect(jobPackage(pkg(), { salarySacrifice: true, benefitsAnnual: 1111.11 })).toEqual({
-      salary: 11111.11,
-      employerPensionMonthly: 111.11,
-      employerPensionPercent: 5.38,
-      employerPensionAnnual: 1111.11,
-      sacrificedMonthly: 111.11,
-      benefitsAnnual: 1111.11,
-      total: 11111.11,
+    // 450 - 208.33 = 241.67 (5.8% of 4,166.67); total is 50,000.04 + 2,900.04 + 1,800.
+    expect(jobPackage(pkg(), { salarySacrifice: true, benefitsAnnual: 1800 })).toEqual({
+      salary: 50000.04,
+      employerPensionMonthly: 241.67,
+      employerPensionPercent: 5.8,
+      employerPensionAnnual: 2900.04,
+      sacrificedMonthly: 208.33,
+      benefitsAnnual: 1800,
+      total: 54700.08,
     });
   });
 
   it('uses the printed employer figure without salary sacrifice', () => {
     const j = jobPackage(pkg(), { salarySacrifice: false });
-    expect(j).toMatchObject({ employerPensionMonthly: 111.11, employerPensionAnnual: 1111.11, sacrificedMonthly: null, benefitsAnnual: 0 });
+    expect(j).toMatchObject({ employerPensionMonthly: 450, employerPensionAnnual: 5400, sacrificedMonthly: null, benefitsAnnual: 0 });
   });
 
   it('does not subtract when the employer figure is below the employee one', () => {

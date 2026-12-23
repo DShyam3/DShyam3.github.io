@@ -192,7 +192,7 @@ export function PaymentList({ transactions, filter, start, months, guesses, poss
 
   return (
     <section ref={measure} aria-label="Payments" className="min-w-0">
-      <div ref={list} className={cn('flex min-w-0 flex-col gap-4 [container-type:inline-size]', wide && cn(CARD, 'p-6'))}>
+      <div ref={list} className={cn('flex min-w-0 flex-col gap-4 [container-type:inline-size]', wide && cn(CARD, 'p-4 sm:p-6'))}>
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h2 className="text-base font-bold">{when} · {rows.length.toLocaleString('en-GB')} {rows.length === 1 ? 'payment' : 'payments'}</h2>
           {rows.length > 0 && (picking ? (
@@ -325,7 +325,7 @@ export function PaymentList({ transactions, filter, start, months, guesses, poss
         ) : (
           // A day only holds together while the list is in date order.
           (sort === 'newest' || sort === 'oldest' ? paymentDays(rows, ledgerAmounts, drawn) : [{ date: '', rows: visible, spent: 0 }]).map(day => (
-            <section key={day.date} className={cn(CARD, 'px-4 py-3')} aria-label={day.date ? longDay(day.date, true) : 'Payments'}>
+            <section key={day.date} className={cn(CARD, 'px-4 sm:px-6 py-3')} aria-label={day.date ? longDay(day.date, true) : 'Payments'}>
               {day.date && (
                 <div className="flex items-baseline justify-between gap-3 text-xs text-muted-foreground">
                   <h3 className="font-bold"><ThingName thing={dayKey(day.date)}>{longDay(day.date, !month)}</ThingName></h3>

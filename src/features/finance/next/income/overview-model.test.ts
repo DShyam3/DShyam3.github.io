@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Payslip, PayslipTotals } from '@/lib/finance/payslip';
 import {
-  axisMoney, barHeights, daysUntilText, moneyTicks, sharePercent, employerInitials, monthlyPay, payBar, paydayMoveNote, payShare, percentOf, taxMonthIndex,
+  axisMoney, daysUntilText, moneyTicks, sharePercent, employerInitials, monthlyPay, payBar, paydayMoveNote, payShare, percentOf, taxMonthIndex,
 } from './overview-model';
 
 const slip = (payDate: string, gross: number, net: number): Payslip => ({
@@ -62,16 +62,6 @@ describe('taxMonthIndex', () => {
     expect(taxMonthIndex('2027-04-06', 2026)).toBe(-1);
     expect(taxMonthIndex('2026-04-05', 2026)).toBe(-1);
     expect(taxMonthIndex('nonsense', 2026)).toBe(-1);
-  });
-});
-
-describe('barHeights', () => {
-  it('scales to the tallest and survives all zeros', () => {
-    expect(barHeights([{ label: 'a', kind: 'actual', value: 50, extra: 0 }, { label: 'b', kind: 'actual', value: 100, extra: 0 }])).toEqual([50, 100]);
-    expect(barHeights([{ label: 'a', kind: 'none', value: 0, extra: 0 }])).toEqual([0]);
-  });
-  it('scales to an axis top when given one', () => {
-    expect(barHeights([{ label: 'a', kind: 'actual', value: 3000, extra: 0 }], 4000)).toEqual([75]);
   });
 });
 

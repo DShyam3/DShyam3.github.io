@@ -43,7 +43,8 @@ const taxYearMonthPosition = (calendarMonth: number): number => (calendarMonth >
 
 
 /**
- * 9% of income above the threshold, per month, rounded to pence.
+ * 9% of income above the threshold, per month, rounded down to whole pounds
+ * as payroll does.
  *
  * Zero whenever there is nothing to collect: salary at or below the
  * threshold, or a non-positive salary or rate.
@@ -54,13 +55,14 @@ export const studentLoanMonthlyRepayment = (
   ratePercent: number,
 ): number => {
   if (annualSalary <= 0 || ratePercent <= 0 || annualSalary <= threshold) return 0;
-  return round2(((annualSalary - threshold) * (ratePercent / 100)) / 12);
+  // The hair on top keeps a figure that is exactly a whole pound from landing a penny under it.
+  return Math.floor(((annualSalary - threshold) * (ratePercent / 100)) / 12 + 1e-9);
 };
 
 export interface TaxYearIncome {
   taxYear: number;
   income: number;
-  basis: 'actual' | 'annualised' | 'projected';
+  basis: 'actual' | 'projected';
   /** Count of payslips that fed `income` (0 for a projected year with none yet). */
   payslips: number;
 }
@@ -68,10 +70,9 @@ export interface TaxYearIncome {
 /**
  * Income per UK tax year (6 April–5 April) from payslips, assuming monthly pay.
  *
- * - A past tax year (not the one containing `today`) with 12 or more
- *   payslips: sum of gross, `'actual'`.
- * - A past tax year with fewer: sum ÷ count × 12, `'annualised'` — a partial
- *   year's sum would understate income.
+ * - A past tax year (not the one containing `today`): sum of gross,
+ *   `'actual'`. Fewer than 12 payslips are not scaled up: SLC goes by what the
+ *   year paid, and a job that started in November paid five months of it.
  * - The tax year containing `today`: sum of gross so far + `currentAnnualSalary`
  *   ÷ 12 × the number of monthly pay dates still to come in that tax year
  *   after the latest payslip's month, up to March — `'projected'`. Always
@@ -80,7 +81,7 @@ export interface TaxYearIncome {
  *
  * Ignores payslips with a non-finite or negative gross — excluded, not
  * counted as zero (AGENTS.md rule 4). Sorted by `taxYear`. A tax year other
- * than the one containing `today` is treated as "past" (actual/annualised)
+ * than the one containing `today` is treated as "past"
  * regardless of whether it is actually before or after it; the brief this
  * was built from only specifies those two cases, and a payslip dated after
  * `today` is left to fall into whichever bucket its date lands in rather
@@ -111,13 +112,7 @@ export const incomeByTaxYear = (
   const results: TaxYearIncome[] = [];
   for (const [ty, entry] of byYear) {
     if (ty === currentTaxYear) continue;
-    const income = entry.count >= 12 ? entry.sum : (entry.sum / entry.count) * 12;
-    results.push({
-      taxYear: ty,
-      income: round2(income),
-      basis: entry.count >= 12 ? 'actual' : 'annualised',
-      payslips: entry.count,
-    });
+    results.push({ taxYear: ty, income: round2(entry.sum), basis: 'actual', payslips: entry.count });
   }
 
   const currentEntry = byYear.get(currentTaxYear);
@@ -154,9 +149,20 @@ export interface StudentLoanAssumptions {
   upperInterestThreshold: number;
   /** CPI, % a year — used only to deflate figures into today's money. */
   inflation: number;
-  /** % a year uprating applied each April to `threshold` AND `upperInterestThreshold`. */
+  /** % a year uprating applied each April to `threshold` AND `upperInterestThreshold`, from the end of any freeze. */
   thresholdGrowth: number;
 }
+
+/**
+ * Plan 2's thresholds, for repaying and for interest, are held at their
+ * 2026-27 amounts for 2027-28 to 2029-30 (Budget 2025, section 1.3). The first
+ * tax year they rise again.
+ */
+const PLAN2_THRESHOLDS_RISE_FROM = 2030;
+
+/** @internal How many April rises lie between a threshold's own tax year and another; fewer than 0 before it. */
+export const thresholdRises = (plan: StudentLoanPlanKey, from: number, to: number): number =>
+  plan === 'plan2' && to > from ? Math.max(0, to - Math.max(from, PLAN2_THRESHOLDS_RISE_FROM - 1)) : to - from;
 
 /**
  * Published figures as at September 2026 (gov.uk "what you pay"): RPI 4.1%,
@@ -173,6 +179,9 @@ export const STUDENT_LOAN_DEFAULT_ASSUMPTIONS: StudentLoanAssumptions = {
   inflation: 2.5,
   thresholdGrowth: 2.5,
 };
+
+/** For days no published rate covers: RPI in step with prices. This year's 4.1% for 28 years, beside prices rising 2.5%, overstated them. */
+export const STUDENT_LOAN_LATER_ASSUMPTIONS: StudentLoanAssumptions = { ...STUDENT_LOAN_DEFAULT_ASSUMPTIONS, rpi: STUDENT_LOAN_DEFAULT_ASSUMPTIONS.inflation };
 
 /** SLC published interest parameters from a date (stored as rows in finance_student_loan_rates). */
 export interface StudentLoanRateRow {

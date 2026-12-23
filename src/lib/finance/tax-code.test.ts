@@ -7,9 +7,8 @@ describe('allowanceFromTaxCode', () => {
   });
 
   it('reads an emergency code in every way payslips print it', () => {
-    // The owner's payslip prints 1111LX.
-    for (const code of ['1111LX', '1111L X', '1111L M1', '1111LW1', '1111L W1/M1', ' 1111lx ']) {
-      expect(allowanceFromTaxCode(code)).toEqual({ allowance: 11111, nonCumulative: true });
+    for (const code of ['1100LX', '1100L X', '1100L M1', '1100LW1', '1100L W1/M1', ' 1100lx ']) {
+      expect(allowanceFromTaxCode(code)).toEqual({ allowance: 11000, nonCumulative: true });
     }
   });
 

@@ -5,7 +5,7 @@ import type { UserHoliday } from '@/lib/finance';
 import type { OptimalHolidayBridge } from '@/lib/finance/holiday-planner';
 import { cn } from '@/lib/utils';
 import { PAY } from '../calendar/calendar-model';
-import { DayFace, HeadButton, Key, MonthHead, SQUARE, STEP, Strip, Swatch, WeekDays } from '../calendar/parts';
+import { DayFace, DayMarks, HeadButton, Key, MonthHead, SQUARE, STEP, Strip, Swatch, WeekDays } from '../calendar/parts';
 import { PRESS, ThingFace, ThingLink } from '../links/pieces';
 import { dayKey } from '../links/things';
 import { CARD } from '../ui';
@@ -255,7 +255,7 @@ function MonthPane({ month, days, bands, pick, onPick, onPress, onStep, onDay, t
                       setCursor(day.iso);
                       onPress(day.iso);
                     }}
-                    className={cn(SQUARE, 'h-12')}
+                    className={cn(SQUARE, 'min-h-12 justify-start pb-1')}
                   >
                     <DayFace
                       number={day.day}
@@ -265,8 +265,8 @@ function MonthPane({ month, days, bands, pick, onPick, onPress, onStep, onDay, t
                       today={day.today}
                       bold={COSTS.has(day.kind)}
                       quiet={day.weekend || day.bank !== null}
-                      marks={paydays.has(day.iso) ? [PAY] : []}
                     />
+                    {paydays.has(day.iso) && <DayMarks marks={[PAY]} />}
                   </button>
                 );
               })}

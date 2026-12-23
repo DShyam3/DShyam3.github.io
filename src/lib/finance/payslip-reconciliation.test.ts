@@ -96,7 +96,7 @@ describe('unambiguousPayslipMatches', () => {
     transactionId: string,
     daysApart = 0,
   ): PayslipTransactionCandidate => ({
-    payslipId, transactionId, daysApart, date: '2023-01-27', name: 'NORTHWIND', amount: -1111.11, employerMentioned: true,
+    payslipId, transactionId, daysApart, date: '2023-02-24', name: 'NORTHWIND', amount: -1200, employerMentioned: true,
   });
 
   it('offers each unlinked payslip whose only candidate landed on the pay date', () => {

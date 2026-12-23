@@ -25,7 +25,7 @@ import { ThingName } from '../links/pieces';
 import { keyOf } from '../links/things';
 import { PageHead } from '../PageHead';
 import { dayLabel } from '../today/today-model';
-import { CARD, LINK, Tile } from '../ui';
+import { CARD, LINK, STACK, Tile } from '../ui';
 import { BillsMonths } from './BillsMonths';
 import { dearestMonth, laterBills, monthRows, monthsAhead, type BillRow, type BillRowStatus } from './bills-model';
 
@@ -198,7 +198,7 @@ export default function BillsPage({
     .join(', ');
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 [container-type:inline-size]">
+    <div className={STACK}>
       <PageHead subtitle={noBills ? `${month} ${today.slice(0, 4)}` : `${month} ${today.slice(0, 4)} · ${rows.length} ${rows.length === 1 ? 'bill' : 'bills'}`}>
         <Button className="h-11 max-sm:w-11 max-sm:px-0" aria-label="Add bill" disabled={busy} onClick={onOpenAddModal}>
           <Plus aria-hidden="true" />
@@ -206,7 +206,7 @@ export default function BillsPage({
         </Button>
       </PageHead>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 [@container(min-width:56rem)]:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
         <Tile label="Left to pay" value={notReady ? '–' : formatGBP(totals.left)} detail={notReady ?? (nextUp || 'Nothing left this month')} />
         <Tile
           label="Paid"

@@ -551,6 +551,7 @@ export type Database = {
           category_id: string
           created_at: string
           emoji: string | null
+          every_weeks: number | null
           id: string
           is_default: boolean
           is_template: boolean
@@ -567,6 +568,7 @@ export type Database = {
           category_id: string
           created_at?: string
           emoji?: string | null
+          every_weeks?: number | null
           id: string
           is_default?: boolean
           is_template?: boolean
@@ -582,6 +584,7 @@ export type Database = {
           category_id?: string
           created_at?: string
           emoji?: string | null
+          every_weeks?: number | null
           id?: string
           is_default?: boolean
           is_template?: boolean

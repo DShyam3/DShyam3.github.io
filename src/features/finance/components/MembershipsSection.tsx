@@ -79,7 +79,7 @@ export default function MembershipsSection() {
   return (
     <section
       aria-labelledby="memberships"
-      className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-5')}
+      className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-6')}
       // One width for every fee, so the figures and the bars line up. The type is one width too.
       style={{ '--fee': `${Math.max(4, ...rows.map(r => pounds(r.membership.annualFee).length))}ch` } as CSSProperties}
     >

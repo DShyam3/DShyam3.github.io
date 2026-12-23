@@ -1,5 +1,8 @@
 import { useMemo, useRef } from 'react';
 
+/** On a touch screen, focus in a box brings the keyboard up over what has just opened. */
+export const focusOpensKeyboard = (): boolean => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
 /**
  * Shared sheets and dialogs not yet closed, content element to opener. An
  * entry outlives its content by a tick, until the close handler runs.
@@ -110,6 +113,10 @@ export function useOpenerFocus(
       const opener = trigger ?? returnFocus.remember(handedOff);
       if (opener) openers.set(content, opener);
       onOpenAutoFocus?.(event);
+      if (!event.defaultPrevented && focusOpensKeyboard()) {
+        event.preventDefault();
+        content.focus({ preventScroll: true });
+      }
     },
     onCloseAutoFocus: (event: Event) => {
       openers.delete(event.target as Element);

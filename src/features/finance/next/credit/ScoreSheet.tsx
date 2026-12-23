@@ -9,6 +9,7 @@ import { bandName, BUREAU_NAMES, scoreBefore, scoreOn, typedScore } from '@/lib/
 import { toISODate } from '@/lib/finance/dates';
 import type { CreditBureauConfig, CreditScoreEntry } from '@/lib/finance/types';
 import { formatDayMonth } from '@/lib/format-date';
+import { focusOpensKeyboard } from '@/components/layout/useReturnFocus';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { editedFields } from '../../save-safety';
@@ -75,8 +76,8 @@ export function ScoreSheet({ target, open, onOpenChange, onDelete, saving, log, 
     <Sheet open={open} onOpenChange={onOpenChange}>
       <PillCardContent
         aria-describedby={undefined}
-        // Straight to typing for a new month. One score may be opened only to read its report, so no keyboard there.
-        onOpenAutoFocus={e => { e.preventDefault(); (editing ? heading.current : form.current?.querySelector<HTMLElement>('[inputmode]'))?.focus({ preventScroll: true }); }}
+        // Straight to typing for a new month, unless that brings a keyboard up over the scores. One score may be opened only to read its report.
+        onOpenAutoFocus={e => { e.preventDefault(); (editing || focusOpensKeyboard() ? heading.current : form.current?.querySelector<HTMLElement>('[inputmode]'))?.focus({ preventScroll: true }); }}
       >
         <SheetTitle ref={heading} tabIndex={-1} className="text-base font-bold outline-none">{target === 'new' ? `Log ${month}` : `${BUREAU_NAMES[target.bureau]} score`}</SheetTitle>
         {target !== 'new' && !editing ? <p className="text-sm text-muted-foreground">This score has been deleted.</p> : (

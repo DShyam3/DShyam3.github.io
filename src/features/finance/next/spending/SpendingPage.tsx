@@ -12,7 +12,7 @@ import { useThings } from '../links/context';
 import { FOCUS, MonthBars, PRESS, ShareBar, ThingFace } from '../links/pieces';
 import { addMonths, categoryKey, keyOf, monthName, type ThingKey } from '../links/things';
 import { PageHead } from '../PageHead';
-import { CARD, FIGURE, LINK } from '../ui';
+import { CARD, FIGURE, LINK, STACK } from '../ui';
 import { filterPayments, guessedCategories, monthRange, paymentMonths, wholeMonth, type PaymentFilter } from './activity-model';
 import { KINDS, PaymentList } from './PaymentList';
 import {
@@ -114,7 +114,7 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
   const letGo = (next: Partial<PaymentFilter>) => { change(next); figure.current?.focus({ preventScroll: true }); };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 [container-type:inline-size] lg:gap-6">
+    <div className={STACK}>
       <PageHead subtitle={null}>
         <Pill to={pathForTab('review')} label="Review" note={toReview > 0 && toReview.toLocaleString('en-GB')} />
         <Pill to={pathForTab('recurrings')} label="Bills" note={bills && bills.of > bills.value && <>{formatGBP(bills.of - bills.value)}<span className="max-sm:sr-only"> to pay</span></>} />

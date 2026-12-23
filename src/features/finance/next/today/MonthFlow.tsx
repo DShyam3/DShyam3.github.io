@@ -50,7 +50,7 @@ export function MonthFlow({ money: flow, faces, today, unavailable }: {
   ];
 
   return (
-    <section aria-label={`${name}'s money`} className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-5 sm:p-6')}>
+    <section aria-label={`${name}'s money`} className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <h2 className="text-base font-bold">{name}’s money</h2>
       {unavailable || rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{unavailable ? `${unavailable}, so the month is not drawn.` : 'Your pay, bills and spending show here once there are some.'}</p>
@@ -80,7 +80,8 @@ export function MonthFlow({ money: flow, faces, today, unavailable }: {
                       <span className="text-xs text-muted-foreground">{row.toCome <= 0 ? 'all gone' : row.gone > 0 ? `${formatWholeGBP(row.toCome)} to come` : 'to come'}</span>
                     )}
                   </span>
-                  <Faces faces={row.faces} />
+                  {/* No room for them beside the amount on the narrowest phones. */}
+                  <span className="contents [@container(max-width:20rem)]:hidden"><Faces faces={row.faces} /></span>
                   <span className={cn('min-w-16 text-right font-bold tabular-nums', row.bad && 'text-destructive')}>{formatWholeGBP(row.gone + row.toCome)}</span>
                 </>
               );

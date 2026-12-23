@@ -52,6 +52,7 @@ import {
   type TransactionNettingKind,
 } from '@/lib/finance';
 import { buildBudgets, datedBudgets, readHistory } from '@/lib/finance/budget-carry';
+import { heldByGoals } from '@/lib/finance/goal-plan';
 import { applyTransactionSplits, liveSplits, type SplitPart, type StoredSplitPart } from '@/lib/finance/tx-splits';
 import {
   findAutoInternalSingleLegs,
@@ -2158,7 +2159,7 @@ function useProvideFinanceData() {
             .order('date').order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_budget_categories').select('id, is_default, is_template, name, budgeted, group_type, emoji, budget_history', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_budget_items').select('id, is_default, is_template, category_id, name, budgeted, spent, linked_account_id, emoji, provider', { count: 'exact' }))
+          selectAllPages((from, to) => scoped(supabase.from('finance_budget_items').select('id, is_default, is_template, category_id, name, budgeted, spent, linked_account_id, emoji, provider, every_weeks', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_recurring_bills').select('id, is_default, name, amount, due_date, is_paid, frequency, due_month, emoji, category, tag, linked_budget_item_id, linked_account_id, pays_account_id, provider, status, detection_key, last_paid_date, paid_for_due_date', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
@@ -2487,7 +2488,8 @@ function useProvideFinanceData() {
               spent: Number(item.spent) || 0,
               linkedAccountId: item.linked_account_id || undefined,
               emoji: item.emoji || undefined,
-              provider: item.provider || undefined
+              provider: item.provider || undefined,
+              everyWeeks: item.every_weeks ?? undefined,
             }));
           return {
             id: cat.id,
@@ -3682,9 +3684,9 @@ function useProvideFinanceData() {
   const budgets = useMemo(
     () => buildBudgets(
       paymentsFailed ? budgetCategories.map(c => ({ ...c, history: undefined })) : budgetCategories,
-      makeBudgetMath(settings.activeSavingsTypes, [], []).getCategoryBudget, categoryLedger, recurringToday,
+      makeBudgetMath(settings.activeSavingsTypes, [], [], goals).getCategoryBudget, categoryLedger, recurringToday, heldByGoals(goals),
     ),
-    [budgetCategories, paymentsFailed, settings.activeSavingsTypes, categoryLedger, recurringToday],
+    [budgetCategories, paymentsFailed, settings.activeSavingsTypes, goals, categoryLedger, recurringToday],
   );
   /** Changed budgets, ready to show and save: every change to a budget goes through this. Dated when saved: a page left open past midnight must not rewrite last month's. */
   const datedBudget = (next: BudgetCategory[]) => datedBudgets(budgetCategories, next, paymentsFailed ? null : categoryLedger, todayInLocalTimezone());

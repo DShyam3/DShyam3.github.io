@@ -246,15 +246,15 @@ describe('parsePayslipText — competing date labels', () => {
   it('prefers the day paid over the day it appears at HMRC', () => {
     // One layout states both, two days apart. The pay day is the record.
     const both = `
-      Payment date on HMRC Personal Tax Account will show as 28/05/2023
-      1111111 Pay Day 26/05/2023
+      Payment date on HMRC Personal Tax Account will show as 27/09/2024
+      1000001 Pay Day 25/09/2024
       Net Pay 1,200.00
     `;
-    expect(parsePayslipText(both).payDate).toBe('2023-05-26');
+    expect(parsePayslipText(both).payDate).toBe('2024-09-25');
   });
 
   it('takes a payment date when there is no pay day', () => {
-    expect(parsePayslipText('Payment date 28/05/2023').payDate).toBe('2023-05-28');
+    expect(parsePayslipText('Payment date 27/09/2024').payDate).toBe('2024-09-27');
   });
 
   it('reads a Pay Day label, which an earlier version missed entirely', () => {
@@ -269,15 +269,15 @@ describe('parsePayslipText — a bare Earnings total', () => {
     // reader fell through to Gross Pay -- which here is the year to date.
     const leaver = `
       Earnings Units Rate Amount Deductions Amount
-      Base Pay 1,111.11 Tax (Code 1257L) 11.11
-      Total Hours 1.25 Earnings 1,111.11 Total Deductions 111.11
+      Base Pay 1,200.00 Tax (Code 1257L) 60.00
+      Total Hours 1.25 Earnings 1,210.50 Total Deductions 90.00
       Running Totals Amount Paid
-      Gross Pay 1,111.11 Deductions 111.11
-      Taxable Pay 1,111.11 Net Pay 1,111.11
+      Gross Pay 6,500.00 Deductions 90.00
+      Taxable Pay 6,500.00 Net Pay 1,120.50
     `;
     const parsed = parsePayslipText(leaver);
-    expect(parsed.gross).toBe(1111.11);
-    expect(parsed.net).toBe(1111.11);
+    expect(parsed.gross).toBe(1210.5);
+    expect(parsed.net).toBe(1120.5);
   });
 
   it('ignores the column heading, which has no figure after it', () => {
@@ -287,9 +287,9 @@ describe('parsePayslipText — a bare Earnings total', () => {
 
 describe('parsePayslipText — a payslip that never says "net"', () => {
   it('reads Total Amount Paid as net', () => {
-    const parsed = parsePayslipText('Total Gross Pay 111.11\nTotal Amount Paid 111.11');
-    expect(parsed.net).toBe(111.11);
-    expect(parsed.gross).toBe(111.11);
+    const parsed = parsePayslipText('Total Gross Pay 315.40\nTotal Amount Paid 315.40');
+    expect(parsed.net).toBe(315.4);
+    expect(parsed.gross).toBe(315.4);
   });
 
   it('reads a hyphenated month, which an earlier version missed', () => {
@@ -410,9 +410,9 @@ describe('parsePayslipText — student loan vocabulary', () => {
   });
 
   it('does not mistake an NI number starting with SL for a student loan', () => {
-    const parsed = parsePayslipText('NI Number SL 111111A Net Pay 1,111.11');
+    const parsed = parsePayslipText('NI Number SL 123456A Net Pay 1,234.50');
     expect(parsed.studentLoan).toBeUndefined();
-    expect(parsed.net).toBe(1111.11);
+    expect(parsed.net).toBe(1234.5);
   });
 });
 
@@ -654,33 +654,33 @@ describe('parsePayslipText — benefit deductions', () => {
 
   it('parses payrolled BIKs (same benefit in Payments and Deductions) and Ers Pension beside YTD', () => {
     const harbourRobotics = `
-      Company Name : Harbour Robotics Ltd Department : 1111 Robotics
-      Salary 1,111.11 Tax 111.11
-      Pension Salary Sacr... -111.11 National Insurance 111.11
-      Dental Insurance 11.11 Dental Insurance 11.11
-      Medical Insurance 111.11 Medical Insurance 111.11
-      Travel Insurance 7.78 Travel Insurance 7.78
-      Student Loan Plan 2 111.11
-      Taxable Pay 1,111.11 Taxable Pay 11,111.11
-      Ers NIC TP: 111.11 Ers NIC YTD: 1,111.11
-      Ers Pension TP: 111.11 Ers Pension YTD: 1,111.11
-      Pay Date 30/11/2026 Net Pay 1,111.11
+      Company Name : Harbour Robotics Ltd Department : 2040 Engineering
+      Salary 4,000.00 Tax 600.00
+      Pension Salary Sacr... -200.00 National Insurance 250.00
+      Dental Insurance 30.00 Dental Insurance 30.00
+      Medical Insurance 90.00 Medical Insurance 90.00
+      Travel Insurance 5.00 Travel Insurance 5.00
+      Student Loan Plan 2 120.00
+      Taxable Pay 3,925.00 Taxable Pay 23,550.00
+      Ers NIC TP: 500.00 Ers NIC YTD: 3,000.00
+      Ers Pension TP: 400.00 Ers Pension YTD: 1,600.00
+      Pay Date 30/09/2026 Net Pay 2,830.00
     `;
     const parsed = parsePayslipText(harbourRobotics);
     expect(parsed.employer).toBe('Harbour Robotics Ltd');
-    expect(parsed.payDate).toBe('2026-11-30');
-    expect(parsed.gross).toBe(1111.11);
-    expect(parsed.incomeTax).toBe(111.11);
-    expect(parsed.nationalInsurance).toBe(111.11);
-    expect(parsed.pensionEmployee).toBe(111.11);
-    expect(parsed.pensionEmployer).toBe(111.11);
-    expect(parsed.studentLoan).toBe(111);
+    expect(parsed.payDate).toBe('2026-09-30');
+    expect(parsed.gross).toBe(4000);
+    expect(parsed.incomeTax).toBe(600);
+    expect(parsed.nationalInsurance).toBe(250);
+    expect(parsed.pensionEmployee).toBe(200);
+    expect(parsed.pensionEmployer).toBe(400);
+    expect(parsed.studentLoan).toBe(120);
     expect(parsed.otherDeductions).toBeUndefined();
-    expect(parsed.net).toBe(1111.11);
+    expect(parsed.net).toBe(2830);
     expect(parsed.payrolledBenefits).toEqual([
-      { label: 'Dental Insurance', monthlyAmount: 11.11 },
-      { label: 'Medical Insurance', monthlyAmount: 111 },
-      { label: 'Travel Insurance', monthlyAmount: 7.78 },
+      { label: 'Dental Insurance', monthlyAmount: 30 },
+      { label: 'Medical Insurance', monthlyAmount: 90 },
+      { label: 'Travel Insurance', monthlyAmount: 5 },
     ]);
   });
 });

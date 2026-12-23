@@ -540,8 +540,8 @@ describe('cashRateOf', () => {
 
 describe('payslips to match', () => {
   it('surfaces clear payslip-to-bank matches as an info alert', () => {
-    const a = deriveAlerts({ ...base, payslipsToMatch: { count: 2, total: 1111.111 } }, '2026-12-21');
-    expect(a).toEqual([{ code: 'payslips_to_match', severity: 'info', count: 2, total: 1111.11 }]);
+    const a = deriveAlerts({ ...base, payslipsToMatch: { count: 2, total: 5660.004 } }, '2026-12-21');
+    expect(a).toEqual([{ code: 'payslips_to_match', severity: 'info', count: 2, total: 5660 }]);
   });
 
   it('stays quiet when no payslips wait to be matched', () => {
@@ -551,7 +551,7 @@ describe('payslips to match', () => {
 
 describe('tax code check', () => {
   it('detects UK emergency and non-cumulative tax codes without false positives', () => {
-    expect(isEmergencyTaxCode('1111LX')).toBe(true);
+    expect(isEmergencyTaxCode('1100LX')).toBe(true);
     expect(isEmergencyTaxCode('1257L W1')).toBe(true);
     expect(isEmergencyTaxCode('1257LM1')).toBe(true);
     expect(isEmergencyTaxCode('0T')).toBe(true);
@@ -564,25 +564,25 @@ describe('tax code check', () => {
 
   it('warns on an emergency tax code together with monthly tax drift', () => {
     const a = deriveAlerts(
-      { ...base, taxCheck: { taxCode: '1111LX', actualMonthlyTax: 111.11, expectedMonthlyTax: 111 } },
+      { ...base, taxCheck: { taxCode: '1100LX', actualMonthlyTax: 700, expectedMonthlyTax: 600 } },
       '2026-12-21',
     );
     expect(a).toEqual([
       {
         code: 'tax_code_check',
         severity: 'warning',
-        taxCode: '1111LX',
+        taxCode: '1100LX',
         isEmergencyCode: true,
-        actualMonthlyTax: 111.11,
-        expectedMonthlyTax: 111,
-        monthlyDiff: 11.11,
+        actualMonthlyTax: 700,
+        expectedMonthlyTax: 600,
+        monthlyDiff: 100,
       },
     ]);
   });
 
   it('warns on an emergency code even without a payslip comparison', () => {
     const a = deriveAlerts(
-      { ...base, taxCheck: { taxCode: '1257L M1', actualMonthlyTax: null, expectedMonthlyTax: 111 } },
+      { ...base, taxCheck: { taxCode: '1257L M1', actualMonthlyTax: null, expectedMonthlyTax: 600 } },
       '2026-12-21',
     );
     expect(a).toEqual([
@@ -600,7 +600,7 @@ describe('tax code check', () => {
 
   it('warns on material tax drift even on a standard cumulative tax code', () => {
     const a = deriveAlerts(
-      { ...base, taxCheck: { taxCode: '1257L', actualMonthlyTax: 111 + TAX_CODE_DRIFT_MONTHLY_THRESHOLD, expectedMonthlyTax: 111 } },
+      { ...base, taxCheck: { taxCode: '1257L', actualMonthlyTax: 600 + TAX_CODE_DRIFT_MONTHLY_THRESHOLD, expectedMonthlyTax: 600 } },
       '2026-12-21',
     );
     expect(a).toEqual([
@@ -609,8 +609,8 @@ describe('tax code check', () => {
         severity: 'warning',
         taxCode: '1257L',
         isEmergencyCode: false,
-        actualMonthlyTax: 111,
-        expectedMonthlyTax: 111,
+        actualMonthlyTax: 625,
+        expectedMonthlyTax: 600,
         monthlyDiff: 25,
       },
     ]);
@@ -618,7 +618,7 @@ describe('tax code check', () => {
 
   it('stays quiet for a standard code when monthly tax is within tolerance', () => {
     const a = deriveAlerts(
-      { ...base, taxCheck: { taxCode: '1257L', actualMonthlyTax: 111, expectedMonthlyTax: 111 } },
+      { ...base, taxCheck: { taxCode: '1257L', actualMonthlyTax: 605, expectedMonthlyTax: 600 } },
       '2026-12-21',
     );
     expect(a).toEqual([]);

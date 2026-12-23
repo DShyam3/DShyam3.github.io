@@ -175,7 +175,7 @@ function PersonPanel({ person, onLink, panelRef }: { person: Person; onLink: (p:
   const matched = new Set(person.matches.map(m => m.inflowId));
   const unmatched = person.payments.filter(p => p.direction === 'in' && !matched.has(p.id)).slice(0, 6);
   return (
-    <aside ref={panelRef} aria-label={person.name} className={cn(CARD, 'flex min-w-0 scroll-mt-4 flex-col gap-2 p-6 [@container(min-width:58rem)]:col-start-2 [@container(min-width:58rem)]:row-start-1')}>
+    <aside ref={panelRef} aria-label={person.name} className={cn(CARD, 'flex min-w-0 scroll-mt-4 flex-col gap-2 p-4 sm:p-6 [@container(min-width:58rem)]:col-start-2 [@container(min-width:58rem)]:row-start-1')}>
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="min-w-0 truncate text-base font-bold">{person.name}</h3>
         <span className="flex shrink-0 items-baseline gap-3 text-sm text-muted-foreground">
@@ -309,14 +309,14 @@ export function People() {
       )}
 
       {people.length === 0 ? (
-        <p className={cn(CARD, 'p-6 text-sm text-muted-foreground')}>
+        <p className={cn(CARD, 'p-4 sm:p-6 text-sm text-muted-foreground')}>
           {hidden.some(p => p.recent) ? 'Everyone with a payment in the last year is hidden.' : 'No payments to or from people in the last year.'}
         </p>
       ) : (
         // Panel first in the DOM: above the table when narrow, beside it from 58rem.
         <div className="grid items-start gap-4 [container-type:inline-size] [@container(min-width:58rem)]:grid-cols-[minmax(0,1fr)_22rem]">
           {person && <PersonPanel person={person} onLink={setLinking} panelRef={panelRef} />}
-          <section aria-label="People" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-6 [container-type:inline-size] [@container(min-width:58rem)]:col-start-1 [@container(min-width:58rem)]:row-start-1')}>
+          <section aria-label="People" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6 [container-type:inline-size] [@container(min-width:58rem)]:col-start-1 [@container(min-width:58rem)]:row-start-1')}>
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="text-base font-bold">People</h2>
               {waiting > 0 && <span className="text-sm">Waiting <b className="text-chart-4">{formatGBP(waiting)}</b></span>}

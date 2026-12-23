@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -8,10 +9,12 @@ import { formatDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import type { MockTransaction } from '../../finance-types';
+import { pathForTab } from '../../surfaces';
 import { formatGBP } from '../../utils/calculations';
 import { LINK } from '../ui';
 import { refundChoices } from './activity-model';
 import { PlainSelect } from './AddPaymentSheet';
+import type { FromPayment } from './BudgetsPage';
 import { CategorySelect, type CategoryOption } from './CategorySelect';
 
 const row = 'flex items-start justify-between gap-4 border-b border-border py-3 text-sm';
@@ -31,11 +34,12 @@ interface Props {
 /** Where one payment counts and what can be done with it, inside the card that names it. Mount it with a `key` of the payment's id. */
 export function PaymentPanel({ payment, guess, reimbursed, categories, onChange, onSplit, onDelete, onEditRule }: Props) {
   const {
-    mockTransactions, categoryRules, saveCategoryRule,
+    mockTransactions, categoryRules, saveCategoryRule, budgetCategories, budgets,
     paymentSplits, storedSplits, splitsAvailable,
     transferExcludedIds, transferLinks, autoTransferLinks, deleteTransferLink, dismissTransferPair, decideTransferSingleLeg,
     transactionNetting, transactionNettingAvailable, saveTransactionNetting, deleteTransactionNetting,
   } = useFinanceData();
+  const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [matching, setMatching] = useState(false);
   const run = async (task: () => Promise<unknown>) => {
@@ -64,6 +68,17 @@ export function PaymentPanel({ payment, guess, reimbursed, categories, onChange,
     [unfiled, rule, pattern, mockTransactions, payment.category],
   );
 
+  // The budget it counts in, and its line there if it is filed under one.
+  const budget = unfiled ? undefined : budgetCategories.find(c => c.id === budgets.ownerOf(payment.category) && c.group !== 'savings');
+  const line = budget?.items.find(item => item.name.trim().toLowerCase() === payment.category.trim().toLowerCase());
+  const comesRound = () => {
+    const alike = mockTransactions
+      .filter(tx => tx.id !== id && tx.amount > 0 && tx.category === payment.category && !paymentSplits.has(tx.id) && matchesCategoryRule(tx, { merchant_pattern: pattern, category: '' }))
+      .map(tx => tx.id);
+    const from: FromPayment = { payment: id, categoryId: budget!.id, name: line?.name ?? payment.name, amount: payment.amount, others: alike };
+    navigate(pathForTab('budget'), { state: { line: from } });
+  };
+
   const notATransfer = () => run(async () => {
     const link = transferLinks.find(l => l.outflowTransactionId === id || l.inflowTransactionId === id);
     const pair = autoTransferLinks.find(p => p.outflowId === id || p.inflowId === id);
@@ -75,7 +90,7 @@ export function PaymentPanel({ payment, guess, reimbursed, categories, onChange,
   });
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-4">
       <dl className="empty:hidden">
         {fromBank && <div className={row}><dt className="shrink-0 text-muted-foreground">Bank text</dt><dd className="min-w-0 break-words text-right font-bold">{bankText}</dd></div>}
         {ownMoney && <div className={row}><dt className="text-muted-foreground">Counts as</dt><dd className="text-right font-bold">Your own money moving, not spending</dd></div>}
@@ -160,6 +175,9 @@ export function PaymentPanel({ payment, guess, reimbursed, categories, onChange,
       )}
 
       <div className="flex flex-wrap gap-2">
+        {payment.amount > 0 && !ownMoney && !parts && budget && !line?.everyWeeks && (
+          <Button type="button" variant="outline" className="h-11" onClick={comesRound}>Comes round again</Button>
+        )}
         {payment.amount > 0 && !ownMoney && transactionNettingAvailable && !matching && (
           <Button type="button" variant="outline" className="h-11" onClick={() => setMatching(true)}>Match a refund</Button>
         )}

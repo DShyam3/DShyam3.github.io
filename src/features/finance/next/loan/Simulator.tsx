@@ -109,7 +109,7 @@ export function Simulator({ backTo, sim, onSim, onUseMine, guesses, real, onReal
     <div className="flex min-w-0 flex-col gap-3">
       <Link ref={backRef} to={backTo} className={cn(LINK, 'my-0 -ml-1 self-start pr-2')}><ChevronLeft className="size-4" aria-hidden="true" />Student loan</Link>
       <div className={PAGE}>
-        <section aria-label="Simulated loan" className={cn(CARD, STAYS, 'flex min-w-0 flex-col gap-5 p-4 [container-type:inline-size] sm:p-6')}>
+        <section aria-label="Simulated loan" className={cn(CARD, STAYS, 'flex min-w-0 flex-col gap-4 p-4 [container-type:inline-size] sm:p-6')}>
           <div className="flex flex-col gap-1">
             <span className="text-sm text-muted-foreground">Simulator · nothing is saved</span>
             {running ? (

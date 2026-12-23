@@ -15,7 +15,7 @@ import { addMonths, dayKey, keyOf, monthName } from '../links/things';
 import { dayLabel } from '../today/today-model';
 import { CARD, FIGURE, LINK } from '../ui';
 import { cellOf, comingUp, dayWords, isWeekend, monthTotal, PAY, payOf, shadeDays, type ComingRow, type DayCell } from './calendar-model';
-import { DayFace, HeadButton, Key, MonthHead, SQUARE, STEP, Swatch, WeekDays } from './parts';
+import { DayFace, DayMarks, HeadButton, Key, MonthHead, SQUARE, STEP, Swatch, WeekDays } from './parts';
 
 const AHEAD = 11;
 const GBP = { style: 'currency', currency: 'GBP' } as const;
@@ -99,7 +99,7 @@ export function MoneyCalendar({ today, only, unavailable }: {
 
   if (unavailable) {
     return (
-      <section aria-label="Calendar" className={cn(CARD, 'flex flex-col gap-1 p-5 sm:p-6')}>
+      <section aria-label="Calendar" className={cn(CARD, 'flex flex-col gap-1 p-4 sm:p-6')}>
         <h2 className="text-base font-bold">Calendar</h2>
         <p className="text-sm text-muted-foreground">{unavailable}, so there is nothing to trust here yet.</p>
       </section>
@@ -143,7 +143,7 @@ export function MoneyCalendar({ today, only, unavailable }: {
                       tabIndex={day.date === tabStop ? 0 : -1}
                       onClick={() => press(day.date)}
                       onKeyDown={e => move(e, day.date, col)}
-                      className={cn(SQUARE, 'h-[4.5rem]')}
+                      className={cn(SQUARE, 'min-h-[4.5rem] justify-start pb-2')}
                     >
                       <DayFace
                         number={Number(day.date.slice(8))}
@@ -152,12 +152,14 @@ export function MoneyCalendar({ today, only, unavailable }: {
                         picked={day.date === picked ? [false, false] : null}
                         today={day.date === today}
                         quiet={isWeekend(day.date) || day.bankHoliday !== null}
+                      />
+                      {cell.figure && <span aria-hidden="true" className={cn('whitespace-nowrap text-xs leading-4 tabular-nums', LOOK[cell.figure.look])}>{cell.figure.text}</span>}
+                      <DayMarks
                         marks={cell.marks}
                         fades={day.pay?.landed === false ? pay : null}
                         late={cell.late ? cell.marks.find(thing => thing !== pay) : undefined}
                         done={cell.done}
                       />
-                      {cell.figure && <span aria-hidden="true" className={cn('whitespace-nowrap text-xs leading-4 tabular-nums', LOOK[cell.figure.look])}>{cell.figure.text}</span>}
                     </button>
                   );
                 })}

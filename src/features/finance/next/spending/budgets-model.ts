@@ -7,7 +7,7 @@ import { formatGBP, formatWholeGBP, poundsOf } from '../../utils/calculations';
 
 /** The amount goes with a new category only. One there is keeps its own, whatever it was when the form opened. */
 export type CategoryEdit = Pick<BudgetCategory, 'name' | 'group' | 'emoji'> & { budgeted?: number };
-export type LineEdit = Pick<BudgetItem, 'name' | 'emoji' | 'provider'>;
+export type LineEdit = Pick<BudgetItem, 'name' | 'emoji' | 'provider' | 'everyWeeks'>;
 
 export const withCategory = (all: BudgetCategory[], was: BudgetCategory | null, next: CategoryEdit): BudgetCategory[] =>
   (was ? all.map(c => (c.id === was.id ? { ...c, ...next } : c)) : [...all, { id: `cat_${Date.now()}`, items: [], budgeted: 0, ...next }]);
@@ -23,6 +23,11 @@ export const withLine = (all: BudgetCategory[], category: BudgetCategory, was: B
 
 /** A savings line's amount is its share of the budget. Any other line's is what it usually costs, which What if reads. */
 export const lineAmount = (line: BudgetItem, group: BudgetCategory['group']): number => (group === 'savings' ? savingsAmount(line) : line.spent);
+
+/** How often a line can come round, in weeks. */
+export const EVERY_WEEKS = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 13, 26, 52] as const;
+export const everyText = (weeks: number | undefined): string =>
+  (weeks === undefined ? 'every month' : weeks === 1 ? 'every week' : weeks === 13 ? 'every 3 months' : weeks === 26 ? 'every 6 months' : weeks === 52 ? 'once a year' : `every ${weeks} weeks`);
 
 /** What a change does to payments already filed and to what earlier months left, worked out from the change itself. Empty when nothing. */
 export function effectOf(

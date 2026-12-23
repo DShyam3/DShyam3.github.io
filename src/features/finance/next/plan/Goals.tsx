@@ -132,7 +132,7 @@ export function Goals({ goals, accounts, today, plan, saved, before, parts, tryi
   }
 
   return (
-    <section id="plan-goals" aria-label="Goals" className={cn(CARD, 'min-w-0 scroll-mt-4 p-5 sm:p-6')}>
+    <section id="plan-goals" aria-label="Goals" className={cn(CARD, 'min-w-0 scroll-mt-4 p-4 sm:p-6')}>
       <h2 className="flex items-baseline justify-between gap-3 text-base font-bold">Goals{toGo > 0 && <span className="text-sm font-normal tabular-nums text-muted-foreground">{glance(toGo)} to go</span>}</h2>
       {rows.length === 0 && <p className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm text-muted-foreground">No goals yet. Add one to start.<button id={rowId('add')} type="button" className={cn(PILL, 'bg-muted text-foreground')} onClick={acts.onAdd}>Add a goal</button></p>}
       <ul className="-mb-3">

@@ -161,7 +161,7 @@ function TaxRates({ region, loan, onMoreSettings }: {
   ];
   return (
     // Published thresholds, not the owner's figures, so the hidden-figures mask leaves them clear.
-    <div data-reveal-figures="true" className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
+    <div data-reveal-figures="true" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
       {sections.map(s => (
         <section key={s.title} aria-label={s.title.toLowerCase()} className="flex flex-col">
           <Label>{s.title}</Label>

@@ -9,7 +9,7 @@ import { findPayslipTransactionCandidates, unambiguousPayslipMatches } from '@/l
 import { payslipMatchFingerprint } from '@/lib/finance/pay-received';
 import { pensionTypeOn } from '@/lib/finance/student-loan';
 import { cn } from '@/lib/utils';
-import { CARD, FIGURE, Tile } from '../ui';
+import { CARD, FIGURE, STACK, Tile } from '../ui';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { CareerGapRow, JobDialog, useCareer } from '../../components/EmploymentHistory';
 import { PayslipImportDialog } from '../../components/PayslipImportDialog';
@@ -140,7 +140,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
   ];
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 [container-type:inline-size]">
+    <div className={STACK}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">Payslips</h2>
         {!notLoaded && <div className="flex flex-wrap items-center gap-2">
@@ -159,7 +159,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
       </div>
 
       {notLoaded ? (
-        <div role="alert" className={cn(CARD, 'flex flex-col items-start gap-3 p-6')}>
+        <div role="alert" className={cn(CARD, 'flex flex-col items-start gap-3 p-4 sm:p-6')}>
           <b>Payslips did not load</b>
           <p className="max-w-prose text-sm text-muted-foreground">Adding one now could overwrite a payslip that is stored but not shown, so try again first.</p>
           <button type="button" onClick={retryUnloaded} className={cn('inline-flex min-h-11 items-center rounded-full border border-border px-4 text-sm', focus)}>
@@ -167,7 +167,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
           </button>
         </div>
       ) : payslips.length === 0 ? (
-        <div className={cn(CARD, 'flex flex-col items-start gap-3 p-6')}>
+        <div className={cn(CARD, 'flex flex-col items-start gap-3 p-4 sm:p-6')}>
           <b>No payslips yet</b>
           <p className="max-w-prose text-sm text-muted-foreground">
             Add a payslip PDF and it is read on this device, then archived privately. Its figures fill in the totals, tax and student loan checks here.
@@ -184,7 +184,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
       ) : (
         <>
           {clearMatches.length > 0 && (
-            <div role="status" className={cn(CARD, 'flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm')}>
+            <div role="status" className={cn(CARD, 'flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-2 text-sm')}>
               <span className="min-w-0">
                 {clearMatches.length === 1
                   ? 'One payslip has exactly one deposit of its take-home on its pay date.'
@@ -208,7 +208,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
           </div>
 
           {(repaid.count > 0 || verdict) && (
-            <section aria-label="Student loan" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-6 [container-type:inline-size]')}>
+            <section aria-label="Student loan" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6 [container-type:inline-size]')}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-base font-bold">Student loan</h2>
                 <span className="text-xs text-muted-foreground">{getPlanName(settings.studentLoanPlan)}</span>

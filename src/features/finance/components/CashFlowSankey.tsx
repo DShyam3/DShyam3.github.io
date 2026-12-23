@@ -214,7 +214,7 @@ export function CashFlowSankey({ sankey, loading }: { sankey: CashFlowSankeyGrap
   const height = Math.max(260, Math.max(leftCount, rightCount) * ROW_HEIGHT + 48);
 
   return (
-    <Card className="p-5 space-y-4">
+    <Card className="p-4 sm:p-6 space-y-4">
       <div className="flex min-w-0 items-center gap-2">
         <h3 className="text-xs font-semibold text-foreground">Where it went</h3>
         <InfoTip title="Where it went">

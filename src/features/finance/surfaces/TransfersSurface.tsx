@@ -69,7 +69,7 @@ export default function TransfersSurface() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className={cn(CARD, 'flex flex-col gap-1 p-4 sm:p-5')}>
+      <div className={cn(CARD, 'flex flex-col gap-1 p-4 sm:p-6')}>
         <p className="text-sm text-muted-foreground">Net position</p>
         <p className={cn(FIGURE, 'text-3xl')}>
           {balance.net >= 0 ? '+' : ''}{formatGBP(balance.net)}
@@ -79,7 +79,7 @@ export default function TransfersSurface() {
         </p>
       </div>
 
-      <form onSubmit={submit} className={cn(CARD, 'flex flex-wrap items-end gap-4 p-4 sm:p-5')}>
+      <form onSubmit={submit} className={cn(CARD, 'flex flex-wrap items-end gap-4 p-4 sm:p-6')}>
         <div className="space-y-1">
           <Label htmlFor="tr-to" className="text-xs text-muted-foreground">To</Label>
           <Select value={toProfile} onValueChange={setToProfile}>
@@ -135,7 +135,7 @@ export default function TransfersSurface() {
       {transfers.length === 0 ? (
         <p className="px-1 text-sm text-muted-foreground">No transfers recorded.</p>
       ) : (
-        <ul className={cn(CARD, 'divide-y divide-border px-4 py-2 sm:px-5')}>
+        <ul className={cn(CARD, 'divide-y divide-border px-4 py-2 sm:px-6')}>
           {transfers.map(t => {
             const outgoing = t.fromProfileId === profileId;
             return (

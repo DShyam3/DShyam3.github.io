@@ -50,6 +50,7 @@ import { FinanceBottomNav, FinanceSubNav, FinanceTopNav, type SubTab } from './c
 import { AddHost } from './next/add/AddHost';
 import { ExportCard } from './next/export/ExportCard';
 import { FindCard } from './next/find/FindCard';
+import type { LinkActions } from './next/links/context';
 import { LinksProvider } from './next/links/LinksProvider';
 import { HeadSlotsContext } from './next/PageHead';
 import { LINK } from './next/ui';
@@ -83,6 +84,9 @@ const SUBTITLES: Partial<Record<SurfaceKey, string>> = {
   wealth: 'What you own, less what you owe',
   plan: 'What you are saving for, and what comes next',
 };
+
+/** A tap leaves a touch screen thinking the finger is still over the button, which kept it lit. */
+const CONTROL = 'border-transparent bg-card shadow-card [@media(hover:none)]:hover:bg-card [@media(hover:none)]:hover:text-foreground';
 
 const dayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -118,6 +122,7 @@ function FinanceView() {
     datedBudget,
     setInvestmentHoldings,
     setInvestmentActivities,
+    mockTransactions,
     setMockTransactions,
     setProfileId,
     setRecurrings,
@@ -215,7 +220,13 @@ function FinanceView() {
     { registerFlush: registerBeforeLoadFlush },
   );
 
-  const updateTransactions = (list: MockTransaction[]) => {
+  // A save that waited must build on the payments there now: a bank sync may have added some meanwhile.
+  const latestTransactions = useRef(mockTransactions);
+  useEffect(() => { latestTransactions.current = mockTransactions; }, [mockTransactions]);
+  const updateTransactions: LinkActions['updateTransactions'] = next => {
+    const list = typeof next === 'function' ? next(latestTransactions.current) : next;
+    if (list === latestTransactions.current) return;
+    latestTransactions.current = list;
     setMockTransactions(list);
     // Coalesced: the review queue runs on held keys, and each press rewrites the whole array.
     saveTransactionsSoon({ list, builtAt: currentLoadGenerations() });
@@ -622,6 +633,8 @@ function FinanceView() {
       isSyncing={isSyncingTrueLayer}
       syncAvailableAt={syncAvailableAt}
       onSync={syncTrueLayer}
+      // Words, not a fourth pill under the three above it.
+      className="-mr-2 whitespace-nowrap bg-transparent px-2 font-normal shadow-none [@media(hover:none)]:hover:bg-transparent lg:mr-0"
     />
   );
 
@@ -629,7 +642,7 @@ function FinanceView() {
   // Beside the menu on a wide screen, beside the section's title below that.
   const controls = (
     <>
-      <Button variant="outline" size="icon" disabled={!usable} onClick={() => setFinding(true)} aria-label="Find or ask" title="Find or ask" className="border-transparent bg-card shadow-card">
+      <Button variant="outline" size="icon" disabled={!usable} onClick={() => setFinding(true)} aria-label="Find or ask" title="Find or ask" className={CONTROL}>
         <Search aria-hidden="true" />
       </Button>
       {figures.supported && (
@@ -639,7 +652,7 @@ function FinanceView() {
           onClick={figures.toggle}
           aria-label={figures.hidden ? 'Show figures' : 'Hide figures'}
           title={figures.hidden ? 'Show figures' : 'Hide figures'}
-          className="border-transparent bg-card shadow-card"
+          className={CONTROL}
         >
           {figures.hidden ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
         </Button>
@@ -705,22 +718,34 @@ function FinanceView() {
                   <div className="flex shrink-0 items-center gap-2 lg:hidden">{controls}</div>
                 </div>
               )}
-              <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2 gap-y-3">
-                <h1 className="min-w-0 text-2xl font-medium tracking-tight sm:text-3xl">{insideSpending ? TAB_LABELS[activeTab] : surface.label}</h1>
-                {/* Some rows are too long to sit beside the title on a phone. */}
-                <div ref={setHeadActions} className={cn('ml-auto flex min-w-0 items-center gap-2 empty:hidden', (activeTab === 'cash-flow' || activeTab === 'merchants' || activeTab === 'transactions') && 'max-lg:order-last max-lg:w-full', activeTab === 'transactions' && 'flex-wrap')} />
-                {!insideSpending && <div className="flex shrink-0 items-center gap-2 empty:hidden lg:hidden">{controls}</div>}
-              </div>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
-                {/* The page's own words go in a box of their own: React clears this line's text when it changes, and anything beside it. */}
-                <p className={cn('min-h-5', activeTab === 'transactions' && 'hidden')}>
-                  <span ref={setHeadSubtitle} />
-                  {activeSurface === 'home' ? dayFormat.format(new Date())
-                    : activeSurface === 'income' ? INCOME_SUBTITLES[incomeSub]
-                    : activeTab === 'transfers' ? 'Money moved between two profiles'
-                    : SUBTITLES[activeSurface]}
-                </p>
-                {(activeSurface === 'home' || activeTab === 'transactions') && syncStatus}
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+                <h1 className="flex min-h-11 min-w-0 items-center text-2xl font-medium tracking-tight max-[360px]:text-lg sm:text-3xl">{insideSpending ? TAB_LABELS[activeTab] : surface.label}</h1>
+                {!insideSpending && <div className="flex shrink-0 items-center gap-2 lg:hidden">{controls}</div>}
+                {/* Below `lg` the page's own buttons go under the controls, never beside them: there they pushed the controls down on some pages and not on others. */}
+                <div className={cn(insideSpending ? 'contents' : 'col-span-2 flex flex-wrap items-center gap-x-4 gap-y-2 lg:contents max-lg:has-[:is(a,button)]:mt-2')}>
+                  <div className={cn('col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground max-lg:justify-between', activeTab === 'transactions' ? 'max-lg:ml-auto' : 'flex-1 basis-40')}>
+                    {/* The page's own words go in a box of their own: React clears this line's text when it changes, and anything beside it. */}
+                    {/* Beside buttons on a phone these words had room for one at a time. */}
+                    <p className={cn('min-h-5', activeTab === 'transactions' ? 'hidden' : activeSurface === 'plan' ? 'max-lg:hidden' : insideSpending && activeTab !== 'transfers' && 'has-[>span:empty]:hidden')}>
+                      <span ref={setHeadSubtitle} />
+                      {activeSurface === 'home' ? dayFormat.format(new Date())
+                        : activeSurface === 'income' ? INCOME_SUBTITLES[incomeSub]
+                        : activeTab === 'transfers' ? 'Money moved between two profiles'
+                        : SUBTITLES[activeSurface]}
+                    </p>
+                    {(activeSurface === 'home' || activeTab === 'transactions') && syncStatus}
+                  </div>
+                  <div
+                    ref={setHeadActions}
+                    className={cn(
+                      'flex min-w-0 items-center gap-2 empty:hidden lg:col-start-2 lg:row-start-1',
+                      activeTab === 'transactions' || activeSurface === 'plan' ? 'max-lg:order-first'
+                        // Too long to sit beside the title on a phone.
+                        : activeTab === 'cash-flow' || activeTab === 'merchants' ? 'max-lg:col-span-2 max-lg:row-start-3 max-lg:mt-2'
+                        : 'col-start-2 row-start-1 ml-auto',
+                    )}
+                  />
+                </div>
               </div>
             </header>
             <div className="pt-5">

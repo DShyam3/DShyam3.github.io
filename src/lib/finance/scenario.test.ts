@@ -175,6 +175,11 @@ describe('stateInMonth', () => {
     expect(runSpendScenario(800, stateInMonth(base, { ahead: 2, days: 28 }, money)).verdict).toBe('comfortable');
   });
 
+  it('counts other savings as cash that is spoken for', () => {
+    // 200 of the 900 is saved elsewhere: the cash still grows by 900, and 100 a month is unclaimed.
+    expect(stateInMonth(base, { ahead: 2, days: 28 }, { ...money, setAside: 200 })).toMatchObject({ freeToSpend: 800, liquidAssets: 6800 });
+  });
+
   it('gets worse, not better, when more goes out than comes in', () => {
     const short = { afterBudgets: 500, putAway: 600 };
     expect(stateInMonth(base, { ahead: 2, days: 28 }, short).freeToSpend).toBe(400);

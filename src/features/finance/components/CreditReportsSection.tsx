@@ -39,7 +39,7 @@ export default function CreditReportsSection() {
   const today = toISODate(new Date());
   const logged = creditBureaus.some(b => creditScores[b.key].some(e => e.date.slice(0, 7) === today.slice(0, 7)));
   return (
-    <section ref={section} aria-labelledby="credit-reports" className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-5')}>
+    <section ref={section} aria-labelledby="credit-reports" className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-6')}>
       <div className="flex items-center justify-between gap-3">
         <h3 id="credit-reports" className="text-base font-semibold">Credit reports</h3>
         <Button variant={logged ? 'outline' : 'default'} onClick={() => show('new')}>

@@ -318,7 +318,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
 
       {/* 1. KEY PERFORMANCE METRICS */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-6">
           <div className="space-y-1">
             <span className="text-xs font-medium text-muted-foreground">
               Total portfolio
@@ -338,7 +338,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
           </div>
         </Card>
 
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-6">
           <div className="space-y-1">
             <span className="text-xs font-medium text-muted-foreground">
               Net invested
@@ -352,7 +352,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
           </div>
         </Card>
 
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-6">
           <div className="space-y-1">
             <span className="text-xs font-medium text-muted-foreground">
               Total gain / loss
@@ -369,7 +369,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
           </div>
         </Card>
 
-        <Card className="p-4 sm:p-5">
+        <Card className="p-4 sm:p-6">
           <div className="space-y-1">
             <span className="text-xs font-medium text-muted-foreground">
               Rate of return
@@ -390,7 +390,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
       {/* 2. HOLDINGS LIST & PORTFOLIO ALLOCATION PIE CHART */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Holdings table */}
-        <Card className="p-6 lg:col-span-2 flex flex-col justify-between">
+        <Card className="p-4 sm:p-6 lg:col-span-2 flex flex-col justify-between">
           <div className="space-y-4">
             <div className="space-y-1">
               <CardTitle className="text-sm font-semibold text-foreground">
@@ -502,7 +502,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
         </Card>
 
         {/* Right Column: Asset Allocation (Option B: Treasury Donut) */}
-        <Card className="p-6 flex flex-col justify-between">
+        <Card className="p-4 sm:p-6 flex flex-col justify-between">
           <div className="space-y-4 flex-1 flex flex-col justify-between">
             <div className="space-y-1">
               <CardTitle className="text-sm font-semibold text-foreground">
@@ -590,7 +590,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
         </Card>
       </div>
 
-      <Card className="p-5">
+      <Card className="p-4 sm:p-6">
         <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex min-w-0 items-center gap-2">
@@ -636,7 +636,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
       </Card>
 
       {/* 3. FUTURE VALUE PROJECTION CALCULATOR */}
-      <Card className="p-5">
+      <Card className="p-4 sm:p-6">
         <div className="space-y-6">
           <div className="space-y-1">
             <CardTitle className="text-xs font-semibold text-foreground">
@@ -646,7 +646,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             {/* Sliders column */}
-            <div className="space-y-5 lg:col-span-1 py-1">
+            <div className="space-y-4 lg:col-span-1 py-1">
               <div className="space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground flex items-center gap-1">

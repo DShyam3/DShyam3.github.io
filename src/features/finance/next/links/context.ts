@@ -5,7 +5,8 @@ import type { Links, ThingKey } from './things';
 
 /** Saves that live on the Finance page, because more than one section uses them. */
 export interface LinkActions {
-  updateTransactions: (list: MockTransaction[]) => void;
+  /** The new list, or what to do to the one there now, for a save that waited for something first. */
+  updateTransactions: (next: MockTransaction[] | ((now: MockTransaction[]) => MockTransaction[])) => void;
   toggleRecurringPaid: (id: string, before?: PaidFields) => void;
   editBill: (bill: RecurringBill) => void;
   addBill: () => void;

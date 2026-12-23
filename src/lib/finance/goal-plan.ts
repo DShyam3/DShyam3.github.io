@@ -6,6 +6,7 @@
  * assumption, and a page showing these dates has to say so. A goal with nothing going in never gets any.
  */
 
+import { categoryName } from './budget-carry';
 import { epochDay, isoOfEpochDay } from './dates';
 
 export interface PlannedGoal {
@@ -15,6 +16,8 @@ export interface PlannedGoal {
   monthlyContribution?: number;
   status?: 'active' | 'archived';
 }
+
+export type NamedGoal = PlannedGoal & { name: string };
 
 /** Pounds a month, by goal. */
 export type GoalParts = ReadonlyMap<string, number>;
@@ -31,6 +34,10 @@ const leftOf = (goal: PlannedGoal): number => Math.max(0, pence(goal.targetAmoun
 
 /** Neither archived nor full. */
 export const isSaving = (goal: PlannedGoal): boolean => goal.status !== 'archived' && leftOf(goal) > 0;
+
+/** The names of the goals that get money each month. A savings line of the same name is that goal's amount, so it does not count again. */
+export const heldByGoals = (goals: readonly NamedGoal[]): ReadonlySet<string> =>
+  new Set(goals.filter(goal => isSaving(goal) && pence(goal.monthlyContribution ?? 0) > 0).map(goal => categoryName(goal.name)));
 
 /** What each open goal gets a month, as saved. */
 export const savedParts = (goals: readonly PlannedGoal[]): Map<string, number> =>

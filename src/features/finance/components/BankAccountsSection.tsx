@@ -223,7 +223,7 @@ export default function BankAccountsSection() {
 
   return (
     <>
-      <section aria-label="Accounts" className={cn(CARD, 'min-w-0 px-4 pb-2 pt-4 [container-type:inline-size] sm:px-5')}>
+      <section aria-label="Accounts" className={cn(CARD, 'min-w-0 px-4 pb-2 pt-4 [container-type:inline-size] sm:px-6')}>
         <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold">Accounts</h2>
           <div className="flex items-center gap-2">

@@ -30,7 +30,7 @@ export const RowFace = ({ icon: Icon, name, detail, figure }: Pick<LoanRow, 'ico
 /** Everything behind the picture: one row each, opening in place. */
 export function LoanRows({ label, rows, open, onToggle }: { label: string; rows: LoanRow[]; open: ReadonlySet<string>; onToggle: (key: string) => void }) {
   return (
-    <ul aria-label={label} className={cn(CARD, 'm-0 list-none px-4 py-1 sm:px-5')}>
+    <ul aria-label={label} className={cn(CARD, 'm-0 list-none px-4 py-1 sm:px-6')}>
       {rows.map(r => (
         <OpenRow key={r.key} open={open.has(r.key)} onToggle={() => onToggle(r.key)} face={<RowFace icon={r.icon} name={r.name} figure={r.figure} />}>
           <div className="min-w-0 [container-type:inline-size]">{r.body()}</div>
@@ -77,5 +77,5 @@ export const NoRatesNotice = ({ onAdd }: { onAdd: () => void }) => (
 );
 
 export const Notices = ({ children }: { children: ReactNode }) => (
-  <ul aria-label="To check" className={cn(CARD, 'm-0 list-none divide-y divide-border px-4 py-1 sm:px-5')}>{children}</ul>
+  <ul aria-label="To check" className={cn(CARD, 'm-0 list-none divide-y divide-border px-4 py-1 sm:px-6')}>{children}</ul>
 );

@@ -157,6 +157,8 @@ export interface BudgetItem {
   linkedAccountId?: string;
   emoji?: string;
   provider?: string;
+  /** Weeks between payments, 8 for a haircut every 8 weeks. Missing is every month. `spent` is the cost a month either way. */
+  everyWeeks?: number;
 }
 
 export interface BudgetCategory {

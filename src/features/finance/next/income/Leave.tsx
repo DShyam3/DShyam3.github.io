@@ -62,7 +62,7 @@ const BAR_CLASS = { booked: 'bg-primary', plan: 'bg-positive', last: 'bg-muted-f
 
 function Tile({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
   return (
-    <div className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-5')}>
+    <div className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
       <Label>{label}</Label>
       <span className="text-2xl font-bold tracking-tight tabular-nums sm:text-3xl">{value}</span>
       {children}
@@ -217,7 +217,7 @@ export function Leave({ asked, onEditSetup }: {
 
   if (!insight || !lastYear) {
     return (
-      <section className={cn(CARD, 'flex flex-col items-start gap-3 p-6')}>
+      <section className={cn(CARD, 'flex flex-col items-start gap-3 p-4 sm:p-6')}>
         <h2 className="text-lg font-bold">Set your leave allowance</h2>
         <p className="max-w-prose text-sm text-muted-foreground">
           Tell us how many days of leave you get and, if you have one, your birthday day off. The calendar and the plan for your year build from that.
@@ -294,7 +294,7 @@ export function Leave({ asked, onEditSetup }: {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
         <Tile label="Left" value={`${fmtDays(insight.remaining)} days`}>
           <div role="img" aria-label={`${fmtDays(insight.allowanceUsed)} of ${fmtDays(effectiveAllowance)} days used`} className="h-2 overflow-hidden rounded-full bg-muted">
             <div className="h-full rounded-full bg-primary" style={{ width: `${usedPct}%` }} />
@@ -337,7 +337,7 @@ export function Leave({ asked, onEditSetup }: {
         onRemove={removeEntry}
       />
 
-      <section aria-label="Plan your year" className={cn(CARD, 'flex flex-col gap-5 p-4 sm:p-6')}>
+      <section aria-label="Plan your year" className={cn(CARD, 'flex flex-col gap-4 p-4 sm:p-6')}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex max-w-2xl flex-col gap-2">
             <Label>Plan your year</Label>

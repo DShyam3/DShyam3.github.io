@@ -161,11 +161,13 @@ export const leftThisMonth = ({ budget, income, spent, bills }: {
  * pay leaves after budgets to the cash. What can go on one thing is that month's put-away money and whatever nobody
  * has claimed by then.
  */
-export const stateInMonth = (state: ScenarioState, month: { ahead: number; days: number }, { afterBudgets, putAway }: {
+export const stateInMonth = (state: ScenarioState, month: { ahead: number; days: number }, { afterBudgets, putAway, setAside = 0 }: {
   /** A month's pay less the needs and wants budgets. Null when either is not known: then only the cash is measured. */
   afterBudgets: number | null;
   /** Of that, what goes to goals. */
   putAway: number;
+  /** Of that, what goes to other savings: still cash, but spoken for. */
+  setAside?: number;
 }): ScenarioState => {
   if (month.ahead <= 0) return state;
   const liquidAssets = round2(Math.max(0, state.liquidAssets + (afterBudgets ?? 0) * month.ahead));
@@ -173,6 +175,6 @@ export const stateInMonth = (state: ScenarioState, month: { ahead: number; days:
     ...state,
     daysRemainingInMonth: month.days,
     liquidAssets,
-    freeToSpend: afterBudgets === null ? liquidAssets : round2(putAway + (afterBudgets - putAway) * month.ahead),
+    freeToSpend: afterBudgets === null ? liquidAssets : round2(putAway + (afterBudgets - putAway - setAside) * month.ahead),
   };
 };

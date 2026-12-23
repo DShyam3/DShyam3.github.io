@@ -22,6 +22,7 @@ import {
   studentLoanInterestRate,
   studentLoanMonthlyRepayment,
   taxYearOf,
+  thresholdRises,
   type StudentLoanAssumptions,
   type StudentLoanMonth,
   type StudentLoanPhase,
@@ -526,13 +527,14 @@ export const simulateStudentLoan = (input: StudentLoanSimInput): StudentLoanSimR
     // A published Plan 2 threshold is used as-is, like the upper one below,
     // for both repayments and the interest slide; other plans keep the
     // tax-config threshold, since the rows only carry Plan 2's.
+    const growth = Math.pow(1 + assumptions.thresholdGrowth / 100, thresholdRises(plan, thresholdBaseTaxYear, taxYear));
     const thresholdTy = plan === 'plan2' && rateRow && rateRow.plan2LowerThreshold != null
       ? rateRow.plan2LowerThreshold
-      : threshold * Math.pow(1 + assumptions.thresholdGrowth / 100, taxYear - thresholdBaseTaxYear);
+      : threshold * growth;
     const upperTy =
       rateRow && rateRow.plan2UpperThreshold !== null
         ? rateRow.plan2UpperThreshold
-        : assumptions.upperInterestThreshold * Math.pow(1 + assumptions.thresholdGrowth / 100, taxYear - thresholdBaseTaxYear);
+        : assumptions.upperInterestThreshold * growth;
     const rate = studentLoanInterestRate(plan, phase, salaryTy, thresholdTy, upperTy, monthAssumptions);
     return { phase, rateRow, monthAssumptions, salaryTy, repaymentPayTy, thresholdTy, upperTy, rate };
   };
@@ -777,8 +779,7 @@ export const simulateStudentLoan = (input: StudentLoanSimInput): StudentLoanSimR
         payment = Math.max(0, Math.min(sum, balance));
       } else {
         paymentSource = 'modelled';
-        const raw = (Math.max(repaymentPayTy - thresholdTy, 0) * (repaymentRate / 100)) / 12;
-        payment = Math.min(Math.max(raw, 0), balance);
+        payment = Math.min(studentLoanMonthlyRepayment(repaymentPayTy, thresholdTy, repaymentRate), balance);
       }
       balance -= payment;
       cumulativePaid += payment;

@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { toISODate } from '@/lib/finance/dates';
@@ -14,11 +14,13 @@ import { fmtDays } from './leave-model';
 import { formatGBP } from '../../utils/calculations';
 import { formatGBPNoPence, PENSION_TYPE_LABEL } from '../../surfaces/tax-income-helpers';
 import { pathForIncome } from './paths';
-import { CARD, Label, LINK, Tile } from '../ui';
+import { MonthBars } from '../links/pieces';
+import { monthName } from '../links/things';
+import { CARD, FIGURE, Label, LINK, STACK, Tile } from '../ui';
 import { EmployerMark, useEmployerOrgs } from './EmployerMark';
 import { taxYearLabel } from './payslips-model';
 import {
-  axisMoney, barHeights, daysUntilText, moneyTicks, monthlyPay, paydayMoveNote, payShare, percentOf,
+  daysUntilText, monthlyPay, paydayMoveNote, payShare, percentOf, taxMonthIndex,
 } from './overview-model';
 
 const SHARE_COLOUR = { net: 'bg-positive', tax: 'bg-chart-5', ni: 'bg-chart-4', pension: 'bg-chart-2', loan: 'bg-muted-foreground', other: 'bg-chart-3' } as const;
@@ -45,9 +47,13 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
   const hasPay = yearSlips.length > 0;
   const expectedMonthly = hasSalary ? results.netTakeHome / 12 : 0;
   const bars = useMemo(() => monthlyPay(payslips, taxYear, expectedMonthly, todayIso), [payslips, taxYear, expectedMonthly, todayIso]);
-  const ticks = useMemo(() => moneyTicks(Math.max(0, ...bars.map(b => b.value))), [bars]);
-  const axisTop = ticks[ticks.length - 1] ?? 0;
-  const heights = useMemo(() => barHeights(bars, axisTop || undefined), [bars, axisTop]);
+  const monthKey = (i: number) => `${i < 9 ? taxYear : taxYear + 1}-${String(((i + 3) % 12) + 1).padStart(2, '0')}`;
+  const [picked, setPicked] = useState<string>();
+  // The latest payslip, until a month is pressed.
+  const chosenAt = Math.max(0, picked ? bars.findIndex((_, i) => monthKey(i) === picked) : bars.map(b => b.kind).lastIndexOf('actual'));
+  const chosen = bars[chosenAt]!;
+  const chosenName = monthName(monthKey(chosenAt), todayIso);
+  const chosenSlips = yearSlips.filter(p => taxMonthIndex(p.payDate, taxYear) === chosenAt);
   const shares = useMemo(() => payShare(totals), [totals]);
   const orgs = useEmployerOrgs();
   const recent = useMemo(
@@ -80,8 +86,6 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
   const taxNiPct = percentOf(taxNi, totals.gross);
   const noPay = `No payslips in ${yearLabel} yet`;
   const move = payday ? paydayMoveNote(payday.adjusted, payday.adjustReason) : null;
-  const extraMonth = bars.find(b => b.extra > 0);
-  const chartLabel = `Monthly take-home, ${yearLabel}: ${bars.map(b => (b.kind === 'none' ? `${b.label} none` : `${b.label} ${formatGBPNoPence(b.value)}${b.kind === 'expected' ? ' expected' : ''}`)).join(', ')}`;
   const periods = [
     { label: 'Year', net: breakdownRates.postTax.annual, gross: breakdownRates.preTax.annual, unit: '' },
     { label: 'Month', net: breakdownRates.postTax.monthly, gross: breakdownRates.preTax.monthly, unit: '' },
@@ -91,12 +95,12 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
   ];
 
   return (
-    <div className="flex min-w-0 flex-col gap-6 [container-type:inline-size]">
+    <div className={STACK}>
       <p className="text-sm text-muted-foreground">
         {yearLabel} tax year · {yearSlips.length} {yearSlips.length === 1 ? 'payslip' : 'payslips'} in
       </p>
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 [@container(min-width:56rem)]:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
         <Tile label="Take-home so far" value={hasPay ? formatGBPNoPence(totals.net) : '–'} detail={hasPay ? `from ${formatGBPNoPence(totals.gross)} earned` : noPay} />
         <Tile
           label="Tax & NI paid"
@@ -117,41 +121,29 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
         />
       </div>
 
-      <div className="flex flex-wrap gap-4">
-        <section aria-label="Monthly pay" className={cn(CARD, 'flex min-w-0 flex-[999_1_480px] flex-col gap-5 p-6')}>
+      <div className="flex flex-wrap gap-4 lg:gap-6">
+        <section aria-label="Monthly pay" className={cn(CARD, 'flex min-w-0 flex-[999_1_480px] flex-col gap-4 p-4 sm:p-6')}>
           <h2 className="text-base font-bold">Monthly pay</h2>
           {bars.some(b => b.kind !== 'none') ? (
             <>
-              <div role="img" aria-label={chartLabel} className="flex gap-2">
-                <div aria-hidden="true" className="relative h-48 w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                  {ticks.map(t => (
-                    <span key={t} className="absolute right-0 translate-y-1/2" style={{ bottom: `${(t / axisTop) * 100}%` }}>{axisMoney(t)}</span>
+              <div className="min-h-16" aria-live="polite">
+                <div className="flex flex-wrap items-start justify-between gap-x-3">
+                  <p className={cn(FIGURE, 'text-3xl')}>{chosen.kind === 'none' ? '–' : formatGBP(chosen.value)}</p>
+                  {chosenSlips.map(p => (
+                    <button key={p.id} type="button" onClick={() => onOpenPayslip(p)} className={cn(LINK, 'shrink-0')}>Payslip{chosenSlips.length > 1 && ` ${slipFormat.format(dayOf(p.payDate))}`} →</button>
                   ))}
                 </div>
-                <div className="relative h-48 min-w-0 flex-1">
-                  {ticks.map(t => (
-                    <div key={t} aria-hidden="true" className="absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${(t / axisTop) * 100}%` }} />
-                  ))}
-                  <div className="relative grid h-full grid-cols-12 items-end gap-2">
-                    {bars.map((b, i) => (
-                      <div
-                        key={b.label}
-                        style={{ height: `${Math.max(heights[i], b.kind === 'none' ? 0 : 2)}%` }}
-                        className={cn('rounded-t-md', b.kind === 'actual' ? 'bg-positive' : 'bg-positive/30')}
-                      />
-                    ))}
-                  </div>
-                </div>
+                <p className="text-sm text-muted-foreground">
+                  {chosen.kind === 'none' ? `No payslip in ${chosenName}` : `${chosen.kind === 'expected' ? 'Expected' : 'Take-home'} in ${chosenName}`}
+                  {chosen.extra > 0 && `, with ${formatGBP(chosen.extra)} extra pay`}
+                </p>
               </div>
-              {/* ml-14 = the axis column (w-12) plus its gap, so labels sit under their bars. */}
-              <div aria-hidden="true" className="ml-14 grid grid-cols-12 gap-2 text-center text-xs text-muted-foreground">
-                {bars.map(b => <span key={b.label} className="min-w-0 truncate">{b.label}</span>)}
-              </div>
-              <span className="text-xs text-muted-foreground">
-                {bars.some(b => b.kind === 'expected') ? 'Pale bars are expected pay. ' : ''}
-                {bars.some((b, i) => b.kind === 'none' && bars.slice(i + 1).some(n => n.kind === 'actual')) ? 'A gap is a month with no payslip. ' : ''}
-                {extraMonth ? `${extraMonth.label} includes ${formatGBPNoPence(extraMonth.extra)} of extra pay.` : ''}
-              </span>
+              <MonthBars
+                tall
+                today={todayIso}
+                onPick={setPicked}
+                bars={{ what: 'Take-home', on: monthKey(chosenAt), months: bars.map((b, i) => ({ month: monthKey(i), value: b.value, expected: b.kind === 'expected' })) }}
+              />
             </>
           ) : (
             <p className="text-sm text-muted-foreground">
@@ -160,7 +152,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
           )}
         </section>
 
-        <section aria-label="Where your pay goes" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-4 p-6')}>
+        <section aria-label="Where your pay goes" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-4 p-4 sm:p-6')}>
           <h2 className="text-base font-bold">Where your pay goes</h2>
           {shares.length ? (
             <ul className="flex flex-col gap-4 text-sm">
@@ -185,7 +177,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
         </section>
       </div>
 
-      <section aria-label="Your pay per period" className={cn(CARD, 'flex flex-col gap-4 p-6')}>
+      <section aria-label="Your pay per period" className={cn(CARD, 'flex flex-col gap-4 p-4 sm:p-6')}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold">Your pay, per period</h2>
           <Link to={pathForIncome('breakdown')} className={LINK}>Full breakdown →</Link>
@@ -207,8 +199,8 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
         )}
       </section>
 
-      <div className="flex flex-wrap gap-4">
-        <section aria-label="Recent payslips" className={cn(CARD, 'flex min-w-0 flex-[999_1_480px] flex-col gap-3 p-6')}>
+      <div className="flex flex-wrap gap-4 lg:gap-6">
+        <section aria-label="Recent payslips" className={cn(CARD, 'flex min-w-0 flex-[999_1_480px] flex-col gap-3 p-4 sm:p-6')}>
           <h2 className="text-base font-bold">Recent payslips</h2>
           {recent.length ? (
             <table className="w-full table-fixed text-sm">
@@ -264,7 +256,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
           <Link to={pathForIncome('payslips')} className={cn(LINK, 'self-start')}>See all payslips →</Link>
         </section>
 
-        <section aria-label="Your setup" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-2 p-6 text-sm')}>
+        <section aria-label="Your setup" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-2 p-4 sm:p-6 text-sm')}>
           <h2 className="mb-1 text-base font-bold">Your setup</h2>
           {!hasSalary && <p className="text-muted-foreground">No salary set yet. Edit your setup to add one.</p>}
           <SetupRow label="Salary" value={hasSalary ? formatGBPNoPence(settings.grossSalary) : 'Not set'} />

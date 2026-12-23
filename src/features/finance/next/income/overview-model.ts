@@ -63,12 +63,6 @@ export const monthlyPay = (slips: readonly Payslip[], taxYear: number, expectedM
   });
 };
 
-/** Bar height as a share of the tallest bar, 0 to 100. */
-export const barHeights = (bars: readonly MonthBar[], max?: number): number[] => {
-  const top = max ?? Math.max(0, ...bars.map(b => b.value));
-  return bars.map(b => (top > 0 ? Math.min(100, Math.round((b.value / top) * 100)) : 0));
-};
-
 /**
  * Money axis for a bar chart: 0 up to the first round step at or above the
  * tallest bar, three or four steps of 1, 2, 2.5 or 5 times a power of ten.

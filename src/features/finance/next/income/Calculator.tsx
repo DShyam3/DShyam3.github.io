@@ -86,7 +86,7 @@ const Choice = ({ on, onClick, children }: { on: boolean; onClick: () => void; c
 );
 
 const Card = ({ label, title, aside, children }: { label: string; title: string; aside?: ReactNode; children: ReactNode }) => (
-  <section aria-label={label} className="flex min-w-0 flex-col gap-4 rounded-2xl bg-card p-6 shadow-card">
+  <section aria-label={label} className="flex min-w-0 flex-col gap-4 rounded-2xl bg-card p-4 sm:p-6 shadow-card">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="min-w-0 text-base font-semibold">{title}</h2>
       {aside}
@@ -189,7 +189,7 @@ export function Calculator() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Start from" className={cn(SEG_BOX, 'mr-2')}>
           <Seg on={profile === 'standard'} onClick={() => pickProfile('standard')}>Standard</Seg>
@@ -249,7 +249,7 @@ export function Calculator() {
         </Popover>
       </div>
 
-      <section aria-label="Your salary" className="flex min-w-0 flex-col gap-6 rounded-2xl bg-card p-6 shadow-card">
+      <section aria-label="Your salary" className="flex min-w-0 flex-col gap-6 rounded-2xl bg-card p-4 sm:p-6 shadow-card">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <label className="flex min-w-0 flex-col gap-2">
             <Heading>On a salary of</Heading>

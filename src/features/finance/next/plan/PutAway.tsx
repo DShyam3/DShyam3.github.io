@@ -15,13 +15,13 @@ export function PutAway({ total, top, spare, onTotal }: {
   total: number;
   /** The end of the slider. */
   top: number;
-  /** What is left of a month's pay after needs, wants and this. Null when pay or budgets are not known. */
+  /** What is left of a month's pay after every budget and this. Null when pay or budgets are not known. */
   spare: number | null;
   onTotal: (total: number) => void;
 }) {
   const next = (way: 1 | -1) => Math.max(0, (way > 0 ? Math.floor(total / STEP) + 1 : Math.ceil(total / STEP) - 1) * STEP);
   return (
-    <section aria-label="Put away each month" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-5 sm:p-6')}>
+    <section aria-label="Put away each month" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
       <div className="flex items-end justify-between gap-3">
         <h2 className="text-base font-bold">Put away each month</h2>
         <span className={cn(FIGURE, 'shrink-0 text-3xl leading-none')}>{glance(total)}</span>
@@ -32,7 +32,7 @@ export function PutAway({ total, top, spare, onTotal }: {
         <button type="button" aria-label="£25 more" onClick={() => onTotal(next(1))} className={ROUND}><Plus aria-hidden="true" className="size-4" /></button>
       </div>
       <p className="flex flex-wrap items-center justify-between gap-x-3 text-sm text-muted-foreground">
-        {spare !== null && <span><b className={cn('tabular-nums', spare < 0 ? 'text-destructive' : 'text-foreground')}>{glance(spare)}</b> {spare < 0 ? 'more than needs and wants leave' : 'spare after needs and wants'}</span>}
+        {spare !== null && <span><b className={cn('tabular-nums', spare < 0 ? 'text-destructive' : 'text-foreground')}>{glance(spare)}</b> {spare < 0 ? 'more than your budgets leave' : 'spare after your budgets'}</span>}
         <Link to={pathForTab('budget')} className={cn(LINK, 'ml-auto')}>Budgets</Link>
       </p>
     </section>

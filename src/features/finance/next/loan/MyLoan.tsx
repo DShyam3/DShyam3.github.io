@@ -107,7 +107,13 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
     cardRef.current?.focus({ preventScroll: true });
   };
 
+  const guessedEnd = mine.courseEndSource === 'start' || mine.courseEndSource === 'unknown';
   const notices = [
+    guessedEnd && (
+      <Notice key="course" action={<Button size="sm" variant="secondary" onClick={onEdit}>Add the date</Button>}>
+        {mine.courseEndSource === 'start' ? `Your course is assumed to have ended in ${formatMonthYear(mine.courseEnd)}.` : 'When your course ended is not known.'} The write-off date depends on it.
+      </Notice>
+    ),
     !mine.ratesPublished && <NoRatesNotice key="published" onAdd={addRates} />,
     mine.storedRateStale && (
       <Notice
@@ -170,7 +176,7 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
 
   return (
     <div className={PAGE}>
-      <section ref={cardRef} tabIndex={-1} aria-label="Your loan" className={cn(CARD, STAYS, 'flex min-w-0 flex-col gap-5 p-4 outline-none [container-type:inline-size] sm:p-6')}>
+      <section ref={cardRef} tabIndex={-1} aria-label="Your loan" className={cn(CARD, STAYS, 'flex min-w-0 flex-col gap-4 p-4 outline-none [container-type:inline-size] sm:p-6')}>
         {/* The facts sit under the line on a phone, and beside it, over the sums, where the card is wide. */}
         <div className="grid gap-x-6 gap-y-1 [@container(min-width:34rem)]:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="col-span-full flex items-center justify-between gap-3">
@@ -189,7 +195,7 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
           ) : (
             <p className="m-0 text-sm">Add the balance SLC shows, or what you borrowed, to see when it ends.</p>
           )}
-          <dl className="m-0 mt-4 flex justify-between gap-3 [@container(min-width:34rem)]:mt-1 [@container(min-width:34rem)]:flex-col [@container(min-width:34rem)]:gap-1">
+          <dl className="m-0 mt-4 flex flex-wrap justify-between gap-x-3 gap-y-2 [@container(min-width:34rem)]:mt-1 [@container(min-width:34rem)]:flex-col [@container(min-width:34rem)]:gap-1">
             <Fact label={<>Owed{mine.estimated && <Est />}</>}>{formatWholeGBP(mine.owed)}</Fact>
             <Fact label={<>{firstDue > today ? `From ${firstDue.slice(0, 4)}` : 'From pay'}{!mine.ended && <Est />}</>}>{formatWholeGBP(mine.ended ? 0 : mine.monthly)}<small className="text-xs font-normal text-muted-foreground">/mo</small></Fact>
             <Fact label={<>Interest{(!mine.ratesPublished || mine.rateByIncome) && <Est />}</>}>{percent(mine.rate.rate)}</Fact>
@@ -213,7 +219,7 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
       <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
         {notices.length > 0 && <Notices>{notices}</Notices>}
         <LoanRows label="More about the loan" rows={rows} open={open} onToggle={toggle} />
-        <Link ref={simulatorRef} to={{ search: '?view=simulator' }} className={cn(CARD, ROW, 'rounded-2xl px-4 sm:px-5')}>
+        <Link ref={simulatorRef} to={{ search: '?view=simulator' }} className={cn(CARD, ROW, 'rounded-2xl px-4 sm:px-6')}>
           <span className="min-w-0 flex-1"><RowFace icon={SlidersHorizontal} name="Simulator" detail="Any loan, any pay" /></span>
           <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         </Link>

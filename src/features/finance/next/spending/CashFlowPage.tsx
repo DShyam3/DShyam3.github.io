@@ -181,7 +181,7 @@ export default function CashFlowPage() {
         </p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 [@container(min-width:56rem)]:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
             <Tile label="In" value={formatGBP(summary.income)} detail={`${formatGBP(summary.avgMonthlyIncome)} a month`} />
             <Tile label="Out" value={formatGBP(summary.spend)} detail={`${formatGBP(summary.avgMonthlySpend)} a month`} />
             <Tile
@@ -201,7 +201,7 @@ export default function CashFlowPage() {
 
           {columns.length > 1 && <InOutChart columns={columns} causes={causes} />}
 
-          <div className="grid items-start gap-4 sm:gap-6 [@container(min-width:60rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid items-start gap-4 lg:gap-6 [@container(min-width:60rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             {/* The flow draws its own card and heading. */}
             <section aria-label="Where it went" className={cn('flex min-w-0 flex-col gap-2 [container-type:inline-size]', view === 'table' && cn(CARD, 'p-4 sm:p-6'))}>
               <div className="flex flex-wrap items-center justify-between gap-2">

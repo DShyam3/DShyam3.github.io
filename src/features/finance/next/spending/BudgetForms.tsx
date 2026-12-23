@@ -1,18 +1,20 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { SheetTitle } from '@/components/ui/sheet';
 import { spareOfPay } from '@/lib/finance/budget-plan';
+import { costAMonth, costAYear, costEachTime } from '@/lib/finance/budget-year';
 import { toISODate } from '@/lib/finance/dates';
 import { cn } from '@/lib/utils';
 import { initialPresetSelection, presetGroupFor, resolveItemName } from '../../budget-preset-groups';
 import { DEFAULT_CATEGORY_TEMPLATES } from '../../finance-defaults';
 import type { BudgetCategory, BudgetItem } from '../../finance-types';
 import { useFinanceData } from '../../FinanceDataContext';
-import { getCategoryDefaultEmoji } from '../../utils/calculations';
+import { formatGBP, getCategoryDefaultEmoji } from '../../utils/calculations';
 import { Seg, SEG_BOX } from '../ui';
-import { amountIn, asTyped, effectOf, lineAmount, pounds, withCategory, withLine, type CategoryEdit, type LineEdit } from './budgets-model';
+import { amountIn, asTyped, effectOf, EVERY_WEEKS, everyText, lineAmount, pounds, withCategory, withLine, type CategoryEdit, type LineEdit } from './budgets-model';
 
 export const GROUPS = [['needs', 'Needs'], ['wants', 'Wants'], ['savings', 'Put away']] as const;
 type Group = (typeof GROUPS)[number][0];
@@ -106,23 +108,42 @@ export function CategoryForm({ category, plan, onSave, onDelete }: {
   );
 }
 
-export function LineForm({ category, line, plan, onSave, onDelete }: {
+/** A line to start from: one that comes round every few weeks, and the payment it was seen in. */
+export interface ComesRound {
+  name?: string;
+  amount?: number;
+  /** Other payments at the same shop, filed where this one was. */
+  others?: number;
+}
+
+const everyOption = (weeks: number) => { const text = everyText(weeks); return text[0]!.toUpperCase() + text.slice(1); };
+
+export function LineForm({ category, line, comesRound, onCategory, plan, onSave, onDelete }: {
   category: BudgetCategory;
   line: BudgetItem | null;
+  comesRound?: ComesRound;
+  /** Given where the category is still to be picked. */
+  onCategory?: (id: string) => void;
   plan: Plan;
-  onSave: (category: BudgetCategory, was: BudgetItem | null, next: LineEdit, amount: number) => void;
+  onSave: (category: BudgetCategory, was: BudgetItem | null, next: LineEdit, amount: number, others: boolean) => void;
   onDelete: (category: BudgetCategory, line: BudgetItem) => void;
 }) {
   const { settings, budgetCategories } = useFinanceData();
-  const presets = line ? null : presetGroupFor(category);
-  const [start] = useState(() => (line ? null : initialPresetSelection(category, settings)));
+  // Asked for by what it costs and how often, so the usual lines are left out.
+  const presets = line || comesRound ? null : presetGroupFor(category);
+  const [start] = useState(() => (presets ? initialPresetSelection(category, settings) : null));
   const [preset, setPreset] = useState(start?.selected ?? 'custom');
-  const [name, setName] = useState(line?.name ?? start?.name ?? '');
+  const [name, setName] = useState(line?.name ?? comesRound?.name ?? start?.name ?? '');
   const [emoji, setEmoji] = useState(line?.emoji ?? start?.emoji ?? '');
   const [provider, setProvider] = useState(line?.provider ?? '');
   const was = line ? lineAmount(line, category.group) : 0;
-  const [text, setText] = useState(was ? asTyped(was) : '');
-  const amount = amountIn(text) ?? 0;
+  const away = category.group === 'savings';
+  const [others, setOthers] = useState(true);
+  const [weeks, setWeeks] = useState(away ? undefined : line?.everyWeeks ?? (comesRound ? 4 : undefined));
+  const each = comesRound?.amount ?? costEachTime(was, away ? undefined : line?.everyWeeks);
+  const [text, setText] = useState(each ? asTyped(each) : '');
+  // Kept by the month, which is how every other page reads it.
+  const amount = costAMonth(amountIn(text) ?? 0, weeks);
   const custom = !presets || preset === 'custom';
   // Subscriptions and loans fold the provider into the name, which payments are filed by.
   const inName = custom ? undefined : presets.provider;
@@ -133,12 +154,22 @@ export function LineForm({ category, line, plan, onSave, onDelete }: {
   );
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (final) onSave(category, line, { name: final, emoji: emoji.trim() || undefined, provider: (!inName && provider.trim()) || undefined }, amount);
+    if (final) onSave(category, line, { name: final, emoji: emoji.trim() || undefined, provider: (!inName && provider.trim()) || undefined, everyWeeks: weeks }, amount, others);
   };
   return (
     <>
-      <SheetTitle>{line ? line.name : `Add to ${category.name}`}</SheetTitle>
+      <SheetTitle>{line ? line.name : onCategory ? 'Add what comes round' : `Add to ${category.name}`}</SheetTitle>
       <form onSubmit={submit} className="flex min-w-0 flex-col gap-4">
+        {onCategory && (
+          <Field label="Category">
+            <Select value={category.id} onValueChange={onCategory}>
+              <SelectTrigger aria-label="Category" className={FIELD}><SelectValue /></SelectTrigger>
+              <SelectContent className="max-h-72">
+                {budgetCategories.filter(c => c.group !== 'savings').map(c => <SelectItem key={c.id} value={c.id}>{c.emoji} {c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </Field>
+        )}
         {presets && (
           <Select
             value={preset}
@@ -157,14 +188,38 @@ export function LineForm({ category, line, plan, onSave, onDelete }: {
         )}
         {custom && (
           <div className="grid grid-cols-[minmax(0,1fr)_4rem] gap-3">
-            <Field label="Name"><Input value={name} maxLength={80} required placeholder={presets?.customPlaceholder} onChange={e => setName(e.target.value)} className={FIELD} /></Field>
+            <Field label="Name"><Input value={name} maxLength={80} required placeholder={presets?.customPlaceholder ?? (comesRound && 'Haircut')} onChange={e => setName(e.target.value)} className={FIELD} /></Field>
             <Field label="Emoji"><Input value={emoji} maxLength={8} onChange={e => setEmoji(e.target.value)} className={cn(FIELD, 'px-1 text-center')} /></Field>
           </div>
         )}
         <Effect next={next} />
-        <Field label={inName?.label ?? 'Provider'}><Input value={provider} maxLength={60} placeholder={inName?.placeholder} onChange={e => setProvider(e.target.value)} className={FIELD} /></Field>
-        <Money label={category.group === 'savings' ? 'Put away each month (£)' : 'Usual cost a month (£)'} value={text} onChange={setText} />
-        {category.group === 'savings' && <SpareChange plan={plan} more={amount - was} />}
+        {(!comesRound || provider) && <Field label={inName?.label ?? 'Provider'}><Input value={provider} maxLength={60} placeholder={inName?.placeholder} onChange={e => setProvider(e.target.value)} className={FIELD} /></Field>}
+        {away ? <Money label="Put away each month (£)" value={text} onChange={setText} /> : (
+          <div className="grid grid-cols-2 gap-3">
+            <Money label="Usual cost (£)" value={text} onChange={setText} />
+            <Field label="How often">
+              <Select value={weeks ? String(weeks) : 'month'} onValueChange={to => setWeeks(to === 'month' ? undefined : Number(to))}>
+                <SelectTrigger aria-label="How often" className={FIELD}><SelectValue /></SelectTrigger>
+                <SelectContent className="max-h-72">
+                  <SelectItem value="month">Every month</SelectItem>
+                  {[...new Set([...EVERY_WEEKS, ...(weeks ? [weeks] : [])])].sort((a, b) => a - b).map(n => <SelectItem key={n} value={String(n)}>{everyOption(n)}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
+        )}
+        {away ? <SpareChange plan={plan} more={amount - was} /> : amount > 0 && (
+          <p role="status" className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
+            <span><b className="tabular-nums">{formatGBP(costAYear(amount))}</b> a year</span>
+            {weeks && <span className="text-xs text-muted-foreground"><span className="tabular-nums">{formatGBP(amount)}</span> a month</span>}
+          </p>
+        )}
+        {!!comesRound?.others && (
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+            <Checkbox checked={others} onCheckedChange={on => setOthers(on === true)} />
+            Count {comesRound.others === 1 ? 'the other payment' : `the ${comesRound.others} other payments`} at this shop too
+          </label>
+        )}
         <Buttons onDelete={line ? () => onDelete(category, line) : undefined} />
       </form>
     </>

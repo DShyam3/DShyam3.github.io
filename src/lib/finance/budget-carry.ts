@@ -85,6 +85,8 @@ export function buildBudgets<C extends BudgetedCategory>(
   amountOf: (category: C) => number,
   ledger: readonly { date: string; amount: number; category?: string | null }[],
   today: string,
+  /** Names whose savings a goal holds. What is paid in under one is not measured against the category's other lines. */
+  held: ReadonlySet<string> = new Set(),
 ): Budgets {
   // Each name counts once: a category before a line of another, and spending before savings.
   const owner = new Map<string, string>();
@@ -101,8 +103,9 @@ export function buildBudgets<C extends BudgetedCategory>(
   const sums = new Map<string, number>();
   for (const tx of ledger) {
     if (tx.amount <= 0 || tx.date.slice(0, 10) > today) continue;
-    const id = owner.get(categoryName(countsUnder(tx.category)));
-    if (id === undefined) continue;
+    const name = categoryName(countsUnder(tx.category));
+    const id = owner.get(name);
+    if (id === undefined || (held.has(name) && savings.some(c => c.id === id))) continue;
     const key = `${tx.date.slice(0, 7)} ${id}`;
     sums.set(key, (sums.get(key) ?? 0) + pence(tx.amount));
   }

@@ -26,7 +26,7 @@ import { useAskedToAdd } from '../add/useAskedToAdd';
 import { addMonths } from '../links/things';
 import { PageHead } from '../PageHead';
 import { glance, pounds } from '../spending/budgets-model';
-import { CARD } from '../ui';
+import { CARD, STACK } from '../ui';
 import { GoalForm, GoalPayments, goesIn, MoneyForm, type GoalEdit, type MoneyIn } from './GoalForms';
 import { focusOn, pressAt } from './bits';
 import { Goals, rowId, type GoalActs } from './Goals';
@@ -55,7 +55,7 @@ export default function PlanPage() {
     bankAccounts, bankHolidaysList, currentLoadGenerations, goals, investmentHoldings, payslips, profileId, profiles, received,
     saveDataToSupabase, setBankAccounts, setGoals, settings, unloaded, updateProfile,
   } = useFinanceData();
-  const { monthlyIncome, spendingBudget } = useFinanceTotals();
+  const { goalsBudget, monthlyIncome, spendingBudget, totalBudget } = useFinanceTotals();
   // One forecast for the page: What if reads the same bank matches.
   const { forecast, ready, exclusionsUnreliable, payments } = useBalanceForecast();
   const position = useScenarioState(payments);
@@ -92,8 +92,8 @@ export default function PlanPage() {
   }, [saved, trial]);
   const total = partsTotal(parts);
   const changed = [...saved].some(([id, amount]) => parts.get(id) !== amount);
-  /** Of a month's pay, once needs and wants are budgeted for. */
-  const free = monthlyIncome > 0 && spendingBudget.amount > 0 ? addPounds(monthlyIncome, -spendingBudget.amount) : null;
+  /** Of a month's pay, once everything else in Budgets is paid for. */
+  const free = monthlyIncome > 0 && spendingBudget.amount > 0 ? addPounds(monthlyIncome, goalsBudget, -totalBudget) : null;
   const givePart = (id: string, amount: number) => setTrial({ parts: { ...Object.fromEntries(parts), [id]: amount }, total: null });
 
   const amount = poundsOf(asked.text) ?? 0;
@@ -112,7 +112,8 @@ export default function PlanPage() {
     ],
   })) : null), [forecast, today, total, goals, received, spend, bankHolidaysList]);
 
-  const stateIn = (ahead: number) => stateInMonth(position, { ahead, days: monthOf(today, ahead).days }, { afterBudgets: free, putAway: total });
+  const setAside = addPounds(totalBudget, -goalsBudget, -spendingBudget.amount);
+  const stateIn = (ahead: number) => stateInMonth(position, { ahead, days: monthOf(today, ahead).days }, { afterBudgets: free === null ? null : addPounds(free, setAside), putAway: total, setAside });
   const found = spend && spendAnswer(spend.amount, spend.month, stateIn);
   // Without pay or a budget, later months are measured by the cash alone: a month it "fits" in says nothing about this one.
   const answer = found && free === null ? { ...found, fitsIn: null } : found;
@@ -232,7 +233,7 @@ export default function PlanPage() {
   const subject = card.kind === 'settings' || card.id === null ? null : goals.find(goal => goal.id === card.id) ?? null;
   const spare = free === null ? null : addPounds(free, -total);
   return (
-    <div className="flex min-w-0 flex-col gap-4 [container-type:inline-size] lg:gap-6">
+    <div className={STACK}>
       <PageHead subtitle={null}>
         <Button type="button" variant="outline" className="h-11 border-transparent bg-card px-4 shadow-card" onClick={() => show({ kind: 'settings' })}>Settings</Button>
         <Button type="button" className="h-11 whitespace-nowrap px-4" onClick={acts.onAdd}><Plus aria-hidden="true" />Goal</Button>
@@ -253,7 +254,7 @@ export default function PlanPage() {
           <NextDays forecast={forecast} planned={planned} ready={ready} accountsFailed={unloaded.includes('bank_accounts')} rough={exclusionsUnreliable} />
         </div>
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 lg:gap-6">
-          {noGoals ? <p id="plan-goals" className={cn(CARD, 'p-5 text-sm text-muted-foreground')}>Your goals did not load.</p> : (
+          {noGoals ? <p id="plan-goals" className={cn(CARD, 'p-4 sm:p-6 text-sm text-muted-foreground')}>Your goals did not load.</p> : (
             <Goals
               goals={goals} accounts={bankAccounts} today={today} plan={plan} saved={savedPlan} before={before} parts={parts} trying={changed || spend !== null} spend={spend}
               needed={(goal, by) => neededFor(goal.id, goals, parts, by, spend)}

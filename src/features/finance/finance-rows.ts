@@ -370,6 +370,7 @@ export const budgetItemRow = ({ item: i, categoryId }: { item: BudgetItem; categ
   linked_account_id: i.linkedAccountId || null,
   emoji: i.emoji || null,
   provider: i.provider?.trim() || null,
+  every_weeks: i.everyWeeks ?? null,
 }) satisfies TablesInsert<'finance_budget_items'>;
 
 export const recurringRow = (r: RecurringBill, profileId: string) => ({

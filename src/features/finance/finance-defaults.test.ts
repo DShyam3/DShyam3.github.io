@@ -76,4 +76,21 @@ describe('getCategoryBudget', () => {
     const savings: BudgetCategory = { id: 's', name: 'Savings', group: 'savings', budgeted: 0, items: [line('Rainy day', 200, 200), line('ISA', 0, 150)] };
     expect(makeBudgetMath(undefined, [], []).getCategoryBudget(savings)).toBe(350);
   });
+
+  it('leaves the amount to a goal of the same name while the goal gets money', () => {
+    const line = (name: string, budgeted: number) => ({ id: name, name, budgeted, spent: budgeted });
+    const savings: BudgetCategory = { id: 's', name: 'Savings', group: 'savings', budgeted: 0, items: [line('Holiday ', 200), line('ISA', 150)] };
+    const math = (status: 'active' | 'archived', monthlyContribution = 50, currentAmount = 0) =>
+      makeBudgetMath(undefined, [], [], [{ id: 'g', name: 'holiday', status, targetAmount: 1000, currentAmount, monthlyContribution }]);
+    expect(math('active').getCategoryBudget(savings)).toBe(150);
+    expect(math('active').isItemActive(savings.items[0]!, savings)).toBe(false);
+    expect(math('active').isItemActive(savings.items[0]!, { ...savings, group: 'wants' })).toBe(true);
+    expect(math('archived').getCategoryBudget(savings)).toBe(350);
+    // A goal with nothing going in, or already full, holds no amount, so the line's own still counts.
+    expect(math('active', 0).getCategoryBudget(savings)).toBe(350);
+    expect(math('active', 50, 1000).getCategoryBudget(savings)).toBe(350);
+    // The category is the goal, whatever its lines are called.
+    expect(math('active').getCategoryBudget({ ...savings, name: 'Holiday' })).toBe(0);
+    expect(math('archived').getCategoryBudget({ ...savings, name: 'Holiday' })).toBe(350);
+  });
 });

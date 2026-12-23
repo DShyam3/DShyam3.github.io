@@ -4391,3 +4391,35 @@ Decision: "Left this month" is the budget with what earlier months left, less pa
 Decision: the student loan page answers how the loan ends first, then shows what is owed by year. The engine did not change.
 
 Rejected: joining a goal's monthly amount to Budgets' Put away in this round. It needs a database change of its own.
+
+### A goal's amount is the one that counts — 2026-12-23
+
+Decision: Budgets' Put away now includes what goals get, so the total and what is spare count each goal's monthly amount once. A savings line with a goal's name gives way while that goal gets money, and cannot be saved under that name. No database change was needed. This replaces the rejection of the same change recorded under *Six Finance pages, one app*.
+
+Reason: a goal and its savings line already share a name, so the match needs no stored link.
+
+Rejected: a `goal_id` on budget lines. The names already match, and a link could go stale when either is renamed.
+
+### The student loan sums — 2026-12-23
+
+Decision: Plan 2 thresholds are held at their 2026/27 figures until April 2030 (Budget 2025), then rise with RPI each April. Where no published rate covers a period, RPI is taken as 2.5% a year, the same as other prices, and can be changed.
+
+Reason: the 4.1% used before, for 28 years beside 2.5% inflation, overstated the interest.
+
+Decision: repayments are whole pounds a month, rounded down, as payroll takes them.
+
+Decision: a part tax year is not scaled up. Fewer than twelve payslips are taken as they are.
+
+Reason: a scaled year would show deductions that were never taken.
+
+### Costs that come round — 2026-12-23
+
+Decision: a budget line still stores its cost a month and how many weeks lie between payments. The cost each time is worked out from those two, and a year is 52 weeks.
+
+Reason: every total that reads a month stays right, whatever the rhythm of the line.
+
+### One look and one set of spaces for the whole site — 2026-12-23
+
+Decision: the per-section switch is gone, and the corner brackets and double frames went with it. Card padding is 16px, then 24px on wider screens, everywhere, and tests hold it.
+
+Reason: a size limit written in rem had silently removed every `max-[699px]` rule, so the test now requires px.

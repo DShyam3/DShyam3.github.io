@@ -15,7 +15,7 @@ export function Dial({ safe, why, today }: { safe: SafeToSpendUntilPayday | null
   const { openThing } = useThings();
   if (!safe) {
     return (
-      <section aria-label="Safe to spend" className={cn(CARD, 'flex flex-col gap-1 p-5')}>
+      <section aria-label="Safe to spend" className={cn(CARD, 'flex flex-col gap-1 p-4 sm:p-6')}>
         <h2 className="text-base font-bold">Safe to spend</h2>
         <p className="text-sm text-muted-foreground">{why}</p>
       </section>
@@ -36,7 +36,7 @@ export function Dial({ safe, why, today }: { safe: SafeToSpendUntilPayday | null
     <button
       type="button"
       onClick={() => openThing('safe:now')}
-      className={cn(CARD, 'flex w-full flex-1 flex-col justify-between gap-4 p-5 text-left transition-shadow duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-raised', FOCUS)}
+      className={cn(CARD, 'flex w-full flex-1 flex-col justify-between gap-4 p-4 sm:p-6 text-left transition-shadow duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-raised', FOCUS)}
     >
       <span className="text-base font-bold">{short ? 'Short' : 'Safe to spend'} until {until}</span>
       <span className="relative mx-auto block w-full max-w-60 [@container(min-width:56rem)]:max-w-72">

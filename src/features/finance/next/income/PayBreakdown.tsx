@@ -74,7 +74,7 @@ function SliceTable({ rows, salary }: { rows: SliceRow[]; salary: number }) {
   const last = rows[rows.length - 1];
   const side = 'hidden [@container(min-width:36rem)]:table-cell';
   return (
-    <section aria-label="Take-home by income slice" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-6')}>
+    <section aria-label="Take-home by income slice" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-bold">Your {formatGBPNoPence(salary)}, slice by slice</h2>
         {first && last && rows.length > 1 && (
@@ -133,7 +133,7 @@ function MinimumsTable({ rows }: { rows: MinimumRow[] }) {
   // Four columns do not fit a phone, so there the minimum sits under its label instead.
   const side = 'hidden [@container(min-width:28rem)]:table-cell';
   return (
-    <section aria-label="Against the UK minimum" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-6')}>
+    <section aria-label="Against the UK minimum" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-bold">Against the UK minimum</h2>
         <span className="text-sm text-muted-foreground">What the law guarantees any full-time employee in 2026/27, next to your job.</span>
@@ -209,7 +209,7 @@ export function PayBreakdown() {
     return (
       <div className="flex min-w-0 flex-col gap-4">
         <Link to={pathForIncome('')} className="inline-flex min-h-11 items-center self-start text-sm text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">← Back to overview</Link>
-        <p className={cn(CARD, 'p-6 text-sm text-muted-foreground')}>
+        <p className={cn(CARD, 'p-4 sm:p-6 text-sm text-muted-foreground')}>
           No salary is set, so there is nothing to break down yet. Edit your setup on the overview and add one.
         </p>
       </div>
@@ -235,12 +235,12 @@ export function PayBreakdown() {
       </div>
 
       <div className="flex flex-wrap items-start gap-4">
-        <section aria-label="Breakdown" className={cn(CARD, 'flex min-w-0 flex-[999_1_620px] flex-col gap-5 p-6')}>
+        <section aria-label="Breakdown" className={cn(CARD, 'flex min-w-0 flex-[999_1_620px] flex-col gap-4 p-4 sm:p-6')}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-base font-bold">From salary to take-home</h2>
             <span className="text-xs text-muted-foreground">{Math.round(breakdownWorkingDays)} days a year · {settings.workingHoursPerDay} h a day</span>
           </div>
-          <div className="flex min-w-0 flex-col gap-5 overflow-x-auto [container-type:inline-size]">
+          <div className="flex min-w-0 flex-col gap-4 overflow-x-auto [container-type:inline-size]">
             <table className="w-full text-sm">
               <Head title="Package" />
               <tbody>
@@ -284,7 +284,7 @@ export function PayBreakdown() {
           </div>
         </section>
 
-        <aside aria-label="Package items" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-3 p-6 text-sm')}>
+        <aside aria-label="Package items" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-3 p-4 sm:p-6 text-sm')}>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold">Package items</h2>
             <button type="button" onClick={() => setPkg('new')} className="inline-flex min-h-11 items-center rounded-full px-2 font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

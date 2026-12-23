@@ -80,7 +80,7 @@ export function Later({ later, pot, yearly, niYears, freed, today, onSettings }:
   }
   rows.sort((a, b) => a[0] - b[0]);
   return (
-    <section id="plan-retirement" aria-label="Later in life" className={cn(CARD, 'min-w-0 scroll-mt-4 p-5 sm:p-6')}>
+    <section id="plan-retirement" aria-label="Later in life" className={cn(CARD, 'min-w-0 scroll-mt-4 p-4 sm:p-6')}>
       <h2 className="flex flex-wrap items-center justify-between gap-x-3 text-base font-bold">
         <span className="flex items-center gap-1">
           Later in life
