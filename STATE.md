@@ -1,7 +1,7 @@
 # State
 Updated 2026-12-23. Branch `claude/clever-cerf-j1k6pk`.
 
-## Last closed: three Finance bugs (on branch `claude/clever-cerf-j1k6pk`, NOT on `main`; waits for the owner's yes)
+## Last closed: three Finance bugs (on `main` with the owner's yes)
 - With several student loans each payslip's deduction is divided between them (`student-loan-share.ts`): the loan page, its projection, the loan cards and the loan form. Why: `REHAUL_HISTORY.md`, *One deduction, several student loans*. What is left is in `REHAUL_PLAN.md`, Known limits.
 - A part refund no longer lowers a subscription's price. A payslip match undone puts the payment's category back at once.
 - No migration, no function change. Hosted has one student loan on each of two profiles, so no loan figure shown today changes.
