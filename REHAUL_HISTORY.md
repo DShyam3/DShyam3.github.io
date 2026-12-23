@@ -654,7 +654,7 @@ That is not what the page felt like, and 110 ms is not why. Removing the
 localStorage cache in 7.3b meant state starts at its defaults, and nothing gated
 rendering on the fetch — so every figure painted **£0.00** for the length of the
 mount and then snapped to the real value. A hero reading £0.00 and jumping to
-£xx,xxx.xx reads as the page being *wrong* before it is slow, which costs far
+the real total reads as the page being *wrong* before it is slow, which costs far
 more than the 110 ms an RPC would buy back.
 
 So the fix is a first-load flag rather than a faster query. `loadingDb` cannot
@@ -955,7 +955,7 @@ Plan's was an artifact: `freeToSpend` was `totalBudget - spent - bills`, so with
 no budget set it reported the spending back as a negative and called it
 overspent. It is now measured against the budget when one exists and against
 take-home income when one does not, which answers the same question honestly
-rather than alarmingly — the same figure went from −£x,xxx.xx to £x,xxx.xx, and
+rather than alarmingly — the same figure went from a large negative to a positive, and
 the second number is the accurate one. The dashboard's Free to Spend card reads
 from the same value and was wrong in the same way.
 

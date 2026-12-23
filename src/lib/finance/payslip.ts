@@ -36,7 +36,7 @@ export interface Payslip {
    * The payslip's own line items, as it stated them.
    *
    * The columns above are the summary everything computes from; these are the
-   * detail behind it. Without them "£111.11 of other deductions" is a number
+   * detail behind it. Without them "£150.00 of other deductions" is a number
    * with no story -- it was a gym membership and a separate arrears charge.
    */
   lines?: PayslipLine[];
