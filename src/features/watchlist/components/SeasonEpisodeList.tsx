@@ -272,7 +272,7 @@ export function SeasonEpisodeList({
                       )}
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1 pt-1">
+                  <div className="flex shrink-0 items-center gap-3 pt-1">
                     {showEpisodeRating && onRate && (
                       <button
                         type="button"
@@ -287,7 +287,7 @@ export function SeasonEpisodeList({
                           setRatingEpKey((prev) => (prev === epRateKey ? null : epRateKey));
                         }}
                         className={cn(
-                          'inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1 font-mono text-[10px] tabular-nums transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          'ui-hit-area inline-flex h-5 cursor-pointer items-center gap-1 rounded px-1 font-mono text-[10px] tabular-nums transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           episode.personal_rating != null ? 'text-foreground' : 'text-muted-foreground',
                         )}
                       >

@@ -535,6 +535,10 @@ an item's position in a list, so colours do not change whenever it is sorted.
   be taller than the rows it would take to say the same. The month's money was
   a ribbon drawing with most of its card empty ("too large and not nice looking
   at least on phone so much wasted space"); it is one bar with a row to a part.
+  The same holds for width. One season's episode ratings were a single narrow
+  column with about three quarters of the phone sheet empty (owner, 23 December
+  2026: "quite a lot of wasted space"), so they are tiles, up to five
+  across, now.
 - **A picture names its parts beside it.** The title says what is measured,
   the middle gives the one figure, and a key gives every coloured part its
   name and its amount. Nothing is written on or across the marks. Example: the

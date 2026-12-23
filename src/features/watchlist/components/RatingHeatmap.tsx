@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 import { InfoTip } from '@/components/ui/info-tip';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import type { Season } from '../useWatchlist';
 import {
@@ -224,7 +225,9 @@ function HorizontalBestToWorst({
  * Season × Episode rating heatmap with IMDb / TMDB / Mine switch, per-season
  * averages, active-season highlight, watched corner dots, optional side panel
  * (active season episodes docked beside the grid for 1-4 seasons), and a
- * horizontal Best -> Worst colour bar below.
+ * horizontal Best -> Worst colour bar below. On a phone nothing docks beside
+ * the grid, so one or two seasons wrap as tiles across the full width instead
+ * of leaving a tall, mostly empty column.
  */
 export function EpisodeRatingHeatmap({
   seasons,
@@ -259,6 +262,7 @@ export function EpisodeRatingHeatmap({
     if (onSourceChange) onSourceChange(next);
     else setUncontrolledSource(next);
   };
+  const narrow = useMediaQuery('(max-width: 639px)');
   const matrix = useMemo(() => buildEpisodeMatrix(seasons, source, spoilerGuard
     ? (season, episode, watched) => isEpisodeWatched?.(season, episode) ?? watched
     : undefined), [seasons, source, spoilerGuard, isEpisodeWatched]);
@@ -281,6 +285,89 @@ export function EpisodeRatingHeatmap({
   }
 
   const dockSideBeside = Boolean(sideContent) && matrix.seasons.length <= 4;
+  const asTiles = narrow && matrix.seasons.length <= 2;
+  const episodeNumbers = Array.from({ length: matrix.maxEpisode }, (_, i) => i + 1);
+
+  const renderSeasonButton = (seasonNumber: number) => {
+    const isActive = selectedSeason === seasonNumber;
+    const prog = seasonProgress.get(seasonNumber);
+    const allWatched = prog != null && prog.total > 0 && prog.watched === prog.total;
+    const shortLabel = seasonNumber === 0 ? 'SP' : `S${seasonNumber}`;
+    const fullName = seasonNumber === 0 ? 'Specials' : `S${seasonNumber}, Season ${seasonNumber}`;
+    return (
+      <button
+        type="button"
+        aria-pressed={isActive}
+        aria-label={
+          allWatched
+            ? `${fullName}, watched`
+            : prog && prog.watched > 0
+              ? `${fullName}, ${prog.watched} of ${prog.total} watched`
+              : fullName
+        }
+        onClick={() => onOpenSeason(seasonNumber)}
+        className={cn(
+          'inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded px-1 py-1 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          isActive
+            ? 'bg-foreground text-background'
+            : 'text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary',
+        )}
+      >
+        <span className="truncate">{shortLabel}</span>
+        {allWatched && matrix.seasons.length <= 6 && (
+          <span className="text-[10px] opacity-85" aria-hidden="true">✓</span>
+        )}
+      </button>
+    );
+  };
+
+  const renderCell = (seasonNumber: number, episodeNumber: number) => {
+    const cell = matrix.cells.get(`${seasonNumber}:${episodeNumber}`);
+    if (!cell) return null;
+    const band = ratingBand(cell.score);
+    const watched = isEpisodeWatched ? isEpisodeWatched(seasonNumber, episodeNumber) : cell.watched;
+    const masked = spoilerGuard && !watched;
+    const inActiveSeason = selectedSeason === seasonNumber;
+    const isFocused =
+      selectedEpisode?.seasonNumber === seasonNumber &&
+      selectedEpisode?.episodeNumber === episodeNumber;
+    return (
+      <button
+        key={`c-${seasonNumber}-${episodeNumber}`}
+        type="button"
+        onClick={() => {
+          if (onSelectEpisode) onSelectEpisode(seasonNumber, episodeNumber);
+          else onOpenSeason(seasonNumber);
+        }}
+        title={
+          masked
+            ? `S${seasonNumber}E${episodeNumber} (spoiler hidden)`
+            : `S${seasonNumber}E${episodeNumber}: ${cell.title}${cell.score != null ? ` — ${cell.score.toFixed(1)}` : ' — Unrated'}${watched ? ' (watched)' : ''}`
+        }
+        aria-label={
+          masked
+            ? `Season ${seasonNumber} Episode ${episodeNumber}, spoiler hidden`
+            : `Season ${seasonNumber} Episode ${episodeNumber}, ${cell.title}, ${cell.score != null ? `${cell.score.toFixed(1)} out of 10` : 'unrated'}${watched ? ', watched' : ''}`
+        }
+        className={cn(
+          'relative flex h-full w-full min-w-0 cursor-pointer flex-col items-center justify-center rounded-sm font-semibold transition-[transform,box-shadow,filter,opacity] duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.06] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-110 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          matrix.seasons.length > 8 ? 'text-[10px]' : 'text-xs',
+          masked ? 'bg-muted/60 text-muted-foreground' : band.cellClass,
+          selectedSeason != null && !inActiveSeason && 'opacity-75',
+          isFocused && 'ring-2 ring-foreground ring-offset-1 ring-offset-background',
+        )}
+      >
+        {asTiles && <span className="font-normal leading-tight">E{episodeNumber}</span>}
+        <span>{masked ? '•' : cell.score != null ? cell.score.toFixed(1) : '—'}</span>
+        {watched && (
+          <span
+            aria-hidden="true"
+            className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-current opacity-80"
+          />
+        )}
+      </button>
+    );
+  };
 
   return (
     <div className="space-y-3">
@@ -302,141 +389,96 @@ export function EpisodeRatingHeatmap({
       </div>
 
       <div className={cn(dockSideBeside ? 'grid grid-cols-1 gap-3 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-stretch' : 'space-y-3')}>
-        <div className={cn(dockSideBeside && 'sm:flex sm:flex-col')}>
-          <div
-            role="grid"
-            aria-label="Episode ratings heatmap"
-            className={cn(
-              'grid gap-1 text-center font-mono text-xs tabular-nums',
-              dockSideBeside ? 'sm:h-full' : 'w-full',
-            )}
-            style={{
-              gridTemplateColumns: dockSideBeside
-                ? `1.75rem repeat(${matrix.seasons.length}, 2.4rem)`
-                : `1.75rem repeat(${matrix.seasons.length}, minmax(0, 1fr))`,
-              gridTemplateRows: dockSideBeside
-                ? `auto auto repeat(${matrix.maxEpisode}, minmax(2rem, 1fr))`
-                : `auto auto repeat(${matrix.maxEpisode}, 1.85rem)`,
-            }}
-          >
-            {/* Header row */}
-            <div className="flex items-center justify-center py-1 text-[10px] font-medium text-muted-foreground">
-              Ep
-            </div>
-            {matrix.seasons.map((seasonNumber) => {
-              const isActive = selectedSeason === seasonNumber;
-              const prog = seasonProgress.get(seasonNumber);
-              const allWatched = prog != null && prog.total > 0 && prog.watched === prog.total;
-              const shortLabel = seasonNumber === 0 ? 'SP' : `S${seasonNumber}`;
-              const fullName = seasonNumber === 0 ? 'Specials' : `S${seasonNumber}, Season ${seasonNumber}`;
-              return (
-                <div key={`h-${seasonNumber}`} className="flex items-center justify-center py-1 text-[11px] font-semibold">
-                  <button
-                    type="button"
-                    aria-pressed={isActive}
-                    aria-label={
-                      allWatched
-                        ? `${fullName}, watched`
-                        : prog && prog.watched > 0
-                          ? `${fullName}, ${prog.watched} of ${prog.total} watched`
-                          : fullName
-                    }
-                    onClick={() => onOpenSeason(seasonNumber)}
-                    className={cn(
-                      'inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded px-1 py-1 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      isActive
-                        ? 'bg-foreground text-background'
-                        : 'text-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-secondary',
-                    )}
-                  >
-                    <span className="truncate">{shortLabel}</span>
-                    {allWatched && matrix.seasons.length <= 6 && (
-                      <span className="text-[10px] opacity-85" aria-hidden="true">✓</span>
-                    )}
-                  </button>
-                </div>
-              );
-            })}
-
-            {/* Avg row */}
-            <div className="flex items-center justify-center py-1 text-[10px] font-medium text-muted-foreground">
-              Avg
-            </div>
+        {asTiles ? (
+          <div className="space-y-3 font-mono text-xs tabular-nums">
             {matrix.seasons.map((seasonNumber) => {
               const avg = matrix.seasonAverages.get(seasonNumber) ?? null;
-              const isActive = selectedSeason === seasonNumber;
               return (
-                <div
-                  key={`a-${seasonNumber}`}
-                  className={cn(
-                    'flex items-center justify-center py-1 text-[10px] font-medium',
-                    isActive ? 'text-foreground' : 'text-muted-foreground',
+                <div key={seasonNumber} className="flex items-start gap-2">
+                  {/* A lone season needs no picker, unless an empty one is open below. */}
+                  {(matrix.seasons.length > 1 || selectedSeason !== seasonNumber) && (
+                    <div className="w-11 shrink-0 text-center text-[11px] font-semibold">
+                      {renderSeasonButton(seasonNumber)}
+                      <span className="block pt-1 text-[10px] font-medium text-muted-foreground">
+                        Avg {avg != null ? avg.toFixed(1) : '—'}
+                      </span>
+                    </div>
                   )}
-                >
-                  {avg != null ? avg.toFixed(1) : '—'}
+                  <div
+                    role="group"
+                    aria-label={`${seasonNumber === 0 ? 'Specials' : `Season ${seasonNumber}`} episode ratings`}
+                    className="grid min-w-0 flex-1 auto-rows-[2.75rem] grid-cols-[repeat(auto-fill,minmax(max(2.75rem,18%),1fr))] gap-1"
+                  >
+                    {episodeNumbers.map((episodeNumber) => renderCell(seasonNumber, episodeNumber))}
+                  </div>
                 </div>
               );
             })}
+          </div>
+        ) : (
+          <div className={cn(dockSideBeside && 'sm:flex sm:flex-col')}>
+            <div
+              role="grid"
+              aria-label="Episode ratings heatmap"
+              className={cn(
+                'grid gap-1 text-center font-mono text-xs tabular-nums',
+                dockSideBeside ? 'sm:h-full' : 'w-full',
+              )}
+              style={{
+                gridTemplateColumns: dockSideBeside && !narrow
+                  ? `1.75rem repeat(${matrix.seasons.length}, 2.4rem)`
+                  : `1.75rem repeat(${matrix.seasons.length}, minmax(0, 1fr))`,
+                gridTemplateRows: dockSideBeside
+                  ? `auto auto repeat(${matrix.maxEpisode}, minmax(2rem, 1fr))`
+                  : `auto auto repeat(${matrix.maxEpisode}, 1.85rem)`,
+              }}
+            >
+              {/* Header row */}
+              <div className="flex items-center justify-center py-1 text-[10px] font-medium text-muted-foreground">
+                Ep
+              </div>
+              {matrix.seasons.map((seasonNumber) => (
+                <div key={`h-${seasonNumber}`} className="flex items-center justify-center py-1 text-[11px] font-semibold">
+                  {renderSeasonButton(seasonNumber)}
+                </div>
+              ))}
 
-            {/* Episode rows — equal height, zero scrollbars */}
-            {Array.from({ length: matrix.maxEpisode }, (_, i) => i + 1).flatMap((episodeNumber) => [
-              <div
-                key={`ep-label-${episodeNumber}`}
-                className="flex items-center justify-center text-[10px] font-medium text-muted-foreground"
-              >
-                E{episodeNumber}
-              </div>,
-              ...matrix.seasons.map((seasonNumber) => {
-                const cell = matrix.cells.get(`${seasonNumber}:${episodeNumber}`);
-                if (!cell) {
-                  return <div key={`c-${seasonNumber}-${episodeNumber}`} aria-hidden="true" />;
-                }
-                const band = ratingBand(cell.score);
-                const watched = isEpisodeWatched ? isEpisodeWatched(seasonNumber, episodeNumber) : cell.watched;
-                const masked = spoilerGuard && !watched;
-                const inActiveSeason = selectedSeason === seasonNumber;
-                const isFocused =
-                  selectedEpisode?.seasonNumber === seasonNumber &&
-                  selectedEpisode?.episodeNumber === episodeNumber;
+              {/* Avg row */}
+              <div className="flex items-center justify-center py-1 text-[10px] font-medium text-muted-foreground">
+                Avg
+              </div>
+              {matrix.seasons.map((seasonNumber) => {
+                const avg = matrix.seasonAverages.get(seasonNumber) ?? null;
+                const isActive = selectedSeason === seasonNumber;
                 return (
-                  <button
-                    key={`c-${seasonNumber}-${episodeNumber}`}
-                    type="button"
-                    onClick={() => {
-                      if (onSelectEpisode) onSelectEpisode(seasonNumber, episodeNumber);
-                      else onOpenSeason(seasonNumber);
-                    }}
-                    title={
-                      masked
-                        ? `S${seasonNumber}E${episodeNumber} (spoiler hidden)`
-                        : `S${seasonNumber}E${episodeNumber}: ${cell.title}${cell.score != null ? ` — ${cell.score.toFixed(1)}` : ' — Unrated'}${watched ? ' (watched)' : ''}`
-                    }
-                    aria-label={
-                      masked
-                        ? `Season ${seasonNumber} Episode ${episodeNumber}, spoiler hidden`
-                        : `Season ${seasonNumber} Episode ${episodeNumber}, ${cell.title}, ${cell.score != null ? `${cell.score.toFixed(1)} out of 10` : 'unrated'}${watched ? ', watched' : ''}`
-                    }
+                  <div
+                    key={`a-${seasonNumber}`}
                     className={cn(
-                      'relative flex h-full w-full min-w-0 cursor-pointer items-center justify-center rounded-sm font-semibold transition-[transform,box-shadow,filter,opacity] duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:hover:scale-[1.06] [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-md [@media(hover:hover)_and_(pointer:fine)]:hover:brightness-110 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      matrix.seasons.length > 8 ? 'text-[10px]' : 'text-xs',
-                      masked ? 'bg-muted/60 text-muted-foreground' : band.cellClass,
-                      selectedSeason != null && !inActiveSeason && 'opacity-75',
-                      isFocused && 'ring-2 ring-foreground ring-offset-1 ring-offset-background',
+                      'flex items-center justify-center py-1 text-[10px] font-medium',
+                      isActive ? 'text-foreground' : 'text-muted-foreground',
                     )}
                   >
-                    <span>{masked ? '•' : cell.score != null ? cell.score.toFixed(1) : '—'}</span>
-                    {watched && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-current opacity-80"
-                      />
-                    )}
-                  </button>
+                    {avg != null ? avg.toFixed(1) : '—'}
+                  </div>
                 );
-              }),
-            ])}
+              })}
+
+              {/* Episode rows — equal height, zero scrollbars */}
+              {episodeNumbers.flatMap((episodeNumber) => [
+                <div
+                  key={`ep-label-${episodeNumber}`}
+                  className="flex items-center justify-center text-[10px] font-medium text-muted-foreground"
+                >
+                  E{episodeNumber}
+                </div>,
+                ...matrix.seasons.map((seasonNumber) => (
+                  renderCell(seasonNumber, episodeNumber)
+                    ?? <div key={`c-${seasonNumber}-${episodeNumber}`} aria-hidden="true" />
+                )),
+              ])}
+            </div>
           </div>
-        </div>
+        )}
 
         {sideContent ? (
           <div className={cn('min-w-0', dockSideBeside && 'border-t border-border/60 pt-3 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0')}>
