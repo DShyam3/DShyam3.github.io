@@ -15,7 +15,7 @@ Updated 2026-12-23. Branch `claude/gracious-cori-0jlqmk`.
 ## Also 2026-12-23: Watchlist episode ratings (on `main` with the owner's yes)
 - On a phone one or two seasons are tiles, up to five across; three or more keep the grid at full width.
 - Rating cells no longer overlap on touch screens. With many seasons the grid scrolls sideways, and its E labels scroll away with it.
-- The spacing guide has a 4px step and *Packed grids*, and the whole inspector sheet follows the 16px step. On a phone its creator and cast names sit three across. This last part is on `claude/gracious-cori-0jlqmk` only: not on `main`, not live.
+- The spacing guide has a 4px step and *Packed grids*, and the whole inspector sheet follows the 16px step. On a phone its creator and cast names sit three across.
 
 ## Owner decisions waiting
 - Investment price source (blocks Net worth).
