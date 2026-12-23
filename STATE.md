@@ -3,7 +3,7 @@ Updated 2026-12-23. Branch `claude/gracious-cori-0jlqmk`.
 
 ## This round (2026-12-23)
 - Phone heatmap: one or two seasons' episode ratings wrap as tiles, up to five across, under 640px; three or four keep the grid at full width. Desktop and 5+ seasons unchanged; watched rows the same height as the rest.
-- Committed and pushed to this branch only: not merged to `main`, so not live.
+- Merged to `main` with the owner's yes; the push deploys the site.
 
 ## Owner decisions waiting
 - Investment price source (blocks Net worth).
