@@ -5,7 +5,7 @@ import { needsYou } from './needs-you';
 const none = { alerts: [], fixes: [], rebalance: null, insights: [], asksBills: true };
 const fix = (kind: 'refund_match' | 'category_fix', fromCategory = 'Travel') => ({ kind, fingerprint: kind, fromCategory }) as never;
 const suggestion = (categoryName: string, direction: 'up' | 'down' = 'up') => ({
-  categoryId: categoryName, categoryName, currentBudget: 200, suggestedBudget: 260, delta: 60, threeMonthAvg: 258.4, direction, monthlyHistory: [],
+  categoryId: categoryName, categoryName, currentBudget: 200, suggestedBudget: 260, delta: 60, threeMonthAvg: 258.4, direction,
 });
 
 describe('needsYou', () => {
@@ -22,7 +22,7 @@ describe('needsYou', () => {
         { code: 'over_budget', severity: 'warning', overBy: 22.99 },
       ],
       fixes: [fix('refund_match'), fix('category_fix'), fix('category_fix'), fix('category_fix', 'Uncategorised')],
-      rebalance: { fingerprint: 'drift', suggestions: [suggestion('Groceries')], netMonthlyDelta: 60, months: [] },
+      rebalance: { fingerprint: 'drift', suggestions: [suggestion('Groceries')], netMonthlyDelta: 60 },
       insights: [{ code: 'subscription_price_hike', fingerprint: 'hike', severity: 'warning', merchantName: 'Music', from: 10.99, to: 11.99, deltaPercent: 9, changedOn: '2026-12-01' }],
     });
     expect(items.map(i => i.key)).toEqual(['over_budget', 'fixes', 'hike', 'no_budget', 'drift']);
@@ -56,7 +56,7 @@ describe('needsYou', () => {
   });
 
   it('names several drifted budgets together', () => {
-    const [item] = needsYou({ ...none, rebalance: { fingerprint: 'd', suggestions: [suggestion('Groceries'), suggestion('Travel', 'down'), suggestion('Gifts')], netMonthlyDelta: 0, months: [] } });
+    const [item] = needsYou({ ...none, rebalance: { fingerprint: 'd', suggestions: [suggestion('Groceries'), suggestion('Travel', 'down'), suggestion('Gifts')], netMonthlyDelta: 0 } });
     expect(item).toMatchObject({ title: '3 budgets no longer fit', detail: 'Groceries, Travel and Gifts' });
   });
 
