@@ -1896,7 +1896,7 @@ COMMENT ON TABLE "public"."finance_investment_activities" IS
 -- Index of cached merchant logos (20260907170100_merchant_logo_cache.sql).
 -- A row says this slug has a logo at this path in the public merchant-logos
 -- bucket; no row means fall through to the monogram. A NULL storage_path is a
--- recorded miss, so the resolver does not retry a merchant it could not find.
+-- recorded miss: the resolver asks about that merchant again after 30 days.
 -- There is no profile_id, but it is not free of user data: merchant-logo-cache
 -- only resolves brands found in finance_transactions, so the set of slugs, and
 -- each resolved_at, says which directory brands the owner has paid and roughly
@@ -1934,7 +1934,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."finance_merchant_logos" 
 GRANT ALL ON TABLE "public"."finance_merchant_logos" TO "service_role";
 
 COMMENT ON TABLE "public"."finance_merchant_logos" IS
-    'Index of cached merchant logos in the merchant-logos bucket. A row with a NULL storage_path is a recorded miss, so the resolver stops re-fetching a merchant whose logo could not be found.';
+    'Index of cached merchant logos in the merchant-logos bucket. A row with a NULL storage_path is a recorded miss: no source had a logo, and the resolver asks again after 30 days.';
 
 -- Payslips, captured as figures rather than sent anywhere
 -- (20260907160000_finance_payslips.sql and the payslip_* migrations after it).

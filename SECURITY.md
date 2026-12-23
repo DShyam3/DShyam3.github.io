@@ -98,8 +98,8 @@ attack surface of this site is Supabase, and it was audited separately
   `merchant-logo-cache` and `watchlist-cron-sync` verify the JWT and then call
   `public.is_admin()` through the caller's own token
   (`_shared/require-admin.ts`), so a function and an RLS policy cannot
-  disagree about who is an administrator; `truelayer-sync` and
-  `watchlist-cron-sync` also accept the service role, for their
+  disagree about who is an administrator; `truelayer-sync`,
+  `merchant-logo-cache` and `watchlist-cron-sync` also accept the service role, for their
   Vault-authenticated scheduled runs. `tmdb-proxy` is deliberately public but
   restricted to an endpoint allowlist so it cannot be used as a generic TMDB
   proxy. All use an origin allowlist for CORS. Two changes are live on
@@ -139,11 +139,14 @@ attack surface of this site is Supabase, and it was audited separately
   are covered in the next two bullets, and share one redirect loop
   (`_shared/public-fetch.ts`) and one set of address rules
   (`_shared/public-address.ts`).
-  `merchant-logo-cache` talks to exactly one host, fixed in code:
-  `cdn.brandfetch.io`. No URL, host or path is ever read from the request
+  `merchant-logo-cache` talks only to hosts fixed in code:
+  `cdn.brandfetch.io`, then for a brand it lacks `itunes.apple.com` with its
+  image host `is*-ssl.mzstatic.com`, and `t3.gstatic.com`, Google's site-icon
+  cache. The icon address Apple's search returns is checked against the same
+  list before it is fetched. No URL, host or path is ever read from the request
   body, so it cannot be steered. A brand's own site is never fetched: its
-  domain, stated in our source, is handed to that CDN as a path. A redirect is
-  never followed on trust: at most 3, each re-checked against the same host
+  domain, stated in our source, is handed to those services. A redirect is
+  never followed on trust: at most 3, each re-checked against the same list
   and refused if it is not `https`. What gets stored is decided by magic bytes, not by
   the remote host's `Content-Type`, capped at 256 KB, and SVG is refused:
   served from our own storage origin it could execute script if opened
@@ -213,7 +216,8 @@ attack surface of this site is Supabase, and it was audited separately
   old URLs (`aldi.webp` and the rest) return 400, cache-busted or not, so a
   guessed brand can no longer be confirmed.
 - **What a merchant lookup discloses**: fetching a logo sends Brandfetch a
-  brand's public domain, taken from a fixed table in the function that covers
+  brand's public domain, and when it has no icon sends Apple the brand's name and
+  Google its domain. All come from a fixed table in the function that covers
   exactly the brands in `src/lib/finance/merchant-directory.ts`. A merchant the
   directory does not name is never asked about, so the ledger cannot leak
   through this path: not a counterparty, not an employer, not an account label,

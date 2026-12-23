@@ -236,7 +236,7 @@ npx supabase functions deploy <name>
 |---|---|---|
 | `tmdb-proxy` | Keeps the TMDB key server-side | Public, restricted to an endpoint allowlist |
 | `truelayer-sync` | Open-banking pull for Finance | Verifies JWT + `is_admin()`, or service role |
-| `merchant-logo-cache` | Caches merchant logos into the `merchant-logos` bucket | Verifies JWT + `is_admin()` |
+| `merchant-logo-cache` | Caches merchant logos into the `merchant-logos` bucket | Verifies JWT + `is_admin()`, or service role |
 | `watchlist-cron-sync` | The watchlist sync, nightly and from the Sync buttons | Verifies JWT + `is_admin()`, or service role |
 
 All four read a shared `SITE_ORIGIN` secret for their CORS allowlist (and
@@ -259,8 +259,9 @@ Three functions fetch from fixed hosts outside our own infrastructure, never
 from a URL a caller supplies: `tmdb-proxy` and `watchlist-cron-sync` call
 `api.themoviedb.org`, `watchlist-cron-sync` also calls `www.omdbapi.com` for
 IMDb, Rotten Tomatoes and Metacritic scores, and `merchant-logo-cache` talks to
-exactly two, `api.brandfetch.io` and `cdn.brandfetch.io`. See the SSRF note in
-`SECURITY.md`.
+`cdn.brandfetch.io` and, for a brand with no icon there, `itunes.apple.com`,
+`is*-ssl.mzstatic.com` and `t3.gstatic.com`; those three need no key. See the
+SSRF note in `SECURITY.md`.
 
 `watchlist-cron-sync` reads an OMDb key (free at omdbapi.com, 1,000 requests a
 day; the sync asks for at most 300 titles per nightly part). Left unset, the
@@ -277,18 +278,18 @@ npx supabase secrets set BRANDFETCH_CLIENT_ID=<client id>
 ```
 
 Brandfetch issues both an API key and a client ID; this wants the **client
-ID**, which is what Logo Link and the Brand Search API authenticate with. The
+ID**, which is what Logo Link authenticates with. The
 API key is for their Brand API and is not used here.
 
-It is called automatically after a TrueLayer sync. Only merchants named in
-`src/lib/finance/merchant-directory.ts` are looked up — brand search never
-answers "no such brand", so anything else resolves to a confident wrong answer.
-At most 40 per run, since Brandfetch allows 200 requests per 5 minutes per IP;
+It is called after a sync pressed in the app, and by the cron job
+`merchant-logo-nightly` at 05:20, after the bank sync. Only merchants named in
+`src/lib/finance/merchant-directory.ts` are looked up, each by the domain the
+function states for it. At most 60 per run, since Brandfetch allows 200 requests per 5 minutes per IP;
 a run that hits the cap reports a `remaining` count and finishes on the next
 call. Every run also deletes cached logos whose slug the directory no longer
 names, reported as `purged`. `{"refresh": true}` re-tries merchants previously
 recorded as having no findable logo; do not put that on a schedule, since it
-re-walks every miss.
+re-walks every miss. Left alone, a miss is asked about again after 30 days.
 
 The cron job `watchlist-daily-sync` calls `watchlist-cron-sync` at 06:00 daily.
 It reads a vault secret named `service_role_key`, which must exist on any fresh

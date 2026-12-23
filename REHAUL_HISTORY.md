@@ -4296,6 +4296,16 @@ Decision: newly recognised chains are known for their logo alone (`LOGO_DIRECTOR
 
 Rejected: fetching every logo again at one size. All 82 cached were looked at; only HMRC and Three were wrong, and 128px is sharp at the size they are drawn.
 
+### A missing logo is looked for in more than one place — 2026-12-23
+
+Brandfetch had no icon for EE, Vue or Taco Bell, and only a sync pressed in the app fetched logos.
+
+Decision (owner): the nightly run fetches them too. It is a job of its own at 05:20, so the bank sync does not depend on it.
+
+Decision: after Brandfetch come the App Store, then the brand's own site icon from Google's cache. Both are free and need no key. The App Store is searched by name, but a result counts only when the app's website is the brand's stated domain, so the rule against trusting a name search stands. A site icon under 96px is refused: blurred is worse than initials.
+
+Decision: the long tail is met by naming more public chains, not by asking about unknown payees. A payee nobody has named may be a person, so it is still never sent anywhere.
+
 ### Travel planning and photo privacy — 2026-12-22
 
 Publishing a trip leaves the owner’s saved places and packing list private. A trip can include ideas the owner never visited and personal equipment they would never put in a public journal. Planned journeys appear in the trip preview and stay out of completed journey totals.
