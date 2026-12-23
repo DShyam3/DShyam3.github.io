@@ -29,6 +29,7 @@ export * from './payee-mark';
 export * from './net-worth';
 export * from './net-worth-history';
 export * from './pacing';
+export * from './pay-received';
 export * from './payday';
 export * from './payslip';
 export * from './payslip-parse';

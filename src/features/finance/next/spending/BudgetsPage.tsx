@@ -23,6 +23,8 @@ import { categoryKey } from '../links/things';
 import { PageHead } from '../PageHead';
 import { CARD } from '../ui';
 
+const monthFormat = new Intl.DateTimeFormat('en-GB', { month: 'short' });
+
 const GROUPS = [['needs', 'Needs'], ['wants', 'Wants'], ['savings', 'Put away']] as const;
 type Group = (typeof GROUPS)[number][0];
 type Editing =
@@ -131,7 +133,7 @@ export default function BudgetsPage() {
                       <span className="min-w-0 flex-1"><ThingName thing={categoryKey(category.name)} className="block max-w-full truncate font-bold">{category.name}</ThingName></span>
                       <span className="shrink-0 text-right tabular-nums">
                         <span className="block font-bold">{formatGBP(getCategoryBudget(category))}</span>
-                        {now.carried !== 0 && <span className="block text-xs text-muted-foreground">{formatGBP(now.total)} this month</span>}
+                        {now.carried !== 0 && <span className="block text-xs text-muted-foreground">{monthFormat.format(new Date())} {formatGBP(now.total)}</span>}
                       </span>
                       <Button type="button" variant="ghost" size="icon" className="-mr-2 size-11 shrink-0 text-muted-foreground" aria-label={`Edit ${category.name}`} onClick={() => edit({ kind: 'category', category })}><Pencil aria-hidden="true" /></Button>
                     </div>

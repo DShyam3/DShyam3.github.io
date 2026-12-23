@@ -4335,3 +4335,37 @@ Rejected: a reset each tax year. A budget is lived by the month, and the forget 
 Decision: months, categories, shops and payments sit on one page and narrow each other, instead of a tab each. The row of seven tabs is gone; the pages still needed open from the part they belong to.
 
 Reason: "what did I spend on food at that shop in October" took three tabs and could not be asked in one place.
+
+### The card look is a shape, not a theme — 2026-12-23
+
+Decision (owner): Finance keeps the site's own colours and fonts. The card look changes corners and shadows only. "I just wanted the look of the widgets to change not the colour and theme."
+
+This takes back the grey page, white cards, black pills and system font recorded on 2026-12-22. `src/theme/cards.css` now holds no colour and no font.
+
+### The bank says when pay came — 2026-12-23
+
+Decision (owner): calendars show the day and the sum the bank had, not the payslip or the schedule. "It should take in real data and not hypothetical."
+
+Decision: pay is worked out from payments, payslips and the links between them each time (`src/lib/finance/pay-received.ts`), never stored. It is a payment linked to a payslip, one that equals a payslip's take-home near its date, or money the size of a wage from someone who has paid one. The forecast, Safe to spend, the calendars and Leave all ask the same function.
+
+Reason: the forecast looked only five days back for early pay. Pay that came a week early in December would have been expected again on the 31st and counted twice.
+
+Decision: a payment that is pay is filed as Income by itself. That category is derived on load and never saved, so a category chosen by hand always wins.
+
+Decision: asking whether a payment is your pay comes on Today, after late bills, not only as a row inside Payslips.
+
+Decision: pay belongs to the payday it is nearer to, up to 13 days off on a monthly schedule. Money from an employer with no payslip counts as pay only from three quarters of the usual wage, because expenses paid back come from the same payer.
+
+### One calendar, and no page to turn — 2026-12-23
+
+Decision (owner): every calendar in Finance is drawn from the same parts. The wire rings, the page turn and the dots for bank holidays, birthdays and paydays are gone.
+
+Decision: a bank holiday is shaded as the day off it is, and leave takes in the weekend beside it, so the calendar on Today and the one on Leave shade the same days.
+
+Rejected: rings on both. They belonged to a page that turned, and the owner did not want the turn.
+
+### Each extra £10k is a column — 2026-12-23
+
+Decision (owner): the stacked step chart with its two tables was "not a nice ui or ux graph". A column for each £10,000 above the salary replaces all three, and the reasons for a step show for the column that is pressed.
+
+Boundary: it starts at the salary typed in. Stretches of salary below it are no longer drawn.

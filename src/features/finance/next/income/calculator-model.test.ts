@@ -5,8 +5,8 @@ import {
   availableChanges,
   changeDelta,
   KEPT_PARTS,
+  keptBands,
   keptChanges,
-  keptCurve,
   keptSteps,
   penceOfPound,
   poundSplit,
@@ -147,97 +147,60 @@ describe('watchNotes', () => {
 });
 
 describe('keptSteps', () => {
-  const rows = keptSteps(at(60_000, plain));
-
-  it('reads each step against the engine', () => {
-    expect(rows).toHaveLength(14);
-    expect(rows[0]).toMatchObject({ from: 20_000, to: 30_000, kept: 7200, pence: 72 });
-    expect(rows.find(r => r.from === 100_000)?.pence).toBe(38);
+  it('starts at the salary and reads each step against the engine', () => {
+    const rows = keptSteps(at(60_000, plain));
+    expect(rows).toHaveLength(12);
+    expect(rows[0]).toEqual({ from: 60_000, to: 70_000, kept: 5800, parts: { pension: 0, tax: 4000, ni: 200, loan: 0, charge: 0 } });
+    expect(rows.find(r => r.from === 100_000)?.kept).toBe(3800);
+    expect(rows[0]!.kept).toBe(Math.round(raiseOf(at(60_000, plain), 10_000).kept));
   });
-  it('marks exactly the row holding the salary', () => {
-    expect(rows.filter(r => r.mine).map(r => r.from)).toEqual([60_000]);
+  it('starts at nought with no salary or a NaN one', () => {
+    for (const income of [0, NaN, -5]) expect(keptSteps(at(income, plain))[0]).toMatchObject({ from: 0, to: 10_000, kept: 10_000 });
   });
-  it('starts at the step with no salary or a NaN one, and marks nothing', () => {
-    for (const income of [0, NaN, -5]) {
-      const r = keptSteps(at(income, plain));
-      expect(r[0].from).toBe(10_000);
-      expect(r.some(x => x.mine)).toBe(false);
+  it('makes every step add up to the pound', () => {
+    for (const over of [{}, plain, { region: 'scotland' as const }, { kind: 'self-employed' as const }, { ...plain, undergradPlan: 'plan2' as const, postgradLoan: true, children: 3 }]) {
+      for (const s of keptSteps(at(47_350, over))) expect(s.kept + KEPT_PARTS.reduce((n, k) => n + s.parts[k], 0)).toBe(10_000);
     }
-  });
-  it('rejects bad options and caps rows', () => {
-    expect(keptSteps(at(60_000), { step: 0 })).toEqual([]);
-    expect(keptSteps(at(60_000), { step: NaN })).toEqual([]);
-    expect(keptSteps(at(60_000), { rows: -1 })).toEqual([]);
-    expect(keptSteps(at(60_000), { rows: 500 })).toHaveLength(40);
-    expect(keptSteps(at(60_000), { step: 5000, rows: 3 })).toHaveLength(3);
   });
 });
 
-describe('keptCurve', () => {
-  const tiles = (c: ReturnType<typeof keptCurve>) => {
-    expect(c.bands[0].from).toBe(0);
-    expect(c.bands[c.bands.length - 1].to).toBe(c.maxIncome);
-    c.bands.forEach((b, i) => {
-      if (i > 0) expect(b.from).toBe(c.bands[i - 1].to);
-      expect(b.to).toBeGreaterThan(b.from);
+describe('keptBands', () => {
+  const tiles = (bands: ReturnType<typeof keptBands>, max: number) => {
+    expect(bands[0]!.from).toBe(0);
+    expect(bands[bands.length - 1]!.to).toBe(max);
+    bands.forEach((b, i) => {
+      if (i > 0) expect(b.from).toBe(bands[i - 1]!.to);
       expect(b.to - b.from).toBeGreaterThanOrEqual(250);
-      expect(b.pence).toBeGreaterThanOrEqual(0);
-      expect(b.pence).toBeLessThanOrEqual(100);
       // Kept plus the parts is every penny of the next £1.
       expect(b.pence + KEPT_PARTS.reduce((n, k) => n + b.parts[k], 0)).toBe(100);
-      if (i > 0) expect([b.pence, b.parts]).not.toEqual([c.bands[i - 1].pence, c.bands[i - 1].parts]);
+      if (i > 0) expect([b.pence, b.parts]).not.toEqual([bands[i - 1]!.pence, bands[i - 1]!.parts]);
     });
   };
 
-  it('reads the standard rUK bands with the trap in the taper', () => {
-    const c = keptCurve(at(60_000, plain));
-    tiles(c);
-    expect(c.bands.map(b => [b.to, b.pence])).toEqual([[12_570, 100], [50_270, 72], [100_000, 58], [125_140, 38], [c.maxIncome, 53]]);
-    expect(c.bands.map(b => b.mark)).toEqual([null, null, null, 'trap', null]);
+  it('reads the standard rUK bands', () => {
+    const bands = keptBands(at(60_000, plain), 160_000);
+    tiles(bands, 160_000);
+    expect(bands.map(b => [b.to, b.pence])).toEqual([[12_570, 100], [50_270, 72], [100_000, 58], [125_140, 38], [160_000, 53]]);
   });
-  it('shows a sweet band after the higher-rate edge with a net-pay pension', () => {
-    const c = keptCurve(at(60_000, { pensionShare: 0.05, pensionBasis: 'salary', pensionMethod: 'net-pay' }));
-    tiles(c);
-    const sweet = c.bands.find(b => b.mark === 'sweet');
-    expect(sweet).toBeDefined();
-    expect(Math.abs(sweet!.from - 50_270)).toBeLessThanOrEqual(50);
+  it('keeps more for a stretch after the higher-rate edge with a net-pay pension', () => {
+    const bands = keptBands(at(60_000, { pensionShare: 0.05, pensionBasis: 'salary', pensionMethod: 'net-pay' }), 160_000);
+    tiles(bands, 160_000);
+    const after = bands.find(b => Math.abs(b.from - 50_270) <= 50);
     // Take-home only: 21p lost and 5p to the pension leaves 74p.
-    expect(Math.abs(sweet!.pence - 74)).toBeLessThanOrEqual(1);
-    expect(sweet!.parts.pension).toBe(5);
-    const trap = c.bands.filter(b => b.mark === 'trap');
-    expect(trap).toHaveLength(1);
-    expect(Math.abs(trap[0].pence - 36)).toBeLessThanOrEqual(1);
-    expect(trap[0].from).toBeGreaterThan(100_000);
-    expect(trap[0].to).toBeLessThan(135_000);
+    expect(Math.abs(after!.pence - 74)).toBeLessThanOrEqual(1);
+    expect(after!.parts.pension).toBe(5);
   });
-  it('sizes the curve to the salary, with a floor and a cap', () => {
-    expect(keptCurve(at(0, plain)).maxIncome).toBe(160_000);
-    expect(keptCurve(at(NaN, plain)).maxIncome).toBe(160_000);
-    expect(keptCurve(at(200_000, plain)).maxIncome).toBe(240_000);
-    expect(keptCurve(at(2_000_000, plain)).maxIncome).toBe(500_000);
-    expect(keptCurve(at(0, plain)).bands.length).toBeGreaterThan(0);
-  });
-  it('tiles for Scotland and the self-employed', () => {
-    for (const over of [{ region: 'scotland' as const }, { kind: 'self-employed' as const }, { region: 'scotland' as const, undergradPlan: 'plan2' as const }]) {
-      tiles(keptCurve(at(45_000, over)));
+  it('tiles for Scotland, the self-employed and a loan with children', () => {
+    for (const over of [{ region: 'scotland' as const }, { kind: 'self-employed' as const }, { ...plain, undergradPlan: 'plan1' as const, children: 3 }]) {
+      tiles(keptBands(at(45_000, over), 165_000), 165_000);
     }
-  });
-  it('averages at every £2,000 and stays in 0..100', () => {
-    const c = keptCurve(at(60_000, plain));
-    expect(c.average).toHaveLength(80);
-    expect(c.average[0]).toEqual({ income: 2000, pence: 100 });
-    expect(c.average[c.average.length - 1].income).toBe(160_000);
-    c.average.forEach(a => {
-      expect(a.pence).toBeGreaterThanOrEqual(0);
-      expect(a.pence).toBeLessThanOrEqual(100);
-    });
   });
 });
 
 describe('kept parts and changes', () => {
   it('splits each standard band into tax and NI', () => {
-    const c = keptCurve(at(60_000, plain));
-    expect(c.bands.map(b => [b.from, b.parts.tax, b.parts.ni, b.tapering])).toEqual([
+    const bands = keptBands(at(60_000, plain), 160_000);
+    expect(bands.map(b => [b.from, b.parts.tax, b.parts.ni, b.tapering])).toEqual([
       [0, 0, 0, false],
       [12_570, 20, 8, false],
       [50_270, 40, 2, false],
@@ -247,73 +210,48 @@ describe('kept parts and changes', () => {
   });
 
   it('names what moves at each step, the taper included', () => {
-    const changes = keptChanges(keptCurve(at(60_000, plain)).bands);
-    expect(changes.map(ch => [ch.at, ch.was, ch.pence, ch.taper, ch.taxBand])).toEqual([
-      [12_570, 100, 72, null, 'basic'],
-      [50_270, 72, 58, null, 'higher'],
-      [100_000, 58, 38, 'starts', 'higher'],
-      [125_140, 38, 53, 'ends', 'additional'],
+    const changes = keptChanges(keptBands(at(60_000, plain), 160_000));
+    expect(changes.map(ch => [ch.at, ch.taper, ch.taxBand])).toEqual([
+      [12_570, null, 'basic'],
+      [50_270, null, 'higher'],
+      [100_000, 'starts', 'higher'],
+      [125_140, 'ends', 'additional'],
     ]);
     expect(changes[0].parts).toEqual([{ part: 'tax', from: 0, to: 20 }, { part: 'ni', from: 0, to: 8 }]);
     expect(changes[1].parts).toEqual([{ part: 'tax', from: 20, to: 40 }, { part: 'ni', from: 8, to: 2 }]);
   });
 
   it('shows the student loan starting at its threshold', () => {
-    const ch = keptChanges(keptCurve(at(40_000, { ...plain, undergradPlan: 'plan2' })).bands).find(c => c.at === 29_385);
+    const ch = keptChanges(keptBands(at(40_000, { ...plain, undergradPlan: 'plan2' }), 160_000)).find(c => c.at === 29_385);
     expect(ch?.parts).toEqual([{ part: 'loan', from: 0, to: 9 }]);
-    expect(ch?.pence).toBe(63);
   });
 
   it('shows the child benefit charge starting at £60,000 and ending at £80,000', () => {
-    const changes = keptChanges(keptCurve(at(70_000, { ...plain, children: 2 })).bands);
+    const changes = keptChanges(keptBands(at(70_000, { ...plain, children: 2 }), 160_000));
     const start = changes.find(c => c.at === 60_000);
     const end = changes.find(c => c.at === 80_000);
     expect(start?.parts.find(p => p.part === 'charge')?.from).toBe(0);
     expect(start?.parts.find(p => p.part === 'charge')?.to).toBeGreaterThan(0);
     expect(end?.parts.find(p => p.part === 'charge')?.to).toBe(0);
-    expect(end?.pence).toBeGreaterThan(start?.pence ?? 100);
-  });
-
-  it('splits every £10k step so kept and parts make 100', () => {
-    const steps = keptSteps(at(60_000, { ...plain, undergradPlan: 'plan2', children: 1 }));
-    steps.forEach(s => expect(s.pence + KEPT_PARTS.reduce((n, k) => n + s.parts[k], 0)).toBe(100));
-    expect(steps[0].parts).toMatchObject({ tax: 20, ni: 8, charge: 0 });
-  });
-
-  it('keeps every band adding to 100 for Scotland, the self-employed and a loan with children', () => {
-    for (const over of [{ region: 'scotland' as const }, { kind: 'self-employed' as const }, { undergradPlan: 'plan1' as const, children: 3 }]) {
-      for (const b of keptCurve(at(90_000, { ...plain, ...over })).bands) {
-        expect(b.pence + KEPT_PARTS.reduce((n, k) => n + b.parts[k], 0)).toBe(100);
-      }
-    }
   });
 });
 
 describe('pension as its own part', () => {
   it('shows a relief-at-source pension starting and stopping at the qualifying limits', () => {
-    const changes = keptChanges(keptCurve(at(60_000)).bands);
+    const changes = keptChanges(keptBands(at(60_000), 160_000));
     const starts = changes.find(c => c.at === 6_240);
     const stops = changes.find(c => c.at === 50_270);
     // 5% of qualifying earnings, 80% of it from pay.
     expect(starts?.parts).toEqual([{ part: 'pension', from: 0, to: 4 }]);
-    expect(starts?.pence).toBe(96);
     expect(stops?.parts).toContainEqual({ part: 'pension', from: 4, to: 0 });
-    expect([stops?.was, stops?.pence]).toEqual([68, 78]);
   });
 
   it('agrees with the next-pound sentence and the raise card', () => {
     const input = at(30_000);
-    const band = keptCurve(input).bands.find(b => b.from <= 30_000 && 30_000 < b.to);
+    const band = keptBands(input, 160_000).find(b => b.from <= 30_000 && 30_000 < b.to);
     const split = poundSplit(input);
     expect(band?.pence).toBe(split.yours);
     expect(band?.parts.pension).toBe(split.pension);
-    const row = keptSteps(input, { step: 1000 }).find(r => r.from === 30_000);
-    expect(row?.kept).toBe(Math.round(raiseOf(input, 1000).kept));
-  });
-
-  it('averages take-home, as the salary headline does', () => {
-    const c = keptCurve(at(30_000));
-    const point = c.average.find(p => p.income === 30_000);
-    expect(point?.pence).toBe(Math.round((calculateUkTax(at(30_000)).takeHome / 30_000) * 100));
+    expect(keptSteps(input, 1000, 1)[0]?.kept).toBe(Math.round(raiseOf(input, 1000).kept));
   });
 });

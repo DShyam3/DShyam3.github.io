@@ -12,7 +12,6 @@ import { useRecurringEvidence } from './useRecurringEvidence';
 import { cashRateOf, deriveAlerts, rateInForce, type FinanceAlert } from '@/lib/finance';
 import { evidenceOf, settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
 import { taxYearOf } from '@/lib/finance/payslip';
-import { findPayslipTransactionCandidates, unambiguousPayslipMatches } from '@/lib/finance/payslip-reconciliation';
 import { calculateFinance } from './finance-calcs';
 import { isDueThisMonth } from './finance-defaults';
 import { usePeople } from './next/income/usePeople';
@@ -22,7 +21,7 @@ import { useReviewLists, type ReviewLists } from './next/spending/useReviewLists
 export function useFinanceAlerts(today: string, review?: ReviewLists): FinanceAlert[] {
   const {
     recurrings, goals, bankAccounts, debts, creditBureaus, creditScores,
-    payslips, payslipReconciliations, mockTransactions, settings, unloaded, recurringDataReady, transferExclusionsFailed,
+    payslips, payQuestions, settings, unloaded, recurringDataReady, transferExclusionsFailed,
   } = useFinanceData();
   const { budgetFailed, spendingBudget, currentMonth } = useFinanceTotals();
   const recurringEvidence = useRecurringEvidence(true);
@@ -37,20 +36,9 @@ export function useFinanceAlerts(today: string, review?: ReviewLists): FinanceAl
   );
 
   const payslipsToMatch = useMemo(() => {
-    if (payslips.length === 0) return { count: 0, total: 0 };
-    const matchedSlipIds = new Set(payslipReconciliations.map(r => r.payslipId));
-    const matchedTxIds = new Set(payslipReconciliations.map(r => r.transactionId));
-    const openTxs = mockTransactions.filter(t => !matchedTxIds.has(t.id));
-    const candidates = new Map(
-      payslips
-        .filter(p => !matchedSlipIds.has(p.id))
-        .map(p => [p.id, findPayslipTransactionCandidates(p, openTxs)]),
-    );
-    const clear = unambiguousPayslipMatches(candidates, matchedSlipIds);
-    const slipById = new Map(payslips.map(p => [p.id, p]));
-    const total = clear.reduce((sum, m) => sum + (slipById.get(m.payslipId)?.net ?? 0), 0);
-    return { count: clear.length, total };
-  }, [payslips, payslipReconciliations, mockTransactions]);
+    const asked = new Set(payQuestions.map(match => match.payslipId));
+    return { count: asked.size, total: payslips.reduce((sum, p) => (asked.has(p.id) ? sum + p.net : sum), 0) };
+  }, [payQuestions, payslips]);
 
   const taxCheck = useMemo(() => {
     const taxCode = settings.taxCode ?? '';

@@ -9,8 +9,6 @@
  *   Space Mono  everything you actually read: body copy, card text, form
  *               fields, tables.
  *
- * Pages in the white-card look use the system font instead; see cards.css.
- *
  * Consumed three ways, all of which have to agree:
  *   - CSS custom properties in src/index.css (--font-matrix, --font-body)
  *   - Tailwind's fontFamily in tailwind.config.ts, so `font-serif` etc. work

@@ -6,9 +6,10 @@ import {
   compareToModel, studentLoanExpectedInTaxYear, studentLoanPaidInTaxYear, taxYearOf, type Payslip,
 } from '@/lib/finance/payslip';
 import { findPayslipTransactionCandidates, unambiguousPayslipMatches } from '@/lib/finance/payslip-reconciliation';
+import { payslipMatchFingerprint } from '@/lib/finance/pay-received';
 import { pensionTypeOn } from '@/lib/finance/student-loan';
 import { cn } from '@/lib/utils';
-import { CARD, Label } from '../ui';
+import { CARD, FIGURE, Tile } from '../ui';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
 import { CareerGapRow, JobDialog, useCareer } from '../../components/EmploymentHistory';
 import { PayslipImportDialog } from '../../components/PayslipImportDialog';
@@ -16,9 +17,8 @@ import { PayslipRescanDialog } from '../../components/PayslipRescanDialog';
 import { benefitValueOf } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useFinanceTotals } from '../../useFinanceTotals';
-import { formatGBPNoPence } from '../../surfaces/tax-income-helpers';
 import { useStudentLoanRules } from '../../useStudentLoanRules';
-import { formatGBP } from '../../utils/calculations';
+import { formatGBP, formatWholeGBP } from '../../utils/calculations';
 import { EmployerMark, useEmployerOrgs } from './EmployerMark';
 import {
   groupPayslips, headlineScope, loanVerdict, projectHeadlineYear, studentLoanRepaid, takenOff, taxYearLabel, type Grouping, type PayslipGroup,
@@ -32,7 +32,7 @@ const WIDE = 'hidden [@container(min-width:44rem)]:table-cell';
 
 const GROUPINGS = [
   { key: 'tax', label: 'Tax year' },
-  { key: 'calendar', label: 'Calendar year' },
+  { key: 'calendar', label: 'Year' },
   { key: 'employer', label: 'Employer' },
 ] as const;
 
@@ -43,7 +43,7 @@ const tag = 'rounded-full px-2 py-1 text-xs';
 export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: Payslip) => void; onNewPayslip: () => void }) {
   const {
     payslips, payslipReconciliations, settings,
-    mockTransactions, savePayslipReconciliations,
+    mockTransactions, savePayslipReconciliations, dismissedSuggestions,
     unloaded, retryUnloaded,
   } = useFinanceData();
   const { results } = useFinanceTotals();
@@ -74,8 +74,12 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
     return new Map(payslips.map(p => [p.id, findPayslipTransactionCandidates(p, open)]));
   }, [payslips, mockTransactions, matchOf]);
   const clearMatches = useMemo(
-    () => unambiguousPayslipMatches(candidatesByPayslip, new Set(matchOf.keys())),
-    [candidatesByPayslip, matchOf],
+    // A pair turned down on Today can still be matched by hand, never in bulk.
+    () => (unloaded.includes('dismissed_suggestions') ? [] : unambiguousPayslipMatches(
+      new Map([...candidatesByPayslip].map(([id, found]) => [id, found.filter(c => !dismissedSuggestions.has(payslipMatchFingerprint(c)))])),
+      new Set(matchOf.keys()),
+    )),
+    [candidatesByPayslip, matchOf, dismissedSuggestions, unloaded],
   );
   const [confirming, setConfirming] = useState(false);
   const confirmClear = async () => {
@@ -127,12 +131,12 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
   const verdict = loanVerdict(loan.taken, loan.owed, formatGBP);
   const repaid = useMemo(() => studentLoanRepaid(payslips), [payslips]);
   const { summary: s } = scope;
-  const est = (n: number) => `est. ${formatGBPNoPence(n)} full year`;
+  const est = (n: number) => `est. ${formatWholeGBP(n)} a year`;
   const tiles = [
-    { label: 'Take-home', value: formatGBP(s.net), note: `${s.count} payslip${s.count === 1 ? '' : 's'}${projection ? ` · ${est(projection.net)}` : ''}`, tone: 'text-positive' },
-    { label: 'Earned', value: formatGBP(s.gross), note: projection ? `gross · ${est(projection.gross)}` : 'gross, before anything comes off', tone: '' },
-    { label: 'Tax & NI', value: formatGBP(s.taxAndNi), note: `${s.gross > 0 ? `${((s.taxAndNi / s.gross) * 100).toFixed(1)}% of earned` : 'nothing earned yet'}${projection ? ` · ${est(projection.taxAndNi)}` : ''}`, tone: '' },
-    { label: 'Pension', value: formatGBP(s.pension), note: `from your pay${projection && projection.pension > 0 ? ` · ${est(projection.pension)}` : ''}`, tone: '' },
+    { label: 'Take-home', value: formatGBP(s.net), detail: `${s.count} payslip${s.count === 1 ? '' : 's'}${projection ? ` · ${est(projection.net)}` : ''}` },
+    { label: 'Earned', value: formatGBP(s.gross), detail: projection ? `gross · ${est(projection.gross)}` : 'gross, before anything comes off' },
+    { label: 'Tax & NI', value: formatGBP(s.taxAndNi), detail: `${s.gross > 0 ? `${((s.taxAndNi / s.gross) * 100).toFixed(1)}% of earned` : 'nothing earned yet'}${projection ? ` · ${est(projection.taxAndNi)}` : ''}` },
+    { label: 'Pension', value: formatGBP(s.pension), detail: `from your pay${projection && projection.pension > 0 ? ` · ${est(projection.pension)}` : ''}` },
   ];
 
   return (
@@ -199,14 +203,8 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 [@container(min-width:56rem)]:grid-cols-4">
-            {tiles.map(t => (
-              <div key={t.label} className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-5')}>
-                <Label>{t.label}</Label>
-                <span className={cn('break-all text-3xl font-bold', t.tone)}>{t.value}</span>
-                <span className="text-xs text-muted-foreground">{t.note}</span>
-              </div>
-            ))}
+          <div className="grid grid-cols-2 gap-3 [@container(min-width:56rem)]:grid-cols-4 [@container(min-width:56rem)]:gap-4">
+            {tiles.map(t => <Tile key={t.label} {...t} />)}
           </div>
 
           {(repaid.count > 0 || verdict) && (
@@ -216,7 +214,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
                 <span className="text-xs text-muted-foreground">{getPlanName(settings.studentLoanPlan)}</span>
               </div>
               <div className="flex flex-col gap-1">
-                <span className="break-all text-3xl font-bold">{formatGBP(repaid.total)}</span>
+                <span className={cn(FIGURE, 'text-3xl')}>{formatGBP(repaid.total)}</span>
                 <span className="text-xs text-muted-foreground">
                   paid back over {repaid.count} payslip{repaid.count === 1 ? '' : 's'}
                   {repaid.since ? `, since ${monthYear.format(new Date(`${repaid.since}T00:00:00`))}` : ''}
@@ -300,21 +298,21 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
                     )}
                   </div>
                   {open && (
-                    <table className="w-full table-fixed text-sm">
+                    <table className="w-full table-fixed text-xs min-[360px]:text-sm">
                       <thead>
                         <tr className="border-t border-border text-left text-xs text-muted-foreground">
-                          <th scope="col" className="w-[34%] px-4 py-2 font-normal [@container(min-width:44rem)]:w-[16%]">Paid</th>
+                          <th scope="col" className="w-[35%] px-3 sm:px-4 py-2 font-normal [@container(min-width:44rem)]:w-[16%]">Paid</th>
                           <th scope="col" className={cn('w-[26%] py-2 font-normal', WIDE)}>Note</th>
                           <th scope="col" className={cn('w-[16%] py-2 font-normal', WIDE)}>Checks</th>
-                          <th scope="col" className="w-[33%] py-2 text-right font-normal [@container(min-width:44rem)]:w-[14%]">Earned</th>
+                          <th scope="col" className="w-[30%] py-2 text-right font-normal [@container(min-width:44rem)]:w-[14%]">Earned</th>
                           <th scope="col" className={cn('w-[14%] py-2 text-right font-normal', WIDE)}>Taken off</th>
-                          <th scope="col" className="w-[33%] px-4 py-2 text-right font-normal [@container(min-width:44rem)]:w-[14%]">Take-home</th>
+                          <th scope="col" className="w-[35%] px-3 sm:px-4 py-2 text-right font-normal [@container(min-width:44rem)]:w-[14%]">Take-home</th>
                         </tr>
                       </thead>
                       <tbody>
                         {rows.map(p => (
                           <tr key={p.id} className="border-t border-border">
-                            <th scope="row" className="px-4 py-1 text-left font-bold">
+                            <th scope="row" className="px-3 sm:px-4 py-1 text-left font-bold">
                               <button type="button" data-payslip-row={p.id} onClick={() => onOpenPayslip(p)} className={cn('min-h-11 max-w-full truncate rounded-md text-left', focus)}>
                                 {formatDate(p.payDate)}
                               </button>
@@ -339,13 +337,13 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
                             </td>
                             <td className="truncate py-2 text-right text-muted-foreground">{formatGBP(p.gross)}</td>
                             <td className={cn('truncate py-2 text-right text-muted-foreground', WIDE)}>{takenOff(p.gross - p.net, formatGBP)}</td>
-                            <td className="truncate px-4 py-2 text-right font-bold">{formatGBP(p.net)}</td>
+                            <td className="truncate px-3 sm:px-4 py-2 text-right font-bold">{formatGBP(p.net)}</td>
                           </tr>
                         ))}
                       </tbody>
                       <tfoot>
                         <tr className="border-t border-border">
-                          <th scope="row" className="px-4 py-2 text-left font-normal text-muted-foreground">
+                          <th scope="row" className="px-3 sm:px-4 py-2 text-left font-normal text-muted-foreground">
                             {count}
                             {g.slips.length > ROW_LIMIT && (
                               <>
@@ -360,7 +358,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
                           <td className={WIDE} />
                           <td className="truncate py-2 text-right">{formatGBP(g.summary.gross)}</td>
                           <td className={cn('truncate py-2 text-right', WIDE)}>{takenOff(g.summary.deductions, formatGBP)}</td>
-                          <td className="truncate px-4 py-2 text-right font-bold text-positive">{formatGBP(g.summary.net)}</td>
+                          <td className="truncate px-3 sm:px-4 py-2 text-right font-bold text-positive">{formatGBP(g.summary.net)}</td>
                         </tr>
                       </tfoot>
                     </table>

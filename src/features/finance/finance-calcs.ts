@@ -235,6 +235,8 @@ export const calculateFinance = (settings: FinanceSettings) => {
 export const getNextPaydayDetails = (
   settings: FinanceSettings,
   bankHolidaysList: string[],
+  /** Paydays the bank already shows pay for (`paydaysMet`). */
+  met: readonly string[] = [],
 ) => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -248,6 +250,7 @@ export const getNextPaydayDetails = (
     },
     toISODate(today),
     bankHolidaysList,
+    met,
   );
 
   // Local midnight of the payday. With nothing placeable, today stands in rather than breaking callers.

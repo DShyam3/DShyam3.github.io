@@ -73,6 +73,9 @@ import { useToast } from '@/hooks/use-toast';
 import {
   type CategoryRule,
   applyReadTimeCategories,
+  filePayAsIncome,
+  payReceived,
+  payslipsToAsk,
   calculateRuleImpact,
   normalizeHolidays,
   resolveBankHolidaysForRange,
@@ -307,9 +310,8 @@ function useProvideFinanceData() {
     return sanitizeBudgetCategories(mergeMissingDefaultCategories(list, DEFAULT_BUDGET_CATEGORIES));
   });
 
-  const [mockTransactions, setMockTransactions] = useState<MockTransaction[]>(() => {
-    return [];
-  });
+  /** The rows as loaded, before pay is filed. `mockTransactions` is what every page reads. */
+  const [loadedTransactions, setMockTransactions] = useState<MockTransaction[]>([]);
 
   const [categoryRules, setCategoryRules] = useState<CategoryRule[]>([]);
   // The rules on screen as of the last commit, for a load that finishes after
@@ -518,6 +520,13 @@ function useProvideFinanceData() {
   const [transfers, setTransfers] = useState<ProfileTransfer[]>([]);
   const [payslips, setPayslips] = useState<Payslip[]>([]);
   const [payslipReconciliations, setPayslipReconciliations] = useState<PayslipTransactionReconciliation[]>([]);
+  const [dismissedSuggestions, setDismissedSuggestions] = useState<ReadonlySet<string>>(new Set());
+  const payslipPayments = useMemo(() => new Map(payslipReconciliations.map(r => [r.payslipId, r.transactionId])), [payslipReconciliations]);
+  const received = useMemo(
+    () => payReceived({ payslips, links: payslipPayments, payments: loadedTransactions, dismissed: dismissedSuggestions }),
+    [payslips, payslipPayments, loadedTransactions, dismissedSuggestions],
+  );
+  const mockTransactions = useMemo(() => filePayAsIncome(loadedTransactions, received), [loadedTransactions, received]);
   const [payslipReimbursementLinks, setPayslipReimbursementLinks] = useState<PayslipReimbursementLink[]>([]);
   const [payslipReimbursementsAvailable, setPayslipReimbursementsAvailable] = useState(false);
   const [transferLinks, setTransferLinks] = useState<StoredTransferLink[]>([]);
@@ -530,7 +539,6 @@ function useProvideFinanceData() {
   const [transactionNettingAvailable, setTransactionNettingAvailable] = useState(false);
   const [storedSplits, setStoredSplits] = useState<StoredSplitPart[]>([]);
   const [splitsAvailable, setSplitsAvailable] = useState(false);
-  const [dismissedSuggestions, setDismissedSuggestions] = useState<ReadonlySet<string>>(new Set());
   const [profileId, setProfileId] = useState<string | null>(null);
   // The profile whose separately read lists are in (readSideLists). Transfers and
   // refunds decide which rows count as spending, and an empty payslip, history or
@@ -3686,6 +3694,12 @@ function useProvideFinanceData() {
   // Without this list a dismissed suggestion would be offered again, and "Apply
   // all" would make it, so no suggestion is offered until the list loads.
   const hiddenSuggestionsFailed = unloaded.includes('dismissed_suggestions');
+  // With the saved matches or answers missing, this would ask again about what is already settled.
+  const payQuestions = useMemo(
+    () => (hiddenSuggestionsFailed || unloaded.includes('payslip_reconciliations') ? []
+      : payslipsToAsk({ payslips, links: payslipPayments, payments: mockTransactions.filter(tx => !excludedIds.has(tx.id)), employers: received.employers, dismissed: dismissedSuggestions })),
+    [hiddenSuggestionsFailed, unloaded, payslips, payslipPayments, mockTransactions, excludedIds, received, dismissedSuggestions],
+  );
   const transactionFixes = useMemo(() => {
     if (hiddenSuggestionsFailed) return [];
     return buildTransactionFixes({
@@ -3719,7 +3733,7 @@ function useProvideFinanceData() {
         return false;
       }
       if (currentProfileRef.current !== profileId) return false;
-      setMockTransactions(current => current === mockTransactions ? nextTxs : current.map(applyCategory));
+      setMockTransactions(current => current === loadedTransactions ? nextTxs : current.map(applyCategory));
       toast({
         title: categoryUpdates.size === 1 ? 'Category updated' : `${categoryUpdates.size} categories updated`,
       });
@@ -3743,6 +3757,9 @@ function useProvideFinanceData() {
     fetchPayslips,
     deletePayslip,
     payslipReconciliations,
+    payslipPayments,
+    received,
+    payQuestions,
     payslipReimbursementLinks,
     payslipReimbursementsAvailable,
     savePayslipReconciliation,

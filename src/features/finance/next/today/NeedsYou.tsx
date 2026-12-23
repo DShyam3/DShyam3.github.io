@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import type { BillAsk } from '@/lib/finance/month-money';
+import { payslipMatchFingerprint } from '@/lib/finance/pay-received';
+import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useThings } from '../links/context';
@@ -35,7 +37,7 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
   today: string;
   incomplete: boolean;
 }) {
-  const { allRecurrings, saveCategoryRule, dismissSuggestion } = useFinanceData();
+  const { allRecurrings, saveCategoryRule, dismissSuggestion, payQuestions, mockTransactions, savePayslipReconciliation } = useFinanceData();
   const { toggleRecurringPaid, billsBusy, links } = useThings();
   const answerTransfer = useAnswerTransfer();
   const categories = useCategoryOptions();
@@ -66,7 +68,7 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
     ),
   });
   const { shops } = review.unfiled;
-  const other = items.filter(item => item.severity !== 'critical' && !(item.key === 'unreviewed_transactions' && shops.length > 0));
+  const other = items.filter(item => item.severity !== 'critical' && item.key !== 'payslips_to_match' && !(item.key === 'unreviewed_transactions' && shops.length > 0));
   const questions: (() => Question)[] = [
     ...items.filter(item => item.severity === 'critical').map(item => () => fromItem(item)),
     ...bills.flatMap(({ billId, date, late }) => {
@@ -78,6 +80,12 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
         answers: <><Answer busy={busy} onClick={later}>Not yet</Answer><Answer main busy={busy} onClick={() => save(() => toggleRecurringPaid(billId))}>Paid</Answer></>,
       })] : [];
     }),
+    ...payQuestions.map(match => () => ({
+      title: 'Is this your pay?',
+      detail: `The payslip's exact take-home reached the bank on ${formatDayMonth(mockTransactions.find(tx => tx.id === match.transactionId)?.date ?? today)}.`,
+      body: <div className="grid gap-2"><ThingLink thing={keyOf('payslip', match.payslipId)} /><ThingLink thing={keyOf('payment', match.transactionId)} /></div>,
+      answers: <><Answer busy={busy} onClick={() => save(() => dismissSuggestion(payslipMatchFingerprint(match)))}>No</Answer><Answer main busy={busy} onClick={() => save(() => savePayslipReconciliation(match.payslipId, match.transactionId))}>Yes</Answer></>,
+    })),
     ...other.map(item => () => fromItem(item)),
     ...review.transfers.rows.map(row => () => ({
       title: 'Is this your own money moving?',

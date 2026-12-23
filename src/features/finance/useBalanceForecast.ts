@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 import { toISODate } from '@/lib/finance/dates';
 import { forecastBalance } from '@/lib/finance/balance-forecast';
 import { evidenceOf } from '@/lib/finance/bill-schedule';
+import { paydaysMet } from '@/lib/finance/pay-received';
 import { useFinanceData } from './FinanceDataContext';
 import { useFinanceTotals } from './useFinanceTotals';
 import { useRecurringEvidence } from './useRecurringEvidence';
@@ -19,7 +20,7 @@ const FORECAST_DAYS = 60;
 
 /** Call once per page and pass the result down: each call re-matches every bill against the whole ledger. */
 export function useBalanceForecast() {
-  const { bankAccounts, allRecurrings, settings, bankHolidaysList, recurringDataReady } = useFinanceData();
+  const { bankAccounts, allRecurrings, settings, bankHolidaysList, received, recurringDataReady } = useFinanceData();
   const { results } = useFinanceTotals();
   const { ledger, exclusionsUnreliable } = useSpendingLedger();
 
@@ -46,6 +47,7 @@ export function useBalanceForecast() {
         },
         bankHolidays: bankHolidaysList,
         annualNetPay,
+        met: paydaysMet(received.pays),
       },
     });
   }, [
@@ -60,6 +62,7 @@ export function useBalanceForecast() {
     settings.paydayWeekday,
     settings.paydayBiweeklyAnchor,
     bankHolidaysList,
+    received,
   ]);
 
   return useMemo(

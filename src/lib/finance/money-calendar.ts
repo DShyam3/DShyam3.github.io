@@ -2,16 +2,17 @@
  * What each day holds: money that moved, bills due, pay, and days off.
  * Rules over rows, in whole pence. Nothing here is stored.
  *
- * A day that has been goes by the bank: a bill sits on the day it was taken. A day to come goes by
- * the schedule. A bill is on one of the two, never both.
+ * A day that has been goes by the bank: a bill sits on the day it was taken, and pay on the day it came. A
+ * day to come goes by the schedule. A bill or a payday is on one of the two, never both.
  */
 import type { BalanceForecast } from './balance-forecast';
 import { scheduleBills, type BillEvidence } from './bill-schedule';
 import { epochDay, isoOfEpochDay } from './dates';
+import { payslipsUnseen, type ReceivedPay } from './pay-received';
 import { paydaysAwaited } from './payday';
 import { recurringPayments } from './recurring-detection';
 import type { UserHoliday } from './holiday-core';
-import type { MockTransaction, RecurringBill } from './types';
+import type { FinanceSettings, MockTransaction, RecurringBill } from './types';
 
 export interface DayBill {
   billId: string;
@@ -31,11 +32,11 @@ export interface MoneyDay {
   payments: string[];
   /** Late, then due, then paid. */
   bills: DayBill[];
-  /** A payslip dated that day, or pay the schedule expects. */
-  pay: { amount: number; payslipId?: string } | null;
+  /** Pay the bank had that day. Where the bank shows none, what a payslip or the schedule says. */
+  pay: { amount: number; /** It has come: the bank shows it, or its payslip's day is over. */ landed: boolean; payslipId?: string } | null;
   /** What the current accounts hold after it, before any spending that is not a bill. Null for a day that has been, or too far off to say. */
   left: number | null;
-  off: { label: string; sick: boolean } | null;
+  off: { label: string; sick: boolean; half?: true } | null;
   bankHoliday: string | null;
 }
 
@@ -46,6 +47,8 @@ export interface MoneyCalendarInput {
   bills: readonly RecurringBill[];
   evidence: BillEvidence;
   payslips: readonly { id: string; payDate: string; net: number }[];
+  received: readonly ReceivedPay[];
+  paySchedule: FinanceSettings['paydaySchedule'];
   /** Has to reach the last day asked for, or its pay is missing. */
   forecast: BalanceForecast;
   daysOff: readonly UserHoliday[];
@@ -104,14 +107,16 @@ export function moneyDays(from: string, to: string, input: MoneyCalendarInput): 
   }
 
   const expected = new Map(forecast.events.flatMap(event => (event.kind === 'pay' ? [[event.date, event.amount] as const] : [])));
-  for (const date of paydaysAwaited([...expected.keys()], input.payslips.map(slip => slip.payDate))) {
+  const addPay = (date: string, amount: number, landed: boolean, payslip?: string) => {
     const day = days.get(date);
-    if (day) day.pay = { amount: expected.get(date)! };
-  }
-  for (const slip of input.payslips) {
-    const day = days.get(slip.payDate.slice(0, 10));
-    if (day) day.pay = { amount: (pence(day.pay?.amount ?? 0) + pence(slip.net)) / 100, payslipId: day.pay?.payslipId ?? slip.id };
-  }
+    if (!day) return;
+    const payslipId = day.pay?.payslipId ?? payslip;
+    day.pay = { amount: (pence(day.pay?.amount ?? 0) + pence(amount)) / 100, landed: landed && day.pay?.landed !== false, ...(payslipId && { payslipId }) };
+  };
+  const slips = payslipsUnseen(input.payslips, input.received, input.paySchedule);
+  for (const pay of input.received) addPay(pay.date, pay.amount, true, pay.payslip?.id);
+  for (const slip of slips) addPay(slip.payDate.slice(0, 10), slip.net, slip.payDate < today, slip.id);
+  for (const date of paydaysAwaited([...expected.keys()], slips.map(slip => slip.payDate), input.paySchedule)) addPay(date, expected.get(date)!, false);
   for (const { date, balance } of forecast.points.slice(0, LEFT_DAYS)) {
     const day = days.get(date);
     if (day) day.left = balance;
@@ -125,7 +130,7 @@ export function moneyDays(from: string, to: string, input: MoneyCalendarInput): 
     for (let day = Math.max(start, first); day <= Math.min(end, last); day += 1) {
       const here = days.get(isoOfEpochDay(day))!;
       // A sick day during leave was not leave.
-      if (!here.off || sick) here.off = { label: entry.halfDay ? `${label}, half day` : label, sick };
+      if (!here.off || sick) here.off = { label: entry.halfDay ? `${label}, half day` : label, sick, ...(entry.halfDay && { half: true as const }) };
     }
   }
 
@@ -141,7 +146,7 @@ export function moneyDays(from: string, to: string, input: MoneyCalendarInput): 
 export const dueOn = (day: MoneyDay): number =>
   day.bills.reduce((sum, bill) => (bill.state === 'paid' ? sum : sum + pence(bill.amount)), 0) / 100;
 
-/** Six whole weeks round a month, Monday first, so every month is the same height and the next one is in sight. */
+/** Six whole weeks round a month, Monday first: always enough to hold it and the Monday after. */
 export function monthWeeks(month: string): string[][] {
   const first = epochDay(`${month}-01`);
   if (first === undefined) return [];

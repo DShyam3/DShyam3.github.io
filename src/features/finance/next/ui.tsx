@@ -17,12 +17,12 @@ export function Label({ children }: { children: string }) {
   return <span className="text-sm text-muted-foreground">{children}</span>;
 }
 
-/** One headline figure. Two sit side by side on a phone, so the figure is sized by the page's width. */
+/** One headline figure. Two sit side by side on a phone, so the figure is sized to fit £100,000.00 at any width. */
 export function Tile({ label, value, detail, positive }: { label: string; value: string; detail: ReactNode; positive?: boolean }) {
   return (
     <div className={cn(CARD, 'flex min-w-0 flex-col gap-1 p-4 sm:p-5')}>
       <Label>{label}</Label>
-      <span className={cn(FIGURE, 'text-xl [@container(min-width:36rem)]:text-2xl [@container(min-width:60rem)]:text-3xl')}>{value}</span>
+      <span className={cn(FIGURE, 'text-[clamp(1rem,5.2cqi,1.5rem)] [@container(min-width:60rem)]:text-[1.75rem]')}>{value}</span>
       <span className={cn('text-xs', positive ? 'font-medium text-positive' : 'text-muted-foreground')}>{detail}</span>
     </div>
   );

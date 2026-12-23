@@ -691,9 +691,6 @@ export function DateRangePicker({
             el.style.opacity = al.toFixed(3);
             el.style.width = `${f2(rr - l)}px`;
             el.style.transform = `translate(${f2(l - r0)}px, ${r * CELL_H + 2}px) scaleY(${sy.toFixed(4)})`;
-            const capL = l === lo0 ? CAP_PX : 8;
-            const capR = rr === hi0 ? CAP_PX : 8;
-            el.style.borderRadius = `${capL}px ${capR}px ${capR}px ${capL}px`;
           });
         });
 
@@ -712,7 +709,6 @@ export function DateRangePicker({
               s.className = 'drp-dot';
               return s;
             })());
-          el.dataset.today = dot.d === today ? 'true' : 'false';
           const p = fadeVal(dot.f);
           const k = dot.d - m.desc.first;
           if (p < 0.002 || k < 0 || k >= m.desc.len) {
@@ -820,6 +816,8 @@ export function DateRangePicker({
         const nextA = isoToEpochDay(startIso);
         const nextB = isoToEpochDay(endIso);
         if (nextA === a && nextB === b) return;
+        // A filter reads a range with no end yet as its first day. That is not the end being chosen.
+        if (mode === 'end' && nextA === a && nextB === a) return;
         a = nextA;
         b = nextB;
         hover = null;
@@ -884,13 +882,13 @@ export function DateRangePicker({
       </div>
 
       <div className="drp-week" aria-hidden="true">
-        <span>Mo</span>
-        <span>Tu</span>
-        <span>We</span>
-        <span>Th</span>
-        <span>Fr</span>
-        <span>Sa</span>
-        <span>Su</span>
+        <span>Mon</span>
+        <span>Tue</span>
+        <span>Wed</span>
+        <span>Thu</span>
+        <span>Fri</span>
+        <span>Sat</span>
+        <span>Sun</span>
       </div>
 
       <div

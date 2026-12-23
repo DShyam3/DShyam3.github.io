@@ -7,6 +7,7 @@ import {
   toISODate,
 } from '@/lib/finance';
 import { summarizeLeaveYear } from '@/lib/finance/leave-insights';
+import { paydaysMet, payslipsUnseen } from '@/lib/finance/pay-received';
 import { paydaysAwaited, paydaysBetween } from '@/lib/finance/payday';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { cn } from '@/lib/utils';
@@ -75,7 +76,7 @@ export function Leave({ asked, onEditSetup }: {
   asked: string | null;
   onEditSetup: () => void;
 }) {
-  const { payslips, settings, setSettings, saveDataToSupabase, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap } = useFinanceData();
+  const { payslips, received, settings, setSettings, saveDataToSupabase, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap } = useFinanceData();
   const { toast } = useToast();
   const lock = useState(false);
   const [saving, setSaving] = lock;
@@ -116,12 +117,15 @@ export function Leave({ asked, onEditSetup }: {
     () => bankHolidaysAround(year, bounds.endYear, region, fetchedBankHolidays, fetchedBankHolidaysMap),
     [year, bounds.endYear, region, fetchedBankHolidays, fetchedBankHolidaysMap],
   );
-  const paydays = useMemo(() => new Set([
-    ...payslips.map(slip => slip.payDate),
-    ...paydaysAwaited(paydaysBetween(settings.paydaySchedule, {
+  const paydays = useMemo(() => {
+    const slips = payslipsUnseen(payslips, received.pays, settings.paydaySchedule).map(slip => slip.payDate);
+    const ahead = paydaysBetween(settings.paydaySchedule, {
       payDayOfMonth: settings.payDayOfMonth, weekday: settings.paydayWeekday, biweeklyAnchor: settings.paydayBiweeklyAnchor,
-    }, today, `${year + 2}-01-31`, bank.dates), payslips.map(slip => slip.payDate)),
-  ]), [payslips, settings.paydaySchedule, settings.payDayOfMonth, settings.paydayWeekday, settings.paydayBiweeklyAnchor, today, year, bank.dates]);
+    }, today, `${year + 2}-01-31`, bank.dates);
+    return new Set([
+      ...received.pays.map(pay => pay.date), ...slips, ...paydaysAwaited(ahead, [...slips, ...paydaysMet(received.pays)], settings.paydaySchedule),
+    ]);
+  }, [payslips, received, settings.paydaySchedule, settings.payDayOfMonth, settings.paydayWeekday, settings.paydayBiweeklyAnchor, today, year, bank.dates]);
   const hasAllowance = allowance > 0;
 
   const lastYear = useMemo(

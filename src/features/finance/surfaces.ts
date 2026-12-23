@@ -13,7 +13,7 @@
 export const SURFACES = [
   { key: 'home', label: 'Today', tabs: ['dashboard'] },
   { key: 'spending', label: 'Spending', tabs: ['transactions', 'review', 'budget', 'recurrings', 'cash-flow', 'merchants', 'transfers'] },
-  { key: 'income', label: 'Income & tax', tabs: ['tax-income'] },
+  { key: 'income', label: 'Income', tabs: ['tax-income'] },
   { key: 'wealth', label: 'Net worth', tabs: ['accounts', 'investments', 'debts', 'student-loan'] },
   { key: 'plan', label: 'Plan', tabs: ['goals', 'forecast', 'scenarios', 'retirement'] },
 ] as const;
@@ -39,7 +39,7 @@ export const TAB_LABELS: Record<TabKey, string> = {
   'student-loan': 'Student loan',
   investments: 'Investments',
   retirement: 'Retirement',
-  'tax-income': 'Income & tax',
+  'tax-income': 'Income',
 };
 
 export const DEFAULT_TAB: TabKey = 'dashboard';

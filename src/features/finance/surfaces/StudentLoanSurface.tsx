@@ -521,7 +521,7 @@ export default function StudentLoanSurface() {
                 {readouts.map(r => (
                   <div key={r.label} className="min-w-0">
                     <dt className="text-xs text-muted-foreground">{r.label}</dt>
-                    <dd className="mt-1 text-xl font-semibold tabular-nums">{formatGBP(r.value)}</dd>
+                    <dd className="mt-1 text-base font-semibold tabular-nums sm:text-xl">{formatGBP(r.value)}</dd>
                     <dd className="text-xs text-muted-foreground">{r.note}</dd>
                   </div>
                 ))}

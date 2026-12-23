@@ -86,7 +86,7 @@ export const moneyTicks = (top: number): number[] => {
 
 /** £0, £800, £2k, £2.5k: short enough for an axis. */
 export const axisMoney = (n: number): string =>
-  n >= 1000 ? `£${Math.round(n / 100) / 10}k` : `£${Math.round(n)}`;
+  n < 0 ? `−${axisMoney(-n)}` : n >= 1000 ? `£${Math.round(n / 100) / 10}k` : `£${Math.round(n)}`;
 
 /** Whole percent for a share row; under half a percent reads as "<1%". */
 export const sharePercent = (pct: number): string =>

@@ -1,5 +1,5 @@
 /**
- * Where the Income & tax page and its sub pages live. `/finance/income/<anything>`
+ * Where the Income page and its sub pages live. `/finance/income/<anything>`
  * resolves to the Income section, so the sub pages need no finance route of their own.
  */
 export const INCOME_PATH = '/finance/income';
@@ -15,7 +15,7 @@ export const INCOME_SUBTABS = [
 /** Pages reached from a sub tab rather than shown in the nav. */
 export type IncomeSubPage = (typeof INCOME_SUBTABS)[number]['key'] | 'breakdown';
 
-/** The line under the Income & tax title, per sub page. */
+/** The line under the Income title, per sub page. */
 export const INCOME_SUBTITLES: Record<IncomeSubPage, string> = {
   '': 'What you earn, what comes off, and when it lands',
   breakdown: 'Your pay, per period',

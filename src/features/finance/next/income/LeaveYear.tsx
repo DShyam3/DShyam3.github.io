@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { UserHoliday } from '@/lib/finance';
 import type { OptimalHolidayBridge } from '@/lib/finance/holiday-planner';
 import { cn } from '@/lib/utils';
-import { PRESS, ThingLink } from '../links/pieces';
+import { PAY } from '../calendar/calendar-model';
+import { DayFace, HeadButton, Key, MonthHead, SQUARE, STEP, Strip, Swatch, WeekDays } from '../calendar/parts';
+import { PRESS, ThingFace, ThingLink } from '../links/pieces';
 import { dayKey } from '../links/things';
 import { CARD } from '../ui';
 import { buildAgenda, buildBands, daysOf, monthLine, pickedDays, pressDay, stretch, type AgendaItem, type Band, type Pick } from './leave-days';
@@ -14,59 +16,13 @@ import {
 } from './leave-model';
 import { useBookLeave, type LeaveLock } from './useBookLeave';
 
-const WEEK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const STEP: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
-
 const keyOf = (month: CalendarMonth) => month.days[0]!.iso.slice(0, 7);
 const spanLabel = ({ start, end }: { start: string; end: string }) =>
   start === end ? shortWeekday(start) : `${shortWeekday(start)} to ${shortWeekday(end)}`;
 
-const TINT: Record<Band['look'], string> = {
-  picked: 'bg-primary',
-  booked: 'bg-chart-1/20',
-  open: 'border-y border-dashed border-chart-1',
-  sick: 'bg-chart-5/25',
-};
-
-/** Round only where the run begins and ends. */
-function DayFace({ day, band, before, after, small }: { day: CalendarDay; band: Band | null; before: boolean; after: boolean; small?: boolean }) {
-  const picked = band?.look === 'picked';
-  return (
-    <>
-      {band && (
-        <span
-          aria-hidden="true"
-          className={cn(
-            'absolute inset-x-0', small ? 'inset-y-px' : 'inset-y-1', TINT[band.look],
-            !before && cn('rounded-l-full', band.look === 'open' && 'border-l'),
-            !after && cn('rounded-r-full', band.look === 'open' && 'border-r'),
-          )}
-        />
-      )}
-      {/* A day that costs leave is darker than the weekends and bank holidays it joins up. */}
-      {!picked && (day.kind === 'leave' || day.kind === 'half' || day.kind === 'birthday') && (
-        <span
-          aria-hidden="true"
-          className={cn(
-            'absolute rounded-full', small ? 'inset-x-0 inset-y-px' : 'inset-x-px inset-y-1',
-            day.kind === 'birthday' ? 'bg-chart-4/35' : day.kind === 'leave' ? 'bg-chart-1/35'
-              : day.halfDay === 'pm' ? 'bg-gradient-to-r from-transparent from-50% to-chart-1/35 to-50%' : 'bg-gradient-to-l from-transparent from-50% to-chart-1/35 to-50%',
-          )}
-        />
-      )}
-      <span
-        className={cn(
-          'relative grid place-items-center rounded-full tabular-nums', small ? 'h-5 min-w-5 text-xs' : 'size-8 text-sm',
-          picked ? 'font-bold text-primary-foreground' : day.kind !== 'free' ? 'font-bold' : day.bank && small ? 'font-bold text-chart-2' : (day.weekend || day.bank) && 'text-muted-foreground',
-          day.today && 'ring-2', day.today && (picked ? 'ring-primary-foreground' : 'ring-foreground'),
-        )}
-      >
-        {day.day}
-      </span>
-      {day.bank && !small && <span aria-hidden="true" className={cn('absolute bottom-2 size-1 rounded-full', picked ? 'bg-primary-foreground' : 'bg-chart-2')} />}
-    </>
-  );
-}
+/** Whether the days either side in the row are in the same month and `same` as this one. */
+const joinsOf = (week: readonly (CalendarDay | null | undefined)[], col: number, same: (day: CalendarDay) => boolean): [boolean, boolean] =>
+  [week[col - 1], week[col + 1]].map(day => Boolean(day && same(day))) as [boolean, boolean];
 
 const weeksOf = (month: CalendarMonth): (CalendarDay | null)[][] => {
   const cells: (CalendarDay | null)[] = [...Array.from({ length: month.pad }, () => null), ...month.days];
@@ -130,9 +86,7 @@ export function LeaveYear({ asked, paydays, months, rows, entries, remaining, to
     setPick(now => (now === was ? null : now));
   };
 
-  const bandOn = useMemo(() => buildBands(days, items), [days, items]);
-  const band = (day: CalendarDay | null | undefined): Band | null =>
-    !day ? null : chosen && day.iso >= chosen.start && day.iso <= chosen.end ? { run: 'picked', look: 'picked' } : bandOn.get(day.iso) ?? null;
+  const bands = useMemo(() => buildBands(days, items), [days, items]);
 
   const goTo = (key: string) => {
     setWanted(key);
@@ -151,7 +105,7 @@ export function LeaveYear({ asked, paydays, months, rows, entries, remaining, to
           <MonthPane
             month={month}
             days={days}
-            band={band}
+            bands={bands}
             pick={chosen}
             onPick={setPick}
             onPress={iso => setPick(pressDay(chosen, iso, items))}
@@ -161,7 +115,16 @@ export function LeaveYear({ asked, paydays, months, rows, entries, remaining, to
             paydays={paydays}
             onYear={() => setView('year')}
           />
-          <Key days={month.days} paydays={paydays} />
+          <Key
+            entries={[
+              ['uses leave', month.days.some(d => COSTS.has(d.kind)), <b className="text-foreground">1</b>],
+              ['day off', month.days.some(d => bands.get(d.iso)?.look === 'off'), <Swatch look="off" />],
+              ['half day off', month.days.some(d => d.kind === 'half'), <Swatch look="half" />],
+              ['suggested', month.days.some(d => bands.get(d.iso)?.look === 'open'), <Swatch look="open" />],
+              ['sick', month.days.some(d => bands.get(d.iso)?.look === 'sick'), <Swatch look="sick" />],
+              ['pay', month.days.some(d => paydays.has(d.iso)), <ThingFace thing={PAY} className="size-5" />],
+            ]}
+          />
           <div aria-live="polite">
             {chosen && (item
               ? <PickedItem key={chosen.key} item={item} entries={entries} busy={lock[0]} onClear={() => clear(chosen)} onBookBridge={onBookBridge} onEdit={onEdit} onRemove={onRemove} />
@@ -172,7 +135,7 @@ export function LeaveYear({ asked, paydays, months, rows, entries, remaining, to
         <div className={cn('min-w-0 content-start gap-4', view === 'month' ? 'hidden [@container(min-width:56rem)]:grid' : 'grid')}>
           <div className="grid grid-cols-2 gap-2 [@container(min-width:36rem)]:grid-cols-3 [@container(min-width:80rem)]:grid-cols-4">
             {own.map(m => (
-              <SmallMonth key={m.name} month={m} open={m === month} band={band} onOpen={() => { setWanted(keyOf(m)); setView('month'); }} />
+              <SmallMonth key={m.name} month={m} open={m === month} bands={bands} onOpen={() => { setWanted(keyOf(m)); setView('month'); }} />
             ))}
           </div>
         </div>
@@ -184,10 +147,10 @@ export function LeaveYear({ asked, paydays, months, rows, entries, remaining, to
 /** The days left are this year's, so they say nothing about a stretch in the next. */
 const entriesYearHas = (own: readonly CalendarMonth[], pick: Pick) => pick.start >= own[0]!.days[0]!.iso && pick.end.slice(0, 7) <= keyOf(own[own.length - 1]!);
 
-function MonthPane({ month, days, band, pick, onPick, onPress, onStep, onDay, today, paydays, onYear }: {
+function MonthPane({ month, days, bands, pick, onPick, onPress, onStep, onDay, today, paydays, onYear }: {
   month: CalendarMonth;
   days: readonly CalendarDay[];
-  band: (day: CalendarDay | null | undefined) => Band | null;
+  bands: ReadonlyMap<string, Band>;
   pick: Pick | null;
   onPick: (pick: Pick | null) => void;
   onPress: (iso: string) => void;
@@ -209,9 +172,6 @@ function MonthPane({ month, days, band, pick, onPick, onPress, onStep, onDay, to
     byKey.current = false;
     grid.current?.querySelector<HTMLElement>(`[data-day="${cursor}"]`)?.focus();
   }, [cursor, month]);
-
-  // The day before or after, in the next month too: a run cut off by the end of the month is not over.
-  const beside = (day: CalendarDay, by: number) => days[days.indexOf(day) + by];
 
   const move = (e: KeyboardEvent<HTMLElement>, iso: string) => {
     const from = days.findIndex(d => d.iso === iso);
@@ -255,32 +215,24 @@ function MonthPane({ month, days, band, pick, onPick, onPress, onStep, onDay, to
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <h2 aria-live="polite" className="text-xl font-bold tracking-tight">{month.name}</h2>
-        <div className="flex items-center gap-1">
-          <button type="button" onClick={onYear} className={cn('min-h-11 rounded-full px-4 text-sm font-medium text-muted-foreground', PRESS, '[@container(min-width:56rem)]:hidden')}>Year</button>
-          <button type="button" aria-label="Previous month" onClick={() => onStep(-1)} className={cn('grid size-11 place-items-center rounded-full', PRESS)}><ChevronLeft className="size-5" aria-hidden="true" /></button>
-          <button type="button" aria-label="Next month" onClick={() => onStep(1)} className={cn('grid size-11 place-items-center rounded-full', PRESS)}><ChevronRight className="size-5" aria-hidden="true" /></button>
-        </div>
-      </div>
+      <MonthHead title={month.name} onStep={onStep}><HeadButton onClick={onYear} className="[@container(min-width:56rem)]:hidden">Year</HeadButton></MonthHead>
       <div
         ref={grid}
         role="grid"
         aria-label={`${month.name}. Press a day, or drag across several`}
         aria-multiselectable="true"
         // Sideways drags pick days; up and down still scrolls the page.
-        className="touch-pan-y touch-pinch-zoom select-none"
+        className="-mx-2 touch-pan-y touch-pinch-zoom select-none"
         onPointerMove={dragTo}
       >
-        <div role="row" className="grid grid-cols-7 text-center text-xs text-muted-foreground">
-          {WEEK.map(w => <span key={w} role="columnheader" className="py-1">{w}</span>)}
-        </div>
+        <WeekDays />
         <div key={month.name} role="rowgroup" className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
           {weeksOf(month).map((week, i) => (
             <div key={i} role="row" className="grid grid-cols-7">
               {week.map((day, col) => {
                 if (!day) return <span key={col} role="gridcell" />;
-                const here = band(day);
+                const band = bands.get(day.iso);
+                const isPicked = (d: CalendarDay) => pick !== null && d.iso >= pick.start && d.iso <= pick.end;
                 return (
                   <button
                     key={day.iso}
@@ -288,7 +240,8 @@ function MonthPane({ month, days, band, pick, onPick, onPress, onStep, onDay, to
                     role="gridcell"
                     data-day={day.iso}
                     aria-label={paydays.has(day.iso) ? `${day.label}, payday` : day.label}
-                    aria-selected={here?.look === 'picked'}
+                    aria-selected={isPicked(day)}
+                    aria-current={day.today ? 'date' : undefined}
                     tabIndex={day.iso === tabStop ? 0 : -1}
                     onKeyDown={e => move(e, day.iso)}
                     onPointerDown={e => {
@@ -302,12 +255,18 @@ function MonthPane({ month, days, band, pick, onPick, onPress, onStep, onDay, to
                       setCursor(day.iso);
                       onPress(day.iso);
                     }}
-                    className={cn('group relative grid h-12 !min-w-0 place-items-center rounded-full outline-none focus-visible:z-10', !here && '[@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted')}
+                    className={cn(SQUARE, 'h-12')}
                   >
-                    <DayFace day={day} band={here} before={col > 0 && band(beside(day, -1))?.run === here?.run} after={col < 6 && band(beside(day, 1))?.run === here?.run} />
-                    {paydays.has(day.iso) && <span aria-hidden="true" className="absolute right-1/2 top-1 size-2 translate-x-4 rounded-full bg-chart-3 ring-2 ring-card" />}
-                    {/* On top of the band, which would cover a ring on the button itself. */}
-                    <span aria-hidden="true" className="absolute inset-1 rounded-full ring-ring ring-offset-2 ring-offset-card group-focus-visible:ring-2" />
+                    <DayFace
+                      number={day.day}
+                      look={band?.look ?? null}
+                      joins={joinsOf(week, col, d => bands.get(d.iso)?.run === band?.run)}
+                      picked={isPicked(day) ? joinsOf(week, col, isPicked) : null}
+                      today={day.today}
+                      bold={COSTS.has(day.kind)}
+                      quiet={day.weekend || day.bank !== null}
+                      marks={paydays.has(day.iso) ? [PAY] : []}
+                    />
                   </button>
                 );
               })}
@@ -324,8 +283,11 @@ const shiftMonth = (iso: string, by: number): string => {
   return new Date(Date.UTC(year, month - 1 + by, 1)).toISOString().slice(0, 7);
 };
 
+/** What comes off the allowance. */
+const COSTS: ReadonlySet<CalendarDay['kind']> = new Set(['leave', 'half', 'planned']);
+
 /** A month at a glance. Pressing it opens it. */
-function SmallMonth({ month, open, band, onOpen }: { month: CalendarMonth; open: boolean; band: (day: CalendarDay | null | undefined) => Band | null; onOpen: () => void }) {
+function SmallMonth({ month, open, bands, onOpen }: { month: CalendarMonth; open: boolean; bands: ReadonlyMap<string, Band>; onOpen: () => void }) {
   const line = monthLine(month);
   return (
     <button type="button" aria-pressed={open} aria-label={line ? `${month.name}, ${line}` : month.name} onClick={onOpen} className={cn('flex min-w-0 flex-col gap-2 rounded-xl p-3', PRESS, open && 'bg-well')}>
@@ -334,42 +296,21 @@ function SmallMonth({ month, open, band, onOpen }: { month: CalendarMonth; open:
         {month.used > 0 && <span className="shrink-0 text-xs text-muted-foreground">{daysLabel(month.used)}</span>}
       </span>
       <span aria-hidden="true" className="grid w-full grid-cols-7 text-center">
-        {weeksOf(month).flat().map((day, i) => {
-          if (!day) return <span key={i} />;
-          const here = band(day);
-          const col = i % 7;
-          const cells = month.days;
+        {weeksOf(month).flatMap((week, row) => week.map((day, col) => {
+          const band = day && bands.get(day.iso);
           return (
-            <span key={i} className="relative grid h-6 place-items-center">
-              <DayFace small day={day} band={here} before={col > 0 && band(cells[day.day - 2])?.run === here?.run} after={col < 6 && band(cells[day.day])?.run === here?.run} />
+            <span key={`${row}-${col}`} className="relative grid h-6 place-items-center">
+              {day && band && <Strip small look={band.look} joins={joinsOf(week, col, d => bands.get(d.iso)?.run === band.run)} />}
+              {day && <span className={cn('relative grid h-5 min-w-5 place-items-center rounded-full text-xs tabular-nums', day.today ? 'bg-primary font-bold text-primary-foreground' : COSTS.has(day.kind) ? 'font-bold' : (day.weekend || day.bank) && !band && 'text-muted-foreground')}>{day.day}</span>}
             </span>
           );
-        })}
+        }))}
       </span>
     </button>
   );
 }
 
-const KEY: { name: string; dot: string; shows: (day: CalendarDay) => boolean }[] = [
-  { name: 'Leave', dot: 'bg-chart-1/50', shows: d => d.kind === 'leave' || d.kind === 'half' },
-  { name: 'Suggested', dot: 'border border-dashed border-chart-1', shows: d => d.kind === 'planned' },
-  { name: 'Bank holiday', dot: 'bg-chart-2', shows: d => Boolean(d.bank) },
-  { name: 'Birthday', dot: 'bg-chart-4/50', shows: d => d.kind === 'birthday' },
-  { name: 'Sick', dot: 'bg-chart-5/50', shows: d => d.kind === 'sick' },
-];
-
-/** What the colours in the open month mean, and only those. */
-function Key({ days, paydays }: { days: readonly CalendarDay[]; paydays: ReadonlySet<string> }) {
-  const shown = [...KEY.filter(k => days.some(k.shows)), ...(days.some(d => paydays.has(d.iso)) ? [{ name: 'Payday', dot: 'bg-chart-3' }] : [])];
-  if (shown.length === 0) return null;
-  return (
-    <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      {shown.map(k => <span key={k.name} className="flex items-center gap-2"><span aria-hidden="true" className={cn('size-2 rounded-full', k.dot)} />{k.name}</span>)}
-    </p>
-  );
-}
-
-const BAR: Record<AgendaItem['kind'], string> = { booked: 'bg-chart-1', open: 'border border-dashed border-chart-1', sick: 'bg-chart-5', bank: 'bg-chart-2' };
+const BAR: Record<AgendaItem['kind'], string> = { booked: 'bg-chart-1', open: 'border border-dashed border-chart-1', sick: 'bg-chart-5', bank: 'bg-chart-1' };
 const STATE: Record<AgendaItem['kind'], string | null> = { booked: null, open: 'Suggested', sick: null, bank: null };
 
 /** What is off from this month on. Pressing one shows it in the calendar. */

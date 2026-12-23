@@ -17,7 +17,7 @@ const ICON: Record<SurfaceKey, typeof LayoutDashboard> = {
 
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
-/** The five sections as one pill across the top, on wide screens. The black pill slides to the open one. */
+/** The five sections as one pill across the top, on wide screens. The filled pill slides to the open one. */
 export function FinanceTopNav({ active }: { active: SurfaceKey }) {
   const row = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
@@ -35,7 +35,7 @@ export function FinanceTopNav({ active }: { active: SurfaceKey }) {
             onPointerEnter={() => sectionChunks[surface.tabs[0]]()}
             aria-current={current ? 'page' : undefined}
             className={cn(
-              'inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors duration-150',
+              'inline-flex min-h-11 items-center whitespace-nowrap rounded-full px-3 text-sm xl:px-4 font-medium transition-colors duration-150',
               FOCUS,
               current ? 'text-primary-foreground' : SEG_OFF,
             )}
@@ -74,7 +74,7 @@ export function FinanceBottomNav({ active, onAdd }: { active: SurfaceKey; onAdd?
             )}
           >
             <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-            {surface.key === 'income' ? 'Income' : surface.label}
+            {surface.label}
           </Link>
         );
       })}

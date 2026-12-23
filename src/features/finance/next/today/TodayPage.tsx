@@ -87,16 +87,15 @@ export default function TodayPage({ review }: { review: ReviewLists }) {
         </p>
       )}
       <div className="grid gap-4 [@container(min-width:56rem)]:grid-cols-[20rem_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
-          <Dial safe={safe} why={why} today={today} />
-          <NeedsYou
-            items={needsYou({ alerts, fixes: transactionFixes, rebalance, insights, asksBills })}
-            bills={asksBills ? billsToAsk(forecast, today) : []}
-            review={review}
-            today={today}
-            incomplete={unloaded.length > 0}
-          />
-        </div>
+        {/* The dial is the tall one, so the other two stack beside it. */}
+        <div className="flex min-w-0 flex-col [@container(min-width:56rem)]:row-span-2"><Dial safe={safe} why={why} today={today} /></div>
+        <NeedsYou
+          items={needsYou({ alerts, fixes: transactionFixes, rebalance, insights, asksBills })}
+          bills={asksBills ? billsToAsk(forecast, today) : []}
+          review={review}
+          today={today}
+          incomplete={unloaded.length > 0}
+        />
         <MonthFlow money={flow.money} faces={flow.faces} today={today} unavailable={noMonth} />
       </div>
       <MoneyCalendar today={today} unavailable={notReady} />

@@ -56,12 +56,10 @@ here and expensive elsewhere:
   cards sitting on it, which is what lets a shadow-free card read as a card.
   `--background: 48 25% 95%` against `--card: 0 0% 100%` already does this.
 
-**Keep the original fonts on pages in the old look.** Doto and Space Mono are part
-of its identity, and a refresh there must not swap either for a general
-sans-serif. Pages in the white-card look use the system font instead; see
-*White-card look*.
+**Keep the original fonts, on every page.** Doto and Space Mono are part of the
+site's identity, and a refresh must not swap either for a general sans-serif.
 
-## White-card look
+## Card look
 
 The owner's choice for the whole site, made on 22 December 2026 from a reference
 picture. Finance has it first and the other sections follow, one at a time.
@@ -69,26 +67,32 @@ Until a section is named in `CARD_LOOK` in
 [look.ts](src/theme/look.ts) it keeps the look described in
 the rest of this file, and the two are never mixed on one page.
 
-What it is: a plain grey page, white cards with big round corners and a very soft
-shadow, one idea to a card (a big figure, a small grey label, one action), black
-pill buttons, and colour only where it means something.
+It changes the **shape** of the widgets and nothing else. Colours, fonts, light and
+dark are the site's own, the same on every page. Finance was first built with grey,
+white, black pills and the system font, and the owner took that back on 23 December
+2026: "I just wanted the look of the widgets to change not the colour and theme".
+
+What it is: cards with big round corners and a very soft shadow, one idea to a card
+(a big figure, a small quiet label, one action), pill buttons, and colour only where
+it means something.
 
 | Part | Rule |
 |---|---|
-| Tokens | [src/theme/cards.css](src/theme/cards.css), scoped to `[data-look='cards']` on `<html>`, light and dark. Components keep using `bg-card`, `text-muted-foreground` and the rest; they never test which look is on |
-| Font | The system sans-serif stack, no download. Doto stays for the owner's name in the header and nowhere else |
+| Tokens | [src/theme/cards.css](src/theme/cards.css), scoped to `[data-look='cards']` on `<html>`: radii and shadows only, the shadows mixed from `--foreground` so both themes follow. Components keep using `bg-card`, `text-muted-foreground` and the rest; they never test which look is on |
 | Card | `CARD` in [ui.tsx](src/features/finance/next/ui.tsx): `rounded-2xl bg-card shadow-card`, no border |
-| Box inside a card | `WELL`: `rounded-xl bg-well`. Never a white card on a white card, never a bordered box in a bordered box |
-| Buttons and pickers | Pills. One black pill (`bg-primary`) to a view, the rest white or grey |
-| Row of choices | `SEG_BOX` in a card, `SEG_BAR` on the page, with `Seg` inside. The chosen one is black |
-| Section menu | The black pill marks the section; the sub-menu marks its page with a quiet white pill, so there is one black pill in the menus |
+| Box inside a card | `WELL`: `rounded-xl bg-well`. Never a card on a card, never a bordered box in a bordered box |
+| Buttons and pickers | Pills. One filled pill (`bg-primary`) to a view, the rest quiet |
+| Row of choices | `SEG_BOX` in a card, `SEG_BAR` on the page, with `Seg` inside. The chosen one is filled |
+| Section menu | The filled pill marks the section; the sub-menu marks its page with a quiet pill, so there is one filled pill in the menus |
 | Forms and details | `PillCardContent` in [pill-card.tsx](src/components/ui/pill-card.tsx). The card grows out of the pill that opened it and shrinks back into it: 280ms open, 220ms close, `clip-path` and `opacity` only, a plain fade with reduced motion. Not a side sheet and not a centred window |
-| Wall calendar | [MoneyCalendar.tsx](src/features/finance/next/calendar/MoneyCalendar.tsx): one rolling figure, a page on wire rings, logos in place of day numbers, a key of only what the month shows. The page is an object, so it is the one raised white card allowed on a white card. Nothing in a day covers anything else: the owner found a second logo peeking from behind the first, a tick over a logo, and a day-off band the height of the logo all looked wrong on a phone (December 2026). So a day off fills its whole square, and under 40rem of its own width the card round the page goes, there is no tick, and two logos sit side by side over the number. `--ground` is what a square stands on, so the edge round a number never shows as a rim |
-| Page turn | [page-turn.ts](src/features/finance/next/calendar/page-turn.ts), 620ms, `transform` and `opacity` on copies of the page, so the new month can be pressed at once. The one exception to the 300ms limit, because the owner asked for the turn itself (December 2026). Nothing turns with reduced motion. Do not reuse it for ordinary changes of view |
+| Calendars | One look for all of them, from [parts.tsx](src/features/finance/next/calendar/parts.tsx): `MonthHead`, `WeekDays`, `DayFace`, `Strip`, `Key`. [MoneyCalendar.tsx](src/features/finance/next/calendar/MoneyCalendar.tsx) and [LeaveYear.tsx](src/features/finance/next/income/LeaveYear.tsx) differ only in what a day holds, and [date-range-picker.css](src/components/ui/date-range-picker.css) follows the same rules. Never draw a day by hand. Why, in the owner's words (December 2026): "all the calendars throughout should look the same? I don't like how this has a blue dot in the corner and how it is different" |
+| Days that belong together | One bar in one tone, round at both ends of every row it is on, and at the end of the month too. No darker pill inside it, no dot on it, no flat edge. Leave takes in the weekends and bank holidays it runs into, a bank holiday alone is a day off like any other, half a day is a lighter pill of its own, and what is picked is an outline on top. Why: "I don't like the sharp start on the calendar and all the individual pills within another coloured pill doesn't seem seamless" |
+| Marks in a day | Logos take the number's place and the number sits on their corner; under 40rem of the calendar's own width two logos sit side by side over the number, with no tick. `--ground` is what a day stands on, so the edge round a number never shows as a rim. Today is a filled circle |
+| Amounts | Never broken inside the number, at any width from 320px. Two headline figures sit side by side on a phone through `Tile`, whose size follows the width of the page. Check at 430 and 440px too: the owner's phone is that wide, and a break at `min-width: 420px` was missed by checking 375px alone |
 | Long lists | Payments, shops and tax stay dense tables, inside one card. A row is not a card |
 | Cards that narrow each other | [SpendingPage.tsx](src/features/finance/next/spending/SpendingPage.tsx): pressing a bar or a row narrows every other card, pressing it again lets go. A card is never narrowed by its own pick, so the other choices stay in reach. What is picked floats at the foot of the page, level with the Add button on a phone, so nothing moves under the finger that pressed it |
 | Pages inside a section | Spending has no row of sub tabs. Each page inside it opens from the part it belongs to and has a back link over its title |
-| Bar charts | Grey bars with the current or chosen one lit. Two or more series keep the `chart-*` colours |
+| Bar charts | Quiet bars with the current or chosen one lit. Two or more series keep the `chart-*` colours |
 | Amber | `chart-4`. There is no `warning` colour; `bg-warning` draws nothing |
 
 The chart rules below, the 4px grid, the 12px floor, the 4.5:1 text contrast and
@@ -261,9 +265,6 @@ Proposed tokens, not yet implemented, if this direction is built:
 
 ## Palette
 
-The palette of every page not yet in the *White-card look*, whose own colours are
-in [src/theme/cards.css](src/theme/cards.css).
-
 **Sovereign Folio** — matte architectural surfaces, antique brass framing, warm
 parchment/obsidian-plum grounds, and solid matte enamel route pigments (no
 radial neon colour-fog washes). The HSL variables in [src/index.css](src/index.css)
@@ -355,10 +356,9 @@ Chart-colour text, solid count badges and tinted chips were brought above
 
 | Role | Typeface | Treatment |
 |---|---|---|
-| Signature headings, navigation, dot-matrix labels (old look) | Doto | Existing `DotMatrixText` sizes and weights |
-| Body, card descriptions, form text (old look) | Space Mono | Existing body stack; comfortable line spacing |
-| Everything in the white-card look | System sans-serif | Two weights, 500 and 600; tabular numerals for figures |
-| Figures and aligned data (old look) | Existing monospace stack | Tabular numerals, consistent decimals and units |
+| Signature headings, navigation, dot-matrix labels | Doto | Existing `DotMatrixText` sizes and weights |
+| Body, card descriptions, form text | Space Mono | Existing body stack; comfortable line spacing |
+| Figures and aligned data | Existing monospace stack | Tabular numerals, consistent decimals and units |
 
 Use the Tailwind `text-*` ladder documented in [src/theme/README.md](src/theme/README.md). Secondary
 copy is generally 14px, fine print 12px, body copy 16px. Preserve existing
@@ -490,19 +490,22 @@ an item's position in a list, so colours do not change whenever it is sorted.
 - **A label touches the mark it names.** A step's value sits on or just above
   that step, centred on it; a line's name sits at its end; a band's value sits
   inside it. Never place a label in open plot space, in a corner, or at an
-  offset that leaves it between two marks. Example: the kept-per-£1 chart in
-  `src/features/finance/next/income/KeptChart.tsx` places each label at the
-  band's centre, `4px` above the line. Why, in the owner's words (December
-  2026): "the labels are not super clear where they belong".
-- **A chart of a figure that changes shows why it changes.** Either split the
-  figure into its causes, stacked in a fixed colour per cause, or list each
-  change beside the chart: one row per change, naming the cause and the before
-  and after values, and highlighting that point on the chart. A step, drop or
-  rise with no visible cause is not finished. Example: `KeptChart` stacks
-  kept, pension, tax, NI, loan and child benefit charge, then lists each change
-  under "Why it steps". The £10k table repeats the split as a bar on each row.
-  Why, in the owner's words: "it is not clear why the values step down" and
-  "why each step up you keep less not very clear".
+  offset that leaves it between two marks. Example: each column of
+  `src/features/finance/next/income/KeptChart.tsx` has its amount inside its
+  fill and its salary under it. Why, in the owner's words (December 2026):
+  "the labels are not super clear where they belong".
+- **A chart of a figure that changes shows why it changes.** A step, drop or
+  rise with no visible cause is not finished. Say it where the mark is
+  pressed: `KeptChart` lists where the rest of that £10k goes and what changes
+  on the way. Why: "it is not clear why the values step down".
+- **One picture, one question.** Prefer a few columns that can be pressed to a
+  plot that shows every split at once. The £10k card was first a stacked step
+  chart of six colours with two tables under it. The owner's words on it, 23
+  December 2026: "Not a nice ui or ux graph need to redesign".
+- **A drawing earns its height.** On a phone a card that is a picture must not
+  be taller than the rows it would take to say the same. The month's money was
+  a ribbon drawing with most of its card empty ("too large and not nice looking
+  at least on phone so much wasted space"); it is one bar with a row to a part.
 - **A picture names its parts beside it.** The title says what is measured,
   the middle gives the one figure, and a key gives every coloured part its
   name and its amount. Nothing is written on or across the marks. Example: the

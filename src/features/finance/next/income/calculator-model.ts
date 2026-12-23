@@ -285,40 +285,25 @@ const sameParts = (a: KeptParts, b: KeptParts) => KEPT_PARTS.every(k => a[k] ===
 export interface KeptStep {
   from: number;
   to: number;
-  /** £ a year of the step that reaches take-home */
+  /** £ a year of the step that reaches take-home. */
   kept: number;
-  /** whole pence of each £1 in the step that reaches take-home, 0..100 */
-  pence: number;
-  /** true when from <= salary < to */
-  mine: boolean;
+  /** Whole pounds of the step that go elsewhere. With `kept` they make the step. */
   parts: KeptParts;
 }
 
-const MAX_STEP_ROWS = 40;
-
-/** Salary in equal steps around this one: how much of each step's pay reaches take-home, and where the rest goes. */
-export const keptSteps = (input: UkTaxInput, opts: { step?: number; rows?: number } = {}): KeptStep[] => {
-  const { step = 10_000, rows = 14 } = opts;
-  if (!Number.isFinite(step) || step <= 0 || !Number.isFinite(rows) || rows <= 0) return [];
+/** The next raises on top of this salary, a step at a time: how much of each reaches take-home, and where the rest goes. */
+export const keptSteps = (input: UkTaxInput, step = 10_000, rows = 12): KeptStep[] => {
   const salary = salaryOf(input);
-  const start = Math.max(step, Math.floor(salary / step) * step - 4 * step);
-  const at = (income: number) => calculateUkTax({ ...input, income });
-  return Array.from({ length: Math.min(Math.floor(rows), MAX_STEP_ROWS) }, (_, i) => {
-    const from = start + i * step;
-    const to = from + step;
-    const lo = at(from);
-    const hi = at(to);
-    const share = (f: (b: UkTaxBreakdown) => number) => (f(hi) - f(lo)) / step;
-    const { pence, parts } = settle({
-      lost: share(lostOf),
-      pension: share(b => b.pensionFromPay),
-      tax: share(b => b.incomeTax),
-      ni: share(b => b.nationalInsurance),
-      loan: share(b => b.studentLoan + b.postgradLoan),
-      charge: share(b => b.childBenefitCharge),
-    });
-    // Like the raise card: the change in take-home.
-    return { from, to, kept: Math.round(hi.takeHome - lo.takeHome), pence, mine: from <= salary && salary < to, parts };
+  const stops = Array.from({ length: rows + 1 }, (_, i) => calculateUkTax({ ...input, income: salary + i * step }));
+  return stops.slice(1).map((hi, i) => {
+    const lo = stops[i]!;
+    const kept = Math.round(hi.takeHome - lo.takeHome);
+    const rise = (of: (b: UkTaxBreakdown) => number) => Math.max(0, of(hi) - of(lo));
+    const [pension, tax, ni, loan, charge] = allocate(step - kept, [
+      rise(b => b.pensionFromPay), rise(b => b.incomeTax), rise(b => b.nationalInsurance),
+      rise(b => b.studentLoan + b.postgradLoan), rise(b => b.childBenefitCharge),
+    ]);
+    return { from: salary + i * step, to: salary + (i + 1) * step, kept, parts: { pension, tax, ni, loan, charge } };
   });
 };
 
@@ -332,24 +317,12 @@ export interface KeptBand {
   taxBand: UkIncomeTaxBandName | null;
   /** True while the £100,000 taper is withdrawing the allowance. */
   tapering: boolean;
-  mark: 'sweet' | 'trap' | null;
-}
-
-export interface KeptCurve {
-  maxIncome: number;
-  bands: KeptBand[];
-  /** share of the whole salary that is take-home, at every £2,000 from £2,000 to maxIncome */
-  average: { income: number; pence: number }[];
 }
 
 const NARROW_BAND = 250;
-const MARK_FLOOR = 20_000;
 
-/** The curve of what reaches take-home of each extra £1, with the best and worst stretches marked. */
-export const keptCurve = (input: UkTaxInput): KeptCurve => {
-  const salary = salaryOf(input);
-  const maxIncome = Math.min(500_000, Math.max(160_000, Math.ceil((salary + 40_000) / 10_000) * 10_000));
-
+/** Every stretch of salary up to `maxIncome` where each extra £1 splits the same way. */
+export const keptBands = (input: UkTaxInput, maxIncome: number): KeptBand[] => {
   // The engine merges away pension edges where no tax rate moves, so cut there too: the
   // qualifying-earnings limits, and a fixed contribution's size. Cuts that change nothing merge back.
   const cuts = [UK_AUTO_ENROLMENT.lowerQualifyingEarnings, UK_AUTO_ENROLMENT.upperQualifyingEarnings, input.pensionContribution]
@@ -360,7 +333,7 @@ export const keptCurve = (input: UkTaxInput): KeptCurve => {
   });
 
   // Cliff edges (under £250) fold into the next band, or the previous when last.
-  const folded: Omit<KeptBand, 'mark'>[] = [];
+  const folded: KeptBand[] = [];
   let carry: number | null = null;
   for (const { band, from, to } of pieces) {
     const readAt = to - from >= 2 ? (from + to) / 2 : from;
@@ -389,41 +362,24 @@ export const keptCurve = (input: UkTaxInput): KeptCurve => {
     folded.push(next);
     carry = null;
   }
-  // Neighbours that split each £1 the same way are one stretch on the chart.
+  // Neighbours that split each £1 the same way are one stretch.
   const merged: KeptBand[] = [];
   for (const b of folded) {
     const last = merged[merged.length - 1];
     if (last && last.pence === b.pence && sameParts(last.parts, b.parts)) last.to = b.to;
-    else merged.push({ ...b, mark: null });
+    else merged.push({ ...b });
   }
   if (merged.length) {
     merged[0].from = 0;
     merged[merged.length - 1].to = maxIncome;
   }
 
-  const width = (b: KeptBand) => b.to - b.from;
-  const trap = merged
-    .filter(b => b.from >= MARK_FLOOR && width(b) >= 1000)
-    .sort((a, b) => a.pence - b.pence || width(b) - width(a) || a.from - b.from)[0];
-  merged.forEach((b, i) => {
-    if (b === trap) b.mark = 'trap';
-    else if (i > 0 && i < merged.length - 1 && width(b) >= 500 && b.from >= MARK_FLOOR && b.pence > merged[i - 1].pence && b.pence > merged[i + 1].pence)
-      b.mark = 'sweet';
-  });
-
-  const average = Array.from({ length: Math.floor(maxIncome / 2000) }, (_, i) => {
-    const income = (i + 1) * 2000;
-    return { income, pence: clamp(Math.round((calculateUkTax({ ...input, income }).takeHome / income) * 100), 0, 100) };
-  });
-  return { maxIncome, bands: merged, average };
+  return merged;
 };
 
 export interface KeptChange {
   /** £/yr where the change happens. */
   at: number;
-  /** Pence kept of each extra £1 just before, and from here. */
-  was: number;
-  pence: number;
   /** The parts that move here, each from and to whole pence. */
   parts: { part: KeptPart; from: number; to: number }[];
   /** Set where the £100,000 taper starts or stops withdrawing the allowance. */
@@ -438,8 +394,6 @@ export const keptChanges = (bands: readonly KeptBand[]): KeptChange[] =>
     const prev = bands[i];
     return {
       at: b.from,
-      was: prev.pence,
-      pence: b.pence,
       parts: KEPT_PARTS.filter(k => prev.parts[k] !== b.parts[k]).map(part => ({ part, from: prev.parts[part], to: b.parts[part] })),
       taper: b.tapering === prev.tapering ? null : b.tapering ? 'starts' : 'ends',
       taxBand: b.taxBand,
