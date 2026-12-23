@@ -88,6 +88,18 @@ describe('filePayAsIncome', () => {
     expect(filed[2]).toBe(payments[2]);
   });
 
+  it('puts a payment back once its match is undone, even after an edit handed the filed rows back', () => {
+    const wrong = [tx('friend', '2026-11-30', 'J Bloggs', -2000), tx('ruled', '2026-11-29', 'J Bloggs', -30, { category: 'Uncategorised', storedCategory: 'Wants' })];
+    const match = (links: ReadonlyMap<string, string>) => payReceived({ payslips: [slip('p', '2026-11-30', 2000)], links, payments: wrong, dismissed: new Set() });
+    const filed = filePayAsIncome(wrong, match(new Map([['p', 'friend']])));
+    expect(filed.map(t => t.category)).toEqual(['Income', 'Income']);
+    const edited = filed.map(t => (t.id === 'friend' ? { ...t, notes: 'rent share' } : t));
+    expect(filePayAsIncome(edited, match(new Map([['p', 'friend']])))).toBe(edited);
+    expect(filePayAsIncome(edited, match(none))).toEqual([{ ...wrong[0], notes: 'rent share' }, wrong[1]]);
+    const mine = [{ ...filed[0]!, userModified: true }];
+    expect(filePayAsIncome(mine, match(none))).toBe(mine);
+  });
+
   it('hands back the same list when there is nothing to file', () => {
     const rest = payments.slice(2);
     expect(filePayAsIncome(rest, received)).toBe(rest);

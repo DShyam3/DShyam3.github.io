@@ -97,15 +97,23 @@ export const payslipsUnseen = <T extends { id: string; payDate: string }>(paysli
   return payslips.filter(slip => !seen.has(slip.id) && paydaysAwaited([slip.payDate.slice(0, 10)], unlinked, schedule).length > 0);
 };
 
-/** Money in from an employer shown as income, where nothing else has filed it. The stored category stays in `storedCategory`. */
+/** A payment this filed as income, as it was before. One a person has since filed is theirs. */
+const unfiled = <T extends MockTransaction>(tx: T): T => (tx.filedOver === undefined || tx.userModified ? tx
+  : { ...tx, category: tx.filedOver, storedCategory: tx.storedCategory === tx.filedOver ? undefined : tx.storedCategory, filedOver: undefined });
+
+/**
+ * Money in from an employer shown as income, where nothing else has filed it. The stored category stays in `storedCategory`.
+ * An edit hands the rows shown back as the loaded ones, so a payment filed before may arrive that is no longer pay: it goes back.
+ */
 export function filePayAsIncome<T extends MockTransaction>(transactions: T[], { pays, employers }: PayReceived): T[] {
-  if (employers.size === 0 && pays.length === 0) return transactions;
   const paid = new Set(pays.map(pay => pay.paymentId));
   let changed = false;
-  const filed = transactions.map(tx => {
-    if (tx.amount >= 0 || tx.userModified || !isUncategorisedTransaction(tx) || !(paid.has(tx.id) || employers.has(payer(tx)))) return tx;
+  const filed = transactions.map(shown => {
+    const tx = unfiled(shown);
+    const isPay = tx.amount < 0 && !tx.userModified && isUncategorisedTransaction(tx) && (paid.has(tx.id) || employers.has(payer(tx)));
+    if (isPay ? tx !== shown : tx === shown) return shown;
     changed = true;
-    return { ...tx, category: INCOME, storedCategory: tx.storedCategory ?? tx.category };
+    return isPay ? { ...tx, category: INCOME, storedCategory: tx.storedCategory ?? tx.category, filedOver: tx.category } : tx;
   });
   return changed ? filed : transactions;
 }

@@ -4445,3 +4445,13 @@ Reason: a name match alone joins two real plans at one shop; an exact match spli
 Decision: the joined bank names are a list in the existing `detection_key` column, so no migration was needed. A single name is stored as before.
 
 Decision: Today asks only about transfers and shops with a payment in the last 14 days. Counting every one since 2020 made a queue nobody would finish.
+
+### One deduction, several student loans — 2026-12-23
+
+Decision: a payslip's one student loan figure is divided the way gov.uk describes. Undergraduate plans take 9% over the lowest threshold held; the lowest plan is capped at the pay between its threshold and the next plan's, and the rest goes to the next. A postgraduate loan has its own 6%. A loan takes nothing before it is due, after it is written off, or after its first reading of nothing; what it took before that stays. Each payslip uses its own tax year's thresholds, from 2023-24 on.
+
+Assumption: two loans on the same plan share by balance. No published rule was found; the Student Loans Company treats a plan as one balance.
+
+Decision: a subscription's price is what was charged before a refund, but after a share someone pays back.
+
+Reason: a refund is a one-off and the next charge is full price again. Half of a shared plan paid back every month is what it really costs.

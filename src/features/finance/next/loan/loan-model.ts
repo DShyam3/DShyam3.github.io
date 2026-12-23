@@ -4,15 +4,66 @@ import { formatGBP, formatWholeGBP } from '@/features/finance/utils/calculations
 import type { Debt } from '@/features/finance/finance-types';
 import { formatDayMonth } from '@/lib/format-date';
 import {
+  STUDENT_LOAN_WRITE_OFF_YEARS,
+  firstRepaymentDue,
+  inferCourseEnd,
+  isBorrowing,
+  studentLoanBorrowed,
   studentLoanReadingCheck,
   type BalanceReading,
+  type RepayingLoan,
   type StudentLoanDatedAmount,
+  type StudentLoanPlanKey,
   type StudentLoanRateCheck,
   type StudentLoanReadingCheck,
   type StudentLoanReadingChecked,
   type StudentLoanSimResult,
 } from '@/lib/finance';
 import { studentLoanBorrowedByYear } from '@/lib/finance/student-loan-summary';
+
+/** Your loan's plan: as saved on it, else the one payroll uses. */
+export const planOf = (loan: Pick<Debt, 'studentLoanPlan'>, settingsPlan: StudentLoanPlanKey | 'none'): StudentLoanPlanKey =>
+  loan.studentLoanPlan ?? (settingsPlan !== 'none' ? settingsPlan : 'plan2');
+
+export const writeOffYearsOf = (loan: Pick<Debt, 'studentLoanPlan' | 'writeOffYears'>, settingsPlan: StudentLoanPlanKey | 'none'): number =>
+  loan.writeOffYears ?? STUDENT_LOAN_WRITE_OFF_YEARS[planOf(loan, settingsPlan)];
+
+/**
+ * When the course ended, and how that is known. Best evidence first: the date
+ * you saved, then the last borrowing, then a three-year course from the start
+ * date. Which one was used is said on the page, because repayment and
+ * write-off dates both hang off it.
+ */
+export const courseEndOf = (loan: Pick<Debt, 'courseEndDate' | 'draws' | 'startDate'>, today: string): readonly [date: string, source: 'saved' | 'borrowing' | 'start' | 'unknown'] => {
+  if (loan.courseEndDate) return [loan.courseEndDate, 'saved'];
+  const inferred = inferCourseEnd((loan.draws ?? []).filter(isBorrowing));
+  if (inferred) return [inferred, 'borrowing'];
+  return loan.startDate ? [`${Number(loan.startDate.slice(0, 4)) + 3}-06-30`, 'start'] : [today, 'unknown'];
+};
+
+/** The first of the readings at nothing that end the loan's record, else the last that still owed: it was paid off after that. */
+const paidOffOn = ({ observations = [] }: Pick<Debt, 'observations'>): string | undefined => {
+  const readings = observations.map(o => ({ date: o.statementDate || o.observedOn, balance: o.balance })).sort((a, b) => a.date.localeCompare(b.date));
+  const lastOwing = readings.filter(r => r.balance > 0).pop();
+  return (readings[lastOwing ? readings.indexOf(lastOwing) + 1 : 0] ?? lastOwing)?.date;
+};
+
+type LoanFacts = Pick<Debt, 'id' | 'balance' | 'studentLoanPlan' | 'writeOffYears' | 'courseEndDate' | 'startDate' | 'originalAmount' | 'draws' | 'observations'>;
+
+/** Every student loan, as one payroll deduction is divided between them. */
+export const repayingLoans = (loans: readonly LoanFacts[], settingsPlan: StudentLoanPlanKey | 'none', today: string): RepayingLoan[] =>
+  loans.map(loan => {
+    const from = firstRepaymentDue(courseEndOf(loan, today)[0]);
+    const writeOff = `${Number(from.slice(0, 4)) + writeOffYearsOf(loan, settingsPlan)}-04-01`;
+    const paidOff = loan.balance <= 0;
+    return {
+      id: loan.id,
+      plan: planOf(loan, settingsPlan),
+      balance: paidOff ? studentLoanBorrowed(loan).total : loan.balance,
+      from,
+      until: paidOff ? [paidOffOn(loan) ?? '', writeOff].sort()[0]! : writeOff,
+    };
+  });
 
 export type SimulateFrom = (anchor: BalanceReading) => StudentLoanSimResult;
 

@@ -147,19 +147,22 @@ export const findRefundCandidates = (
  * - Netted inflow rows are excluded (they are not real income).
  * - Each parent outflow's amount is reduced by the sum of its netted inflows
  *   (clamped at 0). Rows reduced to £0.00 are dropped so fully refunded items
- *   do not clutter spending totals.
+ *   do not clutter spending totals. Refunds are added back in
+ *   `chargedAmount`, for anything asking the price. A share someone pays back
+ *   is not: it lowers what the thing costs every time.
  *
  * Raw transaction objects are never mutated.
  */
-export const applyTransactionNetting = <T extends { id: string; amount: number }>(
+export const applyTransactionNetting = <T extends { id: string; amount: number; chargedAmount?: number }>(
   transactions: readonly T[],
-  nettingLinks: readonly Pick<StoredTransactionNetting, 'parentTransactionId' | 'inflowTransactionId'>[],
+  nettingLinks: readonly (Pick<StoredTransactionNetting, 'parentTransactionId' | 'inflowTransactionId'> & { kind?: TransactionNettingKind })[],
 ): T[] => {
   if (nettingLinks.length === 0) return [...transactions];
 
   const txById = new Map(transactions.map(tx => [tx.id, tx]));
   const nettedInflowIds = new Set<string>();
   const reductionPenceByParent = new Map<string, number>();
+  const refundPenceByParent = new Map<string, number>();
 
   for (const link of nettingLinks) {
     const parent = txById.get(link.parentTransactionId);
@@ -172,6 +175,7 @@ export const applyTransactionNetting = <T extends { id: string; amount: number }
       parent.id,
       (reductionPenceByParent.get(parent.id) ?? 0) + inflowPence,
     );
+    if (link.kind === 'refund') refundPenceByParent.set(parent.id, (refundPenceByParent.get(parent.id) ?? 0) + inflowPence);
   }
 
   if (nettedInflowIds.size === 0) return [...transactions];
@@ -183,7 +187,8 @@ export const applyTransactionNetting = <T extends { id: string; amount: number }
     if (reduction !== undefined && toPence(tx.amount) > 0) {
       const remainingPence = Math.max(0, toPence(tx.amount) - reduction);
       if (remainingPence === 0) continue;
-      result.push({ ...tx, amount: remainingPence / 100 });
+      const refund = refundPenceByParent.get(tx.id);
+      result.push({ ...tx, amount: remainingPence / 100, ...(refund && { chargedAmount: (remainingPence + refund) / 100 }) });
     } else {
       result.push(tx);
     }

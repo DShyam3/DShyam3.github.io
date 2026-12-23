@@ -49,7 +49,7 @@ const data = (more: Partial<LinkData> = {}): LinkData => ({
     bill('b5', 'Old gym', 20, { status: 'inactive' }),
   ],
   billsReady: true,
-  budgetCategories, budgets: buildBudgets(budgetCategories, b => b.budgeted, split, '2026-12-22'), goals: [goal], debts, payslips: [slip], payslipPayments: new Map([['p1', 't6']]), received: [],
+  budgetCategories, budgets: buildBudgets(budgetCategories, b => b.budgeted, split, '2026-12-22'), goals: [goal], debts, payslips: [slip], loanPayments: id => (id === 'd2' ? [{ date: slip.payDate, amount: slip.studentLoan }] : []), payslipPayments: new Map([['p1', 't6']]), received: [],
   pay: { schedule: 'monthly_date', opts: { payDayOfMonth: 24 }, bankHolidays: [], annualNetPay: 24_000 },
   daysOff: [{ id: 'h', startDate: '2026-12-29', endDate: '2026-12-29', occasion: 'Christmas break', count: 1 }], bankHolidays: { '2026-12-25': 'Christmas Day' },
   ...more,
@@ -142,6 +142,14 @@ describe('views', () => {
     expect(goalNote({ monthlyContribution: 0 })).toMatch(/nothing going in$/);
     expect(links.view(keyOf('debt', 'd1'))!.share).toEqual({ value: 400, of: 1000 });
     expect(links.view(keyOf('debt', 'd2'))!.share).toBeUndefined();
+  });
+  it('shows each student loan only its part of a payslip, and links the payslip to one it repaid', () => {
+    const two = [{ ...debts[1]!, id: 'none', name: 'Old loan' }, ...debts];
+    const both = buildLinks(data({ debts: two, loanPayments: id => [{ date: slip.payDate, amount: id === 'd2' ? 30 : 0 }] }));
+    expect(both.view(keyOf('debt', 'd2'))!.bars!.months.map(m => m.value).filter(Boolean)).toEqual([30]);
+    expect(both.view(keyOf('debt', 'none'))!.bars).toBeUndefined();
+    expect(both.view(keyOf('debt', 'none'))!.links).not.toContain(keyOf('payslip', 'p1'));
+    expect(both.view(keyOf('payslip', 'p1'))!.parts!.find(p => p.key === 'loan')!.to).toBe(keyOf('debt', 'd2'));
   });
   it('keeps a month as Cash flow counts it, without the transfer', () => {
     const december = links.view(keyOf('month', '2026-12'))!;

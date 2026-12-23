@@ -56,6 +56,8 @@ export interface SubscriptionInputTransaction {
   merchant?: string | null;
   /** Positive = spend. */
   amount: number;
+  /** The price, where a refund was taken off `amount`. */
+  chargedAmount?: number;
   /** YYYY-MM-DD. */
   date: string;
   accountId?: string;
@@ -108,6 +110,9 @@ const CADENCE_SPECS: Array<{
   { frequency: 'annually', minGap: 345, maxGap: 385, expectedGap: 365, staleAfterDays: 400, minPayments: 2, perYear: 1 },
 ];
 
+/** `price` is what was charged; `amount` is that less any refund. */
+interface PaidRow { day: number; date: string; amount: number; price: number; rawName: string; accountId?: string }
+
 const median = (values: number[]): number => {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
@@ -128,7 +133,7 @@ export function detectSubscriptionLifecycles(
   }
 
   // Group positive outflows by canonical merchant slug across all accounts
-  const bySlug = new Map<string, Array<{ day: number; date: string; amount: number; rawName: string; accountId?: string }>>();
+  const bySlug = new Map<string, PaidRow[]>();
   for (const tx of transactions) {
     if (tx.amount <= 0) continue;
     const day = epochDay(tx.date);
@@ -142,6 +147,7 @@ export function detectSubscriptionLifecycles(
       day,
       date: tx.date,
       amount: round2(tx.amount),
+      price: round2(tx.chargedAmount ?? tx.amount),
       rawName,
       accountId: tx.bankAccountId || tx.accountId,
     });
@@ -152,10 +158,10 @@ export function detectSubscriptionLifecycles(
 
   for (const [slug, rawRows] of bySlug) {
     // Collapse same-day rows (pick largest) and sort oldest first
-    const byDate = new Map<string, { day: number; date: string; amount: number; rawName: string; accountId?: string }>();
+    const byDate = new Map<string, PaidRow>();
     for (const row of rawRows) {
       const existing = byDate.get(row.date);
-      if (!existing || row.amount > existing.amount) byDate.set(row.date, row);
+      if (!existing || row.price > existing.price) byDate.set(row.date, row);
     }
     const rows = [...byDate.values()].sort((a, b) => a.day - b.day);
     if (rows.length < 2) continue;
@@ -176,8 +182,8 @@ export function detectSubscriptionLifecycles(
     // Require amount consistency: at least 60% of consecutive pairs within 30% of each other (subscriptions have steady tiers)
     let steadyPairs = 0;
     for (let i = 1; i < rows.length; i += 1) {
-      const prev = rows[i - 1]!.amount;
-      const curr = rows[i]!.amount;
+      const prev = rows[i - 1]!.price;
+      const curr = rows[i]!.price;
       const ratio = Math.abs(curr - prev) / Math.max(prev, curr, 0.01);
       if (ratio <= 0.3) steadyPairs += 1;
     }
@@ -202,8 +208,8 @@ export function detectSubscriptionLifecycles(
     // Price change history (step changes >= 2% and >= £0.25)
     const priceHistory: SubscriptionPriceChange[] = [];
     for (let i = 1; i < rows.length; i += 1) {
-      const prev = rows[i - 1]!.amount;
-      const curr = rows[i]!.amount;
+      const prev = rows[i - 1]!.price;
+      const curr = rows[i]!.price;
       const diff = Math.abs(curr - prev);
       const pct = prev > 0 ? Math.round(((curr - prev) / prev) * 1000) / 10 : 0;
       if (diff >= 0.25 && Math.abs(pct) >= 2) {
@@ -212,7 +218,7 @@ export function detectSubscriptionLifecycles(
     }
 
     const lifetimeSpend = round2(rows.reduce((sum, r) => sum + r.amount, 0));
-    const currentAmount = last.amount;
+    const currentAmount = last.price;
     const annualisedCost = round2(currentAmount * spec.perYear);
     const monthlyEquivalent = round2(annualisedCost / 12);
     const tenureMonths = Math.max(1, Math.round((last.day - first.day) / 30.4375) + 1);

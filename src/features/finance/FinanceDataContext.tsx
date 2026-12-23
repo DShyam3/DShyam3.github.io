@@ -1855,12 +1855,12 @@ function useProvideFinanceData() {
   const reapplyRules = useCallback((rules: CategoryRule[], currentTxs: MockTransaction[]) => {
     const asStored = currentTxs.map(tx =>
       tx.storedCategory !== undefined && !tx.userModified
-        ? { ...tx, category: tx.storedCategory, storedCategory: undefined }
+        ? { ...tx, category: tx.storedCategory, storedCategory: undefined, filedOver: undefined }
         : tx);
     return applyReadTimeCategories(asStored, rules).map((tx, i) => {
       const before = currentTxs[i]!;
       // Unchanged rows keep their object: saves recognise stored rows by identity.
-      return tx.category === before.category && tx.name === before.name && tx.storedCategory === before.storedCategory
+      return tx.category === before.category && tx.name === before.name && tx.storedCategory === before.storedCategory && tx.filedOver === before.filedOver
         ? before
         : tx;
     });

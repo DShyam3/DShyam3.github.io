@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { simulateStudentLoan, STUDENT_LOAN_DEFAULT_ASSUMPTIONS } from '@/lib/finance';
-import { awayFrom, checkPairs, percent, roughly, signed, yearsFromDraws, type SimulateFrom } from './loan-model';
+import { awayFrom, checkPairs, percent, repayingLoans, roughly, signed, yearsFromDraws, type SimulateFrom } from './loan-model';
 
 const draws = [
   { id: 'a', date: '2019-10-01', amount: 9250, label: 'Tuition' },
@@ -59,5 +59,17 @@ describe('checkPairs', () => {
     expect(pairs.map(p => p.to.date)).toEqual(['2026-10-01', '2026-08-01', '2026-06-01']);
     expect(pairs[0].check).toMatchObject({ status: 'checked', verdict: 'higher' });
     expect(pairs[0].notes[0]).toMatch(/^SLC's balance is £[\d,.]+ higher than expected\.$/);
+  });
+});
+
+describe('repayingLoans', () => {
+  it('dates each loan from its course, and ends one paid off at its first reading of nothing', () => {
+    const loan = { id: 'a', balance: 20000, originalAmount: 0, draws, courseEndDate: '2022-06-30' };
+    expect(repayingLoans([loan], 'plan2', '2026-12-23')).toEqual([{ id: 'a', plan: 'plan2', balance: 20000, from: '2023-04-06', until: '2053-04-01' }]);
+    expect(repayingLoans([{ ...loan, balance: 0 }], 'plan2', '2026-12-23')[0]).toMatchObject({ until: '' });
+    const owed = [{ id: 'o', debtId: 'a', observedOn: '2026-10-01', balance: 40, source: 'manual' as const }];
+    expect(repayingLoans([{ ...loan, balance: 0, observations: owed }], 'plan2', '2026-12-23')[0]).toMatchObject({ until: '2026-10-01' });
+    const paidOff = { ...loan, balance: 0, studentLoanPlan: 'plan5' as const, observations: [['2026-12-01', 0], ['2026-10-01', 40], ['2026-11-01', 0]].map(([observedOn, balance], i) => ({ id: `o${i}`, debtId: 'a', observedOn: String(observedOn), balance: Number(balance), source: 'manual' as const })) };
+    expect(repayingLoans([paidOff], 'none', '2026-12-23')[0]).toMatchObject({ plan: 'plan5', balance: 21500, until: '2026-11-01' });
   });
 });

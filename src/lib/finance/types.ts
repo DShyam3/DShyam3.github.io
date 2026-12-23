@@ -241,6 +241,10 @@ export interface MockTransaction {
    *  the shown one at read time. Saves write this back instead, so an
    *  inferred category reaches the row only once a person edits it. */
   storedCategory?: string;
+  /** Set where a refund was taken off `amount`: what it was before that refund. */
+  chargedAmount?: number;
+  /** The category shown before `filePayAsIncome` put `Income` there, so it can go back. */
+  filedOver?: string;
 }
 
 export interface RecurringTemplate {

@@ -8,7 +8,7 @@ export interface RecurringCandidate {
   key: string;
   name: string;
   accountId?: string;
-  /** Latest observed outflow, in GBP, following the ledger's positive-spend convention. */
+  /** What the latest payment was charged, before any refund, in GBP, following the ledger's positive-spend convention. */
   amount: number;
   frequency: RecurringBill['frequency'];
   lastPaidDate: string;
@@ -401,7 +401,7 @@ export const detectRecurringPayments = (
       key,
       name: latest.merchant?.trim() || latest.name.trim(),
       accountId: latest.bankAccountId || latest.accountId,
-      amount: Math.round(latest.amount * 100) / 100,
+      amount: Math.round((latest.chargedAmount ?? latest.amount) * 100) / 100,
       frequency: cadence.frequency,
       lastPaidDate: latest.date,
       payments,

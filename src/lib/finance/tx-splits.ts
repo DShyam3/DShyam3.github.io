@@ -23,7 +23,7 @@ export const MIN_SPLIT_PARTS = 2;
 export const MAX_SPLIT_PARTS = 20;
 
 /** A missing or broken figure counts as nothing. */
-const toPence = (amount: number): number => (Number.isFinite(amount) ? Math.round(amount * 100) : 0);
+export const toPence = (amount: number): number => (Number.isFinite(amount) ? Math.round(amount * 100) : 0);
 
 const gbp = (pence: number): string =>
   `£${(pence / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -94,7 +94,7 @@ export const liveSplits = (
 };
 
 /** `pence` shared in proportion to `weights`, by largest remainder; ties go to the earlier one. */
-const sharePence = (pence: number, weights: readonly number[]): number[] => {
+export const sharePence = (pence: number, weights: readonly number[]): number[] => {
   const whole = BigInt(weights.reduce((sum, weight) => sum + weight, 0));
   // BigInt: pence times weight passes Number's exact range on large payments.
   const products = weights.map(weight => BigInt(pence) * BigInt(weight));
@@ -116,7 +116,7 @@ const sharePence = (pence: number, weights: readonly number[]): number[] => {
  * off, so what is left is shared over the parts in proportion. A part that comes
  * to 0p is dropped; the others keep their numbers.
  */
-export const applyTransactionSplits = <T extends { id: string; amount: number; category: string }>(
+export const applyTransactionSplits = <T extends { id: string; amount: number; category: string; chargedAmount?: number }>(
   ledger: readonly T[],
   splits: ReadonlyMap<string, readonly SplitPart[]>,
 ): (T & { partOf?: string })[] => {
@@ -129,7 +129,7 @@ export const applyTransactionSplits = <T extends { id: string; amount: number; c
     const shares = sharePence(pence, parts.map(part => toPence(part.amount)));
     return parts.flatMap((part, i) => (
       shares[i]
-        ? [{ ...tx, id: `${tx.id}#${i + 1}`, partOf: tx.id, category: part.category, amount: shares[i]! / 100 }]
+        ? [{ ...tx, chargedAmount: undefined, id: `${tx.id}#${i + 1}`, partOf: tx.id, category: part.category, amount: shares[i]! / 100 }]
         : []
     ));
   });

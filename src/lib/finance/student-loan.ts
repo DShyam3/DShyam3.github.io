@@ -26,3 +26,4 @@ export {
 
 export * from './student-loan-simulation';
 export * from './student-loan-ledger';
+export * from './student-loan-share';

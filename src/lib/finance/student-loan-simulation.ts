@@ -14,6 +14,7 @@ import type { StudentLoanPlanKey } from './debt';
 
 import {
   assumptionsFor,
+  engineStudentLoanPlanRules,
   monthStart,
   parseISODate,
   pence,
@@ -29,6 +30,7 @@ import {
   type StudentLoanRateRow,
   type StudentLoanSimResult,
 } from './student-loan-assumptions';
+import { loanMonthlyRepayment, type RepayingLoan } from './student-loan-share';
 
 const addMonths = (date: Date, delta: number): Date =>
   new Date(date.getFullYear(), date.getMonth() + delta, 1);
@@ -276,6 +278,12 @@ export interface StudentLoanSimInput {
    * deduction down.
    */
   incomeByTaxYear?: Record<number, number>;
+  /**
+   * Every loan the same pay repays, this one (`id`) included. A modelled
+   * repayment is then this loan's part of the one deduction payroll takes.
+   * shortcut: another loan is taken to run to its write-off; run it first when one clearing early should free up the rest.
+   */
+  alongside?: { id: string; loans: readonly RepayingLoan[] };
 }
 
 
@@ -402,7 +410,7 @@ export const simulateStudentLoan = (input: StudentLoanSimInput): StudentLoanSimR
   const {
     plan, courseEnd, salary, salaryFrom, salaryGrowth, threshold, thresholdFrom, repaymentRate, writeOffYears,
     assumptions, anchor, today, knownPayments, knownPaymentsFrom, knownPaymentsUntil, rateSchedule, extraPayments,
-    slcTiming, incomeByTaxYear: incomeByTaxYearInput,
+    slcTiming, incomeByTaxYear: incomeByTaxYearInput, alongside,
   } = input;
 
   // Reject unusable rows before choosing a start month or doing arithmetic.
@@ -527,16 +535,18 @@ export const simulateStudentLoan = (input: StudentLoanSimInput): StudentLoanSimR
     // A published Plan 2 threshold is used as-is, like the upper one below,
     // for both repayments and the interest slide; other plans keep the
     // tax-config threshold, since the rows only carry Plan 2's.
-    const growth = Math.pow(1 + assumptions.thresholdGrowth / 100, thresholdRises(plan, thresholdBaseTaxYear, taxYear));
-    const thresholdTy = plan === 'plan2' && rateRow && rateRow.plan2LowerThreshold != null
+    const growthOf = (p: StudentLoanPlanKey) => Math.pow(1 + assumptions.thresholdGrowth / 100, thresholdRises(p, thresholdBaseTaxYear, taxYear));
+    const thresholdOf = (p: StudentLoanPlanKey) => (p === 'plan2' && rateRow && rateRow.plan2LowerThreshold != null
       ? rateRow.plan2LowerThreshold
-      : threshold * growth;
+      : (p === plan ? threshold : engineStudentLoanPlanRules(p).threshold) * growthOf(p));
+    const growth = growthOf(plan);
+    const thresholdTy = thresholdOf(plan);
     const upperTy =
       rateRow && rateRow.plan2UpperThreshold !== null
         ? rateRow.plan2UpperThreshold
         : assumptions.upperInterestThreshold * growth;
     const rate = studentLoanInterestRate(plan, phase, salaryTy, thresholdTy, upperTy, monthAssumptions);
-    return { phase, rateRow, monthAssumptions, salaryTy, repaymentPayTy, thresholdTy, upperTy, rate };
+    return { phase, rateRow, monthAssumptions, salaryTy, repaymentPayTy, thresholdOf, thresholdTy, upperTy, rate };
   };
 
   // slcTiming: each tax year's accrued-but-not-yet-landed top-up, keyed by
@@ -611,7 +621,7 @@ export const simulateStudentLoan = (input: StudentLoanSimInput): StudentLoanSimR
     cumulativePaid += extra;
     cumulativePaidRealAcc += extra * deflator;
 
-    const { phase, rateRow, monthAssumptions, salaryTy, repaymentPayTy, thresholdTy, upperTy, rate } = monthRates(cursor);
+    const { phase, rateRow, monthAssumptions, salaryTy, repaymentPayTy, thresholdOf, thresholdTy, upperTy, rate } = monthRates(cursor);
     const rateSource: StudentLoanMonth['rateSource'] = rateRow ? 'published' : 'assumed';
     const isWriteOffMonth = cursor.getTime() === writeOffMonth.getTime();
 
@@ -779,7 +789,13 @@ export const simulateStudentLoan = (input: StudentLoanSimInput): StudentLoanSimR
         payment = Math.max(0, Math.min(sum, balance));
       } else {
         paymentSource = 'modelled';
-        payment = Math.min(studentLoanMonthlyRepayment(repaymentPayTy, thresholdTy, repaymentRate), balance);
+        const due = alongside
+          ? loanMonthlyRepayment(alongside.id, alongside.loans, repaymentPayTy, toISODate(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0)), p => ({
+            threshold: thresholdOf(p),
+            ratePercent: p === plan ? repaymentRate : engineStudentLoanPlanRules(p).ratePercent,
+          }))
+          : studentLoanMonthlyRepayment(repaymentPayTy, thresholdTy, repaymentRate);
+        payment = Math.min(due, balance);
       }
       balance -= payment;
       cumulativePaid += payment;

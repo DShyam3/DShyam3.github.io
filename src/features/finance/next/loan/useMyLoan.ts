@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import type { Debt } from '@/features/finance/finance-types';
 import {
-  STUDENT_LOAN_WRITE_OFF_YEARS,
   balanceOnMonth,
   expectedStudentLoanBalanceOn,
   firstRepaymentDue,
   incomeByTaxYear,
-  inferCourseEnd,
   isBorrowing,
+  loanMonthlyRepayment,
+  loanPaymentsFromPay,
   payslipLoanBasis,
   payslipLoanPay,
   pensionTypeOn,
@@ -15,28 +15,23 @@ import {
   studentLoanBorrowed,
   studentLoanBorrowedGap,
   studentLoanLedger,
-  studentLoanMonthlyRepayment,
   studentLoanPay,
   studentLoanReadingCheck,
   studentLoanWalk,
   toISODate,
   type BalanceReading,
-  type StudentLoanPlanKey,
   type StudentLoanSimInput,
   type StudentLoanSimResult,
 } from '@/lib/finance';
 import { useFinanceData } from '../../FinanceDataContext';
+import { isStudentLoanDebt } from '../../useDebtMutations';
 import { useStudentLoanRules } from '../../useStudentLoanRules';
-import { checkPairs, impliedRateNote } from './loan-model';
+import { checkPairs, courseEndOf, impliedRateNote, planOf, repayingLoans, writeOffYearsOf } from './loan-model';
 import type { Assumptions } from './useAssumptions';
-
-/** Your loan's plan: as saved on it, else the one payroll uses. */
-export const planOf = (loan: Debt, settingsPlan: StudentLoanPlanKey | 'none'): StudentLoanPlanKey =>
-  loan.studentLoanPlan ?? (settingsPlan !== 'none' ? settingsPlan : 'plan2');
 
 /** One saved student loan run forward from SLC's latest balance, and everything the page says about it. */
 export function useMyLoan(loan: Debt, guesses: Assumptions) {
-  const { settings, payslips } = useFinanceData();
+  const { settings, payslips, debts } = useFinanceData();
   const { rows: rateRows, rowNow, planRules, repaymentThreshold, rateNow } = useStudentLoanRules();
   const today = toISODate(new Date());
 
@@ -61,10 +56,9 @@ export function useMyLoan(loan: Debt, guesses: Assumptions) {
     [loan],
   );
   const latestReading = readings.length > 0 ? readings[readings.length - 1] : undefined;
-  const loanPayments = useMemo(
-    () => payslips.filter(p => p.studentLoan > 0).map(p => ({ date: p.payDate, amount: p.studentLoan })),
-    [payslips],
-  );
+  // Payroll takes one amount for every loan, so this one counts only its part.
+  const loans = useMemo(() => repayingLoans(debts.filter(isStudentLoanDebt), settings.studentLoanPlan, today), [debts, settings.studentLoanPlan, today]);
+  const loanPayments = useMemo(() => loanPaymentsFromPay(loan.id, loans, payslips, settings), [loan.id, loans, payslips, settings]);
   // Signed as the balance moves: borrowing and refunds raise it, payments you made lower it.
   const adjustments = useMemo(
     () => (loan.draws ?? []).map(d => ({ date: d.date, amount: isBorrowing(d) || d.kind === 'refund' ? d.amount : -d.amount })),
@@ -73,18 +67,8 @@ export function useMyLoan(loan: Debt, guesses: Assumptions) {
   const firstPayslip = payslips.reduce<string | undefined>((first, p) => (first === undefined || p.payDate < first ? p.payDate : first), undefined);
   const borrowing = (loan.draws ?? []).filter(isBorrowing);
 
-  // Best evidence first: the date you saved, then the last borrowing, then a
-  // three-year course from the start date. Which one was used is said on the
-  // page, because repayment and write-off dates both hang off it.
-  const inferred = inferCourseEnd(borrowing);
-  const [courseEnd, courseEndSource] = loan.courseEndDate
-    ? [loan.courseEndDate, 'saved'] as const
-    : inferred
-      ? [inferred, 'borrowing'] as const
-      : loan.startDate
-        ? [`${Number(loan.startDate.slice(0, 4)) + 3}-06-30`, 'start'] as const
-        : [today, 'unknown'] as const;
-  const writeOffYears = loan.writeOffYears ?? STUDENT_LOAN_WRITE_OFF_YEARS[plan];
+  const [courseEnd, courseEndSource] = courseEndOf(loan, today);
+  const writeOffYears = writeOffYearsOf(loan, settings.studentLoanPlan);
 
   const input: StudentLoanSimInput = {
     plan,
@@ -110,6 +94,7 @@ export function useMyLoan(loan: Debt, guesses: Assumptions) {
     knownPayments: loanPayments,
     // Real deductions replace the model from the first payslip, so a loan with recorded borrowing rebuilds from them before the statement.
     knownPaymentsFrom: firstPayslip,
+    ...(loans.length > 1 && { alongside: { id: loan.id, loans } }),
     today,
   };
   // Stringified so the memo follows the values, not the object rebuilt each render.
@@ -140,7 +125,9 @@ export function useMyLoan(loan: Debt, guesses: Assumptions) {
   // The threshold the projection repays against, as `simulateStudentLoan` reads it.
   const threshold = repaymentThreshold(plan);
   const { repaymentRate } = planRules(plan);
-  const monthly = studentLoanMonthlyRepayment(pay, threshold, repaymentRate);
+  // Before it is due, what it will take from the first month it is.
+  const due = firstRepaymentDue(courseEnd);
+  const monthly = loanMonthlyRepayment(loan.id, loans, pay, due > today ? due : today, p => ({ threshold: repaymentThreshold(p), ratePercent: planRules(p).repaymentRate }));
   const borrowed = studentLoanBorrowed(loan);
 
   // The rate the rules give today, against the rate stored on the loan.
@@ -149,7 +136,8 @@ export function useMyLoan(loan: Debt, guesses: Assumptions) {
 
   // Which pay the latest payslip's deduction was worked out on, against what the pay settings assume.
   const latestSlip = payslips.filter(p => p.studentLoan > 0).sort((x, y) => y.payDate.localeCompare(x.payDate))[0];
-  const slipBasis = latestSlip && latestSlip.payDate >= `${taxYearNow}-04-06`
+  // With several loans the deduction is over the lowest of their thresholds, so this one's says nothing.
+  const slipBasis = loans.length === 1 && latestSlip && latestSlip.payDate >= `${taxYearNow}-04-06`
     ? payslipLoanBasis(latestSlip, threshold, repaymentRate)
     : undefined;
   // The settings' own answer for that payslip's date, which a later change of method does not alter.
@@ -196,7 +184,7 @@ export function useMyLoan(loan: Debt, guesses: Assumptions) {
     borrowedGap: studentLoanBorrowedGap(owed, borrowed),
     courseEnd,
     courseEndSource,
-    firstDue: firstRepaymentDue(courseEnd),
+    firstDue: due,
     writeOffYears,
     incomes,
     incomeNow,

@@ -70,6 +70,8 @@ export interface LinkData {
   goals: readonly Goal[];
   debts: readonly Debt[];
   payslips: readonly Payslip[];
+  /** A student loan's part of what each payslip took. */
+  loanPayments: (debtId: string) => readonly { date: string; amount: number }[];
   /** Payslip id to the bank payment confirmed as it. */
   payslipPayments: ReadonlyMap<string, string>;
   /** Pay as the bank shows it. */
@@ -537,9 +539,10 @@ export function buildLinks(data: LinkData): Links {
         const debt = debtById.get(id)!;
         const student = isStudent(debt);
         const bill = billForDebt(debt);
-        const newest = student ? [...data.payslips].filter(p => p.studentLoan > 0).sort((a, b) => b.payDate.localeCompare(a.payDate))[0] : undefined;
+        const taken = student ? data.loanPayments(id).filter(p => p.amount > 0) : [];
+        const newest = [...data.payslips].filter(p => taken.some(t => t.date === p.payDate)).sort((a, b) => b.payDate.localeCompare(a.payDate))[0];
         const paid = debt.originalAmount - debt.balance;
-        const chart = student ? bars('Taken from pay', data.payslips.map(p => ({ date: p.payDate, amount: p.studentLoan })), picked) : undefined;
+        const chart = student ? bars('Taken from pay', taken, picked) : undefined;
         return {
           name, figure: money(debt.balance),
           note: student ? 'to go, taken from your pay' : debt.minPayment > 0 ? `to go, ${formatGBP(debt.minPayment)} a month` : 'to go',
@@ -559,7 +562,7 @@ export function buildLinks(data: LinkData): Links {
       case 'payslip': {
         const slip = payslipById.get(id)!;
         const tx = paymentById.get(data.payslipPayments.get(id) ?? '');
-        const loan = data.debts.find(isStudent);
+        const loan = data.debts.find(d => isStudent(d) && data.loanPayments(d.id).some(p => p.date === slip.payDate && p.amount > 0));
         const pension = data.accounts.find(a => a.type === 'investment' && !a.closedOn && /pension/i.test(a.name));
         const account = tx && accountOf(tx) ? keyOf('account', accountOf(tx)) : undefined;
         const to: Partial<Record<ShareRow['key'], ThingKey>> = { net: account, loan: loan ? keyOf('debt', loan.id) : undefined, pension: pension ? keyOf('account', pension.id) : undefined };

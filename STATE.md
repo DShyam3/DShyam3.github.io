@@ -1,21 +1,17 @@
 # State
-Updated 2026-12-23. Branch `claude/gracious-cori-0jlqmk`.
+Updated 2026-12-23. Branch `claude/clever-cerf-j1k6pk`.
 
-## Last closed: the owner's five pictures (on `main`)
-- Bills: one suggestion per subscription however the bank names it; Link and "Same as…"; one bill card for add and edit that asks four things. No migration: `detection_key` may now hold a list.
-- Today: asks only about payments from the last 14 days; older ones are one line.
-- Investments and every `Tile`: a sum stays on one line at iPad widths.
-- iPhone and iPad: date boxes stay inside their card (checked in Safari in the simulator on a small test page); buttons drawn taller than 44px keep their height.
+## Last closed: three Finance bugs (on branch `claude/clever-cerf-j1k6pk`, NOT on `main`; waits for the owner's yes)
+- With several student loans each payslip's deduction is divided between them (`student-loan-share.ts`): the loan page, its projection, the loan cards and the loan form. Why: `REHAUL_HISTORY.md`, *One deduction, several student loans*. What is left is in `REHAUL_PLAN.md`, Known limits.
+- A part refund no longer lowers a subscription's price. A payslip match undone puts the payment's category back at once.
+- No migration, no function change. Hosted has one student loan on each of two profiles, so no loan figure shown today changes.
 
-## Also 2026-12-23: logos the owner can add (on `main`)
-- Payments from an About page employer or school wear its logo (`payerLogo`). Review has a No logo list: Add logo, or tick shops and copy a prompt for any agent. Added pictures go in `merchant-logos/own/`, their rows marked `owner`.
-- `merchant-logo-cache` v32 is on hosted and matches the repo. Run once by hand there: it kept a test `owner` row, since removed, and every logo.
-- Checked in a browser with a made-up ledger and a stand-in backend. Not tried: a real upload to hosted, an iPhone, HEIC pictures.
-
-## Also 2026-12-23: Watchlist episode ratings (on `main` with the owner's yes)
-- On a phone one or two seasons are tiles, up to five across; three or more keep the grid at full width.
-- Rating cells no longer overlap on touch screens. With many seasons the grid scrolls sideways, and its E labels scroll away with it.
-- The spacing guide has a 4px step and *Packed grids*, and the whole inspector sheet follows the 16px step. On a phone its creator and cast names sit three across.
+## Before it, on `main`, 2026-12-23
+- The owner's five pictures: one bill suggestion per subscription, one bill card, Today asks about the last 14 days only, sums on one line at iPad widths, date boxes inside their card.
+- Logos the owner can add, from Review's No logo list. `merchant-logo-cache` v32 is on hosted and matches the repo. Not tried: a real upload to hosted, HEIC pictures.
+- Watchlist rating cells no longer overlap on touch screens; with many seasons the grid scrolls sideways and its E labels scroll away with it.
+- Six Finance pages joined; Plan and Student loan joined. Why: `REHAUL_HISTORY.md`, *Six Finance pages, one app*.
+- Hosted: `20261223200000`, `20261223123000`, `20261223080000`, `20261222120000` (no payment split yet), `20261221210000`. Nightly logo cron (05:20 UTC) has not run yet.
 
 ## Owner decisions waiting
 - Investment price source (blocks Net worth).
@@ -29,17 +25,13 @@ Updated 2026-12-23. Branch `claude/gracious-cori-0jlqmk`.
 - Tests, comments, commit messages and documents use invented figures only.
 
 ## Not checked
+- The three Finance bugs on the owner's real rows; the Student loan page was opened at phone size with two made-up loans and a stand-in backend. No published rule was found for two loans on one plan, so sharing them by balance is an assumption.
 - The pictures round on the owner's real payments, a real iPhone or iPad; the bill card inside Safari itself.
 - A real iPhone or Safari; real data; "What if I spend" pressed live; the pay question and Income filing on real payments; Travel's date picker after its restyle.
 - The new heatmap tiles on a real iPhone or in Safari: checked in Chromium phone emulation at 402px, 360px (larger display) and 320px with invented data, and in the real sheet with a made-up series and a stand-in backend.
 - `ship-check` not run: no `floorplan/` folder in this worktree.
 
-## Closed (on origin/main)
-- Six Finance pages joined; Plan and Student loan joined. Why: `REHAUL_HISTORY.md`, *Six Finance pages, one app*.
-- Hosted: `20261223200000` (the Budgets round's migration), `20261223123000`, `20261223080000`, `20261222120000` (no payment split yet), `20261221210000`. Nightly logo cron (05:20 UTC) has not run yet.
-
 ## Still open, carried forward
-- Findings: two student loans count each payslip deduction in full against both; a wrong payslip match undone can leave rows as Income until reload; a part refund matched to a subscription's newest payment lowers its shown price.
 - Finance review points: an added payment says "added" a second before its save is confirmed; Safe to spend is worked out twice while its card is open; one month helper in three files.
 - Finance cold loading: one `finance_transaction_snapshot` timeout on 2026-12-18, cause untraced.
 - Finance Merchants: "Pays off a card" dialog tested only; initials-style shop names can read as people; Safari focus ring on Merchants buttons.
@@ -64,5 +56,6 @@ c. The money calendar feed (`.ics`): the owner decides whether amounts go in.
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| Three Finance bugs | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,643 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, 9 findings, 7 fixed and 2 kept as known limits, fixes not reviewed again; typecheck:functions not run (no functions changed) |
 | Pictures round: bills, Today, tiles, touch sizes | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,625 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, 4 wrong-figure cases and the rest fixed, fixes not reviewed again |
 | Watchlist episode ratings, merged with the pictures round | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,626 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read each half once, findings fixed; typecheck:functions not run (no Deno, no functions changed) |

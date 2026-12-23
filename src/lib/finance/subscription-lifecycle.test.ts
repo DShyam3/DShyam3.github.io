@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { applyTransactionNetting } from './tx-netting';
 import { detectSubscriptionLifecycles, subscriptionPayments } from './subscription-lifecycle';
 
 describe('subscriptionPayments', () => {
@@ -19,6 +20,13 @@ describe('subscriptionPayments', () => {
 });
 
 describe('detectSubscriptionLifecycles', () => {
+  it('keeps the price through a part refund, and takes the refund off what was spent', () => {
+    const paid = ['2026-09-05', '2026-10-05', '2026-11-05', '2026-12-05'].map(date => ({ id: date, name: 'Spotify', amount: 12, date }));
+    const ledger = applyTransactionNetting([...paid, { id: 'back', name: 'Spotify', amount: -7, date: '2026-12-08' }], [{ parentTransactionId: '2026-12-05', inflowTransactionId: 'back', kind: 'refund' }]);
+    const [sub] = detectSubscriptionLifecycles(ledger, '2026-12-09').subscriptions;
+    expect(sub).toMatchObject({ currentAmount: 12, annualisedCost: 144, priceHistory: [], lifetimeSpend: 41 });
+  });
+
   it('stitches a subscription across switched accounts and detects price creep', () => {
     const summary = detectSubscriptionLifecycles(
       [

@@ -24,13 +24,14 @@ import {
   DEBT_TYPE_LABELS,
   STUDENT_LOAN_PLAN_LABELS,
   STUDENT_LOAN_WRITE_OFF_YEARS,
-  studentLoanMonthlyRepayment,
+  loanMonthlyRepayment,
   studentLoanPay,
   type StudentLoanPlanKey,
 } from '@/lib/finance';
 import { useFinanceData } from '../FinanceDataContext';
 import { isBorrowing, studentLoanBorrowed } from '@/lib/finance/student-loan';
-import { useDebtMutations } from '../useDebtMutations';
+import { repayingLoans } from '../next/loan/loan-model';
+import { isStudentLoanDebt, useDebtMutations } from '../useDebtMutations';
 import { useStudentLoanRules } from '../useStudentLoanRules';
 
 export type DebtFormKind = 'standard' | 'student';
@@ -99,9 +100,9 @@ export function DebtFormDialog({
 }) {
   const id = useId();
   const { toast } = useToast();
-  const { settings } = useFinanceData();
+  const { settings, debts } = useFinanceData();
   const { saveDebt } = useDebtMutations();
-  const { planRules, rateNow } = useStudentLoanRules();
+  const { today, planRules, rateNow } = useStudentLoanRules();
 
   const defaultPlan: StudentLoanPlanKey =
     settings.studentLoanPlan && settings.studentLoanPlan !== 'none' ? settings.studentLoanPlan : 'plan2';
@@ -126,7 +127,15 @@ export function DebtFormDialog({
   const { threshold, repaymentRate: ratePercent } = planRules(form.plan);
   // As the Student loan page has it: payroll charges it on pay after salary sacrifice.
   const studentPay = studentLoanPay(settings.grossSalary || 0, settings.pensionType, settings.personalPensionPercent);
-  const studentMonthly = studentLoanMonthlyRepayment(studentPay, threshold, ratePercent);
+  // Its part of the one deduction, beside any other student loan.
+  const thisLoan = {
+    id: debt?.id ?? 'new', studentLoanPlan: form.plan,
+    // Nothing typed yet is not a loan paid off.
+    balance: form.balance.trim() ? num(form.balance) : borrowed.total || 1, originalAmount: borrowed.total, draws: form.draws,
+    observations: debt?.observations, courseEndDate: form.courseEndDate || undefined, startDate: form.startDate || undefined,
+  };
+  const loans = repayingLoans([...debts.filter(d => isStudentLoanDebt(d) && d.id !== thisLoan.id), thisLoan], settings.studentLoanPlan, today);
+  const studentMonthly = loanMonthlyRepayment(thisLoan.id, loans, studentPay, [today, loans[loans.length - 1]!.from].sort()[1]!);
   // A student loan's rate is not a term of the loan: it follows from the plan,
   // the published RPI and cap, and on Plan 2 your salary. Worked out, not typed.
   const studentRate = rateNow(form.plan, form.courseEndDate || undefined, studentPay);
@@ -292,7 +301,7 @@ export function DebtFormDialog({
           {kind === 'student' && (
             <p className="rounded-2xl bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
               {STUDENT_LOAN_PLAN_LABELS[form.plan]}: {ratePercent}% of pay above {formatGBP(threshold)} a year.
-              {' '}On your salary that is <span className="font-semibold text-foreground tabular-nums">{formatGBP(studentMonthly)}</span> a month,
+              {' '}On your salary that is <span className="font-semibold text-foreground tabular-nums">{formatGBP(studentMonthly)}</span> a month{loans.length > 1 && ' off this loan'},
               {' '}and interest is <span className="font-semibold text-foreground tabular-nums">{studentRate.rate.toFixed(2)}%</span> a year.
               {' '}Written off {STUDENT_LOAN_WRITE_OFF_YEARS[form.plan]} years after repayments start.
             </p>

@@ -3,11 +3,14 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { toISODate } from '@/lib/finance/dates';
 import { resolveBankHolidaysForYear } from '@/lib/finance/holiday-bank';
 import { paydaysMet } from '@/lib/finance/pay-received';
+import { loanPaymentsFromPay } from '@/lib/finance/student-loan-share';
 import { getNormalizedHolidays } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useFinanceTotals } from '../../useFinanceTotals';
 import { EmployerOrgsContext } from '../../employer-logo';
 import { usePaymentBank } from '../../usePaymentBank';
+import { isStudentLoanDebt } from '../../useDebtMutations';
+import { repayingLoans } from '../loan/loan-model';
 import { useEmployerOrgs } from '../income/EmployerMark';
 import { ThingsContext, type LinkActions } from './context';
 import { buildLinks, splitKey, type Links, type ThingKey } from './things';
@@ -66,6 +69,7 @@ export function LinksProvider({ actions, ready, children }: {
         goals,
         debts,
         payslips,
+        loanPayments: id => loanPaymentsFromPay(id, repayingLoans(debts.filter(isStudentLoanDebt), settings.studentLoanPlan, today), payslips, settings),
         payslipPayments,
         received: received.pays,
         pay: {
