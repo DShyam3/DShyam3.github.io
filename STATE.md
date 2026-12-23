@@ -28,7 +28,7 @@ Updated 2026-12-23. Branch `claude/finance-five-tabs`. Pushed to `main`.
 - Small review points left: an added payment says "added" up to a second before its save is confirmed (a failed save then says so); Safe to spend is worked out a second time while its card is open; one month helper exists in three files.
 
 ## Next
-The six goals in `REHAUL_PLAN.md`, "Finance redesign — what is left": the owner picked option A for all six. Builds branch from the commit that adds `OpenRow` (on `claude/finance-five-tabs`, not pushed), three at a time: Budgets, Accounts and Credit reports with Memberships first, then Plan and Student loan. Then one joining session. Nothing is built yet. A renewal date on memberships was offered and not answered, so it is left out.
+The six goals in `REHAUL_PLAN.md`, "Finance redesign — what is left": the owner picked option A for all six. Builds branch from the commit that adds `OpenRow` (on `claude/finance-five-tabs`, not pushed), three at a time: Budgets, Accounts and Credit reports with Memberships first, then Plan and Student loan. Then one joining session. Nothing is built yet. Memberships get a renewal date (owner's yes): one nullable column on `finance_memberships`, whose migration needs its own yes and must reach hosted before that code is pushed.
 
 ## Blockers and owner decisions
 - Owner to pick the price source for investments (blocks Net worth).
