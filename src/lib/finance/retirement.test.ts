@@ -33,6 +33,14 @@ describe('projectPension', () => {
     expect(p.finalPot).toBeLessThan((1000 + 500) * 1.1);
   });
 
+  it('adds what else is paid in to its own year, and nothing when there is none', () => {
+    const inputs = { currentPot: 1000, annualContribution: 100, years: 3, realGrowthPercent: 10 };
+    // 1,200, then 1,420 and 500 more, then 2,212.
+    expect(projectPension({ ...inputs, extraByYear: [0, 500] }).years.map(y => y.pot)).toEqual([1000, 1200, 1920, 2212]);
+    expect(projectPension({ ...inputs, extraByYear: [0, 500] }).totalContributed).toBe(800);
+    expect(projectPension({ ...inputs, extraByYear: [] })).toEqual(projectPension(inputs));
+  });
+
   it('compounds across years', () => {
     const p = projectPension({ currentPot: 0, annualContribution: 1000, years: 3, realGrowthPercent: 10 });
     // 1000 -> 2100 -> 3310

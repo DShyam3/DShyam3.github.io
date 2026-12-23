@@ -14,9 +14,8 @@
 import { useMemo } from 'react';
 import { calculateNetWorth, getDaysInMonth } from '@/lib/finance';
 import { useFinanceData } from './FinanceDataContext';
-import { settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { toISODate } from '@/lib/finance/dates';
-import { billsThisMonth, makeBudgetMath } from './finance-defaults';
+import { makeBudgetMath } from './finance-defaults';
 import { paydaysMet } from '@/lib/finance/pay-received';
 import { calculateFinance, getNextPaydayDetails } from './finance-calcs';
 
@@ -71,14 +70,7 @@ export function useFinanceTotals() {
     const { totalAssets, totalDebt, netWorth } = calculateNetWorth(bankAccounts, debts, investmentHoldings);
     const monthlyIncome = results.netTakeHome / 12;
     const netCashFlow = monthlyIncome - totalSpent;
-    const today = toISODate(new Date());
-    const unpaidRecurrings = billsThisMonth(
-      recurrings, currentMonth, settledBillIdsForCurrentMonth(recurrings, today), weeksThisMonth(recurrings, today),
-    ).left;
     const hasBudget = totalBudget > 0;
-    /** Why there is no budget to measure against; null when there is one. */
-    const budgetNote = hasBudget ? null : budgetFailed ? 'Budget did not load' : 'No budget set';
-    const freeToSpend = (hasBudget ? totalBudget : monthlyIncome) - totalSpent - unpaidRecurrings;
     const todayDateObj = new Date();
     const daysInMonth = getDaysInMonth(todayDateObj.getFullYear(), todayDateObj.getMonth());
     const daysRemainingInMonth = Math.max(1, daysInMonth - todayDateObj.getDate() + 1);
@@ -88,10 +80,8 @@ export function useFinanceTotals() {
       breakdownRates,
       breakdownWorkingDays,
       budgetFailed,
-      budgetNote,
       currentMonth,
       daysRemainingInMonth,
-      freeToSpend,
       hasBudget,
       monthlyIncome,
       netCashFlow,

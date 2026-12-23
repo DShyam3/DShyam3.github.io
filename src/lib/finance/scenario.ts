@@ -138,3 +138,41 @@ export const runSpendScenario = (amount: number, state: ScenarioState): Scenario
     monthsToSaveInstead,
   };
 };
+
+/**
+ * What is left this month: the needs and wants budget, with what came over from earlier months, less what has gone
+ * and the bills still to pay. With no budget set, the month's pay stands in for it. Whole pence.
+ */
+export const leftThisMonth = ({ budget, income, spent, bills }: {
+  budget: { amount: number; total: number; spent: number };
+  /** A month's take-home pay. */
+  income: number;
+  /** Everyday spending so far this month, budgeted or not. */
+  spent: number;
+  /** Still to pay, and ticked by hand with no payment seen, so in neither `spent`. */
+  bills: { left: number; ticked: number };
+}): number => {
+  const [from, gone] = budget.amount > 0 ? [budget.total, budget.spent] : [income, spent];
+  return [from, -gone, -bills.left, -bills.ticked].reduce((sum, amount) => sum + Math.round(amount * 100), 0) / 100;
+};
+
+/**
+ * The position in a later month, for the same answers `runSpendScenario` gives now. Each month until then adds what
+ * pay leaves after budgets to the cash. What can go on one thing is that month's put-away money and whatever nobody
+ * has claimed by then.
+ */
+export const stateInMonth = (state: ScenarioState, month: { ahead: number; days: number }, { afterBudgets, putAway }: {
+  /** A month's pay less the needs and wants budgets. Null when either is not known: then only the cash is measured. */
+  afterBudgets: number | null;
+  /** Of that, what goes to goals. */
+  putAway: number;
+}): ScenarioState => {
+  if (month.ahead <= 0) return state;
+  const liquidAssets = round2(Math.max(0, state.liquidAssets + (afterBudgets ?? 0) * month.ahead));
+  return {
+    ...state,
+    daysRemainingInMonth: month.days,
+    liquidAssets,
+    freeToSpend: afterBudgets === null ? liquidAssets : round2(putAway + (afterBudgets - putAway) * month.ahead),
+  };
+};

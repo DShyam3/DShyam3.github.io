@@ -21,16 +21,13 @@ import {
   TodaySurface,
   DebtsSurface,
   draftFromCandidate,
-  ForecastSurface,
   MerchantsPage,
   ReviewPage,
-  GoalsSurface,
+  PlanPage,
   INITIAL_NEW_RECURRING,
   InvestmentsTab,
   mergeImportedHoldingsAndActivities,
   pathForTab,
-  RetirementSurface,
-  ScenariosSurface,
   sectionChunks,
   StudentLoanSurface,
   surfaceForTab,
@@ -187,8 +184,8 @@ function FinanceView() {
         to: pathForIncome(t.key),
         active: t.key === (incomeSub === 'breakdown' ? '' : incomeSub),
       }))
-    // Spending is one page. The rest of it opens from the part it belongs to, and leads back.
-    : activeSurface === 'spending' ? []
+    // Spending is one page. The rest of it opens from the part it belongs to, and leads back. Plan is one page with an address for each part.
+    : activeSurface === 'spending' || activeSurface === 'plan' ? []
     : (surface.tabs as readonly TabKey[]).map(tab => ({
         key: tab,
         label: TAB_LABELS[tab],
@@ -783,7 +780,7 @@ function FinanceView() {
               its defaults, which a section would state as fact (£0.00, "No
               transactions yet"). A read may take two 25 s tries before the
               notice above can name it, so a reload is offered only after. */}
-          {!nothingLoaded && <HeadSlotsContext.Provider value={headSlots}><FinanceSectionBoundary key={activeTab}>
+          {!nothingLoaded && <HeadSlotsContext.Provider value={headSlots}><FinanceSectionBoundary key={activeSurface === 'plan' ? 'plan' : activeTab}>
             {!hasLoaded ? <FinanceSectionLoading slowAfterMs={60_000} /> : <Suspense fallback={<FinanceSectionLoading />}>
               {activeTab === 'dashboard' && <TodaySurface key={profileId} review={review} />}
               {activeTab === 'tax-income' && <IncomeSurface onMoreSettings={() => setIsSettingsOpen(true)} />}
@@ -791,10 +788,7 @@ function FinanceView() {
               {activeTab === 'cash-flow' && <CashFlowPage />}
               {activeTab === 'merchants' && <MerchantsPage />}
               {activeTab === 'review' && <ReviewPage key={profileId} lists={review} />}
-              {activeTab === 'forecast' && <ForecastSurface />}
-              {activeTab === 'goals' && <GoalsSurface />}
-              {activeTab === 'scenarios' && <ScenariosSurface />}
-              {activeTab === 'retirement' && <RetirementSurface />}
+              {activeSurface === 'plan' && <PlanPage key={profileId} />}
               {activeTab === 'transfers' && <TransfersSurface />}
               {activeTab === 'accounts' && <AccountsSurface />}
               {activeTab === 'debts' && <DebtsSurface />}
