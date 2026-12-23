@@ -1,13 +1,9 @@
 # State
-Updated 2026-12-23. Branch `claude/finance-five-tabs`.
-
-**This round is committed and pushed to `main` with the owner's yes.** Its one migration went to hosted first.
+Updated 2026-12-23. Branch `claude/gracious-cori-0jlqmk`.
 
 ## This round (2026-12-23)
-- Budgets: Month / Year switch; lines that come round every 1 to 52 weeks, with the cost each time; Comes round card; goals under Put away, counted once.
-- Plan: a line says how far the goals are above or below what the budgets leave.
-- Student loan: whole pounds a month; Plan 2 thresholds held to April 2030, then RPI; RPI 2.5% where no rate is published; course-end prompt. The owner's course end date is saved on hosted.
-- Calendar: day number in the middle, logos beneath. Watchlist days have no boxes. One card look and one set of spaces.
+- Phone heatmap: one or two seasons' episode ratings wrap as tiles, up to five across, under 640px; three or four keep the grid at full width. Desktop and 5+ seasons unchanged; watched rows the same height as the rest.
+- Committed and pushed to this branch only: not merged to `main`, so not live.
 
 ## Owner decisions waiting
 - Investment price source (blocks Net worth).
@@ -22,11 +18,14 @@ Updated 2026-12-23. Branch `claude/finance-five-tabs`.
 
 ## Not checked
 - A real iPhone or Safari; real data; "What if I spend" pressed live; the pay question and Income filing on real payments; Travel's date picker after its restyle.
+- The new heatmap tiles on a real iPhone or in Safari: checked in Chromium phone emulation at 402px, 360px (larger display) and 320px with invented data, not in the real sheet.
 - `ship-check` not run: no `floorplan/` folder in this worktree.
+- Not run 2026-12-23: `typecheck:functions` (no functions changed, no Deno here); graphify and floorplan (neither their output folders nor the graphify command exist in this container).
 
-## Closed before this round (on origin/main)
+## Closed (on origin/main)
 - Six Finance pages joined; Plan and Student loan joined. Why: `REHAUL_HISTORY.md`, *Six Finance pages, one app*.
-- Hosted: `20261223200000` (this round), `20261223123000`, `20261223080000`, `20261222120000` (no payment split yet), `20261221210000`. `merchant-logo-cache` v31; nightly cron (05:20 UTC) has not run yet.
+- Previous round, 2026-12-23 (Budgets, Plan, loan, calendars, card look): Budgets Month / Year switch and lines that come round every 1 to 52 weeks; Plan says how far goals sit from what budgets leave; student loan in whole pounds, Plan 2 thresholds held to April 2030 then RPI, course-end prompt; calendar day number in the middle, one card look. Checks green then: lint, typecheck, typecheck:functions, 4,591 tests, build, Impeccable 0 issues (3 advisories).
+- Hosted: `20261223200000` (the Budgets round's migration), `20261223123000`, `20261223080000`, `20261222120000` (no payment split yet), `20261221210000`. `merchant-logo-cache` v31; nightly cron (05:20 UTC) has not run yet.
 
 ## Still open, carried forward
 - Findings: two student loans count each payslip deduction in full against both; a wrong payslip match undone can leave rows as Income until reload; a part refund matched to a subscription's newest payment lowers its shown price.
@@ -40,6 +39,7 @@ Updated 2026-12-23. Branch `claude/finance-five-tabs`.
 - Tooling: `supabase/sql-tests` and the drift check run by hand, not in CI; older worktrees still say `major_version = 15`.
 - Travel: wheel and Safari trackpad pinch; hex zoom, names and globe untested on Safari, phones and signed in; signed-in import and saves not tried; photo heatmap and hosted privacy (8.F); invalid track fallback tested only.
 - Watchlist: add-dialog status not seen live; Discover Series fill can reach twelve before later pages; Discover live Revert, batch skip, second device; home-platform ranking on a phone.
+- Watchlist, found 2026-12-23 and older than that round, not fixed: on a phone, a series with five or more seasons draws its rating cells overlapping, because the 44px minimum is larger than the cell.
 - TV library and Places: signed-in speed; boarding pass and dark mode; physical phones.
 - Connections, loading and News: a 3 s wait can still be hit on two loads within 20 s; about 1 in 10 fresh Chrome visits fail one file once (`net::ERR_FAILED`, retry loads it); the 2026-12-17 News table write is unexplained.
 - Service worker: in-app browser registration failure unresolved; iOS Safari, offline edit replay and real devices unverified.
@@ -52,4 +52,4 @@ b. The money calendar feed (`.ics`): the owner decides whether amounts go in.
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| This round: Budgets, Plan, loan, calendars, card look | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,591 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, findings fixed |
+| Phone heatmap tiles | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,592 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, findings fixed |

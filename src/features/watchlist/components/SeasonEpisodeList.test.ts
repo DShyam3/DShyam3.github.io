@@ -4,10 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { Season } from '@/features/watchlist/useWatchlist';
 
 let mockIsAdmin = false;
+let mockNarrow = false;
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ isAdmin: mockIsAdmin }),
 }));
+
+vi.mock('@/hooks/use-media-query', () => ({ useMediaQuery: () => mockNarrow }));
 
 import { SeasonEpisodeList } from './SeasonEpisodeList';
 
@@ -110,6 +113,7 @@ function renderList({
 describe('SeasonEpisodeList', () => {
   beforeEach(() => {
     mockIsAdmin = false;
+    mockNarrow = false;
   });
 
   it('renders the heatmap with season averages, per-episode runtimes, release dates, and Best -> Worst bar', () => {
@@ -177,5 +181,28 @@ describe('SeasonEpisodeList', () => {
     expect(worstEpisodeMarkup).toContain(unbreakableTitle);
     expect(worstEpisodeMarkup).toContain('min-w-0 break-words');
     expect(worstEpisodeMarkup).toContain('aria-label="Watched"');
+  });
+
+  it('wraps one or two seasons as tiles on a phone and keeps the grid from three', () => {
+    mockNarrow = true;
+    const two = renderList();
+    expect(two).toContain('aria-label="Season 1 episode ratings"');
+    expect(two).toContain('aria-label="Season 2 episode ratings"');
+    expect(two).toContain('aria-label="S2, Season 2"');
+    expect(two).not.toContain('role="grid"');
+
+    const one = renderList({ seasons: multiSeasonFixture.slice(0, 1) });
+    expect(one).toContain('aria-label="Season 1 episode ratings"');
+    expect(one).not.toContain('aria-label="S1, Season 1');
+
+    // An empty season is open: the lone tiles must say whose they are.
+    const emptyOpen = renderList({
+      selectedSeason: 2,
+      seasons: [multiSeasonFixture[0], { id: 104, season_number: 2, episodes: [] }],
+    });
+    expect(emptyOpen).toContain('aria-label="S1, Season 1');
+
+    const three = renderList({ seasons: [...multiSeasonFixture, { ...multiSeasonFixture[1], id: 103, season_number: 3 }] });
+    expect(three).toContain('role="grid"');
   });
 });
