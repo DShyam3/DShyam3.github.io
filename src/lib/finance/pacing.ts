@@ -43,7 +43,8 @@ export interface LiquidCashBreakdown {
   savingsCash: number;
   cashAndSavings: number;
   liveCreditCardDebt: number;
-  netLiquidCash: number;
+  /** Owed on overdrawn current and savings accounts. Apart from the card debt, which Safe to spend reads on its own. */
+  overdrawn: number;
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -267,7 +268,7 @@ export function largestPayment<T extends { date: string; amount: number; partOf?
 
 /**
  * Single source of truth for active liquid balances (checking, savings, live
- * credit card debt, and net liquid cash). Closed accounts are always excluded.
+ * credit card debt and overdrafts). Closed accounts are always excluded. An overdrawn account holds no cash and is owed instead.
  */
 export function computeLiquidCash(
   accounts: readonly { type: string; balance: number; closedOn?: string | null }[],
@@ -289,12 +290,17 @@ export function computeLiquidCash(
       .filter(a => a.type === 'credit')
       .reduce((sum, a) => sum + Math.max(0, -a.balance), 0),
   );
+  const overdrawn = round2(
+    active
+      .filter(a => a.type === 'checking' || a.type === 'savings')
+      .reduce((sum, a) => sum + Math.max(0, -a.balance), 0),
+  );
   return {
     checkingCash,
     savingsCash,
     cashAndSavings,
     liveCreditCardDebt,
-    netLiquidCash: round2(cashAndSavings - liveCreditCardDebt),
+    overdrawn,
   };
 }
 

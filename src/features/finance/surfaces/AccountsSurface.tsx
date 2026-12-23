@@ -1,60 +1,78 @@
 /**
- * Net worth — unified balance sheet surface.
- *
- * Shows the 2020-to-now net worth chart with time ranges, reconstructed vs
- * snapshot provenance, UK ISA/Pension allowance bars, grouped accounts (Cash,
- * Cards, Investments & Pensions), memberships, and credit reports.
+ * Accounts: net worth, cash against what is owed, every account under its
+ * bank, then pensions, cashback, memberships and credit reports.
  */
 
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
-import { HistoricalNetWorthCard } from '../components/HistoricalNetWorthCard';
-import BankAccountsSection from '../components/BankAccountsSection';
-import { CardUse } from '../components/CardUse';
-import { CashbackSummaryCard } from '../components/CashbackSummaryCard';
-import MembershipsSection from '../components/MembershipsSection';
-import CreditReportsSection from '../components/CreditReportsSection';
-import { useFinanceData } from '../FinanceDataContext';
+import { PillCardContent } from '@/components/ui/pill-card';
+import { Sheet, SheetTitle } from '@/components/ui/sheet';
+import { accountWorth } from '@/lib/finance/bank-groups';
+import { summarizeCashback } from '@/lib/finance/cashback';
 import { isPensionAccount } from '@/lib/finance/net-worth';
-import { formatGBP } from '../utils/calculations';
+import { cn } from '@/lib/utils';
+import BankAccountsSection from '../components/BankAccountsSection';
+import { CashbackSummaryCard } from '../components/CashbackSummaryCard';
+import CreditReportsSection from '../components/CreditReportsSection';
+import { HistoricalNetWorthCard } from '../components/HistoricalNetWorthCard';
+import MembershipsSection from '../components/MembershipsSection';
+import { useFinanceData } from '../FinanceDataContext';
+import { pounds } from '../next/accounts/accounts-model';
+import { Onward } from '../next/accounts/BankList';
+import { CashStrip } from '../next/accounts/CashStrip';
+import { CARD, ROW } from '../next/ui';
 import { pathForTab } from '../surfaces';
 
 export default function AccountsSurface() {
-  const { bankAccounts } = useFinanceData();
-  const pensionPot = bankAccounts
-    .filter(isPensionAccount)
-    .reduce((sum, a) => sum + Math.max(0, a.balance), 0);
+  const { bankAccounts, unloaded } = useFinanceData();
 
   return (
-    <div className="space-y-6">
-      <HistoricalNetWorthCard />
-      <BankAccountsSection />
-      <CardUse />
-      <section
-        aria-label="Pensions and retirement"
-        className="surface-card flex flex-wrap items-center justify-between gap-4 p-6"
-      >
-        <div className="min-w-0 space-y-1">
-          <h3 className="text-base font-semibold">
-            State and private pension
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            {pensionPot > 0
-              ? `Tracked pension pot: ${formatGBP(pensionPot)}. See when private and State pensions unlock, how each is taxed, and your combined retirement income.`
-              : 'See when private and State pensions unlock, how each is built and taxed, and your combined retirement projection.'}
-          </p>
-        </div>
-        <Link
-          to={pathForTab('retirement')}
-          className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-input px-4 text-sm font-medium hover:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Open retirement
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-        </Link>
-      </section>
-      <CashbackSummaryCard />
+    <div className="flex min-w-0 flex-col gap-4 [container-type:inline-size] lg:gap-6">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-6 [@container(min-width:60rem)]:grid-cols-[26rem_minmax(0,1fr)] [@container(min-width:60rem)]:grid-rows-[auto_1fr]">
+        {/* With no accounts to read, both would state £0 as fact. */}
+        {!unloaded.includes('bank_accounts') && (
+          <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
+            <HistoricalNetWorthCard />
+            {bankAccounts.length > 0 && <CashStrip />}
+          </div>
+        )}
+        <div className="min-w-0 [@container(min-width:60rem)]:col-start-2 [@container(min-width:60rem)]:row-span-2 [@container(min-width:60rem)]:row-start-1"><BankAccountsSection /></div>
+        <More />
+      </div>
       <MembershipsSection />
       <CreditReportsSection />
     </div>
+  );
+}
+
+/** What goes with the accounts and has a page or a card of its own. */
+function More() {
+  const { bankAccounts, investmentHoldings, mockTransactions, transferExcludedIds } = useFinanceData();
+  const [cashbackOpen, setCashbackOpen] = useState(false);
+  const pension = bankAccounts.filter(a => !a.closedOn && isPensionAccount(a)).reduce((sum, a) => sum + accountWorth(a, investmentHoldings).held, 0);
+  const cashback = useMemo(
+    () => summarizeCashback(mockTransactions, { accounts: bankAccounts, excludedIds: transferExcludedIds }),
+    [mockTransactions, bankAccounts, transferExcludedIds],
+  );
+  const inside = (name: string, note: string, amount: number) => (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col"><span className="font-medium">{name}</span><span className="truncate text-xs text-muted-foreground">{note}</span></span>
+      {amount > 0 && <b className="shrink-0 tabular-nums">{pounds(amount)}</b>}
+      <Onward />
+    </>
+  );
+  return (
+    <section aria-label="More" className={cn(CARD, 'min-w-0 px-4 py-1 text-sm sm:px-5')}>
+      <ul className="divide-y divide-border">
+        <li><Link to={pathForTab('retirement')} className={ROW}>{inside('Pensions', 'When you can take them', pension)}</Link></li>
+        {cashback.count > 0 && <li><button type="button" onClick={() => setCashbackOpen(true)} className={ROW}>{inside('Cashback', `Earned since ${cashback.firstDate!.slice(0, 4)}`, cashback.total)}</button></li>}
+      </ul>
+      <Sheet open={cashbackOpen} onOpenChange={setCashbackOpen}>
+        <PillCardContent aria-describedby={undefined} className="sm:max-w-2xl" bodyClassName="pt-14 sm:pt-14">
+          <SheetTitle className="sr-only">Cashback earned</SheetTitle>
+          <CashbackSummaryCard />
+        </PillCardContent>
+      </Sheet>
+    </section>
   );
 }

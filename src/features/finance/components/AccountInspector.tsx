@@ -1,607 +1,285 @@
 import { useMemo, useState } from 'react';
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { RecordInspector } from '@/components/shared/RecordInspector';
-import { DialogClose } from '@/components/ui/dialog';
+import { Link } from 'react-router-dom';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { formatIsoMonthYear, summarizeAccountSpend, type AccountMonthlySpend } from '@/lib/finance';
+import { PillCardContent } from '@/components/ui/pill-card';
+import { Sheet, SheetTitle } from '@/components/ui/sheet';
+import { paidIn } from '@/lib/finance/account-paid-in';
+import { formatIsoMonthYear, summarizeAccountSpend, type AccountSpendSummary } from '@/lib/finance/account-spend';
+import { accountWorth, bankOf } from '@/lib/finance/bank-groups';
+import { isPensionAccount } from '@/lib/finance/net-worth';
+import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
-import { formatGBP } from '../utils/calculations';
-import type { BankAccount, MockTransaction, RecurringBill } from '../finance-types';
+import type { BankAccount, MockTransaction } from '../finance-types';
+import { useFinanceData } from '../FinanceDataContext';
+import { limitUse, Onward, RenewLine } from '../next/accounts/BankList';
+import { compact, kindOf, owedWord, plural, pounds, type BankLink } from '../next/accounts/accounts-model';
+import { FOCUS, PRESS, ShareBar, ThingLink } from '../next/links/pieces';
+import { useThings } from '../next/links/context';
+import { PaymentRow } from '../next/links/ThingCard';
+import { keyOf, type ThingKey } from '../next/links/things';
+import { FIGURE, OpenRow, ROW } from '../next/ui';
+import { pathForTab } from '../surfaces';
+import { useSpendingLedger } from '../useSpendingLedger';
+import { formatGBP, formatWholeGBP } from '../utils/calculations';
 import { BankLogo } from './BankLogo';
 
-type ChartRange = 'all' | '24m' | '12m' | number;
+/** Columns side by side: as many as keep an amount readable on a phone. */
+const WINDOW = 6;
+/** Payments listed before the rest fold into one line. */
+const LISTED = 5;
+/** Bills shown beside an account. */
+const BILLS = 6;
 
-const MONTH_TX_INITIAL = 8;
+const inAccount = (tx: MockTransaction, id: string) => (tx.bankAccountId || tx.accountId) === id;
 
-function formatCompactGBP(value: number): string {
-  if (value >= 1000) {
-    const k = value / 1000;
-    return `£${k >= 10 ? Math.round(k) : k.toFixed(1).replace(/\.0$/, '')}k`;
-  }
-  return `£${Math.round(value)}`;
+interface AccountInspectorProps {
+  /** The open account, or undefined for a shut card. */
+  account: BankAccount | undefined;
+  link: BankLink | undefined;
+  onRenew: (connectionId: string) => void;
+  renewing: boolean;
+  saving: boolean;
+  /** Where focus goes on closing when the row that opened the card has gone, as closing the account moves it. */
+  focusIfGone: () => HTMLElement | null;
+  onClose: () => void;
+  onEdit: (account: BankAccount) => void;
+  onToggleClosed: (account: BankAccount) => void;
+  onDelete: (id: string) => void;
 }
 
-function MonthlyTooltip({
-  active,
-  payload,
-}: {
-  active?: boolean;
-  payload?: Array<{ payload: AccountMonthlySpend }>;
-}) {
-  if (!active || !payload?.length) return null;
-  const item = payload[0].payload;
+/** One account's card: to the penny, with its months, its years and what it goes with. */
+export function AccountInspector({ account, focusIfGone, onClose, ...rest }: AccountInspectorProps) {
   return (
-    <div className="rounded-xl bg-card px-3 py-2 text-xs shadow-raised">
-      <p className="font-medium">{item.label}</p>
-      <p className="mt-1 tabular-nums font-semibold">{formatGBP(item.spend)}</p>
-      <p className="mt-1 text-muted-foreground tabular-nums">
-        {item.txCount} {item.txCount === 1 ? 'transaction' : 'transactions'}
-      </p>
+    <Sheet open={account !== undefined} onOpenChange={open => { if (!open) onClose(); }}>
+      <PillCardContent
+        aria-describedby={undefined}
+        className="sm:max-w-xl"
+        onCloseAutoFocus={() => requestAnimationFrame(() => { if (document.activeElement === document.body) focusIfGone()?.focus({ preventScroll: true }); })}
+      >
+        {account && <AccountBody key={account.id} account={account} {...rest} />}
+      </PillCardContent>
+    </Sheet>
+  );
+}
+
+function AccountBody({ account, link, onRenew, renewing, saving, onEdit, onToggleClosed, onDelete }: Omit<AccountInspectorProps, 'account' | 'focusIfGone' | 'onClose'> & { account: BankAccount }) {
+  const { mockTransactions, recurrings, investmentHoldings, transferExcludedIds, unloaded } = useFinanceData();
+  const { ledger, exclusionsUnreliable } = useSpendingLedger();
+  const { id, type } = account;
+  // Money goes into these and is spent from the others, so that is what their months count.
+  const saves = type === 'savings' || type === 'investment';
+  const all = useMemo(() => mockTransactions.filter(tx => inAccount(tx, id)), [mockTransactions, id]);
+  const rows = useMemo(
+    () => (saves ? paidIn(mockTransactions, id, transferExcludedIds) : ledger.filter(tx => inAccount(tx, id))),
+    [saves, mockTransactions, id, transferExcludedIds, ledger],
+  );
+  const summary = useMemo(
+    () => summarizeAccountSpend(rows, { openedOn: account.openedOn, allAccountTransactions: all }),
+    [rows, account.openedOn, all],
+  );
+  const { held, owed, shares } = accountWorth(account, investmentHoldings);
+  const use = limitUse(account);
+  const bills = recurrings.filter(b => (b.status ?? 'active') === 'active');
+  const repaidBy = bills.filter(b => b.paysAccountId === id);
+  const leaving = bills.filter(b => b.linkedAccountId === id).sort((a, b) => b.amount - a.amount);
+  const linked: [string, ThingKey[]][] = [
+    ['Paid off by', [...new Set(repaidBy.flatMap(b => [keyOf('bill', b.id), ...(b.linkedAccountId ? [keyOf('account', b.linkedAccountId)] : [])]))]],
+    ['Bills from here', leaving.slice(0, BILLS).map(b => keyOf('bill', b.id))],
+  ];
+  const { tenure } = summary;
+  const issuer = account.issuer.trim();
+
+  const facts: [string, string | null | undefined | false][] = [
+    ['Sort code', account.sortCode?.replace(/(\d{2})(\d{2})(\d{2})/, '$1-$2-$3')],
+    [type === 'credit' ? 'Card' : 'Account', account.accountNumberLast4 && `••${account.accountNumberLast4}`],
+    ['Interest', account.interestRate != null && `${account.interestRate}% AER`],
+    ['Limit', type === 'credit' && !use && 'Not known'],
+    ['Shares', shares > 0 && formatGBP(shares)],
+    ['Cash', shares > 0 && formatGBP(account.balance)],
+    ['Yearly fee', (type === 'credit' || account.annualFee > 0) && formatGBP(account.annualFee)],
+    [tenure?.source === 'opened' ? 'Opened' : 'First payment', tenure && `${formatIsoMonthYear(tenure.since)}, ${tenure.label}`],
+    ['Closed', account.closedOn && formatDayMonth(account.closedOn, { withYear: true })],
+    ['Used for', account.useCase],
+  ];
+  const pages: [string, string][] = [
+    ...(leaving.length > BILLS ? [[pathForTab('recurrings'), 'All bills'] as [string, string]] : []),
+    ...(type === 'investment' ? [[pathForTab('investments'), 'What it holds'] as [string, string]] : []),
+    ...(isPensionAccount(account) ? [[pathForTab('retirement'), 'When you can take it'] as [string, string]] : []),
+    ...(all.length ? [[`${pathForTab('transactions')}?${new URLSearchParams({ account: id, from: '', to: '' })}`, `All ${plural(all.length, 'payment')}`] as [string, string]] : []),
+  ];
+
+  return (
+    // One box, so the room for the close button falls on the first line only.
+    <div className="flex min-w-0 flex-col gap-5 !pr-0">
+      <div className="flex min-w-0 items-center gap-3 pr-10">
+        <BankLogo name={issuer || account.name} className="size-12 text-base" />
+        <div className="min-w-0">
+          <SheetTitle className="text-base font-bold [overflow-wrap:anywhere]">{account.name}</SheetTitle>
+          <p className="text-xs text-muted-foreground">{[issuer && bankOf(issuer).name, kindOf(account)].filter(Boolean).join(' · ')}</p>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <p className="flex flex-wrap items-baseline gap-x-3">
+          {(held > 0 || owed === 0) && <span className={cn(FIGURE, 'text-3xl')}>{formatGBP(held)}</span>}
+          {owed > 0 && <span className="whitespace-nowrap text-destructive"><span className={cn(FIGURE, held > 0 ? 'text-base' : 'text-3xl')}>{formatGBP(owed)}</span> <span className="text-sm">{owedWord(type)}</span></span>}
+        </p>
+        {use && (
+          <>
+            <ShareBar value={use.owed} of={use.limit} over={use.percent > 100} thin />
+            <p className="text-xs tabular-nums text-muted-foreground">{use.percent}% of the {formatWholeGBP(use.limit)} limit</p>
+          </>
+        )}
+        {link && link.state !== 'ok' && !account.closedOn && <div className="rounded-xl bg-well p-3"><RenewLine link={link} bank={bankOf(issuer || account.name).name} onRenew={onRenew} busy={renewing} /></div>}
+      </div>
+
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-4 gap-y-3 text-sm">
+        {facts.map(([name, value]) => value && (
+          <div key={name} className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{name}</dt>
+            <dd className="tabular-nums [overflow-wrap:anywhere]">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {unloaded.includes('transactions') && rows.length === 0
+        ? <p className="text-sm text-muted-foreground">Your payments did not load.</p>
+        : <Months summary={summary} rows={rows} saves={saves} />}
+      {exclusionsUnreliable && <p className="text-xs text-destructive">Transfers did not load, so moves between your own accounts may be counted here.</p>}
+
+      {linked.map(([title, things]) => things.length > 0 && (
+        <section key={title} aria-label={title} className="flex flex-col gap-2">
+          <h3 className="text-sm font-bold">{title}</h3>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2">
+            {things.map(thing => <ThingLink key={thing} thing={thing} />)}
+          </div>
+        </section>
+      ))}
+      {pages.length > 0 && (
+        <ul className="divide-y divide-border rounded-xl bg-well px-3">
+          {pages.map(([to, label]) => <li key={to}><Link to={to} className={cn(ROW, 'text-sm')}><span className="flex-1">{label}</span><Onward /></Link></li>)}
+        </ul>
+      )}
+
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={() => onEdit(account)}>Edit</Button>
+        <Button type="button" variant="outline" disabled={saving} onClick={() => onToggleClosed(account)}>{account.closedOn ? 'Reopen account' : 'Close account'}</Button>
+        <Button type="button" variant="ghost" className="text-destructive" onClick={() => onDelete(id)}>Delete</Button>
+      </div>
     </div>
   );
 }
 
-/**
- * Mounted only while the RecordInspector dialog is open, keeping closed cards
- * cheap on initial render.
- */
-function AccountInspectorBody({
-  account,
-  transactions,
-  spendingTransactions,
-  exclusionsUnreliable,
-  bills,
-  onEdit,
-  onToggleClosed,
-  onDelete,
-}: {
-  account: BankAccount;
-  transactions: MockTransaction[];
-  spendingTransactions: MockTransaction[];
-  exclusionsUnreliable?: boolean;
-  bills: RecurringBill[];
-  onEdit: () => void;
-  onToggleClosed?: () => void;
-  onDelete: () => void;
-}) {
-  const [range, setRange] = useState<ChartRange>('all');
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string | null>(null);
-  const [showAllMonthTx, setShowAllMonthTx] = useState(false);
-
-  const accountAllTx = useMemo(
-    () => transactions.filter(tx => (tx.bankAccountId || tx.accountId) === account.id),
-    [transactions, account.id],
-  );
-
-  const accountSpendTx = useMemo(
-    () => spendingTransactions.filter(tx => (tx.bankAccountId || tx.accountId) === account.id),
-    [spendingTransactions, account.id],
-  );
-
-  const summary = useMemo(
-    () =>
-      summarizeAccountSpend(accountSpendTx, {
-        openedOn: account.openedOn,
-        allAccountTransactions: accountAllTx,
-      }),
-    [accountSpendTx, account.openedOn, accountAllTx],
-  );
-
-  const recentRecords = useMemo(
-    () => [...accountAllTx].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8),
-    [accountAllTx],
-  );
-
-  const scheduled = useMemo(
-    () => bills.filter(bill => bill.linkedAccountId === account.id),
-    [bills, account.id],
-  );
-
-  const visibleMonthly = useMemo(() => {
-    if (typeof range === 'number') {
-      const prefix = `${range}-`;
-      return summary.monthly.filter(m => m.key.startsWith(prefix));
-    }
-    if (range === '12m') return summary.monthly.slice(-12);
-    if (range === '24m') return summary.monthly.slice(-24);
-    return summary.monthly;
-  }, [summary.monthly, range]);
-
-  const activeMonthKey = useMemo(
-    () => (selectedMonthKey && visibleMonthly.some(m => m.key === selectedMonthKey) ? selectedMonthKey : null),
-    [selectedMonthKey, visibleMonthly],
-  );
-
-  const activeMonth = useMemo(
-    () => (activeMonthKey ? visibleMonthly.find(m => m.key === activeMonthKey) ?? null : null),
-    [activeMonthKey, visibleMonthly],
-  );
-
-  const activeMonthTx = useMemo(() => {
-    if (!activeMonthKey) return [];
-    const prefix = `${activeMonthKey}-`;
-    return accountSpendTx
-      .filter(tx => tx.amount > 0 && tx.date.startsWith(prefix))
-      .sort((a, b) => b.amount - a.amount || b.date.localeCompare(a.date));
-  }, [accountSpendTx, activeMonthKey]);
-
-  const selectedYearSummary = useMemo(
-    () => (typeof range === 'number' ? summary.yearly.find(y => y.year === range) ?? null : null),
-    [range, summary.yearly],
-  );
-
-  const maxYearlySpend = useMemo(
-    () => summary.yearly.reduce((max, y) => Math.max(max, y.spend), 0),
-    [summary.yearly],
-  );
-
-  const selectRange = (next: ChartRange) => {
-    setRange(next);
-    setShowAllMonthTx(false);
-  };
-
-  const toggleMonth = (key: string) => {
-    setSelectedMonthKey(prev => (prev === key ? null : key));
-    setShowAllMonthTx(false);
-  };
-
-  const showRangeToggle = summary.monthly.length > 12;
-  const isSingleYearView = typeof range === 'number';
+/** Six months as columns with their amounts on them, the payments behind the one pressed, and every year under them. */
+function Months({ summary, rows, saves }: { summary: AccountSpendSummary; rows: readonly MockTransaction[]; saves: boolean }) {
+  const { monthly, yearly, peakMonth } = summary;
+  // Counted back from the newest month, so payments that arrive while the card is open do not move it.
+  const [back, setBack] = useState(0);
+  const [picked, setPicked] = useState<string>();
+  if (monthly.length === 0) {
+    return <p className="text-sm text-muted-foreground">{saves ? 'Nothing has come in from outside your own accounts.' : 'Nothing spent from here yet.'}</p>;
+  }
+  const end = Math.max(Math.min(WINDOW, monthly.length), monthly.length - back);
+  const shown = monthly.slice(Math.max(0, end - WINDOW), end);
+  const on = shown.find(m => m.key === picked) ?? [...shown].reverse().find(m => m.txCount > 0) ?? shown[shown.length - 1]!;
+  const top = Math.max(...shown.map(m => m.spend), 1);
+  const most = Math.max(...yearly.map(y => y.spend), 1);
+  const show = (to: number) => { setBack(monthly.length - Math.min(monthly.length, Math.max(WINDOW, to))); setPicked(undefined); };
+  const from = shown[0]!;
+  const to = shown[shown.length - 1]!;
+  const payments = rows
+    .filter(tx => tx.amount > 0 && tx.date.startsWith(on.key))
+    .sort((a, b) => b.amount - a.amount || b.date.localeCompare(a.date));
 
   return (
     <>
-      <dl className="grid grid-cols-2 gap-4 text-sm">
-        <div>
-          <dt className="text-xs text-muted-foreground">
-            {summary.tenure?.source === 'opened' ? 'Account age' : 'Tracked history'}
-          </dt>
-          <dd className="mt-1 tabular-nums">
-            {summary.tenure ? (
-              <>
-                <span className="font-medium">{summary.tenure.label}</span>
-                <span className="block text-xs text-muted-foreground mt-1">
-                  {summary.tenure.source === 'opened' ? 'Opened ' : 'First tx '}
-                  {formatIsoMonthYear(summary.tenure.since)}
-                </span>
-              </>
-            ) : (
-              <span className="text-muted-foreground">Not set</span>
-            )}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted-foreground">Annual fee</dt>
-          <dd className="mt-1 tabular-nums">{formatGBP(account.annualFee)}</dd>
-        </div>
-        {account.type === 'credit' && (
-          <div>
-            <dt className="text-xs text-muted-foreground">Credit limit</dt>
-            <dd className="mt-1 tabular-nums">
-              {account.creditLimit == null ? 'Not known' : formatGBP(account.creditLimit)}
-            </dd>
-          </div>
-        )}
-        <div>
-          <dt className="text-xs text-muted-foreground">Used for</dt>
-          <dd className="mt-1 break-words">{account.useCase || 'Not specified'}</dd>
-        </div>
-      </dl>
-
-      {summary.spendTxCount > 0 && (
-        <section aria-label="Spending summary" className="space-y-3">
-          <div className="flex items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold">Spending overview</h3>
-            <span className="text-xs text-muted-foreground tabular-nums">
-              {summary.spendTxCount.toLocaleString()} {summary.spendTxCount === 1 ? 'spend' : 'spends'}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-well p-3 min-w-0">
-              <p className="text-xs text-muted-foreground">All-time spend</p>
-              <p className="mt-1 text-base font-semibold tabular-nums break-words">
-                {formatGBP(summary.allTimeSpend)}
-              </p>
-              {summary.monthly.length > 0 && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Since {summary.monthly[0].label}
-                </p>
-              )}
-            </div>
-            <div className="rounded-xl bg-well p-3 min-w-0">
-              <p className="text-xs text-muted-foreground">{summary.thisYear} spend</p>
-              <p className="mt-1 text-base font-semibold tabular-nums break-words">
-                {formatGBP(summary.thisYearSpend)}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">Year to date</p>
-            </div>
-            <div className="rounded-xl bg-well p-3 min-w-0">
-              <p className="text-xs text-muted-foreground">Avg / month</p>
-              <p className="mt-1 text-base font-semibold tabular-nums break-words">
-                {formatGBP(summary.avgMonthlySpend)}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground tabular-nums">
-                Across {summary.trackedMonths} {summary.trackedMonths === 1 ? 'month' : 'months'}
-              </p>
-            </div>
-            <div className="rounded-xl bg-well p-3 min-w-0">
-              <p className="text-xs text-muted-foreground">Highest month</p>
-              <p className="mt-1 text-base font-semibold tabular-nums break-words">
-                {summary.peakMonth ? formatGBP(summary.peakMonth.spend) : '—'}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {summary.peakMonth ? summary.peakMonth.label : 'No spend'}
-              </p>
-            </div>
-          </div>
-          {exclusionsUnreliable && (
-            <p className="text-xs text-muted-foreground">
-              Transfer exclusions did not load; totals may include internal transfers.
+      <section aria-label={saves ? 'Paid in each month' : 'Spent each month'} className="flex flex-col gap-2">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold">{saves ? 'Paid in' : 'Spent'} each month</h3>
+            <p aria-live="polite" className="text-xs text-muted-foreground">
+              {from.key === to.key ? from.label : `${from.key.slice(0, 4) === to.key.slice(0, 4) ? from.label.slice(0, 3) : from.label} to ${to.label}`}{saves && ', your own transfers left out'}
             </p>
-          )}
-        </section>
-      )}
-
-      {visibleMonthly.length > 0 && (
-        <section aria-label="Monthly spending" className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold">
-                {isSingleYearView ? `${range} monthly spending` : 'Monthly spending'}
-              </h3>
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {selectedYearSummary
-                  ? `${formatGBP(selectedYearSummary.spend)} total · ${formatGBP(selectedYearSummary.avgMonthlySpend)}/mo`
-                  : `${visibleMonthly[0].label} – ${visibleMonthly[visibleMonthly.length - 1].label}`}
-              </p>
-            </div>
-            {showRangeToggle && (
-              <div className="inline-flex rounded-xl bg-well p-1" role="group" aria-label="Monthly chart range">
-                {(
-                  [
-                    { id: 'all', label: 'All' },
-                    ...(summary.monthly.length > 24 ? [{ id: '24m' as const, label: '24M' }] : []),
-                    { id: '12m', label: '12M' },
-                  ] as const
-                ).map(opt => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={range === opt.id}
-                    onClick={() => selectRange(opt.id)}
-                    className={cn(
-                      'rounded-md px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      range === opt.id
-                        ? 'bg-background text-foreground shadow-xs'
-                        : 'text-muted-foreground hover:text-foreground',
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
-
-          {summary.yearly.length > 1 && (
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by year">
-              {summary.yearly.map(y => {
-                const active = range === y.year;
-                return (
-                  <button
-                    key={y.year}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => selectRange(active ? 'all' : y.year)}
-                    className={cn(
-                      'rounded-full border px-3 py-1 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      active
-                        ? 'border-primary/60 bg-primary/15 text-foreground font-medium'
-                        : 'border-border/60 bg-muted/20 text-muted-foreground hover:border-border hover:text-foreground',
-                    )}
-                  >
-                    {y.year}
-                  </button>
-                );
-              })}
-            </div>
+          {monthly.length > WINDOW && (
+            <span className="-mr-3 flex shrink-0">
+              {([[-WINDOW, 'Earlier months', ChevronLeft, end > WINDOW], [WINDOW, 'Later months', ChevronRight, end < monthly.length]] as const).map(([by, label, Icon, can]) => (
+                <button key={label} type="button" aria-label={label} aria-disabled={!can} onClick={() => { if (can) show(end + by); }} className={cn('grid size-11 place-items-center rounded-full', PRESS, !can && 'opacity-30')}>
+                  <Icon className="size-4" aria-hidden="true" />
+                </button>
+              ))}
+            </span>
           )}
-
-          <div className="h-44 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={visibleMonthly} margin={{ top: 6, right: 6, left: -12, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" opacity={0.5} />
-                <XAxis
-                  dataKey={isSingleYearView ? 'label' : 'shortLabel'}
-                  tickFormatter={isSingleYearView ? (v: string) => v.slice(0, 3) : undefined}
-                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-                  tickLine={false}
-                  axisLine={false}
-                  interval={isSingleYearView ? 0 : 'preserveStartEnd'}
-                  minTickGap={isSingleYearView ? 0 : 24}
-                />
-                <YAxis
-                  tickFormatter={formatCompactGBP}
-                  tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
-                  tickLine={false}
-                  axisLine={false}
-                  width={48}
-                />
-                <Tooltip content={<MonthlyTooltip />} cursor={{ fill: 'hsl(var(--muted))', opacity: 0.45 }} />
-                <Bar
-                  dataKey="spend"
-                  radius={[3, 3, 0, 0]}
-                  isAnimationActive={false}
-                  className="cursor-pointer"
-                  onClick={(entry) => {
-                    const key = (entry as unknown as { key?: string })?.key;
-                    if (key) toggleMonth(key);
-                  }}
-                >
-                  {visibleMonthly.map(item => (
-                    <Cell
-                      key={item.key}
-                      fill="hsl(var(--primary))"
-                      fillOpacity={item.key === (activeMonthKey ?? visibleMonthly.at(-1)?.key) ? 1 : 0.3}
-                    />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-
-          {visibleMonthly.length <= 12 && (
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Inspect a month">
-              {visibleMonthly.map(item => {
-                const active = activeMonthKey === item.key;
-                const empty = item.txCount === 0;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    aria-pressed={active}
-                    disabled={empty}
-                    onClick={() => toggleMonth(item.key)}
-                    className={cn(
-                      'rounded-md border px-2 py-1 text-xs tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      active
-                        ? 'border-primary/60 bg-primary/15 text-foreground font-medium'
-                        : empty
-                          ? 'border-border/30 text-muted-foreground/40 cursor-not-allowed'
-                          : 'border-border/50 bg-muted/20 text-muted-foreground hover:border-border hover:text-foreground',
-                    )}
-                  >
-                    {item.label.slice(0, 3)}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {activeMonth && (
-            <div className="rounded-xl bg-well p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold">
-                    {activeMonth.label} · <span className="tabular-nums">{formatGBP(activeMonth.spend)}</span>
-                  </p>
-                  <p className="text-xs text-muted-foreground tabular-nums">
-                    {activeMonth.txCount} {activeMonth.txCount === 1 ? 'spend' : 'spends'} (largest first)
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs text-muted-foreground"
-                  onClick={() => setSelectedMonthKey(null)}
-                >
-                  Clear
-                </Button>
-              </div>
-              {activeMonthTx.length > 0 ? (
-                <>
-                  <ul className="divide-y divide-border">
-                    {(showAllMonthTx ? activeMonthTx : activeMonthTx.slice(0, MONTH_TX_INITIAL)).map(tx => (
-                      <li key={tx.id} className="py-2 flex justify-between gap-3 text-xs">
-                        <span className="min-w-0 break-words">
-                          {tx.name}
-                          <span className="block text-muted-foreground mt-1">
-                            {tx.date}{tx.category ? ` · ${tx.category}` : ''}
-                          </span>
-                        </span>
-                        <span className="tabular-nums shrink-0 font-medium">{formatGBP(tx.amount)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  {activeMonthTx.length > MONTH_TX_INITIAL && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs text-primary"
-                      onClick={() => setShowAllMonthTx(v => !v)}
-                    >
-                      {showAllMonthTx ? 'Show fewer' : `Show all ${activeMonthTx.length}`}
-                    </Button>
-                  )}
-                </>
-              ) : (
-                <p className="text-xs text-muted-foreground">No spending transactions recorded in this month.</p>
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
-      {summary.yearly.length > 0 && (
-        <section aria-label="Yearly spending" className="space-y-3">
-          <h3 className="text-sm font-semibold">Yearly spend</h3>
-          <ul className="space-y-2">
-            {summary.yearly.map(row => {
-              const pct = maxYearlySpend > 0 ? Math.max(2, Math.round((row.spend / maxYearlySpend) * 100)) : 0;
-              const active = range === row.year;
-              return (
-                <li key={row.year}>
-                  <button
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => selectRange(active ? 'all' : row.year)}
-                    className={cn(
-                      'w-full rounded-lg p-2 -mx-2 text-left space-y-1 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      active ? 'bg-primary/10' : 'hover:bg-muted/30',
-                    )}
-                  >
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="font-medium tabular-nums">
-                        {row.year}
-                        {row.monthsElapsed < 12 && (
-                          <span className="ml-2 font-normal text-muted-foreground">
-                            ({row.monthsElapsed}m)
-                          </span>
-                        )}
-                      </span>
-                      <span className="tabular-nums text-right">
-                        <span className="font-medium">{formatGBP(row.spend)}</span>
-                        <span className="ml-2 text-muted-foreground">
-                          {formatGBP(row.avgMonthlySpend)}/mo
-                        </span>
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted/60">
-                      <div
-                        className="h-full rounded-full bg-primary/80"
-                        style={{ width: `${row.spend > 0 ? pct : 0}%` }}
-                      />
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
-
-      <section aria-label="Scheduled bills" className="space-y-3">
-        <h3 className="text-sm font-semibold">Scheduled bills</h3>
-        {scheduled.length ? (
-          <ul className="divide-y divide-border">
-            {scheduled.map(bill => (
-              <li key={bill.id} className="py-3 flex justify-between gap-3 text-xs">
-                <span className="min-w-0 break-words">
-                  {bill.name}
-                  <span className="block text-muted-foreground mt-1">
-                    {bill.frequency} · Due day {bill.dueDate} · {bill.isPaid ? 'Paid' : 'Unpaid'}
-                  </span>
-                </span>
-                <span className="tabular-nums shrink-0">{formatGBP(bill.amount)}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-xs text-muted-foreground">No bills linked to this account.</p>
-        )}
+        </div>
+        <div role="group" aria-label="Pick a month" className="flex h-40 gap-1">
+          {shown.map(m => (
+            <button
+              key={m.key} type="button" aria-pressed={m === on} aria-label={`${m.label}: ${formatGBP(m.spend)}`} onClick={() => setPicked(m.key)}
+              className={cn('group flex h-full !min-w-0 max-w-20 flex-1 flex-col items-center justify-end gap-1 rounded-lg text-xs tabular-nums', FOCUS, m === on ? 'font-bold' : 'text-muted-foreground')}
+            >
+              <span className="whitespace-nowrap tracking-tight">{compact(m.spend)}</span>
+              <span
+                className={cn('w-full rounded-t-lg rounded-b transition-colors duration-150', m === on ? 'bg-chart-2' : 'bg-input [@media(hover:hover)_and_(pointer:fine)]:group-hover:bg-muted-foreground/50')}
+                style={{ height: `${Math.max(2, (m.spend / top) * 72)}%` }}
+              />
+              <span>{m.label.slice(0, 3)}</span>
+            </button>
+          ))}
+        </div>
+        <MonthPayments key={on.key} rows={payments} month={on.label} />
       </section>
 
-      <section aria-label="Recent transactions" className="space-y-3">
-        <h3 className="text-sm font-semibold">Recent transactions</h3>
-        {recentRecords.length ? (
-          <ul className="divide-y divide-border">
-            {recentRecords.map(tx => (
-              <li key={tx.id} className="py-3 flex justify-between gap-3 text-xs">
-                <span className="min-w-0 break-words">
-                  {tx.name}
-                  <span className="block text-muted-foreground mt-1">
-                    {tx.date}
-                  </span>
-                </span>
-                <span className="tabular-nums shrink-0">
-                  {tx.amount < 0 ? '+' : '−'}
-                  {formatGBP(Math.abs(tx.amount))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-xs text-muted-foreground">No transactions linked to this account.</p>
-        )}
+      <section aria-label="By year" className="flex flex-col gap-1">
+        <h3 className="text-sm font-bold">By year</h3>
+        <ul className="-mx-2">
+          {yearly.map(y => (
+            <li key={y.year}>
+              <button
+                type="button"
+                aria-label={`${y.year}: ${formatGBP(y.spend)}. Show its months`}
+                onClick={() => show(monthly.reduce((last, m, i) => (m.key.startsWith(`${y.year}-`) ? i + 1 : last), 0))}
+                className={cn('grid min-h-11 w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 text-sm tabular-nums', PRESS)}
+              >
+                {y.year}<ShareBar value={y.spend} of={most} thin /><b>{pounds(y.spend)}</b>
+              </button>
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs tabular-nums text-muted-foreground">
+          {pounds(summary.allTimeSpend)} in all, {pounds(summary.avgMonthlySpend)} a month on average{peakMonth && monthly.length > 1 && `, the most in ${peakMonth.label} (${pounds(peakMonth.spend)})`}
+        </p>
       </section>
-
-      <div className="flex flex-wrap gap-3 border-t pt-4">
-        <DialogClose asChild>
-          <Button onClick={onEdit}>Edit account</Button>
-        </DialogClose>
-        {onToggleClosed && (
-          <DialogClose asChild>
-            <Button variant="outline" onClick={onToggleClosed}>
-              {account.closedOn ? 'Reopen account' : 'Close account'}
-            </Button>
-          </DialogClose>
-        )}
-        <Button variant="ghost" className="text-destructive" onClick={onDelete}>
-          Delete account
-        </Button>
-      </div>
     </>
   );
 }
 
-export function AccountInspector({
-  account,
-  transactions,
-  spendingTransactions,
-  exclusionsUnreliable,
-  bills,
-  onEdit,
-  onToggleClosed,
-  onDelete,
-}: {
-  account: BankAccount;
-  transactions: MockTransaction[];
-  spendingTransactions: MockTransaction[];
-  exclusionsUnreliable?: boolean;
-  bills: RecurringBill[];
-  onEdit: () => void;
-  onToggleClosed?: () => void;
-  onDelete: () => void;
-}) {
-  const wrapperLabel = /\blisa\b/i.test(account.name)
-    ? 'LISA'
-    : /\bisa\b/i.test(account.name)
-      ? 'ISA'
-      : /\b(pension|sipp)\b/i.test(account.name)
-        ? 'Pension'
-        : null;
-  // Sort code + last 4 tell apart same-named accounts at one bank.
-  const identifier = [
-    account.sortCode ? account.sortCode.replace(/(\d{2})(\d{2})(\d{2})/, '$1-$2-$3') : null,
-    account.accountNumberLast4 ? `••${account.accountNumberLast4}` : null,
-  ].filter(Boolean).join(' ');
-  const subtitleParts = [
-    account.issuer,
-    identifier || null,
-    account.type,
-    account.interestRate != null ? `Interest: ${account.interestRate}% AER` : null,
-    wrapperLabel,
-    account.closedOn ? `Closed ${account.closedOn}` : null,
-  ].filter(Boolean);
+const pence = (amount: number) => Math.round(amount * 100);
 
+function MonthPayments({ rows, month }: { rows: readonly MockTransaction[]; month: string }) {
+  const { links } = useThings();
+  const [all, setAll] = useState(false);
+  if (rows.length === 0) return <p className="py-2 text-xs text-muted-foreground">Nothing in {month}.</p>;
+  // A fold of one would only hide what fits in its place.
+  const folded = rows.length <= LISTED + 1 ? [] : rows.slice(LISTED);
+  const list = (some: readonly MockTransaction[]) => some.map(tx => <li key={tx.id}><PaymentRow id={tx.id} /></li>);
+  // A row shows what was paid. The month counts what is left of it after a refund.
+  const paidBack = rows.reduce((sum, tx) => sum + pence(Math.abs(links().payment(tx.id)?.amount ?? tx.amount)) - pence(tx.amount), 0);
   return (
-    <RecordInspector
-      title={account.name}
-      subtitle={subtitleParts.join(' · ')}
-      leading={<BankLogo name={account.issuer || account.name} />}
-      value={formatGBP(account.balance)}
-    >
-      <AccountInspectorBody
-        account={account}
-        transactions={transactions}
-        spendingTransactions={spendingTransactions}
-        exclusionsUnreliable={exclusionsUnreliable}
-        bills={bills}
-        onEdit={onEdit}
-        onToggleClosed={onToggleClosed}
-        onDelete={onDelete}
-      />
-    </RecordInspector>
+    <>
+      <ul>
+        {list(folded.length ? rows.slice(0, LISTED) : rows)}
+        {folded.length > 0 && (
+          <OpenRow
+            open={all}
+            onToggle={() => setAll(open => !open)}
+            face={<span className="flex justify-between gap-3 text-sm text-muted-foreground">{plural(folded.length, 'smaller payment')}<span className="tabular-nums">{formatGBP(folded.reduce((sum, tx) => sum + pence(tx.amount), 0) / 100)}</span></span>}
+          >
+            <ul className="px-2">{list(folded)}</ul>
+          </OpenRow>
+        )}
+      </ul>
+      {paidBack > 0 && <p className="text-xs tabular-nums text-muted-foreground">{formatGBP(paidBack / 100)} of these came back, so the month counts that much less.</p>}
+    </>
   );
 }

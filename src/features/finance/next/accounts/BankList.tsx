@@ -1,0 +1,150 @@
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { creditUse } from '@/lib/finance/alerts';
+import { bankOf, type BankGroup, type HeldAccount } from '@/lib/finance/bank-groups';
+import { formatDayMonth } from '@/lib/format-date';
+import { cn } from '@/lib/utils';
+import { BankLogo } from '../../components/BankLogo';
+import type { BankAccount } from '../../finance-types';
+import { pathForTab } from '../../surfaces';
+import { ShareBar } from '../links/pieces';
+import { OpenRow, ROW } from '../ui';
+import { accountTail, linkNote, linkSentence, owedWord, plural, pounds, type BankLink } from './accounts-model';
+
+const LINE = 'border-t border-border first:border-t-0';
+
+/** What a row that leads to a card or a page ends with. */
+export const Onward = () => <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />;
+
+export const limitUse = (account: BankAccount) =>
+  (account.type === 'credit' ? creditUse([{ id: account.id, name: account.name, balance: account.balance, creditLimit: account.creditLimit ?? null }]) : null);
+
+/** A bank that has stopped sharing, or is about to, and the button that puts it right. */
+export const RenewLine = ({ link, bank, onRenew, busy }: { link: BankLink; bank: string; onRenew: (connectionId: string) => void; busy: boolean }) => (
+  <div className="flex items-center justify-between gap-3 text-xs">
+    <span className="font-medium text-chart-4">{linkSentence(link)}</span>
+    <Button type="button" variant="secondary" size="sm" className="min-h-11 shrink-0 bg-card" disabled={busy} onClick={() => onRenew(link.connectionId)}>
+      {link.state === 'stopped' ? 'Reconnect' : 'Renew'}
+      <span className="sr-only"> {bank} (opens in a new tab)</span>
+    </Button>
+  </div>
+);
+
+/** What is in and what is owed, never one taken from the other. Side by side in a wide card, one over the other in a narrow one. */
+function Amounts({ held, owed, word, children }: { held: number; owed: number; word: string; children?: ReactNode }) {
+  const both = held > 0 && owed > 0;
+  return (
+    <span className="flex shrink-0 flex-col items-end whitespace-nowrap text-right text-sm tabular-nums [@container(min-width:37.5rem)]:grid [@container(min-width:37.5rem)]:grid-cols-[7rem_10rem] [@container(min-width:37.5rem)]:items-center">
+      {(held > 0 || owed === 0) && <b>{pounds(held)}</b>}
+      {owed > 0 && (
+        <span className={cn('text-destructive [@container(min-width:37.5rem)]:col-start-2 [@container(min-width:37.5rem)]:text-sm', both && 'text-xs')}>
+          {pounds(owed)} <span className={cn(!both && '[@container(max-width:21rem)]:block [@container(max-width:21rem)]:text-xs')}>{word}</span>
+        </span>
+      )}
+      {children}
+    </span>
+  );
+}
+
+type Use = ReturnType<typeof limitUse>;
+const UseWords = ({ use }: { use: Use }) => use && <span className="text-xs text-muted-foreground [@container(min-width:37.5rem)]:col-start-2">{use.percent}%<span className="[@container(max-width:21rem)]:hidden"> of {pounds(use.limit)}</span></span>;
+/** The whole width of its row, under the rest of it. */
+const UseBar = ({ use, className }: { use: Use; className?: string }) => use && <span className={cn('basis-full', className)}><ShareBar value={use.owed} of={use.limit} over={use.percent > 100} thin /></span>;
+
+function AccountRow({ row: { account, held, owed }, note, onOpen }: { row: HeldAccount; note?: string; onOpen: (id: string) => void }) {
+  // A closed card has no limit left to use.
+  const use = account.closedOn ? null : limitUse(account);
+  return (
+    <li className={LINE}>
+      <button type="button" onClick={() => onOpen(account.id)} className={cn(ROW, 'flex-wrap gap-y-2')}>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-medium">{account.name}</span>
+          <span className="truncate text-xs text-muted-foreground">{note ?? accountTail(account)}</span>
+        </span>
+        {(!account.closedOn || held > 0 || owed > 0) && <Amounts held={held} owed={owed} word={owedWord(account.type)}><UseWords use={use} /></Amounts>}
+        <Onward />
+        <UseBar use={use} className="[&>span]:bg-card" />
+      </button>
+    </li>
+  );
+}
+
+/** A row that opens its accounts under it. */
+function Fold({ face, above, children }: { face: ReactNode; above?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <OpenRow open={open} onToggle={() => setOpen(o => !o)} face={face}>
+      {above}
+      {/* The box has room of its own, so the first and last rows need less. */}
+      <ul className={cn('-mb-2', above ? 'mt-2 border-t border-border' : '-mt-2')}>{children}</ul>
+    </OpenRow>
+  );
+}
+
+/** Every bank once, with everything it holds under it. */
+export function BankList({ banks, closed, looseShares, links, onOpen, onRenew, renewing }: {
+  banks: readonly BankGroup[];
+  closed: readonly HeldAccount[];
+  /** Shares recorded with no account to stand under. */
+  looseShares: number;
+  links: ReadonlyMap<string, BankLink>;
+  onOpen: (id: string) => void;
+  onRenew: (connectionId: string) => void;
+  renewing: boolean;
+}) {
+  return (
+    <ul>
+      {banks.map(bank => {
+        const link = links.get(bank.key);
+        const note = linkNote(link);
+        const only = bank.accounts.length === 1 ? bank.accounts[0]! : null;
+        const use = only && limitUse(only.account);
+        const face = (
+          <span className="flex min-w-0 flex-1 items-center gap-3">
+            <BankLogo name={bank.name} className="size-10" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-sm font-medium">{bank.name}</span>
+              <span className="flex min-w-0 flex-wrap gap-x-2 text-xs text-muted-foreground">
+                <span className="max-w-full truncate">{only ? only.account.name : plural(bank.accounts.length, 'account')}</span>
+                {note && <span className="font-medium text-chart-4">{note}</span>}
+              </span>
+            </span>
+            <Amounts held={bank.held} owed={bank.owed} word={only ? owedWord(only.account.type) : 'owed'}><UseWords use={use} /></Amounts>
+          </span>
+        );
+        if (only) {
+          return (
+            <li key={bank.key} className={LINE}>
+              <button type="button" onClick={() => onOpen(only.account.id)} className={cn(ROW, 'flex-wrap gap-y-2')}>{face}<Onward /><UseBar use={use} /></button>
+            </li>
+          );
+        }
+        return (
+          <Fold key={bank.key} face={face} above={link && link.state !== 'ok' && <RenewLine link={link} bank={bank.name} onRenew={onRenew} busy={renewing} />}>
+            {bank.accounts.map(row => <AccountRow key={row.account.id} row={row} onOpen={onOpen} />)}
+          </Fold>
+        );
+      })}
+      {looseShares > 0 && (
+        <li className={LINE}>
+          <Link to={pathForTab('investments')} className={cn(ROW, 'text-sm')}>
+            <span className="min-w-0 flex-1 text-muted-foreground">Shares with no account</span>
+            <Amounts held={looseShares} owed={0} word="" />
+            <Onward />
+          </Link>
+        </li>
+      )}
+      {closed.length > 0 && (
+        <Fold face={<span className="text-sm text-muted-foreground">{plural(closed.length, 'closed account')}</span>}>
+          {closed.map(row => {
+            const { account } = row;
+            const note = [account.issuer.trim() && bankOf(account.issuer).name, account.accountNumberLast4 && `••${account.accountNumberLast4}`, `closed ${formatDayMonth(account.closedOn, { withYear: true })}`].filter(Boolean).join(' · ');
+            return <AccountRow key={account.id} row={row} note={note} onOpen={onOpen} />;
+          })}
+        </Fold>
+      )}
+    </ul>
+  );
+}

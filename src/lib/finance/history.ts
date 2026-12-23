@@ -74,5 +74,19 @@ export const netWorthChangeSince = (
   };
 };
 
-/** First day of the month a date falls in, as YYYY-MM-DD. */
-export const startOfMonth = (isoDate: string): string => `${isoDate.slice(0, 7)}-01`;
+/**
+ * Of a change in net worth, what came from income less spending. The rest is
+ * prices and debt moving. `ledger` is the spending ledger, where money out is
+ * positive and the owner's own transfers are already gone.
+ */
+export const splitNetWorthChange = (
+  { previous, latest, absolute }: NetWorthChange,
+  ledger: readonly { date: string; amount: number }[],
+): { saved: number; rest: number } | null => {
+  if (!previous || !latest) return null;
+  let pence = 0;
+  for (const tx of ledger) {
+    if (tx.date > previous.capturedOn && tx.date <= latest.capturedOn) pence -= Math.round(tx.amount * 100);
+  }
+  return { saved: pence / 100, rest: (Math.round(absolute * 100) - pence) / 100 };
+};

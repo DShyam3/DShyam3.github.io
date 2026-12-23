@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { netWorthChangeSince, startOfMonth, type NetWorthPoint } from './history';
+import { netWorthChangeSince, splitNetWorthChange, type NetWorthPoint } from './history';
 
 const p = (capturedOn: string, netWorth: number): NetWorthPoint => ({
   capturedOn, netWorth, assets: 0, liabilities: 0,
@@ -68,12 +68,24 @@ describe('netWorthChangeSince', () => {
   });
 });
 
-describe('startOfMonth', () => {
-  it('anchors to the first of the same month', () => {
-    expect(startOfMonth('2026-09-17')).toBe('2026-09-01');
+describe('splitNetWorthChange', () => {
+  const change = netWorthChangeSince([p('2026-10-31', 1000), p('2026-12-23', 1500.5)], '2026-10-31');
+
+  it('splits a change into money saved and everything else', () => {
+    const ledger = [
+      { date: '2026-10-31', amount: -900 }, // already in the figure compared against
+      { date: '2026-11-28', amount: -2000 },
+      { date: '2026-12-05', amount: 1700.25 },
+      { date: '2026-12-24', amount: 50 }, // not happened yet
+    ];
+    expect(splitNetWorthChange(change, ledger)).toEqual({ saved: 299.75, rest: 200.75 });
   });
 
-  it('is already the first when given the first', () => {
-    expect(startOfMonth('2026-01-01')).toBe('2026-01-01');
+  it('reads spending more than came in as less than nothing saved', () => {
+    expect(splitNetWorthChange(change, [{ date: '2026-11-01', amount: 100 }])).toEqual({ saved: -100, rest: 600.5 });
+  });
+
+  it('has nothing to split with one point', () => {
+    expect(splitNetWorthChange(netWorthChangeSince([p('2026-12-23', 1)], '2026-01-01'), [])).toBeNull();
   });
 });

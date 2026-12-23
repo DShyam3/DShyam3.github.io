@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
+import type { BankAccount, TrueLayerConnection } from '../../finance-types';
+import { accountTail, bankLink, compact, datedPoints, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, spacedMilestones, splitWords, wholeCash } from './accounts-model';
+
+const NOW = Date.parse('2026-12-23T12:00:00Z');
+const connection = (id: string, provider_name: string, consent_expires_at: string | null, created_at?: string): TrueLayerConnection => ({
+  id, provider_id: id, provider_name, provider_logo_uri: null, consent_expires_at, last_synced_at: null, backfilled_from: null, backfill_complete: true, expires_at: null, created_at,
+});
+const point = (month: string, netWorth: number): NetWorthHistoryPoint => ({ month, netWorth, assets: netWorth, liabilities: 0, source: 'reconstructed' });
+
+describe('amounts', () => {
+  it('rounds to whole pounds, but never makes a small debt nothing', () => {
+    expect([1234.56, -85.4, 0, 0.3, -0.3].map(pounds)).toEqual(['£1,235', '−£85', '£0', '£0.30', '−£0.30']);
+  });
+  it('fits a column', () => expect([0, 0.42, 0.996, 949.6, 999.7, 1000, 1240, 9940, 12_600].map(compact)).toEqual(['£0', '42p', '£1', '£950', '£1k', '£1k', '£1.2k', '£9.9k', '£13k']));
+});
+
+describe('wholeCash', () => {
+  const account = (type: BankAccount['type'], balance: number): BankAccount => ({ id: type, name: type, type, issuer: 'Larkfield', balance, annualFee: 0 });
+  it('adds up as shown, with cards and overdrafts owed', () => {
+    expect(wholeCash([account('checking', 100.5), account('credit', -50.4)])).toEqual({ cash: 101, owed: 50, net: 51 });
+    expect(wholeCash([account('checking', -85.5), account('savings', 20), account('credit', -10), account('investment', 900)])).toEqual({ cash: 20, owed: 96, net: -76 });
+  });
+});
+
+describe('accountTail', () => {
+  it('says only what is known', () => {
+    const account = { id: 'a', name: 'Saver', type: 'savings', issuer: 'Larkfield', balance: 1, annualFee: 0 } as BankAccount;
+    expect(accountTail(account)).toBe('Savings');
+    expect(accountTail({ ...account, interestRate: 0, accountNumberLast4: '2041' })).toBe('Savings · 0% · ••2041');
+    expect(accountTail({ ...account, type: 'investment', name: 'Workplace pension' })).toBe('Pension');
+  });
+});
+
+describe('bank links', () => {
+  it('tells stopped, ending and working apart', () => {
+    const states = ['2026-12-02T09:00:00Z', '2026-12-24T09:00:00Z', '2027-01-06T12:00:00Z', '2027-01-07T12:00:00Z'].map(end => bankLink(connection('c', 'Lark', end), NOW));
+    expect(states.map(s => [s.state, s.daysLeft])).toEqual([['stopped', 0], ['soon', 1], ['soon', 14], ['ok', 15]]);
+    expect(states.slice(0, 2).map(linkNote)).toEqual(['stopped 2 Dec', 'renew soon']);
+    expect(states.slice(0, 2).map(linkSentence)).toEqual(['Stopped sharing on 2 Dec', 'Sharing ends in 1 day']);
+  });
+  it('counts 90 days from the start where the bank gave no end, and claims nothing without either', () => {
+    expect(bankLink(connection('c', 'Lark', null, '2026-09-28T12:00:00Z'), NOW)).toMatchObject({ state: 'soon', daysLeft: 4 });
+    expect(bankLink(connection('c', 'Lark', null), NOW)).toMatchObject({ state: 'ok', daysLeft: null });
+  });
+  it('finds a bank by any of its names and keeps the link that ends first', () => {
+    const links = linksByBank([
+      connection('later', 'uk-ob-barclays', '2027-03-01T00:00:00Z'), connection('first', 'Barclays Personal', '2026-12-30T00:00:00Z'), connection('none', 'Barclays', null),
+    ], NOW);
+    expect([...links].map(([key, link]) => [key, link.connectionId])).toEqual([['barclays', 'first']]);
+  });
+});
+
+describe('net worth words', () => {
+  it('dates each month at its last day and the running one today', () => {
+    expect(datedPoints([point('2026-02', 1), point('2026-12', 2)], '2026-12-23').map(p => p.capturedOn)).toEqual(['2026-02-28', '2026-12-23']);
+  });
+  it('says where a change came from, either way', () => {
+    expect(splitWords({ saved: 5200, rest: 4400 }, true)).toBe('£5,200 saved, £4,400 from markets and debt');
+    expect(splitWords({ saved: -200, rest: -300 }, true)).toBe('£200 more spent than came in, £300 lost to markets and debt');
+  });
+  it('names no cause when the start was worked back, and nothing when nothing is left over', () => {
+    expect(splitWords({ saved: 3000, rest: -5000 }, false)).toBe('£3,000 saved, −£5,000 other changes');
+    expect(splitWords({ saved: 3000, rest: 0.02 }, false)).toBe('£3,000 saved');
+  });
+  it('keeps milestones far enough apart to read', () => {
+    const series = Array.from({ length: 10 }, (_, i) => point(`2026-${String(i + 1).padStart(2, '0')}`, i));
+    const at = (month: string, netWorth = Number(month.slice(5)) - 1) => ({ month, kind: 'new_level' as const, level: 10_000, netWorth });
+    const kept = (...milestones: ReturnType<typeof at>[]) => spacedMilestones(milestones, series).map(m => m.month);
+    expect(kept(at('2026-01'), at('2026-05'), at('2026-07'), at('2026-08'), at('2020-01'))).toEqual(['2026-08', '2026-05', '2026-01']);
+    // Level with each other, words side by side need more room, and words that face need nearly all of it.
+    expect(kept(at('2026-06', 9), at('2026-10', 9))).toEqual(['2026-10']);
+    expect(kept(at('2026-02', 9), at('2026-10', 9))).toEqual(['2026-10']);
+    expect(kept(at('2026-01', 9), at('2026-10', 9))).toEqual(['2026-10', '2026-01']);
+  });
+  it('names a milestone in a few words', () => {
+    expect(milestoneLabel({ month: '2026-03', kind: 'new_level', level: -10_000, netWorth: 0 })).toBe('−£10k Mar 2026');
+    expect(milestoneLabel({ month: '2026-03', kind: 'crossed_zero', level: 0, netWorth: 0 })).toBe('Above £0 Mar 2026');
+    expect(milestoneLabel({ month: '2026-03', kind: 'largest_rise', level: 4210, netWorth: 0 })).toBe('+£4.2k Mar 2026');
+  });
+});
