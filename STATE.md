@@ -31,7 +31,6 @@ Income on one page. `REHAUL_PLAN.md`, "Finance redesign — what is left", items
 - Owner to pick the price source for investments (blocks Net worth).
 - Owner: Supabase's Postgres minor upgrade from the dashboard. Not offered on 2026-12-21; raise again from January 2027 with a fresh copy. Afterwards `supabase link`, then rebuild the local stack.
 - Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top shops on Shops.
-- Owner's yes needed to delete 19 unused Finance PDFs (1.75 MB, same MD5 as payslip PDFs in use). Nothing deleted.
 - Owner must supply the employer pension amounts for three hosted payslips this tax year; they are pictures with no employer share.
 ## Not checked
 - The new Finance pages and logos with the owner's real data, in Safari, or on a real iPhone (touch drag on the leave calendar, card animations, the calendar's page turn).
