@@ -108,8 +108,9 @@ describe('round trip: a stored row read back through the load is the same row', 
     const saved = contributionRow({ contribution: contributionFromRow(contribution), goalId: 'g1' }, PROFILE);
     expect(contributionRow({ contribution: contributionFromRow(saved as never), goalId: 'g1' }, PROFILE)).toEqual(saved);
 
-    const membership = { id: 'm1', name: 'Amex Plat', type: 'card', status: null, annual_fee: null, use_case: null } as never;
+    const membership = { id: 'm1', name: 'Amex Plat', type: 'card', status: null, annual_fee: null, use_case: null, renews_on: '2027-01-14' } as never;
     const m = membershipRow(membershipFromRow(membership), PROFILE);
+    expect(m.renews_on).toBe('2027-01-14');
     expect(membershipRow(membershipFromRow(m as never), PROFILE)).toEqual(m);
   });
 

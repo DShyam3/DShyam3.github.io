@@ -2147,7 +2147,7 @@ function useProvideFinanceData() {
             .order('occurred_on', { ascending: false })
             .order('id', { ascending: true })
             .range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_memberships').select('id, is_default, name, type, status, annual_fee, use_case', { count: 'exact' }))
+          selectAllPages((from, to) => scoped(supabase.from('finance_memberships').select('id, is_default, name, type, status, annual_fee, use_case, renews_on', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_debts').select('id, is_default, name, type, lender, original_amount, balance, interest_rate, min_payment, start_date, course_end_date, payoff_date, repayment_type, student_loan_plan, write_off_years, draws, rate_periods, final_payment, notes, emoji, color', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
