@@ -17,7 +17,6 @@ describe('answerFinanceQuestion', () => {
     netWorth: reconstructNetWorthHistory({
       accounts: [{ id: 'a', balance: 5000, type: 'checking' }],
       allTransactions: [],
-      spendingLedger: ledger,
       holdingsValue: 0,
       debts: [],
       includeStudentLoan: false,

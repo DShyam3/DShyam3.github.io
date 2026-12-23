@@ -244,6 +244,11 @@
     text-wrap: pretty;
   }
 
+  /* Without this the browser draws a dark calendar icon on a dark date box. */
+  .dark :is(input[type="date"], input[type="month"], input[type="time"]) {
+    color-scheme: dark;
+  }
+
   /* Subtle image outlines for consistent depth */
   img {
     outline: 1px solid rgba(0, 0, 0, 0.1);

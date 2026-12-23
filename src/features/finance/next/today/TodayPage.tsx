@@ -36,10 +36,10 @@ export default function TodayPage({ review }: { review: ReviewLists }) {
   const alerts = useFinanceAlerts(today, review);
 
   // These read the whole ledger, and the alerts are a new list on every render, so they are kept apart from them.
-  // Without the hidden list, a suggestion already dismissed would come back.
+  // Without the hidden list, a suggestion already dismissed would come back. Budgets hides its card too while own transfers may be counted as spending.
   const rebalance = useMemo(
-    () => (hiddenSuggestionsFailed ? null : detectBudgetDrift(budgetCategories, categoryLedger, today, dismissedSuggestions)),
-    [hiddenSuggestionsFailed, budgetCategories, categoryLedger, today, dismissedSuggestions],
+    () => (hiddenSuggestionsFailed || exclusionsUnreliable ? null : detectBudgetDrift(budgetCategories, categoryLedger, today, dismissedSuggestions)),
+    [hiddenSuggestionsFailed, exclusionsUnreliable, budgetCategories, categoryLedger, today, dismissedSuggestions],
   );
   const insights = useMemo(
     () => (hiddenSuggestionsFailed ? [] : deriveFinanceInsights(ledger, detectSubscriptionLifecycles(ledger, today).subscriptions, today, dismissedSuggestions)),

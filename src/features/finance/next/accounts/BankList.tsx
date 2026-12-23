@@ -32,14 +32,14 @@ export const RenewLine = ({ link, bank, onRenew, busy }: { link: BankLink; bank:
   </div>
 );
 
-/** What is in and what is owed, never one taken from the other. Side by side in a wide card, one over the other in a narrow one. */
+/** What is in and what is owed, never one taken from the other. */
 function Amounts({ held, owed, word, children }: { held: number; owed: number; word: string; children?: ReactNode }) {
   const both = held > 0 && owed > 0;
   return (
-    <span className="flex shrink-0 flex-col items-end whitespace-nowrap text-right text-sm tabular-nums [@container(min-width:37.5rem)]:grid [@container(min-width:37.5rem)]:grid-cols-[7rem_10rem] [@container(min-width:37.5rem)]:items-center">
+    <span className="flex shrink-0 flex-col items-end whitespace-nowrap text-right text-sm tabular-nums">
       {(held > 0 || owed === 0) && <b>{pounds(held)}</b>}
       {owed > 0 && (
-        <span className={cn('text-destructive [@container(min-width:37.5rem)]:col-start-2 [@container(min-width:37.5rem)]:text-sm', both && 'text-xs')}>
+        <span className={cn('text-destructive', both && 'text-xs')}>
           {pounds(owed)} <span className={cn(!both && '[@container(max-width:21rem)]:block [@container(max-width:21rem)]:text-xs')}>{word}</span>
         </span>
       )}
@@ -49,7 +49,7 @@ function Amounts({ held, owed, word, children }: { held: number; owed: number; w
 }
 
 type Use = ReturnType<typeof limitUse>;
-const UseWords = ({ use }: { use: Use }) => use && <span className="text-xs text-muted-foreground [@container(min-width:37.5rem)]:col-start-2">{use.percent}%<span className="[@container(max-width:21rem)]:hidden"> of {pounds(use.limit)}</span></span>;
+const UseWords = ({ use }: { use: Use }) => use && <span className="text-xs text-muted-foreground">{use.percent}%<span className="[@container(max-width:21rem)]:hidden"> of {pounds(use.limit)}</span></span>;
 /** The whole width of its row, under the rest of it. */
 const UseBar = ({ use, className }: { use: Use; className?: string }) => use && <span className={cn('basis-full', className)}><ShareBar value={use.owed} of={use.limit} over={use.percent > 100} thin /></span>;
 

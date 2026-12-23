@@ -1095,7 +1095,7 @@ export function TaxIncomeSettingsDialog({
                     onClick={() => setExpandedSection(expandedSection === 'bureaus' ? 'none' : 'bureaus')}
                     className="w-full flex items-center justify-between p-3 bg-muted/10 text-xs font-semibold hover:bg-muted/60 transition-colors text-left"
                   >
-                    <span className="flex items-center gap-2"><ShieldAlert className="w-3.5 h-3.5 text-primary" /> Credit Bureau Gauges</span>
+                    <span className="flex items-center gap-2"><ShieldAlert className="w-3.5 h-3.5 text-primary" /> Credit bureaus</span>
                     <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${expandedSection === 'bureaus' ? 'rotate-180' : ''}`} />
                   </button>
                   {expandedSection === 'bureaus' && (

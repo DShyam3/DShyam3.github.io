@@ -4,8 +4,8 @@
  * Walks backwards from each account's anchored current balance using settled
  * transactions so the owner gets a monthly 2020-now net worth curve even before
  * nightly snapshots existed. Clearly separates verified snapshots from
- * reconstructed points, supports toggling Student Loan debt, computes savings
- * vs. valuation attribution, and tracks UK £20k ISA & £60k Pension allowances.
+ * reconstructed points, supports toggling Student Loan debt, and tracks UK £20k
+ * ISA & £60k Pension allowances.
  */
 
 import type { BankAccount, MockTransaction } from './types';
@@ -22,20 +22,12 @@ export interface NetWorthHistoryPoint {
   source: 'snapshot' | 'reconstructed';
 }
 
-export interface NetWorthAttribution {
-  periodMonths: number;
-  netWorthDelta: number;
-  fromSavings: number;
-  fromMarketAndDebt: number;
-}
-
 export interface HistoricalNetWorthResult {
   series: NetWorthHistoryPoint[];
   currentNetWorth: number;
   currentAssets: number;
   currentLiabilities: number;
   studentLoanBalance: number;
-  attribution12m: NetWorthAttribution | null;
 }
 
 export interface UkTaxWrapperProgress {
@@ -83,8 +75,6 @@ export function reconstructNetWorthHistory(params: {
   accounts: readonly Pick<BankAccount, 'id' | 'balance' | 'type' | 'openedOn'>[];
   /** Full transaction ledger INCLUDING transfers (because transfers move real account balances). */
   allTransactions: readonly Pick<MockTransaction, 'amount' | 'date' | 'bankAccountId' | 'accountId'>[];
-  /** Transfer-excluded spending ledger (used for Savings vs Market attribution). */
-  spendingLedger: readonly Pick<MockTransaction, 'amount' | 'date'>[];
   holdingsValue: number;
   debts: readonly { balance: number; type: string }[];
   snapshots?: readonly NetWorthPoint[];
@@ -94,7 +84,6 @@ export function reconstructNetWorthHistory(params: {
   const {
     accounts,
     allTransactions,
-    spendingLedger,
     holdingsValue,
     debts,
     snapshots = [],
@@ -205,37 +194,12 @@ export function reconstructNetWorthHistory(params: {
 
   const latest = series[series.length - 1] ?? { netWorth: 0, assets: 0, liabilities: 0 };
 
-  // 12-month attribution: Savings (income - spend) vs residual (market/debt)
-  let attribution12m: NetWorthAttribution | null = null;
-  if (series.length >= 2) {
-    const lookbackIdx = Math.max(0, series.length - 13);
-    const base = series[lookbackIdx]!;
-    const periodMonths = series.length - 1 - lookbackIdx;
-    const netWorthDelta = round2(latest.netWorth - base.netWorth);
-    const startCutoff = `${base.month}-31`;
-    let fromSavings = 0;
-    for (const tx of spendingLedger) {
-      if (tx.date > startCutoff && tx.date <= today) {
-        // Income is negative, spend is positive -> savings = -tx.amount
-        fromSavings -= tx.amount;
-      }
-    }
-    fromSavings = round2(fromSavings);
-    attribution12m = {
-      periodMonths,
-      netWorthDelta,
-      fromSavings,
-      fromMarketAndDebt: round2(netWorthDelta - fromSavings),
-    };
-  }
-
   return {
     series,
     currentNetWorth: latest.netWorth,
     currentAssets: latest.assets,
     currentLiabilities: latest.liabilities,
     studentLoanBalance,
-    attribution12m,
   };
 }
 

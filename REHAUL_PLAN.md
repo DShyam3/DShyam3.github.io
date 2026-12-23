@@ -202,18 +202,19 @@ Every goal has two stages. **Mock-up:** two options on one private artifact page
 - One app, not six pages. The owner, picking Plan: "change some of the other responses I have given on others so everything is cohesive throughout the page", "And the app". Every list opens through `OpenRow` in `next/ui.tsx` (*Rows that open* in `DESIGN_SYSTEM.md`). Where a mock-up differs, the shared row wins: Budgets does not tint the row, Credit reports puts the chevron at the right edge and the detail in the box, and the Student loan rows open in place instead of in a card. The Simulator stays its own page.
 - Shared, so read but never edited: `FinanceDataContext.tsx`, `next/ui.tsx`, `next/links/`, `components/{SurfaceHero,BalanceRecords,DebtFormDialog,MerchantAvatar,BankLogo}.tsx`, `src/theme/`, `tailwind.config.ts`, and all documents. A change one of them needs goes in the final report.
 - *Card look* and the chart rules in `DESIGN_SYSTEM.md`, and the owner's three corrections of December 2026: no wasted space on a phone, no picture that needs decoding, no amount broken across lines.
+- "It should also look good on other screens not just phone" (the owner, 2026-12-23). Look at 320, 440, 820, 1280, 1440 and 1920px. Use the width with columns; keep a figure at the right edge of its row, never floating with a gap beside it.
 - Every figure comes from code that already exists or a tested module under `src/lib/finance/`.
 - A made-up local profile with its own id, deleted afterwards. Never the owner's figures, never a hosted write.
 - Its own worktree and branch, committed there. Not pushed, not merged.
 
-**Joining them.** One session merges the finished branches, makes the shared changes they asked for, rewrites the documents once, runs every check and the `reviewer`, and asks the owner before pushing.
+**Joining them.** One session merges the finished branches, makes the shared changes they asked for, rewrites the documents once, runs every check and the `reviewer`, then pushes. The owner said yes on 2026-12-23 to joining, to the renewal date on the live database, and to going live once all six are ready.
 
 **After the six, in order.**
 a. **Investment prices** (8.H). The owner picks the price source.
 b. **The card look for the rest of the site.** Rounder corners and softer shadows only; the site's colours and fonts stay.
 c. **The money calendar in Apple and Google Calendar.** Asked for by the owner for later (2026-12-22). A read-only `.ics` feed from an edge function at a secret, replaceable link, subscribed to once in each app. Every entry needs a fixed id (`bill-<id>-<date>`, `pay-<date>`) so a change moves it rather than doubling it, and links back with `?day=YYYY-MM-DD`, which the calendar already reads. The rules in `money-calendar.ts` are pure, so the function can share them. Owner to decide whether amounts go in or only names, because anyone with the link can read it. Google refreshes a subscribed calendar slowly, up to about a day.
 
-**Known faults to settle on the way.** Goal 2: "Left this month" on What if takes off every bill not ticked by hand, bank payments or not, so it reads lower than Bills; give `useFinanceTotals` the evidence the other pages use. What if and the chat also still total budget lines from their typed "usual cost", where Spending and Today use payments. Goal 3: `computeLiquidCash` in `pacing.ts` counts an overdrawn account as £0, so "Net liquid cash" on Accounts reads too high; fix it with a test. `netWorthParts`, `netWorthChangeSince` and `startOfMonth` are kept unused for Net worth; use them or delete them. Goal 5: a logo for a company the site does not know yet needs a line in the logo function and a deploy, which needs the owner's yes; until then it shows initials.
+**Known faults to settle on the way.** Goal 2: "Left this month" on What if takes off every bill not ticked by hand, bank payments or not, so it reads lower than Bills; give `useFinanceTotals` the evidence the other pages use. What if and the chat also still total budget lines from their typed "usual cost", where Spending and Today use payments. Goal 5: a logo for a company the site does not know yet needs a line in the logo function and a deploy, which needs the owner's yes; until then it shows initials.
 
 ### Unblocked, and the only implementation items outstanding
 

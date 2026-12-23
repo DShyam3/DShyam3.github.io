@@ -25,7 +25,7 @@ export function useAsk(): (question: string) => AskMoneyAnswer {
       dismissed: dismissedSuggestions,
       subscriptions: detectSubscriptionLifecycles(subscriptionPayments(spendingLedger), today),
       netWorth: reconstructNetWorthHistory({
-        accounts: bankAccounts, allTransactions: mockTransactions, spendingLedger, holdingsValue: holdingsMarketValue(investmentHoldings),
+        accounts: bankAccounts, allTransactions: mockTransactions, holdingsValue: holdingsMarketValue(investmentHoldings),
         debts, snapshots: netWorthHistory, includeStudentLoan: false, today,
       }),
       taxWrappers: computeUkTaxWrappers({ accounts: bankAccounts, allTransactions: mockTransactions, payslips, pensionType, pensionTypeBefore, pensionTypeSince, today }),

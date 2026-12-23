@@ -16,7 +16,6 @@ export * from './change-summary';
 export * from './credit';
 export * from './dates';
 export * from './debt';
-export * from './geometry';
 export * from './history';
 export * from './holidays';
 export * from './insights';

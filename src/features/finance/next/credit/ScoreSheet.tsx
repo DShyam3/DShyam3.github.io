@@ -21,9 +21,9 @@ export type ScoreTarget = 'new' | { bureau: BureauKey; id: string };
 
 type Scores = Pick<ReturnType<typeof useCreditScores>, 'saving' | 'log' | 'correct' | 'openReport'>;
 
-/** The app a bureau's score is read in, small beside it. Nothing when the app is the bureau's own. */
+/** The app a bureau's score is read in, small beside it, also when the two share a name. */
 export const AppName = ({ bureau }: { bureau: CreditBureauConfig }) =>
-  bureau.label.trim().toLowerCase() === BUREAU_NAMES[bureau.key].toLowerCase() ? null : <span className="text-xs font-normal text-muted-foreground">{bureau.label}</span>;
+  <span className="text-xs font-normal text-muted-foreground">{bureau.label}</span>;
 
 /** Logs a month's scores, or corrects one. Mount it with a new `key` per opening so it starts empty. */
 export function ScoreSheet({ target, open, onOpenChange, onDelete, saving, log, correct, openReport }: Scores & {

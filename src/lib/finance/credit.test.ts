@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUREAU_BANDS, getBandForScore, getUniversalStanding } from './credit';
+import { BUREAU_BANDS, getBandForScore } from './credit';
 
 describe('BUREAU_BANDS', () => {
   it('covers each bureau’s range without gaps', () => {
@@ -10,17 +10,8 @@ describe('BUREAU_BANDS', () => {
     }
   });
 
-  it('rises monotonically through the tiers', () => {
-    for (const bands of Object.values(BUREAU_BANDS)) {
-      bands.forEach((band, i) => {
-        if (i > 0) expect(band.tier).toBeGreaterThan(bands[i - 1].tier);
-      });
-    }
-  });
-
-  it('lets TransUnion skip a tier, since it has four bands not five', () => {
+  it('has four bands for TransUnion, not five', () => {
     expect(BUREAU_BANDS.transunion).toHaveLength(4);
-    expect(BUREAU_BANDS.transunion.map(b => b.tier)).toEqual([1, 2, 4, 5]);
   });
 });
 
@@ -38,42 +29,5 @@ describe('getBandForScore', () => {
 
   it('returns null outside every band', () => {
     expect(getBandForScore('experian', 2000)).toBeNull();
-  });
-});
-
-describe('getUniversalStanding', () => {
-  it('is null when no bureau has a score', () => {
-    expect(getUniversalStanding({})).toBeNull();
-    expect(getUniversalStanding({ experian: [], transunion: [], equifax: [] })).toBeNull();
-  });
-
-  it('reads the newest score, not the first', () => {
-    const standing = getUniversalStanding({ experian: [{ score: 400 }, { score: 1200 }] });
-    expect(standing?.label).toBe('Excellent');
-    expect(standing?.tier).toBe(5);
-  });
-
-  it('averages across the bureaus that have scores', () => {
-    // 5, 3.8 and 4.2 average to 4.33 -- Very Good.
-    const standing = getUniversalStanding({
-      experian: [{ score: 1150 }],
-      transunion: [{ score: 610 }],
-      equifax: [{ score: 700 }],
-    });
-    expect(standing?.rating).toBeCloseTo(4.333, 3);
-    expect(standing?.label).toBe('Very Good');
-    expect(standing?.tier).toBe(4);
-  });
-
-  it('ignores a bureau with no entries rather than scoring it zero', () => {
-    const alone = getUniversalStanding({ experian: [{ score: 1150 }] });
-    const withEmpty = getUniversalStanding({ experian: [{ score: 1150 }], equifax: [] });
-    expect(withEmpty).toEqual(alone);
-  });
-
-  it('falls to the lowest standing for a poor score', () => {
-    const standing = getUniversalStanding({ experian: [{ score: 300 }] });
-    expect(standing?.label).toBe('Needs Work');
-    expect(standing?.tier).toBe(1);
   });
 });

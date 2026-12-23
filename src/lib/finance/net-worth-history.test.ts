@@ -16,7 +16,6 @@ describe('reconstructNetWorthHistory', () => {
     const withoutSl = reconstructNetWorthHistory({
       accounts,
       allTransactions,
-      spendingLedger: allTransactions,
       holdingsValue: 500,
       debts,
       includeStudentLoan: false,
@@ -30,7 +29,6 @@ describe('reconstructNetWorthHistory', () => {
     const withSl = reconstructNetWorthHistory({
       accounts,
       allTransactions,
-      spendingLedger: allTransactions,
       holdingsValue: 500,
       debts,
       includeStudentLoan: true,

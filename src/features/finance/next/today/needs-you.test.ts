@@ -64,4 +64,9 @@ describe('needsYou', () => {
     const [item] = needsYou({ ...none, alerts: [{ code: 'tax_code_check', severity: 'warning', taxCode: '1257L', isEmergencyCode: false, actualMonthlyTax: 300, expectedMonthlyTax: 250, monthlyDiff: 50 }] });
     expect(item).toMatchObject({ title: 'Check your tax code', detail: '£50.00 more tax than expected on your latest payslip' });
   });
+
+  it('opens the log form for a missing credit score', () => {
+    const [item] = needsYou({ ...none, alerts: [{ code: 'credit_scores_due', severity: 'info', bureauNames: ['Experian', 'TransUnion'] }] });
+    expect(item).toMatchObject({ detail: 'Experian and TransUnion', to: '/finance/wealth/accounts?log=scores' });
+  });
 });

@@ -102,7 +102,7 @@ export default function MembershipsSection() {
         <>
           <div aria-hidden="true" className={cn(COLUMNS, 'hidden border-b border-border pb-2 pr-7 pt-3 text-sm text-muted-foreground [&>span]:text-xs')}>
             <span className="col-span-2">Name</span><span>Type</span><span>Tier or points</span><span>Used for</span><span>Renews or runs out</span>
-            <span className="col-span-2 text-right">Of all fees</span><span className="text-right">A year</span>
+            <span className="col-span-2 text-right">Of all fees</span><span className="text-right">Fee</span>
           </div>
           <ul className="-mb-2 pt-2 [@container(min-width:54rem)]:pt-0">
             {rows.map(row => {

@@ -26,14 +26,13 @@ export function YearCard({ year, months, today }: { year: number; months: readon
     () => reconstructNetWorthHistory({
       accounts: bankAccounts,
       allTransactions: mockTransactions,
-      spendingLedger: ledger,
       holdingsValue: holdingsMarketValue(investmentHoldings),
       debts,
       snapshots: netWorthHistory,
       includeStudentLoan: false,
       today,
     }).series,
-    [bankAccounts, mockTransactions, ledger, investmentHoldings, debts, netWorthHistory, today],
+    [bankAccounts, mockTransactions, investmentHoldings, debts, netWorthHistory, today],
   );
   const subscriptionSlugs = useMemo(
     () => new Set(detectSubscriptionLifecycles(subscriptionPayments(ledger), today).subscriptions.map(s => s.slug)),

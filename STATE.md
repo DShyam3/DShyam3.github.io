@@ -28,7 +28,11 @@ Updated 2026-12-23. Branch `claude/finance-five-tabs`. Pushed to `main`.
 - Small review points left: an added payment says "added" up to a second before its save is confirmed (a failed save then says so); Safe to spend is worked out a second time while its card is open; one month helper exists in three files.
 
 ## Next
-The six goals in `REHAUL_PLAN.md`, "Finance redesign — what is left": the owner picked option A for all six. Builds branch from the commit that adds `OpenRow` (on `claude/finance-five-tabs`, not pushed), three at a time: Budgets, Accounts and Credit reports with Memberships first, then Plan and Student loan. Then one joining session. Nothing is built yet. Memberships get a renewal date (owner's yes): one nullable column on `finance_memberships`, whose migration needs its own yes and must reach hosted before that code is pushed.
+The six goals in `REHAUL_PLAN.md`, "Finance redesign — what is left"; the owner picked option A for all six. **Local only, nothing of this is live.**
+- Joined on `claude/finance-five-tabs`: Budgets, Accounts by bank, Credit reports, Memberships.
+- Still to join: Student loan (being built, `claude/finance-loan`), then Plan (not started; decisions in its `plan-build.md`).
+- Then: `FEATURES.md` for those two (the four are in), the plan and history, every check, the `reviewer`, and live. The owner has said yes to joining, to the renewal date and to going live once all six are ready.
+- **Order:** migration `20261223123000` (one nullable column on `finance_memberships`) goes to hosted before the code. Without it memberships do not load and nothing on Accounts saves.
 
 ## Blockers and owner decisions
 - Owner to pick the price source for investments (blocks Net worth).
@@ -65,4 +69,5 @@ The six goals in `REHAUL_PLAN.md`, "Finance redesign — what is left": the owne
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| Four of the six Finance pages joined, local only | 2026-12-23 | lint 0/0, typecheck, 4,505 tests in 261 files, build, Impeccable 0 issues (3 advisories); `typecheck:functions` earlier the same hour. Seen in the running app with made-up data at 320, 440, 820, 1440 and 1920px. `reviewer` (Opus) on the joining: no bugs, one risk and three stale lines, fixed. |
 | Phone review round joined with the Watchlist and nightly logo work | 2026-12-23 | lint 0/0, typecheck, `typecheck:functions` (every function), 4,440 tests in 253 files, build, Impeccable 0 issues (3 advisories). `reviewer` (Opus) read the Finance round: 13 findings, 12 fixed, the last one under Findings. |

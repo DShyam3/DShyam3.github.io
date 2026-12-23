@@ -66,7 +66,7 @@ const fromAlert = (alert: FinanceAlert): Omit<NeedsYouItem, 'key' | 'severity'> 
     case 'unreviewed_transactions':
       return { title: `${plural(alert.count, 'payment', 'payments')} with no category`, detail: 'File them by shop, or accept a guess', to: `${REVIEW}?show=category`, action: 'Sort' };
     case 'credit_scores_due':
-      return { title: 'No credit score this month', detail: listOf(alert.bureauNames), to: pathForTab('accounts'), action: 'Log it' };
+      return { title: 'No credit score this month', detail: listOf(alert.bureauNames), to: `${pathForTab('accounts')}?log=scores`, action: 'Log it' };
     case 'people_paid_back':
       return { title: `${plural(alert.count, 'payment', 'payments')} from people to match`, detail: `${formatGBP(alert.total)} that looks like paying you back`, to: pathForIncome('people'), action: 'Match' };
     case 'people_share_open':

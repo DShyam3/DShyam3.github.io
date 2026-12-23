@@ -712,7 +712,6 @@ supplementary review reference, with no new runtime dependency or installation.
 
 New implementation entry points:
 
-- `src/components/shared/RecordInspector.tsx`
 - `src/components/ui/metric-progress.tsx`
 - `src/features/finance/components/AccountInspector.tsx`
 - `src/features/finance/components/DebtInspector.tsx`

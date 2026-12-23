@@ -32,7 +32,6 @@ export function HistoricalNetWorthCard() {
     () => reconstructNetWorthHistory({
       accounts: bankAccounts,
       allTransactions: mockTransactions,
-      spendingLedger,
       holdingsValue: holdingsMarketValue(investmentHoldings),
       debts,
       // Not this month's: last night's record would hide a balance changed since.
@@ -40,7 +39,7 @@ export function HistoricalNetWorthCard() {
       includeStudentLoan,
       today,
     }),
-    [bankAccounts, mockTransactions, spendingLedger, investmentHoldings, debts, netWorthHistory, includeStudentLoan, today],
+    [bankAccounts, mockTransactions, investmentHoldings, debts, netWorthHistory, includeStudentLoan, today],
   );
   const allowances = useMemo(
     () => computeUkTaxWrappers({

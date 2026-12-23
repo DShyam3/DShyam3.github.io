@@ -11,6 +11,7 @@ import { useFinanceTotals } from './useFinanceTotals';
 import { useRecurringEvidence } from './useRecurringEvidence';
 import { cashRateOf, deriveAlerts, rateInForce, type FinanceAlert } from '@/lib/finance';
 import { evidenceOf, settledBillIdsForCurrentMonth } from '@/lib/finance/bill-schedule';
+import { BUREAU_NAMES } from '@/lib/finance/credit-history';
 import { taxYearOf } from '@/lib/finance/payslip';
 import { calculateFinance } from './finance-calcs';
 import { isDueThisMonth } from './finance-defaults';
@@ -111,7 +112,7 @@ export function useFinanceAlerts(today: string, review?: ReviewLists): FinanceAl
         .filter(a => a.type === 'credit' && !a.closedOn)
         .map(a => ({ id: a.id, name: a.name, balance: a.balance, creditLimit: a.creditLimit ?? null })),
       creditBureaus: creditBureaus.map(b => ({
-        name: b.label,
+        name: BUREAU_NAMES[b.key],
         scoreDates: (creditScores[b.key] ?? []).map(s => s.date),
       })),
       people: {

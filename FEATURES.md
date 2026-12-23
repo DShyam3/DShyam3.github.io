@@ -743,15 +743,14 @@ a year's interest on the debt the spare cash could clear. A
 bureau whose most recent credit score is dated in one of the two calendar
 months before the current one is named in Needs you as `No credit score this month`
 from the start of each calendar month until a score dated this month or later
-is logged for it, with a `Log it` link to Net worth, Accounts. The alert
+is logged for it, with a `Log it` link that opens the log form on Net worth, Accounts. The alert
 clears on its own once that score is logged; there is nothing to dismiss. A
 bureau whose latest score is older than that is treated as no longer used and
 stays quiet until a newer score is logged for it.
 
 Two alerts come from Income's People page: money from people still to match, with its count and total (linking to Match), and open shares on confirmed splits, with their count and total (linking to People). Payslips to match and the tax code check link to Income's Payslips page. The alerts give counts and totals only, never names.
 
-Below 1024px the five sections sit in a bar along the bottom of the screen, in the footer's place; from 1024px they are a column beside the page. Sub tabs sit in a row under the title and scroll sideways when they do not fit. Wide budget and
-membership tables scroll horizontally within their panels.
+Below 1024px the five sections sit in a bar along the bottom of the screen, in the footer's place; from 1024px they are a column beside the page. Sub tabs sit in a row under the title and scroll sideways when they do not fit. Budgets and memberships fit any width without scrolling sideways.
 
 ### Add, find and export
 
@@ -775,7 +774,9 @@ The first card shows what was spent, what is left of the budget and what earlier
 
 **Review** is one list of what needs a decision. No category lists payments with no category, grouped by shop. Transfers asks about possible transfers between the owner's accounts, to confirm or mark not one. Refunds and fixes offers refunds to match to a payment and categories to fix. Your rules lists the category rules and how often each has been used. Decided transfers and refunds, and dismissed refunds, can be checked and undone in a list under their section.
 
-**Budgets** sets what each category gets a month and the lines inside it. A category has a name, a kind (Needs, Wants or Put away), an emoji and a budget, and can start from a common one. A line has a name, an optional provider name (up to 60 characters), shown after it, for example "Phone · O2", and what it usually costs, or for money put away, how much each month. A rename that would leave payments behind says how many before it is saved. When recent spending no longer fits, the page suggests new amounts.
+**Budgets** opens on what is left to spend this month, with the share used, the days to go, what came over from last month, and any category that is over. Below it each category in Needs, Wants and Put away shows what is left, a bar, what was spent of what it had, and what came over. Categories with a budget come first, then those with spending and no budget, then the rest. On a wide screen the groups stand in two columns.
+
+A row opens in place to change its budget with − and + or by typing. The box shows what the change leaves this month and what it leaves spare each month before it is saved, offers the category's usual spending as the amount, links to its payments, and has "Forget" for what earlier months carried over. Its lines are below, each with a name, an optional provider name (up to 60 characters), shown after it, for example "Phone · O2", and what it usually costs, or for money put away, how much each month. A category has a name, a kind (Needs, Wants or Put away), an emoji and a budget, and can start from a common one. A rename that would leave payments behind says how many before it is saved. Put away shows the plan and what was seen going in; transfers between your own accounts are not counted there.
 
 **Logos.** Logos come from a fixed list of public
 brands and chains found in the ledger, looked up once through a server-side cache, after a sync you
@@ -827,13 +828,13 @@ Category rules, local ML, Review and Merchant Dossiers:
 - Review's "Your rules" section manages profile-scoped composable merchant category rules with pattern matching, optional direction (spending/income) and min/max £ bounds, target category, optional merchant rename, live match counts, and impact preview.
 - An in-browser personal classifier learns locally from the profile's rows that carry a real category (zero external APIs). It guesses only from the merchant's own agreeing rows in the same direction, or from words that mean the same category across several different merchants ("parking", "bar", "petrol"). Towns that end the text of merchants of different kinds, payment wrappers such as PayPal, and order references are not evidence, and a brand's bank, cash machine or betting arm is never guessed. Two agreeing rows of the merchant's own, or a word four merchants share, fill uncategorised rows at read time without overriding manual edits or rules; thinner evidence is offered as a Transaction fix; with none, or evidence pointing two ways, it does not guess.
 - Review's "Refunds and fixes" section surfaces refund matches (with full dates including year, excluding generic bank transfer descriptions) and bank-vs-history category disagreements with single-row or batch Not it, Match, Leave and Fix actions persisted per profile.
-- A 1-click "Budget suggestions" (Rebalance) card on Budget detects sustained 3-month category drift, shows a 6-month trend comparison chart and net monthly delta, and updates category budgets in one click.
+- A Rebalance card on Budgets appears when a category's spending has drifted from its budget for three months. It opens to show each new amount beside the old one, and changes them all in one press, or is put aside with Not now. It stays away, on Today too, while transfers fail to load.
 - Deterministic insights, listed under Needs you on Today, surface duplicate same-day charges, recent subscription price hikes, upcoming annual renewals, and 12-month FX/bank fee leaks without requiring an AI key.
 - Find or ask, in Finance's header, gives instant deterministic answers without a model for subscriptions, merchant spend, year-vs-year comparisons, ISA/Pension allowances (pension used is this tax year's employee and employer pension from your payslips, with a salary-sacrifice amount counted once and the 20% tax relief added under relief at source, each payslip worked out on the pension method in use when it was paid; when payslips show your pension but no employer share, the answer says how many, because the total may then read low), and net worth with zero AI key; its top-merchants answer ranks as the Merchants page does, leaves out payments to people, and uses the current year when none is named).
-- The Historical Net Worth card on Net worth, under Accounts, shows a 2020–now reconstructed history (Student Loan include/exclude toggle, 12-month savings vs. market attribution, and UK £20k ISA & £60k Pension allowance bars).
+- The Net worth card on Net worth, under Accounts, shows what you own less what you owe, with its history over a month, a year or everything since 2020, the change over that time split into money saved and other changes, the student loan counted or left out, and what has been paid in towards the £20k ISA and £60k pension allowances this tax year.
 - **Safe to spend** on Today is the lowest your current accounts reach before your next payday, after the bills the forecast places before then, less what your credit cards owe. It shows "—" until bills and transactions have loaded, or when no forecast can be made. A background refresh keeps its figure. A line beneath shows the sum (current accounts − bills before payday − cards). A card repayment set up as a bill is counted once: the part of a card's balance that a bill marked as paying it already covers, before payday, is not subtracted again, and the Owed on cards step notes "£x more is in the bills". A "Not counted" line lists overdue bills, bills with no date or amount, and bills paid from other accounts. Closed accounts are left out. The Find answer for safe to spend uses the same figure.
-- Each night the database stores every profile's net worth: positive balances and investments with a known price, less overdrawn accounts and debts. With Student Loan included, the Historical Net Worth card shows these stored months where they exist and works out the rest.
-- **Net worth milestones** on the Historical Net Worth card list the five most recent: reaching each new £10,000 level, going above zero, and the largest monthly rise. The list follows the Student Loan toggle.
+- Each night the database stores every profile's net worth: positive balances and investments with a known price, less overdrawn accounts and debts. With the student loan counted, the Net worth card shows these stored months where they exist and works out the rest.
+- **Net worth milestones** are marked on that chart: reaching each new £10,000 level, going above zero, and the largest monthly rise. They follow the student loan switch.
 
 ### Plan
 
@@ -845,27 +846,35 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
 
 ### Net worth
 
-- **Accounts** — bank accounts, reward memberships and credit reports, each a
-  self-contained section with its own inspector. Clicking any bank account or
-  credit card opens its inspector with account age (from an optional opened date
-  or earliest recorded transaction), all-time spend, year-to-date spend, monthly
-  average, peak month, a monthly spending bar chart since the first recorded
-  spend (with All/24M/12M zoom when history exceeds a year), and a yearly spend
-  breakdown — all computed from the transfer-excluded spending ledger alongside
-  scheduled bills and recent transactions. Credit cards take a credit limit
-  (entered by hand, or filled from the bank for synced cards); the account view
-  shows it or "Not known". Current and savings accounts take an optional Interest
-  (AER %) from 0 to 100 on the add and edit forms, where blank means not stated;
-  the inspector shows "Interest: N% AER" when it is set. On bank-synced accounts the bank fills in the name,
-  emoji and colour once; changes you make to them, and any annual fee or opened
-  date you enter, are kept through later syncs. Each account card shows the
-  bank's logo before the account name, plus its UK sort code (`XX-XX-XX`) and
-  last four digits of the account or card number (`••1234`) when known — filled
-  from TrueLayer sync or entered in Edit Account — so accounts that share a name
-  at one bank can be told apart. A Cashback earned card beneath the accounts
-  list sums money-in cashback, rebate, and Chase rewards payouts across all
-  accounts, with yearly totals, a filterable monthly bar chart, and a
-  per-account breakdown. A Santander credit-card credit with no merchant name, or only a country code as its name, counts as cashback when it is £50 or less.
+- **Accounts** — one row for each bank, with its logo, what is in it and what
+  is owed; the two are never taken from each other. Pressing a bank shows its
+  accounts under it, and a bank with one account opens that account. Accounts
+  that share a name are told apart by the last four digits. Credit cards show
+  how much of the limit is used. Closed accounts fold away in one row. A bank
+  whose sharing has stopped or is about to says so, with Reconnect or Renew.
+  Cash, what is owed and what that leaves stand beside the list, with rows for
+  pensions and for cashback, which opens its yearly totals, monthly chart and
+  a breakdown by account.
+  - An account opens a card with its balance, sort code (`XX-XX-XX`), last four
+    digits (`••1234`), age (from an optional opened date or the first payment),
+    interest, limit or "Not known", scheduled bills, what was spent each month
+    (or paid in, for savings), its latest payments, a total for each year, and
+    a link to all its payments. Edit, Close account and Delete are there.
+  - Current and savings accounts take an optional interest rate (AER) from 0 to
+    100. On bank-synced accounts the bank fills in the name, emoji and colour
+    once; changes you make to them, and any annual fee or opened date you
+    enter, are kept through later syncs.
+  - A Santander credit-card credit with no merchant name, or only a country
+    code as its name, counts as cashback when it is £50 or less.
+- **Memberships** — what they cost in a year, then a row for each with its
+  logo, tier or points, renewal date, fee and share of all fees. A row opens
+  in place to show what it is used for, the cost a month, its payments where
+  the shop is known, and Edit and Delete. A free one says "Runs out" where a paid one says "Renews".
+- **Credit reports** — Experian, TransUnion and Equifax side by side, each
+  against its own maximum, with the app its score is read in, the band in
+  words and the change since last time. A row opens to a chart of its scores
+  over its bands and every past score. "Log December" (the current month) saves
+  all three in one form, each with an optional report file, a PDF or a picture.
 - **Debts** — mortgages, car finance (PCP), cards and personal loans. Opens on
   total owed, monthly total and a debt-free year. One row per debt with balance,
   clear year and share repaid. Projections step forward from verified anchors
