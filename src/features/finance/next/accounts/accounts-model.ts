@@ -1,0 +1,138 @@
+import { formatIsoMonthYear } from '@/lib/finance/account-spend';
+import { bankOf } from '@/lib/finance/bank-groups';
+import { getDaysInMonth } from '@/lib/finance/dates';
+import type { NetWorthPoint } from '@/lib/finance/history';
+import { isPensionAccount } from '@/lib/finance/net-worth';
+import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
+import type { NetWorthMilestone } from '@/lib/finance/net-worth-milestones';
+import { computeLiquidCash } from '@/lib/finance/pacing';
+import { formatDayMonth } from '@/lib/format-date';
+import type { BankAccount, TrueLayerConnection } from '../../finance-types';
+import { formatGBP, formatWholeGBP } from '../../utils/calculations';
+
+/** Whole pounds, for rows and totals. Under a pound keeps its pence, so 30p owed does not read as £0. */
+export const pounds = (n: number): string => {
+  const size = Math.abs(n);
+  return `${n < 0 ? '−' : ''}${size > 0 && size < 1 ? formatGBP(size) : formatWholeGBP(size)}`;
+};
+
+/** Short enough to sit on a column a fingertip wide: 42p, £950, £1.2k, £13k. */
+export const compact = (n: number): string =>
+  n > 0 && n < 0.995 ? `${Math.round(n * 100)}p` : n < 999.5 ? `£${Math.round(n)}` : `£${n < 10_000 ? Math.round(n / 100) / 10 : Math.round(n / 1000)}k`;
+
+export const plural = (n: number, one: string): string => `${n.toLocaleString('en-GB')} ${one}${n === 1 ? '' : 's'}`;
+
+const KIND: Record<BankAccount['type'], string> = { checking: 'Current', savings: 'Savings', credit: 'Card', investment: 'Investments' };
+export const kindOf = (account: BankAccount): string => (isPensionAccount(account) ? 'Pension' : KIND[account.type]);
+
+/** What tells accounts at one bank apart: `Savings · 4.1% · ••2041`. */
+export const accountTail = (account: BankAccount): string =>
+  [kindOf(account), account.interestRate != null && `${account.interestRate}%`, account.accountNumberLast4 && `••${account.accountNumberLast4}`]
+    .filter(Boolean).join(' · ');
+
+export const owedWord = (type: BankAccount['type']): string => (type === 'credit' ? 'owed' : 'overdrawn');
+
+/** Cash less what cards and overdrafts owe. Rounded before the sum, so what is shown adds up. */
+export function wholeCash(accounts: readonly BankAccount[]): { cash: number; owed: number; net: number } {
+  const { cashAndSavings, liveCreditCardDebt, overdrawn } = computeLiquidCash(accounts);
+  const [cash, owed] = [Math.round(cashAndSavings), Math.round(liveCreditCardDebt + overdrawn)];
+  return { cash, owed, net: cash - owed };
+}
+
+/* ---- Bank connections ---- */
+
+const DAY = 86_400_000;
+const SOON_DAYS = 14;
+/** A consent runs 90 days. Used where the bank did not say when it ends. */
+const CONSENT_DAYS = 90;
+
+export interface BankLink {
+  connectionId: string;
+  state: 'ok' | 'soon' | 'stopped';
+  /** Null when neither the bank nor the connection says. */
+  daysLeft: number | null;
+  /** ISO time the bank stops sharing. */
+  endsAt: string | null;
+}
+
+export function bankLink(connection: TrueLayerConnection, now: number): BankLink {
+  const given = connection.consent_expires_at ?? (connection.created_at ? new Date(Date.parse(connection.created_at) + CONSENT_DAYS * DAY).toISOString() : null);
+  const daysLeft = given ? Math.max(0, Math.ceil((Date.parse(given) - now) / DAY)) : null;
+  return {
+    connectionId: connection.id,
+    daysLeft,
+    endsAt: given,
+    state: daysLeft === null || daysLeft > SOON_DAYS ? 'ok' : daysLeft === 0 ? 'stopped' : 'soon',
+  };
+}
+
+/** Each bank's connection, by the key `groupByBank` gives it. A bank linked twice shows the one that ends first. */
+export function linksByBank(connections: readonly TrueLayerConnection[], now: number): Map<string, BankLink> {
+  const byBank = new Map<string, BankLink>();
+  for (const connection of connections) {
+    const { key } = bankOf(connection.provider_name);
+    const link = bankLink(connection, now);
+    const other = byBank.get(key);
+    if (!other || (link.daysLeft ?? Infinity) < (other.daysLeft ?? Infinity)) byBank.set(key, link);
+  }
+  return byBank;
+}
+
+/** For a row: `stopped 2 Dec`, `renew soon`, or nothing. */
+export const linkNote = (link: BankLink | undefined): string =>
+  link?.state === 'stopped' ? `stopped ${formatDayMonth(link.endsAt)}` : link?.state === 'soon' ? 'renew soon' : '';
+
+/** The same, with room for a sentence. */
+export const linkSentence = (link: BankLink): string =>
+  link.state === 'stopped' ? `Stopped sharing on ${formatDayMonth(link.endsAt)}` : `Sharing ends in ${plural(link.daysLeft ?? 0, 'day')}`;
+
+/* ---- Net worth ---- */
+
+/** `2026-12` as `Dec 2026`. */
+export const monthYear = (month: string): string => formatIsoMonthYear(`${month}-01`);
+
+/** The monthly series as dated points: each month stands at its last day, the running one at today. */
+export const datedPoints = (series: readonly NetWorthHistoryPoint[], today: string): NetWorthPoint[] =>
+  series.map(({ month, netWorth, assets, liabilities }) => {
+    const lastDay = `${month}-${getDaysInMonth(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1)}`;
+    return { capturedOn: lastDay < today ? lastDay : today, netWorth, assets, liabilities };
+  });
+
+/**
+ * `£5,200 saved, £4,400 from markets and debt`. Only a recorded start knows what
+ * shares and debts were then. A month worked back holds them at today's value, so
+ * what is left over is moves between accounts and accounts that came later.
+ */
+export function splitWords({ saved, rest }: { saved: number; rest: number }, recorded: boolean): string {
+  const kept = `${pounds(Math.abs(saved))} ${saved < 0 ? 'more spent than came in' : 'saved'}`;
+  if (Math.abs(rest) < 0.5) return kept;
+  const size = pounds(Math.abs(rest));
+  return `${kept}, ${recorded ? `${size} ${rest < 0 ? 'lost to' : 'from'} markets and debt` : `${rest < 0 ? '−' : '+'}${size} other changes`}`;
+}
+
+/** Past this share of the line a milestone's words stand before its dot; up to it, after. */
+export const BEFORE_FROM = 0.4;
+
+/** At most three, the newest first, and none so near another that their words would run together. */
+export function spacedMilestones(milestones: readonly NetWorthMilestone[], series: readonly NetWorthHistoryPoint[]): NetWorthMilestone[] {
+  const at = new Map(series.map((p, i) => [p.month, i]));
+  const worths = [0, ...series.map(p => p.netWorth)];
+  const range = Math.max(...worths) - Math.min(...worths);
+  const before = (index: number) => index > series.length * BEFORE_FROM;
+  /** The share of the line two need between them: more when level with each other, most when their words face. */
+  const apart = (a: { index: number; milestone: NetWorthMilestone }, b: { index: number; milestone: NetWorthMilestone }) =>
+    Math.abs(a.milestone.netWorth - b.milestone.netWorth) > range * 0.15 ? 0.3 : before(a.index) === before(b.index) ? 0.45 : 0.9;
+  const kept: { index: number; milestone: NetWorthMilestone }[] = [];
+  for (const milestone of [...milestones].reverse()) {
+    const index = at.get(milestone.month);
+    if (index === undefined || kept.length === 3) continue;
+    const next = { index, milestone };
+    if (kept.every(k => Math.abs(k.index - index) >= series.length * apart(k, next))) kept.push(next);
+  }
+  return kept.map(k => k.milestone);
+}
+
+/** Few enough words to stand beside a dot on the line. */
+export const milestoneLabel = ({ kind, level, month }: NetWorthMilestone): string =>
+  `${kind === 'crossed_zero' ? 'Above £0' : kind === 'new_level' ? compactSigned(level) : `+${compact(level)}`} ${monthYear(month)}`;
+const compactSigned = (n: number): string => (n < 0 ? `−${compact(-n)}` : compact(n));

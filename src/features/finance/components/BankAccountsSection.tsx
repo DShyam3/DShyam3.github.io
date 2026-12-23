@@ -1,9 +1,7 @@
-import { AccountInspector } from './AccountInspector';
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useFinanceData } from '../FinanceDataContext';
-import { useSpendingLedger } from '../useSpendingLedger';
 import { useAskedToAdd } from '../next/add/useAskedToAdd';
 import { editedFields } from '../save-safety';
 import { useTrueLayer } from '../useTrueLayer';
@@ -14,41 +12,28 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BankAccount } from '@/features/finance/finance-types';
-import { formatGBP, getAccountDefaultColor, getAccountDefaultEmoji } from '@/features/finance/utils/calculations';
+import { getAccountDefaultColor, getAccountDefaultEmoji } from '@/features/finance/utils/calculations';
 import { cn } from '@/lib/utils';
 import { CooldownCountdown } from '@/components/shared/CooldownCountdown';
-import { BankSyncStatus } from './BankSyncStatus';
-import { BankLogo } from './BankLogo';
+import { formatRelativeTime } from '@/lib/format-date';
+import { accountWorth, bankOf, groupByBank } from '@/lib/finance/bank-groups';
 import { toISODate } from '@/lib/finance/dates';
-import { computeLiquidCash } from '@/lib/finance/pacing';
-import { ArrowUpRight, ChevronDown, Clock, Link2, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { holdingsMarketValue } from '@/lib/finance/net-worth';
+import { bankLink, linksByBank, plural } from '../next/accounts/accounts-model';
+import { BankList } from '../next/accounts/BankList';
+import { CARD } from '../next/ui';
+import { AccountInspector } from './AccountInspector';
+import { BankLogo } from './BankLogo';
+import { BankSyncStatus } from './BankSyncStatus';
+import { ArrowUpRight, Clock, Loader2, Plus, RefreshCw, Trash2 } from 'lucide-react';
 
-/**
- * TrueLayer's `provider_name` is either already a display name (has a space
- * or an uppercase letter) or a bare provider id like `uk-ob-barclays`, which
- * shows up until the next sync fills in the real display name.
- */
-function providerDisplayName(name: string) {
-  if (/[A-Z ]/.test(name)) return name;
-  const stripped = name.replace(/^(uk-ob-|uk-oauth-|ob-|oauth-)/, '');
-  return stripped
-    .split(/[-_]/)
-    .filter(Boolean)
-    .map(word => word[0].toUpperCase() + word.slice(1))
-    .join(' ');
-}
-
-function isTrueLayerAccount(account: BankAccount) {
-  return account.id.startsWith('tl_acc_') || account.id.startsWith('tl_card_');
-}
-
+/** Every account under its bank, the bank connections, and the forms that add and change an account. */
 export default function BankAccountsSection() {
   const { toast } = useToast();
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const {
     bankAccounts,
-    mockTransactions,
-    recurrings,
+    investmentHoldings,
     currentLoadGenerations,
     saveDataToSupabase,
     deleteFinanceRows,
@@ -57,7 +42,6 @@ export default function BankAccountsSection() {
     refreshAfterBankSync,
     unloaded,
   } = useFinanceData();
-  const { ledger: spendingLedger, exclusionsUnreliable } = useSpendingLedger();
 
   const {
     trueLayerStatus,
@@ -92,7 +76,9 @@ export default function BankAccountsSection() {
   useAskedToAdd(() => setIsAddAccountOpen(true));
   const [isEditAccountOpen, setIsEditAccountOpen] = useState(false);
   const [isConnectionsOpen, setIsConnectionsOpen] = useState(false);
-  const [showClosedAccounts, setShowClosedAccounts] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  /** Where focus goes when the row that opened a card has left the page. */
+  const addButton = React.useRef<HTMLButtonElement>(null);
   const [activeAccount, setActiveAccount] = useState<BankAccount | null>(null);
   // The account as the edit dialog opened on it; see handleEditAccount.
   const [editBase, setEditBase] = useState<BankAccount | null>(null);
@@ -175,6 +161,8 @@ export default function BankAccountsSection() {
   };
 
   const performDeleteAccount = (id: string) => {
+    // A failed delete reloads the account, and its card must not open again by itself.
+    setOpenId(null);
     const updated = bankAccounts.filter(a => a.id !== id);
     setBankAccounts(updated);
     // Saves never delete accounts (the list may predate a newly connected
@@ -189,6 +177,7 @@ export default function BankAccountsSection() {
   const handleDeleteAccount = (id: string) =>
     askDelete({
       name: bankAccounts.find(a => a.id === id)?.name,
+      returnFocusTo: () => addButton.current,
       onConfirm: () => performDeleteAccount(id),
     });
 
@@ -204,174 +193,74 @@ export default function BankAccountsSection() {
     });
   };
 
-  const activeAccounts = bankAccounts.filter(a => !a.closedOn);
-  const closedAccounts = bankAccounts.filter(a => Boolean(a.closedOn));
+  const openEdit = (account: BankAccount) => {
+    setActiveAccount(account);
+    setEditBase(account);
+    setEditRateText(account.interestRate == null ? '' : String(account.interestRate));
+    setIsEditAccountOpen(true);
+  };
+
+  const closed = useMemo(() => bankAccounts.filter(a => a.closedOn).map(a => accountWorth(a, investmentHoldings)), [bankAccounts, investmentHoldings]);
+  const banks = useMemo(() => groupByBank(bankAccounts.filter(a => !a.closedOn), investmentHoldings), [bankAccounts, investmentHoldings]);
+  const looseShares = useMemo(() => {
+    // With no accounts read, every share would look loose.
+    if (unloaded.includes('bank_accounts')) return 0;
+    const ids = new Set(bankAccounts.map(a => a.id));
+    return holdingsMarketValue(investmentHoldings.filter(h => !h.accountId || !ids.has(h.accountId)));
+  }, [bankAccounts, investmentHoldings, unloaded]);
+
   const connections = trueLayerStatus?.connections ?? [];
   const hasConnections = Boolean(trueLayerStatus?.connected && connections.length > 0);
+  const now = Date.now();
+  const links = linksByBank(connections, now);
+  const needYou = [...links.values()].filter(link => link.state !== 'ok').length;
+  const lastSynced = connections.map(c => c.last_synced_at ?? '').sort().at(-1);
+  const synced = isSyncingTrueLayer ? 'Syncing…' : lastSynced ? formatRelativeTime(lastSynced, now) : 'Not synced';
+  const connectionsLabel = `Bank connections, ${lastSynced && !isSyncingTrueLayer ? `synced ${synced}` : synced}${needYou > 0 ? `, ${plural(needYou, 'bank')} to reconnect or renew` : ''}`;
 
-  const accountGroups = [
-    {
-      key: 'cash',
-      label: 'Checking & savings',
-      items: activeAccounts.filter(a => a.type === 'checking' || a.type === 'savings'),
-    },
-    {
-      key: 'credit',
-      label: 'Credit cards',
-      items: activeAccounts.filter(a => a.type === 'credit'),
-    },
-    {
-      key: 'investments',
-      label: 'Investments & pensions',
-      items: activeAccounts.filter(a => a.type === 'investment'),
-    },
-  ].filter(group => group.items.length > 0);
+  const opened = bankAccounts.find(a => a.id === openId);
+  const renew = (connectionId: string) => { void connectTrueLayer({ newTab: true, connectionId }); };
 
   return (
     <>
-      <div className="space-y-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="text-lg font-semibold text-foreground">
-              Accounts &amp; cards
-            </h2>
-            <p className="text-xs text-muted-foreground mt-1">
-              Live balances, credit cards, and Open Banking connections
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-            {hasConnections && (
-              <Button
-                variant="outline"
-                onClick={syncTrueLayer}
-                disabled={isSyncingTrueLayer || syncAvailableAt !== null}
-              >
-                <RefreshCw className={cn('h-3.5 w-3.5', isSyncingTrueLayer && 'animate-spin')} />
-                {isSyncingTrueLayer
-                  ? 'Syncing…'
-                  : syncAvailableAt !== null
-                    ? <CooldownCountdown until={syncAvailableAt} />
-                    : 'Sync banks'}
-              </Button>
-            )}
+      <section aria-label="Accounts" className={cn(CARD, 'min-w-0 px-4 pb-2 pt-4 [container-type:inline-size] sm:px-5')}>
+        <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold">Accounts</h2>
+          <div className="flex items-center gap-2">
             <Button
-              variant="outline"
+              variant="secondary"
+              className="whitespace-nowrap"
+              aria-label={hasConnections ? connectionsLabel : undefined}
               onClick={() => setIsConnectionsOpen(true)}
             >
-              <Link2 className="h-3.5 w-3.5" />
-              {hasConnections ? `Connections (${connections.length})` : 'Connect bank'}
+              <RefreshCw className={cn(isSyncingTrueLayer && 'animate-spin')} aria-hidden="true" />
+              {hasConnections ? synced : 'Connect a bank'}
+              {needYou > 0 && <span aria-hidden="true" className="size-2 rounded-full bg-chart-4" />}
             </Button>
-            <Button onClick={() => setIsAddAccountOpen(true)}>
-              <Plus className="h-3.5 w-3.5" /> Add account
-            </Button>
+            <Button ref={addButton} onClick={() => setIsAddAccountOpen(true)}><Plus aria-hidden="true" />Add<span className="sr-only"> an account</span></Button>
           </div>
         </div>
 
-        {/* Monarch-style 3-tile balance snapshot (single tested liquid calculation) */}
-        {(() => {
-          const { cashAndSavings, liveCreditCardDebt, netLiquidCash } = computeLiquidCash(bankAccounts);
-          return (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="surface-card p-5 space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">Cash &amp; savings</p>
-                <p className="text-2xl font-bold tabular-nums text-foreground">{formatGBP(cashAndSavings)}</p>
-                <p className="text-xs text-muted-foreground">
-                  {activeAccounts.filter(a => a.type === 'checking' || a.type === 'savings').length} active deposit accounts
-                </p>
-              </div>
-              <div className="surface-card p-5 space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">Credit card balances</p>
-                <p className={cn('text-2xl font-bold tabular-nums', liveCreditCardDebt > 0 ? 'text-destructive' : 'text-foreground')}>
-                  {liveCreditCardDebt > 0 ? `-${formatGBP(liveCreditCardDebt)}` : formatGBP(0)}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {activeAccounts.filter(a => a.type === 'credit').length} active credit cards
-                </p>
-              </div>
-              <div className="surface-card p-5 space-y-1">
-                <p className="text-xs font-medium text-muted-foreground">Net liquid cash</p>
-                <p className={cn('text-2xl font-bold tabular-nums', netLiquidCash < 0 ? 'text-destructive' : 'text-positive')}>
-                  {netLiquidCash < 0 ? `-${formatGBP(Math.abs(netLiquidCash))}` : formatGBP(netLiquidCash)}
-                </p>
-                <p className="text-xs text-muted-foreground">Cash minus live card balances</p>
-              </div>
-            </div>
-          );
-        })()}
-
-        {activeAccounts.length === 0 ? (
-          <p className="surface-card p-6 text-sm text-muted-foreground">
-            {unloaded.includes('bank_accounts') ? 'Bank accounts did not load.' : 'No active accounts yet. Connect a bank or add an account to track balances.'}
+        {bankAccounts.length === 0 && (
+          <p className="py-4 text-sm text-muted-foreground">
+            {unloaded.includes('bank_accounts') ? 'Your accounts did not load. Reload to try again.' : 'No accounts yet. Connect a bank, or add one by hand.'}
           </p>
-        ) : (
-          <div className="space-y-6">
-            {accountGroups.map(group => {
-              const groupTotal = group.items.reduce((sum, a) => sum + (a.balance || 0), 0);
-              return (
-                <section key={group.key} className="space-y-3" aria-label={group.label}>
-                  <div className="flex items-center justify-between px-1">
-                    <h3 className="text-sm font-semibold text-foreground">
-                      {group.label}
-                      <span className="ml-2 text-xs font-normal text-muted-foreground">({group.items.length})</span>
-                    </h3>
-                    <span className="text-xs font-semibold tabular-nums text-muted-foreground">
-                      {groupTotal < 0 ? `-${formatGBP(Math.abs(groupTotal))}` : formatGBP(groupTotal)}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {group.items.map(account => (
-                      <AccountInspector
-                        key={account.id}
-                        account={account}
-                        transactions={mockTransactions}
-                        spendingTransactions={spendingLedger}
-                        exclusionsUnreliable={exclusionsUnreliable}
-                        bills={recurrings}
-                        onEdit={() => { setActiveAccount(account); setEditBase(account); setEditRateText(account.interestRate == null ? '' : String(account.interestRate)); setIsEditAccountOpen(true); }}
-                        onToggleClosed={() => handleToggleClosedAccount(account)}
-                        onDelete={() => handleDeleteAccount(account.id)}
-                      />
-                    ))}
-                  </div>
-                </section>
-              );
-            })}
-          </div>
         )}
+        <BankList banks={banks} closed={closed} looseShares={looseShares} links={links} onOpen={setOpenId} onRenew={renew} renewing={isConnectingTrueLayer} />
+      </section>
 
-        {/* Collapsible Closed Accounts drawer — hidden by default, preserves all history */}
-        {closedAccounts.length > 0 && (
-          <section className="space-y-3 pt-2 border-t border-border" aria-label="Closed accounts">
-            <button
-              type="button"
-              onClick={() => setShowClosedAccounts(open => !open)}
-              aria-expanded={showClosedAccounts}
-              className="flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <ChevronDown className={cn('h-4 w-4 transition-transform', !showClosedAccounts && '-rotate-90')} aria-hidden="true" />
-              <span>Closed accounts ({closedAccounts.length})</span>
-              <span>· hidden from active balances, history preserved</span>
-            </button>
-            {showClosedAccounts && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 opacity-80">
-                {closedAccounts.map(account => (
-                  <AccountInspector
-                    key={account.id}
-                    account={account}
-                    transactions={mockTransactions}
-                    spendingTransactions={spendingLedger}
-                    exclusionsUnreliable={exclusionsUnreliable}
-                    bills={recurrings}
-                    onEdit={() => { setActiveAccount(account); setEditBase(account); setEditRateText(account.interestRate == null ? '' : String(account.interestRate)); setIsEditAccountOpen(true); }}
-                    onToggleClosed={() => handleToggleClosedAccount(account)}
-                    onDelete={() => handleDeleteAccount(account.id)}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-      </div>
+      <AccountInspector
+        account={opened}
+        link={opened && links.get(bankOf(opened.issuer || opened.name).key)}
+        onRenew={renew}
+        renewing={isConnectingTrueLayer}
+        saving={savingAccount}
+        focusIfGone={() => addButton.current}
+        onClose={() => setOpenId(null)}
+        onEdit={openEdit}
+        onToggleClosed={account => { void handleToggleClosedAccount(account); }}
+        onDelete={handleDeleteAccount}
+      />
 
       {/* DIALOG: TrueLayer Open Banking Connections */}
       <Dialog open={isConnectionsOpen} onOpenChange={setIsConnectionsOpen}>
@@ -391,12 +280,8 @@ export default function BankAccountsSection() {
             <div className="space-y-4">
               <div className="divide-y divide-border overflow-hidden">
                 {connections.map(conn => {
-                  const providerName = providerDisplayName(conn.provider_name);
-                  const expiry = conn.consent_expires_at || (conn.created_at ? new Date(new Date(conn.created_at).getTime() + 90 * 24 * 60 * 60 * 1000).toISOString() : null);
-                  const daysLeft = expiry
-                    ? Math.max(0, Math.ceil((new Date(expiry).getTime() - Date.now()) / (24 * 60 * 60 * 1000)))
-                    : null;
-                  const isExpiringSoon = daysLeft !== null && daysLeft <= 14 && daysLeft > 0;
+                  const providerName = bankOf(conn.provider_name).name;
+                  const { daysLeft, state } = bankLink(conn, now);
 
                   return (
                     <div key={conn.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3 hover:bg-muted/60 transition-colors">
@@ -411,7 +296,7 @@ export default function BankAccountsSection() {
                               <span>Awaiting sync</span>
                             )}
                             {daysLeft !== null && (
-                              <span className={cn('inline-flex items-center gap-1', isExpiringSoon ? 'text-chart-4 font-semibold' : 'text-muted-foreground')}>
+                              <span className={cn('inline-flex items-center gap-1', state !== 'ok' ? 'text-chart-4 font-semibold' : 'text-muted-foreground')}>
                                 <Clock className="w-3 h-3" />
                                 {daysLeft === 0 ? 'Consent expired' : `${daysLeft}d left`}
                               </span>
@@ -433,7 +318,7 @@ export default function BankAccountsSection() {
                           disabled={isConnectingTrueLayer}
                           className={cn(
                             'h-8 px-2 text-xs hover:bg-muted/40',
-                            daysLeft === 0 || isExpiringSoon ? 'text-chart-4 font-semibold' : 'text-muted-foreground hover:text-foreground',
+                            state !== 'ok' ? 'text-chart-4 font-semibold' : 'text-muted-foreground hover:text-foreground',
                           )}
                         >
                           <RefreshCw className="w-3 h-3 mr-1" />

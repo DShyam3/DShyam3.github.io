@@ -115,8 +115,34 @@ describe('computeLiquidCash', () => {
     expect(liquid.savingsCash).toBe(10000);
     expect(liquid.cashAndSavings).toBe(12500);
     expect(liquid.liveCreditCardDebt).toBe(600);
-    expect(liquid.netLiquidCash).toBe(11900);
+    expect(liquid.overdrawn).toBe(0);
+  });
 
+  it('counts an overdrawn current account as owed, not as card debt', () => {
+    expect(computeLiquidCash([
+      { type: 'checking', balance: 1000 },
+      { type: 'checking', balance: -85.5 },
+      { type: 'credit', balance: -600 },
+    ])).toEqual({
+      checkingCash: 1000, savingsCash: 0, cashAndSavings: 1000, liveCreditCardDebt: 600, overdrawn: 85.5,
+    });
+  });
+
+  it('counts an overdrawn savings account as owed', () => {
+    expect(computeLiquidCash([
+      { type: 'savings', balance: -40.1 },
+      { type: 'checking', balance: 20 },
+    ])).toEqual({
+      checkingCash: 20, savingsCash: 0, cashAndSavings: 20, liveCreditCardDebt: 0, overdrawn: 40.1,
+    });
+  });
+
+  it('leaves out a closed account that was overdrawn', () => {
+    const liquid = computeLiquidCash([
+      { type: 'checking', balance: 100 },
+      { type: 'checking', balance: -300, closedOn: '2026-01-01' },
+    ]);
+    expect(liquid.overdrawn).toBe(0);
   });
 });
 
@@ -151,6 +177,13 @@ describe('safeToSpendUntilPayday', () => {
     const r = run(mk([['2026-12-10', -50], ['2026-12-11', -50]], []));
     expect(r.safeToSpend).toBe(-50);
     expect(r.startBalance).toBe(-50);
+  });
+
+  it('does not take an overdrawn savings account off again', () => {
+    const f = mk([['2026-12-10', 500], ['2026-12-11', 500]], []);
+    const r = run(f, [...acc, { type: 'savings', balance: -40 }]);
+    expect(r).toEqual(run(f));
+    expect(r.liveCreditCardDebt).toBe(0);
   });
 
   it('lowers the figure for a bill before payday', () => {

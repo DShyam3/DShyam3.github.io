@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateNetWorth, holdingsMarketValue, netWorthParts } from './net-worth';
+import { calculateNetWorth, holdingsMarketValue } from './net-worth';
 
 describe('current net worth', () => {
   it('counts broker cash and positions once alongside bank assets and liabilities', () => {
@@ -43,29 +43,5 @@ describe('holdingsMarketValue', () => {
       { shares: 2, currentPrice: 12.5 },
       { shares: -1, currentPrice: 5 },
     ])).toBe(20);
-  });
-});
-
-describe('netWorthParts', () => {
-  const accounts = [
-    { name: 'Everyday', type: 'checking', balance: 1200.1 },
-    { name: 'Bills', type: 'checking', balance: -40.2 },
-    { name: 'Rainy day', type: 'savings', balance: 3000 },
-    { name: 'Broker', type: 'investment', balance: 10 },
-    { name: 'Workplace pension', type: 'investment', balance: 8000 },
-    { name: 'Card', type: 'credit', balance: -300.05 },
-  ];
-  const debts = [{ type: 'auto', balance: 5000 }, { type: 'student', balance: 40_000 }];
-  const holdings = [{ shares: 2, currentPrice: 50 }];
-  const parts = netWorthParts(accounts, debts, holdings);
-
-  it('puts every account in one part', () => {
-    expect(parts).toEqual({
-      cash: 4159.9, investments: 110, pension: 8000, cards: -300.05, loans: 5000, studentLoan: 40_000, total: 6969.85,
-    });
-  });
-
-  it('agrees with the net worth total once the student loan is counted', () => {
-    expect(parts.total - parts.studentLoan).toBeCloseTo(calculateNetWorth(accounts, debts, holdings).netWorth, 2);
   });
 });
