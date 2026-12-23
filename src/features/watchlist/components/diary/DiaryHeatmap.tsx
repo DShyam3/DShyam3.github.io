@@ -88,7 +88,7 @@ export function DiaryHeatmap({
   return (
     <section
       aria-label={`Watch activity heatmap for ${year}`}
-      className="rounded-2xl border border-border/60 bg-card p-4 space-y-4"
+      className="rounded-2xl bg-card shadow-card p-4 space-y-4"
     >
       {/* Unified header matching DiaryCalendar */}
       <div className="flex flex-wrap items-center justify-between gap-3">

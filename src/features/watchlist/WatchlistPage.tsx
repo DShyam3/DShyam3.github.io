@@ -936,7 +936,7 @@ const Watchlist = () => {
           tabIndex={0}
           role="region"
           aria-label="Library results"
-          className="app-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 md:px-0 py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="app-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain -mx-4 px-4 py-4 md:mx-0 md:px-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           {loading ? (
             <CardGrid>

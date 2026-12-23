@@ -645,7 +645,7 @@ export function SemanticConstellation({
   );
 
   return (
-    <div className="home-constellation-card hud-corners">
+    <div className="home-constellation-card">
       <div className="home-constellation-hud">
         <div className="flex items-center gap-2 min-w-0">
           <span

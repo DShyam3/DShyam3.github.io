@@ -23,7 +23,7 @@ export default function TemplateApp() {
         </p>
       </header>
 
-      <section className="rounded-2xl border border-border/60 bg-card/60 p-5">
+      <section className="rounded-2xl bg-card/60 shadow-card p-4 sm:p-6">
         <p className="text-sm text-foreground">
           Drop your content, cards, or interactive controls here.
         </p>

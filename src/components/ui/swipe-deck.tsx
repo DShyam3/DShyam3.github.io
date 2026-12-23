@@ -165,13 +165,13 @@ export function SwipeDeck({
             transform: `translateY(${(idx + 1) * 8}px) scale(${1 - (idx + 1) * 0.04})`,
             opacity: 1 - (idx + 1) * 0.25,
           }}
-          className="pointer-events-none absolute inset-0 rounded-2xl border border-border/60 bg-card shadow-sm"
+          className="pointer-events-none absolute inset-0 rounded-2xl bg-card shadow-card"
         />
       ))}
 
       <div
         ref={topRef}
-        className="relative z-10 cursor-grab active:cursor-grabbing rounded-2xl border border-border/70 bg-card shadow-md will-change-transform"
+        className="relative z-10 cursor-grab active:cursor-grabbing rounded-2xl bg-card shadow-card will-change-transform"
       >
         <span
           ref={badgeRightRef}

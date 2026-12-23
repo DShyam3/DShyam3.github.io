@@ -645,7 +645,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     return (
         <AppShell title="Travel" subtitle="Where I've been" layout={section === 'places' && !stacked ? 'workspace' : 'content'}>
             <div className="flex-1 min-h-0 flex flex-col">
-                <div className="flex-1 min-h-0 flex flex-col px-4 md:px-0 py-4">
+                <div className="flex-1 min-h-0 flex flex-col py-4">
 
                     <div className="travel-nav">
                         <div className="travel-views" role="group" aria-label="Travel view">

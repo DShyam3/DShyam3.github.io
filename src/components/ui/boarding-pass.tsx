@@ -650,7 +650,7 @@ export function BoardingPass({
         className="relative w-full [transform-style:preserve-3d]"
       >
         {/* Front face: Route, embedded dot-matrix map & stub */}
-        <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card p-4 shadow-md [backface-visibility:hidden] gradient-metric-tile">
+        <div className="relative overflow-hidden rounded-2xl bg-card p-4 shadow-card [backface-visibility:hidden] gradient-metric-tile">
           <span
             ref={glareRef}
             aria-hidden="true"

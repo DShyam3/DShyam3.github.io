@@ -556,8 +556,7 @@ html[data-display="larger"] .travel-tooltip-open::after {
   gap: 0.75rem;
   padding: 1rem; /* before round(): Chrome 125, Firefox 118 */
   padding: clamp(1rem, round(2vw, 4px), 1.5rem);
-  border: 1px solid hsl(var(--border) / 0.65);
-  border-radius: 1.25rem;
+  border-radius: var(--radius-2xl);
   min-width: 0;
 }
 
@@ -613,8 +612,8 @@ html[data-display="larger"] .travel-tooltip-open::after {
   height: 100%;
   min-height: 19rem;
   padding: 1rem;
-  border-radius: 1.25rem;
-  border: 1px solid hsl(var(--border) / 0.65);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-card);
   background:
     radial-gradient(ellipse at 50% 45%, hsl(var(--primary) / 0.1), transparent 70%),
     hsl(var(--card) / 0.75);
@@ -784,8 +783,8 @@ html[data-display="larger"] .travel-tooltip-open::after {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border-radius: 1rem;
-  border: 1px solid hsl(var(--border) / 0.65);
+  border-radius: var(--radius-2xl);
+  border: 1px solid transparent;
   scroll-snap-align: start;
   transition:
     border-color 0.15s ease,

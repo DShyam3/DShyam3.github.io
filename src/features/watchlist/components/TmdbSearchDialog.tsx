@@ -141,7 +141,7 @@ export function TmdbSearchDialog({
                     <div
                       key={resultKey(result)}
                       className={cn(
-                        'flex items-start gap-5 py-6 transition-[background-color] duration-200 -mx-6 px-6',
+                        'flex items-start gap-4 py-6 transition-[background-color] duration-200 -mx-6 px-6',
                         onSelect && 'cursor-pointer hover:bg-secondary/40',
                         isDisabled?.(result) && 'pointer-events-none [&_img]:opacity-60',
                       )}

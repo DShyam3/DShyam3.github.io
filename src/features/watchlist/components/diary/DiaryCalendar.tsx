@@ -197,7 +197,7 @@ export function DiaryCalendar({
     <div className="space-y-4">
       <section
         aria-label={`Diary calendar for ${monthLabel}`}
-        className="rounded-2xl border border-border/60 bg-card p-4 space-y-4"
+        className="rounded-2xl bg-card shadow-card p-4 space-y-4"
       >
         {/* Header & navigation */}
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -340,7 +340,7 @@ export function DiaryCalendar({
             {WEEKDAYS.map((day) => (
               <div
                 key={day}
-                className="px-1 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground"
+                className="text-center text-xs text-muted-foreground"
               >
                 {day}
               </div>
@@ -349,7 +349,7 @@ export function DiaryCalendar({
           <div className="grid grid-cols-7 gap-2">
             {cells.map((cell) => {
               if (!cell.inMonth) {
-                return <div key={cell.iso} className="min-h-[6.5rem] rounded-xl bg-muted/20" aria-hidden="true" />;
+                return <div key={cell.iso} aria-hidden="true" />;
               }
               const entry = cell.entry;
               const isToday = cell.iso === todayIso;
@@ -361,15 +361,12 @@ export function DiaryCalendar({
                 return (
                   <div
                     key={cell.iso}
-                    className={cn(
-                      'flex min-h-[6.5rem] flex-col justify-between rounded-xl border border-border/40 bg-background/40 p-2',
-                      isToday && 'border-primary/60',
-                    )}
+                    className="flex min-h-[6.5rem] justify-center p-1"
                   >
                     <span
                       className={cn(
-                        'inline-flex h-6 w-6 items-center justify-center rounded-full text-xs tabular-nums text-muted-foreground',
-                        isToday && 'bg-primary text-primary-foreground font-medium',
+                        'grid size-8 place-items-center rounded-full text-sm tabular-nums text-muted-foreground',
+                        isToday && 'bg-primary font-bold text-primary-foreground',
                       )}
                     >
                       {cell.dayNumber}
@@ -389,33 +386,15 @@ export function DiaryCalendar({
                   aria-pressed={isSelected}
                   onClick={() => onSelectDay(isSelected ? null : cell.iso)}
                   className={cn(
-                    'flex min-h-[6.5rem] flex-col justify-between rounded-xl border p-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    isSelected
-                      ? 'border-primary bg-primary/10'
-                      : 'border-border/70 bg-secondary/35 hover:border-primary/50 hover:bg-secondary/60',
+                    'flex min-h-[6.5rem] flex-col items-center gap-1 rounded-xl border-2 p-1 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted',
+                    isSelected ? 'border-primary' : 'border-transparent',
                   )}
                 >
-                  <div className="flex w-full items-center justify-between gap-1">
-                    <span
-                      className={cn(
-                        'inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium tabular-nums',
-                        isToday
-                          ? 'bg-primary text-primary-foreground'
-                          : isSelected
-                            ? 'bg-foreground text-background'
-                            : 'text-foreground',
-                      )}
-                    >
-                      {cell.dayNumber}
-                    </span>
-                    {entry.minutes > 0 && (
-                      <span className="text-xs tabular-nums text-muted-foreground">
-                        {formatMinutes(entry.minutes)}
-                      </span>
-                    )}
-                  </div>
+                  <span className={cn('grid size-8 place-items-center rounded-full text-sm font-bold tabular-nums', isToday && 'bg-primary text-primary-foreground')}>
+                    {cell.dayNumber}
+                  </span>
 
-                  <div className="flex items-end gap-1 pt-2">
+                  <div className="flex items-end gap-1">
                     {posters.map((row) => (
                       <MiniPoster key={row.key} row={row} />
                     ))}
@@ -425,6 +404,11 @@ export function DiaryCalendar({
                       </span>
                     )}
                   </div>
+                  {entry.minutes > 0 && (
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      {formatMinutes(entry.minutes)}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -448,7 +432,7 @@ export function DiaryCalendar({
         <div className="hidden md:block">
           <section
             aria-label={`Watches on ${formatDayHeading(selectedEntry.day)}`}
-            className="rounded-2xl border border-border/60 bg-card p-4 space-y-3"
+            className="rounded-2xl bg-card shadow-card p-4 space-y-3"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">

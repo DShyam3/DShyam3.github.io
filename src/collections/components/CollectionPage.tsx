@@ -253,7 +253,7 @@ function CollectionPageView<T extends CollectionRow, R>({
       )}
       {error && !all.length ? null : customViewContent ?? (
         <div
-          className="collection-cards px-4 md:px-0"
+          className="collection-cards"
           data-presentation={config.card.variant === 'text' ? 'reading' : config.card.imageIsContent || config.path === '/inspiration' ? 'gallery' : 'grid'}
           style={
             {
@@ -283,7 +283,7 @@ function CollectionPageView<T extends CollectionRow, R>({
               {pinnedCards ? <CardGrid>{pinnedCards}</CardGrid> : null}
               {groups.map((group) => (
                 <section key={group.key}>
-                  <div className="flex items-center gap-4 mb-5">
+                  <div className="flex items-center gap-4 mb-4">
                     <h3 className="text-lg font-semibold tracking-wide whitespace-nowrap">
                       <DotMatrixText text={group.label.toUpperCase()} size="xs" />
                     </h3>

@@ -91,7 +91,7 @@ function OverviewStrip({
       <section
         aria-label="Top ranked model"
         data-palette="peach"
-        className="ambient-card flex flex-col justify-between gap-3 rounded-2xl border border-border/60 p-5"
+        className="ambient-card flex flex-col justify-between gap-3 rounded-2xl p-4 sm:p-6"
       >
         <div className="flex items-baseline justify-between gap-2">
           <DotMatrixText text="TOP TEXT MODEL" size="xs" />
@@ -116,7 +116,7 @@ function OverviewStrip({
 
       <section
         aria-label="New models this month"
-        className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-card p-5"
+        className="flex flex-col justify-between gap-3 rounded-2xl bg-card shadow-card p-4 sm:p-6"
       >
         <div className="flex items-baseline justify-between gap-2">
           <DotMatrixText text={`NEW IN ${NEW_MODEL_DAYS}D`} size="xs" />
@@ -136,7 +136,7 @@ function OverviewStrip({
 
       <section
         aria-label="Local hardware readiness"
-        className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-card p-5"
+        className="flex flex-col justify-between gap-3 rounded-2xl bg-card shadow-card p-4 sm:p-6"
       >
         <div className="flex items-baseline justify-between gap-2">
           <DotMatrixText text="LOCAL READY" size="xs" />
@@ -427,14 +427,14 @@ function Headlines({ items, sources, loading }: {
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
-                  'block rounded-xl border border-border/60 bg-muted/25 p-4 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  'block rounded-xl bg-well p-4 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                   HOVER_CARD,
                 )}
               >
                 {leadBody}
               </a>
             ) : (
-              <div className="rounded-xl border border-border/60 bg-muted/25 p-4">{leadBody}</div>
+              <div className="rounded-xl bg-well p-4">{leadBody}</div>
             );
           })()}
 
@@ -464,14 +464,14 @@ function Headlines({ items, sources, loading }: {
                         target="_blank"
                         rel="noopener noreferrer"
                         className={cn(
-                          'block h-full rounded-xl border border-border/50 bg-muted/15 p-3 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                          'block h-full rounded-xl bg-well p-3 transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                           HOVER_CARD,
                         )}
                       >
                         {cardBody}
                       </a>
                     ) : (
-                      <div className="h-full rounded-xl border border-border/50 bg-muted/15 p-3">{cardBody}</div>
+                      <div className="h-full rounded-xl bg-well p-3">{cardBody}</div>
                     )}
                   </li>
                 );
@@ -509,7 +509,7 @@ function NewModels({ recent, arenaByKey, loading }: {
               return (
                 <li
                   key={model.id}
-                  className="space-y-2 rounded-xl border border-border/50 bg-muted/15 p-3"
+                  className="space-y-2 rounded-xl bg-well p-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">

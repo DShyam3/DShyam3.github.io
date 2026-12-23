@@ -221,8 +221,6 @@ function SliderRow({ label, emoji, hint, display, value, min, max, step, nested,
   );
 }
 
-const CARD = 'bg-card/50 border border-border/40 rounded-lg hover:border-border/80 transition-colors shadow-none';
-
 export function YearInHours() {
   const prefersReducedMotion = useReducedMotion();
   const [sourcesOpen, setSourcesOpen] = useState(false);
@@ -349,7 +347,7 @@ export function YearInHours() {
           <span className="font-semibold text-foreground">About the UK starting point: </span>
           UK statistics and rounded assumptions, not personal targets. Adjust them to your routine.
         </p>
-        <div className="rounded-lg border border-border/40 bg-card/50 p-3">
+        <div className="rounded-lg bg-well p-3">
           <button
             type="button"
             aria-expanded={sourcesOpen}
@@ -454,11 +452,11 @@ export function YearInHours() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Sliders */}
         <div className="lg:col-span-5 flex flex-col gap-4">
-          <Card className={CARD}>
+          <Card>
             <CardHeader className="pb-4">
               <CardTitle className="text-xs font-mono uppercase tracking-wider font-semibold">Needs</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-5">
+            <CardContent className="space-y-4">
               <SliderRow
                 label="Sleep / time in bed"
                 emoji="😴"
@@ -516,7 +514,7 @@ export function YearInHours() {
             </CardContent>
           </Card>
 
-          <Card className={CARD}>
+          <Card>
             <CardHeader className="pb-4">
               <div className="flex min-w-0 items-center gap-2">
                 <CardTitle className="text-xs font-mono uppercase tracking-wider font-semibold">Working year</CardTitle>
@@ -525,7 +523,7 @@ export function YearInHours() {
                 </InfoTip>
               </div>
             </CardHeader>
-            <CardContent className="space-y-5">
+            <CardContent className="space-y-4">
               <SliderRow
                 label="Working days a week"
                 hint="Any days of the week, weekends included"
@@ -622,7 +620,7 @@ export function YearInHours() {
             </CardContent>
           </Card>
 
-          <Card className={CARD}>
+          <Card>
             <CardHeader className="pb-4">
               <CardTitle className="text-xs font-mono uppercase tracking-wider font-semibold">Free time</CardTitle>
               <CardDescription className="text-xs font-mono text-muted-foreground tabular-nums">
@@ -631,7 +629,7 @@ export function YearInHours() {
                   : 'The needs fill the whole year.'}
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-5">
+            <CardContent className="space-y-4">
               <SliderRow
                 label="Exercise days"
                 emoji="🏃"
@@ -713,7 +711,7 @@ export function YearInHours() {
               onSelect={setUnit}
             />
           </div>
-          <Card className={cn(CARD, 'p-4 sm:p-6 space-y-6')}>
+          <Card className="p-4 sm:p-6 space-y-6">
             <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row items-center justify-around gap-6">
               {/* Donut Chart */}
               <div className="w-52 h-52 flex items-center justify-center relative shrink-0">
@@ -783,7 +781,7 @@ export function YearInHours() {
                 {tiles.map((tile) => {
                   const tileValue = hoursIn(tile.hours, unit);
                   return (
-                    <div key={tile.label} className="bg-card/40 border border-border/40 rounded-lg p-4 text-center space-y-1">
+                    <div key={tile.label} className="bg-well rounded-lg p-4 text-center space-y-1">
                       <span className="text-xs font-mono text-muted-foreground block">{tile.label}</span>
                       <span className="font-mono text-xl font-bold tracking-tight text-foreground block tabular-nums">
                         <AnimatedNumber value={tileValue} format={amountFormat(tileValue)} />{' '}
@@ -811,7 +809,7 @@ export function YearInHours() {
             />
 
             {/* 24h Day Timeline Bar */}
-            <div className="border-t border-border/40 pt-5 space-y-3">
+            <div className="border-t border-border/40 pt-4 space-y-3">
               <div className="flex justify-between items-center text-xs font-mono font-semibold text-muted-foreground">
                 <span className="flex items-center gap-2 text-xs">
                   <Clock className="h-3.5 w-3.5 text-primary" /> An average day
@@ -856,7 +854,7 @@ export function YearInHours() {
           </Card>
 
           {/* Free time, and what fills it */}
-          <Card className={cn(CARD, 'p-4 sm:p-6 space-y-4 font-mono')}>
+          <Card className="p-4 sm:p-6 space-y-4 font-mono">
             <div className="space-y-1">
               <h4 className="text-xs uppercase tracking-wider font-semibold text-foreground">Your free time</h4>
               <p className="text-xs text-muted-foreground leading-relaxed">
@@ -900,7 +898,7 @@ export function YearInHours() {
           </Card>
 
           {/* Detailed Statistics Table */}
-          <Card className={cn(CARD, 'p-4 sm:p-6 font-mono')}>
+          <Card className="p-4 sm:p-6 font-mono">
             <h4 className="text-xs uppercase tracking-wider font-semibold text-foreground mb-4 flex items-center gap-2">
               The full breakdown
             </h4>

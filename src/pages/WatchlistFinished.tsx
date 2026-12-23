@@ -346,7 +346,7 @@ export default function WatchlistFinished() {
             </p>
           </div>
         </div>
-        <div className="px-4 md:px-0 py-6">
+        <div className="py-6">
           {loading ? (
             <CardGrid>
               {[...Array(12)].map((_, i) => (

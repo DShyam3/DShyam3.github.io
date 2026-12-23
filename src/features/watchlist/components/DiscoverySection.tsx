@@ -584,7 +584,7 @@ function DiscoverAddSearch({ type }: { type: LibraryType }) {
       onOpenChange={setOpen}
       triggerLabel="Search watched titles"
       trigger={
-        <Button variant="outline" className="h-auto min-h-14 w-full justify-start gap-3 rounded-xl border-border/60 bg-card px-4 py-3 text-left text-muted-foreground hover:text-foreground">
+        <Button variant="outline" className="h-auto min-h-14 w-full justify-start gap-3 rounded-xl border-transparent bg-card px-4 py-3 shadow-card text-left text-muted-foreground hover:text-foreground">
           <Search className="h-5 w-5 shrink-0" />
           <span className="min-w-0 flex-1">Search for a film or series you watched…</span>
           <Plus className="h-4 w-4 shrink-0" />

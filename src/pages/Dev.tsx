@@ -506,7 +506,7 @@ export default function Dev() {
           <section
             aria-label="System health overview"
             data-palette="sage"
-            className="ambient-card rounded-3xl border border-border/60 p-5 sm:p-6"
+            className="ambient-card rounded-3xl p-4 sm:p-6"
           >
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 space-y-2">
@@ -533,7 +533,7 @@ export default function Dev() {
               </div>
             </div>
 
-            <div className="mt-5 grid gap-5 lg:grid-cols-12 lg:items-end">
+            <div className="mt-4 grid gap-4 lg:grid-cols-12 lg:items-end">
               <div className="lg:col-span-6">
                 <CategoryBar
                   ariaLabel={`${counts.healthy} healthy, ${counts.warning} warning, ${counts.problem} failing, ${counts.idle} idle`}
@@ -619,7 +619,7 @@ export default function Dev() {
         {/* Full-width Inline Traffic & Errors Chart */}
         <section
           aria-labelledby="dev-traffic-heading"
-          className="min-w-0 space-y-4 rounded-2xl border border-border/60 bg-card p-4 sm:p-5"
+          className="min-w-0 space-y-4 rounded-2xl bg-card shadow-card p-4 sm:p-6"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -737,7 +737,7 @@ export default function Dev() {
           </div>
 
           {visibleCards.length === 0 ? (
-            <p className="rounded-2xl border border-border/60 bg-card p-6 text-center text-sm text-muted-foreground">
+            <p className="rounded-2xl bg-card shadow-card p-4 sm:p-6 text-center text-sm text-muted-foreground">
               No APIs match this filter.
             </p>
           ) : (
@@ -1055,12 +1055,12 @@ function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, onDebug
     <article
       aria-labelledby={`api-${svc.id}`}
       className={cn(
-        'flex flex-col justify-between gap-3 rounded-2xl border bg-card p-4',
+        'flex flex-col justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card',
         tone === 'problem'
           ? 'border-destructive/50'
           : tone === 'warning'
             ? 'border-chart-4/50'
-            : 'border-border/60',
+            : 'border-transparent',
       )}
     >
       <div className="space-y-2">

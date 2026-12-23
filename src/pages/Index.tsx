@@ -272,7 +272,7 @@ const Index = () => {
               {/* Left Editorial Hero Card */}
               <section
                 aria-label="Introduction"
-                className="home-hero-card ambient-card hud-corners"
+                className="home-hero-card ambient-card"
                 data-palette="sage"
               >
                 <div className="home-eyebrow-row">
@@ -614,7 +614,7 @@ const Index = () => {
               className="about-pane about-projects ambient-card bg-card/40 backdrop-blur-sm rounded-[1.5rem] p-6 flex flex-col items-center justify-center text-center transition-[background-color] duration-200 hover:bg-card/50 group"
               style={{ boxShadow: 'var(--shadow-border)' }}
             >
-              <span className="block bg-background/50 p-4 rounded-full mb-5 group-hover:scale-110 transition-transform duration-500">
+              <span className="block bg-background/50 p-4 rounded-full mb-4 group-hover:scale-110 transition-transform duration-500">
                 <FolderGit2 className="w-8 h-8 text-primary/70" />
               </span>
               <DotMatrixText

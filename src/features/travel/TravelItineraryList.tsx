@@ -28,7 +28,7 @@ export function ItineraryRows({ items, selectedId, onSelect, withYear = true }: 
           {formatDayMonth(item.start_date, { withYear }) || 'No date'}
         </span>
         <Icon className="h-4 w-4 text-[hsl(var(--sky))]" aria-hidden="true" />
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 [overflow-wrap:anywhere]">
+        <span className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 [overflow-wrap:anywhere]">
           <span className="sr-only">{item.kind}</span>
           <span className={cn('min-w-0 font-bold', item.status === 'cancelled' && 'text-muted-foreground line-through')}>{route || label}</span>
           {route && label && <span className="min-w-0 text-xs text-muted-foreground">{label}</span>}
@@ -61,7 +61,7 @@ export function ItineraryLog({ items, selectedId, onSelect, open, onOpenChange }
     </button>
     <div id={id} hidden={!open}>
       {open && groups.map(group => <div key={group.year} role="group" aria-labelledby={`${id}-${group.year}`}
-        className="grid min-w-0 gap-x-5 border-b border-border py-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+        className="grid min-w-0 gap-x-4 border-b border-border py-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
         <h4 id={`${id}-${group.year}`} className="flex flex-wrap items-baseline gap-x-2 px-1 py-2 text-lg font-bold tabular-nums sm:pl-3">
           {group.year}<span className="text-xs font-normal text-muted-foreground">({group.items.length})</span>
         </h4>

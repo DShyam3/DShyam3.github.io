@@ -23,7 +23,7 @@ export function LoadingPanel() {
     ['Query errors', loads.errors], ['Finance ledger', loads.finance], ['First Finance visit', loads.financeEntry],
   ];
   return (
-    <details className="min-w-0 rounded-xl border border-border bg-card px-4">
+    <details className="min-w-0 rounded-xl bg-card shadow-card px-4">
       <summary className="min-h-11 cursor-pointer py-3 font-semibold focus-visible:outline-ring">
         Loading and storage
       </summary>

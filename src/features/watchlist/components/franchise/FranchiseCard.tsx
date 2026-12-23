@@ -87,7 +87,7 @@ export function FranchiseCard({
           onClick={onToggle}
           aria-expanded={open}
           aria-controls={bodyId}
-          className="t-press group relative flex min-w-0 flex-1 items-start justify-between gap-4 p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-5"
+          className="t-press group relative flex min-w-0 flex-1 items-start justify-between gap-4 p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-6"
         >
           <span className="min-w-0 flex-1 space-y-3">
             {/* Title-first header with crisp tabular completion readout */}
@@ -211,7 +211,7 @@ export function FranchiseCard({
       >
         <div className="t-disclosure-inner">
           {hasOpened ? (
-            <div className="space-y-4 px-4 pb-5 pt-4 sm:px-5">
+            <div className="space-y-4 p-4 sm:px-6 sm:pb-6">
               {children}
             </div>
           ) : null}

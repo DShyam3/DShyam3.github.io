@@ -251,7 +251,7 @@ function FeaturedCard({ featured, run, onOpen }: { featured: FeaturedRow; run: S
   const { backdrop, overview } = useFeaturedExtras(featured.entityType, featured.entityId);
   const showBackdrop = !!backdrop && !backdropBroken;
   return (
-    <section aria-labelledby="news-featured-title" className="news-featured relative overflow-hidden rounded-3xl border border-border/60 bg-card p-5 sm:p-6">
+    <section aria-labelledby="news-featured-title" className="news-featured relative overflow-hidden rounded-3xl bg-card shadow-card p-4 sm:p-6">
       {showBackdrop && (
         <>
           <img src={backdrop} alt="" aria-hidden="true" onError={() => setBackdropBroken(true)} className="news-featured-backdrop pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover sm:w-3/4" />
@@ -314,7 +314,7 @@ function UpdatesList({
   failed: boolean;
 }) {
   return (
-    <section className="news-pane news-pane-updates flex min-h-0 flex-1 flex-col min-w-0 rounded-2xl border border-border/60 bg-card p-4 space-y-3" aria-label="Updates">
+    <section className="news-pane news-pane-updates flex min-h-0 flex-1 flex-col min-w-0 rounded-2xl bg-card shadow-card p-4 space-y-3" aria-label="Updates">
       <h2 className="news-pane-heading shrink-0"><DotMatrixText text="UPDATES" size="sm" /></h2>
       {failed && (
         <SectionFailure>
@@ -779,7 +779,7 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
     <>
       <TonightSection type={newsType} onSelect={openDetail} />
       <div className="ultrawide-news-grid">
-        <div className="news-left-col flex flex-col gap-5 min-w-0">
+        <div className="news-left-col flex flex-col gap-4 min-w-0">
           {featured && <div className="shrink-0"><FeaturedCard key={`${featured.entityType}:${featured.entityId}`} featured={featured} run={featuredRun} onOpen={() => openDetail(featured)} /></div>}
           {!pinnedLoading && pinnedFailed && <SectionFailure>Could not load the countdown.</SectionFailure>}
           <section className="shrink-0 space-y-3" aria-labelledby="news-out-now">
@@ -808,7 +808,7 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
           {upcomingLoading ? <p role="status" className="text-sm text-muted-foreground">Loading upcoming releases…</p> : <UpcomingGrid items={visibleUpcoming} activeWindow={newsWindow} onSelect={openDetail} scheduleFor={(item) => scheduleFor(item.entityType, item.entityId, item.title, item.date)} failed={upcomingFailed} />}
         </div>
         <div className="flex min-h-0 flex-col gap-4 min-w-0">
-          <section aria-label="Your week" className="news-calendar-pane shrink-0 rounded-2xl border border-border/60 bg-card p-4">
+          <section aria-label="Your week" className="news-calendar-pane shrink-0 rounded-2xl bg-card shadow-card p-4">
             <YourWeek
               schedule={schedule}
               loading={scheduleLoading || watchlistLoading}

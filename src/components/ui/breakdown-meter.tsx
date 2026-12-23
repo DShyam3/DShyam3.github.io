@@ -122,7 +122,7 @@ export function BreakdownMeter({
   const active = segments.find(s => s.id === selectedId) ?? null;
 
   return (
-    <div className={cn('rounded-2xl border border-border/60 bg-card p-4 space-y-3', className)}>
+    <div className={cn('rounded-2xl bg-card p-4 shadow-card space-y-3', className)}>
       <div className="flex items-baseline justify-between gap-3">
         <p className="readout-label text-foreground">{title}</p>
         <span className="font-mono text-xs font-semibold tabular-nums text-foreground">

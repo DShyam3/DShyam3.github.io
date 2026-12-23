@@ -160,7 +160,7 @@ export function LogStreamPanel({
     <section
       id="dev-log-debugger"
       aria-labelledby="dev-logs-heading"
-      className="min-w-0 space-y-4 rounded-2xl border border-border/60 bg-card p-4 sm:p-5"
+      className="min-w-0 space-y-4 rounded-2xl bg-card shadow-card p-4 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -326,7 +326,7 @@ export function LogStreamPanel({
                 {expanded && (
                   <div className="space-y-3 border-t border-border/40 bg-muted/20 px-4 py-3 text-xs">
                     {row.outcome !== 'ok' && (
-                      <div className="rounded-lg border border-border/60 bg-card p-3">
+                      <div className="rounded-lg bg-well p-3">
                         <p className="font-mono text-xs font-semibold text-foreground">Suggested next step</p>
                         <p className="mt-1 leading-relaxed text-muted-foreground">
                           {debugHint(row, row.timeoutMs)}

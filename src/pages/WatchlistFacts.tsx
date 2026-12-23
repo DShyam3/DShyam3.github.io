@@ -142,8 +142,8 @@ function HighestRatedSection({
           <li
             key={`${entry.category}:${entry.id}`}
             className={cn(
-              'flex w-44 shrink-0 snap-start flex-col gap-3 rounded-2xl border bg-card p-3 sm:w-48 lg:w-52',
-              idx === 0 ? 'border-primary/60' : 'border-border/60',
+              'flex w-44 shrink-0 snap-start flex-col gap-3 rounded-2xl border bg-card p-3 shadow-card sm:w-48 lg:w-52',
+              idx === 0 ? 'border-primary/60' : 'border-transparent',
             )}
           >
             <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-muted">
@@ -486,7 +486,7 @@ function RecordCard({
           className="pointer-events-none absolute inset-y-0 right-0 h-full w-3/5 scale-110 object-cover opacity-20 blur-md [mask-image:linear-gradient(to_left,black,transparent)] dark:opacity-30"
         />
       ) : null}
-      <CardContent className="relative flex items-center gap-4 p-4 sm:gap-5 sm:p-5">
+      <CardContent className="relative flex items-center gap-4 p-4 sm:gap-6 sm:p-6">
         {imageUrl ? (
           <img
             src={imageUrl}
@@ -759,7 +759,7 @@ export default function WatchlistFacts() {
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <section
                   aria-labelledby="facts-total-label"
-                  className="ambient-card gradient-metric-tile col-span-2 flex flex-col justify-between gap-6 border p-5 [container-type:inline-size] sm:p-6 lg:row-span-2"
+                  className="ambient-card gradient-metric-tile col-span-2 flex flex-col justify-between gap-6 border p-4 [container-type:inline-size] sm:p-6 lg:row-span-2"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <h2 id="facts-total-label" className={EYEBROW}>Total watch time</h2>

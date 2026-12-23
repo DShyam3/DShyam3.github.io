@@ -56,7 +56,7 @@ export function ExperienceDialog({ open, onOpenChange, onSave, initialData }: Ex
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px] rounded-[2rem]">
+      <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>{initialData ? 'Edit Experience' : 'Add Experience'}</DialogTitle>
         </DialogHeader>
@@ -167,7 +167,7 @@ export function EducationDialog({ open, onOpenChange, onSave, initialData }: Edu
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px] rounded-[2rem]">
+      <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
           <DialogTitle>{initialData ? 'Edit Education' : 'Add Education'}</DialogTitle>
         </DialogHeader>

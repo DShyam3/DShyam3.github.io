@@ -213,7 +213,7 @@ export function TravelWrappedView({
               )}
             </div>
 
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-5 border-t border-border/70 py-5 text-xs text-muted-foreground [@container(min-width:40rem)]:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-4 border-t border-border/70 py-4 text-xs text-muted-foreground [@container(min-width:40rem)]:grid-cols-4">
               {[
                 ['Journeys', summary.totalLegs.toLocaleString('en-GB'), `${summary.routes.length} unique ${summary.routes.length === 1 ? 'route' : 'routes'}`],
                 [flightsOnly ? 'Time aloft' : 'Travel time', formatDuration(summary.totalDurationMinutes), `${Math.round((summary.totalDurationMinutes / 1440) * 10) / 10} days${summary.hasEstimatedDuration ? ' · estimated' : ''}`],
@@ -331,7 +331,7 @@ function JourneyChart({ summary }: { summary: TravelWrappedSummary }) {
   const maxCount = peakBucket?.count ?? 1;
 
   return (
-    <section className="space-y-3 border-b border-border pb-5">
+    <section className="space-y-3 border-b border-border pb-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-sm font-bold">{summary.period.kind === 'year' ? 'Journeys by month' : 'Journeys by year'}</h3>
         <p aria-live="polite" className="text-xs text-muted-foreground">

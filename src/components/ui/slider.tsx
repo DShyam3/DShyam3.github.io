@@ -26,6 +26,10 @@ const Slider = React.forwardRef<
       ? formatBubble(currentNum)
       : ariaValueText ?? (currentNum !== undefined ? String(currentNum) : "");
 
+  const { min = 0, max = 100 } = props;
+  // Over the thumb in the middle, and leaning in towards either end, or a long value hangs off the side of a phone.
+  const lean = currentNum === undefined || max <= min ? 50 : ((currentNum - min) / (max - min)) * 100;
+
   return (
     // Radix names the thumb, not the root, so the label and spoken value go
     // where a screen reader will find them: on the element with role="slider".
@@ -66,8 +70,9 @@ const Slider = React.forwardRef<
         {bubbleText && (
           <span
             aria-hidden="true"
+            style={{ "--lean": `${-lean}%` } as React.CSSProperties}
             className={cn(
-              "pointer-events-none absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-primary px-2 min-h-6 flex items-center font-mono text-xs font-semibold tabular-nums text-primary-foreground shadow-md transition-all duration-150",
+              "pointer-events-none absolute -top-9 left-1/2 translate-x-[--lean] whitespace-nowrap rounded-full bg-primary px-2 min-h-6 flex items-center font-mono text-xs font-semibold tabular-nums text-primary-foreground shadow-md transition-all duration-150",
               dragging ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-75 translate-y-2",
             )}
           >

@@ -153,7 +153,7 @@ function MachineGaugeCard({
   }
 
   return (
-    <li className="rounded-xl border border-border/60 bg-muted/20 p-4">
+    <li className="rounded-xl bg-well p-4">
       {content}
     </li>
   );
@@ -311,7 +311,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading }: {
                   return (
                     <li
                       key={c.key}
-                      className="rounded-xl border border-border/50 bg-muted/15 p-3 sm:p-4"
+                      className="rounded-xl bg-well p-3 sm:p-4"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div className="min-w-0 grow basis-48 space-y-1">

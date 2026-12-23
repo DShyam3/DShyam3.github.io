@@ -323,7 +323,7 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
       {facts.filter((fact): fact is Fact => fact !== null).map((fact) => {
         const Icon = fact.icon;
         return (
-          <div key={fact.id} role="listitem" className={`fact-card t-hover-lift hud-corners ${fact.palette ? 'ambient-card' : 'surface-card'}`} data-palette={fact.palette}>
+          <div key={fact.id} role="listitem" className={`fact-card t-hover-lift ${fact.palette ? 'ambient-card' : 'surface-card'}`} data-palette={fact.palette}>
             <button type="button" className="fact-card-open t-press" onClick={fact.onOpen}>
               <span className="fact-card-top">
                 <span className="readout-label">{fact.kicker}</span>

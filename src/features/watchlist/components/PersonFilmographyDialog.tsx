@@ -222,7 +222,7 @@ export function PersonFilmographyDialog({
           </div>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto pr-1 space-y-5 app-scroll">
+        <div className="flex-1 overflow-y-auto pr-1 space-y-4 app-scroll">
           {libraryQuery.isLoading ? (
             <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" />

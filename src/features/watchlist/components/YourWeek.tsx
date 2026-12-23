@@ -128,7 +128,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
   );
 
   const emptyMessage = (period: string) => (
-    <div className="rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
+    <div className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
       <p>No plans or suggested releases {period}. Add a title from News or Library.</p>
       <Button asChild variant="link" className="mt-1 h-auto px-0"><Link to="/watchlist/library">Browse your library</Link></Button>
     </div>
@@ -182,7 +182,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
 
   const renderInteractiveWeek = () => (
     <div className="space-y-3">
-      <div className="grid grid-cols-7 gap-2" role="group" aria-label="Days of the week">
+      <div className="grid grid-cols-7" role="group" aria-label="Days of the week">
         {weekDates.map((date) => {
           const key = calendarDateKey(date);
           const count = events.filter((e) => e.date === key).length;
@@ -198,14 +198,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
               aria-label={label}
               aria-pressed={isSelected}
               onClick={() => setPickedDayKey(key)}
-              className={cn(
-                'flex flex-col items-center justify-center gap-1 rounded-xl border px-1 py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                isSelected
-                  ? 'border-primary bg-primary/10 shadow-sm'
-                  : count > 0
-                    ? 'border-border/80 bg-card/80 [@media(hover:hover)_and_(pointer:fine)]:hover:border-primary/50 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-card'
-                    : 'border-border/50 bg-card/40 [@media(hover:hover)_and_(pointer:fine)]:hover:border-border [@media(hover:hover)_and_(pointer:fine)]:hover:bg-card/70',
-              )}
+              className="flex flex-col items-center gap-1 rounded-xl py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted"
             >
               <span
                 className={cn(
@@ -217,15 +210,11 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
               </span>
               <span
                 className={cn(
-                  'inline-flex h-7 w-7 items-center justify-center rounded-full font-mono text-xs font-semibold tabular-nums',
-                  isToday
-                    ? 'bg-primary text-primary-foreground'
-                    : isSelected
-                      ? 'bg-foreground text-background'
-                      : 'text-foreground',
+                  'grid size-10 place-items-center rounded-full border-2 text-sm tabular-nums',
+                  isSelected ? 'border-primary' : 'border-transparent',
                 )}
               >
-                {date.getDate()}
+                <span className={cn('grid size-8 place-items-center rounded-full', isToday && 'bg-primary font-bold text-primary-foreground')}>{date.getDate()}</span>
               </span>
               <span className="flex h-2 items-center justify-center gap-1" aria-hidden="true">
                 {dotCount > 0 ? (
@@ -247,7 +236,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
         })}
       </div>
 
-      <div className="space-y-2 rounded-xl border border-border/60 bg-card/70 p-4">
+      <div className="space-y-2 rounded-xl bg-card/70 shadow-card p-4">
         <div className="flex items-baseline justify-between gap-2 border-b border-border/40 pb-2">
           <p className="font-serif text-sm font-semibold text-foreground">
             {activeDate.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
@@ -325,13 +314,13 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
     <>
       <div className="md:hidden">{renderAgenda(monthDates.filter(inMonth), false, true)}</div>
       <div className="hidden space-y-3 md:block">
-        <div className="grid grid-cols-7 gap-2">
-          {DAYS.map((day) => <p key={day} className="px-2 text-xs font-medium text-muted-foreground">{day.slice(0, 3)}</p>)}
+        <div className="grid grid-cols-7 gap-x-2 gap-y-4">
+          {DAYS.map((day) => <p key={day} className="text-center text-xs text-muted-foreground">{day.slice(0, 3)}</p>)}
           {monthDates.map((date) => {
             const key = calendarDateKey(date);
             return (
-              <div key={key} className={cn('min-h-24 min-w-0 space-y-1 rounded-lg border p-2', key === todayKey ? 'border-primary/50 bg-primary/5' : 'border-border/60 bg-card/40', !inMonth(date) && 'bg-muted/30')}>
-                <p className={cn('text-xs', !inMonth(date) && 'text-muted-foreground')}><time dateTime={key}>{date.getDate()}</time>{key === todayKey && <span className="ml-1 text-primary">Today</span>}</p>
+              <div key={key} className={cn('min-h-24 min-w-0 space-y-1', !inMonth(date) && 'opacity-60')}>
+                <p className="flex justify-center text-sm tabular-nums"><time dateTime={key} aria-current={key === todayKey ? 'date' : undefined} className={cn('grid size-8 place-items-center rounded-full', key === todayKey && 'bg-primary font-bold text-primary-foreground')}>{date.getDate()}</time></p>
                 {events.filter((event) => event.date === key).map((event) => (
                   <div key={event.id}>
                     <Button variant="ghost" className={cn('h-auto w-full flex-col items-start gap-1 rounded-md px-1 py-2 text-left whitespace-normal', event.kind === 'suggestion' && 'border border-dashed border-border', event.unreleased && unreleasedClass)} aria-label={`${event.item.title}, ${event.kind === 'plan' ? 'planned' : 'suggested release'}, ${event.label}, ${key}${event.unreleased ? ', not out yet' : ''}`} onClick={() => setSelectedEvent(event)}>

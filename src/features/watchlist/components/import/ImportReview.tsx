@@ -75,7 +75,7 @@ export function ImportReview({ plan, onChange, disabled }: ImportReviewProps) {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {rated.length > 0 && (
         <section aria-labelledby="import-rated" className="space-y-1">
           <div className="flex flex-wrap items-center justify-between gap-2">

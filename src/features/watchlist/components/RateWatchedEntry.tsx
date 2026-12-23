@@ -51,7 +51,7 @@ export function RateWatchedEntry({ type }: { type: LibraryType }) {
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
-        className="h-auto min-h-14 w-full justify-start gap-3 rounded-xl border-border/60 bg-card px-4 py-3 text-left text-muted-foreground hover:text-foreground"
+        className="h-auto min-h-14 w-full justify-start gap-3 rounded-xl border-transparent bg-card px-4 py-3 shadow-card text-left text-muted-foreground hover:text-foreground"
       >
         <Star className="h-5 w-5 shrink-0" />
         <span className="min-w-0 flex-1">Rate what you’ve watched</span>

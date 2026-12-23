@@ -203,7 +203,7 @@ export function TravelPlanner({ plan, journal, trips, tripId, chooseTrip, edit, 
       </Button>
     </li>;
   }
-  return <section className="min-w-0 space-y-5 [overflow-wrap:anywhere]" aria-label="Trip planner">
+  return <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-label="Trip planner">
     <div className="flex flex-wrap items-center gap-2">
       <div className="min-w-0 flex-1 basis-52">
         <div className="readout-label">Private planner</div>

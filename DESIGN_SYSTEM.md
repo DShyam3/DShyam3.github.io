@@ -62,10 +62,8 @@ site's identity, and a refresh must not swap either for a general sans-serif.
 ## Card look
 
 The owner's choice for the whole site, made on 22 December 2026 from a reference
-picture. Finance has it first and the other sections follow, one at a time.
-Until a section is named in `CARD_LOOK` in
-[look.ts](src/theme/look.ts) it keeps the look described in
-the rest of this file, and the two are never mixed on one page.
+picture. Finance had it first; since 23 December 2026 every section has it. Where an
+older part of this file says otherwise, this section wins.
 
 It changes the **shape** of the widgets and nothing else. Colours, fonts, light and
 dark are the site's own, the same on every page. Finance was first built with grey,
@@ -78,22 +76,23 @@ it means something.
 
 | Part | Rule |
 |---|---|
-| Tokens | [src/theme/cards.css](src/theme/cards.css), scoped to `[data-look='cards']` on `<html>`: radii and shadows only, the shadows mixed from `--foreground` so both themes follow. Components keep using `bg-card`, `text-muted-foreground` and the rest; they never test which look is on |
-| Card | `CARD` in [ui.tsx](src/features/finance/next/ui.tsx): `rounded-2xl bg-card shadow-card`, no border |
+| Tokens | Radii and shadows are in [src/index.css](src/index.css), the shadows mixed from `--foreground` so both themes follow. [src/theme/cards.css](src/theme/cards.css) puts them on `.surface-card`, dialogs and chart tooltips, and keeps the frame round the page (top bar, side rail, footer, search dock) at its own smaller corners |
+| Card | `rounded-2xl bg-card shadow-card`, no border: `CARD` in [ui.tsx](src/features/finance/next/ui.tsx) for Finance, `Card` in [card.tsx](src/components/ui/card.tsx) or those three classes elsewhere. A border is for a state only, such as a service that is down or the top of a ranking. No corner brackets, no double frame. An item in a collection has the 16px corner and keeps its section's colour along the top edge |
+| Space in and round a card | See [Spacing and containers](#spacing-and-containers) |
 | Box inside a card | `WELL`: `rounded-xl bg-well`. Never a card on a card, never a bordered box in a bordered box |
 | Buttons and pickers | Pills. One filled pill (`bg-primary`) to a view, the rest quiet |
 | Row of choices | `SEG_BOX` in a card, `SEG_BAR` on the page, with `Seg` inside. The chosen one is filled |
 | Section menu | The filled pill marks the section; the sub-menu marks its page with a quiet pill, so there is one filled pill in the menus |
 | Forms and details | `PillCardContent` in [pill-card.tsx](src/components/ui/pill-card.tsx). The card grows out of the pill that opened it and shrinks back into it: 280ms open, 220ms close, `clip-path` and `opacity` only, a plain fade with reduced motion. Not a side sheet and not a centred window |
-| Calendars | One look for all of them, from [parts.tsx](src/features/finance/next/calendar/parts.tsx): `MonthHead`, `WeekDays`, `DayFace`, `Strip`, `Key`. [MoneyCalendar.tsx](src/features/finance/next/calendar/MoneyCalendar.tsx) and [LeaveYear.tsx](src/features/finance/next/income/LeaveYear.tsx) differ only in what a day holds, and [date-range-picker.css](src/components/ui/date-range-picker.css) follows the same rules. Never draw a day by hand. Why, in the owner's words (December 2026): "all the calendars throughout should look the same? I don't like how this has a blue dot in the corner and how it is different" |
+| Calendars | One look for all of them, from [parts.tsx](src/features/finance/next/calendar/parts.tsx): `MonthHead`, `WeekDays`, `DayFace`, `DayMarks`, `Strip`, `Key`. [MoneyCalendar.tsx](src/features/finance/next/calendar/MoneyCalendar.tsx) and [LeaveYear.tsx](src/features/finance/next/income/LeaveYear.tsx) differ only in what a day holds, and [date-range-picker.css](src/components/ui/date-range-picker.css) follow the same rules. Watchlist's week, month and diary hold titles and posters, so they draw their own days to the same rules: no box round a day, the weekday names centred over it, the number in the middle of the top, today a filled circle, the picked day outlined. Never draw a day by hand in Finance. Why, in the owner's words (December 2026): "all the calendars throughout should look the same? I don't like how this has a blue dot in the corner and how it is different" |
 | Days that belong together | One bar in one tone, round at both ends of every row it is on, and at the end of the month too. No darker pill inside it, no dot on it, no flat edge. Leave takes in the weekends and bank holidays it runs into, a bank holiday alone is a day off like any other, half a day is a lighter pill of its own, and what is picked is an outline on top. Why: "I don't like the sharp start on the calendar and all the individual pills within another coloured pill doesn't seem seamless" |
-| Marks in a day | Logos take the number's place and the number sits on their corner; under 40rem of the calendar's own width two logos sit side by side over the number, with no tick. `--ground` is what a day stands on, so the edge round a number never shows as a rim. Today is a filled circle |
+| Marks in a day | The number is always in the middle of the day, the same size and in the same place whether the day is empty or full. What lands on the day sits in a row under it: two logos, or one and how many more. Nothing covers the number and it never moves to a corner. Today is a filled circle. Why, in the owner's words (December 2026): "I don't think this 23 on the side is the one. Doesn't look good and is hard to read on the calendar" |
 | Amounts | Never broken inside the number, at any width from 320px. Two headline figures sit side by side on a phone through `Tile`, whose size follows the width of the page. Check at 430 and 440px too: the owner's phone is that wide, and a break at `min-width: 420px` was missed by checking 375px alone |
 | Long lists | Payments, shops and tax stay dense tables, inside one card. A row is not a card |
 | Rows that open | One way on every page: `OpenRow` in [ui.tsx](src/features/finance/next/ui.tsx). Rows sit in one card with a hairline between them: mark, name, a quiet second line, the figure, then the chevron at the right edge. Down means it opens here, in a `bg-well` box under the row; right means it leads to a card or a page. The row itself is never tinted, and each one opens and closes by itself. Pills inside the box are `bg-card`. A card over the page is for a thing with its own history, such as one account or one payment, and for forms. Why, in the owner's words (December 2026): "change some of the other responses I have given on others so everything is cohesive throughout the page", then "And the app" |
 | Cards that narrow each other | [SpendingPage.tsx](src/features/finance/next/spending/SpendingPage.tsx): pressing a bar or a row narrows every other card, pressing it again lets go. A card is never narrowed by its own pick, so the other choices stay in reach. What is picked floats at the foot of the page, level with the Add button on a phone, so nothing moves under the finger that pressed it |
 | Pages inside a section | Spending has no row of sub tabs. Each page inside it opens from the part it belongs to and has a back link over its title |
-| Bar charts | Quiet bars with the current or chosen one lit. Two or more series keep the `chart-*` colours |
+| Bar charts | Quiet bars with the current or chosen one lit; a month that has not happened yet is paler. Two or more series keep the `chart-*` colours. Guide lines and the budget line are solid hairlines, never dashed or dotted, and every month has a name that can be read at 440px. Money by month is `MonthBars` in [pieces.tsx](src/features/finance/next/links/pieces.tsx), on every page. Why, in the owner's words (December 2026): "I don't like this graph and the months not visible, the dotted line for the y axis doesn't look to nice" |
 | Amber | `chart-4`. There is no `warning` colour; `bg-warning` draws nothing |
 
 The chart rules below, the 4px grid, the 12px floor, the 4.5:1 text contrast and
@@ -232,7 +231,7 @@ corners, a rail of labelled figures, a dominant object the figures describe.
 
 - **One instrument surface per page.** It is the dominant card in the bento,
   not a new default for every tile. A book list is not an instrument.
-- **The frame is drawn, not filled.** Corner brackets, a hairline rule, a tick
+- **The frame is drawn, not filled.** A hairline rule, a tick
   rail — `1px` marks at low opacity over the existing dark card fill. No new
   heavy chrome, no nested boxes three deep.
 - **Figures are tabular and fixed.** `font-variant-numeric: tabular-nums`,
@@ -425,12 +424,41 @@ uppercase-label question that `REHAUL_PLAN.md` carried until 11 September
 | Travel map marks | Outline visited countries along their borders and coastlines. Reserve marked hexes for cities so country interiors retain their terrain in every appearance. | `DotMatrixGlobe` |
 | Travel map appearance | Keep the star field behind the globe. Classic pairs parchment by day with bronze and teal at night. Keep the appearance menu short with labelled hex swatches. On the Satellite globe, give live daylight its own switch so the same imagery works with or without sun tracking. | `DotMatrixGlobe`, `DropdownMenuRadioGroup` |
 | Gradient metric tile | Soft two-stop radial mesh, dot-grid halftone fade, oversized light `NumberFlow` figure | `.gradient-metric-tile` in `src/theme/motion.css`, used by `SurfaceHero` and `FactCards` |
-| Instrument panel *(planned)* | Dark card, hairline rule, corner brackets, tabular readout rail | Not built — extend `ambient-card`, do not fork `Card` |
+| Instrument panel *(planned)* | Dark card, hairline rule, tabular readout rail | Not built — extend `ambient-card`, do not fork `Card` |
 | Readout rail *(planned)* | Label above figure, tabular numerals, unit always shown | Not built — compose from `MetricProgress` and existing figure styles |
 
-Base `--radius` is `0.375rem` (6px) in `src/index.css` (stepping down to `0.25rem` on `<640px` for `surface-card` and `ambient-card`); modals, bottom drawers, and focal tiles use larger explicit radii (`rounded-2xl` / `rounded-3xl`) where appropriate, and controls use pills where appropriate.
-Use 16–24px gaps and 20–32px panel padding as starting points, adjusted for the
-content and available viewport.
+### Spacing and containers
+
+One set of steps for the whole site. Why, in the owner's words (December 2026): "And
+these seem very close. I think we should also create a standard spacing and containers
+etc style guide for this", then "And this is not just for finance but throughout the
+website right?"
+
+| Step | Class | Where |
+|---|---|---|
+| 8px | `gap-2` | Things that belong together: an icon and its word, pills in a row, a figure and its label |
+| 16px | `gap-4` | Between cards, and between the parts inside one, on a phone |
+| 24px | `lg:gap-6` | Between cards once there is room |
+| 32px | `space-y-8` | Between whole sections of a page that each have a heading of their own |
+
+12px (`gap-3`) is for the parts of one row, such as a mark, a name and an amount.
+There is no 20px step.
+
+| Container | Padding |
+|---|---|
+| Card | `p-4 sm:p-6`: 16px on a phone, 24px from 640px |
+| Card that is a list of rows | `px-4 sm:px-6`, the rows bring their own height |
+| Small tile, or a box inside a card (`bg-well`) | `p-3` or `p-4` at every width |
+| Card over the page (`PillCardContent`) | `p-4 sm:p-6` |
+| Page | 16px at the sides on a phone, from the app shell. A page adds none of its own, or its cards start further in than the row above them. A list that scrolls inside a page takes `-mx-4 px-4 md:mx-0 md:px-0`, so its shadows are not cut off |
+
+- A Finance page is `STACK` in [ui.tsx](src/features/finance/next/ui.tsx). `Card`, `CardHeader`, `CardContent` and `CardFooter` in [card.tsx](src/components/ui/card.tsx) have the padding built in.
+- Under a page's title the order is the same everywhere: title and the round buttons on the first row, then the page's own buttons, 8px below. The round buttons never move from page to page.
+- `src/theme/card-spacing.test.ts` fails a card with other padding, and any 20px gap.
+- Write `min-[...]` and `max-[...]` in px. Tailwind makes them in one unit only, so a single one in rem took every `max-[699px]:` rule off the top bar. The same test checks it.
+
+Corners: `rounded-2xl` (22px) for a card, `rounded-xl` (16px) for a box inside one,
+pills for buttons and pickers.
 
 **Spacing sits on a 4px grid.** Padding, margin, gap, `space-*` and offsets are
 multiples of 4px; a 1px hairline offsetting a border is the only exception.

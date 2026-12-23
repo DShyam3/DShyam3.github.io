@@ -215,12 +215,12 @@ export function YearReviewView({ review }: { review: YearReview }) {
   const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Hero Bento */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <section
           aria-labelledby="year-review-hero-label"
-          className="ambient-card gradient-metric-tile col-span-2 flex flex-col justify-between gap-6 border p-5 [container-type:inline-size] sm:p-6 lg:row-span-2"
+          className="ambient-card gradient-metric-tile col-span-2 flex flex-col justify-between gap-6 border p-4 [container-type:inline-size] sm:p-6 lg:row-span-2"
         >
           <div className="flex items-start justify-between gap-2">
             <h2
@@ -289,7 +289,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {review.busiestDay && (
             <Card className="surface-card">
-              <CardContent className="flex items-start justify-between gap-4 p-5">
+              <CardContent className="flex items-start justify-between gap-4 p-4 sm:p-6">
                 <div className="space-y-1">
                   <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
                     Busiest day
@@ -308,7 +308,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
           )}
           {review.longestStreak && (
             <Card className="surface-card">
-              <CardContent className="flex items-start justify-between gap-4 p-5">
+              <CardContent className="flex items-start justify-between gap-4 p-4 sm:p-6">
                 <div className="space-y-1">
                   <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
                     Longest streak
@@ -346,8 +346,8 @@ export function YearReviewView({ review }: { review: YearReview }) {
               <li
                 key={s.titleId}
                 className={cn(
-                  'flex w-44 shrink-0 snap-start flex-col gap-2 rounded-2xl border bg-card p-3 sm:w-48 lg:w-52',
-                  idx === 0 ? 'border-primary/60' : 'border-border/60',
+                  'flex w-44 shrink-0 snap-start flex-col gap-2 rounded-2xl border bg-card p-3 shadow-card sm:w-48 lg:w-52',
+                  idx === 0 ? 'border-primary/60' : 'border-transparent',
                 )}
               >
                 <div className="relative">

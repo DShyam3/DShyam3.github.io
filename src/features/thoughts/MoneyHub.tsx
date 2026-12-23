@@ -350,7 +350,7 @@ export function MoneyHub() {
           <CityPicker id="money-hub-destination" label="Compare with" value={destination} exclude={baseline} onChange={setDestination} />
         </div>
 
-        <div className="space-y-3 rounded-lg border border-border p-4">
+        <div className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
           <div className="grid gap-4 sm:grid-cols-3">
             <CurrencyPicker id="money-hub-display-currency" label="Comparison currency" value={displayCurrency} onChange={setDisplayCurrency} />
             {needsFx && (
@@ -402,7 +402,7 @@ export function MoneyHub() {
         </div>
 
         {showsUkOptions && (
-          <details className="rounded-lg border border-border p-4">
+          <details className="rounded-2xl bg-card p-4 shadow-card">
             <summary className="cursor-pointer text-sm font-medium">
               UK payroll options (pension, student loan, tax code allowance)
             </summary>
@@ -448,7 +448,7 @@ export function MoneyHub() {
         )}
 
         {showsDeOptions && (
-          <details className="rounded-lg border border-border p-4">
+          <details className="rounded-2xl bg-card p-4 shadow-card">
             <summary className="cursor-pointer text-sm font-medium">Germany payroll options (age, health fund)</summary>
             <div className="grid gap-4 pt-4 sm:grid-cols-2">
               <div className="flex items-center justify-between gap-3 pt-6">
@@ -744,7 +744,7 @@ export function MoneyHub() {
             })}
           </InfoTip>
         </div>
-        <details className="rounded-lg border border-border p-4">
+        <details className="rounded-2xl bg-card p-4 shadow-card">
           <summary className="cursor-pointer font-medium">Coverage: {MONEY_HUB_CITIES.length} cities in {countryCount} countries</summary>
           <ul className="space-y-2 pt-4">
             {MONEY_HUB_JURISDICTIONS.map(jurisdiction => (
