@@ -8,7 +8,8 @@ import type { PayslipTransactionCandidate, ReconciliationTransaction } from '@/l
 import { formatGBP } from '../../utils/calculations';
 import { payBar } from './overview-model';
 import { takenOff } from './payslips-model';
-import { EmployerMark, type EmployerOrg } from './EmployerMark';
+import type { EmployerOrg } from '../../employer-logo';
+import { EmployerMark } from './EmployerMark';
 import { Label } from '../ui';
 
 const chip = 'rounded-full px-2 py-1 text-xs';

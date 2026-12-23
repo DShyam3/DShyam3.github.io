@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { MockTransaction, RecurringBill } from '@/features/finance/finance-types';
 import {
-  assignPaidPeriod, candidateMatchesBill, coverageAfterEdit, detectRecurringPayments, earlyPaymentTarget, isActiveRecurring,
-  isRecurringPaidForPeriod, payRecurringEarly, recurringCoverage, recurringPayments, recurringPaymentKey,
-  recurringPeriodDue, shiftPeriodDue, tickIsForEarlierDate, tickRecurring, untickRecurring,
+  assignPaidPeriod, bankNames, billLikeCandidate, billNameFrom, candidateMatchesBill, coverageAfterEdit, detectionKeys, detectRecurringPayments, earlyPaymentTarget, isActiveRecurring,
+  isRecurringPaidForPeriod, joinCandidates, joinDetectionKeys, joinSameShop, linkCandidate, payRecurringEarly, recurringCoverage, recurringPayments, recurringPaymentKey,
+  recurringPeriodDue, shiftPeriodDue, tickIsForEarlierDate, tickRecurring, untickRecurring, usualDay,
 } from './recurring-detection';
 
 const tx = (date: string, overrides: Partial<MockTransaction> = {}): MockTransaction => ({
@@ -999,5 +999,121 @@ describe('sequences that must not leave isPaid and coverage disagreeing', () => 
     expect(edit(unticked, { dueDate: 5 }).paidForDueDate).toBe('2026-09-05');
     // Deriving it from lastPaidDate again is what would have read October as paid.
     expect(isRecurringPaidForPeriod({ ...unticked, dueDate: 5, paidForDueDate: undefined }, '2026-10-10')).toBe(true);
+  });
+});
+
+describe('one subscription under several bank names', () => {
+  const run = (name: string, account: string, amount: number, dates: string[]) =>
+    dates.map(date => tx(date, { id: `${name}-${account}-${date}`, name, accountId: account, amount }));
+  // Made up: the bank swaps the name for four months and back, and two years on it leaves another card.
+  const first = run('Netflix', 'current', 10, ['2024-01-19', '2024-06-19', '2024-07-19', '2024-08-19', '2024-09-19', '2024-10-19']);
+  const second = run('NETFLIX.COM LONDON', 'current', 11, ['2024-02-19', '2024-03-19', '2024-04-19', '2024-05-19']);
+  const third = run('NETFLIX SUBSCR', 'card', 12, ['2026-08-03', '2026-09-03', '2026-10-03', '2026-11-03', '2026-12-03']);
+  const found = (rows: MockTransaction[]) => detectRecurringPayments(rows, '2026-12-23');
+
+  it('joins names that take turns, even across cards, and keeps the newest price, card and day', () => {
+    const [one, ...rest] = joinSameShop(found([...first, ...second, ...third]));
+    expect(rest).toEqual([]);
+    expect(one).toMatchObject({ amount: 12, accountId: 'card', lastPaidDate: '2026-12-03', stale: false, name: 'NETFLIX SUBSCR' });
+    expect(usualDay(one!)).toBe(3);
+    expect(one!.payments).toHaveLength(15);
+    expect(one!.parts).toHaveLength(3);
+    expect(detectionKeys(one!.key)).toHaveLength(3);
+  });
+  it('keeps two subscriptions paid side by side apart, whatever the days between them', () => {
+    const months = ['2026-08', '2026-09', '2026-10', '2026-11'];
+    for (const day of ['08', '15', '22']) {
+      const rows = [...run('Netflix', 'current', 10, months.map(m => `${m}-08`)), ...run('NETFLIX SUBSCR', 'card', 20, months.map(m => `${m}-${day}`))];
+      expect(joinSameShop(found(rows))).toHaveLength(2);
+    }
+  });
+  it('allows the one short gap when a subscription changes over', () => {
+    const rows = [...run('Netflix', 'current', 10, ['2026-06-08', '2026-07-08', '2026-08-08']), ...run('NETFLIX SUBSCR', 'card', 12, ['2026-08-20', '2026-09-20', '2026-10-20'])];
+    expect(joinSameShop(found(rows))).toHaveLength(1);
+  });
+  it('never joins different shops, or different rhythms', () => {
+    const numbers = [...run('00001111', 'current', 10, ['2026-01-05', '2026-02-05', '2026-03-05']), ...run('00002222', 'current', 300, ['2026-06-05', '2026-07-05', '2026-08-05'])];
+    expect(joinSameShop(found(numbers))).toHaveLength(2);
+    const spotify = run('Spotify', 'card', 12, ['2026-09-10', '2026-10-10', '2026-11-10']);
+    expect(joinSameShop(found([...first, ...spotify]))).toHaveLength(2);
+    const yearly = run('NETFLIX ANNUAL', 'card', 90, ['2025-01-20', '2026-01-20']);
+    expect(joinSameShop(found([...first, ...yearly]))).toHaveLength(2);
+  });
+  it('joins by hand what the rules leave apart, once each', () => {
+    const [a, b] = found([...first, ...run('Spotify', 'card', 12, ['2026-09-10', '2026-10-10', '2026-11-10'])]);
+    const both = joinCandidates([joinCandidates([a!, b!])]);
+    expect(both.parts).toHaveLength(2);
+    expect(joinCandidates([a!])).toBe(a);
+  });
+  it('reads one key and a list of them, and matches a bill on any', () => {
+    const one = recurringPaymentKey('Netflix', 'current');
+    const two = recurringPaymentKey('NETFLIX SUBSCR', 'card');
+    expect(detectionKeys(undefined)).toEqual([]);
+    expect(detectionKeys(one)).toEqual([one]);
+    expect(joinDetectionKeys([one, one])).toBe(one);
+    const stored = joinDetectionKeys([one, two]);
+    expect(detectionKeys(stored)).toEqual([one, two]);
+    const saved = bill({ name: 'Films', detectionKey: stored });
+    expect(recurringPayments([...first, ...third], saved, '2026-12-23')).toHaveLength(11);
+    expect(found([...first, ...third]).every(candidate => candidateMatchesBill(candidate, saved))).toBe(true);
+  });
+  it('names the bill a new bank name belongs to, unless both are being paid', () => {
+    const films = bill({ id: 'films', name: 'Films', detectionKey: recurringPaymentKey('Netflix', 'current') });
+    const paid = new Map([['films', first]]);
+    const [renamed] = found(third);
+    expect(billLikeCandidate(renamed!, [films], paid)?.id).toBe('films');
+    expect(billLikeCandidate(renamed!, [{ ...films, status: 'dismissed' }], paid)).toBeUndefined();
+    const alongside = run('Netflix', 'current', 10, ['2026-09-19', '2026-10-19', '2026-11-19']);
+    expect(billLikeCandidate(renamed!, [films], new Map([['films', alongside]]))).toBeUndefined();
+  });
+  it('asks for the same price when the bank has shown no payment for the bill yet', () => {
+    const [renamed] = found(third);
+    const typed = bill({ id: 'typed', name: 'Netflix', amount: 12 });
+    expect(billLikeCandidate(renamed!, [typed], new Map())?.id).toBe('typed');
+    expect(billLikeCandidate(renamed!, [{ ...typed, amount: 5 }], new Map())).toBeUndefined();
+  });
+  it('links a newer name as the bill\'s price, card and day, and an older one as history only', () => {
+    const films = bill({ id: 'films', name: 'Films', amount: 10, dueDate: 19, status: 'inactive', linkedAccountId: 'current', detectionKey: recurringPaymentKey('Netflix', 'current') });
+    const [renamed] = found(third);
+    const newer = linkCandidate(films, renamed!, first, '2026-12-23');
+    expect(newer).toMatchObject({ name: 'Films', amount: 12, dueDate: 3, status: 'active', linkedAccountId: 'card' });
+    expect(recurringPayments([...first, ...third], newer, '2026-12-23')).toHaveLength(11);
+    const [older] = found(second);
+    expect(linkCandidate({ ...films, status: 'active' }, older!, first, '2026-12-23')).toMatchObject({ amount: 10, dueDate: 19, linkedAccountId: 'current' });
+  });
+  it('takes the new price even when the bill was ticked by hand after it left', () => {
+    const ticked = bill({ name: 'Films', amount: 10, dueDate: 19, isPaid: true, lastPaidDate: '2026-12-21', detectionKey: recurringPaymentKey('Netflix', 'current') });
+    expect(linkCandidate(ticked, found(third)[0]!, first, '2026-12-23')).toMatchObject({ amount: 12, dueDate: 3, isPaid: true, lastPaidDate: '2026-12-21' });
+  });
+  it('takes the rhythm and month with the price, so a yearly bill never reads as a month\'s price', () => {
+    const [monthly] = found(third);
+    const yearly = bill({ name: 'Films', amount: 95, frequency: 'annually', dueDate: 8, dueMonth: 3 });
+    expect(linkCandidate(yearly, monthly!, [], '2026-12-23')).toMatchObject({ amount: 12, frequency: 'monthly', dueDate: 3 });
+    const [renewal] = found(run('NETFLIX YEAR', 'card', 90, ['2025-11-20', '2026-11-20']));
+    expect(linkCandidate(yearly, renewal!, [], '2026-12-23')).toMatchObject({ amount: 90, frequency: 'annually', dueDate: 20, dueMonth: 11 });
+    // Unticked stays unticked.
+    const unticked = bill({ name: 'Films', amount: 95, frequency: 'annually', dueDate: 8, dueMonth: 3, isPaid: false, lastPaidDate: '2026-12-01' });
+    expect(linkCandidate(unticked, monthly!, [], '2026-12-23').isPaid).toBe(false);
+  });
+  it('names a bank name no payment has used, and survives a key it did not write', () => {
+    expect(bankNames(joinDetectionKeys([recurringPaymentKey('Netflix', 'card')]), third)).toEqual([{ key: recurringPaymentKey('Netflix', 'card'), name: 'netflix', count: 0 }]);
+    expect(bankNames('netflix', [])).toEqual([{ key: 'netflix', name: 'netflix', count: 0 }]);
+  });
+  it('keeps the payments a bill had by name alone when a bank name is linked to it', () => {
+    const byName = bill({ id: 'n', name: 'Netflix', dueDate: 19 });
+    const linked = linkCandidate(byName, found(third)[0]!, first, '2026-12-23');
+    expect(recurringPayments([...first, ...third], linked, '2026-12-23')).toHaveLength(11);
+  });
+  it('takes the usual day, not a last one moved by a weekend', () => {
+    const [rent] = found(run('Gym', 'current', 30, ['2026-07-01', '2026-08-03', '2026-09-01', '2026-10-01', '2026-11-02']));
+    expect(usualDay(rent!)).toBe(1);
+    expect(usualDay({ frequency: 'annually', lastPaidDate: '2026-11-02', payments: rent!.payments })).toBe(2);
+  });
+  it('drops a direct debit reference and the capitals from a name', () => {
+    expect(billNameFrom('Gc Re Park Runners Cio - 7X11ABC')).toBe('Park Runners Cio');
+    expect(billNameFrom('Smile Plan - 0001112223')).toBe('Smile Plan');
+    expect(billNameFrom('CLUB EXAMPLE FEE')).toBe('Club Example Fee');
+    expect(billNameFrom('NETFLIX SUBSCR')).toBe('Netflix');
+    expect(billNameFrom('Half - Price')).toBe('Half Price');
   });
 });

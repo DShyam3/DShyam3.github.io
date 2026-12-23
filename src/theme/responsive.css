@@ -215,8 +215,12 @@ footer.app-footer { padding-block: .75rem; }
 }
 @media (any-pointer: coarse), (hover: none) {
   .card-actions, .travel-remove-btn, .city-remove-btn { opacity: 1; }
-  .app-shell :is(button, [role="combobox"], .nav-link),
-  :is(.glass-dialog, .pill-card) :is(button, [role="combobox"]),
+  /* The least a button may be, not the most: a row or a tile drawn taller keeps
+     its height. `:where`, so this ranks no higher than it did without. A height
+     in brackets is still cut to it: the days of a calendar are, and on a phone
+     what is in a day sets its height. */
+  .app-shell :is(button, [role="combobox"], .nav-link):where(:not(.min-h-12, .min-h-14, .min-h-16, .min-h-20, .min-h-24, .min-h-28, .min-h-48, .min-h-64)),
+  :is(.glass-dialog, .pill-card) :is(button, [role="combobox"]):where(:not(.min-h-12, .min-h-14, .min-h-16, .min-h-20, .min-h-24, .min-h-28, .min-h-48, .min-h-64)),
   [data-sonner-toast] [data-close-button],
   [cmdk-root] :is(button, [cmdk-item]),
   [data-vaul-drawer] :is(button, a, [role="combobox"]),
@@ -232,7 +236,7 @@ footer.app-footer { padding-block: .75rem; }
 /* Distance viewing is opted into, not inferred from the screen's pixel count. */
 html[data-display="larger"] { font-size: 125%; }
 html[data-display="larger"] .card-grid { --card-min: 12rem; }
-html[data-display="larger"] :is(button, [role="combobox"], .nav-link) { min-height: 2.75rem; }
+html[data-display="larger"] :is(button, [role="combobox"], .nav-link):where(:not(.min-h-12, .min-h-14, .min-h-16, .min-h-20, .min-h-24, .min-h-28, .min-h-48, .min-h-64)) { min-height: 2.75rem; }
 /* A checkbox or switch keeps the size it is drawn at. The rules above grow
    every button to 2.75rem, and grown, a checkbox drew as a large empty square
    and a switch as a circle. An invisible ::after takes the 2.75rem target
@@ -283,6 +287,15 @@ input:is([type="date"], [type="datetime-local"], [type="month"], [type="time"]) 
   max-width: 100%;
 }
 input::-webkit-date-and-time-value { min-width: 0; }
+/* An iPhone or iPad draws its own date button instead: taller than the box
+   beside it, centred, and wider than the card it is in. The picker still opens. */
+@supports (-webkit-touch-callout: none) {
+  input:is([type="date"], [type="datetime-local"], [type="month"], [type="time"]) {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input::-webkit-date-and-time-value { text-align: left; }
+}
 html[data-display="larger"] .card-actions,
 html[data-display="larger"] .travel-remove-btn,
 html[data-display="larger"] .city-remove-btn { opacity: 1; }

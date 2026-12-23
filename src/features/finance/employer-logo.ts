@@ -1,3 +1,5 @@
+import { createContext } from 'react';
+
 /**
  * The mark for an employer, from the logos already on the experience and
  * education rows of this site, or a payroll company's own logo already saved
@@ -10,6 +12,11 @@
  * shows none.
  */
 
+export type EmployerOrg = { name: string; aliases?: readonly string[]; logoUrl?: string | null };
+
+/** The About page's employers and schools, read once for every mark in a list (`LinksProvider`). */
+export const EmployerOrgsContext = createContext<readonly EmployerOrg[]>([]);
+
 const slugify = (name: string): string =>
   name
     .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
@@ -18,6 +25,7 @@ const slugify = (name: string): string =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
+const PAYROLL_WORDS = /^(?:(?:ltd|limited|plc|llp|inc|group|gro|uk|gb|payroll|salary|wages|expenses)-)*$/;
 const STOP_WORDS = new Set(['of', 'the', 'and', 'for', 'in', 'at', 'on', 'to']);
 
 /** The experience/education organisation matching `employer`, or null. */
@@ -106,6 +114,22 @@ export function employerLogo(
   if (!employer || !org) return null;
   const onlyByAlias = !matchEmployerOrg(employer, [{ name: org.name }]);
   return (onlyByAlias && savedLogo?.(employer)) || (org.logoUrl ?? null);
+}
+
+/**
+ * The logo of the employer or school a bank row starts with, or null. Stricter
+ * than a payslip's match: a payslip always names an employer, but a bank row can
+ * be any shop or person, so only a whole name at the front counts, and a
+ * one-word name only on its own or before a company's or payroll's words:
+ * `Apex Ltd` is Apex, `Apex Cleaners` is not.
+ */
+export function payerLogo(payer: string, orgs: readonly EmployerOrg[]): string | null {
+  const slug = `${slugify(payer)}-`;
+  const leads = (name?: string) => {
+    const own = slugify(name ?? '');
+    return own !== '' && slug.startsWith(`${own}-`) && (own.includes('-') || PAYROLL_WORDS.test(slug.slice(own.length + 1)));
+  };
+  return employerLogo(payer, orgs.filter(org => leads(org.name) || org.aliases?.some(leads)));
 }
 
 /**

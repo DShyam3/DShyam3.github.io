@@ -87,9 +87,10 @@ it means something.
 | Calendars | One look for all of them, from [parts.tsx](src/features/finance/next/calendar/parts.tsx): `MonthHead`, `WeekDays`, `DayFace`, `DayMarks`, `Strip`, `Key`. [MoneyCalendar.tsx](src/features/finance/next/calendar/MoneyCalendar.tsx) and [LeaveYear.tsx](src/features/finance/next/income/LeaveYear.tsx) differ only in what a day holds, and [date-range-picker.css](src/components/ui/date-range-picker.css) follow the same rules. Watchlist's week, month and diary hold titles and posters, so they draw their own days to the same rules: no box round a day, the weekday names centred over it, the number in the middle of the top, today a filled circle, the picked day outlined. Never draw a day by hand in Finance. Why, in the owner's words (December 2026): "all the calendars throughout should look the same? I don't like how this has a blue dot in the corner and how it is different" |
 | Days that belong together | One bar in one tone, round at both ends of every row it is on, and at the end of the month too. No darker pill inside it, no dot on it, no flat edge. Leave takes in the weekends and bank holidays it runs into, a bank holiday alone is a day off like any other, half a day is a lighter pill of its own, and what is picked is an outline on top. Why: "I don't like the sharp start on the calendar and all the individual pills within another coloured pill doesn't seem seamless" |
 | Marks in a day | The number is always in the middle of the day, the same size and in the same place whether the day is empty or full. What lands on the day sits in a row under it: two logos, or one and how many more. Nothing covers the number and it never moves to a corner. Today is a filled circle. Why, in the owner's words (December 2026): "I don't think this 23 on the side is the one. Doesn't look good and is hard to read on the calendar" |
-| Amounts | Never broken inside the number, at any width from 320px. Two headline figures sit side by side on a phone through `Tile`, whose size follows the width of the page. Check at 430 and 440px too: the owner's phone is that wide, and a break at `min-width: 420px` was missed by checking 375px alone |
+| Amounts | Never broken inside the number, at any width from 320px. Two headline figures sit side by side on a phone through `Tile`, whose figure follows the width of the tile itself, so four across an iPad fit as well as two across a phone. A sum is one piece: its minus, pound sign and pence never go on lines of their own (December 2026: "the - sign and the numbers are on different levels which should not be the case"). Check at 430 and 440px too: the owner's phone is that wide, and a break at `min-width: 420px` was missed by checking 375px alone |
 | Long lists | Payments, shops and tax stay dense tables, inside one card. A row is not a card |
 | Rows that open | One way on every page: `OpenRow` in [ui.tsx](src/features/finance/next/ui.tsx). Rows sit in one card with a hairline between them: mark, name, a quiet second line, the figure, then the chevron at the right edge. Down means it opens here, in a `bg-well` box under the row; right means it leads to a card or a page. The row itself is never tinted, and each one opens and closes by itself. Pills inside the box are `bg-card`. A card over the page is for a thing with its own history, such as one account or one payment, and for forms. Why, in the owner's words (December 2026): "change some of the other responses I have given on others so everything is cohesive throughout the page", then "And the app" |
+| Forms in a card | Ask only what the app cannot work out: for a bill found at the bank, its name, amount, category and how often. What the bank already says is filled in and not asked. Rarely changed settings sit behind one More line. Why, in the owner's words (December 2026): "why do I need last known paid date etc on here that should all be auto handled" and "some of the inner menus can be way more simplified". Where the app guesses, such as which payments are one subscription, there is a way to say so by hand. [BillCard.tsx](src/features/finance/dialogs/BillCard.tsx) is the pattern |
 | Cards that narrow each other | [SpendingPage.tsx](src/features/finance/next/spending/SpendingPage.tsx): pressing a bar or a row narrows every other card, pressing it again lets go. A card is never narrowed by its own pick, so the other choices stay in reach. What is picked floats at the foot of the page, level with the Add button on a phone, so nothing moves under the finger that pressed it |
 | Pages inside a section | Spending has no row of sub tabs. Each page inside it opens from the part it belongs to and has a back link over its title |
 | Bar charts | Quiet bars with the current or chosen one lit; a month that has not happened yet is paler. Two or more series keep the `chart-*` colours. Guide lines and the budget line are solid hairlines, never dashed or dotted, and every month has a name that can be read at 440px. Money by month is `MonthBars` in [pieces.tsx](src/features/finance/next/links/pieces.tsx), on every page. Why, in the owner's words (December 2026): "I don't like this graph and the months not visible, the dotted line for the y axis doesn't look to nice" |
@@ -436,15 +437,14 @@ website right?"
 
 | Step | Class | Where |
 |---|---|---|
+| 4px | `gap-1` | Things packed as one: the cells of a heatmap, the rows of one list |
 | 8px | `gap-2` | Things that belong together: an icon and its word, pills in a row, a figure and its label |
 | 16px | `gap-4` | Between cards, and between the parts inside one, on a phone |
 | 24px | `lg:gap-6` | Between cards once there is room |
 | 32px | `space-y-8` | Between whole sections of a page that each have a heading of their own |
 
 12px (`gap-3`) is for the parts of one row, such as a mark, a name and an amount.
-There is no 20px step. The cells of one heatmap and the rows of one list sit 4px apart (`gap-1`). A cell that is a button lets its row grow (`minmax(…, auto)`) and sets `!min-w-0`:
-the 44px touch rule otherwise draws cells over each other (owner, 23 December 2026:
-"this doesn't look good").
+There is no 20px step.
 
 | Container | Padding |
 |---|---|
@@ -458,6 +458,24 @@ the 44px touch rule otherwise draws cells over each other (owner, 23 December 20
 - Under a page's title the order is the same everywhere: title and the round buttons on the first row, then the page's own buttons, 8px below. The round buttons never move from page to page.
 - `src/theme/card-spacing.test.ts` fails a card with other padding, and any 20px gap.
 - Write `min-[...]` and `max-[...]` in px. Tailwind makes them in one unit only, so a single one in rem took every `max-[699px]:` rule off the top bar. The same test checks it.
+
+**Packed grids.** For a grid of many small cells you can press, such as the episode
+ratings in [RatingHeatmap.tsx](src/features/watchlist/components/RatingHeatmap.tsx):
+
+- 4px between cells, both ways. 16px and a hairline (`border-t pt-4`) between the grid
+  and whatever comes next.
+- Rows grow, never a fixed height: `minmax(1.85rem, auto)`. The touch rule makes every
+  button 44px tall, so in a fixed shorter row each cell covers the one below.
+- Cells are `!min-w-0`, so a column can be narrower than 44px, and columns are
+  `minmax(1.5rem, 1fr)`. This is the one place a target may be under 44px wide: it is
+  still 44px tall and never under 24px wide.
+- When the columns no longer fit at 24px, the grid scrolls sideways inside itself. The
+  page never does.
+- Fill the width. When one or two columns would leave most of a phone empty, wrap the
+  cells as tiles, up to five across, each with its own label.
+- Check at 320px and 402px with touch on, with 1, 6 and 15 columns, and in the larger
+  display. A mouse never shows the overlap. The owner's words on it, 23 December 2026:
+  "this doesn't look good".
 
 Corners: `rounded-2xl` (22px) for a card, `rounded-xl` (16px) for a box inside one,
 pills for buttons and pickers.
@@ -597,8 +615,10 @@ brands, in portrait and landscape.
   it keeps its drawn size and an invisible `::after` takes the target, so the
   grow rules never stretch it into a large empty box; a table cell holding one
   grows to `2.75rem` so adjacent rows' targets do not overlap. Give any new
-  small button-based control the same class.
-- Text inputs are covered by the shared `Input`, which is at least 44px high on coarse pointers (`[@media(pointer:coarse)]:min-h-11`). An icon inside one is centred with `top-1/2 -translate-y-1/2`, not pinned to a fixed offset, so it stays centred whatever the input's height. A section menu with too many entries for a phone is a `Select` that names the open section, not a scrolling row.
+  small button-based control the same class. The minimum is a floor: a button
+  drawn taller with a plain step (`min-h-12` and up) keeps its height, and a
+  test holds that. A height in brackets does not.
+- Text inputs are covered by the shared `Input`, which is at least 44px high on coarse pointers (`[@media(pointer:coarse)]:min-h-11`). Safari on iPhone and iPad draws a date or time box its own way, shorter, centred and past the edge of its card, so `responsive.css` turns that off for all of them. An icon inside one is centred with `top-1/2 -translate-y-1/2`, not pinned to a fixed offset, so it stays centred whatever the input's height. A section menu with too many entries for a phone is a `Select` that names the open section, not a scrolling row.
 - A row of Buttons wraps (`flex-wrap`). A Button is `min-w-0`, so in a row
   that cannot wrap it shrinks below its label instead of overflowing, and on
   touch the grow rules stop it at `2.75rem` with the label spilling out. A

@@ -704,9 +704,12 @@ serve(async (req) => {
     // one. Making this part of the normal run
     // means the cache converges on whatever the table above says: purged here,
     // the slug is eligible again in this same run.
+    //
+    // Never a logo the owner added in Review ('owner', as in
+    // src/features/finance/useMerchantLogos.ts): nothing here could fetch it back.
     const stale = (known ?? [])
       .map(row => row as { slug: string; storage_path: string | null; source_domain: string | null })
-      .filter(row => row.source_domain !== MERCHANT_DOMAINS[row.slug])
+      .filter(row => row.source_domain !== 'owner' && row.source_domain !== MERCHANT_DOMAINS[row.slug])
 
     // An index row goes only once its object is gone. Deleting the row
     // regardless would orphan the object: nothing else records the path, so
@@ -740,6 +743,8 @@ serve(async (req) => {
           .from('finance_merchant_logos')
           .delete()
           .in('slug', clearable)
+          // One the owner saved since the read above stays.
+          .or('source_domain.is.null,source_domain.neq.owner')
         if (deleteError) {
           console.warn('Could not clear stale logo rows:', deleteError.message)
         } else {

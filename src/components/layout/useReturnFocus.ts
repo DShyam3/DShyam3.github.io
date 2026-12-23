@@ -33,6 +33,22 @@ function lasting(element: HTMLElement): HTMLElement {
 }
 
 /**
+ * Where focus goes when the button that opened a card has gone with the row it
+ * was in, as Add does on a suggestion: the nearest heading made to take focus.
+ */
+function headingNear(element: Element | null): () => HTMLElement | null {
+  const around: Element[] = [];
+  for (let at = element; at && at !== document.body; at = at.parentElement) around.push(at);
+  return () => {
+    for (const at of around) {
+      const heading = at.isConnected ? at.querySelector<HTMLElement>(':is(h1, h2, h3)[tabindex="-1"]') : null;
+      if (heading) return heading;
+    }
+    return null;
+  };
+}
+
+/**
  * Remembers what had focus when a Radix dialog opened and gives focus back to
  * it on close.
  *
@@ -110,7 +126,7 @@ export function useOpenerFocus(
         ? document.querySelector<HTMLElement>(`[aria-controls="${CSS.escape(content.id)}"]`)
         : null;
       if (trigger) returnFocus.forget();
-      const opener = trigger ?? returnFocus.remember(handedOff);
+      const opener = trigger ?? returnFocus.remember(handedOff, headingNear(document.activeElement));
       if (opener) openers.set(content, opener);
       onOpenAutoFocus?.(event);
       if (!event.defaultPrevented && focusOpensKeyboard()) {

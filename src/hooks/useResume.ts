@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useSupabaseTable, type TableReadOptions } from './useSupabaseTable';
 
 export interface Experience {
@@ -57,11 +58,11 @@ export function useExperience() {
     primaryKey: 'key'
   });
   
-  const mappedData: Experience[] = data.map(row => ({
+  const mappedData = useMemo<Experience[]>(() => data.map(row => ({
     id: row.key,
     order: row.order,
     ...(row.metadata as ExperienceMetadata)
-  }));
+  })), [data]);
 
   return {
     experience: mappedData,
@@ -87,11 +88,11 @@ export function useEducation() {
     primaryKey: 'key'
   });
   
-  const mappedData: Education[] = data.map(row => ({
+  const mappedData = useMemo<Education[]>(() => data.map(row => ({
     id: row.key,
     order: row.order,
     ...(row.metadata as EducationMetadata)
-  }));
+  })), [data]);
 
   return {
     education: mappedData,

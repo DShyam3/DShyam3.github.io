@@ -8,12 +8,11 @@ import { checkPayslip, findDuplicatePayslip, totalDeductions, type Payslip } fro
 import { parsedFieldCount, parsePayslipFilename, type ParsedPayslip } from '@/lib/finance/payslip-parse';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
-import { payslipEmployerName } from '../../employer-logo';
+import { payslipEmployerName, type EmployerOrg } from '../../employer-logo';
 import { uploadFinanceDocument } from '../../finance-storage';
 import { extractPayslipFromPdf } from '../../payslip-pdf';
 import { formatGBP } from '../../utils/calculations';
 import { ShowFiguresButton } from '../../components/ShowFiguresButton';
-import type { EmployerOrg } from './EmployerMark';
 import {
   PAYSLIP_MONEY, canBeNegative, draftOf, fillDraftFromRead, parseMoney, payslipFromDraft, type PayslipDraft, type PayslipMoneyKey,
 } from './payslips-model';

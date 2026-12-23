@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, MoreHorizontal, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,7 +12,7 @@ import {
 import type { RecurringBill } from '@/features/finance/finance-types';
 import { evidenceOf, scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { toISODate } from '@/lib/finance/dates';
-import { earlyPaymentTarget, type RecurringCandidate } from '@/lib/finance/recurring-detection';
+import { earlyPaymentTarget, joinCandidates, type RecurringCandidate } from '@/lib/finance/recurring-detection';
 import { auditSubscriptions } from '@/lib/finance/subscription-audit';
 import { detectSubscriptionLifecycles, subscriptionPayments, type SubscriptionFrequency } from '@/lib/finance/subscription-lifecycle';
 import { formatDate, formatDayMonth, formatMonthYear } from '@/lib/format-date';
@@ -27,6 +27,7 @@ import { PageHead } from '../PageHead';
 import { dayLabel } from '../today/today-model';
 import { CARD, LINK, STACK, Tile } from '../ui';
 import { BillsMonths } from './BillsMonths';
+import { RepeatSuggestions } from './RepeatSuggestions';
 import { dearestMonth, laterBills, monthRows, monthsAhead, type BillRow, type BillRowStatus } from './bills-model';
 
 interface BillsPageProps {
@@ -34,6 +35,9 @@ interface BillsPageProps {
   candidates: RecurringCandidate[];
   onReviewCandidate: (candidate: RecurringCandidate) => void;
   onDismissCandidate: (candidate: RecurringCandidate) => void;
+  likeBill: ReadonlyMap<string, RecurringBill>;
+  onLinkCandidate: (candidate: RecurringCandidate, bill: RecurringBill) => void;
+  onSetStatus: (id: string, status: 'active' | 'inactive') => void;
   busy?: boolean;
   detectionUnavailable?: boolean;
   paymentEvidence?: ReadonlyMap<string, readonly { date: string; amount: number }[]>;
@@ -71,6 +75,9 @@ export default function BillsPage({
   candidates,
   onReviewCandidate,
   onDismissCandidate,
+  likeBill,
+  onLinkCandidate,
+  onSetStatus,
   busy = false,
   detectionUnavailable = false,
   paymentEvidence,
@@ -120,8 +127,22 @@ export default function BillsPage({
   const dearest = dearestMonth(months);
   const anyAhead = months.some(m => m.total !== 0);
 
+  // Answering the last suggestion takes their card away, and focus with it.
+  const asking = candidates.length > 0;
+  const wasAsking = useRef(asking);
+  useEffect(() => {
+    if (wasAsking.current && !asking && document.activeElement === document.body) monthHeading.current?.focus({ preventScroll: true });
+    wasAsking.current = asking;
+  }, [asking]);
+
+  /** The newer of the day a bill was ticked paid and its latest payment at the bank. */
+  const lastPaid = (bill: RecurringBill): string | undefined => {
+    const seen = paymentEvidence?.get(bill.id)?.[0]?.date;
+    return seen && (!bill.lastPaidDate || seen > bill.lastPaidDate) ? seen : bill.lastPaidDate;
+  };
+
   const menu = (bill: RecurringBill, row?: BillRow) => {
-    const seen = paymentEvidence?.get(bill.id)?.[0];
+    const paidOn = lastPaid(bill);
     const early = onPayEarly ? earlyPaymentTarget(bill, today) : undefined;
     return (
       <DropdownMenu>
@@ -132,12 +153,9 @@ export default function BillsPage({
           <MoreHorizontal className="size-4" aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="max-w-72">
-          {(bill.lastPaidDate || seen) && (
+          {paidOn && (
             <>
-              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                {bill.lastPaidDate && <span className="block">Last paid {formatDate(bill.lastPaidDate)}</span>}
-                {seen && <span className="block">Last seen in records {formatDate(seen.date)}, {formatGBP(seen.amount)}</span>}
-              </DropdownMenuLabel>
+              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Last paid {formatDate(paidOn)}</DropdownMenuLabel>
               <DropdownMenuSeparator />
             </>
           )}
@@ -150,9 +168,14 @@ export default function BillsPage({
           {onPayEarly && early && (
             <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onPayEarly(bill.id)}>Paid {formatDayMonth(early)} early</DropdownMenuItem>
           )}
-          <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onEditRecurring(bill)}>
-            {bill.status && bill.status !== 'active' ? 'Edit or restore' : 'Edit'}
-          </DropdownMenuItem>
+          {bill.status !== 'dismissed' && (
+            <>
+              <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onEditRecurring(bill)}>Edit</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onSetStatus(bill.id, bill.status === 'inactive' ? 'active' : 'inactive')}>
+                {bill.status === 'inactive' ? 'Paying it again' : 'Stopped paying it'}
+              </DropdownMenuItem>
+            </>
+          )}
           {bill.status === 'dismissed' ? (
             <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => onUndismissRecurring(bill.id)}>Show as suggestion again</DropdownMenuItem>
           ) : (
@@ -311,7 +334,7 @@ export default function BillsPage({
                   <ul className="text-sm">
                     {inactive.map(bill => otherRow(
                       bill,
-                      `${bill.status === 'dismissed' ? 'Not recurring' : 'Inactive'}${bill.lastPaidDate ? `, last paid ${formatDate(bill.lastPaidDate)}` : ''}`,
+                      `${bill.status === 'dismissed' ? 'Not recurring' : 'Inactive'}${lastPaid(bill) ? `, last paid ${formatDate(lastPaid(bill)!)}` : ''}`,
                       false,
                     ))}
                   </ul>
@@ -333,41 +356,18 @@ export default function BillsPage({
             </div>
           )}
           {(detectionUnavailable || candidates.length > 0) && (
-            <section aria-label="Looks like it repeats" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
-              <h2 className="text-base font-bold">Looks like it repeats</h2>
-              {detectionUnavailable ? (
-                <p className="text-sm text-muted-foreground">Suggestions wait for transactions to finish loading.</p>
-              ) : (
-                <ul className="text-sm">
-                  {candidates.map(c => (
-                    <li key={c.key} className="border-t border-border py-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="flex min-w-0 flex-[1_1_10rem] flex-col">
-                          <span className="font-bold [overflow-wrap:anywhere]">{c.name}</span>
-                          <span className="text-xs text-muted-foreground">{formatGBP(c.amount)}, {PAID_EVERY[c.frequency].toLowerCase()}, last seen {formatDayMonth(c.lastPaidDate)}</span>
-                          {c.stale && <span className="text-xs font-bold text-chart-4">May have stopped</span>}
-                        </span>
-                        <span className="flex gap-2">
-                          <Button type="button" variant="outline" className="h-11 px-3" aria-label={`No, ${c.name} does not repeat`} disabled={busy} onClick={() => onDismissCandidate(c)}>No</Button>
-                          <Button type="button" className="h-11 px-3" aria-label={`Add ${c.name} as a bill`} disabled={busy} onClick={() => onReviewCandidate(c)}>Add</Button>
-                        </span>
-                      </div>
-                      <details className="text-xs text-muted-foreground">
-                        <summary className={cn(SUMMARY, 'text-xs font-normal')}>Payment history ({c.payments.length})</summary>
-                        <ul className="flex flex-col gap-1">
-                          {c.payments.map(p => (
-                            <li key={p.id} className="flex justify-between gap-2 tabular-nums">
-                              <span className="min-w-0 [overflow-wrap:anywhere]">{formatDate(p.date)} · {p.name}</span>
-                              <span className="shrink-0">{formatGBP(Math.abs(p.amount))}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            <RepeatSuggestions
+              candidates={candidates}
+              likeBill={likeBill}
+              bills={recurrings}
+              unavailable={detectionUnavailable}
+              busy={busy}
+              formatGBP={formatGBP}
+              onAdd={onReviewCandidate}
+              onDismiss={onDismissCandidate}
+              onLink={onLinkCandidate}
+              onJoin={(candidate, other) => onReviewCandidate(joinCandidates([candidate, other]))}
+            />
           )}
         </div>
       </div>

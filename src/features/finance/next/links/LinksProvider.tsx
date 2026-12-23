@@ -6,7 +6,9 @@ import { paydaysMet } from '@/lib/finance/pay-received';
 import { getNormalizedHolidays } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useFinanceTotals } from '../../useFinanceTotals';
+import { EmployerOrgsContext } from '../../employer-logo';
 import { usePaymentBank } from '../../usePaymentBank';
+import { useEmployerOrgs } from '../income/EmployerMark';
 import { ThingsContext, type LinkActions } from './context';
 import { buildLinks, splitKey, type Links, type ThingKey } from './things';
 import { ThingCard } from './ThingCard';
@@ -37,6 +39,7 @@ export function LinksProvider({ actions, ready, children }: {
   const { results } = useFinanceTotals();
   const annualNetPay = results.netTakeHome;
   const bankOf = usePaymentBank();
+  const orgs = useEmployerOrgs();
   const today = toISODate(new Date());
 
   const links = useMemo(() => {
@@ -110,8 +113,10 @@ export function LinksProvider({ actions, ready, children }: {
   const value = useMemo(() => ({ ...actions, openThing, links }), [actions, openThing, links]);
   return (
     <ThingsContext.Provider value={value}>
-      {children}
-      <ThingCard trail={trail} ready={ready} onBack={back} />
+      <EmployerOrgsContext.Provider value={orgs}>
+        {children}
+        <ThingCard trail={trail} ready={ready} onBack={back} />
+      </EmployerOrgsContext.Provider>
     </ThingsContext.Provider>
   );
 }

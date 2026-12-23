@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { employerLogo, payslipEmployerName } from './employer-logo';
+import { employerLogo, payerLogo, payslipEmployerName } from './employer-logo';
 
 const orgs = [
   { name: 'Acme Robotics', logoUrl: '/org-logos/acme-robotics.svg' },
@@ -143,5 +143,29 @@ describe('payslipEmployerName', () => {
   it('leaves the printed name when two different names match it equally well', () => {
     const rows = [{ name: 'University College London' }, { name: 'United Construction Limited' }];
     expect(payslipEmployerName('UCL', rows)).toBe('UCL');
+  });
+});
+
+describe('payerLogo', () => {
+  it('finds the employer at the front of what the bank wrote', () => {
+    expect(payerLogo('Acme Robotics GroAcme Robotics Gro', orgs)).toBe('/org-logos/acme-robotics.svg');
+    expect(payerLogo('ACME ROBOTICS GROUP LIMITED - Acme Robotics Gro', orgs)).toBe('/org-logos/acme-robotics.svg');
+    expect(payerLogo('Beacon Staffing Ltd', [{ name: 'Apex', aliases: ['Beacon Staffing'], logoUrl: '/apex.png' }])).toBe('/apex.png');
+  });
+
+  it('gives a shop or person no logo for sharing part of a name', () => {
+    expect(payerLogo('Northwind', orgs)).toBeNull();
+    expect(payerLogo('Acme', orgs)).toBeNull();
+    expect(payerLogo('The Acme Robotics', orgs)).toBeNull();
+    expect(payerLogo('Acme Roboticsworld', orgs)).toBeNull();
+    expect(payerLogo('Jane Doe', [...orgs, { name: '', logoUrl: '/blank.svg' }])).toBeNull();
+    expect(payerLogo('', orgs)).toBeNull();
+  });
+
+  it('takes a one-word name only on its own or before company words', () => {
+    const apex = [{ name: 'Apex', logoUrl: '/apex.png' }];
+    expect(payerLogo('APEX', apex)).toBe('/apex.png');
+    expect(payerLogo('Apex UK Ltd Salary', apex)).toBe('/apex.png');
+    expect(payerLogo('Apex Cleaners', apex)).toBeNull();
   });
 });
