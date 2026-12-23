@@ -6,12 +6,11 @@ Updated 2026-12-23. Branch `claude/finance-five-tabs`.
 ## This round (2026-12-23)
 - Budgets: Month / Year switch; lines that come round every 1 to 52 weeks, with the cost each time; Comes round card; goals under Put away, counted once.
 - Plan: a line says how far the goals are above or below what the budgets leave.
-- Student loan: whole pounds a month; Plan 2 thresholds held to April 2030, then RPI; RPI 2.5% where no rate is published; course-end prompt.
+- Student loan: whole pounds a month; Plan 2 thresholds held to April 2030, then RPI; RPI 2.5% where no rate is published; course-end prompt. The owner's course end date is saved on hosted.
 - Calendar: day number in the middle, logos beneath. Watchlist days have no boxes. One card look and one set of spaces.
 
 ## Owner decisions waiting
-- Save the course end date on the loan. The write-off year depends on it.
-- Real loan and pay figures sat in public test files until this round. The files now use invented ones; the old ones stay in git history unless the owner wants it rewritten.
+- Real loan and pay figures sat in public test files until this round. The files now use invented ones (a last comment in `loan-model.ts` is fixed but not pushed). The old ones are still in about 50 file versions since 2026-09-07; rewriting public history waits for the owner's clear yes.
 - Investment price source (blocks Net worth).
 - Calendar feed: amounts or names only, since anyone with the link can read it.
 - Supabase Postgres minor upgrade from the dashboard: not offered 2026-12-21; raise again from January 2027 with a fresh copy, then `supabase link` and rebuild the local stack.

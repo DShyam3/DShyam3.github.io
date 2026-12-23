@@ -81,7 +81,7 @@ export const yearsFromDraws = (draws: NonNullable<Debt['draws']>): { courseStart
   };
 };
 
-/** "your last payslip deduction (£111.11)" / "your last 2 payslip deductions (£111.11)". */
+/** "your last payslip deduction (£120.00)" / "your last 2 payslip deductions (£240.00)". */
 const lastDeductions = (w: NonNullable<StudentLoanRateCheck['withoutLatest']>) =>
   `your last ${w.count === 1 ? 'payslip deduction' : `${w.count} payslip deductions`} (${formatGBP(w.amount)})`;
 
