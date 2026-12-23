@@ -1,9 +1,9 @@
 # State
 Updated 2026-12-23. Branch `claude/clever-cerf-j1k6pk`.
 
-## On the branch only, not on `main` and not on hosted: logos the owner can add
+## Last closed: logos the owner can add (on `main`)
 - Payments from an About page employer or school wear its logo (`payerLogo`). Review has a No logo list: Add logo, or tick shops and copy a prompt for any agent. Added pictures go in `merchant-logos/own/`, their rows marked `owner`.
-- **Release order: deploy `merchant-logo-cache` first, then `main`.** The hosted v31 deletes `owner` rows on its next run.
+- `merchant-logo-cache` v32 is on hosted and matches the repo. Run once by hand there: it kept a test `owner` row, since removed, and every logo.
 - Checked in a browser with a made-up ledger and a stand-in backend. Not tried: a real upload to hosted, an iPhone, HEIC pictures.
 
 **The round below is committed and pushed to `main` with the owner's yes.** Its one migration went to hosted first.
@@ -31,7 +31,7 @@ Updated 2026-12-23. Branch `claude/clever-cerf-j1k6pk`.
 
 ## Closed before this round (on origin/main)
 - Six Finance pages joined; Plan and Student loan joined. Why: `REHAUL_HISTORY.md`, *Six Finance pages, one app*.
-- Hosted: `20261223200000` (this round), `20261223123000`, `20261223080000`, `20261222120000` (no payment split yet), `20261221210000`. `merchant-logo-cache` v31; nightly cron (05:20 UTC) has not run yet.
+- Hosted: `20261223200000` (this round), `20261223123000`, `20261223080000`, `20261222120000` (no payment split yet), `20261221210000`. Nightly logo cron (05:20 UTC) has not run yet.
 
 ## Still open, carried forward
 - Findings: two student loans count each payslip deduction in full against both; a wrong payslip match undone can leave rows as Income until reload; a part refund matched to a subscription's newest payment lowers its shown price.
