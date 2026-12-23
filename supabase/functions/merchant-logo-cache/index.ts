@@ -262,7 +262,7 @@ const MERCHANT_DOMAINS: Record<string, string> = {
   'ncp': 'ncp.co.uk', 'new-balance': 'newbalance.co.uk', 'new-look': 'newlook.com',
   'next-retail': 'next.co.uk', 'nike': 'nike.com', 'nisa': 'nisalocally.co.uk',
   'nordvpn': 'nordvpn.com', 'nuffield-health': 'nuffieldhealth.com', 'ocado': 'ocado.com',
-  'odeon': 'odeon.co.uk', 'ole-and-steen': 'oleandsteen.co.uk', 'one-stop': 'onestop.co.uk',
+  'odeon': 'odeon.co.uk', 'one-stop': 'onestop.co.uk',
   'open-university': 'open.ac.uk', 'ovo': 'ovoenergy.com', 'parcelforce': 'parcelforce.com',
   'parkingeye': 'parkingeye.co.uk', 'patreon': 'patreon.com', 'paybyphone': 'paybyphone.co.uk',
   'paypal': 'paypal.com', 'pets-at-home': 'petsathome.com', 'picturehouse': 'picturehouses.com',

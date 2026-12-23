@@ -363,7 +363,6 @@ const LOGO_ROWS: typeof ROWS = [
   ['o-neills', "O'Neill's"],
   ['ocado', 'Ocado'],
   ['odeon', 'ODEON'],
-  ['ole-and-steen', 'Ole & Steen'],
   ['one-stop', 'One Stop'],
   ['open-university', 'The Open University', 'the-open-university'],
   ['openai', 'OpenAI', 'chatgpt'],

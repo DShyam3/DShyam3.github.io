@@ -16,10 +16,9 @@ Updated 2026-12-23. Branch `claude/finance-five-tabs`, pushed to `main`.
 - iPhone Safari Simulator covered pinch and labels. Check wheel, Mac Safari trackpad gestures, physical phones, signed-in import and link or track saves live. Fast zoom can outrun tiles. Nearby labels depend on coverage and can miss on coasts. Invalid track fallback has test coverage only.
 ## Finance logos (on `main`)
 - One rounded-square mark across Finance (`MARK_SHAPE`); own transfers wear the bank's logo (`payee-mark.ts`, `usePaymentBank`). The calendar uses them.
-- `merchant-logo-cache` v30 is on hosted: Brandfetch, then the App Store, then the site icon, for about 290 more brands. Cron job `merchant-logo-nightly` runs it at 05:20 UTC (migration `20261223080000` recorded on hosted). No nightly run has happened yet.
-- 62 new logos looked at on 2026-12-23, including the three that were missing before; two brands had none anywhere.
-- Open: two brands came back as the wrong picture, so the directory no longer names them. Hosted v30 still does; deploy the function to delete the two files. The site shows initials either way.
-- Open: a second batch of up to 60 was started and its result not read, and about 31 brands were left after it for the nightly run. None of those pictures has been looked at.
+- `merchant-logo-cache` v31 is on hosted and matches the repo: Brandfetch, then the App Store, then the site icon. 262 of the ledger's 264 recognised brands have a logo; the other two had none anywhere and show initials.
+- Cron job `merchant-logo-nightly` runs it at 05:20 UTC (migration `20261223080000` recorded on hosted). Its request was run by hand; no nightly run has happened yet.
+- All 153 new logos were looked at on 2026-12-23. Three were the wrong picture and are no longer named in the directory; one, a restaurant chain's, is plausible but unconfirmed.
 ## Live since 2026-12-22, still open
 - `20261222120000_finance_transaction_splits.sql` is on hosted since 2026-12-23 and matches the local stack; no payment has been split there yet.
 - `supabase db push` had refused while `20261221210000_travel_planner` was not on `main`. It is now, and both Finance files are recorded, so a dry run should list nothing.
