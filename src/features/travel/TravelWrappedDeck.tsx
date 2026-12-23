@@ -1,23 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Clock, Compass, Globe2, Plane, Route, Sparkles, Trophy, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
+import { loadHexTier, type HexTierData } from '@/components/dot-matrix/hexMapData';
+import { circularMeanLon, unitToLatLonDeg, wrapDeltaLon } from '@/components/ui/flight-route-projection';
 import { countryName } from './journal-flights';
-import { periodLabel } from './travel-routes';
+import { greatCirclePoints, isRecordedTrack, periodLabel, TRANSPORT_KINDS, TRANSPORT_LABELS, type GeoPoint } from './travel-routes';
 import type { TravelWrappedSummary } from './travel-wrapped';
 
 interface TravelWrappedDeckProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   summary: TravelWrappedSummary;
-}
-
-interface Slide {
-  id: string;
-  eyebrow: string;
-  accent: string;
-  render: () => React.ReactNode;
 }
 
 function formatHours(minutes: number): string {
@@ -27,315 +21,171 @@ function formatHours(minutes: number): string {
   return m > 0 ? `${h.toLocaleString('en-GB')}h ${m}m` : `${h.toLocaleString('en-GB')}h`;
 }
 
+function PassportMap({ summary }: { summary: TravelWrappedSummary }) {
+  const [tier, setTier] = useState<HexTierData | null>(null);
+  useEffect(() => {
+    let live = true;
+    loadHexTier(3).then(data => { if (live) setTier(data); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+
+  const { borders, routes, stops } = useMemo(() => {
+    const meridian = circularMeanLon(summary.stops.map(({ stop }) => stop.lon));
+    const longitude = (point: GeoPoint) => wrapDeltaLon(point.lon - meridian);
+    let north = -90, south = 90, west = 180, east = -180;
+    const paths = summary.routes.map(({ a, b, trackPoints }) => isRecordedTrack(trackPoints)
+      ? trackPoints.map(([lat, lon]) => ({ lat, lon }))
+      : greatCirclePoints(a, b));
+    for (const path of paths) {
+      for (const point of path) {
+        north = Math.max(north, point.lat);
+        south = Math.min(south, point.lat);
+        west = Math.min(west, longitude(point));
+        east = Math.max(east, longitude(point));
+      }
+    }
+    const aspect = Math.max(0.35, Math.cos((north + south) * Math.PI / 360));
+    const scale = Math.min(360 / Math.max(12, (east - west) * aspect), 164 / Math.max(7, north - south));
+    const project = (point: GeoPoint) => ({
+      x: Math.round(200 + (longitude(point) - (west + east) / 2) * scale * aspect),
+      y: Math.round(102 + ((north + south) / 2 - point.lat) * scale),
+    });
+    const borders: string[] = [];
+    for (const edge of tier?.borderSegments ?? []) {
+      const a = project(unitToLatLonDeg(edge.p1));
+      const b = project(unitToLatLonDeg(edge.p2));
+      if (Math.abs(a.x - b.x) > 180 * scale * aspect || Math.max(a.x, b.x) < 0 || Math.min(a.x, b.x) > 400 ||
+        Math.max(a.y, b.y) < 0 || Math.min(a.y, b.y) > 204) continue;
+      borders.push(`M${a.x} ${a.y}L${b.x} ${b.y}`);
+    }
+    const routes = paths.map(path => path.map((point, i) => {
+      const p = project(point);
+      const cut = !i || Math.abs(longitude(point) - longitude(path[i - 1])) > 180;
+      return `${cut ? 'M' : 'L'}${p.x} ${p.y}`;
+    }).join('')).join('');
+    return { borders: borders.join(''), routes, stops: summary.stops.map(({ stop }) => project(stop)) };
+  }, [summary, tier]);
+
+  return <svg viewBox="0 0 400 204" className="w-full bg-chart-1/5 text-chart-1" role="img"
+    aria-label={`Route overview for ${summary.mappedLegs} mapped journeys across ${summary.uniqueStops} stops`}>
+    <path d={borders} stroke="currentColor" strokeOpacity=".32" fill="none" />
+    <path d={routes} stroke="currentColor" strokeWidth="1.5" fill="none" />
+    {stops.map((p, i) => <circle key={summary.stops[i].stop.key} cx={p.x} cy={p.y} r="4" className="fill-background stroke-primary" strokeWidth="2" />)}
+  </svg>;
+}
+
+function comparisonText(delta: number | null, year: number, unit = '') {
+  if (delta === null) return null;
+  if (delta === 0) return `Same as ${year}`;
+  return `${Math.abs(delta).toLocaleString('en-GB')}${unit} ${delta > 0 ? 'more' : unit ? 'less' : 'fewer'} than in ${year}`;
+}
+
 export function TravelWrappedDeck({ open, onOpenChange, summary }: TravelWrappedDeckProps) {
   const [index, setIndex] = useState(0);
+  const { comparison, longestLeg, topRoutes: [route], topStops: [hub], topCarriers: [carrier], topVehicles: [vehicle] } = summary;
   const label = periodLabel(summary.period);
+  const flights = summary.modeCounts.flight === summary.totalLegs;
+  const stops = flights ? 'airports' : 'stops';
+  const slides = [
+    {
+      title: flights ? 'Flights' : 'Journeys',
+      value: summary.totalLegs.toLocaleString('en-GB'),
+      detail: <ul className="flex flex-wrap gap-x-4 gap-y-2">
+        {TRANSPORT_KINDS.map(kind => summary.modeCounts[kind] && <li key={kind}>{TRANSPORT_LABELS[kind]} · {summary.modeCounts[kind]}</li>)}
+      </ul>,
+    },
+    {
+      title: flights ? 'Distance flown' : 'Distance travelled',
+      value: `${summary.totalDistanceKm.toLocaleString('en-GB')} km`,
+      comparison: comparison && comparisonText(comparison.distanceDeltaKm, comparison.year, ' km'),
+      detail: <p>{summary.earthLaps}× around Earth · {summary.moonPercent}% of the way to the Moon</p>,
+    },
+  ];
 
-  const slides = useMemo<Slide[]>(() => {
-    const list: Slide[] = [
-      {
-        id: 'intro',
-        eyebrow: `${label} · Travel Wrapped`,
-        accent: 'from-sky-500/20 via-background to-background',
-        render: () => (
-          <div className="space-y-4 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-500">
-              <Plane className="h-7 w-7" aria-hidden="true" />
-            </div>
-            <p className="text-xs uppercase tracking-widest text-muted-foreground">{label}</p>
-            <div className="flex justify-center">
-              <DotMatrixText text={`${summary.totalLegs} ${summary.totalLegs === 1 ? 'FLIGHT' : 'FLIGHTS'}`} size="lg" />
-            </div>
-            <p className="mx-auto max-w-sm text-sm text-muted-foreground">
-              Across {summary.uniqueStops} {summary.uniqueStops === 1 ? 'airport' : 'airports'} and {summary.uniqueCountries} {summary.uniqueCountries === 1 ? 'country' : 'countries'}.
-            </p>
-          </div>
-        ),
-      },
-      {
-        id: 'distance',
-        eyebrow: 'Distance covered',
-        accent: 'from-amber-500/20 via-background to-background',
-        render: () => (
-          <div className="space-y-4 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-500">
-              <Globe2 className="h-7 w-7" aria-hidden="true" />
-            </div>
-            <div className="flex justify-center">
-              <DotMatrixText text={`${summary.totalDistanceKm.toLocaleString('en-GB')} KM`} size="lg" />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              That&apos;s <strong className="text-foreground">{summary.earthLaps.toLocaleString('en-GB')}×</strong> around the Earth — or <strong className="text-foreground">{summary.moonPercent.toLocaleString('en-GB')}%</strong> of the way to the Moon.
-            </p>
-          </div>
-        ),
-      },
-    ];
+  if (hub) slides.push({
+    title: flights ? 'Airports' : 'Stops',
+    value: summary.uniqueStops.toLocaleString('en-GB'),
+    comparison: comparison && comparisonText(comparison.stopDelta, comparison.year),
+    detail: <>
+      <ul className="flex flex-wrap gap-3">
+        {summary.topStops.map(({ stop }) => <li className="flex items-center gap-1 text-xs font-bold" key={stop.key} title={stop.label}>
+          {stop.country && <img width="20" height="14" alt={countryName(stop.country)} src={`https://flagcdn.com/w40/${stop.country.toLowerCase()}.png`} className="h-3.5 w-5 rounded-sm object-cover" />}
+          {stop.code}
+        </li>)}
+        {summary.uniqueStops > summary.topStops.length && <li>+{summary.uniqueStops - summary.topStops.length}</li>}
+      </ul>
+      <p>Most frequent stop · {hub.stop.label} ({hub.count}×)</p>
+      {summary.newStopsUnlocked.length > 0 && <p>New {stops} · {summary.newStopsUnlocked.length}</p>}
+    </>,
+  });
 
-    if (summary.totalDurationMinutes > 0) {
-      const days = Math.round((summary.totalDurationMinutes / 1440) * 10) / 10;
-      list.push({
-        id: 'time',
-        eyebrow: summary.hasEstimatedDuration ? 'Time in the air (estimated)' : 'Time in the air',
-        accent: 'from-violet-500/20 via-background to-background',
-        render: () => (
-          <div className="space-y-4 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-violet-500/15 text-violet-500">
-              <Clock className="h-7 w-7" aria-hidden="true" />
-            </div>
-            <div className="flex justify-center">
-              <DotMatrixText text={formatHours(summary.totalDurationMinutes)} size="lg" />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Equivalent to <strong className="text-foreground">{days} {days === 1 ? 'day' : 'days'}</strong> aloft{summary.peakBucket ? ` — peaking in ${summary.peakBucket.label} (${summary.peakBucket.count} ${summary.peakBucket.count === 1 ? 'leg' : 'legs'})` : ''}.
-            </p>
-          </div>
-        ),
-      });
-    }
+  if (summary.totalDurationMinutes) slides.push({
+    title: flights ? 'Time aloft' : 'Travel time',
+    value: formatHours(summary.totalDurationMinutes),
+    detail: <>
+      {summary.hasEstimatedDuration && <p>Includes estimated flight times.</p>}
+      {summary.peakBucket && <p>Busiest period · {summary.peakBucket.label} ({summary.peakBucket.count} journeys)</p>}
+    </>,
+  });
 
-    if (summary.topRoutes[0] || summary.topStops[0]) {
-      const topRoute = summary.topRoutes[0];
-      const topStop = summary.topStops[0];
-      list.push({
-        id: 'hubs',
-        eyebrow: 'Most visited & signature route',
-        accent: 'from-emerald-500/20 via-background to-background',
-        render: () => (
-          <div className="space-y-5 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-500">
-              <Route className="h-7 w-7" aria-hidden="true" />
-            </div>
-            {topRoute && (
-              <div className="space-y-1">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">Top route</p>
-                <div className="flex justify-center">
-                  <DotMatrixText text={`${topRoute.a.code} — ${topRoute.b.code}`} size="md" />
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {topRoute.count} {topRoute.count === 1 ? 'flight' : 'flights'} · {Math.round(topRoute.distanceKm).toLocaleString('en-GB')} km each way
-                </p>
-              </div>
-            )}
-            {topStop && (
-              <div className="rounded-xl border border-border/60 bg-card/60 px-4 py-3">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">Home base / top airport</p>
-                <p className="mt-1 text-base font-semibold truncate">{topStop.stop.label}</p>
-                <p className="text-xs text-muted-foreground">{topStop.count} departures &amp; arrivals</p>
-              </div>
-            )}
-          </div>
-        ),
-      });
-    }
+  if (route) slides.push({
+    title: 'Most frequent route',
+    value: `${route.a.code} – ${route.b.code}`,
+    detail: <>
+      <p>{route.count}× · {route.a.label} and {route.b.label}</p>
+      {carrier && <p>Top operator · {carrier.label} ({carrier.count}×)</p>}
+      {vehicle && <p>Top vehicle · {vehicle.label} ({vehicle.count}×)</p>}
+    </>,
+  });
 
-    if (summary.topCarriers.length > 0 || summary.topVehicles.length > 0) {
-      list.push({
-        id: 'fleet',
-        eyebrow: 'Airlines & aircraft',
-        accent: 'from-cyan-500/20 via-background to-background',
-        render: () => (
-          <div className="space-y-4">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-500/15 text-cyan-500">
-              <Trophy className="h-7 w-7" aria-hidden="true" />
-            </div>
-            {summary.topCarriers[0] && (
-              <div className="text-center">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">Most flown airline</p>
-                <p className="mt-1 text-2xl font-bold truncate">{summary.topCarriers[0].label}</p>
-                <p className="text-xs text-muted-foreground">{summary.topCarriers[0].count} {summary.topCarriers[0].count === 1 ? 'flight' : 'flights'}</p>
-              </div>
-            )}
-            {summary.topVehicles[0] && (
-              <div className="rounded-xl border border-border/60 bg-card/60 px-4 py-3 text-center">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">Most flown aircraft</p>
-                <p className="mt-1 text-base font-semibold truncate">{summary.topVehicles[0].label}</p>
-                <p className="text-xs text-muted-foreground">{summary.topVehicles[0].count} {summary.topVehicles[0].count === 1 ? 'flight' : 'flights'}</p>
-              </div>
-            )}
-          </div>
-        ),
-      });
-    }
+  if (longestLeg) slides.push({
+    title: 'Longest journey',
+    value: `${Math.round(longestLeg.distanceKm).toLocaleString('en-GB')} km`,
+    detail: <p>{longestLeg.origin.label} → {longestLeg.destination.label}</p>,
+  });
 
-    if (summary.longestLeg) {
-      list.push({
-        id: 'records',
-        eyebrow: 'Records & new ground',
-        accent: 'from-rose-500/20 via-background to-background',
-        render: () => (
-          <div className="space-y-4 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-500">
-              <Compass className="h-7 w-7" aria-hidden="true" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-xs uppercase tracking-wider text-muted-foreground">Longest flight</p>
-              <div className="flex justify-center">
-                <DotMatrixText text={`${summary.longestLeg!.origin.code} → ${summary.longestLeg!.destination.code}`} size="md" />
-              </div>
-              <p className="text-sm text-muted-foreground">
-                {Math.round(summary.longestLeg!.distanceKm).toLocaleString('en-GB')} km
-              </p>
-            </div>
-            {summary.newStopsUnlocked.length > 0 && (
-              <div className="rounded-xl border border-border/60 bg-card/60 px-4 py-3">
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">Unlocked in {label}</p>
-                <p className="mt-1 text-sm font-medium">
-                  {summary.newStopsUnlocked.length} new {summary.newStopsUnlocked.length === 1 ? 'airport' : 'airports'}
-                  {summary.newCountriesUnlocked.length > 0 ? ` · ${summary.newCountriesUnlocked.length} new ${summary.newCountriesUnlocked.length === 1 ? 'country' : 'countries'}` : ''}
-                </p>
-                {summary.newCountriesUnlocked.length > 0 && (
-                  <p className="mt-1 text-xs text-muted-foreground truncate">
-                    {summary.newCountriesUnlocked.slice(0, 5).map(countryName).join(', ')}
-                    {summary.newCountriesUnlocked.length > 5 ? ` +${summary.newCountriesUnlocked.length - 5} more` : ''}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-        ),
-      });
-    }
+  slides.push({
+    title: 'Passport stamp',
+    value: label,
+    detail: <>
+      <p>{summary.totalLegs} journeys · {summary.totalDistanceKm.toLocaleString('en-GB')} km · {summary.uniqueStops} {stops}</p>
+      {summary.uniqueCountries > 0 && <p>{summary.uniqueCountries} {summary.uniqueCountries === 1 ? 'country' : 'countries'} recorded</p>}
+      {summary.newCountriesUnlocked.length > 0 && <p>First appearances · {summary.newCountriesUnlocked.map(countryName).join(', ')}</p>}
+    </>,
+  });
 
-    list.push({
-      id: 'summary',
-      eyebrow: `${label} · Passport stamp`,
-      accent: 'from-sky-500/20 via-amber-500/10 to-background',
-      render: () => (
-        <div className="space-y-4">
-          <div className="flex items-center justify-center gap-2 text-sky-500">
-            <Sparkles className="h-5 w-5" aria-hidden="true" />
-            <span className="text-xs font-semibold uppercase tracking-widest">{label} Summary</span>
-          </div>
-          <div className="grid grid-cols-2 gap-3 text-left">
-            <div className="rounded-xl border border-border/60 bg-card/70 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Flights</p>
-              <p className="mt-1 text-xl font-bold tabular-nums">{summary.totalLegs.toLocaleString('en-GB')}</p>
-            </div>
-            <div className="rounded-xl border border-border/60 bg-card/70 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Distance</p>
-              <p className="mt-1 text-xl font-bold tabular-nums">{summary.totalDistanceKm.toLocaleString('en-GB')} km</p>
-            </div>
-            <div className="rounded-xl border border-border/60 bg-card/70 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Airports</p>
-              <p className="mt-1 text-xl font-bold tabular-nums">{summary.uniqueStops}</p>
-            </div>
-            <div className="rounded-xl border border-border/60 bg-card/70 p-3">
-              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Time aloft</p>
-              <p className="mt-1 text-xl font-bold tabular-nums">{formatHours(summary.totalDurationMinutes)}</p>
-            </div>
-          </div>
-          {summary.topRoutes[0] && (
-            <p className="text-center text-xs text-muted-foreground">
-              Signature route: <strong className="text-foreground">{summary.topRoutes[0].a.code} — {summary.topRoutes[0].b.code}</strong> ({summary.topRoutes[0].count}×)
-            </p>
-          )}
-        </div>
-      ),
-    });
-
-    return list;
-  }, [label, summary]);
-
-  const safeIndex = Math.min(index, Math.max(0, slides.length - 1));
-  const next = useCallback(() => setIndex(i => Math.min(slides.length - 1, i + 1)), [slides.length]);
-  const prev = useCallback(() => setIndex(i => Math.max(0, i - 1)), []);
-
-  useEffect(() => {
-    if (!open) { setIndex(0); return; }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'ArrowRight' || event.key === ' ') { event.preventDefault(); next(); }
-      else if (event.key === 'ArrowLeft') { event.preventDefault(); prev(); }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, next, prev]);
-
-  const current = slides[safeIndex];
-
+  const active = Math.min(index, slides.length - 1);
+  const current = slides[active];
+  const last = active === slides.length - 1;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md p-0 overflow-hidden gap-0">
-        <DialogTitle className="sr-only">{label} Travel Wrapped story</DialogTitle>
-        <DialogDescription className="sr-only">Use arrow keys or the Previous and Next buttons to move through your travel highlights.</DialogDescription>
-
-        <div className={`relative flex min-h-[26rem] flex-col justify-between bg-gradient-to-b ${current.accent} p-5`}>
-          {/* Top progress bar + close */}
-          <div className="space-y-3">
-            <div className="flex gap-2" role="tablist" aria-label="Wrapped slides">
-              {slides.map((slide, idx) => (
-                <button
-                  key={slide.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={idx === safeIndex}
-                  aria-label={`Slide ${idx + 1} of ${slides.length}: ${slide.eyebrow}`}
-                  onClick={() => setIndex(idx)}
-                  className="group flex h-4 flex-1 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-full"
-                >
-                  <span className={`block h-1 w-full rounded-full transition-colors duration-200 ${idx <= safeIndex ? 'bg-foreground' : 'bg-foreground/20'}`} />
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground truncate">
-                {current.eyebrow}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 rounded-full [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
-                onClick={() => onOpenChange(false)}
-                aria-label="Close Travel Wrapped"
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
-
-          {/* Slide body */}
-          <div className="my-auto py-6">
-            {current.render()}
-          </div>
-
-          {/* Controls */}
-          <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/40">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={safeIndex === 0}
-              onClick={prev}
-              className="[@media(pointer:coarse)]:min-h-11"
-            >
-              <ChevronLeft className="mr-1 h-4 w-4" aria-hidden="true" />
-              Back
-            </Button>
-            <span className="text-xs tabular-nums text-muted-foreground">
-              {safeIndex + 1} / {slides.length}
-            </span>
-            {safeIndex < slides.length - 1 ? (
-              <Button
-                type="button"
-                size="sm"
-                onClick={next}
-                className="[@media(pointer:coarse)]:min-h-11"
-              >
-                Next
-                <ChevronRight className="ml-1 h-4 w-4" aria-hidden="true" />
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => onOpenChange(false)}
-                className="[@media(pointer:coarse)]:min-h-11"
-              >
-                Done
-              </Button>
-            )}
-          </div>
+      <DialogContent className="sm:max-w-md" onKeyDown={event => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          event.preventDefault();
+          setIndex(Math.max(0, Math.min(slides.length - 1, active + (event.key === 'ArrowRight' ? 1 : -1))));
+        }
+      }}>
+        <DialogTitle className="text-base">{label} · Travel passport</DialogTitle>
+        <DialogDescription className="sr-only">Use the arrow keys or the Back and Next buttons to explore your journeys.</DialogDescription>
+        <div aria-hidden="true" className="flex gap-1">
+          {slides.map((slide, i) => <span key={slide.title} className={`h-1 flex-1 rounded-full ${i <= active ? 'bg-chart-1' : 'bg-muted'}`} />)}
+        </div>
+        {summary.mappedLegs > 0 && <PassportMap summary={summary} />}
+        <div aria-live="polite" aria-atomic="true" className="min-h-48 space-y-3 tabular-nums [overflow-wrap:anywhere]">
+          <h3 className="text-sm font-bold text-chart-1">{current.title}</h3>
+          <p className="text-4xl font-bold tracking-tight">{current.value}</p>
+          {current.comparison && <p className="text-sm font-medium">{current.comparison}</p>}
+          <div className="space-y-3 text-sm text-muted-foreground">{current.detail}</div>
+          {summary.mappedLegs < summary.totalLegs && <p className="text-xs text-muted-foreground">{summary.mappedLegs} of {summary.totalLegs} journeys mapped</p>}
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          <Button variant="ghost" size="sm" className="min-h-11" disabled={!active} onClick={() => setIndex(active - 1)}>
+            <ChevronLeft aria-hidden="true" /> Back
+          </Button>
+          <span className="text-xs tabular-nums">{active + 1} / {slides.length}</span>
+          <Button size="sm" className="min-h-11" onClick={() => last ? onOpenChange(false) : setIndex(active + 1)}>
+            {last ? 'Done' : 'Next'} {!last && <ChevronRight aria-hidden="true" />}
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

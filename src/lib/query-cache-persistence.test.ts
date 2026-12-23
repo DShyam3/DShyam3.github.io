@@ -265,6 +265,8 @@ describe('isPersistablePublicQueryKey', () => {
     expect(isPersistablePublicQueryKey(['watchlist', 'not-seen'])).toBe(false);
     expect(isPersistablePublicQueryKey(['travel-journal', 'user-123', true])).toBe(false);
     expect(isPersistablePublicQueryKey(['travel-journal', 'public', true])).toBe(false);
+    expect(isPersistablePublicQueryKey(['travel-plan', 'user-123'])).toBe(false);
+    expect(isPersistablePublicQueryKey(['travel-packing-inventory', 'user-123'])).toBe(false);
     expect(isPersistablePublicQueryKey(['travel-photo', 'public', false, 'a.jpg'])).toBe(false);
     expect(isPersistablePublicQueryKey(['unknown-table'])).toBe(false);
   });

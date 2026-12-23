@@ -3341,6 +3341,110 @@ export type Database = {
           },
         ]
       }
+      travel_packing: {
+        Row: {
+          created_at: string
+          id: string
+          inventory_id: string | null
+          label: string
+          owner_id: string
+          packed: boolean
+          trip_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          inventory_id?: string | null
+          label: string
+          owner_id?: string
+          packed?: boolean
+          trip_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          inventory_id?: string | null
+          label?: string
+          owner_id?: string
+          packed?: boolean
+          trip_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "travel_packing_inventory_id_fkey"
+            columns: ["inventory_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "travel_packing_trip_id_owner_id_fkey"
+            columns: ["trip_id","owner_id"]
+            isOneToOne: false
+            referencedRelation: "travel_trips"
+            referencedColumns: ["id","owner_id"]
+          },
+        ]
+      }
+      travel_spots: {
+        Row: {
+          category: string
+          city: string
+          created_at: string
+          id: string
+          lat: number | null
+          link_url: string | null
+          lon: number | null
+          name: string
+          owner_id: string
+          planned_date: string | null
+          trip_id: string | null
+          updated_at: string
+          visited: boolean
+        }
+        Insert: {
+          category?: string
+          city?: string
+          created_at?: string
+          id?: string
+          lat?: number | null
+          link_url?: string | null
+          lon?: number | null
+          name: string
+          owner_id?: string
+          planned_date?: string | null
+          trip_id?: string | null
+          updated_at?: string
+          visited?: boolean
+        }
+        Update: {
+          category?: string
+          city?: string
+          created_at?: string
+          id?: string
+          lat?: number | null
+          link_url?: string | null
+          lon?: number | null
+          name?: string
+          owner_id?: string
+          planned_date?: string | null
+          trip_id?: string | null
+          updated_at?: string
+          visited?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "travel_spots_trip_id_owner_id_fkey"
+            columns: ["trip_id","owner_id"]
+            isOneToOne: false
+            referencedRelation: "travel_trips"
+            referencedColumns: ["id","owner_id"]
+          },
+        ]
+      }
       travel_trips: {
         Row: {
           created_at: string

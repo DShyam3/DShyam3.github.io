@@ -75,6 +75,7 @@ export function useTravelJournal() {
   const { mutateAsync } = mutation;
 
   const save = useCallback(async <K extends JournalTable>(table: K, draft: JournalDraft<JournalRows[K]>, existing?: JournalRows[K]) => {
+    let savedId = '';
     await mutateAsync(async () => {
       if (!userId) throw new Error('Sign in as the owner to edit travel.');
       const runSave = async (tableName: keyof Pick<PublicTables, 'travel_trips' | 'travel_visits' | 'travel_memories' | 'travel_itinerary'>) => {
@@ -104,6 +105,7 @@ export function useTravelJournal() {
       const result = await runSave(tables[table]);
       if (result.error || !result.data) throw new Error('Could not save. Refresh if this record changed in another tab.');
       const saved = result.data as unknown as JournalRows[K];
+      savedId = saved.id;
       patchCache((prev) => {
         const list = prev[table] as JournalRows[K][];
         let nextList = existing
@@ -122,6 +124,7 @@ export function useTravelJournal() {
       });
       return false;
     });
+    return savedId;
   }, [mutateAsync, patchCache, userId]);
 
   const remove = useCallback(async <K extends JournalTable>(table: K, row: JournalRows[K]) => {

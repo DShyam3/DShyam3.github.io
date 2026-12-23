@@ -26,13 +26,14 @@ interface Props {
   journal: JournalController;
   cities?: CityIdentity[];
   onClose: () => void;
+  onTripSaved?: (id: string) => void;
 }
 
 const NONE = '__none';
 const selectClass = '[@media(pointer:coarse)]:min-h-11';
 
 /** Mounted afresh for each edit, keeping failed saves and uploads in the form. */
-export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Props) {
+export function TravelJournalEditor({ edit, journal, cities = [], onClose, onTripSaved }: Props) {
   const id = useId();
   const row = edit.row;
   const [saving, setSaving] = useState(false);
@@ -97,7 +98,8 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose }: Pro
     setError('');
     try {
       if (edit.table === 'trips') {
-        await journal.save('trips', { title: text('title'), start_date: start, end_date: end, notes: text('notes'), status: text('status') as TravelTrip['status'], is_public: published }, edit.row);
+        const trip = await journal.save('trips', { title: text('title'), start_date: start, end_date: end, notes: text('notes'), status: text('status') as TravelTrip['status'], is_public: published }, edit.row);
+        onTripSaved?.(trip);
       } else if (edit.table === 'visits') {
         await journal.save('visits', { ...city!, trip_id: tripId || null, start_date: start, end_date: end, notes: text('notes'), status: text('status') as TravelVisit['status'], is_public: published }, edit.row);
       } else if (edit.table === 'memories') {

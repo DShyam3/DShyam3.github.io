@@ -54,12 +54,13 @@ export function TravelWrappedView({
   onSetCompletedFlightsPublic,
 }: TravelWrappedViewProps) {
   const periods = useMemo(() => availablePeriods(itinerary), [itinerary]);
-  const modes = useMemo(() => availableModes(itinerary), [itinerary]);
+  const modes = useMemo(() => availableModes(itinerary.filter(item => item.status === 'completed')), [itinerary]);
 
   const [periodValue, setPeriodValue] = useState<string>(() =>
     periods.years.length > 0 ? `year:${periods.years[0]}` : 'all',
   );
-  const [mode, setMode] = useState<TravelTransportKind | 'all'>('all');
+  const [selectedMode, setMode] = useState<TravelTransportKind | 'all'>('all');
+  const mode = selectedMode !== 'all' && modes.includes(selectedMode) ? selectedMode : 'all';
   const [deckOpen, setDeckOpen] = useState(false);
 
   const period = useMemo(() => decodePeriod(periodValue), [periodValue]);
@@ -134,7 +135,7 @@ export function TravelWrappedView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isAdmin && completedFlights.length > 0 && onSetCompletedFlightsPublic && (
+          {isAdmin && (mode === 'all' || mode === 'flight') && completedFlights.length > 0 && onSetCompletedFlightsPublic && (
             <Button
               type="button"
               size="sm"
@@ -142,10 +143,10 @@ export function TravelWrappedView({
               disabled={busy}
               onClick={() => { void onSetCompletedFlightsPublic(!allCompletedPublic); }}
               className="[@media(pointer:coarse)]:min-h-11"
-              title={allCompletedPublic ? 'Completed flights are visible to visitors (planned flights stay private)' : 'Publish completed flights so visitors can see the route map and Wrapped'}
+              title={allCompletedPublic ? 'Completed flights are visible to visitors (planned flights stay private)' : 'Publish all completed flights so visitors can see the route map and Wrapped'}
             >
               {allCompletedPublic ? <Eye className="text-chart-1" aria-hidden="true" /> : <EyeOff className="text-muted-foreground" aria-hidden="true" />}
-              {allCompletedPublic ? 'Unpublish completed flights' : 'Publish completed flights'}
+              {allCompletedPublic ? 'Unpublish all completed flights' : 'Publish all completed flights'}
             </Button>
           )}
 
@@ -248,7 +249,7 @@ export function TravelWrappedView({
                 </p>
                 <p>{delays.delayedCount > 0
                   ? `${delays.delayedCount} delayed · ${formatDuration(delays.totalDelayMinutes)} lost`
-                  : `${delays.measuredCount} tracked flights, zero delays`}</p>
+                  : `${delays.measuredCount} tracked journeys, zero delays`}</p>
               </div>
             ) : extremes.northernmost && extremes.southernmost && (
               <div className="min-w-0 flex-[1_1_16rem] space-y-1">
@@ -317,7 +318,7 @@ export function TravelWrappedView({
         </>
       )}
 
-      <TravelWrappedDeck open={deckOpen} onOpenChange={setDeckOpen} summary={summary} />
+      {deckOpen && <TravelWrappedDeck open onOpenChange={setDeckOpen} summary={summary} />}
     </div>
   );
 }

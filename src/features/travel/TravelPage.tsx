@@ -1,19 +1,23 @@
 import { AppShell } from '@/components/layout/AppShell';
 import { buildMemberships, countMembers, assertTotals, countPlaces } from '@/features/travel/memberships';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu';
+import { TravelPlanner, SpotDialog, blankSpot, type EditingSpot } from './TravelPlanner';
+import { useTravelPlan } from './useTravelPlan';
+import { TravelPhotoMap } from './TravelPhotoMap';
+import type { PhotoPoint } from './photo-locations';
 import { JourneyMap, type JourneyLeg } from './JourneyMap';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { useAuth } from '@/contexts/AuthContext';
 import { useVisitedCountries } from '@/features/travel/useVisitedCountries';
 import { useVisitedCities } from '@/features/travel/useVisitedCities';
 import { useCityMap } from '@/features/travel/useCityMap';
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { useState, useCallback, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import { CONTINENT_ORDER } from '@/features/travel/continents';
 import { useContinentMap, loadCountriesJson } from '@/features/travel/useContinentMap';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { FlagStrip } from '@/components/shared/FlagStrip';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
-import { Flag, Search, X, Maximize2, Minimize2, ChevronDown, Plane, Compass, Layers, Map as MapIcon, ChartColumn, BookOpen, Upload, Archive, ChevronRight } from 'lucide-react';
+import { Flag, Search, X, Maximize2, Minimize2, ChevronDown, Plane, Compass, Layers, Map as MapIcon, ChartColumn, BookOpen, Upload, Archive, Ellipsis, ChevronRight } from 'lucide-react';
 import { CountryCityPanel, type City } from '@/features/travel/CountryCityPanel';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -64,13 +68,28 @@ const SEARCH_BATCH = 8;
 let cachedAllCountries: CachedCountryItem[] | null = null;
 
 
-const TravelContent = () => {
+const TravelContent = ({ owner }: { owner: string | null }) => {
     const canHover = useMediaQuery('(hover: hover) and (pointer: fine)');
     const { isAdmin } = useAuth();
     const { selectTarget, resetTarget, setDockedDetail } = useWorkspaceInspector();
     const journal = useTravelJournal();
-    const [section, setSection] = useState<'places' | 'wrapped' | 'trips'>('places');
-    const [showRoutes, setShowRoutes] = useState(false);
+    const [section, setSection] = useState<'places' | 'wrapped' | 'trips' | 'planner'>('places');
+    const [tripId, chooseTrip] = useState('');
+    const [editing, edit] = useState<EditingSpot | null>(null);
+    const [pickFrom, setPickFrom] = useState<'planner' | 'places' | null>(null);
+    const [previewTrip, setPreviewTrip] = useState(false);
+    const [showSaved, setShowSaved] = useState(false);
+    const [mappedId, setMappedId] = useState<string | null>(null);
+    const [photos, setPhotos] = useState<PhotoPoint[]>([]);
+    const [photoOpen, setPhotoOpen] = useState(false);
+    const plan = useTravelPlan(owner, section === 'planner' || showSaved || previewTrip || !!editing);
+    const trips = journal.data.trips.filter(trip => trip.owner_id === owner);
+    const pins = useMemo(() => showSaved || previewTrip ? plan.spots.flatMap(spot =>
+        spot.lat !== null && spot.lon !== null && (previewTrip ? spot.trip_id === tripId : !spot.visited || spot.id === mappedId)
+            ? [{ id: spot.id, lat: spot.lat, lon: spot.lon, name: spot.name }] : []) : [], [showSaved, plan.spots, mappedId, previewTrip, tripId]);
+    const mapped = pins.find(pin => pin.id === mappedId);
+    const [routesEnabled, setShowRoutes] = useState(false);
+    const showRoutes = routesEnabled || previewTrip;
     const [showCapitals, setShowCapitals] = useState(false);
     const [needWorldAirports, setWorldAirports] = useState(false);
     const [needWorldPorts, setWorldPorts] = useState(false);
@@ -128,7 +147,7 @@ const TravelContent = () => {
         [journal.data.itinerary],
     );
     const activeRouteData = useMemo(() => {
-        if (!showRoutes || !airportCoords) {
+        if (!showRoutes) {
             return {
                 routes: [] as AggregatedRoute[],
                 stops: [] as AggregatedStop[],
@@ -140,7 +159,9 @@ const TravelContent = () => {
             : routePeriodValue.startsWith('decade:')
                 ? { kind: 'decade', decade: Number(routePeriodValue.slice(7)) }
                 : { kind: 'all' };
-        const filtered = filterTransportItems(journal.data.itinerary, { period, mode: routeMode, includePlanned: false });
+        const filtered = previewTrip
+            ? filterTransportItems(journal.data.itinerary, { tripId, includePlanned: true })
+            : filterTransportItems(journal.data.itinerary, { period, mode: routeMode });
         const legs = filtered.map(item => resolveLeg(item, airportCoords)).filter((leg): leg is NonNullable<typeof leg> => leg !== null);
         const chronological = [...legs]
             .sort((x, y) => {
@@ -165,7 +186,7 @@ const TravelContent = () => {
                 durationEstimated: leg.durationEstimated,
             }));
         return { ...aggregateRoutes(legs), chronological };
-    }, [showRoutes, airportCoords, journal.data.itinerary, routePeriodValue, routeMode]);
+    }, [showRoutes, airportCoords, journal.data.itinerary, routePeriodValue, routeMode, previewTrip, tripId]);
     const routeStops = useMemo(
         () => (showRoutes ? activeRouteData.stops.map(s => ({ ...s.stop, count: s.count, modes: s.modes })) : undefined),
         [showRoutes, activeRouteData.stops],
@@ -181,6 +202,7 @@ const TravelContent = () => {
     // Bumped on every pick, so choosing the same country or city again turns back to it after a drag.
     const [focusTrigger, setFocusTrigger] = useState(0);
     const clearSelection = useCallback(() => {
+        setMappedId(null);
         setSelectedRoute(null);
         setHoveredRoute(null);
         setCitySelection(null);
@@ -193,9 +215,19 @@ const TravelContent = () => {
         clearSelection();
         // The globe comes back with nothing under the pointer.
         setHovered(null);
+        setPickFrom(null);
+        setPreviewTrip(false);
         setSection(next);
     };
 
+    const finishPick = (point?: PhotoPoint) => {
+        if (point) {
+            const draft = editing ?? blankSpot();
+            edit({ ...draft, draft: { ...draft.draft, ...point } });
+        }
+        if (pickFrom === 'planner') changeSection('planner');
+        setPickFrom(null);
+    };
     const selectCity = useCallback((city: CityIdentity) => {
         clearSelection();
         setCitySelection({ city, journalOpen: true });
@@ -375,9 +407,9 @@ const TravelContent = () => {
                 if (entry) return `${entry.stop.label.toUpperCase()} · ${entry.count} ${entry.count === 1 ? 'LEG' : 'LEGS'}`;
             }
         }
-        if (!hovered) return selectedCity?.city_name ?? selectedCountry?.name ?? 'My atlas';
+        if (!hovered) return mapped?.name ?? selectedCity?.city_name ?? selectedCountry?.name ?? 'My atlas';
         return hovered.name;
-    }, [showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, selectedCountry, selectedCity]);
+    }, [showRoutes, hoveredRoute, routeByKey, stopByKey, hovered, mapped, selectedCountry, selectedCity]);
 
     const handleRouteClick = useCallback((hit: RouteHit) => {
         setSelectedRoute(hit);
@@ -532,7 +564,7 @@ const TravelContent = () => {
         if (!selectedItem) { if (!journal.loading) { setSelectedItemId(null); setDockedDetail(null); } return; }
         setDockedDetail({
             id: `travel-item-${selectedItem.id}`,
-            eyebrow: ({ flight: 'Flight', train: 'Train', stay: 'Stay', activity: 'Activity' } as const)[selectedItem.kind], title: selectedItem.title,
+            eyebrow: ({ flight: 'Flight', train: 'Train', ferry: 'Ferry', bus: 'Bus', drive: 'Drive', stay: 'Stay', activity: 'Activity' } as const)[selectedItem.kind], title: selectedItem.title,
             onClose: () => setSelectedItemId(null),
             node: <TravelItineraryDetail key={selectedItem.id} item={selectedItem} journal={journal} isAdmin={isAdmin} airports={airports} onDeleted={() => {
                 setSelectedItemId(null);
@@ -542,7 +574,8 @@ const TravelContent = () => {
             }} />,
         });
     }, [selectedItemId, selectedItem, journal, isAdmin, airports, setDockedDetail]);
-    useEffect(() => () => setDockedDetail(null), [setDockedDetail]);
+    // The inspector outlives Travel. Clear private route and journal details before the next owner paints.
+    useLayoutEffect(() => resetTarget, [resetTarget]);
 
     const renderCountryRow = (country: (typeof visitedCountries)[number]) => {
         const flag = country.flag_url || `https://flagcdn.com/w80/${country.country_code.toLowerCase()}.png`;
@@ -623,19 +656,44 @@ const TravelContent = () => {
                                 <ChartColumn aria-hidden="true" />Wrapped
                             </button>
                             <button aria-pressed={section === 'trips'} onClick={() => changeSection('trips')}>
-                                <BookOpen aria-hidden="true" />Trips &amp; memories
+                                <BookOpen aria-hidden="true" /><span>Trips<span className="max-sm:sr-only"> &amp; memories</span></span>
                             </button>
+                            {owner && <button aria-pressed={section === 'planner'} onClick={() => changeSection('planner')}>
+                                <Compass aria-hidden="true" />Planner
+                            </button>}
                         </div>
-                        {isAdmin && <div className="flex flex-wrap gap-1">
-                            <Button size="sm" variant="ghost" disabled={journal.loading || !!journal.error} onClick={() => setImportOpen(true)}>
-                                <Upload size={14} aria-hidden="true" />Import itinerary
-                            </Button>
-                            <Button size="sm" variant="ghost" disabled={journal.loading || !!journal.error} onClick={() => setBackupOpen(true)}>
-                                <Archive size={14} aria-hidden="true" />Backup &amp; restore
-                            </Button>
-                        </div>}
+                        {isAdmin && <DropdownMenu modal={false}>
+                            <DropdownMenuTrigger className="travel-layer-menu" aria-label="Import and backup">
+                                <Ellipsis aria-hidden="true" size={18} /><span>Import &amp; backup</span>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem disabled={journal.loading || !!journal.error} onSelect={() => setImportOpen(true)}>
+                                    <Upload size={16} aria-hidden="true" />Import itinerary
+                                </DropdownMenuItem>
+                                <DropdownMenuItem disabled={journal.loading || !!journal.error} onSelect={() => setBackupOpen(true)}>
+                                    <Archive size={16} aria-hidden="true" />Backup &amp; restore
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>}
                     </div>
-                    {section === 'wrapped' ? (
+                    {owner && section === 'planner' ? (
+                        <TravelPlanner plan={plan} journal={journal} trips={trips} tripId={tripId} chooseTrip={id => {
+                                clearSelection();
+                                chooseTrip(id);
+                            }}
+                            preview={() => {
+                                changeSection('places');
+                                setSelectedCountry(null);
+                                setPreviewTrip(true);
+                            }}
+                            edit={edit} selectItem={selectItem} selectedItemId={selectedItemId} locate={spot => {
+                                changeSection('places');
+                                setSelectedCountry(null);
+                                setShowSaved(true);
+                                setMappedId(spot.id);
+                                setFocusTrigger(value => value + 1);
+                            }} />
+                    ) : section === 'wrapped' ? (
                         <TravelWrappedView
                             itinerary={journal.data.itinerary}
                             airports={airportCoords}
@@ -777,12 +835,29 @@ const TravelContent = () => {
                             </aside>
 
                             <div className="travel-map-col">
+                                {previewTrip && <div className="flex flex-wrap items-center gap-2 border-b border-border pb-2 text-sm">
+                                    <div className="min-w-0 flex-1">
+                                        <div className="readout-label">Trip preview</div>
+                                        <strong className="block truncate">{trips.find(trip => trip.id === tripId)?.title}</strong>
+                                        {airportCoords && !activeRouteData.routes.length && !pins.length && <span>No pins or journeys with coordinates.</span>}
+                                    </div>
+                                    <Button variant="outline" onClick={() => changeSection('planner')}>Back to planner</Button>
+                                </div>}
+                                {(showSaved || previewTrip) && plan.query.isError && <p role="alert" className="text-sm">Wishlist unavailable. <Button onClick={() => void plan.query.refetch()}>Retry</Button></p>}
                                 <JourneyMap
                                     className="flex-1 min-h-0"
                                     visitedCountryCodes={visitedCodes}
                                     visitedCities={visitedCitiesForMap}
                                     focusedCountryCode={selectedCountry?.code}
                                     focusTrigger={focusTrigger}
+                                    savedPins={pins}
+                                    focusPin={mapped}
+                                    photoPoints={previewTrip ? undefined : photos}
+                                    onPinClick={id => {
+                                        const row = plan.spots.find(spot => spot.id === id);
+                                        if (row) edit({ row, draft: row });
+                                    }}
+                                    onPickPoint={pickFrom ? finishPick : undefined}
                                     focusedCity={focusedCity}
                                     focusedCountryPoint={focusedCountryPoint}
                                     onCountryHover={handleCountryHover}
@@ -794,15 +869,19 @@ const TravelContent = () => {
                                     selectedStopKey={selectedRoute?.type === 'stop' ? selectedRoute.key : null}
                                     onRouteHover={setHoveredRoute}
                                     onRouteClick={handleRouteClick}
-                                    legs={activeRouteData.chronological}
+                                    legs={pickFrom ? [] : activeRouteData.chronological}
                                     onReplayStart={() => {
                                         setSelectedRoute(null);
                                         setHoveredRoute(null);
                                     }}
                                 >
-                                    <div className="travel-dot-tooltip">
+                                    {pickFrom ? <div className="travel-dot-tooltip">
+                                        <span className="text-sm" role="status">Tap the map to place your pin</span>
+                                        <Button variant="outline" onClick={() => finishPick()}>Cancel</Button>
+                                    </div> : <div className="travel-dot-tooltip">
                                         <Compass className="shrink-0 text-brass" size={18} aria-hidden="true" />
                                         <span className="travel-tooltip-label" title={tooltipText}>{tooltipText}</span>
+                                        {mapped && !hovered && <Button variant="ghost" size="icon" aria-label="Clear pin focus" onClick={() => setMappedId(null)}><X aria-hidden="true" /></Button>}
                                         {hovered && (
                                             <img
                                                 src={hovered.flagUrl}
@@ -826,7 +905,7 @@ const TravelContent = () => {
                                                 Open
                                             </button>
                                         )}
-                                    </div>
+                                    </div>}
 
                                     {!stacked && (
                                         <button type="button" className="travel-layer-menu" aria-controls="places-explorer"
@@ -842,12 +921,23 @@ const TravelContent = () => {
                                             <ChevronDown size={14} aria-hidden="true" />
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end">
+                                            {owner && !previewTrip && <>
+                                                <DropdownMenuCheckboxItem checked={showSaved} onCheckedChange={value => {
+                                                    setMappedId(null);
+                                                    setShowSaved(value);
+                                                }}>Wishlist</DropdownMenuCheckboxItem>
+                                                <DropdownMenuItem disabled={!!pickFrom} onSelect={() => {
+                                                    setShowSaved(true);
+                                                    setPickFrom('places');
+                                                }}>Drop a pin</DropdownMenuItem>
+                                                <DropdownMenuItem onSelect={() => setPhotoOpen(true)}>Photo heatmap{photos.length ? ' · ' + photos.length : ''}</DropdownMenuItem>
+                                            </>}
                                             <DropdownMenuCheckboxItem checked={showCapitals} onCheckedChange={setShowCapitals}>Capitals</DropdownMenuCheckboxItem>
                                             <DropdownMenuCheckboxItem checked={needWorldAirports} onCheckedChange={setWorldAirports}>Airports</DropdownMenuCheckboxItem>
                                             <DropdownMenuCheckboxItem checked={needWorldPorts} onCheckedChange={setWorldPorts}>Ports</DropdownMenuCheckboxItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
-                                    {completedTransportCount > 0 && (
+                                    {!previewTrip && completedTransportCount > 0 && (
                                         <div className="flex flex-wrap items-center gap-1">
                                             <Button
                                                 type="button"
@@ -903,6 +993,13 @@ const TravelContent = () => {
                     </>}
                 </div>
             </div>
+            {owner && editing && !pickFrom && <SpotDialog editing={editing} plan={plan} trips={trips}
+                close={() => edit(null)} pick={draft => {
+                    edit(draft);
+                    changeSection('places');
+                    setPickFrom(section === 'planner' ? 'planner' : 'places');
+                }} />}
+            {owner && photoOpen && <TravelPhotoMap points={photos} onChange={setPhotos} close={() => setPhotoOpen(false)} />}
             <TravelImportDialog open={importOpen} onOpenChange={setImportOpen} existing={journal.data.itinerary} trips={journal.data.trips} declined={declinedImports} onImport={journal.importItinerary} onEnrich={journal.enrichItinerary} />
             <TravelBackupDialog open={backupOpen} onOpenChange={setBackupOpen} journal={journal} />
             <CountryFlagsDialog open={flagsOpen} onOpenChange={setFlagsOpen} visitedCodes={visitedCodeSet} onSelectVisitedCountry={handleCountryClick} />
@@ -912,5 +1009,7 @@ const TravelContent = () => {
 };
 
 export default function Travel() {
-    return <TravelContent />;
+    const { ownerId, confirmedAdmin } = useAuth();
+    const owner = confirmedAdmin ? ownerId : null;
+    return <TravelContent key={owner ?? 'public'} owner={owner} />;
 }

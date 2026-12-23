@@ -86,7 +86,7 @@ describe('travel-routes', () => {
     }
   });
 
-  it('resolves flight endpoints, estimates flight duration, and respects stored coordinates for ferries', () => {
+  it('resolves flights and keeps ferries with stored coordinates available without the airport table', () => {
     const flight = resolveLeg(makeFlight(), airports);
     expect(flight).not.toBeNull();
     expect(flight!.distanceKm).toBeGreaterThan(5500);
@@ -105,7 +105,7 @@ describe('travel-routes', () => {
         dest_lon: 1.85,
         duration_minutes: 90,
       }),
-      airports,
+      null,
     );
     expect(ferry).not.toBeNull();
     expect(ferry!.kind).toBe('ferry');
@@ -120,13 +120,14 @@ describe('travel-routes', () => {
       makeFlight({ id: '1', origin: 'LHR', destination: 'JFK', start_date: '2026-05-10' }),
       makeFlight({ id: '2', origin: 'JFK', destination: 'LHR', start_date: '2026-05-18' }),
       makeFlight({ id: '3', origin: 'LHR', destination: 'HND', start_date: '2019-11-02' }),
-      makeFlight({ id: '4', origin: 'LHR', destination: 'SYD', status: 'planned', start_date: '2026-12-20' }),
-      makeFlight({ id: '5', origin: 'LHR', destination: 'JFK', status: 'cancelled', start_date: '2026-01-01' }),
+      makeFlight({ id: '4', trip_id: 'next', origin: 'LHR', destination: 'SYD', status: 'planned', start_date: '2026-12-20' }),
+      makeFlight({ id: '5', trip_id: 'next', origin: 'LHR', destination: 'JFK', status: 'cancelled', start_date: '2026-01-01' }),
     ];
 
     expect(availablePeriods(items)).toEqual({ years: [2026, 2019], decades: [2020, 2010] });
     expect(availableModes(items)).toEqual(['flight']);
 
+    expect(filterTransportItems(items, { tripId: 'next', includePlanned: true }).map(i => i.id)).toEqual(['4']);
     const filtered2026 = filterTransportItems(items, { period: { kind: 'year', year: 2026 } });
     expect(filtered2026.map(i => i.id)).toEqual(['1', '2']);
 

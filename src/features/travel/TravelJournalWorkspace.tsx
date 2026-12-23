@@ -52,7 +52,7 @@ export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelect
   const unassigned = itinerary.filter(item => !item.trip_id && (!needle || matches(item.title, item.origin, item.destination))).sort(compareItineraryStart);
 
   function removeTrip(item: TravelTrip) {
-    askDelete({ name: item.title, returnFocusTo: () => heading.current, description: 'Remove this trip? Detach its visits, memories and itinerary items first.', onConfirm: async () => { try { await journal.remove('trips', item); setSelectedId(null); } catch { setError('Could not remove this trip. Check for linked records, then try again.'); } } });
+    askDelete({ name: item.title, returnFocusTo: () => heading.current, description: 'Removing this trip deletes its packing list. Detach its saved places, visits, memories and itinerary items first.', onConfirm: async () => { try { await journal.remove('trips', item); setSelectedId(null); } catch { setError('Could not remove this trip. Check for linked records, then try again.'); } } });
   }
 
   const hasEntries = trips.length > 0 || itinerary.some(item => !item.trip_id);

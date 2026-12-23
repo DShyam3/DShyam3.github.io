@@ -31,6 +31,7 @@ import {
 } from './hexMapData';
 import { atlasZoom, drawAtlasLabels, drawCityBrackets, tileBlend, useAtlasLabels } from './atlasLabels';
 import { shadeGlobe } from './daylight';
+import { drawPlanner, nearestPin, type PinHit, type SavedPin } from './plannerOverlay';
 import { drawLocalPlaces, mapPosition, placeTiles, useLocalPlaces } from './localPlaces';
 import { DOOR_RES, placeAt, STREET_RES } from './placeNames';
 import { flatPanAt, switchMapCamera, globeZoomAnchor, zoomFrame, mapPointAt, projectToGlobe, type GlobeView } from './globeProjection';
@@ -148,6 +149,11 @@ interface DotMatrixGlobeProps {
     onCountryClick?: (code: string, name: string) => void;
     focusedCountryCode?: string | null;
     focusTrigger?: number;
+    savedPins?: SavedPin[];
+    focusPin?: SavedPin;
+    photoPoints?: { lat: number; lon: number }[];
+    onPinClick?: (id: string) => void;
+    onPickPoint?: (point: { lat: number; lon: number }) => void;
     /** A city to turn to and mark, in degrees. `dotKey` names its dot where the caller knows it. */
     focusedCity?: { lat: number; lon: number; countryCode: string; dotKey?: string } | null;
     /** Where to turn, in degrees, for a selected country too small to have dots of its own. */
@@ -174,6 +180,7 @@ export function DotMatrixGlobe({
     onCountryClick,
     focusedCountryCode,
     focusTrigger,
+    savedPins, focusPin, photoPoints, onPinClick, onPickPoint,
     focusedCity,
     focusedCountryPoint,
     routes,
@@ -186,6 +193,9 @@ export function DotMatrixGlobe({
     onRouteHover,
     onRouteClick,
 }: DotMatrixGlobeProps) {
+    const pinFrame = useRef<PinHit[]>([]);
+    const pinLat = focusPin?.lat;
+    const pinLon = focusPin?.lon;
     const focusLat = focusedCity?.lat;
     const focusLon = focusedCity?.lon;
     const focusCityCountry = focusedCity?.countryCode;
@@ -697,7 +707,11 @@ export function DotMatrixGlobe({
         let lon: number | null = null;
         let lat: number | null = null;
         let zoom = 1;
-        if (focusLat !== undefined && focusLon !== undefined) {
+        if (pinLat !== undefined && pinLon !== undefined) {
+            lon = pinLon * Math.PI / 180;
+            lat = pinLat * Math.PI / 180;
+            zoom = Math.min(400, MAX_ZOOM);
+        } else if (focusLat !== undefined && focusLon !== undefined) {
             lon = (focusLon * Math.PI) / 180;
             lat = (focusLat * Math.PI) / 180;
             zoom = FOCUS_ZOOM.city[modeRef.current];
@@ -745,7 +759,7 @@ export function DotMatrixGlobe({
             drag.targetPanYNorm = null;
         }
         requestDraw();
-    }, [focusTrigger, focusLat, focusLon, countryLon, countryLat, focusedCountryCode, loadedTier, requestDraw]);
+    }, [focusTrigger, pinLat, pinLon, focusLat, focusLon, countryLon, countryLat, focusedCountryCode, loadedTier, requestDraw]);
 
     // Draw the map
     const draw = useCallback((time: number) => {
@@ -797,7 +811,7 @@ export function DotMatrixGlobe({
         const gl = glRef.current;
         // A place or route named above the globe, or open beside it, is being read: turning would take it away.
         const reading = hoveredCountryRef.current || hoveredRouteRef.current || selectedStopKeyRef.current || selectedRouteKeyRef.current;
-        const held = !!(reading || drag.isDragging || drag.holding || routeReplayRef.current);
+        const held = !!(reading || onPickPoint || drag.targetZoom > 1.05 || drag.isDragging || drag.holding || routeReplayRef.current);
         // The idle wait runs from when the last of these lets go.
         if (drag.wasHeld && !held) drag.lastInteractionTime = time;
         drag.wasHeld = held;
@@ -1322,6 +1336,7 @@ export function DotMatrixGlobe({
             routeFrameRef.current = null;
         }
 
+        pinFrame.current = drawPlanner(ctx, view, projection, savedPins ?? [], photoPoints ?? [], focusPin?.id);
         if (locationPoint) {
             ctx.save();
             ctx.beginPath();
@@ -1371,7 +1386,7 @@ export function DotMatrixGlobe({
             );
             spinTimerRef.current = window.setTimeout(requestDraw, Math.max(0, wait) + 16);
         }
-    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, sky, daylight, cityPoints, atlasLabels, countryNames, visitedCities, focusLat, focusLon, focusedDotKey, selectedKey, markerCell, userLocation, placeKeys, places, requestDraw, surface, preparedWorldHubs, preparedRoutes]);
+    }, [baseTier, projection, levels, tileAtlas, detailInfo, visitedSet, visitedCityHexes, mode, sky, daylight, cityPoints, atlasLabels, countryNames, visitedCities, focusLat, focusLon, focusedDotKey, selectedKey, markerCell, userLocation, placeKeys, places, requestDraw, surface, preparedWorldHubs, preparedRoutes, savedPins, photoPoints, focusPin, onPickPoint]);
 
     drawRef.current = draw;
 
@@ -1668,7 +1683,28 @@ export function DotMatrixGlobe({
     }, [preparedRoutes]);
 
     /** Select whatever is under a mouse click. */
+    const selectPin = useCallback((clientX: number, clientY: number) => {
+        const view = viewRef.current;
+        const rect = canvasRef.current?.getBoundingClientRect();
+        if (!view || !rect) return false;
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        if (onPickPoint) {
+            const point = mapPointAt(view, x, y, projection);
+            if (point) onPickPoint({
+                lat: Number((point.lat * 180 / Math.PI).toFixed(6)),
+                lon: Number((point.lon * 180 / Math.PI).toFixed(6)),
+            });
+            return true;
+        }
+        const id = nearestPin(pinFrame.current, x, y);
+        if (!id || !onPinClick) return false;
+        onPinClick(id);
+        return true;
+    }, [projection, onPickPoint, onPinClick]);
+
     const selectAtPoint = useCallback((clientX: number, clientY: number) => {
+        if (selectPin(clientX, clientY)) return;
         const routeHit = routeAtClientPoint(clientX, clientY);
         if (routeHit && onRouteClick) {
             onRouteClick(routeHit);
@@ -1679,7 +1715,7 @@ export function DotMatrixGlobe({
 
         setHover(code, dotKey, at);
         onCountryClick?.(code, countryNames[code] ?? code);
-    }, [routeAtClientPoint, onRouteClick, countryAtPoint, countryNames, onCountryClick, setHover]);
+    }, [selectPin, routeAtClientPoint, onRouteClick, countryAtPoint, countryNames, onCountryClick, setHover]);
 
     /**
      * Touch has no hover pass, so a first tap previews the country or hex
@@ -1687,6 +1723,7 @@ export function DotMatrixGlobe({
      * Tapping the same target again opens it; tapping ocean clears the preview.
      */
     const touchAtPoint = useCallback((clientX: number, clientY: number) => {
+        if (selectPin(clientX, clientY)) return;
         const routeHit = routeAtClientPoint(clientX, clientY);
         if (routeHit && onRouteClick) {
             onRouteClick(routeHit);
@@ -1703,7 +1740,7 @@ export function DotMatrixGlobe({
             return;
         }
         setHover(code, dotKey, at);
-    }, [routeAtClientPoint, onRouteClick, countryAtPoint, countryNames, onCountryClick, setHover]);
+    }, [selectPin, routeAtClientPoint, onRouteClick, countryAtPoint, countryNames, onCountryClick, setHover]);
 
     // Mouse events
     useEffect(() => {

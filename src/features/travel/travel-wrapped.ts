@@ -1,6 +1,7 @@
 import type { TravelItinerary, TravelTransportKind } from './journal-types';
 import {
   aggregateRoutes,
+  matchesPeriod,
   filterTransportItems,
   resolveLeg,
   type AggregatedRoute,
@@ -48,6 +49,7 @@ export interface TravelWrappedSummary {
   mode: TravelTransportKind | 'all';
   totalLegs: number;
   mappedLegs: number;
+  comparison: { year: number; distanceDeltaKm: number | null; stopDelta: number | null } | null;
   modeCounts: Partial<Record<TravelTransportKind, number>>;
   totalDistanceKm: number;
   earthLaps: number;
@@ -94,9 +96,7 @@ export function buildTravelWrapped(
   const resolvedAll = completedAll
     .map(item => resolveLeg(item, airports))
     .filter((leg): leg is ResolvedLeg => leg !== null);
-  const resolvedPeriod = inPeriod
-    .map(item => resolveLeg(item, airports))
-    .filter((leg): leg is ResolvedLeg => leg !== null);
+  const resolvedPeriod = resolvedAll.filter(leg => matchesPeriod(leg.item.start_date, period));
 
   const modeCounts: Partial<Record<TravelTransportKind, number>> = {};
   for (const item of inPeriod) {
@@ -242,6 +242,37 @@ export function buildTravelWrapped(
     null,
   );
 
+  // Missing endpoints must not turn a partial history into a personal record.
+  let comparison: TravelWrappedSummary['comparison'] = null;
+  if (period.kind === 'year' && inPeriod.length) {
+    const previous = { kind: 'year', year: period.year - 1 } as const;
+    const prior = completedAll.filter(item => matchesPeriod(item.start_date, previous));
+    if (prior.length) {
+      const mapped = new Map(resolvedAll.map(leg => [leg.item.id, leg]));
+      const previousStops = new Set<string>();
+      let previousDistance = 0;
+      let distancesKnown = inPeriod.every(item => mapped.has(item.id) || (item.distance_km ?? 0) > 0);
+      let stopsKnown = mappedIds.size === inPeriod.length;
+      for (const item of prior) {
+        const leg = mapped.get(item.id);
+        if (leg) {
+          previousStops.add(leg.origin.key);
+          previousStops.add(leg.destination.key);
+          previousDistance += leg.distanceKm;
+        } else {
+          stopsKnown = false;
+          if (item.distance_km && item.distance_km > 0) previousDistance += item.distance_km;
+          else distancesKnown = false;
+        }
+      }
+      comparison = {
+        year: previous.year,
+        distanceDeltaKm: distancesKnown ? totalDistanceKm - Math.round(previousDistance) : null,
+        stopDelta: stopsKnown ? stops.length - previousStops.size : null,
+      };
+    }
+  }
+
   const rankMap = (map: Map<string, number>): RankedEntry[] =>
     [...map.entries()]
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -254,6 +285,7 @@ export function buildTravelWrapped(
     totalLegs: inPeriod.length,
     mappedLegs: resolvedPeriod.length,
     modeCounts,
+    comparison,
     totalDistanceKm,
     earthLaps: Math.round((totalDistanceKm / EARTH_CIRCUMFERENCE_KM) * 100) / 100,
     moonPercent: Math.round((totalDistanceKm / MOON_DISTANCE_KM) * 1000) / 10,

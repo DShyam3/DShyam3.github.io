@@ -4295,3 +4295,9 @@ Decision: a brand's domain is stated in the logo function, never searched for by
 Decision: newly recognised chains are known for their logo alone (`LOGO_DIRECTORY`), not added to the list that groups payments. Grouping by brand joined ChatGPT and the OpenAI API into one merchant and dropped both from the subscriptions total.
 
 Rejected: fetching every logo again at one size. All 82 cached were looked at; only HMRC and Three were wrong, and 128px is sharp at the size they are drawn.
+
+### Travel planning and photo privacy — 2026-12-22
+
+Publishing a trip leaves the owner’s saved places and packing list private. A trip can include ideas the owner never visited and personal equipment they would never put in a public journal. Planned journeys appear in the trip preview and stay out of completed journey totals.
+
+The heatmap reads original GPS data on the device and forgets it when Travel closes. This keeps the existing journal upload rule intact. Uploaded copies lose their metadata before they leave the device.

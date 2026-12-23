@@ -57,7 +57,8 @@
 }
 
 @media (max-width: 639px) {
-  .travel-views { width: 100%; justify-content: space-between; gap: 0; }
+  .travel-views { flex: 1; justify-content: space-between; gap: 0; }
+  .travel-nav .travel-layer-menu span { display: none; }
   .travel-views button { font-size: 0.75rem; padding-inline: 0.25rem; }
   .travel-views button svg { display: none; }
   .travel-nav .ui-button { min-height: 2.75rem; }

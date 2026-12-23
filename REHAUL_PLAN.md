@@ -633,12 +633,15 @@ Later:
   file, and the storage read policy to allow it: that policy matches a memory's
   `photo_path` exactly.
 
-From the blueprint: a keyboard-accessible photo lightbox;
-typed links to existing records (a book read on the trip, a recipe tried
+- Connect a locally hosted photo library to the atlas. Keep originals on the
+  owner’s device and let the owner choose which folders to index.
+- Explore importing individual places from shared guides. Apple Maps and
+  Google Maps links currently need to be pasted manually.
+
+The blueprint also calls for typed links to existing records (a book read on the trip, a recipe tried
 there) in place of the free-text link field; flight time zones, which the
 Flighty export does not carry; and PDF itinerary templates, only once real
-documents justify them. Passport and visa reminders, route lines and distance
-statistics remain deferred.
+documents justify them. Passport and visa reminders remain deferred.
 
 ### 8.G Inventory and EDC
 

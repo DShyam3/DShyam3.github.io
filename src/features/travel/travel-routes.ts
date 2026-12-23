@@ -298,12 +298,14 @@ export function filterTransportItems(
     period?: TravelPeriod;
     mode?: TravelTransportKind | 'all';
     includePlanned?: boolean;
+    tripId?: string;
   } = {},
 ): TravelItinerary[] {
   const period = options.period ?? { kind: 'all' };
   const mode = options.mode ?? 'all';
   const includePlanned = options.includePlanned ?? false;
   return items.filter(item => {
+    if (options.tripId !== undefined && item.trip_id !== options.tripId) return false;
     if (!isTransportKind(item.kind)) return false;
     if (item.status === 'cancelled') return false;
     if (!includePlanned && item.status !== 'completed') return false;

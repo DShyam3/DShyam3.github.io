@@ -89,3 +89,25 @@ describe('travel-wrapped', () => {
     expect(decade2020s.rhythm.map(b => b.label)).toEqual(['2022', '2026']);
   });
 });
+
+describe('passport comparisons', () => {
+  const period = { kind: 'year', year: 2026 } as const;
+  const prior = makeLeg({ id: 'past', kind: 'train', start_date: '2025-03-03', distance_km: 120 });
+  const current = makeLeg({ id: 'new', kind: 'train', distance_km: 145 });
+  it('compares the same mode across consecutive years, counting unique stops only', () => {
+    const items = [prior, current, makeLeg({ id: 'extra', kind: 'train', destination: 'CDG', distance_km: 50 }),
+      makeLeg({ id: 'plane' }), makeLeg({ ...prior, id: 'plan', status: 'planned' })];
+    expect(buildTravelWrapped(items, airports, { period, mode: 'train' }).comparison)
+      .toEqual({ year: 2025, stopDelta: 1, distanceDeltaKm: 75 });
+    expect(buildTravelWrapped(items, airports, { period, mode: 'flight' }).comparison).toBeNull();
+    expect(buildTravelWrapped(items, airports, { period: { kind: 'all' } }).comparison).toBeNull();
+  });
+  it('uses recorded distances without inventing stops or comparing incomplete distances', () => {
+    const unknown = { ...prior, destination: null };
+    expect(buildTravelWrapped([unknown, current], airports, { period }).comparison)
+      .toEqual({ year: 2025, stopDelta: null, distanceDeltaKm: 25 });
+    expect(buildTravelWrapped([unknown, { ...current, origin: null, distance_km: null }], airports, { period }).comparison)
+      .toEqual({ year: 2025, stopDelta: null, distanceDeltaKm: null });
+    expect(buildTravelWrapped([current], airports, { period }).comparison).toBeNull();
+  });
+});

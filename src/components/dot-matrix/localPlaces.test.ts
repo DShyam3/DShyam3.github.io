@@ -1,3 +1,4 @@
+import { nearestPin, photoBins } from './plannerOverlay';
 import { expect, it } from 'vitest';
 import { getMapProjection } from '@/lib/mapProjections';
 import type { GlobeView } from './globeProjection';
@@ -22,4 +23,13 @@ it('requests only visible label tiles and wraps at the date line', () => {
     expect(placeTiles(view, projection, 6.2)).toBe('7/63/63,7/63/64,7/64/63,7/64/64');
     expect(placeTiles({ ...view, cosRot: -1 }, projection, 10)).toBe('10/1023/511,10/1023/512,10/0/511,10/0/512');
     expect(placeTiles({ ...view, progress: 0.5 }, projection, 10)).toBe('');
+});
+
+it('groups nearby photos by screen position, skips hidden photos and picks the closest pin', () => {
+    const photos = [{ lat: 0, lon: 0 }, { lat: 0, lon: 0.0001 }, { lat: 0, lon: 180 }, { lat: 40, lon: 40 }];
+    expect([...photoBins(photos, view, projection)]).toMatchObject([{ count: 2 }]);
+    expect([...photoBins(photos, { ...view, progress: 0 }, projection)]).toHaveLength(3);
+    const pins = [{ id: 'a', x: 10, y: 10 }, { id: 'b', x: 18, y: 10 }];
+    expect(nearestPin(pins, 17, 9)).toBe('b');
+    expect(nearestPin(pins, 100, 50)).toBeUndefined();
 });
