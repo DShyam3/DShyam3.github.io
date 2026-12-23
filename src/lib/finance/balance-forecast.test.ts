@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BankAccount, MockTransaction, RecurringBill } from '@/features/finance/finance-types';
-import { forecastBalance, payLandedBetween, type BalanceForecast, type BalanceForecastInput } from './balance-forecast';
+import { forecastBalance, payLandedBetween, withMoves, type BalanceForecast, type BalanceForecastInput } from './balance-forecast';
 
 const account = (overrides: Partial<BankAccount> = {}): BankAccount => ({
   id: 'cur', name: 'Current', type: 'checking', issuer: 'Example Bank', balance: 1000, annualFee: 0, ...overrides,
@@ -504,5 +504,37 @@ describe('payLandedBetween', () => {
     expect(landed(rows)).toBe(true);
     expect(landed([rows[0]])).toBe(false);
     expect(JSON.stringify(rows)).toBe(before);
+  });
+});
+
+describe('withMoves', () => {
+  const f = ready({ days: 60, bills: [bill()], payday: monthlyPay(12000, { opts: { payDayOfMonth: 28 } }) });
+  const without = structuredClone(f);
+
+  it('changes nothing with no moves, and never the forecast it is laid over', () => {
+    const plain = withMoves(f, []);
+    expect(plain).toMatchObject({ lowest: f.lowest, firstBelowZero: f.firstBelowZero, endBalance: f.endBalance });
+    expect(plain.events.map(({ after: _, ...event }) => event)).toEqual(f.events);
+    withMoves(f, [{ date: '2026-10-29', kind: 'put', amount: 900 }]);
+    expect(f).toEqual(without);
+  });
+
+  it('takes money put away off every day from then on, and says what is left after each row', () => {
+    const put = withMoves(f, [{ date: '2026-10-29', kind: 'put', amount: 900 }]);
+    // 1,000 less rent on the 12th, plus pay on the 28th.
+    expect(put.events.slice(0, 3).map(e => [e.date, e.kind, e.after])).toEqual([['2026-10-12', 'bill', 900], ['2026-10-28', 'pay', 1900], ['2026-10-29', 'put', 1000]]);
+    expect(put.endBalance).toBe(f.endBalance - 900);
+    expect(put.events.at(-1)!.after).toBe(put.endBalance);
+  });
+
+  it('finds the new lowest day and the first below nought', () => {
+    const spent = withMoves(f, [{ date: '2026-10-20', kind: 'spend', amount: 950.5 }]);
+    expect(spent.lowest).toEqual({ date: '2026-10-20', balance: -50.5 });
+    expect(spent.firstBelowZero).toBe('2026-10-20');
+  });
+
+  it('takes today’s from today, and leaves out a day outside the forecast', () => {
+    expect(withMoves(f, [{ date: '2026-10-09', kind: 'spend', amount: 100 }]).events[0]).toMatchObject({ kind: 'spend', after: 900 });
+    expect(withMoves(f, [{ date: '2027-03-01', kind: 'spend', amount: 100 }]).endBalance).toBe(f.endBalance);
   });
 });

@@ -16,16 +16,16 @@ import { monthsToTarget, toISODate, type FinanceToolContext } from '@/lib/financ
 export function useFinanceToolContext(): FinanceToolContext {
   const { goals } = useFinanceData();
   const {
-    freeToSpend, hasBudget, budgetFailed, totalBudget, totalSpent, monthlyIncome,
+    hasBudget, budgetFailed, totalBudget, totalSpent, monthlyIncome,
     netWorth, totalAssets, totalDebt, daysRemainingInMonth, nextPayday,
   } = useFinanceTotals();
-  const { state } = useScenarioState();
+  const scenario = useScenarioState();
   // The local day: toISOString() is the UTC day, yesterday until 01:00 in BST.
   const alerts = useFinanceAlerts(toISODate(new Date()));
 
   return {
     position: {
-      freeToSpend,
+      freeToSpend: scenario.freeToSpend,
       hasBudget: hasBudget || (budgetFailed ? null : false),
       totalBudget,
       totalSpent,
@@ -36,7 +36,7 @@ export function useFinanceToolContext(): FinanceToolContext {
       daysUntilPayday: nextPayday?.daysRemaining ?? 0,
       daysRemainingInMonth,
     },
-    scenario: state,
+    scenario,
     alerts,
     goals: goals
       .filter(g => g.status !== 'archived')

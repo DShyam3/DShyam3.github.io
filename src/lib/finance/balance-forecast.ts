@@ -12,6 +12,7 @@
 import type { BankAccount, FinanceSettings, MockTransaction, RecurringBill } from './types';
 import { scheduleBills, type BillEvidence, type BillOccurrence } from './bill-schedule';
 import { epochDay, isoOfEpochDay } from './dates';
+import type { PlannedMove } from './goal-plan';
 import { paydaysAwaited, paydaysBetween, paydaysPerYear, payReachDays, type PaydayOptions } from './payday';
 import { isActiveRecurring, isTransferLike } from './recurring-detection';
 
@@ -274,3 +275,49 @@ export const payLandedBetween = (
     return inPence !== undefined && inPence * 2 >= expectedPence;
   });
 };
+
+export interface PlannedEvent extends Omit<ForecastEvent, 'kind'> {
+  kind: ForecastEvent['kind'] | PlannedMove['kind'];
+  /** What the current accounts hold once it has happened. */
+  after: number;
+}
+
+export interface PlannedForecast {
+  events: PlannedEvent[];
+  lowest: ForecastPoint;
+  firstBelowZero: string | null;
+  endBalance: number;
+}
+
+const IN_ORDER: Record<PlannedEvent['kind'], number> = { pay: 0, put: 1, bill: 2, spend: 3 };
+
+/**
+ * A forecast with money put away, and a spend being tried, laid over it. Kept apart from `forecastBalance`, so
+ * Today, Safe to spend and the calendars go on reading the forecast without either. Moves outside its days are left out.
+ */
+export function withMoves(forecast: Extract<BalanceForecast, { available: true }>, moves: readonly PlannedMove[]): PlannedForecast {
+  const { points } = forecast;
+  const [first, last] = [points[0]!.date, points[points.length - 1]!.date];
+  const inside = moves.filter(move => move.date >= first && move.date <= last);
+  let running = Math.round(forecast.startBalance * 100);
+  const events = [...forecast.events, ...inside.map(move => ({ ...move, label: move.kind === 'put' ? 'Put away' : 'What if' }))]
+    .sort((a, b) => compare(a.date, b.date) || IN_ORDER[a.kind] - IN_ORDER[b.kind])
+    .map((event): PlannedEvent => {
+      running += Math.round(event.amount * 100) * (event.kind === 'pay' ? 1 : -1);
+      return { ...event, after: toPounds(running) };
+    });
+  let lowest: ForecastPoint | undefined;
+  let firstBelowZero: string | null = null;
+  let gone = 0;
+  let at = 0;
+  const left = [...inside].sort((a, b) => compare(a.date, b.date));
+  let balance = 0;
+  for (const point of points) {
+    while (at < left.length && left[at]!.date <= point.date) { gone += Math.round(left[at]!.amount * 100); at += 1; }
+    balance = Math.round(point.balance * 100) - gone;
+    // Strictly lower, so a tie keeps the earliest day.
+    if (!lowest || balance < Math.round(lowest.balance * 100)) lowest = { date: point.date, balance: toPounds(balance) };
+    if (firstBelowZero === null && balance < 0) firstBelowZero = point.date;
+  }
+  return { events, lowest: lowest!, firstBelowZero, endBalance: toPounds(balance) };
+}

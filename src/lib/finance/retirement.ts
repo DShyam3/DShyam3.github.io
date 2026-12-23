@@ -28,6 +28,8 @@ export interface PensionInputs {
   realGrowthPercent: number;
   /** Yearly increase in contributions, as a percentage. 0 keeps them flat. */
   contributionGrowthPercent?: number;
+  /** Anything else paid in, by year from now: [0] is the first. Nothing when left out. */
+  extraByYear?: readonly number[];
 }
 
 export interface PensionYear {
@@ -79,8 +81,9 @@ export const projectPension = (inputs: PensionInputs): PensionProjection => {
   points.push({ year: 0, pot: round2(pot), contributed: 0, growth: 0 });
 
   for (let y = 1; y <= years; y++) {
-    pot = pot * (1 + growth) + yearlyContribution;
-    contributed += yearlyContribution;
+    const paidIn = yearlyContribution + Math.max(0, inputs.extraByYear?.[y - 1] ?? 0);
+    pot = pot * (1 + growth) + paidIn;
+    contributed += paidIn;
     points.push({
       year: y,
       pot: round2(pot),

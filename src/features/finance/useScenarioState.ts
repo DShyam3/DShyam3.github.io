@@ -2,29 +2,53 @@
  * Builds the scenario engine's input from the current position.
  *
  * The engine is pure and takes every figure as an argument, which means
- * something has to decide what those figures are. Those decisions are stated
- * back alongside the state, so the UI can show its workings rather than
- * presenting a derived answer as if it were measured.
+ * something has to decide what those figures are.
  *
  * Two of them used to be guesses — the emergency fund matched by name, a goal's
  * monthly rate averaged from recent contributions. Both are columns now, so
  * what is left here is composition rather than inference.
  */
 
+import { useMemo } from 'react';
+import { deriveFinanceChangeSummary, leftThisMonth, toISODate, type ScenarioState } from '@/lib/finance';
+import { evidenceOf, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
+import { billPaymentsIn, billsGone } from '@/lib/finance/month-money';
+import { billsThisMonth, isDueThisMonth } from './finance-defaults';
+import type { MockTransaction } from './finance-types';
 import { useFinanceData } from './FinanceDataContext';
 import { useFinanceTotals } from './useFinanceTotals';
-import type { ScenarioState } from '@/lib/finance';
+import { useRecurringEvidence } from './useRecurringEvidence';
+import { useEverydayLedger } from './useSpendingLedger';
 
-export interface ScenarioAssumption {
-  label: string;
-  value: string;
-  /** Why this number was chosen, shown when it is inferred rather than set. */
-  note?: string;
+/** The month's money not yet spoken for, by the payments and bills Today and Budgets go by. */
+function useLeftThisMonth(payments: ReadonlyMap<string, readonly MockTransaction[]>): number {
+  const { recurrings } = useFinanceData();
+  const { currentMonth, monthlyIncome, spendingBudget } = useFinanceTotals();
+  const ledger = useEverydayLedger();
+  const today = toISODate(new Date());
+  return useMemo(() => {
+    // Repaying a card settles spending already counted when it was spent.
+    const bills = recurrings.filter(bill => !bill.paysAccountId);
+    const seen = evidenceOf(payments);
+    const settled = settledBillIdsForCurrentMonth(bills, today, seen);
+    const weeks = weeksThisMonth(bills, today, seen);
+    const paid = billPaymentsIn(today.slice(0, 7), ledger, bills, today);
+    const gone = billsGone(paid, bills.filter(bill => isDueThisMonth(bill, currentMonth) && settled.has(bill.id)), weeks);
+    return leftThisMonth({
+      budget: spendingBudget,
+      income: monthlyIncome,
+      spent: deriveFinanceChangeSummary(ledger, today).current.spending,
+      bills: { left: billsThisMonth(bills, currentMonth, settled, weeks).left, ticked: gone - [...paid.values()].reduce((sum, { amount }) => sum + amount, 0) },
+    });
+  }, [recurrings, payments, ledger, today, currentMonth, monthlyIncome, spendingBudget]);
 }
 
-export function useScenarioState(): { state: ScenarioState; assumptions: ScenarioAssumption[] } {
+/** `payments` are the page's own bill matches, when it has them: finding them reads the whole ledger once per bill. */
+export function useScenarioState(payments?: ReadonlyMap<string, readonly MockTransaction[]>): ScenarioState {
   const { bankAccounts, goals } = useFinanceData();
-  const { freeToSpend, daysRemainingInMonth, netCashFlow, budgetNote } = useFinanceTotals();
+  const { daysRemainingInMonth, netCashFlow } = useFinanceTotals();
+  const found = useRecurringEvidence(payments === undefined);
+  const freeToSpend = useLeftThisMonth(payments ?? found);
 
   // Cash you could actually spend today. Investments are excluded on purpose:
   // selling to cover a takeaway is not what "can I afford this" means.
@@ -39,7 +63,7 @@ export function useScenarioState(): { state: ScenarioState; assumptions: Scenari
   // stored now, so the engine runs on stated facts rather than guesses.
   const emergencyGoal = active.find(g => g.isEmergencyFund);
 
-  const state: ScenarioState = {
+  return {
     freeToSpend,
     daysRemainingInMonth,
     liquidAssets,
@@ -53,36 +77,4 @@ export function useScenarioState(): { state: ScenarioState; assumptions: Scenari
       monthlyContribution: g.monthlyContribution ?? 0,
     })),
   };
-
-  const gbp = (n: number) =>
-    new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(n);
-
-  const assumptions: ScenarioAssumption[] = [
-    {
-      label: 'Spendable cash',
-      value: gbp(liquidAssets),
-      note: 'Cash accounts in credit; excludes investments.',
-    },
-    {
-      label: 'Left this month',
-      value: gbp(freeToSpend),
-      note: budgetNote
-        ? `${budgetNote}; measured against take-home.`
-        : 'Budget less spending and unpaid bills.',
-    },
-    {
-      label: 'Emergency fund target',
-      value: emergencyGoal ? gbp(emergencyGoal.targetAmount) : 'none',
-      note: emergencyGoal
-        ? `Set on your "${emergencyGoal.name}" goal.`
-        : 'No emergency fund goal set.',
-    },
-    {
-      label: 'Monthly surplus',
-      value: gbp(Math.max(0, netCashFlow)),
-      note: 'Take-home less spending.',
-    },
-  ];
-
-  return { state, assumptions };
 }

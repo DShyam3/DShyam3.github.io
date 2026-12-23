@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runSpendScenario, type ScenarioState } from './scenario';
+import { leftThisMonth, runSpendScenario, stateInMonth, type ScenarioState } from './scenario';
 
 const base: ScenarioState = {
   freeToSpend: 1000,
@@ -137,5 +137,51 @@ describe('determinism', () => {
     const snapshot = JSON.parse(JSON.stringify(base));
     runSpendScenario(999, base);
     expect(base).toEqual(snapshot);
+  });
+});
+
+describe('leftThisMonth', () => {
+  const budget = { amount: 2000, total: 2050.5, spent: 1200.25 };
+
+  it('is the budget and what came over, less what has gone and the bills to come', () => {
+    expect(leftThisMonth({ budget, income: 3000, spent: 1500, bills: { left: 300, ticked: 0 } })).toBe(550.25);
+  });
+
+  it('goes below nought when the bills to come are more than is left', () => {
+    expect(leftThisMonth({ budget, income: 3000, spent: 1500, bills: { left: 900, ticked: 0 } })).toBe(-49.75);
+  });
+
+  it('counts a bill ticked by hand as gone, though no payment shows it', () => {
+    expect(leftThisMonth({ budget, income: 3000, spent: 1500, bills: { left: 300, ticked: 50 } })).toBe(500.25);
+  });
+
+  it('measures against pay when no budget is set', () => {
+    expect(leftThisMonth({ budget: { amount: 0, total: 0, spent: 0 }, income: 3000, spent: 1500, bills: { left: 300, ticked: 0 } })).toBe(1200);
+  });
+});
+
+describe('stateInMonth', () => {
+  const money = { afterBudgets: 900, putAway: 600 };
+
+  it('is the same position for this month', () => {
+    expect(stateInMonth(base, { ahead: 0, days: 31 }, money)).toBe(base);
+  });
+
+  it('has that month’s put-away money and what built up by then', () => {
+    expect(stateInMonth(base, { ahead: 1, days: 31 }, money)).toMatchObject({ freeToSpend: 900, liquidAssets: 5900, daysRemainingInMonth: 31 });
+    expect(stateInMonth(base, { ahead: 3, days: 31 }, money)).toMatchObject({ freeToSpend: 1500, liquidAssets: 7700 });
+    // 800 leaves 100 of 900, then 400 of 1,200.
+    expect(runSpendScenario(800, stateInMonth(base, { ahead: 1, days: 31 }, money)).verdict).toBe('tight');
+    expect(runSpendScenario(800, stateInMonth(base, { ahead: 2, days: 28 }, money)).verdict).toBe('comfortable');
+  });
+
+  it('gets worse, not better, when more goes out than comes in', () => {
+    const short = { afterBudgets: 500, putAway: 600 };
+    expect(stateInMonth(base, { ahead: 2, days: 28 }, short).freeToSpend).toBe(400);
+    expect(stateInMonth(base, { ahead: 12, days: 31 }, { afterBudgets: -900, putAway: 0 })).toMatchObject({ liquidAssets: 0 });
+  });
+
+  it('measures the cash alone when pay or budgets are not known', () => {
+    expect(stateInMonth(base, { ahead: 6, days: 30 }, { afterBudgets: null, putAway: 600 })).toMatchObject({ freeToSpend: 5000, liquidAssets: 5000 });
   });
 });
