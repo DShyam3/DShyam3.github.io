@@ -23,12 +23,13 @@ export function Label({ children }: { children: string }) {
   return <span className="text-sm text-muted-foreground">{children}</span>;
 }
 
-/** One headline figure. Two sit side by side on a phone, so the figure is sized to fit £100,000.00 at any width. */
-export function Tile({ label, value, detail, positive }: { label: string; value: string; detail: ReactNode; positive?: boolean }) {
+/** One headline figure, sized by the tile it is in: -£100,000.00 stays on one line however many tiles share a row. */
+export function Tile({ label, value, detail, positive, tone }: { label: string; value: string; detail: ReactNode; positive?: boolean; tone?: string }) {
   return (
-    <div className={cn(CARD, 'flex min-w-0 flex-col gap-1 p-4 sm:p-6')}>
+    <div className={cn(CARD, 'flex min-w-0 flex-col gap-1 p-4 [container-type:inline-size] sm:p-6')}>
       <Label>{label}</Label>
-      <span className={cn(FIGURE, 'text-[clamp(1rem,5.2cqi,1.5rem)] [@container(min-width:60rem)]:text-[1.75rem]')}>{value}</span>
+      {/* A browser may break a line after a minus sign. Words, such as "Same every month", still wrap. */}
+      <span className={cn(FIGURE, 'text-[clamp(0.875rem,13cqi,1.75rem)]', /^[-+]?£/.test(value) && 'whitespace-nowrap', tone)}>{value}</span>
       <span className={cn('text-xs', positive ? 'font-medium text-positive' : 'text-muted-foreground')}>{detail}</span>
     </div>
   );

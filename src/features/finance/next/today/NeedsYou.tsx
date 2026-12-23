@@ -1,8 +1,9 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import type { BillAsk } from '@/lib/finance/month-money';
+import { epochDay, isoOfEpochDay } from '@/lib/finance/dates';
 import { payslipMatchFingerprint } from '@/lib/finance/pay-received';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
@@ -11,8 +12,10 @@ import { useThings } from '../links/context';
 import { FOCUS, ThingLink } from '../links/pieces';
 import { keyOf, shopKey } from '../links/things';
 import { CategorySelect, useCategoryOptions } from '../spending/CategorySelect';
+import { ASK_DAYS, recentQuestions } from '../spending/review-model';
 import { useAnswerTransfer, type ReviewLists } from '../spending/useReviewLists';
-import { CARD } from '../ui';
+import { pathForTab } from '../../surfaces';
+import { CARD, LINK } from '../ui';
 import type { NeedsYouItem } from './needs-you';
 import { canTick } from './today-model';
 
@@ -67,8 +70,12 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
       </>
     ),
   });
-  const { shops } = review.unfiled;
-  const other = items.filter(item => item.severity !== 'critical' && item.key !== 'payslips_to_match' && !(item.key === 'unreviewed_transactions' && shops.length > 0));
+  const { transfers: { rows: transferRows }, unfiled: { shops: unfiledShops } } = review;
+  const { rows, shops, older } = useMemo(
+    () => recentQuestions(transferRows, unfiledShops, mockTransactions, isoOfEpochDay(epochDay(today)! - ASK_DAYS)),
+    [transferRows, unfiledShops, mockTransactions, today],
+  );
+  const other = items.filter(item => item.severity !== 'critical' && item.key !== 'payslips_to_match' && !(item.key === 'unreviewed_transactions' && review.unfiled.shops.length > 0));
   const questions: (() => Question)[] = [
     ...items.filter(item => item.severity === 'critical').map(item => () => fromItem(item)),
     ...bills.flatMap(({ billId, date, late }) => {
@@ -87,7 +94,7 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
       answers: <><Answer busy={busy} onClick={() => save(() => dismissSuggestion(payslipMatchFingerprint(match)))}>No</Answer><Answer main busy={busy} onClick={() => save(() => savePayslipReconciliation(match.payslipId, match.transactionId))}>Yes</Answer></>,
     })),
     ...other.map(item => () => fromItem(item)),
-    ...review.transfers.rows.map(row => () => ({
+    ...rows.map(row => () => ({
       title: 'Is this your own money moving?',
       detail: row.why && `${row.why[0]!.toUpperCase()}${row.why.slice(1)}`,
       body: <div className="grid gap-2">{[row.outId, row.inId].map(id => id && <ThingLink key={id} thing={keyOf('payment', id)} />)}</div>,
@@ -135,6 +142,7 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
       {question?.detail && <p className="text-sm text-muted-foreground">{question.detail}</p>}
       {question?.body}
       {question && <div className="flex gap-2">{question.answers}</div>}
+      {older > 0 && <Link to={pathForTab('review')} className={cn(LINK, 'self-start text-xs')}>{older.toLocaleString('en-GB')} older to sort, when you like</Link>}
       {!question && incomplete && <p className="text-sm text-muted-foreground">Some questions may be missing until everything loads.</p>}
     </section>
   );

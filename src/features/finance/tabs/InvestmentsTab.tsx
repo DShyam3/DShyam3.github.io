@@ -44,6 +44,7 @@ import {
 } from 'recharts';
 import { cn } from '@/lib/utils';
 import { InvestmentImportDialog } from '@/features/finance/components/InvestmentImportDialog';
+import { Tile } from '../next/ui';
 import type { ImportedInvestmentActivity, ImportedInvestmentHolding, InvestmentImportProvider } from '@/lib/finance';
 
 interface InvestmentsTabProps {
@@ -290,14 +291,17 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
     setIsModalOpen(false);
   };
 
+  const { comparableHoldings } = portfolioStats;
+  const gain = (value: number, words: (value: number) => string) => (comparableHoldings === 0 ? '–' : `${value > 0 ? '+' : ''}${words(value)}`);
+  const gainDetail = comparableHoldings === 0 ? (holdings.length === 0 ? 'No holdings yet' : 'Needs a cost and a price')
+    : comparableHoldings === holdings.length ? 'On what you paid' : `On ${comparableHoldings} of ${holdings.length} holdings`;
+  const gainTone = comparableHoldings === 0 || portfolioStats.profitLoss === 0 ? undefined : portfolioStats.profitLoss > 0 ? 'text-positive' : 'text-destructive';
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-foreground">Investments</h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Portfolio holdings, cost basis, allocation, and growth projection
-          </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-center">
           <Button
@@ -316,75 +320,18 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
         </div>
       </div>
 
-      {/* 1. KEY PERFORMANCE METRICS */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Card className="p-4 sm:p-6">
-          <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              Total portfolio
-            </span>
-            <div className="text-xl sm:text-3xl [overflow-wrap:anywhere] font-bold tabular-nums text-foreground tracking-tight">
-              {formatGBP(portfolioStats.totalPortfolioValue)}
-            </div>
-            {portfolioStats.investmentAccountsCash > 0 ? (
-              <span className="text-xs text-muted-foreground block">
-                {portfolioStats.valuatedHoldings}/{holdings.length} valued · incl. <span>{formatGBP(portfolioStats.investmentAccountsCash)}</span> cash
-              </span>
-            ) : (
-              <span className="text-xs text-muted-foreground block">
-                {portfolioStats.valuatedHoldings}/{holdings.length} holdings valued
-              </span>
-            )}
-          </div>
-        </Card>
-
-        <Card className="p-4 sm:p-6">
-          <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              Net invested
-            </span>
-            <div className="text-xl sm:text-3xl [overflow-wrap:anywhere] font-bold tabular-nums text-foreground tracking-tight">
-              {formatGBP(portfolioStats.totalCost)}
-            </div>
-            <span className="text-xs text-muted-foreground block">
-              Total principal cost basis
-            </span>
-          </div>
-        </Card>
-
-        <Card className="p-4 sm:p-6">
-          <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              Total gain / loss
-            </span>
-            <div className={cn(
-              "text-xl sm:text-3xl [overflow-wrap:anywhere] font-bold tabular-nums tracking-tight",
-              portfolioStats.profitLoss >= 0 ? "text-positive" : "text-destructive"
-            )}>
-              {portfolioStats.profitLoss >= 0 ? '+' : ''}{formatGBP(portfolioStats.profitLoss)}
-            </div>
-            <span className="text-xs text-muted-foreground block">
-              Across {portfolioStats.comparableHoldings}/{holdings.length} comparable holdings
-            </span>
-          </div>
-        </Card>
-
-        <Card className="p-4 sm:p-6">
-          <div className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              Rate of return
-            </span>
-            <div className={cn(
-              "text-xl sm:text-3xl [overflow-wrap:anywhere] font-bold tabular-nums tracking-tight",
-              portfolioStats.totalReturnPercent >= 0 ? "text-positive" : "text-destructive"
-            )}>
-              {portfolioStats.totalReturnPercent >= 0 ? '+' : ''}{portfolioStats.totalReturnPercent.toFixed(2)}%
-            </div>
-            <span className="text-xs text-muted-foreground block">
-              ROI where cost and price are known
-            </span>
-          </div>
-        </Card>
+      <div className="[container-type:inline-size]">
+        <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
+          <Tile
+            label="Total portfolio"
+            value={formatGBP(portfolioStats.totalPortfolioValue)}
+            detail={holdings.length === 0 ? 'Account balances only'
+              : `${portfolioStats.valuatedHoldings === holdings.length ? '' : `${portfolioStats.valuatedHoldings} of ${holdings.length} priced, `}${formatGBP(portfolioStats.investmentAccountsCash)} cash`}
+          />
+          <Tile label="Paid in" value={holdings.length === 0 ? '–' : formatGBP(portfolioStats.totalCost)} detail={holdings.length === 0 ? 'No holdings yet' : 'What the holdings cost'} />
+          <Tile label="Gain or loss" value={gain(portfolioStats.profitLoss, formatGBP)} detail={gainDetail} tone={gainTone} />
+          <Tile label="Return" value={gain(portfolioStats.totalReturnPercent, value => `${value.toFixed(2)}%`)} detail={gainDetail} tone={gainTone} />
+        </div>
       </div>
 
       {/* 2. HOLDINGS LIST & PORTFOLIO ALLOCATION PIE CHART */}

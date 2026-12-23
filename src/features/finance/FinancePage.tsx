@@ -24,7 +24,6 @@ import {
   MerchantsPage,
   ReviewPage,
   PlanPage,
-  INITIAL_NEW_RECURRING,
   InvestmentsTab,
   mergeImportedHoldingsAndActivities,
   pathForTab,
@@ -43,7 +42,12 @@ import { useTrueLayer } from './useTrueLayer';
 import { announceTrueLayerLink, consumeTrueLayerConnectIntent, consumeTrueLayerOAuthState, TRUE_LAYER_CONNECT_PARAM, trueLayerReconnectId } from './truelayer-oauth';
 import { useSpendingLedger } from './useSpendingLedger';
 import { useRecurringEvidence } from './useRecurringEvidence';
-import { detectRecurringPayments, candidateMatchesBill, isRecurringPaidForPeriod, assignPaidPeriod, tickRecurring, untickRecurring, payRecurringEarly, coverageAfterEdit, type PaidFields, type RecurringCandidate } from '@/lib/finance/recurring-detection';
+import {
+  assignPaidPeriod, bankNames, billLikeCandidate, candidateMatchesBill, coverageAfterEdit, detectionKeys, detectRecurringPayments, isRecurringPaidForPeriod,
+  joinCandidates, joinDetectionKeys, joinSameShop, linkCandidate, payRecurringEarly, tickRecurring, untickRecurring,
+  type BankName, type PaidFields, type RecurringCandidate,
+  HOW_OFTEN,
+} from '@/lib/finance/recurring-detection';
 import { useFinanceTotals } from './useFinanceTotals';
 import { ProfileAvatar } from './components/ProfileAvatar';
 import { FinanceBottomNav, FinanceSubNav, FinanceTopNav, type SubTab } from './components/FinanceNav';
@@ -67,8 +71,7 @@ import type {
   MockTransaction,
   RecurringBill,
 } from '@/features/finance/finance-types';
-import { AddRecurringDialog } from '@/features/finance/dialogs/AddRecurringDialog';
-import { EditRecurringDialog } from '@/features/finance/dialogs/EditRecurringDialog';
+import { BillCard, type BillDraft } from '@/features/finance/dialogs/BillCard';
 import { TaxIncomeSettingsDialog } from '@/features/finance/dialogs/TaxIncomeSettingsDialog';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { BankSyncStatus } from '@/features/finance/components/BankSyncStatus';
@@ -246,16 +249,10 @@ function FinanceView() {
 
   // Dynamic Budget Presets loaded from Supabase or Fallback
 
-  const [isAddRecurringOpen, setIsAddRecurringOpen] = useState(false);
-  const [addRecTemplate, setAddRecTemplate] = useState("scratch");
-  const [isEditRecurringOpen, setIsEditRecurringOpen] = useState(false);
+  /** The open bill card: what is typed, every bank name it could go by, and the suggestion it came from. */
+  const [billCard, setBillCard] = useState<{ draft: BillDraft; names: BankName[]; from?: RecurringCandidate } | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
-  const [activeRecurring, setActiveRecurring] = useState<RecurringBill | null>(null);
-  const [newRecurring, setNewRecurring] = useState<Omit<RecurringBill, 'id' | 'amount'> & { amount: number | ''; }>(() => ({
-    ...INITIAL_NEW_RECURRING,
-    dueMonth: new Date().getMonth() + 1,
-  }));
 
   const [recurringBusy, setRecurringBusy] = useState(false);
   const recurringSaveLock = useRef(false);
@@ -269,21 +266,44 @@ function FinanceView() {
       : [],
     [activeTab, ledger, todayISO, recurringDataReady, exclusionsUnreliable],
   );
-  const recurringCandidates = detectedRecurrings.filter(c => !recurrings.some(b => candidateMatchesBill(c, b)));
+  const recurringCandidates = useMemo(
+    () => joinSameShop(detectedRecurrings.filter(c => !recurrings.some(b => candidateMatchesBill(c, b)))),
+    [detectedRecurrings, recurrings],
+  );
   // Scans the whole ledger once per bill, so it runs only for the tab that
   // shows it, and not again on every keystroke in the recurring dialogs.
   const paymentEvidence = useRecurringEvidence(activeTab === 'recurrings');
   useEffect(() => {
-    setIsAddRecurringOpen(false);
-    setIsEditRecurringOpen(false);
-    setActiveRecurring(null);
+    setBillCard(null);
   }, [profileId]);
 
+  const likeBill = useMemo(
+    () => new Map(recurringCandidates.flatMap(candidate => {
+      const bill = billLikeCandidate(candidate, recurrings, paymentEvidence);
+      return bill ? [[candidate.key, bill] as const] : [];
+    })),
+    [recurringCandidates, recurrings, paymentEvidence],
+  );
+
   const reviewRecurringCandidate = (candidate: RecurringCandidate) => {
-    setNewRecurring(draftFromCandidate(candidate));
-    setAddRecTemplate('scratch');
-    setIsAddRecurringOpen(true);
+    const draft = draftFromCandidate(candidate);
+    // Payments are filed under a budget line or its group; a bill takes the group.
+    const filed = candidate.payments[candidate.payments.length - 1]?.category;
+    const group = budgetCategories.find(c => c.name === filed) ?? budgetCategories.find(c => c.items.some(item => item.name === filed));
+    setBillCard({ draft: { ...draft, category: group?.name }, names: bankNames(candidate.key, candidate.payments), from: candidate });
   };
+
+  const editBill = (bill: RecurringBill) =>
+    setBillCard({ draft: bill, names: bankNames(bill.detectionKey, paymentEvidence.get(bill.id) ?? []) });
+
+  /** Bank names ticked on or off. A new bill takes the price, day and account of those left. */
+  const pickBankNames = (keys: string[]) => setBillCard(card => {
+    if (!card || keys.length === 0) return card;
+    const parts = card.from?.parts?.filter(part => keys.includes(part.key));
+    if (!parts?.length) return { ...card, draft: { ...card.draft, detectionKey: joinDetectionKeys(keys) } };
+    const { name, category, linkedBudgetItemId, paysAccountId } = card.draft;
+    return { ...card, draft: { ...draftFromCandidate(joinCandidates(parts)), name, category, linkedBudgetItemId, paysAccountId } };
+  });
 
   // A review records an obligation, never another debit against a bank balance.
   const persistRecurringReview = async (updated: RecurringBill[], budget?: BudgetCategory[]): Promise<boolean> => {
@@ -315,6 +335,21 @@ function FinanceView() {
     await persistRecurringReview([...recurrings, {
       ...draftFromCandidate(candidate), id: crypto.randomUUID(), status: 'dismissed', lastPaidDate: undefined,
     }]);
+  };
+
+  const linkRecurringCandidate = async (candidate: RecurringCandidate, bill: RecurringBill) => {
+    const linked = linkCandidate(bill, candidate, paymentEvidence.get(bill.id) ?? [], todayISO);
+    if (!(await persistRecurringReview(recurrings.map(r => r.id === bill.id ? linked : r)))) return;
+    toast({
+      title: `Linked to ${bill.name}`,
+      description: linked.amount === bill.amount && linked.frequency === bill.frequency
+        ? `${candidate.payments.length} payments added.`
+        : `Now ${formatGBP(linked.amount)} ${HOW_OFTEN[linked.frequency]}, was ${formatGBP(bill.amount)} ${HOW_OFTEN[bill.frequency]}.`,
+    });
+  };
+
+  const setRecurringStatus = (id: string, status: 'active' | 'inactive') => {
+    void persistRecurringReview(recurrings.map(r => r.id === id ? { ...r, status } : r));
   };
 
   // ==========================================
@@ -496,11 +531,11 @@ function FinanceView() {
   // HANDLERS: RECURRINGS CRUD
   // ==========================================
 
-  const handleAddRecurring = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAddRecurring = async (newRecurring: BillDraft) => {
     if (recurringSaveLock.current || !newRecurring.name.trim() || newRecurring.amount === '' || !Number.isFinite(newRecurring.amount) || newRecurring.amount <= 0) return;
     if (newRecurring.lastPaidDate && newRecurring.lastPaidDate > todayISO) return;
-    if (newRecurring.detectionKey && recurrings.some(b => b.detectionKey === newRecurring.detectionKey)) return;
+    const taken = new Set(recurrings.flatMap(b => detectionKeys(b.detectionKey)));
+    if (detectionKeys(newRecurring.detectionKey).some(key => taken.has(key))) return;
 
     const { created, updatedBudget, budgetChanged } = buildAddedRecurringBill(
       { ...newRecurring, amount: newRecurring.amount },
@@ -511,14 +546,12 @@ function FinanceView() {
 
     const updated = [...recurrings, created];
     if (!(await persistRecurringReview(updated, budgetChanged ? updatedBudget : undefined))) return;
-    setIsAddRecurringOpen(false);
-    setNewRecurring({ ...INITIAL_NEW_RECURRING, dueMonth: new Date().getMonth() + 1 });
-    toast({ title: 'Recurring Added', description: `Successfully added recurring bill "${created.name}".` });
+    setBillCard(null);
+    toast({ title: `${created.name} added` });
   };
 
-  const handleEditRecurring = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeRecurring || !activeRecurring.name.trim() || !Number.isFinite(activeRecurring.amount) || activeRecurring.amount <= 0) return;
+  const handleEditRecurring = async (activeRecurring: RecurringBill) => {
+    if (!activeRecurring.name.trim() || !Number.isFinite(activeRecurring.amount) || activeRecurring.amount <= 0) return;
     if (activeRecurring.lastPaidDate && activeRecurring.lastPaidDate > todayISO) return;
     const previous = recurrings.find(bill => bill.id === activeRecurring.id);
     const scheduled: RecurringBill = {
@@ -550,9 +583,8 @@ function FinanceView() {
       provider: activeRecurring.provider?.trim() || undefined,
     };
     if (!(await persistRecurringReview(recurrings.map(r => r.id === activeRecurring.id ? normalizedRecurring : r)))) return;
-    setIsEditRecurringOpen(false);
-    setActiveRecurring(null);
-    toast({ title: 'Recurring Bill Updated', description: 'Bill details saved.' });
+    setBillCard(null);
+    toast({ title: `${normalizedRecurring.name} saved` });
   };
 
   const performDeleteRecurring = async (id: string) => {
@@ -585,9 +617,10 @@ function FinanceView() {
   };
 
   const openAddBill = () => {
-    setNewRecurring({ name: '', amount: '', frequency: 'monthly', dueDate: 1, dueMonth: 1, isPaid: false, status: 'active' });
-    setAddRecTemplate('scratch');
-    setIsAddRecurringOpen(true);
+    setBillCard({
+      draft: { name: '', amount: '', frequency: 'monthly', dueDate: new Date().getDate(), dueMonth: new Date().getMonth() + 1, isPaid: false, status: 'active' },
+      names: [],
+    });
   };
 
   const recordEarlyPayment = (id: string) => {
@@ -680,7 +713,7 @@ function FinanceView() {
   const linkActions = {
     updateTransactions,
     toggleRecurringPaid,
-    editBill: (bill: RecurringBill) => { setActiveRecurring(bill); setIsEditRecurringOpen(true); },
+    editBill,
     addBill: openAddBill,
     addPayment: (day: string) => setAddAsked({ day }),
     billsBusy: recurringBusy || loadingDb || !recurringDataReady,
@@ -824,6 +857,9 @@ function FinanceView() {
                   candidates={recurringCandidates}
                   onReviewCandidate={reviewRecurringCandidate}
                   onDismissCandidate={dismissRecurringCandidate}
+                  likeBill={likeBill}
+                  onLinkCandidate={(candidate, bill) => { void linkRecurringCandidate(candidate, bill); }}
+                  onSetStatus={setRecurringStatus}
                   busy={recurringBusy || loadingDb || !recurringDataReady}
                   paymentEvidence={paymentEvidence}
                   detectionUnavailable={!recurringDataReady || exclusionsUnreliable}
@@ -872,36 +908,25 @@ function FinanceView() {
         onOpenChange={setIsSettingsOpen}
       />
 
-      {/* DIALOG: Add Recurring Bill */}
-      <AddRecurringDialog
-        busy={recurringBusy}
-        isOpen={isAddRecurringOpen}
-        onOpenChange={setIsAddRecurringOpen}
-        newRecurring={newRecurring}
-        setNewRecurring={setNewRecurring}
-        addRecTemplate={addRecTemplate}
-        setAddRecTemplate={setAddRecTemplate}
-        recurringTemplates={recurringTemplates}
-        budgetCategories={budgetCategories}
-        allBudgetItems={allBudgetItems}
-        bankAccounts={bankAccounts}
-        formatGBP={formatGBP}
-        onSave={handleAddRecurring}
-      />
-
-      {/* DIALOG: Edit Recurring Bill */}
-      <EditRecurringDialog
-        busy={recurringBusy}
-        isOpen={isEditRecurringOpen}
-        onOpenChange={setIsEditRecurringOpen}
-        activeRecurring={activeRecurring}
-        setActiveRecurring={setActiveRecurring}
-        budgetCategories={budgetCategories}
-        allBudgetItems={allBudgetItems}
-        bankAccounts={bankAccounts}
-        formatGBP={formatGBP}
-        onSave={handleEditRecurring}
-      />
+      {billCard && (
+        <BillCard
+          draft={billCard.draft}
+          names={billCard.names}
+          templates={recurringTemplates}
+          budgetCategories={budgetCategories}
+          budgetItems={allBudgetItems}
+          bankAccounts={bankAccounts}
+          busy={recurringBusy}
+          onChange={draft => setBillCard({ ...billCard, draft })}
+          onNames={pickBankNames}
+          onSave={() => {
+            const { draft } = billCard;
+            const dueDate = draft.dueDate || 1; // A weekly bill has none, and the column needs one.
+            void (draft.id ? handleEditRecurring({ ...draft, dueDate, id: draft.id, amount: Number(draft.amount) }) : handleAddRecurring({ ...draft, dueDate }));
+          }}
+          onClose={() => setBillCard(null)}
+        />
+      )}
 
       {deleteDialog}
     </LinksProvider>

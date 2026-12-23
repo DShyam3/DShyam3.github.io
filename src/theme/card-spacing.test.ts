@@ -35,3 +35,14 @@ it('sizes every min-[] and max-[] in px', () => {
   const found = files.filter(name => /(?<![\w-])(?:min|max)-\[[\d.]+(?!px)[a-z]+\]:/.test(readFileSync(join(SRC, name), 'utf8')));
   expect(found).toEqual([]);
 });
+
+it('leaves a button drawn taller than 44px its height on a touch screen', () => {
+  // The rule that makes every button at least 44px would otherwise cut a 56px row or an 80px tile down to it.
+  const css = readFileSync(join(SRC, 'theme/responsive.css'), 'utf8');
+  const kept = [...css.matchAll(/:where\(:not\(([^)]*)\)\)/g)].map(match => match[1]);
+  // Every plain step, on whatever it is: a button's classes are often in a constant, or after a handler.
+  const taller = new Set(files.flatMap(name =>
+    [...readFileSync(join(SRC, name), 'utf8').matchAll(/(?<![\w:.-])min-h-(?:1[2-9]|[2-9]\d)(?![\w.])/g)].map(match => `.${match[0]}`)));
+  expect(kept).toHaveLength(3);
+  for (const list of kept) expect([...taller].filter(size => !list!.split(', ').includes(size))).toEqual([]);
+});

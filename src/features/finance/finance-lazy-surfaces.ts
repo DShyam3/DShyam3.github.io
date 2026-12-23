@@ -12,7 +12,9 @@ import {
 } from './surfaces';
 import {
   assignPaidPeriod,
+  billNameFrom,
   isRecurringPaidForPeriod,
+  usualDay,
   type RecurringCandidate,
 } from '@/lib/finance/recurring-detection';
 import {
@@ -57,21 +59,6 @@ export const IncomeSurface = lazy(sectionChunks['tax-income']);
 export const TodaySurface = lazy(sectionChunks.dashboard);
 export const InvestmentsTab = lazy(() => sectionChunks.investments().then(m => ({ default: m.InvestmentsTab })));
 
-export const INITIAL_NEW_RECURRING: Omit<RecurringBill, 'id' | 'amount'> & { amount: number | '' } = {
-  name: '',
-  amount: '',
-  dueDate: 15,
-  isPaid: false,
-  frequency: 'monthly',
-  dueMonth: new Date().getMonth() + 1,
-  emoji: '',
-  category: '',
-  tag: '',
-  linkedBudgetItemId: '',
-  linkedAccountId: '',
-  paysAccountId: '',
-};
-
 export const autoCategorizeRecurring = (name: string, recurringTemplates: RecurringTemplate[]) => {
   const cleanName = name.trim().toLowerCase();
   const match = recurringTemplates.find(t =>
@@ -80,11 +67,12 @@ export const autoCategorizeRecurring = (name: string, recurringTemplates: Recurr
   return match || null;
 };
 
+/** Everything the bank already says about a bill. */
 export const draftFromCandidate = (candidate: RecurringCandidate): Omit<RecurringBill, 'id'> => ({
-  name: candidate.name,
+  name: billNameFrom(candidate.name),
   amount: candidate.amount,
   frequency: candidate.frequency,
-  dueDate: Number(candidate.lastPaidDate.slice(8, 10)),
+  dueDate: usualDay(candidate),
   dueMonth: Number(candidate.lastPaidDate.slice(5, 7)),
   linkedAccountId: candidate.accountId,
   detectionKey: candidate.key,

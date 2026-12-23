@@ -191,6 +191,26 @@ export function possibleTransfers(
   };
 }
 
+/* ---- What Today asks ---- */
+
+/** Days back Today asks about. Bank history can go back years; sorting that is Review's job. */
+export const ASK_DAYS = 14;
+
+/** The transfers and shops with a payment on or after `since`, and how many questions are left for Review. */
+export function recentQuestions(
+  rows: readonly PossibleTransfer[],
+  shops: readonly UnfiledShop[],
+  transactions: readonly Pick<MockTransaction, 'id' | 'date'>[],
+  since: string,
+): { rows: PossibleTransfer[]; shops: UnfiledShop[]; older: number } {
+  const recent = new Set(transactions.filter(tx => tx.date >= since).map(tx => tx.id));
+  const asked = {
+    rows: rows.filter(row => [row.outId, row.inId].some(id => id !== undefined && recent.has(id))),
+    shops: shops.filter(shop => shop.latest >= since),
+  };
+  return { ...asked, older: rows.length + shops.length - asked.rows.length - asked.shops.length };
+}
+
 /* ---- Refunds and fixes ---- */
 
 type CategoryFix = Extract<TransactionFix, { kind: 'category_fix' }>;

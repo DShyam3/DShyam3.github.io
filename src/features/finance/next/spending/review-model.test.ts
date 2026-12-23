@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { logoKey, payeeMark } from '@/lib/finance/payee-mark';
 import type { TransactionFix } from '@/lib/finance/tx-fixes';
 import type { BankAccount, MockTransaction } from '../../finance-types';
-import { isFixToFiled, logoPrompt, possibleTransfers, refiles, rulesByUse, shopOfKey, shopsWithoutLogo, unfiledShops } from './review-model';
+import { isFixToFiled, logoPrompt, possibleTransfers, recentQuestions, refiles, rulesByUse, shopOfKey, shopsWithoutLogo, unfiledShops } from './review-model';
 
 const tx = (id: string, amount: number, rest: Partial<MockTransaction> = {}): MockTransaction => ({
   id, date: '2026-12-10', amount, name: 'Harris Barbers', category: '', isReviewed: false, ...rest,
@@ -91,5 +91,21 @@ describe('rulesByUse', () => {
       { id: '1', merchant_pattern: 'harris barbers', category: 'Self care' }, { id: '2', merchant_pattern: 'harris', category: 'Other' },
     ];
     expect(rulesByUse([tx('a', 1), tx('b', 1), tx('c', 1, { name: 'Harris Tweed' })], rules).map(r => [r.rule.id, r.used])).toEqual([['1', 2], ['2', 1]]);
+  });
+});
+
+describe('recentQuestions', () => {
+  const dated = [{ id: 'old', date: '2021-03-01' }, { id: 'edge', date: '2026-12-09' }, { id: 'before', date: '2026-12-08' }, { id: 'new', date: '2026-12-22' }];
+  const move = (key: string, outId?: string, inId?: string) => ({ key, outId, inId, amount: 5, why: '' });
+  const shop = (key: string, latest: string) => ({ key, latest, pattern: key, label: key, direction: 'spend' as const, count: 2, total: 5, example: key });
+
+  it('asks about the days since only, and counts the rest', () => {
+    const asked = recentQuestions([move('a', 'old'), move('b', undefined, 'edge'), move('c', 'before', 'new')], [shop('x', '2026-12-08'), shop('y', '2026-12-09')], dated, '2026-12-09');
+    expect(asked.rows.map(row => row.key)).toEqual(['b', 'c']);
+    expect(asked.shops.map(s => s.key)).toEqual(['y']);
+    expect(asked.older).toBe(2);
+  });
+  it('has nothing to ask of nothing', () => {
+    expect(recentQuestions([], [], [], '2026-12-09')).toEqual({ rows: [], shops: [], older: 0 });
   });
 });

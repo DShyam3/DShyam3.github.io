@@ -203,6 +203,8 @@ export interface UnfiledMerchant {
   count: number;
   /** Absolute pounds across the group. */
   total: number;
+  /** The newest payment's day. */
+  latest: string;
   /** One bank description from the group, so a terse pattern can be recognised. */
   example: string;
 }
@@ -259,6 +261,7 @@ export function unfiledMerchants(
     if (group) {
       group.count += 1;
       group.total += pence;
+      if (tx.date > group.latest) group.latest = tx.date;
     } else {
       groups.set(key, {
         pattern,
@@ -266,6 +269,7 @@ export function unfiledMerchants(
         direction,
         count: 1,
         total: pence,
+        latest: tx.date,
         example: raw.trim(),
       });
     }

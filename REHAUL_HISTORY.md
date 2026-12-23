@@ -4435,3 +4435,13 @@ Rejected: copying the About page's logos into the bucket. Payments read the same
 Decision: the request for an AI agent holds only the names the owner ticks, and nothing is ticked for them.
 
 Reason: a bank row can be a person, and no rule tells every person from a shop.
+
+### One subscription, whatever the bank calls it — 2026-12-23
+
+Decision: suggestions from the same shop with the same rhythm are one subscription when they were not being paid side by side, on any account. One overlap is allowed, for the month a price or an account changes. The price is not used, since a changed price is the usual reason for a new bank name.
+
+Reason: a name match alone joins two real plans at one shop; an exact match splits one subscription into several. Payments landing side by side are what tells the two apart. Where that is still wrong, Link, "Same as…" and the ticks in the bill card settle it by hand.
+
+Decision: the joined bank names are a list in the existing `detection_key` column, so no migration was needed. A single name is stored as before.
+
+Decision: Today asks only about transfers and shops with a payment in the last 14 days. Counting every one since 2020 made a queue nobody would finish.
