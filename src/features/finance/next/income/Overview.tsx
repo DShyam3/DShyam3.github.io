@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { toISODate } from '@/lib/finance/dates';
 import { inTaxYear, sumPayslips, taxYearOf, type Payslip } from '@/lib/finance/payslip';
+import { paydaysMet } from '@/lib/finance/pay-received';
 import { summarizeLeaveYear } from '@/lib/finance/leave-insights';
 import { leaveYearOfDate, normalizeLeavePolicy } from '@/lib/finance';
 import { useFinanceData } from '../../FinanceDataContext';
@@ -30,7 +31,7 @@ const monthFormat = new Intl.DateTimeFormat('en-GB', { month: 'long' });
 const dayOf = (iso: string): Date => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10)));
 
 export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => void; onOpenPayslip: (p: Payslip) => void }) {
-  const { payslips, settings, bankHolidaysList, fetchedBankHolidays, fetchedBankHolidaysMap, holidayDefaults } = useFinanceData();
+  const { payslips, received, settings, bankHolidaysList, fetchedBankHolidays, fetchedBankHolidaysMap, holidayDefaults } = useFinanceData();
   const { results, breakdownRates } = useFinanceTotals();
 
   const today = useMemo(() => new Date(), []);
@@ -53,7 +54,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
     () => [...payslips].sort((a, b) => b.payDate.localeCompare(a.payDate)).slice(0, 3),
     [payslips],
   );
-  const payday = useMemo(() => getNextPaydayDetails(settings, bankHolidaysList), [settings, bankHolidaysList]);
+  const payday = useMemo(() => getNextPaydayDetails(settings, bankHolidaysList, paydaysMet(received.pays)), [settings, bankHolidaysList, received]);
   const leave = useMemo(() => {
     if (!(settings.workHolidays > 0)) return null;
     const asOf = toISODate(today);
@@ -213,9 +214,9 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
             <table className="w-full table-fixed text-sm">
               <thead>
                 <tr className="text-left text-xs text-muted-foreground">
-                  <th scope="col" className="w-2/5 py-2 font-normal">Payslip</th>
-                  <th scope="col" className="py-2 pl-4 text-right font-normal">Gross</th>
-                  <th scope="col" className="py-2 pl-4 text-right font-normal">Take-home</th>
+                  <th scope="col" className="py-2 font-normal sm:w-2/5">Payslip</th>
+                  <th scope="col" className="hidden py-2 pl-4 text-right font-normal sm:table-cell">Gross</th>
+                  <th scope="col" className="w-28 py-2 pl-4 text-right font-normal sm:w-auto">Take-home</th>
                   <th scope="col" className="hidden w-24 py-2 pl-4 text-right font-normal sm:table-cell">PDF</th>
                 </tr>
               </thead>
@@ -240,12 +241,12 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
                           <span className="flex min-w-0 flex-col">
                             <span className="truncate">{valid ? monthFormat.format(when) : p.payDate}</span>
                             <span className="truncate text-xs font-normal text-muted-foreground">
-                              {p.employer ? `${p.employer} · ` : ''}{valid ? slipFormat.format(when) : ''}
+                              {[valid && slipFormat.format(when), p.employer].filter(Boolean).join(' · ')}
                             </span>
                           </span>
                         </button>
                       </th>
-                      <td className="py-3 pl-4 text-right tabular-nums text-muted-foreground">{formatGBP(p.gross)}</td>
+                      <td className="hidden py-3 pl-4 text-right tabular-nums text-muted-foreground sm:table-cell">{formatGBP(p.gross)}</td>
                       <td className="py-3 pl-4 text-right font-bold tabular-nums">{formatGBP(p.net)}</td>
                       <td className="hidden py-3 pl-4 text-right sm:table-cell">
                         <span className={cn('rounded-full px-2 py-1 text-xs font-bold', p.storagePath ? 'bg-positive/10 text-positive' : 'bg-chart-4/10 text-chart-4')}>

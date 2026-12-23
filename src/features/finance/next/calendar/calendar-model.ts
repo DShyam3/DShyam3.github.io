@@ -11,10 +11,10 @@ export interface DayCell {
   /** Everything marked here has been settled. */
   done: boolean;
   late: boolean;
-  figure: { text: string; look: 'spent' | 'due' | 'late' | 'in' } | null;
+  figure: { text: string; look: 'spent' | 'due' | 'late' | 'in' | 'expected' } | null;
 }
 
-/** Any payslip key draws the pay sign, so expected pay looks like pay that came. */
+/** Any payslip key draws the pay sign, for pay with no payslip to open. */
 export const PAY: ThingKey = keyOf('payslip', '');
 export const payOf = (day: MoneyDay): ThingKey | null => (day.pay ? (day.pay.payslipId ? keyOf('payslip', day.pay.payslipId) : PAY) : null);
 const sum = (bills: readonly DayBill[]): number => bills.reduce((all, b) => all + Math.round(b.amount * 100), 0) / 100;
@@ -31,10 +31,10 @@ export function cellOf(day: MoneyDay, today: string, only?: 'bills'): DayCell {
   const gone = only ? sum(day.bills) - due : day.out;
   return {
     marks,
-    done: marks.length > 0 && due === 0 && day.date <= today && (only !== undefined || !day.pay || day.pay.payslipId !== undefined),
+    done: marks.length > 0 && due === 0 && day.date <= today && (only !== undefined || !day.pay || day.pay.landed),
     late,
     figure: late ? { text: short(due), look: 'late' }
-      : day.pay && !only ? { text: `+${short(day.pay.amount)}`, look: 'in' }
+      : day.pay && !only ? { text: `+${short(day.pay.amount)}`, look: day.pay.landed ? 'in' : 'expected' }
       : due > 0 ? { text: short(due), look: 'due' }
       : gone > 0 ? { text: short(gone), look: 'spent' }
       : day.in > 0 && !only ? { text: `+${short(day.in)}`, look: 'in' } : null,
@@ -56,21 +56,41 @@ export function monthTotal(days: readonly MoneyDay[], month: string, today: stri
   return { amount: add(dueOn), words: toCards > 0 ? `${words}, ${formatGBP(toCards)} of it to cards` : words };
 }
 
+export const isWeekend = (date: string) => [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay());
+
+/** The days to shade, as the Leave calendar has them: leave with the weekends and bank holidays it runs into, bank holidays, and sick days. */
+export function shadeDays(days: readonly MoneyDay[]): Map<string, 'off' | 'half' | 'sick'> {
+  const shade = new Map<string, 'off' | 'half' | 'sick'>();
+  const idle = (day: MoneyDay) => !day.off && (day.bankHoliday !== null || isWeekend(day.date));
+  // Half a day at work, or a day ill, does not stretch into the weekend beside it.
+  const leave = (day: MoneyDay | undefined) => Boolean(day?.off && !day.off.sick && !day.off.half);
+  for (let from = 0; from < days.length;) {
+    let to = from;
+    while (to < days.length && idle(days[to]!)) to += 1;
+    const joins = leave(days[from - 1]) || leave(days[to]);
+    for (const day of days.slice(from, to)) if (joins || day.bankHoliday) shade.set(day.date, 'off');
+    const next = days[to];
+    if (next?.off) shade.set(next.date, next.off.sick ? 'sick' : next.off.half ? 'half' : 'off');
+    from = to + 1;
+  }
+  return shade;
+}
+
 export interface ComingRow {
   key: string;
   date: string;
   /** Null for pay with no payslip yet: its day opens instead. */
   thing: ThingKey | null;
   amount: number;
-  look: 'pay' | 'late' | 'due' | 'paid';
+  look: 'pay' | 'expected' | 'late' | 'due' | 'paid';
 }
 
 /** Pay and bills still to come in a month, soonest first, or what came and went in one that is over. */
 export function comingUp(days: readonly MoneyDay[], month: string, today: string, only?: 'bills'): ComingRow[] {
   const over = month < today.slice(0, 7);
   return days.flatMap(day => [
-    ...(day.pay && !only && (over || day.date >= today)
-      ? [{ key: `pay-${day.date}`, date: day.date, thing: day.pay.payslipId ? keyOf('payslip', day.pay.payslipId) : null, amount: day.pay.amount, look: 'pay' as const }] : []),
+    ...(day.pay && !only && (over || !day.pay.landed)
+      ? [{ key: `pay-${day.date}`, date: day.date, thing: day.pay.payslipId ? keyOf('payslip', day.pay.payslipId) : null, amount: day.pay.amount, look: day.pay.landed ? 'pay' as const : 'expected' as const }] : []),
     ...day.bills.filter(b => over || b.state !== 'paid')
       .map((b, i) => ({ key: `${b.billId}-${day.date}-${i}`, date: day.date, thing: keyOf('bill', b.billId), amount: b.amount, look: b.state })),
   ]);
@@ -86,7 +106,7 @@ export function dayWords(day: MoneyDay, today: string, only?: 'bills'): string {
     day.bankHoliday,
     ...(only ? [] : [
       day.off?.label,
-      day.pay && `pay ${formatGBP(day.pay.amount)}`,
+      day.pay && `pay ${formatGBP(day.pay.amount)}${day.pay.landed ? '' : ' expected'}`,
       day.out > 0 && `${formatGBP(day.out)} spent`,
       day.in > 0 && !day.pay && `${formatGBP(day.in)} in`,
     ]),

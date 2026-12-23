@@ -68,7 +68,7 @@ export type FinanceAlert =
   | { code: 'people_paid_back'; severity: 'info'; count: number; total: number }
   /** Shares of confirmed shared spends nobody has paid back yet. */
   | { code: 'people_share_open'; severity: 'info'; count: number; total: number }
-  /** Unmatched payslips that each have one clear deposit of their take-home. */
+  /** Unmatched payslips whose exact take-home reached the bank. */
   | { code: 'payslips_to_match'; severity: 'info'; count: number; total: number }
   /** Tax code is non-cumulative/emergency or latest regular payslip tax drifts from expected. */
   | {
@@ -165,7 +165,7 @@ export interface AlertInput {
   cashRatePercent: number | null;
   /** From the People matcher; absent where it is not run. */
   people?: { paidBackCount: number; paidBackTotal: number; openCount: number; openTotal: number };
-  /** Unmatched payslips with one clear bank deposit of their take-home. */
+  /** Unmatched payslips whose exact take-home reached the bank. */
   payslipsToMatch?: { count: number; total: number };
   /** Tax code and latest regular payslip income tax vs expected, for spotting emergency codes or tax drift. */
   taxCheck?: {

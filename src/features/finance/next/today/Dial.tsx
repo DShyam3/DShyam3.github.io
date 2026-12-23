@@ -36,10 +36,10 @@ export function Dial({ safe, why, today }: { safe: SafeToSpendUntilPayday | null
     <button
       type="button"
       onClick={() => openThing('safe:now')}
-      className={cn(CARD, 'flex w-full flex-col gap-4 p-5 text-left transition-shadow duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-raised', FOCUS)}
+      className={cn(CARD, 'flex w-full flex-1 flex-col justify-between gap-4 p-5 text-left transition-shadow duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:shadow-raised', FOCUS)}
     >
       <span className="text-base font-bold">{short ? 'Short' : 'Safe to spend'} until {until}</span>
-      <span className="relative mx-auto block w-full max-w-60">
+      <span className="relative mx-auto block w-full max-w-60 [@container(min-width:56rem)]:max-w-72">
         <svg viewBox="0 0 200 162" className="block w-full" aria-hidden="true">
           {Array.from({ length: TICKS }, (_, i) => {
             const angle = ((-225 + (i * 270) / (TICKS - 1)) * Math.PI) / 180;

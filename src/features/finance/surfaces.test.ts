@@ -30,7 +30,7 @@ describe('SURFACES', () => {
 
 describe('the menu', () => {
   it('has five items, in order', () => {
-    expect(SURFACES.map(s => s.label)).toEqual(['Today', 'Spending', 'Income & tax', 'Net worth', 'Plan']);
+    expect(SURFACES.map(s => s.label)).toEqual(['Today', 'Spending', 'Income', 'Net worth', 'Plan']);
   });
 });
 

@@ -25,7 +25,6 @@ export default {
         mono: ['var(--font-body)'],
         matrix: ['var(--font-matrix)'],
       },
-      fontWeight: { bold: 'var(--weight-bold, 700)' },
       boxShadow: { card: 'var(--shadow-card)', 'card-hover': 'var(--shadow-card-hover)', raised: 'var(--shadow-raised)' },
       colors: {
         border: 'hsl(var(--border))',

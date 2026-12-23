@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RecurringBill } from '@/features/finance/finance-types';
-import { canTick, dayLabel, flowSlots, keptTicks, signedGBP, untilLabel } from './today-model';
+import { canTick, dayLabel, keptTicks, signedGBP, untilLabel } from './today-model';
 
 const today = '2026-12-21';
 const bill = (over: Partial<RecurringBill>): RecurringBill =>
@@ -50,22 +50,5 @@ describe('keptTicks', () => {
     expect(keptTicks([310, 640])).toEqual([0, 250, 500, 750]);
     expect(keptTicks([310, -90])).toEqual([-200, 0, 200, 400]);
     expect(keptTicks([0, 0])).toEqual([]);
-  });
-});
-
-describe('flowSlots', () => {
-  it('keeps ribbons in proportion, slots readable, and all of it inside the drawing', () => {
-    const slots = flowSlots([600, 300, 50, 50]);
-    expect(slots[0]!.ribbon / slots[1]!.ribbon).toBeCloseTo(2);
-    expect(slots[2]!.ribbon).toBeCloseTo(slots[0]!.ribbon / 12);
-    expect(slots.every(s => s.height >= 19 && s.height >= s.ribbon)).toBe(true);
-    expect(slots[0]!.top).toBeGreaterThanOrEqual(0);
-    expect(slots[3]!.top + slots[3]!.height).toBeLessThanOrEqual(100);
-    expect(slots[1]!.top).toBeGreaterThan(slots[0]!.top + slots[0]!.height);
-  });
-  it('fills the height with one part, and stops with nothing to draw', () => {
-    expect(flowSlots([5])).toEqual([{ top: 0, height: 100, ribbon: 100 }]);
-    expect(flowSlots([0, 0]).map(s => s.ribbon)).toEqual([0, 0]);
-    expect(flowSlots([])).toEqual([]);
   });
 });

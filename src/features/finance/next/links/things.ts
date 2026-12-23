@@ -14,6 +14,7 @@ import { epochDay } from '@/lib/finance/dates';
 import type { UserHoliday } from '@/lib/finance/holiday-core';
 import { canonicalMerchantName } from '@/lib/finance/merchant';
 import { dueOn, moneyDays, type MoneyCalendarInput, type MoneyDay } from '@/lib/finance/money-calendar';
+import type { ReceivedPay } from '@/lib/finance/pay-received';
 import { sumPayslips, type Payslip } from '@/lib/finance/payslip';
 import { isActiveRecurring, recurringPayments } from '@/lib/finance/recurring-detection';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
@@ -71,6 +72,8 @@ export interface LinkData {
   payslips: readonly Payslip[];
   /** Payslip id to the bank payment confirmed as it. */
   payslipPayments: ReadonlyMap<string, string>;
+  /** Pay as the bank shows it. */
+  received: readonly ReceivedPay[];
   /** When pay comes, and how much a year. */
   pay: BalanceForecastInput['payday'];
   daysOff: readonly UserHoliday[];
@@ -252,7 +255,7 @@ export function buildLinks(data: LinkData): Links {
     // Bills that have not loaded would all look late, and what is left would look like more.
     const known = data.billsReady ? bills : [];
     calendar ??= {
-      today, evidence, bills: known, ledger: data.ledger, payslips: data.payslips, daysOff: data.daysOff, bankHolidays: data.bankHolidays,
+      today, evidence, bills: known, ledger: data.ledger, payslips: data.payslips, received: data.received, paySchedule: data.pay.schedule, daysOff: data.daysOff, bankHolidays: data.bankHolidays,
       forecast: forecastBalance({ today, days: AHEAD_DAYS, accounts: data.billsReady ? data.accounts : [], bills: known, evidence, transactions: data.ledger, payday: data.pay }),
     };
     return moneyDays(from, to, calendar);
@@ -359,7 +362,7 @@ export function buildLinks(data: LinkData): Links {
         if (epochDay(id) === undefined) return null;
         const day = dayOn(id)!;
         const due = dueOn(day);
-        return { name: dayLabel(id, today), figure: day.out > 0 ? `${money(day.out)} spent` : due > 0 ? `${money(due)} due` : day.pay ? `${money(day.pay.amount)} pay` : day.in > 0 ? `${money(day.in)} in` : id <= today ? 'nothing spent' : 'nothing due' };
+        return { name: dayLabel(id, today), figure: day.out > 0 ? `${money(day.out)} spent` : due > 0 ? `${money(due)} due` : day.pay ? `${money(day.pay.amount)} pay${day.pay.landed ? '' : ' expected'}` : day.in > 0 ? `${money(day.in)} in` : id <= today ? 'nothing spent' : 'nothing due' };
       }
       case 'safe': return { name: 'Safe to spend', figure: '' };
     }
@@ -599,14 +602,14 @@ export function buildLinks(data: LinkData): Links {
         const late = day.bills.some(b => b.state === 'late');
         const figure = been || due === 0 && !pay ? (day.out > 0 ? money(day.out) : been ? 'Nothing spent' : 'Nothing due') : due > 0 ? money(due) : `+${money(pay!.amount)}`;
         const note = been ? [day.out > 0 && `spent${id === today ? ' so far' : ''}`, mine > 0 && plural(mine, 'payment')].filter(Boolean).join(', ')
-          : due > 0 ? 'due' : pay ? (pay.payslipId ? 'pay' : 'pay expected') : '';
+          : due > 0 ? 'due' : pay ? 'pay expected' : '';
         return {
           name, figure, note,
           more: [
             day.bankHoliday,
             day.off?.label,
             been && due > 0 && `${money(due)} ${late ? 'late' : 'due'}`,
-            pay && (been || due > 0) && `${money(pay.amount)} pay${pay.payslipId ? '' : ' expected'}`,
+            pay && (been || due > 0) && `${money(pay.amount)} pay${pay.landed ? '' : ' expected'}`,
             day.in > 0 && !pay && `${money(day.in)} in`,
             day.left !== null && `${money(day.left)} left after it, before everyday spending`,
           ].filter(Boolean).join(' · ') || undefined,

@@ -12,7 +12,7 @@
 import type { BankAccount, FinanceSettings, MockTransaction, RecurringBill } from './types';
 import { scheduleBills, type BillEvidence, type BillOccurrence } from './bill-schedule';
 import { epochDay, isoOfEpochDay } from './dates';
-import { paydaysBetween, paydaysPerYear, type PaydayOptions } from './payday';
+import { paydaysAwaited, paydaysBetween, paydaysPerYear, payReachDays, type PaydayOptions } from './payday';
 import { isActiveRecurring, isTransferLike } from './recurring-detection';
 
 export interface ForecastPoint {
@@ -47,11 +47,12 @@ export interface BalanceForecastInput {
     bankHolidays: readonly string[];
     /** Take-home pay for a year; each payday is an equal share of it. */
     annualNetPay: number;
+    /** The paydays the bank already shows pay for (`paydaysMet`). It is in the balances, so it is not added again. */
+    met?: readonly string[];
   };
   /**
-   * The ledger, with confirmed transfers already removed. Pay that has landed
-   * a few days early is already in the balances, and is read from here so it
-   * is not added again.
+   * The ledger, with confirmed transfers already removed. Pay with no payslip
+   * to know it by, landed a few days early, is read from here.
    */
   transactions: readonly MockTransaction[];
 }
@@ -190,13 +191,15 @@ export const forecastBalance = (input: BalanceForecastInput): BalanceForecast =>
   const payModelled = share !== undefined && share > 0;
   const payPence = payModelled ? share : 0;
   if (payModelled) {
-    const paydays = paydaysBetween(paySchedule, opts, input.today, lastDate, bankHolidays);
+    const paydays = paydaysAwaited(paydaysBetween(paySchedule, opts, input.today, lastDate, bankHolidays), input.payday.met ?? [], paySchedule);
     // If a pay-sized credit has arrived since PAY_EARLY_DAYS before the coming payday, that pay is in the
-    // balances already. The range is empty until the payday is that close. Only the first payday is checked:
-    // a credit can only be early for it.
+    // balances already. Earlier than that it has to be nearly a whole pay, so a large refund is not taken for
+    // one: half of one and a half is three quarters. The range is empty until the payday is that close. Only
+    // the first payday is checked: a credit can only be early for it.
     const firstDay = paydays.length > 0 ? epochDay(paydays[0]) : undefined;
-    const alreadyLanded = firstDay !== undefined
-      && payLandedBetween(input.transactions, cashIds, isoOfEpochDay(firstDay - PAY_EARLY_DAYS), input.today, toPounds(payPence));
+    const landedSince = (daysBefore: number, pay: number) => firstDay !== undefined
+      && payLandedBetween(input.transactions, cashIds, isoOfEpochDay(firstDay - daysBefore), input.today, toPounds(pay));
+    const alreadyLanded = landedSince(PAY_EARLY_DAYS, payPence) || landedSince(payReachDays(paySchedule), payPence * 1.5);
     for (const date of paydays) {
       if (alreadyLanded && date === paydays[0]) continue;
       events.push({ date, kind: 'pay', amount: toPounds(payPence), label: 'Pay' });

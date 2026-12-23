@@ -84,7 +84,7 @@ describe('moneyTicks, axisMoney and sharePercent', () => {
     expect(moneyTicks(Number.NaN)).toEqual([]);
   });
   it('labels money and shares briefly', () => {
-    expect([axisMoney(0), axisMoney(800), axisMoney(2000), axisMoney(2500)]).toEqual(['£0', '£800', '£2k', '£2.5k']);
+    expect([axisMoney(0), axisMoney(800), axisMoney(2000), axisMoney(2500), axisMoney(-80)]).toEqual(['£0', '£800', '£2k', '£2.5k', '−£80']);
     expect([sharePercent(71.6), sharePercent(0.3), sharePercent(0)]).toEqual(['72%', '<1%', '0%']);
   });
 });

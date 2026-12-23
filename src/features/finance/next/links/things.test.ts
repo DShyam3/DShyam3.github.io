@@ -49,7 +49,7 @@ const data = (more: Partial<LinkData> = {}): LinkData => ({
     bill('b5', 'Old gym', 20, { status: 'inactive' }),
   ],
   billsReady: true,
-  budgetCategories, budgets: buildBudgets(budgetCategories, b => b.budgeted, split, '2026-12-22'), goals: [goal], debts, payslips: [slip], payslipPayments: new Map([['p1', 't6']]),
+  budgetCategories, budgets: buildBudgets(budgetCategories, b => b.budgeted, split, '2026-12-22'), goals: [goal], debts, payslips: [slip], payslipPayments: new Map([['p1', 't6']]), received: [],
   pay: { schedule: 'monthly_date', opts: { payDayOfMonth: 24 }, bankHolidays: [], annualNetPay: 24_000 },
   daysOff: [{ id: 'h', startDate: '2026-12-29', endDate: '2026-12-29', occasion: 'Christmas break', count: 1 }], bankHolidays: { '2026-12-25': 'Christmas Day' },
   ...more,

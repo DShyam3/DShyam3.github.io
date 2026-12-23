@@ -81,7 +81,7 @@ import type {
   InvestmentImportProvider,
 } from '@/lib/finance';
 
-/** The line under each section's title. Today, Spending and Income & tax word their own. */
+/** The line under each section's title. Today, Spending and Income word their own. */
 const SUBTITLES: Partial<Record<SurfaceKey, string>> = {
   wealth: 'What you own, less what you owe',
   plan: 'What you are saving for, and what comes next',
@@ -596,7 +596,7 @@ function FinanceView() {
   // Keep deep links intact while Supabase restores the saved session.
   if (isAuthLoading) {
     return (
-      <AppShell title="Finance" subtitle="Income & tax">
+      <AppShell title="Finance" subtitle="Personal finance">
         <div role="status" className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
           <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
           Loading finance…
@@ -649,7 +649,7 @@ function FinanceView() {
       )}
       {profiles.length > 1 && (
         <Select value={profileId ?? undefined} onValueChange={setProfileId}>
-          <SelectTrigger aria-label="Profile" className="h-11 w-auto shrink-0 gap-2 rounded-full border-transparent bg-card px-3 text-sm shadow-card max-sm:[&_[data-profile-name]]:sr-only">
+          <SelectTrigger aria-label="Profile" className="h-11 w-auto shrink-0 gap-2 rounded-full border-transparent bg-card px-3 text-sm shadow-card max-sm:[&_[data-profile-name]]:sr-only lg:max-xl:[&_[data-profile-name]]:sr-only">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -683,7 +683,7 @@ function FinanceView() {
         subtitle="Personal finance"
         bottomBar={<FinanceBottomNav active={activeSurface} onAdd={usable ? askToAdd : undefined} />}
         toolbar={(
-          <div className="wide-only flex items-center justify-between gap-4">
+          <div className="wide-only flex items-center justify-between gap-2 xl:gap-4">
             <FinanceTopNav active={activeSurface} />
             <div className="flex items-center gap-2">
               {loadingDb && (
@@ -694,7 +694,7 @@ function FinanceView() {
               )}
               {controls}
               <Button variant="outline" size="icon" disabled={!usable} onClick={() => setExporting(true)} aria-label="Export" title="Export" className="border-transparent bg-card shadow-card"><Download aria-hidden="true" /></Button>
-              <Button className="h-11" disabled={!usable} onClick={askToAdd}><Plus aria-hidden="true" />Add</Button>
+              <Button className="h-11 shrink-0" disabled={!usable} onClick={askToAdd}><Plus aria-hidden="true" /><span className="max-xl:sr-only">Add</span></Button>
             </div>
           </div>
         )}

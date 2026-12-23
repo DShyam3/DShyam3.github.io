@@ -363,17 +363,21 @@ describe('forecastBalance pay', () => {
     expect(balanceOn(early, '2026-10-23')).toBe(3500);
     expect(early.endBalance).toBe(6000);
   });
-  it('looks back five days before the coming payday, no further', () => {
+  it('takes half a pay up to five days early, nearly a whole one up to thirteen, and nothing before that', () => {
     const input = { today: '2026-10-22', days: 3, payday: monthlyPay(30000) };
-    expect(ready({ ...input, transactions: [credit('2026-10-18', 2500)] }).events).toEqual([]);
-    expect(ready({ ...input, transactions: [credit('2026-10-17', 2500)] }).events.map(event => event.date)).toEqual(['2026-10-23']);
+    const dates = (date: string, amount: number) => ready({ ...input, transactions: [credit(date, amount)] }).events.map(event => event.date);
+    expect(dates('2026-10-18', 1250)).toEqual([]);
+    expect(dates('2026-10-17', 1250)).toEqual(['2026-10-23']);
+    expect(dates('2026-10-17', 1874)).toEqual(['2026-10-23']);
+    expect(dates('2026-10-10', 1875)).toEqual([]);
+    expect(dates('2026-10-09', 2500)).toEqual(['2026-10-23']);
   });
   it('does not let the last period\'s pay, arriving a day late, suppress the next payday', () => {
     // The 23rd October payday arrived on Saturday the 24th; the next is Wednesday 25 November.
     const forecast = ready({ today: '2026-10-24', days: 40, payday: monthlyPay(30000), transactions: [credit('2026-10-24', 2500)] });
     expect(forecast.events.map(event => event.date)).toEqual(['2026-11-25']);
     // A credit that long before the payday is not looked at.
-    const earlier = ready({ today: '2026-11-19', days: 10, payday: monthlyPay(30000), transactions: [credit('2026-11-19', 2500)] });
+    const earlier = ready({ today: '2026-11-11', days: 15, payday: monthlyPay(30000), transactions: [credit('2026-11-11', 2500)] });
     expect(earlier.events.map(event => event.date)).toEqual(['2026-11-25']);
   });
   it('handles weekly pay: Thursday\'s credit is Friday\'s pay, Saturday\'s is last Friday\'s', () => {

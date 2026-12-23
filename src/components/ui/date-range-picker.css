@@ -1,5 +1,5 @@
 /* Date Range Picker (snap + fade) — ported from designbookmark.com/motion-src/date-range/range.css
-   Adapted to Sovereign Folio tokens, Doto/Space Mono typography, 4px spacing grid,
+   Adapted to Sovereign Folio tokens and the site's own type, 4px spacing grid,
    4.5:1 contrast floor, 44px coarse-pointer touch targets, and prefers-reduced-motion. */
 
 .drp-root {
@@ -21,10 +21,9 @@
 }
 
 .drp-title {
-  font-family: var(--font-matrix);
-  font-size: 1rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
   color: hsl(var(--foreground));
 }
 
@@ -37,21 +36,20 @@
 .drp-arrow {
   width: 32px;
   height: 32px;
-  border: 1px solid hsl(var(--border) / 0.6);
+  border: 0;
   border-radius: 9999px;
-  background: hsl(var(--secondary) / 0.5);
+  background: transparent;
   color: hsl(var(--foreground));
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  transition: background-color 150ms ease;
   -webkit-tap-highlight-color: transparent;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .drp-arrow:hover:not(:disabled) {
-    background: hsl(var(--accent));
-    border-color: hsl(var(--primary) / 0.4);
+    background: hsl(var(--muted));
   }
 }
 
@@ -103,6 +101,8 @@
   left: 0;
   top: 0;
   height: 36px;
+  /* Round on every row, as the bars on the other calendars are. */
+  border-radius: 9999px;
   background: hsl(var(--primary) / 0.16);
   opacity: 0;
   will-change: transform, width, opacity;
@@ -119,23 +119,11 @@
   color: hsl(var(--primary-foreground));
   display: grid;
   place-items: center;
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   visibility: hidden;
   will-change: transform, clip-path;
-}
-
-.drp-dot[data-today='true']::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 4px;
-  width: 4px;
-  height: 4px;
-  transform: translateX(-50%);
-  border-radius: 9999px;
-  background: hsl(var(--primary-foreground));
 }
 
 .drp-day {
@@ -149,8 +137,8 @@
   place-items: center;
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.8125rem;
-  font-weight: 500;
+  font-size: 0.875rem;
+  font-weight: 400;
   color: hsl(var(--foreground));
   font-variant-numeric: tabular-nums;
   transition: color 190ms cubic-bezier(0.55, 0.055, 0.675, 0.19);
@@ -169,16 +157,9 @@
   cursor: default;
 }
 
-.drp-day[data-today='true']::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: 4px;
-  width: 4px;
-  height: 4px;
-  transform: translateX(-50%);
-  border-radius: 9999px;
-  background: hsl(var(--primary));
+.drp-day[data-today='true'] {
+  color: hsl(var(--primary));
+  font-weight: 700;
 }
 
 .drp-day:focus-visible {

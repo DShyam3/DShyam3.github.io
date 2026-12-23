@@ -21,7 +21,7 @@ import { People } from './People';
 import { SetupSheet } from './SetupSheet';
 import { incomeSubFromPath } from './paths';
 
-/** The Income & tax pages. The finance shell draws their title and sub tabs. */
+/** The Income pages. The finance shell draws their title and sub tabs. */
 export default function IncomePage({ onMoreSettings }: { onMoreSettings: () => void }) {
   const { pathname } = useLocation();
   const sub = incomeSubFromPath(pathname);

@@ -1,43 +1,46 @@
 # State
-Updated 2026-12-23. Branch `claude/finance-five-tabs`, pushed to `main`.
+Updated 2026-12-23. Branch `claude/finance-five-tabs`. Spending is on `main`; the round below is not committed.
 
-## Last closed: Spending on one page, with budget carry-over (on `main`)
+## Last closed: the owner's phone review of Finance (in the tree, NOT committed or live)
+- Site colours and fonts are back: `theme/cards.css` is corners and shadows only. "Income & tax" is now "Income".
+- Pay goes by the bank: `src/lib/finance/pay-received.ts` feeds the calendars, forecast and Safe to spend. Until this is live, December's early pay is counted again from 31 December.
+- Pay is filed as Income by itself; "Is this your pay?" comes on Today, after late bills.
+- All Finance calendars draw from `next/calendar/parts.tsx`: one bar per run of days off, no rings, page turn or dots. The date picker (shared with Travel) follows, and a range can now be picked in the payments filter, which had only ever taken one day.
+- New: a column per extra £10k (`KeptChart.tsx`), one bar with rows for the month's money (`MonthFlow.tsx`), payslip figures that never break.
+- Checked on a local made-up profile only (since deleted): 320, 440 and 1280px, light and dark contrast.
+## Closed before it: Spending on one page, with budget carry-over (on `main`)
 - `next/spending/SpendingPage.tsx`: months, categories, shops and payments narrow each other. `BudgetsPage.tsx` replaces the old Budget tab; the row of tabs is gone and inner pages lead back.
 - `src/lib/finance/budget-carry.ts`: overspending comes off next month, money left over is added, worked out from payments and `budget_history` each time.
 - `20261222230000_finance_budget_history.sql` is on hosted: 21 categories start at December 2026 with the budget they had.
 - `datedBudgets` restarts a category's carry when a rename or line change moves its earlier payments; every budget save goes through `datedBudget`.
-- `reviewer` (Opus) read it twice: 13 findings, then 8 on the fixes; all fixed.
-- Checked on a local made-up profile only (since deleted): 320 to 1360px, light and dark, long names, seven-figure sums, add, edit, rename, delete, a bad amount refused, card links.
 ## Travel release
 - Hosted planner migration `20261221210000` applied. Read-only checks confirmed the migration record and policies in `pg_policies`. Both tables require admin and owner access and deny anonymous access.
 - Local demo checks covered Notes review, pinning at 375 px, scheduling, preview, custom packing, an Inventory camera and signed-in ferry replay. Cross-tab sign-out closed journey details and hid private layers and Planner, including on a static build. Demo records removed.
-- One trip appeared only after reload, cause unknown. A dev reload FinanceSession error did not recur on the static build. Trip previews now exclude local photo locations.
 - Synthetic JPEG passed EXIF extraction. File selection expired. Verify real-file heatmap, hosted privacy and metadata removal (plan 8.F). No personal photos or notes imported.
 - iPhone Safari Simulator covered pinch and labels. Check wheel, Mac Safari trackpad gestures, physical phones, signed-in import and link or track saves live. Fast zoom can outrun tiles. Nearby labels depend on coverage and can miss on coasts. Invalid track fallback has test coverage only.
 ## Finance logos (on `main`)
 - One rounded-square mark across Finance (`MARK_SHAPE`); own transfers wear the bank's logo (`payee-mark.ts`, `usePaymentBank`). The calendar uses them.
-- `merchant-logo-cache` v28 is deployed but has not run: until the owner's next bank sync HMRC keeps its wrong picture and new chains show initials.
+- `merchant-logo-cache` v28 is deployed. The owner said on 2026-12-22 that the logos have all updated; the HMRC picture was not looked at since.
 ## Live since 2026-12-22, still open
 - `20261222120000_finance_transaction_splits.sql` is on hosted since 2026-12-23 and matches the local stack; no payment has been split there yet.
-- `supabase db push` had refused while `20261221210000_travel_planner` was not on `main`. It is now, and both Finance files are recorded, so a dry run should list nothing.
 - Small review points left: an added payment says "added" up to a second before its save is confirmed (a failed save then says so); Safe to spend is worked out a second time while its card is open; one month helper exists in three files.
 
 ## Next
-Income on one page. `REHAUL_PLAN.md`, "Finance redesign — what is left", items a to f.
+Commit and push the round above (owner's yes); no build may branch off before that. Then the six goals in `REHAUL_PLAN.md`, "Finance redesign — what is left": mock-ups first, the owner picks, then builds side by side by the file table there.
 
 ## Blockers and owner decisions
-- Owner to run a bank sync; then check `finance_merchant_logos` for HMRC and the new chains.
 - Owner to pick the price source for investments (blocks Net worth).
 - Owner: Supabase's Postgres minor upgrade from the dashboard. Not offered on 2026-12-21; raise again from January 2027 with a fresh copy. Afterwards `supabase link`, then rebuild the local stack.
 - Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top shops on Shops.
 - Owner's yes needed to delete 19 unused Finance PDFs (1.75 MB, same MD5 as payslip PDFs in use). Nothing deleted.
 - Owner must supply the employer pension amounts for three hosted payslips this tax year; they are pictures with no employer share.
 ## Not checked
-- The new Finance pages and logos with the owner's real data, in Safari, or on a real iPhone (touch drag on the leave calendar, card animations, the calendar's page turn).
+- The new Finance pages and logos with the owner's real data, in Safari, or on a real iPhone (touch drag on the leave calendar, card animations). The pay question and Income filing on real payments, and Travel's date picker after its restyle.
 - Real payslip and broker files through Add; a half day or sick day saved from the new calendar; a statement import saved through Add; recording a transfer on Between profiles.
 - `typecheck:functions` (no edge function changed) and `ship-check`. No `floorplan/` folder in this worktree, so its refresh was not run.
 
 ## Findings
+- After a wrong payslip match is undone, that payer's rows can stay shown as Income until the page is reloaded. Nothing wrong is saved.
 - Matching a part refund to the newest payment of a subscription makes its price look lower, on Bills and in Today's price alerts.
 
 ## Live sections: open items
@@ -60,5 +63,5 @@ Income on one page. `REHAUL_PLAN.md`, "Finance redesign — what is left", items
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| Travel release on top of Money calendar | 2026-12-23 | Clean lint, both typechecks, 4,384 app tests, 187 function tests and build passed. Impeccable source 0. Launch score 92/100, beta only. |
+| Phone review round, on `431b4e12` (one Watchlist commit behind `main`) | 2026-12-23 | lint 0/0, typecheck, 4,425 tests in 253 files, build, Impeccable 0 issues (3 advisories). `reviewer` (Opus): 13 findings, 12 fixed, the last one under Findings. |
 | Spending on one page, on top of the Travel release | 2026-12-23 | lint 0/0, typecheck, 4,415 tests in 252 files, build. Impeccable 0 issues (3 advisories) before the merge. |

@@ -71,13 +71,15 @@ describe('buildBands', () => {
   const lookOf = (months: ReturnType<typeof page>, iso: string) => buildBands(daysOf(months), []).get(iso);
   it('draws the end of last year’s break the way it was left: booked or only suggested', () => {
     const booked = page([holiday('a', '2026-12-29', '2026-12-31')], []);
-    expect([lookOf(booked, '2027-01-02')?.look, lookOf(booked, '2026-12-25')?.look, lookOf(booked, '2027-01-04')]).toEqual(['booked', 'booked', undefined]);
+    expect([lookOf(booked, '2027-01-02')?.look, lookOf(booked, '2026-12-25')?.look, lookOf(booked, '2027-01-04')]).toEqual(['off', 'off', undefined]);
     expect(lookOf(booked, '2027-01-02')?.run).toBe(lookOf(booked, '2026-12-30')?.run);
     expect(lookOf(page([], ['2026-12-29']), '2027-01-02')?.look).toBe('open');
   });
   it('gives a day in a listed break that break’s strip, and an ordinary day none', () => {
     const bands = buildBands(daysOf(calendar()), buildAgenda([row('trip', '2026-03-07', '2026-03-15')], [], calendar()));
-    expect([bands.get('2026-03-10'), bands.get('2026-03-16')]).toEqual([{ run: 'trip', look: 'booked' }, undefined]);
+    expect([bands.get('2026-03-10'), bands.get('2026-03-16')]).toEqual([{ run: 'trip', look: 'off' }, undefined]);
+    // A bank holiday no break covers is a day off by itself.
+    expect([bands.get('2026-05-04'), bands.get('2026-05-03')]).toEqual([{ run: 'bank', look: 'off' }, undefined]);
   });
 });
 

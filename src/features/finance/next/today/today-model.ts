@@ -44,22 +44,3 @@ export const keptTicks = (values: readonly number[]): number[] => {
   for (let i = Math.floor(low / step); i <= Math.ceil(high / step); i++) ticks.push(Math.round(i * step * 100) / 100);
   return ticks;
 };
-
-/**
- * Where each part of the month's money sits, in percent of the drawing's height:
- * a ribbon as thick as its money, in a slot tall enough for its words.
- */
-export const flowSlots = (values: readonly number[], least = 19, gap = 2): { top: number; height: number; ribbon: number }[] => {
-  const all = values.reduce((sum, v) => sum + v, 0);
-  const room = 100 - gap * (values.length - 1);
-  let scale = all > 0 ? room / all : 0;
-  // A small part takes more than its share, which the ribbons give up together so they stay in proportion.
-  while (scale > 0.0001 * (room / all) && values.reduce((sum, v) => sum + Math.max(least, v * scale), 0) > room) scale *= 0.95;
-  const heights = values.map(v => Math.max(least, v * scale));
-  let top = (100 - heights.reduce((sum, h) => sum + h, 0) - gap * (values.length - 1)) / 2;
-  return values.map((v, i) => {
-    const slot = { top, height: heights[i]!, ribbon: v * scale };
-    top += heights[i]! + gap;
-    return slot;
-  });
-};

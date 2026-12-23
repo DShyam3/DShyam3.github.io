@@ -170,26 +170,41 @@ const NEXT_PAYDAY_SEARCH_DAYS = 400;
  * 'bank_holiday'. Defaults and adjustment are those of paydaysBetween.
  * Undefined for an invalid `today`, a schedule this module does not know or
  * options that cannot place a date, so the caller decides what to show instead.
+ * `met` as in paydaysAwaited: pay that came early is not still to come.
  */
 export const nextPayday = (
   schedule: FinanceSettings['paydaySchedule'],
   opts: PaydayOptions,
   today: string,
   bankHolidays: readonly string[],
+  met: readonly string[] = [],
 ): NextPayday | undefined => {
   const todayDay = epochDay(today);
   if (todayDay === undefined) return undefined;
-  const [first] = actualPaydays(schedule ?? 'monthly_date', opts, todayDay, todayDay + NEXT_PAYDAY_SEARCH_DAYS, bankHolidays);
+  const ahead = actualPaydays(schedule ?? 'monthly_date', opts, todayDay, todayDay + NEXT_PAYDAY_SEARCH_DAYS, bankHolidays);
+  const [next] = paydaysAwaited(ahead.map(({ day }) => isoOfEpochDay(day)), met, schedule);
+  const first = ahead.find(({ day }) => isoOfEpochDay(day) === next);
   return first && { date: isoOfEpochDay(first.day), adjusted: first.reason !== null, adjustReason: first.reason };
 };
 
-/** As the forecast's own allowance for pay landing early. */
-const SAME_PAY_DAYS = 5;
+/**
+ * How far from its payday pay can land and still be that payday's: always nearer to it than to the next, taking
+ * the shortest gap the schedule can have. December pay comes well over a week early.
+ */
+export const payReachDays = (schedule: FinanceSettings['paydaySchedule']): number => {
+  switch (schedule) {
+    case 'semimonthly': return 6;
+    case 'biweekly': return 6;
+    case 'weekly': return 3;
+    default: return 13;
+  }
+};
 
-/** The paydays with no payslip yet. One dated a day or two off is the same pay. */
-export const paydaysAwaited = (paydays: readonly string[], payslipDates: readonly string[]): string[] => {
-  const slips = payslipDates.flatMap(date => epochDay(date.slice(0, 10)) ?? []);
-  return paydays.filter(date => !slips.some(slip => Math.abs(slip - epochDay(date)!) <= SAME_PAY_DAYS));
+/** The paydays still to be paid. `met` holds the dates pay is known for, from payslips or the bank. */
+export const paydaysAwaited = (paydays: readonly string[], met: readonly string[], schedule: FinanceSettings['paydaySchedule']): string[] => {
+  const near = payReachDays(schedule);
+  const known = met.flatMap(date => epochDay(date.slice(0, 10)) ?? []);
+  return paydays.filter(date => !known.some(day => Math.abs(day - epochDay(date)!) <= near));
 };
 
 /** How many paydays a year the schedule has. */

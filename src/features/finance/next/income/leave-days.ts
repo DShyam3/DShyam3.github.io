@@ -64,7 +64,7 @@ export const itemOn = (items: readonly AgendaItem[], iso: string): (AgendaItem &
 };
 
 /** One strip of colour behind days that belong together. */
-export interface Band { run: string; look: 'picked' | 'booked' | 'open' | 'sick' }
+export interface Band { run: string; look: 'off' | 'half' | 'open' | 'sick' }
 
 /** The strip each day sits on. */
 export function buildBands(days: readonly CalendarDay[], items: readonly AgendaItem[]): Map<string, Band> {
@@ -74,7 +74,7 @@ export function buildBands(days: readonly CalendarDay[], items: readonly AgendaI
   const close = () => {
     const first = beside[0];
     if (!first) return;
-    const band: Band = { run: `beside-${first.iso}`, look: beside.some(d => d.kind === 'leave' || d.kind === 'half' || d.kind === 'birthday') ? 'booked' : 'open' };
+    const band: Band = { run: `beside-${first.iso}`, look: beside.some(d => d.kind === 'leave' || d.kind === 'half' || d.kind === 'birthday') ? 'off' : 'open' };
     for (const d of beside) bands.set(d.iso, band);
     beside = [];
   };
@@ -82,11 +82,14 @@ export function buildBands(days: readonly CalendarDay[], items: readonly AgendaI
     const item = itemOn(items, day.iso);
     if (item || day.kind === 'sick' || (day.kind === 'free' && !day.around)) {
       close();
-      if (item) bands.set(day.iso, { run: item.key, look: item.kind });
+      if (item) bands.set(day.iso, { run: item.key, look: item.kind === 'booked' ? 'off' : item.kind });
       else if (day.kind === 'sick') bands.set(day.iso, { run: 'sick', look: 'sick' });
+      else if (day.bank) bands.set(day.iso, { run: 'bank', look: 'off' });
     } else beside.push(day);
   }
   close();
+  // Half a day is a lighter one of its own, in a break or not.
+  for (const day of days) if (day.kind === 'half') bands.set(day.iso, { run: `half-${day.iso}`, look: 'half' });
   return bands;
 }
 

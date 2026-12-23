@@ -17,7 +17,7 @@ const input = (more: Partial<MoneyCalendarInput> = {}): MoneyCalendarInput => {
   const bills = more.bills ?? [];
   const evidence = more.evidence ?? new Map<string, string[]>();
   return {
-    today, bills, evidence, ledger: [], payslips: [], daysOff: [], bankHolidays: {},
+    today, bills, evidence, ledger: [], payslips: [], received: [], paySchedule: 'monthly_date', daysOff: [], bankHolidays: {},
     forecast: forecastBalance({
       today, days: 400, accounts, bills, evidence, transactions: [],
       payday: { schedule: 'monthly_date', opts: { payDayOfMonth: 24 }, bankHolidays: [], annualNetPay: 24_000 },
@@ -76,17 +76,29 @@ describe('moneyDays', () => {
   });
 
   it('expects pay on paydays, and shows the payslip instead once there is one', () => {
-    expect(on('2026-12-24').pay).toEqual({ amount: 2000 });
-    expect(on('2027-11-24').pay).toEqual({ amount: 2000 });
-    expect(on('2026-12-24', { payslips: [{ id: 'p', payDate: '2026-12-24', net: 1990 }] }).pay).toEqual({ amount: 1990, payslipId: 'p' });
+    expect(on('2026-12-24').pay).toEqual({ amount: 2000, landed: false });
+    expect(on('2027-11-24').pay).toEqual({ amount: 2000, landed: false });
+    expect(on('2026-12-24', { payslips: [{ id: 'p', payDate: '2026-12-24', net: 1990 }] }).pay).toEqual({ amount: 1990, landed: false, payslipId: 'p' });
   });
 
   it('shows pay once when the payslip is a day off the schedule, and adds up two on one day', () => {
     const early = [{ id: 'p', payDate: '2026-12-23', net: 1990 }];
-    expect([on('2026-12-23', { payslips: early }).pay, on('2026-12-24', { payslips: early }).pay]).toEqual([{ amount: 1990, payslipId: 'p' }, null]);
-    expect(on('2027-01-24', { payslips: early }).pay ?? on('2027-01-22', { payslips: early }).pay).toEqual({ amount: 2000 });
+    expect([on('2026-12-23', { payslips: early }).pay, on('2026-12-24', { payslips: early }).pay]).toEqual([{ amount: 1990, landed: false, payslipId: 'p' }, null]);
+    expect(on('2027-01-24', { payslips: early }).pay ?? on('2027-01-22', { payslips: early }).pay).toEqual({ amount: 2000, landed: false });
     const two = [{ id: 'a', payDate: '2026-12-10', net: 100.1 }, { id: 'b', payDate: '2026-12-10', net: 200.2 }];
-    expect(on('2026-12-10', { payslips: two }).pay).toEqual({ amount: 300.3, payslipId: 'a' });
+    expect(on('2026-12-10', { payslips: two }).pay).toEqual({ amount: 300.3, landed: true, payslipId: 'a' });
+  });
+
+  it('goes by the bank for pay that came before its date', () => {
+    const more = {
+      payslips: [{ id: 'p', payDate: '2026-12-24', net: 1990 }],
+      received: [{ date: '2026-12-18', amount: 1990, paymentId: 't', payslip: { id: 'p', payDate: '2026-12-24' } }],
+    };
+    expect(on('2026-12-18', more).pay).toEqual({ amount: 1990, landed: true, payslipId: 'p' });
+    expect(on('2026-12-24', { ...more, forecast: forecastBalance({
+      today, days: 400, accounts, bills: [], transactions: [],
+      payday: { schedule: 'monthly_date', opts: { payDayOfMonth: 24 }, bankHolidays: [], annualNetPay: 24_000, met: ['2026-12-24'] },
+    }) }).pay).toBeNull();
   });
 
   it('says what is left for two months ahead, and never for a day that has been', () => {

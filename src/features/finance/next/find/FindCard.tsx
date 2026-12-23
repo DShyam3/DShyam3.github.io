@@ -19,7 +19,7 @@ const QUESTIONS = ['Safe to spend', 'Active subscriptions', 'Top merchants this 
 
 const PAGES = [
   ...SURFACES.flatMap(surface => surface.tabs.map(tab => ({ label: TAB_LABELS[tab], in: surface.label, to: pathForTab(tab) }))),
-  ...INCOME_SUBTABS.filter(sub => sub.key).map(sub => ({ label: sub.label, in: 'Income & tax', to: pathForIncome(sub.key) })),
+  ...INCOME_SUBTABS.filter(sub => sub.key).map(sub => ({ label: sub.label, in: 'Income', to: pathForIncome(sub.key) })),
 ];
 
 const KIND: Record<ThingKind, string> = {

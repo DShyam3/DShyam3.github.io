@@ -10,9 +10,11 @@ export function useSafeToSpend() {
   const balance = useBalanceForecast();
   const { forecast, exclusionsUnreliable } = balance;
   const today = toISODate(new Date());
-  // Without all three, a bill the bank has already taken would show as late or still to pay.
+  // Without these, a bill the bank has already taken would show as late or still to pay.
   const noBills = unloaded.includes('transactions') ? 'Payments did not load'
     : unloaded.includes('recurring_bills') ? 'Bills did not load'
+    // Pay that came early would be added again on its payday.
+    : unloaded.includes('payslips') || unloaded.includes('payslip_reconciliations') ? 'Payslips did not load'
     : !balance.ready ? 'Bills and payments did not refresh'
     : exclusionsUnreliable ? 'Transfers did not load' : null;
   // An empty account list or a missing payday would still add up to a figure, and a wrong one.

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toISODate } from '@/lib/finance/dates';
 import { resolveBankHolidaysForYear } from '@/lib/finance/holiday-bank';
+import { paydaysMet } from '@/lib/finance/pay-received';
 import { getNormalizedHolidays } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useFinanceTotals } from '../../useFinanceTotals';
@@ -31,7 +32,7 @@ export function LinksProvider({ actions, ready, children }: {
 }) {
   const {
     mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
-    budgetCategories, budgets, goals, debts, payslips, payslipReconciliations, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap,
+    budgetCategories, budgets, goals, debts, payslips, payslipPayments, received, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap,
   } = useFinanceData();
   const { results } = useFinanceTotals();
   const annualNetPay = results.netTakeHome;
@@ -62,12 +63,14 @@ export function LinksProvider({ actions, ready, children }: {
         goals,
         debts,
         payslips,
-        payslipPayments: new Map(payslipReconciliations.map(r => [r.payslipId, r.transactionId])),
+        payslipPayments,
+        received: received.pays,
         pay: {
           schedule: settings.paydaySchedule,
           opts: { payDayOfMonth: settings.payDayOfMonth, weekday: settings.paydayWeekday, biweeklyAnchor: settings.paydayBiweeklyAnchor },
           bankHolidays: Object.keys(bankHolidays),
           annualNetPay,
+          met: paydaysMet(received.pays),
         },
         daysOff: getNormalizedHolidays(settings, holidayDefaults),
         bankHolidays,
@@ -75,7 +78,7 @@ export function LinksProvider({ actions, ready, children }: {
     };
   }, [
     today, mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankOf, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
-    budgetCategories, budgets, goals, debts, payslips, payslipReconciliations, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap, annualNetPay,
+    budgetCategories, budgets, goals, debts, payslips, payslipPayments, received, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap, annualNetPay,
   ]);
 
   const { pathname, search, hash, state, key: entry } = useLocation();

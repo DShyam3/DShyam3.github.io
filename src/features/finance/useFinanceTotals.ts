@@ -17,6 +17,7 @@ import { useFinanceData } from './FinanceDataContext';
 import { settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { toISODate } from '@/lib/finance/dates';
 import { billsThisMonth, makeBudgetMath } from './finance-defaults';
+import { paydaysMet } from '@/lib/finance/pay-received';
 import { calculateFinance, getNextPaydayDetails } from './finance-calcs';
 
 export function useFinanceTotals() {
@@ -28,6 +29,7 @@ export function useFinanceTotals() {
     recurrings,
     debts,
     bankHolidaysList,
+    received,
     breakdownRateMode,
     unloaded,
     budgets,
@@ -54,7 +56,7 @@ export function useFinanceTotals() {
         : breakdownRateMode === 'including_leave'
         ? results.workingDaysIncludingLeave
         : results.workingDaysExcludingLeave;
-    const nextPayday = getNextPaydayDetails(settings, bankHolidaysList);
+    const nextPayday = getNextPaydayDetails(settings, bankHolidaysList, paydaysMet(received.pays));
     const totalBudget = budgetCategories.reduce((sum, cat) => sum + getCategoryBudget(cat), 0);
     /** Needs and wants this month, with what earlier months left or overspent. `amount` alone says whether one is set. */
     const spendingBudget = budgets.spending(toISODate(new Date()).slice(0, 7));
@@ -114,6 +116,7 @@ export function useFinanceTotals() {
     recurrings,
     debts,
     bankHolidaysList,
+    received,
     breakdownRateMode,
     budgetFailed,
     budgets,
