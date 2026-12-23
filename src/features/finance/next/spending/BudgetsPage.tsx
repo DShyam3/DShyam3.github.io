@@ -21,7 +21,7 @@ import { PageHead } from '../PageHead';
 import { CARD, FIGURE } from '../ui';
 import { CategoryForm, GROUPS, LineForm, type Plan } from './BudgetForms';
 import { BudgetBar, BudgetLine, BudgetPanel, BudgetRow, focusRow, rowOf, type CategoryMonth } from './BudgetRow';
-import { asTyped, effectOf, glance, pounds, signed, withCategory, withLine, withLines, type CategoryEdit, type LineEdit } from './budgets-model';
+import { asTyped, effectOf, glance, inOrder, pounds, signed, withCategory, withLine, withLines, type CategoryEdit, type LineEdit } from './budgets-model';
 
 type Editing =
   | { kind: 'category'; category: BudgetCategory | null }
@@ -84,7 +84,8 @@ export default function BudgetsPage() {
   };
   /** `focus` is the row to go back to: the button that was pressed goes. */
   const saveAmounts = async (focus: string) => {
-    focusRow(focus);
+    // A first budget moves its row up the list, and taking one away moves it down.
+    focusRow(focus, changes.some(row => row.category.id === focus && (row.was.amount > 0) !== (row.budget.amount > 0)));
     const amounts = new Map(changes.map(row => [row.category.id, row.budget.amount]));
     const [only] = changes;
     const saved = await save(
@@ -144,7 +145,7 @@ export default function BudgetsPage() {
 
   const cards = new Map(GROUPS.map(([key, label]) => {
     // One with no group counts as spending, so it is listed with the first of them.
-    const group = rows.filter(row => (row.category.group ?? 'needs') === key);
+    const group = inOrder(rows.filter(row => (row.category.group ?? 'needs') === key));
     return [key, group.length > 0 && (
       <section aria-label={label} className={cn(CARD, 'min-w-0 p-5 sm:p-6')}>
         <h2 className="flex items-baseline justify-between gap-3 text-base font-bold">{label}<span className="text-sm font-normal tabular-nums text-muted-foreground">{groupNote(key, group)}</span></h2>

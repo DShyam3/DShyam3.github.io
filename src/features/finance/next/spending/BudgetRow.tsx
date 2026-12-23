@@ -93,16 +93,17 @@ export function BudgetRow({ row: { category, budget, spent, usual }, month, unkn
 }
 
 const SMALL_LINK = cn('inline-flex min-h-11 items-center justify-end rounded text-xs text-muted-foreground underline decoration-border underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground', FOCUS);
-const Was = ({ now, was }: { now: number; was: number }) => (now === was ? null : <span className="text-xs text-muted-foreground">was <span className="whitespace-nowrap">{pounds(was)}</span></span>);
-const SUMS = 'grid grid-cols-[minmax(0,1fr)_auto_4.5rem] items-center gap-x-3';
+const Was = ({ now, was }: { now: number; was: number }) => (now === was ? null : <span className="whitespace-nowrap text-xs text-muted-foreground">was {pounds(was)}</span>);
+// The last column holds "was £280.00" from the start, so the amounts do not shift when it shows.
+const SUMS = 'grid grid-cols-[minmax(0,1fr)_auto_minmax(4.5rem,auto)] items-center gap-x-3 [@container(min-width:24rem)]:grid-cols-[minmax(0,1fr)_auto_minmax(5.5rem,auto)]';
 
-/** One line of the sum: what it is, the amount, and what can be done about it. */
+/** One line of the sum: what it is, the amount, and what can be done about it. On the narrowest phones a result has its label on a line of its own. */
 function Sum({ label, amount, bad, strong, children }: { label: string; amount: string; bad?: boolean; strong?: boolean; children?: ReactNode }) {
   return (
-    <div className="contents">
-      <dt className="py-1 text-sm">{label}</dt>
+    <div className={strong ? 'col-span-3 flex flex-wrap items-center justify-end gap-x-3 [@container(min-width:24rem)]:contents' : 'contents'}>
+      <dt className={cn('text-sm', strong ? 'w-full pt-1 [@container(min-width:24rem)]:w-auto [@container(min-width:24rem)]:py-1' : 'py-1')}>{label}</dt>
       <dd className={cn('text-right font-bold tabular-nums', strong ? 'text-base' : 'text-sm', bad && 'text-destructive')}>{amount}</dd>
-      <dd className="flex min-h-9 items-center justify-end text-right tabular-nums">{children}</dd>
+      <dd className="flex min-h-9 min-w-[4.5rem] items-center justify-end text-right tabular-nums">{children}</dd>
     </div>
   );
 }
@@ -171,7 +172,7 @@ export function BudgetPanel({ row: { category, budget, was, spent, usual }, mont
             {!unknown && (
               <>
                 {budget.carried !== 0 && (
-                  <Sum label={`From ${nameOf(month, -1)}`} amount={signed(budget.carried, formatGBP)}>
+                  <Sum label={`From ${nameOf(month, -1).slice(0, 3)}`} amount={signed(budget.carried, formatGBP)}>
                     {was.carried !== 0 && <button type="button" onClick={onForget} aria-label="Forget earlier months" className={SMALL_LINK}>Forget</button>}
                   </Sum>
                 )}

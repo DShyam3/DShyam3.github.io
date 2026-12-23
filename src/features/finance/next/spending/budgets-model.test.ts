@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildBudgets, datedBudgets } from '@/lib/finance/budget-carry';
 import type { BudgetCategory, MockTransaction } from '../../finance-types';
-import { amountIn, asTyped, effectOf, glance, lineAmount, pounds, signed, withCategory, withLine } from './budgets-model';
+import { amountIn, asTyped, effectOf, glance, inOrder, lineAmount, pounds, signed, withCategory, withLine } from './budgets-model';
 
 const food: BudgetCategory = { id: 'food', name: 'Food', budgeted: 300, group: 'needs', items: [{ id: 'g', name: 'Groceries', budgeted: 0, spent: 250 }], history: [{ from: '2026-11', amount: 300 }] };
 const pots: BudgetCategory = { id: 'pots', name: 'Pots', budgeted: 0, group: 'savings', items: [] };
@@ -38,6 +38,18 @@ describe('effectOf', () => {
   });
   it('says nothing when no payment moves', () => {
     expect(effectOf(data, withCategory(all, food, { name: 'Food', group: 'wants' }), '2026-12')).toBe('');
+  });
+});
+
+describe('inOrder', () => {
+  const row = (id: string, saved: number, spent: number, tried = saved) => ({ id, was: { amount: saved }, budget: { amount: tried }, spent });
+  const ids = (rows: { id: string }[]) => inOrder(rows as ReturnType<typeof row>[]).map(r => r.id);
+  it('puts budgets first, then spending with none, then empty ones, and keeps the order within each', () => {
+    expect(ids([row('empty', 0, 0), row('climbing', 0, 45), row('house', 950, 0), row('pets', 0, 0), row('food', 300, 210), row('gifts', 0, 5)]))
+      .toEqual(['house', 'food', 'climbing', 'gifts', 'empty', 'pets']);
+  });
+  it('does not move a row while an amount is only being tried', () => {
+    expect(ids([row('food', 300, 210, 0), row('climbing', 0, 45, 50)])).toEqual(['food', 'climbing']);
   });
 });
 

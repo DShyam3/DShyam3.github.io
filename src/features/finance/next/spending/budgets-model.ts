@@ -46,6 +46,12 @@ export function effectOf(
   ].filter(Boolean).join(' ');
 }
 
+/** Budgeted first, then spent on with no budget, then empty, each as the owner has them. By what is saved, so a row holds still while an amount is tried. */
+export function inOrder<R extends { was: { amount: number }; spent: number }>(rows: readonly R[]): R[] {
+  const rank = (row: R) => (row.was.amount > 0 ? 0 : row.spent > 0 ? 1 : 2);
+  return [...rows].sort((a, b) => rank(a) - rank(b));
+}
+
 /** An amount as typed. Blank is nought, and null is not an amount. */
 export const amountIn = (text: string): number | null => (text.trim() ? poundsOf(text) : 0);
 export const asTyped = (amount: number): string => (Number.isInteger(amount) ? String(amount) : amount.toFixed(2));
