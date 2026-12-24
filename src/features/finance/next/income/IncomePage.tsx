@@ -22,7 +22,7 @@ import { SetupSheet } from './SetupSheet';
 import { incomeSubFromPath } from './paths';
 
 /** The Income pages. The finance shell draws their title and sub tabs. */
-export default function IncomePage({ onMoreSettings }: { onMoreSettings: () => void }) {
+export default function IncomePage() {
   const { pathname } = useLocation();
   const sub = incomeSubFromPath(pathname);
   const {
@@ -115,11 +115,7 @@ export default function IncomePage({ onMoreSettings }: { onMoreSettings: () => v
         onOpenPdf={p => void openPdf(p)}
         onCloseAutoFocus={focusReturnRow}
       />
-      <SetupSheet
-        open={setupOpen}
-        onOpenChange={setSetupOpen}
-        onMoreSettings={() => { setSetupOpen(false); onMoreSettings(); }}
-      />
+      <SetupSheet open={setupOpen} onOpenChange={setSetupOpen} />
       {deleteDialog}
     </div>
   );

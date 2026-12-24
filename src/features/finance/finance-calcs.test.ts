@@ -17,7 +17,6 @@ const baseSettings = (overrides: Partial<FinanceSettings> = {}): FinanceSettings
   taxYear: 2026,
   ukRegion: 'england-and-wales',
   holidaysByUser: {},
-  activeSavingsTypes: [],
   birthdayLeaveEnabled: false,
   birthdayLeaveRule: 'within_week',
   birthdayMonth: null,

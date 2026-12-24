@@ -7,14 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
-import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { PillCardContent } from '@/components/ui/pill-card';
+import { Sheet } from '@/components/ui/sheet';
 import {
   TrendingUp,
   TrendingDown,
@@ -43,6 +37,7 @@ import {
   Legend
 } from 'recharts';
 import { cn } from '@/lib/utils';
+import { HoldingForm } from '@/features/finance/components/HoldingForm';
 import { InvestmentImportDialog } from '@/features/finance/components/InvestmentImportDialog';
 import { Tile } from '../next/ui';
 import type { ImportedInvestmentActivity, ImportedInvestmentHolding, InvestmentImportProvider } from '@/lib/finance';
@@ -63,21 +58,7 @@ interface InvestmentsTabProps {
   bankAccounts: BankAccount[];
 }
 
-const HOLDING_CATEGORIES = [
-  'Stock',
-  'ETF',
-  'Crypto',
-  'Mutual Fund',
-  'Real Estate',
-  'Cash',
-  'Other'
-] as const;
-
-const UNLINKED_ACCOUNT = '__unlinked__';
-
-type HoldingCategory = typeof HOLDING_CATEGORIES[number];
-
-const CATEGORY_COLORS: Record<HoldingCategory, string> = {
+const CATEGORY_COLORS: Record<InvestmentHolding['category'], string> = {
   Stock: 'hsl(var(--chart-3))',
   ETF: 'hsl(var(--positive))',
   Crypto: 'hsl(var(--chart-5))',
@@ -97,19 +78,9 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
   formatGBP,
   bankAccounts
 }) => {
-  // State for Add/Edit Modal
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  /** The holding card: one being added, one being changed, or shut. */
+  const [form, setForm] = useState<'new' | InvestmentHolding | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
-  const [editingHolding, setEditingHolding] = useState<InvestmentHolding | null>(null);
-
-  // Form State
-  const [formName, setFormName] = useState('');
-  const [formTicker, setFormTicker] = useState('');
-  const [formAccountId, setFormAccountId] = useState<string | undefined>();
-  const [formCategory, setFormCategory] = useState<HoldingCategory>('Stock');
-  const [formShares, setFormShares] = useState(0);
-  const [formAvgPrice, setFormAvgPrice] = useState(0);
-  const [formCurrentPrice, setFormCurrentPrice] = useState(0);
 
   const investmentAccounts = useMemo(
     () => bankAccounts.filter(account => account.type === 'investment'),
@@ -194,7 +165,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
       .map(([name, value]) => ({
         name,
         value,
-        color: CATEGORY_COLORS[name as HoldingCategory] || 'hsl(var(--muted-foreground))'
+        color: CATEGORY_COLORS[name as InvestmentHolding['category']] || 'hsl(var(--muted-foreground))'
       }))
       .filter(item => item.value > 0);
   }, [holdings, portfolioStats.investmentAccountsCash]);
@@ -237,60 +208,6 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
     return data;
   }, [calcInitial, calcMonthly, calcRate, calcYears]);
 
-  // Modal Open Handlers
-  const handleOpenAdd = () => {
-    setEditingHolding(null);
-    setFormName('');
-    setFormTicker('');
-    setFormAccountId(undefined);
-    setFormCategory('Stock');
-    setFormShares(0);
-    setFormAvgPrice(0);
-    setFormCurrentPrice(0);
-    setIsModalOpen(true);
-  };
-
-  const handleOpenEdit = (holding: InvestmentHolding) => {
-    setEditingHolding(holding);
-    setFormName(holding.name);
-    setFormTicker(holding.ticker || '');
-    setFormAccountId(holding.accountId);
-    setFormCategory(holding.category);
-    setFormShares(holding.shares);
-    setFormAvgPrice(holding.avgPrice);
-    setFormCurrentPrice(holding.currentPrice);
-    setIsModalOpen(true);
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (
-      !formName.trim()
-      || !Number.isFinite(formShares) || formShares <= 0
-      || !Number.isFinite(formAvgPrice) || formAvgPrice < 0
-      || !Number.isFinite(formCurrentPrice) || formCurrentPrice < 0
-    ) return;
-
-    const data = {
-      name: formName,
-      ticker: formTicker.toUpperCase() || undefined,
-      accountId: formAccountId,
-      category: formCategory,
-      shares: Number(formShares),
-      avgPrice: Number(formAvgPrice),
-      costBasisKnown: true,
-      currentPrice: Number(formCurrentPrice),
-      currentPriceKnown: true,
-    };
-
-    if (editingHolding) {
-      void onEditHolding({ ...data, id: editingHolding.id });
-    } else {
-      void onAddHolding(data);
-    }
-    setIsModalOpen(false);
-  };
-
   const { comparableHoldings } = portfolioStats;
   const gain = (value: number, words: (value: number) => string) => (comparableHoldings === 0 ? '–' : `${value > 0 ? '+' : ''}${words(value)}`);
   const gainDetail = comparableHoldings === 0 ? (holdings.length === 0 ? 'No holdings yet' : 'Needs a cost and a price')
@@ -312,7 +229,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
             <Upload className="h-3.5 w-3.5" /> Import CSV
           </Button>
           <Button
-            onClick={handleOpenAdd}
+            onClick={() => setForm('new')}
             size="sm"
           >
             <Plus className="h-3.5 w-3.5" /> Add asset
@@ -419,7 +336,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
                           <td className="py-3 text-center">
                             <div className="flex items-center justify-center gap-1 card-actions transition-opacity">
                               <Button
-                                onClick={() => handleOpenEdit(h)}
+                                onClick={() => setForm(h)}
                                 aria-label={`Edit ${h.name}`}
                                 variant="ghost"
                                 size="icon"
@@ -766,146 +683,22 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
         onImport={onImportHoldings}
       />
 
-      {/* 4. ADD & EDIT HOLDING MODAL DIALOG */}
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <PillCardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <DialogHeader>
-              <DialogTitle>
-                {editingHolding ? 'Edit Holding Asset' : 'Add Holding Asset'}
-              </DialogTitle>
-              <DialogDescription>
-                Track an investment asset in your portfolio.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-4 py-2 text-xs">
-              <div className="space-y-2">
-                <Label htmlFor="holding-name" className="text-foreground">Asset Name</Label>
-                <Input
-                  id="holding-name"
-                  placeholder="e.g. S&P 500 ETF, Apple Inc., Bitcoin"
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="holding-ticker" className="text-foreground">Ticker Symbol (Optional)</Label>
-                  <Input
-                    id="holding-ticker"
-                    placeholder="e.g. VOO, AAPL, BTC"
-                    value={formTicker}
-                    onChange={(e) => setFormTicker(e.target.value)}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="holding-category" className="text-foreground">Asset Class / Category</Label>
-                  <Select
-                    value={formCategory}
-                    onValueChange={(val) => setFormCategory(val as HoldingCategory)}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select Category" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-card">
-                      {HOLDING_CATEGORIES.map((cat) => (
-                        <SelectItem key={cat} value={cat} className="text-xs focus:bg-muted">
-                          {cat}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="holding-account" className="text-foreground">Investment Account (Optional)</Label>
-                <Select
-                  value={formAccountId ?? UNLINKED_ACCOUNT}
-                  onValueChange={(value) => setFormAccountId(value === UNLINKED_ACCOUNT ? undefined : value)}
-                >
-                  <SelectTrigger id="holding-account">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="bg-card">
-                    <SelectItem value={UNLINKED_ACCOUNT} className="text-xs focus:bg-muted">No linked account</SelectItem>
-                    {investmentAccounts.map((account) => (
-                      <SelectItem key={account.id} value={account.id} className="text-xs focus:bg-muted">
-                        {account.name}{account.issuer ? ` · ${account.issuer}` : ''}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">
-                  Add an Investment account in Accounts to link it.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="holding-shares" className="text-foreground">Shares / Quantity Owned</Label>
-                <Input
-                  id="holding-shares"
-                  type="number"
-                  step="any"
-                  placeholder="0.00"
-                  value={formShares === 0 ? '' : formShares}
-                  onChange={(e) => setFormShares(Number(e.target.value))}
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="holding-avg-price" className="text-foreground">Average Buy Price per Share (£)</Label>
-                  <Input
-                    id="holding-avg-price"
-                    type="number"
-                    step="any"
-                    placeholder="0.00"
-                    value={formAvgPrice === 0 ? '' : formAvgPrice}
-                    onChange={(e) => setFormAvgPrice(Number(e.target.value))}
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="holding-curr-price" className="text-foreground">Current Price per Share (£)</Label>
-                  <Input
-                    id="holding-curr-price"
-                    type="number"
-                    step="any"
-                    placeholder="0.00"
-                    value={formCurrentPrice === 0 ? '' : formCurrentPrice}
-                    onChange={(e) => setFormCurrentPrice(Number(e.target.value))}
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-
-            <DialogFooter className="pt-2">
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => setIsModalOpen(false)}
-                className="text-xs hover:bg-muted"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                className="hover:bg-primary/95"
-              >
-                {editingHolding ? 'Save Changes' : 'Add Asset'}
-              </Button>
-            </DialogFooter>
-          </form>
+      <Sheet open={form !== null} onOpenChange={open => { if (!open) setForm(null); }}>
+        <PillCardContent aria-describedby={undefined}>
+          {form && (
+            <HoldingForm
+              holding={form === 'new' ? null : form}
+              accounts={investmentAccounts}
+              onSave={typed => {
+                void (form === 'new' ? onAddHolding(typed) : onEditHolding({ ...typed, id: form.id }));
+                setForm(null);
+              }}
+              onClose={() => setForm(null)}
+            />
+          )}
         </PillCardContent>
-      </Dialog>
+      </Sheet>
+
     </div>
   );
 };

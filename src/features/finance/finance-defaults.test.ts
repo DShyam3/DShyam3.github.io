@@ -74,14 +74,23 @@ describe('getCategoryBudget', () => {
   it('counts a savings line the old Budget page kept under spent', () => {
     const line = (id: string, budgeted: number, spent: number) => ({ id, name: id, budgeted, spent });
     const savings: BudgetCategory = { id: 's', name: 'Savings', group: 'savings', budgeted: 0, items: [line('Rainy day', 200, 200), line('ISA', 0, 150)] };
-    expect(makeBudgetMath(undefined, [], []).getCategoryBudget(savings)).toBe(350);
+    expect(makeBudgetMath([], []).getCategoryBudget(savings)).toBe(350);
+  });
+
+  it('lists a ready-made savings line only once it is used', () => {
+    const line = (id: string, more = {}) => ({ id, name: 'Cash ISA', budgeted: 0, spent: 0, ...more });
+    const savings: BudgetCategory = { id: 's', name: 'Savings', group: 'savings', budgeted: 0, items: [] };
+    const listed = (item: ReturnType<typeof line>, bills: RecurringBill[] = []) => makeBudgetMath([], bills).isItemActive(item, savings);
+    expect([line('item_cash_isa'), line('item_cash_isa__p1')].map(item => listed(item))).toEqual([false, false]);
+    expect([line('item_cash_isa', { budgeted: 50 }), line('item_cash_isa', { linkedAccountId: 'a' }), line('item_1798067194980')].map(item => listed(item))).toEqual([true, true, true]);
+    expect(listed(line('item_cash_isa__p1'), [{ linkedBudgetItemId: 'item_cash_isa__p1' } as RecurringBill])).toBe(true);
   });
 
   it('leaves the amount to a goal of the same name while the goal gets money', () => {
     const line = (name: string, budgeted: number) => ({ id: name, name, budgeted, spent: budgeted });
     const savings: BudgetCategory = { id: 's', name: 'Savings', group: 'savings', budgeted: 0, items: [line('Holiday ', 200), line('ISA', 150)] };
     const math = (status: 'active' | 'archived', monthlyContribution = 50, currentAmount = 0) =>
-      makeBudgetMath(undefined, [], [], [{ id: 'g', name: 'holiday', status, targetAmount: 1000, currentAmount, monthlyContribution }]);
+      makeBudgetMath([], [], [{ id: 'g', name: 'holiday', status, targetAmount: 1000, currentAmount, monthlyContribution }]);
     expect(math('active').getCategoryBudget(savings)).toBe(150);
     expect(math('active').isItemActive(savings.items[0]!, savings)).toBe(false);
     expect(math('active').isItemActive(savings.items[0]!, { ...savings, group: 'wants' })).toBe(true);

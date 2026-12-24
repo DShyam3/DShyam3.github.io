@@ -10,7 +10,7 @@ export const focusOpensKeyboard = (): boolean => window.matchMedia?.('(pointer: 
 const openers = new Map<Element, HTMLElement>();
 
 /**
- * A sheet that hands off to a dialog, as "Other finance settings" does, has
+ * A sheet that hands off to a dialog, as an account's card does to the one that edits it, has
  * gone (and taken the focused button with it) by the time the dialog opens,
  * since a Radix portal mounts a render late. That dialog returns to the
  * sheet's own opener. Only for a dialog opened in the same update: one that

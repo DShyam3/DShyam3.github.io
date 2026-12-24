@@ -98,7 +98,6 @@ import {
 } from './finance-narrow';
 import type {
   BankAccount,
-  DatabaseDefaults,
   FinanceProfile,
   BudgetCategory,
   BudgetItem,
@@ -120,13 +119,11 @@ import type {
 } from '@/features/finance/finance-types';
 import {
   ALL_PRESETS_FALLBACK,
-  ALL_SAVINGS_IDS,
   createDefaultBudgetCategories,
   createDefaultFinanceSettings,
   currentTaxYear,
   DEFAULT_BIWEEKLY_ANCHOR,
   DEFAULT_BUDGET_CATEGORIES,
-  DEFAULT_CATEGORY_TEMPLATES,
   DEFAULT_RECURRING_TEMPLATES,
   mergeMissingDefaultCategories,
   presetsToDefaultCategories,
@@ -237,8 +234,6 @@ function useProvideFinanceData() {
   const [presets, setPresets] = useState(ALL_PRESETS_FALLBACK);
 
   const {
-    DEFAULT_CATEGORY_PRESETS,
-    SAVINGS_PRESETS,
     FOOD_ENTERTAINMENT_PRESETS,
     HOUSING_PRESETS,
     INSURANCE_PRESETS,
@@ -255,19 +250,8 @@ function useProvideFinanceData() {
     EDUCATION_CAREER_PRESETS
   } = presets;
 
-  const ALL_SAVINGS_IDS = useMemo(() => {
-    return SAVINGS_PRESETS.map(p => p.name.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
-  }, [SAVINGS_PRESETS]);
-
-  const DEFAULT_CATEGORY_TEMPLATES = useMemo(() => {
-    return presetsToDefaultCategories(DEFAULT_CATEGORY_PRESETS);
-  }, [DEFAULT_CATEGORY_PRESETS]);
-
-  // Store defaults from database
-  const [databaseDefaults, setDatabaseDefaults] = useState<DatabaseDefaults>({});
-
   // Data States
-  const [settings, setSettings] = useState<FinanceSettings>(() => createDefaultFinanceSettings(ALL_SAVINGS_IDS));
+  const [settings, setSettings] = useState<FinanceSettings>(() => createDefaultFinanceSettings());
 
   const [goals, setGoals] = useState<Goal[]>(() => {
     return [];
@@ -335,17 +319,6 @@ function useProvideFinanceData() {
   const [holidayDefaults, setHolidayDefaults] = useState<Record<number, { count: number; dates: string; occasion: string }>>(() => {
     return {} as Record<number, { count: number; dates: string; occasion: string }>;
   });
-  const [defaultBudgetCategories, setDefaultBudgetCategories] = useState<BudgetCategory[]>(() => {
-    return DEFAULT_CATEGORY_TEMPLATES;
-  });
-
-
-  // Mirrors of loaded settings that the settings form edits. Initialised from
-  // data, so they live with the data.
-  const [payDayInput, setPayDayInput] = useState(settings.payDayOfMonth?.toString() || '25');
-  const [paydaySchedule, setPaydaySchedule] = useState<FinanceSettings['paydaySchedule']>(() => settings.paydaySchedule || 'monthly_date');
-  const [paydayWeekday, setPaydayWeekday] = useState<number>(() => settings.paydayWeekday !== undefined ? settings.paydayWeekday : 5);
-  const [paydayBiweeklyAnchor, setPaydayBiweeklyAnchor] = useState<string>(() => settings.paydayBiweeklyAnchor || DEFAULT_BIWEEKLY_ANCHOR);
 
   // UK bank holidays, cached in Supabase from gov.uk. Shared because payday,
   // leave and the tax view all need the same list (7.2c-i). We load every
@@ -353,7 +326,6 @@ function useProvideFinanceData() {
   // crossing New Year in leave ranges uses official gov.uk dates whenever
   // available. `bankHolidaysMap` is the one for `settings.taxYear`; `bankHolidaysList`
   // is this year's and next's, for paydays still to come.
-  const [fetchingHolidays, setFetchingHolidays] = useState(false);
   const [fetchedBankHolidays, setFetchedBankHolidays] = useState<string[]>([]);
   const [fetchedBankHolidaysMap, setFetchedBankHolidaysMap] = useState<Record<string, string>>({});
   const [bankHolidaysMap, setBankHolidaysMap] = useState<Record<string, string>>({});
@@ -366,7 +338,6 @@ function useProvideFinanceData() {
   useEffect(() => {
     let cancelled = false;
     const fetchHolidays = async () => {
-      setFetchingHolidays(true);
       const region = settings.ukRegion || 'england-and-wales';
       let dates: string[] = [];
       const map: Record<string, string> = {};
@@ -389,7 +360,6 @@ function useProvideFinanceData() {
         if (!cancelled) {
           setFetchedBankHolidays(dates);
           setFetchedBankHolidaysMap(map);
-          setFetchingHolidays(false);
         }
       }
     };
@@ -497,7 +467,6 @@ function useProvideFinanceData() {
    * £0.00 for the ~260 ms of the mount and then snaps to the real value.
    */
   const [loadedProfileId, setLoadedProfileId] = useState<string | null>(null);
-  const [savingDb, setSavingDb] = useState(false);
   // The profile every non-template row is written against (Phase 7.1). One
   // operator, several subjects; a profile switcher arrives in 7.2d, once
   // reads are filtered by profile too.
@@ -2131,7 +2100,7 @@ function useProvideFinanceData() {
           selfProfileRes,
           categoryRulesRes
         ] = await Promise.all([
-          scoped(supabase.from('finance_settings').select('id, is_default, gross_salary, pension_type, pension_type_before, pension_type_since, personal_pension_percent, employer_pension_percent, student_loan_plan, tax_code, personal_allowance, weekends, bank_holidays, work_holidays, working_hours_per_day, tax_year, uk_region, pay_day_of_month, payday_schedule, payday_weekday, payday_biweekly_anchor, active_savings_types, birthday_leave_enabled, birthday_leave_rule, birthday_month, birthday_day, package_benefits, leave_policy, updated_at')),
+          scoped(supabase.from('finance_settings').select('id, is_default, gross_salary, pension_type, pension_type_before, pension_type_since, personal_pension_percent, employer_pension_percent, student_loan_plan, tax_code, personal_allowance, weekends, bank_holidays, work_holidays, working_hours_per_day, uk_region, pay_day_of_month, payday_schedule, payday_weekday, payday_biweekly_anchor, birthday_leave_enabled, birthday_leave_rule, birthday_month, birthday_day, package_benefits, leave_policy, updated_at')),
           selectAllPages((from, to) => scoped(supabase.from('finance_user_holidays').select('id, is_default, start_date, end_date, occasion, count, type, half_day', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
           selectAllPages((from, to) => scoped(supabase.from('finance_goals').select('id, is_default, name, target_amount, current_amount, target_date, is_emergency_fund, monthly_contribution, start_date, status, emoji', { count: 'exact' }))
@@ -2307,13 +2276,13 @@ function useProvideFinanceData() {
             bankHolidays: Number(activeSettings.bank_holidays) || 8,
             workHolidays: Number(activeSettings.work_holidays) || 25,
             workingHoursPerDay: Number(activeSettings.working_hours_per_day) || 7.5,
-            taxYear: Number(activeSettings.tax_year) || currentTaxYear(),
+            // By the calendar, never the stored value: one saved in an earlier year would stay there.
+            taxYear: currentTaxYear(),
             ukRegion: asUkRegion(activeSettings.uk_region),
             payDayOfMonth: activeSettings.pay_day_of_month || 25,
             paydaySchedule: asPaydaySchedule(activeSettings.payday_schedule),
             paydayWeekday: activeSettings.payday_weekday !== null ? activeSettings.payday_weekday : 5,
             paydayBiweeklyAnchor: activeSettings.payday_biweekly_anchor || DEFAULT_BIWEEKLY_ANCHOR,
-            activeSavingsTypes: activeSettings.active_savings_types ?? [],
             birthdayLeaveEnabled: Boolean(activeSettings.birthday_leave_enabled),
             birthdayLeaveRule: asBirthdayLeaveRule(activeSettings.birthday_leave_rule),
             birthdayMonth: activeSettings.birthday_month ?? null,
@@ -2325,19 +2294,11 @@ function useProvideFinanceData() {
             ...prev,
             ...loadedSettings
           }));
-          setPayDayInput((loadedSettings.payDayOfMonth || 25).toString());
-          setPaydaySchedule(loadedSettings.paydaySchedule || 'monthly_date');
-          setPaydayWeekday(loadedSettings.paydayWeekday !== undefined ? loadedSettings.paydayWeekday : 5);
-          setPaydayBiweeklyAnchor(loadedSettings.paydayBiweeklyAnchor || DEFAULT_BIWEEKLY_ANCHOR);
         } else if (clearing.has('settings')) {
           // Back to the code defaults the page starts from, keeping the
           // holidays set just above.
-          const blank = createDefaultFinanceSettings(ALL_SAVINGS_IDS);
+          const blank = createDefaultFinanceSettings();
           setSettings(prev => ({ ...blank, holidaysByUser: prev.holidaysByUser }));
-          setPayDayInput((blank.payDayOfMonth || 25).toString());
-          setPaydaySchedule(blank.paydaySchedule || 'monthly_date');
-          setPaydayWeekday(blank.paydayWeekday !== undefined ? blank.paydayWeekday : 5);
-          setPaydayBiweeklyAnchor(blank.paydayBiweeklyAnchor || DEFAULT_BIWEEKLY_ANCHOR);
         }
 
         const userGoals = goalsRes.data?.filter(d => !d.is_default) || [];
@@ -2646,36 +2607,6 @@ function useProvideFinanceData() {
         });
         if (!holidayDefaultsRes.error) setHolidayDefaults(mappedHolidayDefaults);
 
-        const userDefaultBudgetCats = budgetCategoriesRes.data?.filter(d => !d.is_default && d.is_template) || [];
-        const defaultDefaultBudgetCats = budgetCategoriesRes.data?.filter(d => d.is_default && d.is_template) || [];
-        const activeDefaultBudgetCats = userDefaultBudgetCats.length > 0 ? userDefaultBudgetCats : defaultDefaultBudgetCats;
-
-        const mappedDefaultBudgetCategories: BudgetCategory[] = activeDefaultBudgetCats.map(cat => {
-          const catItems = budgetItems
-            .filter(item => item.category_id === cat.id && item.is_default === cat.is_default && item.is_template === cat.is_template)
-            .map(item => ({
-              id: item.id,
-              name: item.name,
-              budgeted: Number(item.budgeted) || 0,
-              spent: Number(item.spent) || 0,
-              linkedAccountId: item.linked_account_id || undefined,
-              emoji: item.emoji || undefined
-            }));
-          return {
-            id: cat.id,
-            name: cat.name,
-            budgeted: Number(cat.budgeted) || 0,
-            group: asBudgetGroup(cat.group_type),
-            items: catItems,
-            emoji: cat.emoji || undefined
-          };
-        });
-        if (mappedDefaultBudgetCategories.length > 0) {
-          setDefaultBudgetCategories(mappedDefaultBudgetCategories);
-        } else {
-          setDefaultBudgetCategories(prev => prev.length > 0 ? prev : DEFAULT_CATEGORY_TEMPLATES);
-        }
-
         const userPresets = latestSavedList(budgetPresetsRes.data);
         const defaultPresets = budgetPresetsRes.data?.filter(d => d.is_default) || [];
         const activePresets = userPresets.length > 0 ? userPresets : defaultPresets;
@@ -2703,84 +2634,6 @@ function useProvideFinanceData() {
         } else if (!budgetPresetsRes.error) {
           seedPresets = true;
         }
-
-        // Reconstruct databaseDefaults map
-        const defaultsMap: DatabaseDefaults = {};
-        if (defaultSettings) {
-          defaultsMap['settings'] = {
-            grossSalary: Number(defaultSettings.gross_salary) || 0,
-            pensionType: asPensionType(defaultSettings.pension_type),
-            pensionTypeBefore: defaultSettings.pension_type_before ? asPensionType(defaultSettings.pension_type_before) : null,
-            pensionTypeSince: defaultSettings.pension_type_since,
-            personalPensionPercent: Number(defaultSettings.personal_pension_percent) || 0,
-            employerPensionPercent: Number(defaultSettings.employer_pension_percent) || 0,
-            studentLoanPlan: asStudentLoanPlan(defaultSettings.student_loan_plan),
-            taxCode: defaultSettings.tax_code || '1257L',
-            personalAllowance: ukBasePersonalAllowance(defaultSettings.personal_allowance == null ? undefined : Number(defaultSettings.personal_allowance)),
-            weekends: Number(defaultSettings.weekends) || 104,
-            bankHolidays: Number(defaultSettings.bank_holidays) || 8,
-            workHolidays: Number(defaultSettings.work_holidays) || 25,
-            workingHoursPerDay: Number(defaultSettings.working_hours_per_day) || 7.5,
-            // This is the shared template every new profile and "reset to defaults"
-            // starts from, not a profile's own settings, so the stored value is
-            // never trusted here: it would otherwise pin every future profile to
-            // whichever tax year the row was last written with.
-            taxYear: currentTaxYear(),
-            ukRegion: asUkRegion(defaultSettings.uk_region),
-            payDayOfMonth: defaultSettings.pay_day_of_month || 25,
-            paydaySchedule: asPaydaySchedule(defaultSettings.payday_schedule),
-            paydayWeekday: defaultSettings.payday_weekday !== null ? defaultSettings.payday_weekday : 5,
-            paydayBiweeklyAnchor: defaultSettings.payday_biweekly_anchor || DEFAULT_BIWEEKLY_ANCHOR,
-            activeSavingsTypes: defaultSettings.active_savings_types || [],
-            birthdayLeaveEnabled: Boolean(defaultSettings.birthday_leave_enabled),
-            birthdayLeaveRule: asBirthdayLeaveRule(defaultSettings.birthday_leave_rule),
-            birthdayMonth: defaultSettings.birthday_month ?? null,
-            birthdayDay: defaultSettings.birthday_day ?? null,
-            packageBenefits: asPackageBenefits(defaultSettings.package_benefits),
-            leavePolicy: normalizeLeavePolicy(defaultSettings.leave_policy as Record<string, unknown> | null),
-            // Ids of this profile's own, so a reset saves copies rather than
-            // writing (or deleting) against the shared rows.
-            holidaysByUser: scopeToProfile(defaultHolidaysList.map(h => holidayFromRow(h)), false, profileId),
-          };
-        }
-        defaultsMap['recurring_templates'] = defaultTemplates.map(t => ({
-          name: t.name,
-          category: t.category,
-          emoji: t.emoji || '',
-          tag: t.tag || '',
-          defaultAmount: Number(t.default_amount) || 0,
-          frequency: asFrequency(t.frequency),
-          linkedBudgetItemId: t.linked_budget_item_id || '',
-          budgetCategoryName: t.budget_category_name || undefined
-        }));
-        defaultsMap['credit_bureaus'] = defaultBureaus.map(b => ({
-          key: asBureauKey(b.key),
-          label: b.label,
-          emoji: b.emoji || '',
-          color: b.color || '',
-          maxScore: b.max_score,
-          gradient: b.gradient || ''
-        }));
-        defaultsMap['holiday_defaults'] = mappedHolidayDefaults;
-        defaultsMap['default_budget_categories'] = defaultDefaultBudgetCats.map(cat => ({
-          id: cat.id,
-          name: cat.name,
-          budgeted: Number(cat.budgeted) || 0,
-          group: asBudgetGroup(cat.group_type),
-          emoji: cat.emoji || undefined,
-          items: budgetItems
-            .filter(item => item.category_id === cat.id && item.is_default && item.is_template)
-            .map(item => ({
-              id: item.id,
-              name: item.name,
-              budgeted: Number(item.budgeted) || 0,
-              spent: Number(item.spent) || 0,
-              linkedAccountId: item.linked_account_id || undefined,
-              emoji: item.emoji || undefined
-            }))
-        }));
-        defaultsMap['budget_presets'] = presetsObj;
-        setDatabaseDefaults(defaultsMap);
 
         recordUnloadedTables(profileId, unloaded);
         for (const [name, res] of [
@@ -3307,8 +3160,7 @@ function useProvideFinanceData() {
     // delete-then-insert save half applied, so refuse up front.
     //
     // The reference tables are the exception and must not be caught by this.
-    // `recurring_templates`, `credit_bureaus`, `holiday_defaults`
-    // and `budget_presets` are shared rate sets and pick-lists with no
+    // `holiday_defaults` and `budget_presets` are shared rate sets and pick-lists with no
     // profile_id column at all (7.E-pre2), so requiring a profile to write one
     // refused a write that was never going to need it. That is not theoretical:
     // the load self-heals an empty `finance_budget_presets` by calling this
@@ -3350,7 +3202,6 @@ function useProvideFinanceData() {
           payday_schedule: settingsObj.paydaySchedule || null,
           payday_weekday: settingsObj.paydayWeekday !== undefined ? settingsObj.paydayWeekday : null,
           payday_biweekly_anchor: settingsObj.paydayBiweeklyAnchor || null,
-          active_savings_types: settingsObj.activeSavingsTypes || [],
           birthday_leave_enabled: Boolean(settingsObj.birthdayLeaveEnabled),
           birthday_leave_rule: settingsObj.birthdayLeaveRule || 'within_week',
           birthday_month: settingsObj.birthdayMonth ?? null,
@@ -3478,56 +3329,6 @@ function useProvideFinanceData() {
         await writeEditedRows('finance_transactions', contentData as MockTransaction[], t => transactionRow(t, owner), requestedAt.finance_transactions, {
           asLoaded: saved => transactionRow(transactionFromRow(saved as never), owner),
         });
-      } else if (key === 'recurring_templates') {
-        const templatesList = contentData as RecurringTemplate[];
-        const { data: existingRows, error: fetchError } = await supabase
-          .from('finance_recurring_templates')
-          .select('id')
-          .eq('is_default', false);
-        if (fetchError) throw fetchError;
-        const oldIds = (existingRows ?? []).map(r => r.id);
-        if (templatesList.length > 0) {
-          const { error: insertError } = await supabase.from('finance_recurring_templates').insert(templatesList.map(t => ({
-            is_default: false,
-            name: t.name,
-            category: t.category,
-            emoji: t.emoji || null,
-            tag: t.tag || null,
-            default_amount: t.defaultAmount,
-            frequency: t.frequency,
-            linked_budget_item_id: t.linkedBudgetItemId || null,
-            budget_category_name: t.budgetCategoryName || null
-          })));
-          if (insertError) throw insertError;
-        }
-        if (oldIds.length > 0) {
-          const { error: clearError } = await supabase.from('finance_recurring_templates').delete().in('id', oldIds);
-          if (clearError) throw clearError;
-        }
-      } else if (key === 'credit_bureaus') {
-        const bureausList = contentData as CreditBureauConfig[];
-        const { data: existingRows, error: fetchError } = await supabase
-          .from('finance_credit_bureaus')
-          .select('id')
-          .eq('is_default', false);
-        if (fetchError) throw fetchError;
-        const oldIds = (existingRows ?? []).map(r => r.id);
-        if (bureausList.length > 0) {
-          const { error: insertError } = await supabase.from('finance_credit_bureaus').insert(bureausList.map(b => ({
-            is_default: false,
-            key: b.key,
-            label: b.label,
-            emoji: b.emoji || null,
-            color: b.color || null,
-            max_score: b.maxScore,
-            gradient: b.gradient || null
-          })));
-          if (insertError) throw insertError;
-        }
-        if (oldIds.length > 0) {
-          const { error: clearError } = await supabase.from('finance_credit_bureaus').delete().in('id', oldIds);
-          if (clearError) throw clearError;
-        }
       } else if (key === 'holiday_defaults') {
         const hdObj = contentData as Record<number, { count: number; dates: string; occasion: string }>;
         const { data: existingRows, error: fetchError } = await supabase
@@ -3684,9 +3485,9 @@ function useProvideFinanceData() {
   const budgets = useMemo(
     () => buildBudgets(
       paymentsFailed ? budgetCategories.map(c => ({ ...c, history: undefined })) : budgetCategories,
-      makeBudgetMath(settings.activeSavingsTypes, [], [], goals).getCategoryBudget, categoryLedger, recurringToday, heldByGoals(goals),
+      makeBudgetMath([], [], goals).getCategoryBudget, categoryLedger, recurringToday, heldByGoals(goals),
     ),
-    [budgetCategories, paymentsFailed, settings.activeSavingsTypes, goals, categoryLedger, recurringToday],
+    [budgetCategories, paymentsFailed, goals, categoryLedger, recurringToday],
   );
   /** Changed budgets, ready to show and save: every change to a budget goes through this. Dated when saved: a page left open past midnight must not rewrite last month's. */
   const datedBudget = (next: BudgetCategory[]) => datedBudgets(budgetCategories, next, paymentsFailed ? null : categoryLedger, todayInLocalTimezone());
@@ -3808,8 +3609,6 @@ function useProvideFinanceData() {
     unloaded,
     retryUnloaded,
     setProfiles,
-    fetchingHolidays,
-    setFetchingHolidays,
     fetchedBankHolidays,
     fetchedBankHolidaysMap,
     bankHolidaysList,
@@ -3823,9 +3622,7 @@ function useProvideFinanceData() {
     budgetCategories,
     creditBureaus,
     creditScores,
-    databaseDefaults,
     debts,
-    defaultBudgetCategories,
     fetchSupabaseData,
     refreshAfterBankSync,
     goals,
@@ -3836,10 +3633,6 @@ function useProvideFinanceData() {
     hasLoaded,
     memberships,
     mockTransactions,
-    payDayInput,
-    paydayBiweeklyAnchor,
-    paydaySchedule,
-    paydayWeekday,
     presets,
     profileId,
     recurringTemplates,
@@ -3856,22 +3649,18 @@ function useProvideFinanceData() {
     registerBeforeLoadFlush,
     refreshIfStale,
     deleteFinanceRows,
-    savingDb,
     categoryRules,
     setCategoryRules,
     saveCategoryRule,
     deleteCategoryRule,
     setBankAccounts,
     setBudgetCategories,
-    setCreditBureaus,
     setCreditScores,
-    setDatabaseDefaults,
     setDebts,
     debtObservations,
     setDebtObservations,
     addDebtObservation,
     deleteDebtObservation,
-    setDefaultBudgetCategories,
     setGoals,
     setHolidayDefaults,
     setInvestmentHoldings,
@@ -3879,15 +3668,9 @@ function useProvideFinanceData() {
     setLoadingDb,
     setMemberships,
     setMockTransactions,
-    setPayDayInput,
-    setPaydayBiweeklyAnchor,
-    setPaydaySchedule,
-    setPaydayWeekday,
     setPresets,
     setProfileId,
-    setRecurringTemplates,
     setRecurrings,
-    setSavingDb,
     setSettings,
     settings,
   };

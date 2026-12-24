@@ -6,13 +6,11 @@ import { useAskedToAdd } from '../next/add/useAskedToAdd';
 import { editedFields } from '../save-safety';
 import { useTrueLayer } from '../useTrueLayer';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PillCardContent } from '@/components/ui/pill-card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Sheet } from '@/components/ui/sheet';
 import { BankAccount } from '@/features/finance/finance-types';
-import { getAccountDefaultColor, getAccountDefaultEmoji } from '@/features/finance/utils/calculations';
+import { sanitizeBankAccounts } from '@/features/finance/utils/calculations';
 import { cn } from '@/lib/utils';
 import { CooldownCountdown } from '@/components/shared/CooldownCountdown';
 import { formatRelativeTime } from '@/lib/format-date';
@@ -22,6 +20,7 @@ import { holdingsMarketValue } from '@/lib/finance/net-worth';
 import { bankLink, linksByBank, plural } from '../next/accounts/accounts-model';
 import { BankList } from '../next/accounts/BankList';
 import { CARD } from '../next/ui';
+import { AccountForm } from './AccountForm';
 import { AccountInspector } from './AccountInspector';
 import { BankLogo } from './BankLogo';
 import { BankSyncStatus } from './BankSyncStatus';
@@ -53,55 +52,16 @@ export default function BankAccountsSection() {
     syncTrueLayer,
   } = useTrueLayer(refreshAfterBankSync);
 
-  /* Blank means the limit is unknown, which is not the same as £0: an unknown
-     limit leaves the card out of utilisation instead of counting it as maxed. */
-  const parseCreditLimit = (value: string): number | null => {
-    if (value.trim() === '') return null;
-    const parsed = parseFloat(value);
-    return Number.isFinite(parsed) ? Math.max(0, parsed) : null;
-  };
-
-  /* Typed as text so "4." survives; blank is unknown (null), anything outside 0-100 is invalid (undefined). */
-  const parseRate = (value: string): number | null | undefined => {
-    if (value.trim() === '') return null;
-    const parsed = Number(value);
-    return Number.isFinite(parsed) && parsed >= 0 && parsed <= 100 ? parsed : undefined;
-  };
-  const hasRate = (type: BankAccount['type']) => type === 'checking' || type === 'savings';
-  const rateError = () => toast({ title: 'Error', description: 'Interest rate must be between 0 and 100.', variant: 'destructive' });
-  const [newRateText, setNewRateText] = useState('');
-  const [editRateText, setEditRateText] = useState('');
-
-  const [isAddAccountOpen, setIsAddAccountOpen] = useState(false);
-  useAskedToAdd(() => setIsAddAccountOpen(true));
-  const [isEditAccountOpen, setIsEditAccountOpen] = useState(false);
+  /** The account card: one being added, one being changed as it was when opened, or shut. */
+  const [form, setForm] = useState<'new' | BankAccount | null>(null);
+  useAskedToAdd(() => setForm('new'));
   const [isConnectionsOpen, setIsConnectionsOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   /** Where focus goes when the row that opened a card has left the page. */
   const addButton = React.useRef<HTMLButtonElement>(null);
-  const [activeAccount, setActiveAccount] = useState<BankAccount | null>(null);
-  // The account as the edit dialog opened on it; see handleEditAccount.
-  const [editBase, setEditBase] = useState<BankAccount | null>(null);
-  const [newAccount, setNewAccount] = useState<Omit<BankAccount, 'id' | 'balance' | 'annualFee'> & { balance: number | ''; annualFee: number | ''; }>({
-    name: '',
-    type: 'checking',
-    issuer: '',
-    balance: '',
-    annualFee: '',
-    openedOn: null,
-    useCase: '',
-    emoji: '',
-    color: 'hsl(var(--muted-foreground))'
-  });
-
   const [savingAccount, setSavingAccount] = useState(false);
   const draftId = React.useRef<string | null>(null);
-  const closeAddAccount = () => {
-    draftId.current = null;
-    setIsAddAccountOpen(false);
-    setNewRateText('');
-    setNewAccount({ name: '', type: 'checking', issuer: '', balance: '', annualFee: '', openedOn: null, useCase: '', emoji: '', color: 'hsl(var(--muted-foreground))' });
-  };
+  const closeForm = () => { draftId.current = null; setForm(null); };
   const saveAccounts = async (updated: BankAccount[]) => {
     if (savingAccount) return false;
     setSavingAccount(true);
@@ -116,48 +76,23 @@ export default function BankAccountsSection() {
     return saved;
   };
 
-  const handleAddAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newAccount.name || !newAccount.issuer) {
-      toast({ title: 'Error', description: 'Please fill in name and issuer.', variant: 'destructive' });
-      return;
+  const saveForm = async (typed: Omit<BankAccount, 'id'>) => {
+    if (form === 'new') {
+      const created = sanitizeBankAccounts([{ ...typed, id: draftId.current ??= 'a_' + crypto.randomUUID() }])[0]!;
+      if (!(await saveAccounts([...bankAccounts.filter(a => a.id !== created.id), created]))) return;
+      toast({ title: 'Account added', description: created.name });
+    } else if (form) {
+      if (!bankAccounts.some(a => a.id === form.id)) {
+        toast({ title: 'Account no longer available', variant: 'destructive' });
+        return;
+      }
+      // Only what was changed in the card, applied to the account as it is now:
+      // a bank sync since it opened may have moved the balance.
+      const changed = editedFields(form, { ...typed, id: form.id });
+      if (!(await saveAccounts(bankAccounts.map(a => a.id === form.id ? { ...a, ...changed } : a)))) return;
+      toast({ title: 'Account saved' });
     }
-    const rate = hasRate(newAccount.type) ? parseRate(newRateText) : null;
-    if (rate === undefined) { rateError(); return; }
-    const created: BankAccount = {
-      ...newAccount,
-      interestRate: rate,
-      balance: newAccount.balance === '' ? 0 : newAccount.balance,
-      annualFee: newAccount.annualFee === '' ? 0 : newAccount.annualFee,
-      emoji: newAccount.emoji || getAccountDefaultEmoji(newAccount.type, newAccount.name),
-      color: newAccount.color || getAccountDefaultColor(newAccount.name),
-      id: draftId.current ??= 'a_' + crypto.randomUUID()
-    };
-    const updated = [...bankAccounts.filter(a => a.id !== created.id), created];
-    if (!(await saveAccounts(updated))) return;
-    closeAddAccount();
-    toast({ title: 'Account Added', description: `Added ${created.name}.` });
-  };
-
-  const handleEditAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeAccount) return;
-    if (!bankAccounts.some(a => a.id === activeAccount.id)) {
-      toast({ title: 'Account no longer available', variant: 'destructive' });
-      return;
-    }
-    const rate = hasRate(activeAccount.type) ? parseRate(editRateText) : null;
-    if (rate === undefined) { rateError(); return; }
-    const edited = { ...activeAccount, interestRate: rate };
-    // Only the fields changed in the dialog, applied to the account as it is
-    // now: the dialog's copy dates from when it opened, and a bank sync since
-    // may have moved the balance.
-    const changed = editBase ? editedFields(editBase, edited) : edited;
-    const updated = bankAccounts.map(a => a.id === activeAccount.id ? { ...a, ...changed } : a);
-    if (!(await saveAccounts(updated))) return;
-    setIsEditAccountOpen(false);
-    setActiveAccount(null);
-    toast({ title: 'Account Updated', description: 'Successfully saved changes.' });
+    closeForm();
   };
 
   const performDeleteAccount = (id: string) => {
@@ -191,13 +126,6 @@ export default function BankAccountsSection() {
         ? `${account.name} is hidden from active accounts. All historical transactions and net worth data are preserved.`
         : `${account.name} is visible in active accounts again.`,
     });
-  };
-
-  const openEdit = (account: BankAccount) => {
-    setActiveAccount(account);
-    setEditBase(account);
-    setEditRateText(account.interestRate == null ? '' : String(account.interestRate));
-    setIsEditAccountOpen(true);
   };
 
   const closed = useMemo(() => bankAccounts.filter(a => a.closedOn).map(a => accountWorth(a, investmentHoldings)), [bankAccounts, investmentHoldings]);
@@ -237,7 +165,7 @@ export default function BankAccountsSection() {
               {hasConnections ? synced : 'Connect a bank'}
               {needYou > 0 && <span aria-hidden="true" className="size-2 rounded-full bg-chart-4" />}
             </Button>
-            <Button ref={addButton} onClick={() => setIsAddAccountOpen(true)}><Plus aria-hidden="true" />Add<span className="sr-only"> an account</span></Button>
+            <Button ref={addButton} onClick={() => setForm('new')}><Plus aria-hidden="true" />Add<span className="sr-only"> an account</span></Button>
           </div>
         </div>
 
@@ -257,7 +185,7 @@ export default function BankAccountsSection() {
         saving={savingAccount}
         focusIfGone={() => addButton.current}
         onClose={() => setOpenId(null)}
-        onEdit={openEdit}
+        onEdit={setForm}
         onToggleClosed={account => { void handleToggleClosedAccount(account); }}
         onDelete={handleDeleteAccount}
       />
@@ -401,325 +329,19 @@ export default function BankAccountsSection() {
         </PillCardContent>
       </Dialog>
 
-      {/* DIALOG: Add Account */}
-      <Dialog open={isAddAccountOpen} onOpenChange={open => { if (!open && !savingAccount) closeAddAccount(); }}>
-        <PillCardContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Add Bank Account</DialogTitle>
-            <DialogDescription>Add a new personal bank account or credit card.</DialogDescription>
-          </DialogHeader>
-          <form onSubmit={handleAddAccount} className="space-y-4 py-2">
-            <div className="space-y-1">
-              <Label htmlFor="acc-name" className="text-xs text-muted-foreground">Account Name</Label>
-              <Input
-                id="acc-name"
-                placeholder="e.g. Chase Saver"
-                value={newAccount.name}
-                onChange={(e) => setNewAccount({ ...newAccount, name: e.target.value })}
-                required
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="acc-type" className="text-xs text-muted-foreground">Account Type</Label>
-              <Select
-                value={newAccount.type}
-                onValueChange={(val) => setNewAccount({ ...newAccount, type: val as BankAccount['type'] })}
-              >
-                <SelectTrigger id="acc-type">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="checking">Checking</SelectItem>
-                  <SelectItem value="savings">Savings</SelectItem>
-                  <SelectItem value="credit">Credit Card</SelectItem>
-                  <SelectItem value="investment">Investment</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="acc-issuer" className="text-xs text-muted-foreground">Issuer / Bank</Label>
-              <Input
-                id="acc-issuer"
-                placeholder="e.g. Chase Bank"
-                value={newAccount.issuer}
-                onChange={(e) => setNewAccount({ ...newAccount, issuer: e.target.value })}
-                required
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="acc-balance" className="text-xs text-muted-foreground">
-                {newAccount.type === 'investment' ? 'Uninvested Cash Balance (£)' : 'Balance (£)'}
-              </Label>
-              <Input
-                id="acc-balance"
-                type="number"
-                step="0.01"
-                placeholder={newAccount.type === 'investment' ? 'e.g. 250.00 cash not invested' : 'e.g. 5200 (Use negative for credit balance)'}
-                value={newAccount.balance}
-                onChange={(e) => setNewAccount({ ...newAccount, balance: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 })}
-                required
-              />
-              {newAccount.type === 'investment' && (
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Cash only here; positions go in Investments.
-                </p>
-              )}
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="acc-fee" className="text-xs text-muted-foreground">Annual Fee (£)</Label>
-              <Input
-                id="acc-fee"
-                type="number"
-                placeholder="e.g. 195"
-                value={newAccount.annualFee}
-                onChange={(e) => setNewAccount({ ...newAccount, annualFee: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 })}
-              />
-            </div>
-            {newAccount.type === 'credit' && (
-              <div className="space-y-1">
-                <Label htmlFor="acc-limit" className="text-xs text-muted-foreground">Credit Limit (£)</Label>
-                <Input
-                  id="acc-limit"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  placeholder="Leave blank if unknown"
-                  value={newAccount.creditLimit ?? ''}
-                  onChange={(e) => setNewAccount({ ...newAccount, creditLimit: parseCreditLimit(e.target.value) })}
-                />
-              </div>
-            )}
-            {hasRate(newAccount.type) && (
-              <div className="space-y-1">
-                <Label htmlFor="acc-rate" className="text-xs text-muted-foreground">Interest (AER %)</Label>
-                <Input
-                  id="acc-rate"
-                  inputMode="decimal"
-                  placeholder="4.5"
-                  value={newRateText}
-                  onChange={(e) => setNewRateText(e.target.value)}
-                />
-              </div>
-            )}
-            <div className="space-y-1">
-              <Label htmlFor="acc-opened" className="text-xs text-muted-foreground">Opened Date (optional)</Label>
-              <Input
-                id="acc-opened"
-                type="date"
-                value={newAccount.openedOn || ''}
-                onChange={(e) => setNewAccount({ ...newAccount, openedOn: e.target.value || null })}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="acc-use" className="text-xs text-muted-foreground">Primary Use Case</Label>
-              <Input
-                id="acc-use"
-                placeholder="e.g. Salary deposits, tech purchases"
-                value={newAccount.useCase}
-                onChange={(e) => setNewAccount({ ...newAccount, useCase: e.target.value })}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <Label htmlFor="acc-emoji" className="text-xs text-muted-foreground">Emoji Icon</Label>
-                <Input
-                  id="acc-emoji"
-                  placeholder="e.g. 🏦"
-                  value={newAccount.emoji || ''}
-                  onChange={(e) => setNewAccount({ ...newAccount, emoji: e.target.value })}
-                  className="text-center"
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="acc-color" className="text-xs text-muted-foreground">Accent Color</Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="acc-color"
-                    type="color"
-                    value={newAccount.color || 'hsl(var(--muted-foreground))'}
-                    onChange={(e) => setNewAccount({ ...newAccount, color: e.target.value })}
-                    className="w-12 p-1 cursor-pointer"
-                  />
-                  <Input
-                    type="text"
-                    value={newAccount.color || 'hsl(var(--muted-foreground))'}
-                    onChange={(e) => setNewAccount({ ...newAccount, color: e.target.value })}
-                    className="flex-1"
-                  />
-                </div>
-              </div>
-            </div>
-            <DialogFooter className="pt-4">
-              <Button variant="outline" type="button" disabled={savingAccount} onClick={closeAddAccount}>Cancel</Button>
-              <Button type="submit" disabled={savingAccount}>Save Account</Button>
-            </DialogFooter>
-          </form>
-        </PillCardContent>
-      </Dialog>
-
-      {/* DIALOG: Edit Account */}
-      <Dialog open={isEditAccountOpen} onOpenChange={setIsEditAccountOpen}>
-        <PillCardContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Edit Account</DialogTitle>
-            <DialogDescription>Update account metrics.</DialogDescription>
-          </DialogHeader>
-          {activeAccount && (
-            <form onSubmit={handleEditAccount} className="space-y-4 py-2">
-              <div className="space-y-1">
-                <Label htmlFor="edit-acc-name" className="text-xs text-muted-foreground">Account Name</Label>
-                <Input
-                  id="edit-acc-name"
-                  value={activeAccount.name}
-                  onChange={(e) => setActiveAccount({ ...activeAccount, name: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <Label htmlFor="edit-acc-sort" className="text-xs text-muted-foreground">Sort Code</Label>
-                  <Input
-                    id="edit-acc-sort"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    pattern="\d{6}"
-                    title="Six digits"
-                    placeholder="123456"
-                    value={activeAccount.sortCode ?? ''}
-                    onChange={(e) => setActiveAccount({ ...activeAccount, sortCode: e.target.value.replace(/\D/g, '').slice(0, 6) || null })}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="edit-acc-last4" className="text-xs text-muted-foreground">Account / Card Last 4</Label>
-                  <Input
-                    id="edit-acc-last4"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    pattern="\d{4}"
-                    title="Last four digits"
-                    placeholder="1234"
-                    value={activeAccount.accountNumberLast4 ?? ''}
-                    onChange={(e) => setActiveAccount({ ...activeAccount, accountNumberLast4: e.target.value.replace(/\D/g, '').slice(-4) || null })}
-                  />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="edit-acc-balance" className="text-xs text-muted-foreground">
-                  {activeAccount.type === 'investment' ? 'Uninvested Cash Balance (£)' : 'Balance (£)'}
-                </Label>
-                <Input
-                  id="edit-acc-balance"
-                  type="number"
-                  step="0.01"
-                  value={activeAccount.balance}
-                  onChange={(e) => setActiveAccount({ ...activeAccount, balance: parseFloat(e.target.value) || 0 })}
-                  required
-                />
-                {activeAccount.type === 'investment' && (
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Cash only here; positions go in Investments.
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="edit-acc-fee" className="text-xs text-muted-foreground">Annual Fee (£)</Label>
-                <Input
-                  id="edit-acc-fee"
-                  type="number"
-                  value={activeAccount.annualFee}
-                  onChange={(e) => setActiveAccount({ ...activeAccount, annualFee: parseFloat(e.target.value) || 0 })}
-                />
-              </div>
-              {activeAccount.type === 'credit' && (
-                <div className="space-y-1">
-                  <Label htmlFor="edit-acc-limit" className="text-xs text-muted-foreground">Credit Limit (£)</Label>
-                  <Input
-                    id="edit-acc-limit"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    placeholder="Leave blank if unknown"
-                    value={activeAccount.creditLimit ?? ''}
-                    onChange={(e) => setActiveAccount({ ...activeAccount, creditLimit: parseCreditLimit(e.target.value) })}
-                  />
-                </div>
-              )}
-              {hasRate(activeAccount.type) && (
-                <div className="space-y-1">
-                  <Label htmlFor="edit-acc-rate" className="text-xs text-muted-foreground">Interest (AER %)</Label>
-                  <Input
-                    id="edit-acc-rate"
-                    inputMode="decimal"
-                    placeholder="4.5"
-                    value={editRateText}
-                    onChange={(e) => setEditRateText(e.target.value)}
-                  />
-                </div>
-              )}
-              <div className="space-y-1">
-                <Label htmlFor="edit-acc-opened" className="text-xs text-muted-foreground">Opened Date (optional)</Label>
-                <Input
-                  id="edit-acc-opened"
-                  type="date"
-                  value={activeAccount.openedOn || ''}
-                  onChange={(e) => setActiveAccount({ ...activeAccount, openedOn: e.target.value || null })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="edit-acc-closed" className="text-xs text-muted-foreground">Closed Date (hides account, keeps history)</Label>
-                <Input
-                  id="edit-acc-closed"
-                  type="date"
-                  value={activeAccount.closedOn || ''}
-                  onChange={(e) => setActiveAccount({ ...activeAccount, closedOn: e.target.value || null })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="edit-acc-use" className="text-xs text-muted-foreground">Primary Use Case</Label>
-                <Input
-                  id="edit-acc-use"
-                  value={activeAccount.useCase || ''}
-                  onChange={(e) => setActiveAccount({ ...activeAccount, useCase: e.target.value })}
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <Label htmlFor="edit-acc-emoji" className="text-xs text-muted-foreground">Emoji Icon</Label>
-                  <Input
-                    id="edit-acc-emoji"
-                    placeholder="e.g. 🏦"
-                    value={activeAccount.emoji || ''}
-                    onChange={(e) => setActiveAccount({ ...activeAccount, emoji: e.target.value })}
-                    className="text-center"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="edit-acc-color" className="text-xs text-muted-foreground">Accent Color</Label>
-                  <div className="flex gap-2">
-                    <Input
-                      id="edit-acc-color"
-                      type="color"
-                      value={activeAccount.color || 'hsl(var(--muted-foreground))'}
-                      onChange={(e) => setActiveAccount({ ...activeAccount, color: e.target.value })}
-                      className="w-12 p-1 cursor-pointer"
-                    />
-                    <Input
-                      type="text"
-                      value={activeAccount.color || 'hsl(var(--muted-foreground))'}
-                      onChange={(e) => setActiveAccount({ ...activeAccount, color: e.target.value })}
-                      className="flex-1"
-                    />
-                  </div>
-                </div>
-              </div>
-              <DialogFooter className="pt-4">
-                <Button variant="outline" type="button" onClick={() => setIsEditAccountOpen(false)}>Cancel</Button>
-                <Button type="submit" disabled={savingAccount}>Save Changes</Button>
-              </DialogFooter>
-            </form>
+      <Sheet open={form !== null} onOpenChange={open => { if (!open && !savingAccount) closeForm(); }}>
+        <PillCardContent aria-describedby={undefined}>
+          {form && (
+            <AccountForm
+              account={form === 'new' ? undefined : form}
+              fromBank={form !== 'new' && form.id.startsWith('tl_') && (links.get(bankOf(form.issuer || form.name).key)?.state ?? 'stopped') !== 'stopped'}
+              saving={savingAccount}
+              onSave={typed => { void saveForm(typed); }}
+              onClose={closeForm}
+            />
           )}
         </PillCardContent>
-      </Dialog>
+      </Sheet>
       {deleteDialog}
     </>
   );

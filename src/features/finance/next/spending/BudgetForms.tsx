@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,7 @@ import { DEFAULT_CATEGORY_TEMPLATES } from '../../finance-defaults';
 import type { BudgetCategory, BudgetItem } from '../../finance-types';
 import { useFinanceData } from '../../FinanceDataContext';
 import { formatGBP, getCategoryDefaultEmoji } from '../../utils/calculations';
+import { BOX, Field, More } from '../form';
 import { Seg, SEG_BOX } from '../ui';
 import { amountIn, asTyped, effectOf, EVERY_WEEKS, everyText, lineAmount, pounds, withCategory, withLine, type CategoryEdit, type LineEdit } from './budgets-model';
 
@@ -22,11 +23,9 @@ type Group = (typeof GROUPS)[number][0];
 /** A month's pay and every budget set against it. */
 export interface Plan { pay: number; budgeted: number }
 
-const FIELD = 'min-h-11 text-foreground';
 const AMOUNT = '\\s*£?\\s*(\\d[\\d,]*(\\.\\d{0,2})?|\\.\\d{1,2})?\\s*';
-const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">{label}{children}</label>;
 const Money = ({ label, value, onChange }: { label: string; value: string; onChange: (text: string) => void }) => (
-  <Field label={label}><Input inputMode="decimal" placeholder="0.00" pattern={AMOUNT} title="An amount such as 250 or 12.50" value={value} onChange={e => onChange(e.target.value)} className={cn(FIELD, 'tabular-nums')} /></Field>
+  <Field label={label}><Input inputMode="decimal" placeholder="0.00" pattern={AMOUNT} title="An amount such as 250 or 12.50" value={value} onChange={e => onChange(e.target.value)} className={cn(BOX, 'tabular-nums')} /></Field>
 );
 
 const Buttons = ({ onDelete }: { onDelete?: () => void }) => (
@@ -88,13 +87,13 @@ export function CategoryForm({ category, plan, onSave, onDelete }: {
               if (preset) { setName(preset.name); setEmoji(preset.emoji ?? ''); setGroup(preset.group ?? 'needs'); }
             }}
           >
-            <SelectTrigger aria-label="Start from a common one" className={FIELD}><SelectValue placeholder="Start from a common one" /></SelectTrigger>
+            <SelectTrigger aria-label="Start from a common one" className={BOX}><SelectValue placeholder="Start from a common one" /></SelectTrigger>
             <SelectContent className="max-h-72">{DEFAULT_CATEGORY_TEMPLATES.map(p => <SelectItem key={p.id} value={p.id}>{p.emoji} {p.name}</SelectItem>)}</SelectContent>
           </Select>
         )}
         <div className="grid grid-cols-[minmax(0,1fr)_4rem] gap-3">
-          <Field label="Name"><Input value={name} maxLength={60} required onChange={e => setName(e.target.value)} className={FIELD} /></Field>
-          <Field label="Emoji"><Input value={emoji} maxLength={8} onChange={e => setEmoji(e.target.value)} className={cn(FIELD, 'px-1 text-center')} /></Field>
+          <Field label="Name"><Input value={name} maxLength={60} required onChange={e => setName(e.target.value)} className={BOX} /></Field>
+          <Field label="Emoji"><Input value={emoji} maxLength={8} onChange={e => setEmoji(e.target.value)} className={cn(BOX, 'px-1 text-center')} /></Field>
         </div>
         <div role="group" aria-label="Kind" className={cn(SEG_BOX, '[&>button]:min-w-0 [&>button]:flex-1 [&>button]:whitespace-nowrap [&>button]:px-1')}>
           {GROUPS.map(([value, label]) => <Seg key={value} on={group === value} onClick={() => setGroup(value)}>{label}</Seg>)}
@@ -128,10 +127,10 @@ export function LineForm({ category, line, comesRound, onCategory, plan, onSave,
   onSave: (category: BudgetCategory, was: BudgetItem | null, next: LineEdit, amount: number, others: boolean) => void;
   onDelete: (category: BudgetCategory, line: BudgetItem) => void;
 }) {
-  const { settings, budgetCategories } = useFinanceData();
+  const { budgetCategories } = useFinanceData();
   // Asked for by what it costs and how often, so the usual lines are left out.
   const presets = line || comesRound ? null : presetGroupFor(category);
-  const [start] = useState(() => (presets ? initialPresetSelection(category, settings) : null));
+  const [start] = useState(() => (presets ? initialPresetSelection(category) : null));
   const [preset, setPreset] = useState(start?.selected ?? 'custom');
   const [name, setName] = useState(line?.name ?? comesRound?.name ?? start?.name ?? '');
   const [emoji, setEmoji] = useState(line?.emoji ?? start?.emoji ?? '');
@@ -147,6 +146,9 @@ export function LineForm({ category, line, comesRound, onCategory, plan, onSave,
   const custom = !presets || preset === 'custom';
   // Subscriptions and loans fold the provider into the name, which payments are filed by.
   const inName = custom ? undefined : presets.provider;
+  const providerBox = (label: string, placeholder?: string) => (
+    <Field label={label}><Input value={provider} maxLength={60} placeholder={placeholder} onChange={e => setProvider(e.target.value)} className={BOX} /></Field>
+  );
   const final = resolveItemName(presets, preset, provider, name).trim();
   const next = useMemo(
     () => (final ? withLine(budgetCategories, category, line, { name: final }, 0) : null),
@@ -163,7 +165,7 @@ export function LineForm({ category, line, comesRound, onCategory, plan, onSave,
         {onCategory && (
           <Field label="Category">
             <Select value={category.id} onValueChange={onCategory}>
-              <SelectTrigger aria-label="Category" className={FIELD}><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Category" className={BOX}><SelectValue /></SelectTrigger>
               <SelectContent className="max-h-72">
                 {budgetCategories.filter(c => c.group !== 'savings').map(c => <SelectItem key={c.id} value={c.id}>{c.emoji} {c.name}</SelectItem>)}
               </SelectContent>
@@ -176,30 +178,25 @@ export function LineForm({ category, line, comesRound, onCategory, plan, onSave,
             onValueChange={to => {
               setPreset(to);
               setName(to === 'custom' ? '' : to);
-              setEmoji(presets.options(settings).find(p => p.name === to)?.emoji || presets.fallbackEmoji);
+              setEmoji(presets.options.find(p => p.name === to)?.emoji || presets.fallbackEmoji);
             }}
           >
-            <SelectTrigger aria-label="What it is" className={FIELD}><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="What it is" className={BOX}><SelectValue /></SelectTrigger>
             <SelectContent className="max-h-72">
-              {presets.options(settings).map(p => <SelectItem key={p.name} value={p.name}>{p.emoji} {p.name}</SelectItem>)}
+              {presets.options.map(p => <SelectItem key={p.name} value={p.name}>{p.emoji} {p.name}</SelectItem>)}
               <SelectItem value="custom">{presets.customLabel}</SelectItem>
             </SelectContent>
           </Select>
         )}
-        {custom && (
-          <div className="grid grid-cols-[minmax(0,1fr)_4rem] gap-3">
-            <Field label="Name"><Input value={name} maxLength={80} required placeholder={presets?.customPlaceholder ?? (comesRound && 'Haircut')} onChange={e => setName(e.target.value)} className={FIELD} /></Field>
-            <Field label="Emoji"><Input value={emoji} maxLength={8} onChange={e => setEmoji(e.target.value)} className={cn(FIELD, 'px-1 text-center')} /></Field>
-          </div>
-        )}
+        {custom && <Field label="Name"><Input value={name} maxLength={80} required placeholder={presets?.customPlaceholder ?? (comesRound && 'Haircut')} onChange={e => setName(e.target.value)} className={BOX} /></Field>}
+        {inName && providerBox(inName.label, inName.placeholder)}
         <Effect next={next} />
-        {(!comesRound || provider) && <Field label={inName?.label ?? 'Provider'}><Input value={provider} maxLength={60} placeholder={inName?.placeholder} onChange={e => setProvider(e.target.value)} className={FIELD} /></Field>}
         {away ? <Money label="Put away each month (£)" value={text} onChange={setText} /> : (
           <div className="grid grid-cols-2 gap-4">
             <Money label="Usual cost (£)" value={text} onChange={setText} />
             <Field label="How often">
               <Select value={weeks ? String(weeks) : 'month'} onValueChange={to => setWeeks(to === 'month' ? undefined : Number(to))}>
-                <SelectTrigger aria-label="How often" className={FIELD}><SelectValue /></SelectTrigger>
+                <SelectTrigger aria-label="How often" className={BOX}><SelectValue /></SelectTrigger>
                 <SelectContent className="max-h-72">
                   <SelectItem value="month">Every month</SelectItem>
                   {[...new Set([...EVERY_WEEKS, ...(weeks ? [weeks] : [])])].sort((a, b) => a - b).map(n => <SelectItem key={n} value={String(n)}>{everyOption(n)}</SelectItem>)}
@@ -219,6 +216,14 @@ export function LineForm({ category, line, comesRound, onCategory, plan, onSave,
             <Checkbox checked={others} onCheckedChange={on => setOthers(on === true)} />
             Count {comesRound.others === 1 ? 'the other payment' : `the ${comesRound.others} other payments`} at this shop too
           </label>
+        )}
+        {!inName && (
+          <More value={[emoji, provider].filter(Boolean).join(' ')}>
+            <div className="grid grid-cols-[minmax(0,1fr)_4rem] gap-3">
+              {providerBox('Who you pay')}
+              <Field label="Emoji"><Input value={emoji} maxLength={8} onChange={e => setEmoji(e.target.value)} className={cn(BOX, 'px-1 text-center')} /></Field>
+            </div>
+          </More>
         )}
         <Buttons onDelete={line ? () => onDelete(category, line) : undefined} />
       </form>

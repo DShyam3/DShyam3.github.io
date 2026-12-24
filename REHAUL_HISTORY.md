@@ -4455,3 +4455,17 @@ Assumption: two loans on the same plan share by balance. No published rule was f
 Decision: a subscription's price is what was charged before a refund, but after a share someone pays back.
 
 Reason: a refund is a one-off and the next charge is full price again. Half of a shared plan paid back every month is what it really costs.
+
+### Cards that ask only what nobody else can say — 2026-12-23
+
+Decision: the 37-box tax and income settings card is gone, not shortened. Your setup already held everything in it that anyone used, so the two could disagree. With it went the bill template editor, the credit bureau editor, the savings type switches, the tax year picker and Reset to defaults, which also deleted booked days off.
+
+Decision: the tax year follows the calendar when Finance loads. The stored year is not read.
+
+Reason: a year picked by hand stays picked, and weekends and bank holidays are then counted for the wrong year. Tax rates are fixed at 2026/27 in the code and never followed it.
+
+Decision: every savings line in a budget counts. Before, a line counted only while its type was switched on in a list nobody opened. A profile with a type switched off sees that line join its totals; the columns stay in the database, unread.
+
+Decision: a card's folded row shows its answer, and an amount left blank is kept as not known.
+
+Reason: a fold that hides an error or a guessed £0 is worse than a long card.

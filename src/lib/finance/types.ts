@@ -38,7 +38,6 @@ export interface FinanceSettings {
   paydaySchedule?: 'monthly_date' | 'last_working_day' | 'last_friday' | 'biweekly' | 'weekly' | 'semimonthly';
   paydayWeekday?: number;
   paydayBiweeklyAnchor?: string;
-  activeSavingsTypes?: string[];
   packageBenefits?: PackageBenefit[];
   birthdayLeaveEnabled?: boolean;
   birthdayLeaveRule?: BirthdayLeaveRule;
@@ -378,20 +377,4 @@ export interface FinanceProfile {
   retirementAge: number;
   /** Assumed annual growth after inflation. */
   pensionGrowthPercent: number;
-}
-
-/**
- * The seeded template rows, keyed by the collection they belong to.
- *
- * These are the `is_default` rows: what a fresh profile starts from. Typed
- * explicitly rather than as a bag of `any`, so a caller reaching for a key that
- * is never populated is a compile error rather than an undefined at runtime.
- */
-export interface DatabaseDefaults {
-  settings?: FinanceSettings;
-  recurring_templates?: RecurringTemplate[];
-  credit_bureaus?: CreditBureauConfig[];
-  default_budget_categories?: BudgetCategory[];
-  budget_presets?: Record<string, CategoryPreset[]>;
-  holiday_defaults?: Record<number, { count: number; dates: string; occasion: string }>;
 }

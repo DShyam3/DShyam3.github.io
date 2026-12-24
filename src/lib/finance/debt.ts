@@ -20,10 +20,10 @@ export type DebtType = 'mortgage' | 'student' | 'auto' | 'personal' | 'credit' |
 
 export const DEBT_TYPE_LABELS: Record<DebtType, string> = {
   mortgage: 'Mortgage',
-  student: 'Student Loan',
-  auto: 'Auto Loan',
-  personal: 'Personal Loan',
-  credit: 'Credit Card Debt',
+  student: 'Student loan',
+  auto: 'Car finance',
+  personal: 'Personal loan',
+  credit: 'Credit card',
   other: 'Other',
 };
 

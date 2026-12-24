@@ -11,15 +11,13 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Sheet, SheetTitle } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import type { Debt, DebtDraw } from '@/features/finance/finance-types';
-import { formatGBP } from '@/features/finance/utils/calculations';
+import { formatGBP, priceOf } from '@/features/finance/utils/calculations';
 import {
   DEBT_TYPE_LABELS,
   STUDENT_LOAN_PLAN_LABELS,
@@ -28,7 +26,9 @@ import {
   studentLoanPay,
   type StudentLoanPlanKey,
 } from '@/lib/finance';
+import { cn } from '@/lib/utils';
 import { useFinanceData } from '../FinanceDataContext';
+import { BOX, Choices, Field, FormButtons, More, PickField } from '../next/form';
 import { isBorrowing, studentLoanBorrowed } from '@/lib/finance/student-loan';
 import { repayingLoans } from '../next/loan/loan-model';
 import { isStudentLoanDebt, useDebtMutations } from '../useDebtMutations';
@@ -59,10 +59,6 @@ interface FormState {
 }
 
 const str = (n: number | undefined) => (n === undefined || n === 0 ? '' : String(n));
-const num = (s: string) => {
-  const n = parseFloat(s);
-  return Number.isFinite(n) ? Math.abs(n) : 0;
-};
 
 const toForm = (kind: DebtFormKind, debt: Debt | null | undefined, defaultPlan: StudentLoanPlanKey): FormState => ({
   name: debt?.name ?? (kind === 'student' ? 'Student loan' : ''),
@@ -72,8 +68,9 @@ const toForm = (kind: DebtFormKind, debt: Debt | null | undefined, defaultPlan: 
   plan: debt?.studentLoanPlan ?? defaultPlan,
   balance: str(debt?.balance),
   originalAmount: str(debt?.originalAmount),
-  interestRate: str(debt?.interestRate),
-  minPayment: str(debt?.minPayment),
+  // Shown even at nought: a saved 0 is an answer, and a blank is not.
+  interestRate: debt ? String(debt.interestRate) : '',
+  minPayment: debt ? String(debt.minPayment) : '',
   finalPayment: str(debt?.finalPayment),
   startDate: debt?.startDate ?? '',
   courseEndDate: debt?.courseEndDate ?? '',
@@ -98,7 +95,6 @@ export function DebtFormDialog({
   debt?: Debt | null;
   onSaved?: (debt: Debt) => void;
 }) {
-  const id = useId();
   const { toast } = useToast();
   const { settings, debts } = useFinanceData();
   const { saveDebt } = useDebtMutations();
@@ -122,8 +118,16 @@ export function DebtFormDialog({
     setForm(f => ({ ...f, [key]: value }));
 
   const drawTotal = form.draws.reduce((sum, d) => sum + d.amount, 0);
-  const borrowed = studentLoanBorrowed({ draws: form.draws, originalAmount: Number(form.originalAmount) });
+  const borrowed = studentLoanBorrowed({ draws: form.draws, originalAmount: priceOf(form.originalAmount) ?? 0 });
   const borrowedFromDraws = kind === 'student' ? borrowed.source === 'draws' : drawTotal > 0;
+  const isStudent = kind === 'student';
+  const typed = {
+    balance: priceOf(form.balance),
+    original: priceOf(form.originalAmount),
+    rate: isStudent ? 0 : priceOf(form.interestRate),
+    payment: isStudent ? 0 : priceOf(form.minPayment),
+    balloon: isStudent || form.repaymentType !== 'pcp' ? 0 : priceOf(form.finalPayment),
+  };
   const { threshold, repaymentRate: ratePercent } = planRules(form.plan);
   // As the Student loan page has it: payroll charges it on pay after salary sacrifice.
   const studentPay = studentLoanPay(settings.grossSalary || 0, settings.pensionType, settings.personalPensionPercent);
@@ -131,7 +135,7 @@ export function DebtFormDialog({
   const thisLoan = {
     id: debt?.id ?? 'new', studentLoanPlan: form.plan,
     // Nothing typed yet is not a loan paid off.
-    balance: form.balance.trim() ? num(form.balance) : borrowed.total || 1, originalAmount: borrowed.total, draws: form.draws,
+    balance: typed.balance ?? (borrowed.total || 1), originalAmount: borrowed.total, draws: form.draws,
     observations: debt?.observations, courseEndDate: form.courseEndDate || undefined, startDate: form.startDate || undefined,
   };
   const loans = repayingLoans([...debts.filter(d => isStudentLoanDebt(d) && d.id !== thisLoan.id), thisLoan], settings.studentLoanPlan, today);
@@ -140,8 +144,19 @@ export function DebtFormDialog({
   // the published RPI and cap, and on Plan 2 your salary. Worked out, not typed.
   const studentRate = rateNow(form.plan, form.courseEndDate || undefined, studentPay);
 
+  const wrong = [typed.balance, typed.rate, typed.payment, typed.balloon].includes(undefined);
+  const wrongInMore = !borrowedFromDraws && typed.original === undefined;
+  const message = useId();
+  const bad: Partial<Record<keyof FormState, boolean>> = {
+    balance: typed.balance === undefined, interestRate: typed.rate === undefined, minPayment: typed.payment === undefined,
+    finalPayment: typed.balloon === undefined, originalAmount: wrongInMore,
+  };
+  const alert = <p id={message} role="alert" className="text-xs text-destructive">Type each amount as a number, such as 1250.</p>;
+
+  const suggested = kind === 'student' ? 'Student loan' : form.lender.trim() ? `${form.lender.trim()} ${DEBT_TYPE_LABELS[form.type].toLowerCase()}` : DEBT_TYPE_LABELS[form.type];
+
   const addDraw = () => {
-    const amount = kind === 'student' ? Number(draw.amount) : num(draw.amount);
+    const amount = priceOf(draw.amount) ?? 0;
     const valid = kind === 'student'
       ? studentLoanBorrowed({ draws: [{ date: draw.date, amount }] }).source === 'draws'
       : Boolean(draw.date) && amount > 0;
@@ -163,23 +178,19 @@ export function DebtFormDialog({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name.trim()) {
-      toast({ title: 'Give the debt a name', variant: 'destructive' });
-      return;
-    }
-    const balance = num(form.balance);
-    const isStudent = kind === 'student';
+    const { balance } = typed;
+    if (wrong || wrongInMore || balance == null) return;
     // A student loan's "You borrowed" shows this figure as entered, so a blank
     // field stays blank rather than borrowing today's balance.
     const original = isStudent
       ? borrowed.total
-      : drawTotal > 0 ? drawTotal : (form.originalAmount ? num(form.originalAmount) : balance);
+      : drawTotal > 0 ? drawTotal : typed.original ?? balance;
 
     const saved: Debt = {
       // Spread first so fields this form does not show (observations, rate
       // periods, emoji, colour) survive an edit.
       ...(debt ?? { id: `d_${Date.now()}`, color: 'hsl(var(--destructive))' }),
-      name: form.name.trim(),
+      name: form.name.trim() || suggested,
       type: isStudent ? 'student' : form.type,
       lender: form.lender.trim(),
       repaymentType: isStudent ? 'income_contingent' : form.repaymentType,
@@ -189,11 +200,11 @@ export function DebtFormDialog({
       originalAmount: original,
       interestRate: isStudent
         ? Math.round(studentRate.rate * 100) / 100
-        : (form.interestRate ? parseFloat(form.interestRate) || 0 : 0),
+        : typed.rate ?? 0,
       // A student loan's payment is whatever payroll takes, so it is derived
       // from salary rather than typed; stored so the column stays meaningful.
-      minPayment: isStudent ? studentMonthly : num(form.minPayment),
-      finalPayment: !isStudent && form.repaymentType === 'pcp' ? num(form.finalPayment) : 0,
+      minPayment: isStudent ? studentMonthly : typed.payment ?? 0,
+      finalPayment: typed.balloon ?? 0,
       startDate: form.startDate || [...form.draws].sort((a, b) => a.date.localeCompare(b.date))[0]?.date || undefined,
       courseEndDate: isStudent ? form.courseEndDate || undefined : undefined,
       payoffDate: isStudent ? undefined : form.payoffDate || undefined,
@@ -208,191 +219,106 @@ export function DebtFormDialog({
   };
 
   const field = (key: keyof FormState, label: string, props: React.ComponentProps<typeof Input> = {}) => (
-    <div className="space-y-2">
-      <Label htmlFor={`${id}-${key}`} className="text-xs text-muted-foreground">{label}</Label>
-      <Input
-        id={`${id}-${key}`}
-        value={form[key] as string}
-        onChange={e => set(key, e.target.value as never)}
-        className="tabular-nums"
-        {...props}
-      />
-    </div>
+    <Field label={label}>
+      <Input value={form[key] as string} onChange={e => set(key, e.target.value as never)} aria-invalid={bad[key]} aria-describedby={bad[key] ? message : undefined} className={cn(BOX, 'tabular-nums')} {...props} />
+    </Field>
   );
-
   const money = { inputMode: 'decimal' as const, placeholder: '0.00' };
+  const borrowings = `${form.draws.length} borrowing${form.draws.length === 1 ? '' : 's'}`;
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <PillCardContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>{debt ? 'Edit' : 'Add'} {kind === 'student' ? 'student loan' : 'debt'}</DialogTitle>
-          <DialogDescription>
-            {kind === 'student'
-              ? 'Record what you borrowed and your latest balance.'
-              : 'A mortgage, car finance, card or personal loan.'}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={submit} className="grid gap-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {field('name', 'Name', { required: true, placeholder: kind === 'student' ? 'Student loan' : 'e.g. Flat mortgage' })}
-            {field('lender', 'Lender', { placeholder: kind === 'student' ? 'Student Loans Company' : 'e.g. Nationwide' })}
-
-            {kind === 'standard' ? (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor={`${id}-type`} className="text-xs text-muted-foreground">Type</Label>
-                  <Select value={form.type} onValueChange={v => set('type', v as StandardType)}>
-                    <SelectTrigger id={`${id}-type`}><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {STANDARD_TYPES.map(t => <SelectItem key={t} value={t}>{DEBT_TYPE_LABELS[t]}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor={`${id}-repayment`} className="text-xs text-muted-foreground">Repaid by</Label>
-                  <Select value={form.repaymentType} onValueChange={v => set('repaymentType', v as FormState['repaymentType'])}>
-                    <SelectTrigger id={`${id}-repayment`}><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="amortising">Fixed monthly payment</SelectItem>
-                      <SelectItem value="pcp">PCP, ending in a balloon</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </>
-            ) : (
-              <div className="space-y-2">
-                <Label htmlFor={`${id}-plan`} className="text-xs text-muted-foreground">Plan</Label>
-                <Select value={form.plan} onValueChange={v => set('plan', v as StudentLoanPlanKey)}>
-                  <SelectTrigger id={`${id}-plan`}><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {(Object.keys(STUDENT_LOAN_PLAN_LABELS) as StudentLoanPlanKey[]).map(p => (
-                      <SelectItem key={p} value={p}>{STUDENT_LOAN_PLAN_LABELS[p]}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <PillCardContent aria-describedby={undefined}>
+        <SheetTitle className="text-base font-bold">{debt ? 'Edit' : 'Add'} {kind === 'student' ? 'student loan' : 'debt'}</SheetTitle>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          {kind === 'standard' ? (
+            <>
+              <div className="grid grid-cols-2 gap-4">
+                <PickField label="What it is" value={form.type} options={STANDARD_TYPES.map(t => [t, DEBT_TYPE_LABELS[t]])} onChange={v => set('type', v as StandardType)} />
+                {field('lender', 'Owed to', { maxLength: 80, autoComplete: 'off', className: BOX })}
+                {field('balance', 'Owed now (£)', { ...money, required: true })}
+                {field('interestRate', 'Interest (% a year)', { inputMode: 'decimal', required: true })}
+                {field('minPayment', 'Monthly payment (£)', { ...money, required: true })}
+                {form.repaymentType === 'pcp' && field('finalPayment', 'Balloon at the end (£)', money)}
               </div>
-            )}
-
-            {field('balance', kind === 'student' ? 'Latest balance (£)' : 'Owed now (£)', { ...money, required: true })}
-            {field('originalAmount', 'Borrowed (£)', {
-              ...money,
-              disabled: borrowedFromDraws,
-              value: borrowedFromDraws ? String(kind === 'student' ? borrowed.total : drawTotal) : form.originalAmount,
-            })}
-            {kind === 'standard' && field('interestRate', 'Interest rate (% a year)', { inputMode: 'decimal', placeholder: '4.5' })}
-
-            {kind === 'standard' ? (
-              <>
-                {field('minPayment', 'Monthly payment (£)', money)}
-                {form.repaymentType === 'pcp' && field('finalPayment', 'Balloon payment (£)', money)}
-                {field('startDate', 'Taken on', { type: 'date' })}
-                {field('payoffDate', 'Final payment due', { type: 'date' })}
-              </>
-            ) : (
-              <>
+              {(form.type === 'auto' || form.repaymentType === 'pcp') && (
+                <Choices
+                  label="Repaid by" value={form.repaymentType} onChange={v => set('repaymentType', v)}
+                  options={[['amortising', 'Paid off monthly'], ['pcp', 'PCP, with a balloon']]}
+                />
+              )}
+              {field('name', 'Name it anything', { placeholder: suggested, maxLength: 80, autoComplete: 'off', className: BOX })}
+            </>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-4">
+                {field('balance', 'Latest balance (£)', { ...money, required: true })}
+                <PickField label="Plan" value={form.plan} options={(Object.keys(STUDENT_LOAN_PLAN_LABELS) as StudentLoanPlanKey[]).map(p => [p, STUDENT_LOAN_PLAN_LABELS[p]])} onChange={v => set('plan', v as StudentLoanPlanKey)} />
                 {field('startDate', 'Course started', { type: 'date' })}
                 {field('courseEndDate', 'Course ended', { type: 'date' })}
-              </>
-            )}
-          </div>
-
-          {kind === 'student' && (
-            <p className="rounded-2xl bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
-              {STUDENT_LOAN_PLAN_LABELS[form.plan]}: {ratePercent}% of pay above {formatGBP(threshold)} a year.
-              {' '}On your salary that is <span className="font-semibold text-foreground tabular-nums">{formatGBP(studentMonthly)}</span> a month{loans.length > 1 && ' off this loan'},
-              {' '}and interest is <span className="font-semibold text-foreground tabular-nums">{studentRate.rate.toFixed(2)}%</span> a year.
-              {' '}Written off {STUDENT_LOAN_WRITE_OFF_YEARS[form.plan]} years after repayments start.
-            </p>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {ratePercent}% of pay above {formatGBP(threshold)}: <b className="tabular-nums text-foreground">{formatGBP(studentMonthly)}</b> a month{loans.length > 1 && ' off this loan'}.
+                {' '}Interest <b className="tabular-nums text-foreground">{studentRate.rate.toFixed(2)}%</b>.
+                {' '}Written off {STUDENT_LOAN_WRITE_OFF_YEARS[form.plan]} years after repayments start.
+              </p>
+            </>
           )}
 
-          <fieldset className="space-y-4 border-t border-border pt-4">
-            <legend className="text-sm font-semibold">
-              Borrowing history <span className="font-normal text-muted-foreground">(optional)</span>
-            </legend>
-            <p className="text-xs text-muted-foreground">
-              {kind === 'student'
-                ? 'One row per payment or academic year.'
-                : 'Separate advances, such as a further mortgage advance.'}
-            </p>
-            {form.draws.length > 0 && (
-              <ul className="divide-y divide-border rounded-2xl border border-border">
-                {[...form.draws].sort((a, b) => a.date.localeCompare(b.date)).map(d => (
-                  <li key={d.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
-                    <span className="min-w-0">
-                      <span className="tabular-nums font-semibold">{formatGBP(d.amount)}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {new Date(d.date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}{d.label ? ` · ${d.label}` : ''}
-                      </span>
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Remove ${formatGBP(d.amount)} borrowed ${d.date}`}
-                      onClick={() => set('draws', form.draws.filter(x => x.id !== d.id))}
-                      className="shrink-0 text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="space-y-2">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <Input
-                  type="date"
-                  aria-label="Borrowing date"
-                  value={draw.date}
-                  onChange={e => setDraw({ ...draw, date: e.target.value })}
-                  onKeyDown={onDrawKeyDown}
-                />
-                <Input
-                  inputMode="decimal"
-                  aria-label="Borrowing amount"
-                  placeholder="Amount (£)"
-                  value={draw.amount}
-                  onChange={e => setDraw({ ...draw, amount: e.target.value })}
-                  onKeyDown={onDrawKeyDown}
-                  className="tabular-nums"
-                />
-              </div>
-              <div className="flex gap-2">
-                <Input
-                  aria-label="Borrowing label"
-                  placeholder={kind === 'student' ? 'e.g. Year 1 tuition' : 'e.g. Further advance'}
-                  value={draw.label}
-                  onChange={e => setDraw({ ...draw, label: e.target.value })}
-                  onKeyDown={onDrawKeyDown}
-                  className="h-11 flex-1"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={addDraw}
-                  aria-label="Add borrowing"
-                  className="shrink-0"
-               >
-                  <Plus className="h-4 w-4" />
-                  Add
-                </Button>
-              </div>
+          {wrong && alert}
+          <More value={form.draws.length > 0 ? borrowings : undefined} wrong={wrongInMore}>
+            <div className="grid grid-cols-2 gap-4">
+              {kind === 'student' && field('name', 'Name it anything', { placeholder: suggested, maxLength: 80, autoComplete: 'off', className: BOX })}
+              {field('originalAmount', 'Borrowed (£)', {
+                ...money,
+                disabled: borrowedFromDraws,
+                value: borrowedFromDraws ? String(kind === 'student' ? borrowed.total : drawTotal) : form.originalAmount,
+              })}
+              {kind === 'standard' && field('startDate', 'Taken on', { type: 'date' })}
+              {kind === 'standard' && field('payoffDate', 'Last payment due', { type: 'date' })}
             </div>
-          </fieldset>
+            {wrongInMore && !wrong && alert}
+            <fieldset className="flex min-w-0 flex-col gap-4">
+              <legend className="pb-1 text-xs text-muted-foreground">{kind === 'student' ? 'What you borrowed, a year at a time' : 'Extra borrowed since'}</legend>
+              {form.draws.length > 0 && (
+                <ul className="divide-y divide-border rounded-xl bg-well px-3">
+                  {[...form.draws].sort((a, b) => a.date.localeCompare(b.date)).map(d => (
+                    <li key={d.id} className="flex items-center justify-between gap-3 py-1 text-sm">
+                      <span className="min-w-0">
+                        <span className="tabular-nums font-semibold">{formatGBP(d.amount)}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {new Date(d.date).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}{d.label ? ` · ${d.label}` : ''}
+                        </span>
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Remove ${formatGBP(d.amount)} borrowed ${d.date}`}
+                        onClick={() => set('draws', form.draws.filter(x => x.id !== d.id))}
+                        className="size-11 shrink-0 text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Date"><Input type="date" value={draw.date} onChange={e => setDraw({ ...draw, date: e.target.value })} onKeyDown={onDrawKeyDown} className={BOX} /></Field>
+                <Field label="Amount (£)"><Input inputMode="decimal" value={draw.amount} onChange={e => setDraw({ ...draw, amount: e.target.value })} onKeyDown={onDrawKeyDown} className={cn(BOX, 'tabular-nums')} /></Field>
+              </div>
+              <div className="flex items-end gap-3">
+                <Field label="What for" className="flex-1"><Input value={draw.label} onChange={e => setDraw({ ...draw, label: e.target.value })} onKeyDown={onDrawKeyDown} className={BOX} /></Field>
+                <Button type="button" variant="outline" onClick={addDraw} aria-label="Add borrowing" className="h-11 shrink-0"><Plus className="h-4 w-4" />Add</Button>
+              </div>
+            </fieldset>
+            <Field label="Notes"><Textarea value={form.notes} onChange={e => set('notes', e.target.value)} rows={2} className="text-foreground" /></Field>
+          </More>
 
-          <div className="space-y-2">
-            <Label htmlFor={`${id}-notes`} className="text-xs text-muted-foreground">Notes</Label>
-            <Textarea id={`${id}-notes`} value={form.notes} onChange={e => set('notes', e.target.value)} rows={2} />
-          </div>
-
-          <DialogFooter className="gap-2">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit">{debt ? 'Save changes' : 'Add'}</Button>
-          </DialogFooter>
+          <FormButtons save={debt ? 'Save' : 'Add'} disabled={wrong || wrongInMore} onCancel={() => onOpenChange(false)} />
         </form>
       </PillCardContent>
-    </Dialog>
+    </Sheet>
   );
 }
