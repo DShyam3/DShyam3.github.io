@@ -43,6 +43,14 @@ export const poundsOf = (text: string): number | null => {
   return /^\d+(\.\d{0,2})?$|^\.\d{1,2}$/.test(clean) ? Math.round(Number(clean) * 100) / 100 : null;
 };
 
+/** A price as typed. Blank is not known, null; undefined is something that is not a price. A share can cost part of a penny. */
+export const priceOf = (text: string): number | null | undefined => {
+  const clean = text.replace(/[£,\s]/g, '');
+  if (clean === '') return null;
+  const price = Number(clean);
+  return Number.isFinite(price) && price >= 0 ? price : undefined;
+};
+
 export const formatGBP = (num: number) => {
   return new Intl.NumberFormat('en-GB', {
     style: 'currency',
@@ -77,7 +85,6 @@ export const formatNumberInput = (value: string | number) => {
 
 export const parseFormattedFloat = (value: string) => parseFloat(stripNumberFormatting(value));
 
-export const parseFormattedInt = (value: string) => parseInt(stripNumberFormatting(value), 10);
 
 export const formatReadableDate = (dateStr?: string) => {
   if (!dateStr) return 'N/A';
@@ -116,7 +123,7 @@ export const getCategoryDefaultEmoji = (name: string): string => {
   return '📂';
 };
 
-export const getAccountDefaultEmoji = (type: string, name: string): string => {
+const getAccountDefaultEmoji = (type: string, name: string): string => {
   const lower = name.toLowerCase();
   if (lower.includes('checking') || lower.includes('current')) return '💵';
   if (lower.includes('savings')) return '🐷';
@@ -150,7 +157,7 @@ const BRAND_COLORS: readonly (readonly [string, string])[] = [
   ['halifax', 'hsl(209 100% 36%)'], // halifax blue
 ];
 
-export const getAccountDefaultColor = (name: string): string => {
+const getAccountDefaultColor = (name: string): string => {
   const lower = name.toLowerCase();
   const match = BRAND_COLORS.find(([brand]) => lower.includes(brand));
   return match ? match[1] : 'hsl(215 16% 35%)'; // slate

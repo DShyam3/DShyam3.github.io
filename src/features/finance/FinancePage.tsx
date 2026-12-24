@@ -72,7 +72,6 @@ import type {
   RecurringBill,
 } from '@/features/finance/finance-types';
 import { BillCard, type BillDraft } from '@/features/finance/dialogs/BillCard';
-import { TaxIncomeSettingsDialog } from '@/features/finance/dialogs/TaxIncomeSettingsDialog';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { BankSyncStatus } from '@/features/finance/components/BankSyncStatus';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
@@ -251,7 +250,6 @@ function FinanceView() {
 
   /** The open bill card: what is typed, every bank name it could go by, and the suggestion it came from. */
   const [billCard, setBillCard] = useState<{ draft: BillDraft; names: BankName[]; from?: RecurringCandidate } | null>(null);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
 
   const [recurringBusy, setRecurringBusy] = useState(false);
@@ -841,7 +839,7 @@ function FinanceView() {
           {!nothingLoaded && <HeadSlotsContext.Provider value={headSlots}><FinanceSectionBoundary key={activeSurface === 'plan' ? 'plan' : activeTab}>
             {!hasLoaded ? <FinanceSectionLoading slowAfterMs={60_000} /> : <Suspense fallback={<FinanceSectionLoading />}>
               {activeTab === 'dashboard' && <TodaySurface key={profileId} review={review} />}
-              {activeTab === 'tax-income' && <IncomeSurface onMoreSettings={() => setIsSettingsOpen(true)} />}
+              {activeTab === 'tax-income' && <IncomeSurface />}
               {activeTab === 'budget' && <BudgetsPage />}
               {activeTab === 'cash-flow' && <CashFlowPage />}
               {activeTab === 'merchants' && <MerchantsPage />}
@@ -901,12 +899,6 @@ function FinanceView() {
       {/* ==========================================
           DIALOGS & DIALOG FORMS
           ========================================== */}
-
-      {/* DIALOG: Tax & Income Settings */}
-      <TaxIncomeSettingsDialog
-        isOpen={isSettingsOpen}
-        onOpenChange={setIsSettingsOpen}
-      />
 
       {billCard && (
         <BillCard

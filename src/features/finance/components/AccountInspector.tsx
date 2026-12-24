@@ -97,7 +97,7 @@ function AccountBody({ account, link, onRenew, renewing, saving, onEdit, onToggl
     ['Limit', type === 'credit' && !use && 'Not known'],
     ['Shares', shares > 0 && formatGBP(shares)],
     ['Cash', shares > 0 && formatGBP(account.balance)],
-    ['Yearly fee', (type === 'credit' || account.annualFee > 0) && formatGBP(account.annualFee)],
+    ['Yearly fee', account.annualFee > 0 && formatGBP(account.annualFee)],
     [tenure?.source === 'opened' ? 'Opened' : 'First payment', tenure && `${formatIsoMonthYear(tenure.since)}, ${tenure.label}`],
     ['Closed', account.closedOn && formatDayMonth(account.closedOn, { withYear: true })],
     ['Used for', account.useCase],

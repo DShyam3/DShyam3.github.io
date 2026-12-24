@@ -204,7 +204,7 @@ describe('saveKeysBlockedBy', () => {
   });
 
   it('guards every collection before the first load', () => {
-    for (const key of ['settings', 'goals', 'accounts', 'budget', 'recurrings', 'transactions', 'recurring_templates']) {
+    for (const key of ['settings', 'goals', 'accounts', 'budget', 'recurrings', 'transactions']) {
       expect(ALL_GUARDED_SAVE_KEYS.has(key)).toBe(true);
     }
   });

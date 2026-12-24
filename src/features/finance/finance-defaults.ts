@@ -43,11 +43,9 @@ export const currentTaxYear = (today: Date = new Date()): number => exactTaxYear
 export const DEFAULT_BIWEEKLY_ANCHOR = '2026-01-02';
 
 /**
- * The settings a fresh profile starts from. Shared by the data provider's
- * initial state and the settings dialog's "reset to defaults" fallback, so
- * the two never drift the way the duplicated literals used to.
+ * The settings a fresh profile starts from.
  */
-export const createDefaultFinanceSettings = (activeSavingsTypes: string[], today: Date = new Date()): FinanceSettings => ({
+export const createDefaultFinanceSettings = (today: Date = new Date()): FinanceSettings => ({
   grossSalary: 0,
   pensionType: 'net_pay',
   personalPensionPercent: 0,
@@ -62,7 +60,6 @@ export const createDefaultFinanceSettings = (activeSavingsTypes: string[], today
   taxYear: currentTaxYear(today),
   ukRegion: 'england-and-wales',
   holidaysByUser: {},
-  activeSavingsTypes,
   birthdayLeaveEnabled: false,
   birthdayLeaveRule: 'within_week',
   birthdayMonth: null,
@@ -282,8 +279,7 @@ export const ALL_PRESETS_FALLBACK = defaultPresets;
 export const isDiscretionaryCategory = (cat?: BudgetCategory): boolean => {
   if (!cat) return false;
   const name = cat.name.toLowerCase();
-  const group = cat.group;
-  return group === 'wants' || name.includes('food') || name.includes('drink') || name.includes('dining') || name.includes('entertainment');
+  return name.includes('food') || name.includes('drink') || name.includes('dining') || name.includes('entertainment');
 };
 
 export const isHousingCategory = (cat?: BudgetCategory): boolean => {
@@ -332,7 +328,7 @@ export const isGiftsDonationsCategory = (cat?: BudgetCategory): boolean => {
 export const isHealthWellnessCategory = (cat?: BudgetCategory): boolean => {
   if (!cat) return false;
   const name = cat.name.toLowerCase();
-  return name.includes('health') || name.includes('wellness') || name.includes('medical') || name.includes('gym') || name.includes('fitness') || name.includes('doctor') || name.includes('therapy');
+  return name.includes('health') || name.includes('self care') || name.includes('wellness') || name.includes('medical') || name.includes('gym') || name.includes('fitness') || name.includes('doctor') || name.includes('therapy');
 };
 
 export const isPetsCategory = (cat?: BudgetCategory): boolean => {
@@ -376,8 +372,6 @@ export const isEducationCareerCategory = (cat?: BudgetCategory): boolean => {
   const name = cat.name.toLowerCase();
   return name.includes('education') || name.includes('career') || name.includes('course') || name.includes('stud') || name.includes('learn');
 };
-
-export const ALL_SAVINGS_IDS = SAVINGS_PRESETS.map(p => p.name.toLowerCase().replace(/[^a-z0-9]+/g, '_'));
 
 export const DEFAULT_CATEGORY_TEMPLATES = presetsToDefaultCategories(DEFAULT_CATEGORY_PRESETS);
 
@@ -479,6 +473,8 @@ export { asBudgetGroup } from './finance-narrow';
 /** What a savings line puts away a month. The old Budget page kept it under `spent`. */
 export const savingsAmount = (item: BudgetItem): number => item.budgeted || item.spent || 0;
 
+const SHIPPED_SAVINGS = new Set(DEFAULT_BUDGET_CATEGORIES.filter(cat => cat.group === 'savings').flatMap(cat => cat.items.map(item => item.id)));
+
 /**
  * The budget arithmetic several views share.
  *
@@ -488,20 +484,19 @@ export const savingsAmount = (item: BudgetItem): number => item.budgeted || item
  * as they did while letting any surface build its own from the provider.
  */
 export const makeBudgetMath = (
-  activeSavingsTypes: string[] | undefined,
   bankAccounts: BankAccount[],
   recurrings: RecurringBill[],
   goals: readonly NamedGoal[] = [],
 ) => {
   const goalNames = heldByGoals(goals);
-  /** A savings preset the user has switched off does not count toward a total. Nor does a line named like a goal, or in a category that is: the goal holds that amount. */
+  /** A ready-made savings line nobody uses. Adding a line offers it by name, so it is not listed as well. */
+  const isUnused = (item: BudgetItem) => SHIPPED_SAVINGS.has(unscopedId(item.id)) && !savingsAmount(item)
+    && !item.linkedAccountId && !recurrings.some(bill => bill.linkedBudgetItemId === item.id);
+  /** A savings line named like a goal, or in a category that is, does not count toward a total: the goal holds that amount. */
   const isItemActive = (item: BudgetItem, cat: BudgetCategory) => {
     if (cat.group !== 'savings') return true;
-    if (goalNames.has(categoryName(item.name)) || goalNames.has(categoryName(cat.name))) return false;
-    const key = item.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-    const isPreset = SAVINGS_PRESETS.some(p => p.name.toLowerCase().replace(/[^a-z0-9]+/g, '_') === key);
-    if (!isPreset) return true; // custom item
-    return (activeSavingsTypes || ALL_SAVINGS_IDS).includes(key);
+    if (isUnused(item)) return false;
+    return !goalNames.has(categoryName(item.name)) && !goalNames.has(categoryName(cat.name));
   };
 
   const getCategoryBudget = (cat: BudgetCategory) => {

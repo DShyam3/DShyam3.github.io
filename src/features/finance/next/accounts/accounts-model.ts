@@ -30,6 +30,19 @@ export const accountTail = (account: BankAccount): string =>
   [kindOf(account), account.interestRate != null && `${account.interestRate}%`, account.accountNumberLast4 && `••${account.accountNumberLast4}`]
     .filter(Boolean).join(' · ');
 
+/**
+ * A card is asked for by what is owed and kept as money below nought; the same
+ * turn both ways. `|| 0` clears a minus nought.
+ */
+export const typedBalance = (type: BankAccount['type'], pounds: number): number => (type === 'credit' ? -pounds : pounds) || 0;
+
+/** Interest as typed. Blank is not known, null; undefined is something that is not a rate. */
+export const rateOf = (text: string): number | null | undefined => {
+  if (text.trim() === '') return null;
+  const rate = Number(text);
+  return rate >= 0 && rate <= 100 ? rate : undefined;
+};
+
 export const owedWord = (type: BankAccount['type']): string => (type === 'credit' ? 'owed' : 'overdrawn');
 
 /** Cash less what cards and overdrafts owe. Rounded before the sum, so what is shown adds up. */

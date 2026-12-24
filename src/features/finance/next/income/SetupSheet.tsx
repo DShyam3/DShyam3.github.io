@@ -20,11 +20,11 @@ import { useFinanceData } from '../../FinanceDataContext';
 import type { FinanceSettings } from '../../finance-types';
 import { MINIMUM_LEAVE_BEFORE_BANK_HOLIDAYS, USUAL_BANK_HOLIDAYS } from './minimums-model';
 import { incomeTaxRows, loanRows, niRows } from './tax-rates-model';
+import { More } from '../form';
 import { Label, SEG_OFF, SEG_ON } from '../ui';
 
 const CHOICE = 'inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
-// Important: responsive.css sets the trigger's min-height outside any layer, which beats a plain utility.
-const SELECT = '!min-h-11 w-auto gap-2 rounded-lg text-sm text-foreground';
+const SELECT = 'min-h-11 w-auto gap-2 rounded-lg text-sm text-foreground';
 const NUM = 'min-h-11 w-16 text-center tabular-nums';
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
@@ -141,10 +141,9 @@ export function Pick({ a, value, options, onChange, label }: {
 const pct = (rate: number) => `${Math.round(rate * 1000) / 10}%`;
 
 /** The rules every figure on the page uses, read from the engine. Nothing here is editable: the engine is fixed to one tax year. */
-function TaxRates({ region, loan, onMoreSettings }: {
+function TaxRates({ region, loan }: {
   region: FinanceSettings['ukRegion'];
   loan: FinanceSettings['studentLoanPlan'];
-  onMoreSettings: () => void;
 }) {
   const sections: { title: string; rows: { key: string; label: string; note: string; rate: number }[] }[] = [
     { title: 'Income tax', rows: incomeTaxRows(region === 'scotland' ? 'scotland' : 'rUK').map(r => ({ ...r, note: r.upTo === null ? 'above' : `to ${formatWholeGBP(r.upTo)}` })) },
@@ -179,14 +178,11 @@ function TaxRates({ region, loan, onMoreSettings }: {
         </section>
       ))}
       <p className="m-0 text-xs text-muted-foreground">The allowance shrinks £1 for every £2 over £100,000. Every figure on this page uses these {UK_TAX_YEAR_LABEL} rules.</p>
-      <button type="button" onClick={onMoreSettings} className={cn('mr-auto inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground', FOCUS)}>
-        Other finance settings <ChevronRight className="size-4" aria-hidden="true" />
-      </button>
     </div>
   );
 }
 
-function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSettings: () => void }) {
+function SetupBody({ onClose }: { onClose: () => void }) {
   const { toast } = useToast();
   const { settings, setSettings, saveDataToSupabase } = useFinanceData();
   const [saving, setSaving] = useState(false);
@@ -196,9 +192,10 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
 
   const [salary, setSalary] = useState(formatNumberInput(settings.grossSalary));
   const [taxCode, setTaxCode] = useState(settings.taxCode);
+  const [taxFree, setTaxFree] = useState(formatNumberInput(settings.personalAllowance));
   const [region, setRegion] = useState(settings.ukRegion || 'england-and-wales');
   const [pensionType, setPensionType] = useState(settings.pensionType);
-  // The same method either side of the date is no change, which the other settings dialog can leave behind.
+  // The same method either side of the date is no change, which older saves can hold.
   const savedSince = settings.pensionTypeBefore === settings.pensionType ? '' : settings.pensionTypeSince ?? '';
   const [pensionSince, setPensionSince] = useState(savedSince);
   // Null until picked here, so the suggestion below can follow the other two fields.
@@ -217,12 +214,14 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
   const [expiry, setExpiry] = useState(policy.carryOverExpiryMonth ? String(policy.carryOverExpiryMonth) : 'none');
   const [buy, setBuy] = useState(String(policy.canBuyLeave ? policy.maxBuyDays : 0));
   const [buyWhen, setBuyWhen] = useState(policy.buyLeaveWindow === 'window' && policy.buyLeaveWindowMonth ? String(policy.buyLeaveWindowMonth) : 'anytime');
+  const [buyBeforeTax, setBuyBeforeTax] = useState(policy.buyLeaveSalarySacrifice);
   const [bdayOn, setBdayOn] = useState(Boolean(settings.birthdayLeaveEnabled));
   const [bdayRule, setBdayRule] = useState(settings.birthdayLeaveRule || 'within_week');
   const [bdayDay, setBdayDay] = useState(settings.birthdayDay ? String(settings.birthdayDay) : '');
   const [bdayMonth, setBdayMonth] = useState(settings.birthdayMonth ? String(settings.birthdayMonth) : '');
 
   const gross = parseFormattedFloat(salary);
+  const allowance = parseFormattedFloat(taxFree);
   const personal = parseFloat(pension);
   const employerPct = parseFloat(employer);
   const hoursNum = parseFloat(hours);
@@ -241,6 +240,7 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
 
   const errors: Record<string, string> = {};
   if (!(gross >= 0)) errors.salary = 'Enter a salary of 0 or more.';
+  if (!(allowance >= 0)) errors.taxFree = 'Use an amount of 0 or more.';
   if (!inRange(personal, 0, 100) || !inRange(employerPct, 0, 100)) errors.pension = 'Use 0 to 100.';
   // "Taken by" is how it is taken now, and take-home already uses it.
   if (pensionSince > toISODate(new Date())) errors.pensionSince = 'Use today or an earlier date.';
@@ -264,16 +264,22 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
   const valid = Object.keys(errors).length === 0;
 
   const code = taxCode.trim() || '1257L';
-  const allowance = allowanceFromTaxCode(code)?.allowance;
-  const codeChanged = code !== (settings.taxCode?.trim() || '1257L');
-  // A code this cannot read (K, BR, D0, NT, a typo) leaves the allowance as it was; say so rather than guess.
-  const codeMsg = allowance === undefined ? `Code not read, so the allowance stays ${formatWholeGBP(settings.personalAllowance)}. Change it in other finance settings.` : undefined;
+  const read = allowanceFromTaxCode(code);
+  // A code this cannot read (K, BR, D0, NT, a typo) leaves tax-free pay as it was; say so rather than guess.
+  const codeMsg = !read ? 'This code cannot be read here. Check tax-free pay, under Tax.'
+    : read.nonCumulative ? 'X, M1 or W1: each month is taxed on its own, so a year with a pay change can overpay until HMRC changes the code.' : undefined;
+  // Tax is worked out from tax-free pay, so a new code moves it. One that cannot be read goes back to the saved
+  // amount: clearing the box on the way to it reads as 1257L.
+  const changeCode = (next: string) => {
+    setTaxCode(next);
+    const readNext = allowanceFromTaxCode(next.trim() || '1257L');
+    setTaxFree(formatNumberInput(readNext ? readNext.allowance : settings.personalAllowance));
+  };
   const start = parseInt(yearStart, 10);
   const draft: Partial<FinanceSettings> = {
     grossSalary: gross,
     taxCode: code,
-    // Tax is worked out from the allowance, so a new code moves it; an untouched code keeps any override set elsewhere.
-    personalAllowance: codeChanged && allowance !== undefined ? allowance : settings.personalAllowance,
+    personalAllowance: allowance,
     ukRegion: region,
     pensionType,
     pensionTypeBefore: pensionSince ? methodBefore : null,
@@ -297,6 +303,7 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
       maxBuyDays: buyNum > 0 ? buyNum : policy.maxBuyDays,
       buyLeaveWindow: buyWhen === 'anytime' ? 'anytime' : 'window',
       buyLeaveWindowMonth: buyWhen === 'anytime' ? policy.buyLeaveWindowMonth : parseInt(buyWhen, 10),
+      buyLeaveSalarySacrifice: buyBeforeTax,
     },
     birthdayLeaveEnabled: bdayOn,
     birthdayLeaveRule: bdayRule,
@@ -304,6 +311,9 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
     birthdayDay: bdayOn ? dayNum : settings.birthdayDay,
   };
 
+  const paydayWords = schedule === 'monthly_date' ? `Day ${payDay}`
+    : schedule === 'weekly' ? `Every ${WEEKDAYS.find(d => d.key === String(weekday))?.label}`
+      : schedule === 'biweekly' ? 'Every two weeks' : SCHEDULES.find(o => o.key === schedule)?.label;
   const monthly = valid && gross > 0
     ? calculateUkTax(ukTaxInputFromSettings({ ...settings, ...draft } as FinanceSettings)).takeHome / 12
     : null;
@@ -345,11 +355,11 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
         </div>
       </SheetHeader>
 
-      {view === 'rates' && <TaxRates region={region} loan={loan} onMoreSettings={onMoreSettings} />}
+      {view === 'rates' && <TaxRates region={region} loan={loan} />}
 
       {/* Hidden, not unmounted, so the drafts survive a look at the rates. A class, since `flex` beats the hidden attribute. */}
-      <div className={cn('min-h-0 flex-1 flex-col gap-4 overflow-y-auto [container-type:inline-size]', view === 'rates' ? 'hidden' : 'flex')}>
-        <Group title="Pay">
+      <div className={cn('min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden [container-type:inline-size]', view === 'rates' ? 'hidden' : 'flex')}>
+        <div>
           <Row label="Salary" htmlFor="setup-salary" msg={errors.salary} error>
             <span className="relative">
               <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm">£</span>
@@ -357,113 +367,126 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
             </span>
           </Row>
           <Row label="Tax code" htmlFor="setup-code" msg={codeMsg}>
-            <Input {...aria('setup-code', codeMsg)} value={taxCode} onChange={e => setTaxCode(e.target.value)} placeholder="1257L" className="min-h-11 w-24" />
-            {allowance !== undefined && <span className="text-xs text-muted-foreground">{formatWholeGBP(allowance)} tax-free</span>}
+            <Input {...aria('setup-code', codeMsg)} value={taxCode} onChange={e => changeCode(e.target.value)} placeholder="1257L" className="min-h-11 w-24" />
+            {allowance >= 0 && <span className="text-xs text-muted-foreground">{formatWholeGBP(allowance)} tax-free</span>}
           </Row>
-          <Row label="Region" htmlFor="setup-region">
-            <Pick a={{ id: 'setup-region', 'aria-invalid': false }} value={region} options={REGIONS} onChange={v => setRegion(v as typeof region)} />
-          </Row>
-        </Group>
-
-        <Group title="Pension and loan">
           <Row label="Pension" htmlFor="setup-pension" msg={errors.pension} error>
             <Input {...aria('setup-pension', undefined, errors.pension)} aria-label="Your pension, % of salary" inputMode="decimal" value={pension} onChange={e => setPension(e.target.value)} className={NUM} />
             <span>% you</span>
             <Input aria-label="Employer pension, % of salary" aria-invalid={!!errors.pension} aria-describedby={errors.pension ? 'setup-pension-msg' : undefined} inputMode="decimal" value={employer} onChange={e => setEmployer(e.target.value)} className={NUM} />
             <span>% employer</span>
           </Row>
-          <Row label="Taken by">
-            <Segmented<FinanceSettings['pensionType']> label="How your pension is taken" value={pensionType} options={PENSION_TYPES} onChange={setPensionType} />
-          </Row>
-          <Row label="Changed on" htmlFor="setup-pension-since" error={!!errors.pensionSince} msg={errors.pensionSince ?? (methodChanged && (!pensionSince || pensionSince === savedSince)
-            ? 'If your pension really changed, set the date it did, or older payslips move to the new method. Leave this as it is if you are correcting a mistake.'
-            : 'Only if the method changed. Payslips before this date use the old one.')}>
-            <Input {...aria('setup-pension-since', 'msg', errors.pensionSince)} type="date" value={pensionSince} onChange={e => setPensionSince(e.target.value)} className="min-h-11 w-auto" />
-          </Row>
-          {pensionSince && (
-            <Row label="Before that" msg={errors.pensionBefore} error>
-              <Segmented<FinanceSettings['pensionType'] | ''> label="How your pension was taken before" value={methodBefore ?? ''} options={PENSION_TYPES} onChange={v => { if (v) setPensionBefore(v); }} />
-            </Row>
-          )}
           <Row label="Student loan" htmlFor="setup-loan">
             <Pick a={{ id: 'setup-loan', 'aria-invalid': false }} value={loan} options={LOANS} onChange={v => setLoan(v as typeof loan)} />
           </Row>
-        </Group>
+        </div>
 
-        <Group title="Pay and leave">
-          <Row label="Payday" htmlFor="setup-payday" msg={errors.payDay} error>
-            <Pick a={{ id: 'setup-payday', 'aria-invalid': !!errors.payDay, 'aria-describedby': errors.payDay ? 'setup-payday-msg' : undefined }} value={schedule} options={SCHEDULES} onChange={v => setSchedule(v as typeof schedule)} />
-            {schedule === 'monthly_date' && (
-              <>
-                <Input aria-label="Day of the month" aria-invalid={!!errors.payDay} aria-describedby={errors.payDay ? 'setup-payday-msg' : undefined} inputMode="numeric" value={payDay} onChange={e => setPayDay(e.target.value)} className={NUM} />
-                <span>of the month</span>
-              </>
-            )}
-            {schedule === 'weekly' && <Pick label="Weekday" value={String(weekday)} options={WEEKDAYS} onChange={v => setWeekday(parseInt(v, 10))} />}
-            {schedule === 'biweekly' && (
-              <Input aria-label="A payday to count from" type="date" value={anchor} onChange={e => setAnchor(e.target.value)} className="min-h-11 w-auto" />
-            )}
-          </Row>
-          <Row label="Hours a day" htmlFor="setup-hours" msg={errors.hours} error>
-            <Input {...aria('setup-hours', undefined, errors.hours)} inputMode="decimal" value={hours} onChange={e => setHours(e.target.value)} className={NUM} />
-          </Row>
-          <Row
-            label="Leave"
-            htmlFor="setup-leave"
-            msg={errors.leave ?? (leaveNum < MINIMUM_LEAVE_BEFORE_BANK_HOLIDAYS ? `The legal minimum is ${MINIMUM_LEAVE_BEFORE_BANK_HOLIDAYS}.` : undefined)}
-            error={!!errors.leave}
-          >
-            <Input {...aria('setup-leave', leaveNum < MINIMUM_LEAVE_BEFORE_BANK_HOLIDAYS ? 'x' : undefined, errors.leave)} inputMode="numeric" value={leave} onChange={e => setLeave(e.target.value)} className={NUM} />
-            <span>days + {USUAL_BANK_HOLIDAYS} bank holidays</span>
-          </Row>
-          <Row label="Leave year" htmlFor="setup-year">
-            <Pick a={{ id: 'setup-year', 'aria-invalid': false }} value={yearStart} options={MONTHS} onChange={setYearStart} />
-            <span className="text-muted-foreground">to {MONTH_NAMES[(start + 10) % 12]}</span>
-          </Row>
-          <Row label="Carry over" htmlFor="setup-carry" msg={errors.carry} error>
-            <Input {...aria('setup-carry', undefined, errors.carry)} inputMode="numeric" value={carry} onChange={e => setCarry(e.target.value)} className={NUM} />
-            <span>days</span>
-            {carryNum > 0 && (
-              <>
-                <span>use by</span>
-                <Pick label="Use carried days by" value={expiry} options={[{ key: 'none', label: 'Any time' }, ...MONTHS]} onChange={setExpiry} />
-              </>
-            )}
-          </Row>
-          <Row label="Buy leave" htmlFor="setup-buy" msg={errors.buy} error>
-            <Input {...aria('setup-buy', undefined, errors.buy)} inputMode="numeric" value={buy} onChange={e => setBuy(e.target.value)} className={NUM} />
-            <span>days</span>
-            {buyNum > 0 && (
-              <>
-                <span>in</span>
-                <Pick label="When you can buy" value={buyWhen} options={[{ key: 'anytime', label: 'Any month' }, ...MONTHS]} onChange={setBuyWhen} />
-              </>
-            )}
-          </Row>
-          <Row label="Birthday" htmlFor="setup-bday" msg={errors.birthday} error>
-            <Switch id="setup-bday" checked={bdayOn} onCheckedChange={setBdayOn} aria-describedby={errors.birthday ? 'setup-bday-msg' : undefined} />
-            {bdayOn && (
-              <>
-                <Input aria-label="Birthday day" aria-invalid={!!errors.birthday} aria-describedby={errors.birthday ? 'setup-bday-msg' : undefined} inputMode="numeric" maxLength={2} placeholder="DD" value={bdayDay} onChange={e => setBdayDay(e.target.value)} className={cn(NUM, 'w-14')} />
-                <Input aria-label="Birthday month" aria-invalid={!!errors.birthday} aria-describedby={errors.birthday ? 'setup-bday-msg' : undefined} inputMode="numeric" maxLength={2} placeholder="MM" value={bdayMonth} onChange={e => setBdayMonth(e.target.value)} className={cn(NUM, 'w-14')} />
-                <Pick label="When the birthday day can be taken" value={bdayRule} options={BDAY_RULES} onChange={v => setBdayRule(v as typeof bdayRule)} />
-              </>
-            )}
-          </Row>
-        </Group>
-
-        <button
-          ref={ratesButton}
-          type="button"
-          onClick={() => setView('rates')}
-          className={cn('flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-border px-4 text-left text-sm', FOCUS)}
-        >
-          Tax rates {UK_TAX_YEAR_LABEL}
-          <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        </button>
-        <button type="button" disabled={saving} onClick={onMoreSettings} className={cn('mr-auto inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground', FOCUS)}>
-          Other finance settings <ChevronRight className="size-4" aria-hidden="true" />
-        </button>
+        <div className="divide-y divide-border border-t border-border">
+          <More title="Pension taken by" value={PENSION_TYPES.find(t => t.key === pensionType)?.label} wrong={Boolean(errors.pensionSince || errors.pensionBefore)}>
+            <div>
+              <Row label="Taken by">
+                <Segmented<FinanceSettings['pensionType']> label="How your pension is taken" value={pensionType} options={PENSION_TYPES} onChange={setPensionType} />
+              </Row>
+              <Row label="Changed on" htmlFor="setup-pension-since" error={!!errors.pensionSince} msg={errors.pensionSince ?? (methodChanged && (!pensionSince || pensionSince === savedSince)
+                ? 'If your pension really changed, set the date it did, or older payslips move to the new method. Leave this as it is if you are correcting a mistake.'
+                : 'Only if the method changed. Payslips before this date use the old one.')}>
+                <Input {...aria('setup-pension-since', 'msg', errors.pensionSince)} type="date" value={pensionSince} onChange={e => setPensionSince(e.target.value)} className="min-h-11 w-auto" />
+              </Row>
+              {pensionSince && (
+                <Row label="Before that" msg={errors.pensionBefore} error>
+                  <Segmented<FinanceSettings['pensionType'] | ''> label="How your pension was taken before" value={methodBefore ?? ''} options={PENSION_TYPES} onChange={v => { if (v) setPensionBefore(v); }} />
+                </Row>
+              )}
+            </div>
+          </More>
+          <More title="Tax" value={REGIONS.find(r => r.key === region)?.label} wrong={!!errors.taxFree}>
+            <div>
+              <Row label="Region" htmlFor="setup-region">
+                <Pick a={{ id: 'setup-region', 'aria-invalid': false }} value={region} options={REGIONS} onChange={v => setRegion(v as typeof region)} />
+              </Row>
+              <Row label="Tax-free pay" htmlFor="setup-taxfree" msg={errors.taxFree ?? 'Your tax code sets this. Change it only if HMRC gave you a different amount.'} error={!!errors.taxFree}>
+                <span className="relative">
+                  <span aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm">£</span>
+                  <Input {...aria('setup-taxfree', 'msg', errors.taxFree)} inputMode="decimal" value={taxFree} onChange={e => setTaxFree(formatNumberInput(e.target.value))} className="min-h-11 w-32 pl-7 tabular-nums" />
+                </span>
+              </Row>
+            </div>
+          </More>
+          <More title="Payday and hours" value={`${paydayWords}, ${hours} hours`} wrong={Boolean(errors.payDay || errors.hours)}>
+            <div>
+              <Row label="Payday" htmlFor="setup-payday" msg={errors.payDay} error>
+                <Pick a={{ id: 'setup-payday', 'aria-invalid': !!errors.payDay, 'aria-describedby': errors.payDay ? 'setup-payday-msg' : undefined }} value={schedule} options={SCHEDULES} onChange={v => setSchedule(v as typeof schedule)} />
+                {schedule === 'monthly_date' && (
+                  <>
+                    <Input aria-label="Day of the month" aria-invalid={!!errors.payDay} aria-describedby={errors.payDay ? 'setup-payday-msg' : undefined} inputMode="numeric" value={payDay} onChange={e => setPayDay(e.target.value)} className={NUM} />
+                    <span>of the month</span>
+                  </>
+                )}
+                {schedule === 'weekly' && <Pick label="Weekday" value={String(weekday)} options={WEEKDAYS} onChange={v => setWeekday(parseInt(v, 10))} />}
+                {schedule === 'biweekly' && (
+                  <Input aria-label="A payday to count from" type="date" value={anchor} onChange={e => setAnchor(e.target.value)} className="min-h-11 w-auto" />
+                )}
+              </Row>
+              <Row label="Hours a day" htmlFor="setup-hours" msg={errors.hours} error>
+                <Input {...aria('setup-hours', undefined, errors.hours)} inputMode="decimal" value={hours} onChange={e => setHours(e.target.value)} className={NUM} />
+              </Row>
+            </div>
+          </More>
+          <More title="Leave" value={`${leave} days from ${MONTH_NAMES[start - 1]}`} wrong={Boolean(errors.leave || errors.carry || errors.buy || errors.birthday)}>
+            <div>
+              <Row
+                label="Leave"
+                htmlFor="setup-leave"
+                msg={errors.leave ?? (leaveNum < MINIMUM_LEAVE_BEFORE_BANK_HOLIDAYS ? `The legal minimum is ${MINIMUM_LEAVE_BEFORE_BANK_HOLIDAYS}.` : undefined)}
+                error={!!errors.leave}
+              >
+                <Input {...aria('setup-leave', leaveNum < MINIMUM_LEAVE_BEFORE_BANK_HOLIDAYS ? 'x' : undefined, errors.leave)} inputMode="numeric" value={leave} onChange={e => setLeave(e.target.value)} className={NUM} />
+                <span>days + {USUAL_BANK_HOLIDAYS} bank holidays</span>
+              </Row>
+              <Row label="Leave year" htmlFor="setup-year">
+                <Pick a={{ id: 'setup-year', 'aria-invalid': false }} value={yearStart} options={MONTHS} onChange={setYearStart} />
+                <span className="text-muted-foreground">to {MONTH_NAMES[(start + 10) % 12]}</span>
+              </Row>
+              <Row label="Carry over" htmlFor="setup-carry" msg={errors.carry} error>
+                <Input {...aria('setup-carry', undefined, errors.carry)} inputMode="numeric" value={carry} onChange={e => setCarry(e.target.value)} className={NUM} />
+                <span>days</span>
+                {carryNum > 0 && (
+                  <>
+                    <span>use by</span>
+                    <Pick label="Use carried days by" value={expiry} options={[{ key: 'none', label: 'Any time' }, ...MONTHS]} onChange={setExpiry} />
+                  </>
+                )}
+              </Row>
+              <Row label="Buy leave" htmlFor="setup-buy" msg={errors.buy} error>
+                <Input {...aria('setup-buy', undefined, errors.buy)} inputMode="numeric" value={buy} onChange={e => setBuy(e.target.value)} className={NUM} />
+                <span>days</span>
+                {buyNum > 0 && (
+                  <>
+                    <span>in</span>
+                    <Pick label="When you can buy" value={buyWhen} options={[{ key: 'anytime', label: 'Any month' }, ...MONTHS]} onChange={setBuyWhen} />
+                    <Pick label="How bought days are paid for" value={buyBeforeTax ? 'before' : 'after'} options={[{ key: 'before', label: 'Before tax' }, { key: 'after', label: 'After tax' }]} onChange={v => setBuyBeforeTax(v === 'before')} />
+                  </>
+                )}
+              </Row>
+              <Row label="Birthday" htmlFor="setup-bday" msg={errors.birthday} error>
+                <Switch id="setup-bday" checked={bdayOn} onCheckedChange={setBdayOn} aria-describedby={errors.birthday ? 'setup-bday-msg' : undefined} />
+                {bdayOn && (
+                  <>
+                    <Input aria-label="Birthday day" aria-invalid={!!errors.birthday} aria-describedby={errors.birthday ? 'setup-bday-msg' : undefined} inputMode="numeric" maxLength={2} placeholder="DD" value={bdayDay} onChange={e => setBdayDay(e.target.value)} className={cn(NUM, 'w-14')} />
+                    <Input aria-label="Birthday month" aria-invalid={!!errors.birthday} aria-describedby={errors.birthday ? 'setup-bday-msg' : undefined} inputMode="numeric" maxLength={2} placeholder="MM" value={bdayMonth} onChange={e => setBdayMonth(e.target.value)} className={cn(NUM, 'w-14')} />
+                    <Pick label="When the birthday day can be taken" value={bdayRule} options={BDAY_RULES} onChange={v => setBdayRule(v as typeof bdayRule)} />
+                  </>
+                )}
+              </Row>
+            </div>
+          </More>
+          <div>
+            <button ref={ratesButton} type="button" onClick={() => setView('rates')} className={cn('flex min-h-11 w-full items-center justify-between gap-3 rounded-lg py-2 text-left text-sm font-medium text-muted-foreground', FOCUS)}>
+              Tax rates {UK_TAX_YEAR_LABEL}
+              <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className={cn('justify-end gap-2 border-t border-border pt-4', view === 'rates' ? 'hidden' : 'flex')}>
@@ -483,13 +506,8 @@ function SetupBody({ onClose, onMoreSettings }: { onClose: () => void; onMoreSet
   );
 }
 
-/** Setup for the Income page: pay, pension, loan, payday, leave and its year's rules, and the tax rates behind it all. */
-export function SetupSheet({ open, onOpenChange, onMoreSettings }: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /** Opens the old full settings dialog, for settings other pages own (budget templates, credit bureaus, savings types). */
-  onMoreSettings: () => void;
-}) {
+/** Your setup: pay, pension and loan in sight, and what is set once folded under its answer. The one place these are changed. */
+export function SetupSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   // A new key on each opening remounts the body, so its drafts start from the saved settings.
   const [seen, setSeen] = useState({ open: false, key: 0 });
   if (open !== seen.open) setSeen({ open, key: seen.key + (open ? 1 : 0) });
@@ -497,7 +515,7 @@ export function SetupSheet({ open, onOpenChange, onMoreSettings }: {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <PillCardContent className="sm:max-w-lg">
-        <SetupBody key={seen.key} onClose={() => onOpenChange(false)} onMoreSettings={onMoreSettings} />
+        <SetupBody key={seen.key} onClose={() => onOpenChange(false)} />
       </PillCardContent>
     </Sheet>
   );

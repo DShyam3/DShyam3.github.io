@@ -5,7 +5,7 @@ import {
   presetGroupFor,
   resolveItemName,
 } from './budget-preset-groups';
-import type { BudgetCategory, FinanceSettings } from '@/features/finance/finance-types';
+import type { BudgetCategory } from '@/features/finance/finance-types';
 
 const cat = (over: Partial<BudgetCategory>): BudgetCategory => ({
   id: 'c1',
@@ -17,8 +17,6 @@ const cat = (over: Partial<BudgetCategory>): BudgetCategory => ({
   ...over,
 } as BudgetCategory);
 
-const settings = (over: Partial<FinanceSettings> = {}) => ({ ...over } as FinanceSettings);
-
 describe('BUDGET_PRESET_GROUPS', () => {
   it('covers all fifteen categories with unique kinds', () => {
     expect(BUDGET_PRESET_GROUPS).toHaveLength(15);
@@ -28,7 +26,7 @@ describe('BUDGET_PRESET_GROUPS', () => {
 
   it('offers a non-empty preset list for every group', () => {
     for (const group of BUDGET_PRESET_GROUPS) {
-      expect(group.options(settings()).length, group.kind).toBeGreaterThan(0);
+      expect(group.options.length, group.kind).toBeGreaterThan(0);
     }
   });
 
@@ -53,12 +51,16 @@ describe('presetGroupFor', () => {
     expect(presetGroupFor(cat({ name: 'Transport' }))?.kind).toBe('transport');
   });
 
-  it('sends a category named Travel to transport, not travel', () => {
-    // Pre-existing: isTransportCategory matches "travel", and transport sits
-    // ahead of travel in the chain. Pinned because the table preserves the
-    // old order rather than quietly fixing it.
-    expect(presetGroupFor(cat({ name: 'Travel' }))?.kind).toBe('transport');
-    expect(presetGroupFor(cat({ name: 'Holidays' }))?.kind).toBe('travel');
+  it('tells a trip from getting to work', () => {
+    const kindOf = (name: string) => presetGroupFor(cat({ name }))?.kind;
+    expect(['Travel', 'Travel & Holidays', 'Holidays'].map(kindOf)).toEqual(['travel', 'travel', 'travel']);
+    expect(['Local travel', 'Transportation', 'Car'].map(kindOf)).toEqual(['transport', 'transport', 'transport']);
+  });
+
+  it('goes by the name of a want before the everyday list', () => {
+    const kindOf = (name: string) => presetGroupFor(cat({ group: 'wants', name }))?.kind;
+    expect(['Self Care', 'Pet', 'Gifts', 'Subscriptions', 'Eating out'].map(kindOf))
+      .toEqual(['health', 'pets', 'gifts', 'subscription', 'discretionary']);
   });
 
   it('returns null for a category no group claims, and for no category', () => {
@@ -75,8 +77,8 @@ describe('presetGroupFor', () => {
 
 describe('initialPresetSelection', () => {
   it('preselects the first preset and its emoji', () => {
-    const picked = initialPresetSelection(cat({ group: 'needs', name: 'Rent' }), settings());
-    const first = BUDGET_PRESET_GROUPS.find(g => g.kind === 'housing')!.options(settings())[0];
+    const picked = initialPresetSelection(cat({ group: 'needs', name: 'Rent' }));
+    const first = BUDGET_PRESET_GROUPS.find(g => g.kind === 'housing')!.options[0];
     expect(picked).toEqual({
       kind: 'housing',
       selected: first.name,
@@ -85,27 +87,8 @@ describe('initialPresetSelection', () => {
     });
   });
 
-  it('honours the savings types switched on in settings', () => {
-    const all = BUDGET_PRESET_GROUPS.find(g => g.kind === 'savings')!;
-    const second = all.options(settings())[1];
-    const key = second.name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
-    const picked = initialPresetSelection(cat({ group: 'savings' }), settings({ activeSavingsTypes: [key] }));
-    expect(picked?.selected).toBe(second.name);
-  });
-
-  it('falls through to custom when every savings type is switched off', () => {
-    // The one case that must not preselect nothing: an empty dropdown with a
-    // blank name would let an unnamed item be saved.
-    expect(initialPresetSelection(cat({ group: 'savings' }), settings({ activeSavingsTypes: [] }))).toEqual({
-      kind: 'savings',
-      selected: 'custom',
-      name: '',
-      emoji: '💰',
-    });
-  });
-
   it('returns null for an unmatched category, so the caller clears the dialog', () => {
-    expect(initialPresetSelection(cat({ name: 'Nonsense Ledger' }), settings())).toBeNull();
+    expect(initialPresetSelection(cat({ name: 'Nonsense Ledger' }))).toBeNull();
   });
 });
 

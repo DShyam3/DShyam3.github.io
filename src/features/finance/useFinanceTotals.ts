@@ -39,7 +39,6 @@ export function useFinanceTotals() {
 
   return useMemo(() => {
     const { isItemActive, getCategoryBudget, getCategorySpent } = makeBudgetMath(
-      settings.activeSavingsTypes,
       bankAccounts,
       recurrings,
       goals,

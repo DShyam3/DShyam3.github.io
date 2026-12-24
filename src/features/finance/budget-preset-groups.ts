@@ -15,9 +15,8 @@
  * get a look at the category.
  */
 
-import type { BudgetCategory, FinanceSettings } from '@/features/finance/finance-types';
+import type { BudgetCategory } from '@/features/finance/finance-types';
 import {
-  ALL_SAVINGS_IDS,
   EDUCATION_CAREER_PRESETS,
   FAMILY_KIDS_PRESETS,
   FOOD_ENTERTAINMENT_PRESETS,
@@ -59,11 +58,7 @@ export interface BudgetPresetGroup {
   /** Keys this group's selection, and names its preset menu for tests and labels. */
   kind: string;
   matches: (cat: BudgetCategory) => boolean;
-  /**
-   * A function, not an array, because savings offers only the types the user
-   * has switched on in settings -- and that set can be empty.
-   */
-  options: (settings: FinanceSettings) => BudgetPresetOption[];
+  options: readonly BudgetPresetOption[];
   /** Used when a preset carries no emoji, and for the custom entry. */
   fallbackEmoji: string;
   customLabel: string;
@@ -81,12 +76,7 @@ export const BUDGET_PRESET_GROUPS: readonly BudgetPresetGroup[] = [
     // By group, not by name: the only arm of the original chain that was not
     // a name predicate.
     matches: (cat) => cat.group === 'savings',
-    options: (settings) => {
-      const active = settings.activeSavingsTypes || ALL_SAVINGS_IDS;
-      return SAVINGS_PRESETS.filter(p =>
-        active.includes(p.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')),
-      );
-    },
+    options: SAVINGS_PRESETS,
     fallbackEmoji: '💰',
     customLabel: '✍️ Custom savings type...',
     customPlaceholder: 'e.g. Dream House Fund',
@@ -94,7 +84,7 @@ export const BUDGET_PRESET_GROUPS: readonly BudgetPresetGroup[] = [
   {
     kind: 'discretionary',
     matches: isDiscretionaryCategory,
-    options: () => FOOD_ENTERTAINMENT_PRESETS,
+    options: FOOD_ENTERTAINMENT_PRESETS,
     fallbackEmoji: '🍔',
     customLabel: '✍️ Custom discretionary type...',
     customPlaceholder: 'e.g. Weekly Coffee Run',
@@ -102,7 +92,7 @@ export const BUDGET_PRESET_GROUPS: readonly BudgetPresetGroup[] = [
   {
     kind: 'housing',
     matches: isHousingCategory,
-    options: () => HOUSING_PRESETS,
+    options: HOUSING_PRESETS,
     fallbackEmoji: '🏠',
     customLabel: '✍️ Custom housing type...',
     customPlaceholder: 'e.g. Service Charges',
@@ -110,15 +100,23 @@ export const BUDGET_PRESET_GROUPS: readonly BudgetPresetGroup[] = [
   {
     kind: 'insurance',
     matches: isInsuranceCategory,
-    options: () => INSURANCE_PRESETS,
+    options: INSURANCE_PRESETS,
     fallbackEmoji: '🛡️',
     customLabel: '✍️ Custom insurance type...',
     customPlaceholder: 'e.g. Appliance Cover',
   },
   {
+    kind: 'travel',
+    matches: isTravelHolidaysCategory,
+    options: TRAVEL_HOLIDAYS_PRESETS,
+    fallbackEmoji: '🏖️',
+    customLabel: '✍️ Custom travel type...',
+    customPlaceholder: 'e.g. Weekend Getaway',
+  },
+  {
     kind: 'transport',
     matches: isTransportCategory,
-    options: () => TRANSPORT_PRESETS,
+    options: TRANSPORT_PRESETS,
     fallbackEmoji: '🚗',
     customLabel: '✍️ Custom transport type...',
     customPlaceholder: 'e.g. Helicopter ride',
@@ -126,7 +124,7 @@ export const BUDGET_PRESET_GROUPS: readonly BudgetPresetGroup[] = [
   {
     kind: 'subscription',
     matches: isSubscriptionsCategory,
-    options: () => SUBSCRIPTION_PRESETS,
+    options: SUBSCRIPTION_PRESETS,
     fallbackEmoji: '📺',
     customLabel: '✍️ Custom subscription type...',
     customPlaceholder: 'e.g. Bespoke Monthly Box',
@@ -135,7 +133,7 @@ export const BUDGET_PRESET_GROUPS: readonly BudgetPresetGroup[] = [
   {
     kind: 'loan',
     matches: isLoansCategory,
-    options: () => LOANS_PRESETS,
+    options: LOANS_PRESETS,
     fallbackEmoji: '💳',
     customLabel: '✍️ Custom loan type...',
     customPlaceholder: 'e.g. Family Loan',
@@ -144,7 +142,7 @@ export const BUDGET_PRESET_GROUPS: readonly BudgetPresetGroup[] = [
   {
     kind: 'gifts',
     matches: isGiftsDonationsCategory,
-    options: () => GIFTS_DONATIONS_PRESETS,
+    options: GIFTS_DONATIONS_PRESETS,
     fallbackEmoji: '🎁',
     customLabel: '✍️ Custom gift/donation type...',
     customPlaceholder: 'e.g. Anniversary Gift',
@@ -152,7 +150,7 @@ export const BUDGET_PRESET_GROUPS: readonly BudgetPresetGroup[] = [
   {
     kind: 'health',
     matches: isHealthWellnessCategory,
-    options: () => HEALTH_WELLNESS_PRESETS,
+    options: HEALTH_WELLNESS_PRESETS,
     fallbackEmoji: '🏥',
     customLabel: '✍️ Custom health type...',
     customPlaceholder: 'e.g. Chiropractor',
@@ -160,7 +158,7 @@ export const BUDGET_PRESET_GROUPS: readonly BudgetPresetGroup[] = [
   {
     kind: 'pets',
     matches: isPetsCategory,
-    options: () => PETS_PRESETS,
+    options: PETS_PRESETS,
     fallbackEmoji: '🐱',
     customLabel: '✍️ Custom pet type...',
     customPlaceholder: 'e.g. Pet Sitting',
@@ -168,23 +166,15 @@ export const BUDGET_PRESET_GROUPS: readonly BudgetPresetGroup[] = [
   {
     kind: 'shopping',
     matches: isShoppingCategory,
-    options: () => SHOPPING_PRESETS,
+    options: SHOPPING_PRESETS,
     fallbackEmoji: '🛍️',
     customLabel: '✍️ Custom shopping type...',
     customPlaceholder: 'e.g. Gadget Purchase',
   },
   {
-    kind: 'travel',
-    matches: isTravelHolidaysCategory,
-    options: () => TRAVEL_HOLIDAYS_PRESETS,
-    fallbackEmoji: '🏖️',
-    customLabel: '✍️ Custom travel type...',
-    customPlaceholder: 'e.g. Weekend Getaway',
-  },
-  {
     kind: 'other',
     matches: isOtherCategory,
-    options: () => OTHER_PRESETS,
+    options: OTHER_PRESETS,
     fallbackEmoji: '🌀',
     customLabel: '✍️ Custom other type...',
     customPlaceholder: 'e.g. Cash withdrawal',
@@ -192,7 +182,7 @@ export const BUDGET_PRESET_GROUPS: readonly BudgetPresetGroup[] = [
   {
     kind: 'family',
     matches: isFamilyKidsCategory,
-    options: () => FAMILY_KIDS_PRESETS,
+    options: FAMILY_KIDS_PRESETS,
     fallbackEmoji: '🚸',
     customLabel: '✍️ Custom family/kids type...',
     customPlaceholder: 'e.g. School Trip',
@@ -200,38 +190,32 @@ export const BUDGET_PRESET_GROUPS: readonly BudgetPresetGroup[] = [
   {
     kind: 'education',
     matches: isEducationCareerCategory,
-    options: () => EDUCATION_CAREER_PRESETS,
+    options: EDUCATION_CAREER_PRESETS,
     fallbackEmoji: '🎓',
     customLabel: '✍️ Custom education type...',
     customPlaceholder: 'e.g. Udemy course',
   },
 ];
 
-/** First match wins, mirroring the if/else chain this replaced. */
+/** First match by name wins. A want no name claims is offered the everyday ones. */
 export function presetGroupFor(cat: BudgetCategory | null | undefined): BudgetPresetGroup | null {
   if (!cat) return null;
-  return BUDGET_PRESET_GROUPS.find(group => group.matches(cat)) ?? null;
+  return BUDGET_PRESET_GROUPS.find(group => group.matches(cat))
+    ?? (cat.group === 'wants' ? BUDGET_PRESET_GROUPS.find(group => group.kind === 'discretionary')! : null);
 }
 
 /**
  * What the add-item dialog should show when it opens on `cat`.
  *
- * Returns the preset to preselect and the emoji to seed the item with. A group
- * whose options are all switched off (savings, with nothing enabled) falls
- * through to the custom entry rather than preselecting nothing.
+ * Returns the preset to preselect and the emoji to seed the item with.
  */
 export function initialPresetSelection(
   cat: BudgetCategory | null | undefined,
-  settings: FinanceSettings,
 ): { kind: string; selected: string; name: string; emoji: string } | null {
   const group = presetGroupFor(cat);
   if (!group) return null;
 
-  const options = group.options(settings);
-  if (options.length === 0) {
-    return { kind: group.kind, selected: 'custom', name: '', emoji: group.fallbackEmoji };
-  }
-  const first = options[0];
+  const first = group.options[0]!;
   return { kind: group.kind, selected: first.name, name: first.name, emoji: first.emoji || group.fallbackEmoji };
 }
 

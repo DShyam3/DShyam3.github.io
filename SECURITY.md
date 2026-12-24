@@ -422,7 +422,6 @@ The scanner's four-file finding is reviewed, not resolved or suppressed:
 | Location | Observed behaviour | Follow-up |
 | --- | --- | --- |
 | `FinanceDataContext.tsx` | Transactions, goal contributions, investment activity, debt observations, and the transfer, payslip and net-worth reads page through every row. Other collections in the load still use single responses. Inserts, ID lookups and deletes batch at 100. Updates group identical patches, then batch IDs. Distinct patches still take one request each. | Measured locally 2026-10-24: 1,000 distinct per-row edits take about 6 s as 1,000 sequential requests (`performance/README.md`, "Saves and TV imports"). Hosted is not measured. Left as it is by decision on 2026-10-25 (REHAUL_HISTORY.md). |
-| `TaxIncomeSettingsDialog.tsx` | Reset performs seven fixed table deletes in parallel. | Request count does not grow with row count; reset atomicity is a separate risk. |
 | `PaymentList.tsx` | Bulk filing and deletes pass rows to the context's batching. | No per-row request established at these call sites. |
 | `WatchlistContext.tsx` | Initial reads paginate. Show imports fetch/insert per season with batched episodes. Favourite-facts sync makes sequential TMDB and update requests, capped at 50, with cancellation between items. | TV import and removal requests are counted and timed locally, without TMDB calls (`performance/README.md`). The favourite-facts sync is not measured. Preserve partial-failure and cancellation behaviour when batching. |
 

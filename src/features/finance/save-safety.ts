@@ -40,8 +40,6 @@ const SAVE_KEYS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   budget_items: ['budget'],
   recurring_bills: ['recurrings'],
   transactions: ['transactions'],
-  recurring_templates: ['recurring_templates'],
-  credit_bureaus: ['credit_bureaus'],
   holiday_defaults: ['holiday_defaults'],
   budget_presets: ['budget_presets'],
 };

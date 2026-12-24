@@ -1,12 +1,15 @@
 # State
-Updated 2026-12-23. Branch `claude/clever-cerf-j1k6pk`.
+Updated 2026-12-24. Branch `claude/finance-five-tabs`, level with `origin/main`.
 
-## Last closed: three Finance bugs (on `main` with the owner's yes)
+## Last closed: simpler Finance cards (on `main` with the owner's yes)
+- Tax and income settings card removed. Your setup asks four things and folds the rest into rows that show their answer. Bank account, debt, holding and budget line cards share the pieces in `next/form.tsx` (*Forms in a card*, `DESIGN_SYSTEM.md`).
+- Figures that can move: day and hourly rates (weekends and bank holidays now follow the calendar's tax year), and every savings line counts (the public Demo profile's two lines now do). No migration; two columns are left unread.
+- Fixed on the way: "1,500" in the debt card saved as £1; a want such as Subscriptions was offered groceries; pickers sat 4px short of the box beside them on a wide screen.
+
+## Before that: three Finance bugs (on `main` with the owner's yes)
 - With several student loans each payslip's deduction is divided between them (`student-loan-share.ts`): the loan page, its projection, the loan cards and the loan form. Why: `REHAUL_HISTORY.md`, *One deduction, several student loans*. What is left is in `REHAUL_PLAN.md`, Known limits.
 - A part refund no longer lowers a subscription's price. A payslip match undone puts the payment's category back at once.
 - No migration, no function change. Hosted has one student loan on each of two profiles, so no loan figure shown today changes.
-
-## Before it, on `main`, 2026-12-23
 - The owner's five pictures: one bill suggestion per subscription, one bill card, Today asks about the last 14 days only, sums on one line at iPad widths, date boxes inside their card.
 - Logos the owner can add, from Review's No logo list. `merchant-logo-cache` v32 is on hosted and matches the repo. Not tried: a real upload to hosted, HEIC pictures.
 - Watchlist rating cells no longer overlap on touch screens; with many seasons the grid scrolls sideways and its E labels scroll away with it.
@@ -14,6 +17,7 @@ Updated 2026-12-23. Branch `claude/clever-cerf-j1k6pk`.
 - Hosted: `20261223200000`, `20261223123000`, `20261223080000`, `20261222120000` (no payment split yet), `20261221210000`. Nightly logo cron (05:20 UTC) has not run yet.
 
 ## Owner decisions waiting
+- When to move to the fresh GitHub project.
 - Investment price source (blocks Net worth).
 - Calendar feed: amounts or names only, since anyone with the link can read it.
 - Supabase Postgres minor upgrade from the dashboard: not offered 2026-12-21; raise again from January 2027 with a fresh copy, then `supabase link` and rebuild the local stack.
@@ -21,10 +25,11 @@ Updated 2026-12-23. Branch `claude/clever-cerf-j1k6pk`.
 ## Public history was rewritten (2026-12-23, owner's yes)
 - The owner's real loan, pay and balance figures are out of every version on `main` and the three older GitHub branches. Commit ids from 2026-09-06 on are new, so ids quoted in older documents no longer match.
 - **Never pull, merge or push the old history.** Folders made before this still have it. Move your own commits over first: `git fetch origin`, then `git rebase --onto origin/main <last old commit that is not yours>`.
-- GitHub still opens old commits by their address, and keeps closed pull requests 2 to 13; only its Support can clear those, and the owner has to ask. Never write an old commit id down here.
+- The owner plans to replace this GitHub project with a fresh one. Steps and a checked helper are kept off the repo, beside the private backups. Before then the folders with unsaved work move to the new history. Never write an old commit id in this repo.
 - Tests, comments, commit messages and documents use invented figures only.
 
 ## Not checked
+- The new cards on real accounts, a bank-linked account's card, a real iPhone or iPad. Checked in Chromium at 375, 440, 834 and 1180px on the local Demo profile, light mode only at 1024px.
 - The three Finance bugs on the owner's real rows; the Student loan page was opened at phone size with two made-up loans and a stand-in backend. No published rule was found for two loans on one plan, so sharing them by balance is an assumption.
 - The pictures round on the owner's real payments, a real iPhone or iPad; the bill card inside Safari itself.
 - A real iPhone or Safari; real data; "What if I spend" pressed live; the pay question and Income filing on real payments; Travel's date picker after its restyle.
@@ -49,13 +54,11 @@ Updated 2026-12-23. Branch `claude/clever-cerf-j1k6pk`.
 - Not yet tried: real payslip and broker files through Add; a half or sick day from the new calendar; a statement import; a transfer on Between profiles.
 
 ## Next (`REHAUL_PLAN.md`, Finance redesign, in order)
-a. Simpler inner cards, tax settings first.
-b. Investment prices (8.H): the owner picks the price source.
-c. The money calendar feed (`.ics`): the owner decides whether amounts go in.
+a. Investment prices (8.H): the owner picks the price source.
+b. The money calendar feed (`.ics`): the owner decides whether amounts go in.
 
 ## Checks
 | Check | Date | Result |
 |---|---|---|
 | Three Finance bugs | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,643 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, 9 findings, 7 fixed and 2 kept as known limits, fixes not reviewed again; typecheck:functions not run (no functions changed) |
-| Pictures round: bills, Today, tiles, touch sizes | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,625 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, 4 wrong-figure cases and the rest fixed, fixes not reviewed again |
-| Watchlist episode ratings, merged with the pictures round | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,626 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read each half once, findings fixed; typecheck:functions not run (no Deno, no functions changed) |
+| Simpler cards | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,646 tests (merged with the three Finance bugs); build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, 4 bugs and the rest fixed, fixes not reviewed again |

@@ -376,8 +376,9 @@ html[data-display="larger"] .app-shell[data-section="watchlist"] .card-grid { --
   }
 }
 
-/* A selected value may wrap even when a compact caller requests h-8/h-9. */
-.ui-select-trigger { height: max-content; min-height: 2.5rem; }
+/* A selected value may wrap even when a compact caller requests h-8/h-9. Its own
+   min-h class sets the least height, so one beside a 44px box can match it. */
+.ui-select-trigger { height: max-content; }
 
 /* ─── Ultrawide & Super-Ultrawide (21:9 / 32:9, e.g. 5120×1440) ────────
    Automatic multi-column cockpits when the viewport is wide enough, with an

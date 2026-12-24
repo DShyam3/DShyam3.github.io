@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
 import type { BankAccount, TrueLayerConnection } from '../../finance-types';
-import { accountTail, bankLink, compact, datedPoints, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, spacedMilestones, splitWords, wholeCash } from './accounts-model';
+import { priceOf } from '../../utils/calculations';
+import { accountTail, bankLink, compact, datedPoints, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, rateOf, spacedMilestones, splitWords, typedBalance, wholeCash } from './accounts-model';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const connection = (id: string, provider_name: string, consent_expires_at: string | null, created_at?: string): TrueLayerConnection => ({
@@ -14,6 +15,22 @@ describe('amounts', () => {
     expect([1234.56, -85.4, 0, 0.3, -0.3].map(pounds)).toEqual(['£1,235', '−£85', '£0', '£0.30', '−£0.30']);
   });
   it('fits a column', () => expect([0, 0.42, 0.996, 949.6, 999.7, 1000, 1240, 9940, 12_600].map(compact)).toEqual(['£0', '42p', '£1', '£950', '£1k', '£1k', '£1.2k', '£9.9k', '£13k']));
+});
+
+describe('what is typed in a card', () => {
+  it('asks a card for what is owed and keeps it as money below nought', () => {
+    expect(typedBalance('credit', 120.5)).toBe(-120.5);
+    expect(typedBalance('credit', typedBalance('credit', -120.5))).toBe(-120.5);
+    expect(typedBalance('credit', -20)).toBe(20);
+    expect(Object.is(typedBalance('credit', 0), 0)).toBe(true);
+    expect(typedBalance('checking', -40)).toBe(-40);
+  });
+  it('tells a blank from something that is not a rate', () => {
+    expect(['', ' ', '4.1', '0', '100', '101', '-1', 'x'].map(rateOf)).toEqual([null, null, 4.1, 0, 100, undefined, undefined, undefined]);
+  });
+  it('tells a price that is not known from nought', () => {
+    expect(['', '£', '0', '1,234.5678', '-1', 'x'].map(priceOf)).toEqual([null, null, 0, 1234.5678, undefined, undefined]);
+  });
 });
 
 describe('wholeCash', () => {
