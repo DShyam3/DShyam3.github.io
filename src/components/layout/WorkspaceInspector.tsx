@@ -78,7 +78,7 @@ function InspectorBody({ target, onNavigate, onClose }: InspectorBodyProps) {
   return (
     <>
       <div className="space-y-4">
-        <div className="space-y-2 border-b border-border/50 pb-3">
+        <div className="space-y-2 border-b border-border/50 pb-4">
           <div className="flex items-start justify-between gap-2">
             <p className="readout-label text-primary">
               {target.eyebrow}
@@ -130,7 +130,7 @@ function InspectorBody({ target, onNavigate, onClose }: InspectorBodyProps) {
       </div>
 
       {hasActions ? (
-        <div className="mt-4 pt-3 border-t border-border/50">
+        <div className="mt-4 pt-4 border-t border-border/50">
           <div className="grid grid-cols-2 gap-2">
             {target.primaryAction?.to ? (
               <Link

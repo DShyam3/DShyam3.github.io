@@ -146,7 +146,7 @@ export function EntryList({
     .filter(({ entry }) => effectiveFilter === 'all' || entry.state !== 'watched');
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {canFilterRemaining ? (
         <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
           <span className="font-mono text-xs text-muted-foreground tabular-nums">

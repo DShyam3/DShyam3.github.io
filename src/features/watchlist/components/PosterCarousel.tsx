@@ -72,7 +72,7 @@ export function PosterCarousel({
 
   return (
     <div className={cn('space-y-4', className)}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-4">
         {headerStart}
         <div className="flex flex-wrap items-center gap-2">
           {headerControls}

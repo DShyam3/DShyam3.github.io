@@ -68,7 +68,7 @@ export function TmdbPreviewBody({
 
   return (
     <div className="space-y-4">
-      <div className="dark relative -mx-4 -mt-4 overflow-hidden bg-slate-950 px-4 pb-4 pt-5 text-white">
+      <div className="dark relative -mx-4 -mt-4 overflow-hidden bg-slate-950 p-4 text-white">
         {backdropUrl ? (
           <img
             src={backdropUrl}
@@ -167,7 +167,7 @@ export function TmdbPreviewBody({
 
       <div
         className={cn(
-          'grid grid-cols-1 gap-3 text-xs',
+          'grid grid-cols-1 gap-4 text-xs',
           hasCredits && 'sm:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] sm:items-start',
         )}
       >
@@ -178,7 +178,7 @@ export function TmdbPreviewBody({
             kind={mediaType}
             leads={leads}
             cast={cast}
-            className="border-t border-border/60 pt-3 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0"
+            className="border-t border-border/60 pt-4 sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0"
           />
         ) : null}
       </div>

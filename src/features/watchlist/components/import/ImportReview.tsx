@@ -115,7 +115,7 @@ export function ImportReview({ plan, onChange, disabled }: ImportReviewProps) {
         </section>
       )}
       {unsure.length > 0 && (
-        <section aria-labelledby="import-unsure" className="space-y-3">
+        <section aria-labelledby="import-unsure" className="space-y-4">
           <h3 id="import-unsure" className="text-sm font-semibold">Check these — {unsure.length}</h3>
           {unsure.map(entry => {
             const res = entry.resolution;

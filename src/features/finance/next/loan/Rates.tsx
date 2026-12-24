@@ -63,7 +63,7 @@ function Assumed({ guesses, plan, id }: { guesses: Assumptions; plan: StudentLoa
   const field = (key: keyof typeof text, label: string) => <NumberField id={`${id}-${key}`} label={label} value={text[key]} onChange={v => set(key, v)} />;
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 [@container(min-width:36rem)]:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 [@container(min-width:36rem)]:grid-cols-3">
         {field('payRises', 'Pay rises, % a year')}
         {field('rpi', 'RPI in later years, %')}
         {field('rateCap', 'Interest cap, %')}

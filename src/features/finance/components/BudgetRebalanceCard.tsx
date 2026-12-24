@@ -59,7 +59,7 @@ export function BudgetRebalanceCard({ onGone }: {
         <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-180')} />
       </button>
       {open && (
-        <div className="mt-4 flex flex-col gap-3">
+        <div className="mt-4 flex flex-col gap-4">
           <ul className="flex flex-col gap-2 text-sm">
             {suggestions.map(s => (
               <li key={s.categoryId} className="flex flex-wrap items-baseline gap-x-3">

@@ -195,7 +195,7 @@ export function LineForm({ category, line, comesRound, onCategory, plan, onSave,
         <Effect next={next} />
         {(!comesRound || provider) && <Field label={inName?.label ?? 'Provider'}><Input value={provider} maxLength={60} placeholder={inName?.placeholder} onChange={e => setProvider(e.target.value)} className={FIELD} /></Field>}
         {away ? <Money label="Put away each month (£)" value={text} onChange={setText} /> : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-4">
             <Money label="Usual cost (£)" value={text} onChange={setText} />
             <Field label="How often">
               <Select value={weeks ? String(weeks) : 'month'} onValueChange={to => setWeeks(to === 'month' ? undefined : Number(to))}>

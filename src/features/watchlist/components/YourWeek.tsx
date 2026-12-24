@@ -181,7 +181,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
   const activeDayEvents = events.filter((event) => event.date === activeDayKey);
 
   const renderInteractiveWeek = () => (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="grid grid-cols-7" role="group" aria-label="Days of the week">
         {weekDates.map((date) => {
           const key = calendarDateKey(date);
@@ -198,7 +198,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
               aria-label={label}
               aria-pressed={isSelected}
               onClick={() => setPickedDayKey(key)}
-              className="flex flex-col items-center gap-1 rounded-xl py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted"
+              className="flex !min-w-0 flex-col items-center gap-1 rounded-xl py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted"
             >
               <span
                 className={cn(
@@ -210,7 +210,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
               </span>
               <span
                 className={cn(
-                  'grid size-10 place-items-center rounded-full border-2 text-sm tabular-nums',
+                  'grid aspect-square w-full max-w-10 place-items-center rounded-full border-2 text-sm tabular-nums',
                   isSelected ? 'border-primary' : 'border-transparent',
                 )}
               >
@@ -313,7 +313,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
   ) : (
     <>
       <div className="md:hidden">{renderAgenda(monthDates.filter(inMonth), false, true)}</div>
-      <div className="hidden space-y-3 md:block">
+      <div className="hidden space-y-4 md:block">
         <div className="grid grid-cols-7 gap-x-2 gap-y-4">
           {DAYS.map((day) => <p key={day} className="text-center text-xs text-muted-foreground">{day.slice(0, 3)}</p>)}
           {monthDates.map((date) => {
@@ -346,7 +346,7 @@ export function YourWeek({ schedule, watchlist, loading, declined: controlledDec
   ) : inlineCalendarBody;
 
   return (
-    <section id="your-week" className="news-pane news-pane-your-week col-span-full flex min-h-0 min-w-0 flex-col scroll-mt-4 space-y-3" tabIndex={0} role="region" aria-label="Your week calendar">
+    <section id="your-week" className="news-pane news-pane-your-week col-span-full flex min-h-0 min-w-0 flex-col scroll-mt-4 space-y-4" tabIndex={0} role="region" aria-label="Your week calendar">
       <div className="news-pane-heading flex shrink-0 flex-wrap items-center justify-between gap-2">
         <DotMatrixText text="YOUR CALENDAR" size="xs" />
         <Button variant="outline" size="sm" onClick={() => setExpanded(true)}><CalendarDays className="h-4 w-4" />Full screen</Button>

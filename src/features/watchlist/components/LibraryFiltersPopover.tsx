@@ -81,7 +81,7 @@ export function LibraryFiltersPopover({
       <PopoverContent
         align="end"
         collisionPadding={12}
-        className="w-80 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain space-y-3"
+        className="w-80 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain space-y-4"
         style={{ maxHeight: 'min(480px, var(--radix-popover-content-available-height))' }}
         aria-label={ariaLabel}
       >

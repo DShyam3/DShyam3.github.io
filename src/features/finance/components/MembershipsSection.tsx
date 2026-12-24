@@ -180,7 +180,7 @@ function Details({ row: { membership: m, monthly }, saving, onEdit, onDelete }: 
   const { links, openThing } = useThings();
   const shop = shopKey(m.name);
   return (
-    <div className="flex flex-col gap-3 text-sm [@container(min-width:54rem)]:flex-row [@container(min-width:54rem)]:items-center [@container(min-width:54rem)]:justify-between">
+    <div className="flex flex-col gap-4 text-sm [@container(min-width:54rem)]:flex-row [@container(min-width:54rem)]:items-center [@container(min-width:54rem)]:justify-between">
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
         <dt className="text-muted-foreground [@container(min-width:54rem)]:hidden">Used for</dt>
         <dd className="[overflow-wrap:anywhere] [@container(min-width:54rem)]:hidden">{m.useCase || 'Not filled in'}</dd>

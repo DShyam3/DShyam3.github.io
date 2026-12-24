@@ -93,7 +93,7 @@ function MonthChart({ months }: { months: YearReview['months'] }) {
                   onClick={() => setActiveMonth(isSelected ? null : m.month)}
                   aria-pressed={isSelected}
                   aria-label={`${FULL_MONTH_NAMES[m.month - 1]}: ${formatMinutes(m.minutes)}, ${m.films} films, ${m.episodes} episodes`}
-                  className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group flex h-full !min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span
                     aria-hidden="true"
@@ -141,27 +141,30 @@ function MonthChart({ months }: { months: YearReview['months'] }) {
             );
           })}
         </div>
-        <table className="sr-only">
-          <caption>Time watched per month</caption>
-          <thead>
-            <tr>
-              <th>Month</th>
-              <th>Time watched</th>
-              <th>Films</th>
-              <th>Episodes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {months.map((m) => (
-              <tr key={m.month}>
-                <td>{FULL_MONTH_NAMES[m.month - 1]}</td>
-                <td>{formatMinutes(m.minutes)}</td>
-                <td>{m.films}</td>
-                <td>{m.episodes}</td>
+        {/* The box is hidden, not the table: a table ignores the 1px width and widens the page. */}
+        <div className="sr-only">
+          <table>
+            <caption>Time watched per month</caption>
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th>Time watched</th>
+                <th>Films</th>
+                <th>Episodes</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {months.map((m) => (
+                <tr key={m.month}>
+                  <td>{FULL_MONTH_NAMES[m.month - 1]}</td>
+                  <td>{formatMinutes(m.minutes)}</td>
+                  <td>{m.films}</td>
+                  <td>{m.episodes}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </CardContent>
     </Card>
   );

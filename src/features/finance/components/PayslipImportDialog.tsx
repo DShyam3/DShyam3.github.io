@@ -234,7 +234,7 @@ export function PayslipImportDialog({ open, onOpenChange, orgs = [], files }: {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 py-2">
+        <div className="space-y-4 py-2">
           {!files && (
             <div className="space-y-1">
               <Label htmlFor="payslip-import-files" className="text-xs">Choose PDFs or a folder</Label>

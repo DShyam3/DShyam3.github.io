@@ -193,7 +193,7 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose, onTri
               <div className="space-y-2"><Label htmlFor={`${id}-status`}>Status</Label><Select name="status" value={status} onValueChange={setStatus}><SelectTrigger id={`${id}-status`} className={selectClass}><SelectValue /></SelectTrigger><SelectContent>{(edit.table === 'visits' ? ['confirmed', 'planned', 'transit'] : ['planned', 'completed', 'cancelled']).map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
             </>}
             {edit.table === 'itinerary' && <>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-4">
                 <StopSearchInput
                   id={`${id}-origin`}
                   name="origin"
@@ -215,8 +215,8 @@ export function TravelJournalEditor({ edit, journal, cities = [], onClose, onTri
                   onChange={setDestStop}
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3"><div className="space-y-2"><Label htmlFor={`${id}-time`}>Local start time</Label><Input id={`${id}-time`} name="start_time" type="time" defaultValue={edit.row?.start_time ?? ''} /></div><div className="space-y-2"><Label htmlFor={`${id}-end-time`}>Local end time</Label><Input id={`${id}-end-time`} name="end_time" type="time" defaultValue={edit.row?.end_time ?? ''} /></div></div>
-              <div className="grid grid-cols-2 gap-3"><div className="space-y-2"><Label htmlFor={`${id}-zone`}>Start time zone</Label><Input id={`${id}-zone`} name="time_zone" placeholder="Europe/London" maxLength={100} defaultValue={edit.row?.time_zone ?? ''} /></div><div className="space-y-2"><Label htmlFor={`${id}-end-zone`}>End time zone</Label><Input id={`${id}-end-zone`} name="arrival_time_zone" placeholder="Europe/Lisbon" maxLength={100} defaultValue={edit.row?.arrival_time_zone ?? ''} /></div></div>
+              <div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label htmlFor={`${id}-time`}>Local start time</Label><Input id={`${id}-time`} name="start_time" type="time" defaultValue={edit.row?.start_time ?? ''} /></div><div className="space-y-2"><Label htmlFor={`${id}-end-time`}>Local end time</Label><Input id={`${id}-end-time`} name="end_time" type="time" defaultValue={edit.row?.end_time ?? ''} /></div></div>
+              <div className="grid grid-cols-2 gap-4"><div className="space-y-2"><Label htmlFor={`${id}-zone`}>Start time zone</Label><Input id={`${id}-zone`} name="time_zone" placeholder="Europe/London" maxLength={100} defaultValue={edit.row?.time_zone ?? ''} /></div><div className="space-y-2"><Label htmlFor={`${id}-end-zone`}>End time zone</Label><Input id={`${id}-end-zone`} name="arrival_time_zone" placeholder="Europe/Lisbon" maxLength={100} defaultValue={edit.row?.arrival_time_zone ?? ''} /></div></div>
             </>}
             {isMemory && <>
               {kind === 'favourite' && <div className="space-y-2"><Label htmlFor={`${id}-category`}>Category</Label><Input id={`${id}-category`} name="category" placeholder="Coffee, food, walk, experience…" maxLength={100} defaultValue={edit.row?.category ?? ''} /></div>}

@@ -51,7 +51,7 @@ export function BarList({
     maxValue !== undefined && maxValue > 0 ? maxValue : Math.max(topValue, 1);
 
   return (
-    <div className={cn('space-y-3', className)} role="list">
+    <div className={cn('space-y-2', className)} role="list">
       {data.map((item, idx) => {
         const key = item.key ?? `${item.name}-${idx}`;
         const safeValue = Math.max(0, item.value);

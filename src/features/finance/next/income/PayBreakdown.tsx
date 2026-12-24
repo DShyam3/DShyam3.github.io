@@ -284,7 +284,7 @@ export function PayBreakdown() {
           </div>
         </section>
 
-        <aside aria-label="Package items" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-3 p-4 sm:p-6 text-sm')}>
+        <aside aria-label="Package items" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-4 p-4 sm:p-6 text-sm')}>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold">Package items</h2>
             <button type="button" onClick={() => setPkg('new')} className="inline-flex min-h-11 items-center rounded-full px-2 font-bold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

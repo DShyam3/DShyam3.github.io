@@ -186,7 +186,7 @@ function AddMenu({ day, onAdd, onPayment, onFiles, onLeave }: {
 
   return (
     <>
-      <form className="flex flex-col gap-3" onSubmit={e => { e.preventDefault(); add(); }}>
+      <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); add(); }}>
         <label className="flex flex-col gap-1 text-xs text-muted-foreground">
           {day && day !== today ? `Type a payment for ${dayLabel(day, today)}` : 'Type a payment'}
           <Input value={line} onChange={e => setLine(e.target.value)} placeholder={day && day !== today ? '12.50 coffee' : '12.50 coffee yesterday'} autoComplete="off" enterKeyHint="done" maxLength={200} className="min-h-12 text-base text-foreground" />
@@ -194,7 +194,7 @@ function AddMenu({ day, onAdd, onPayment, onFiles, onLeave }: {
         {/* Always there, or the first reading would not be spoken. */}
         <p aria-live="polite" className="sr-only">{read && `${read.name}, ${read.moneyIn ? 'money in ' : ''}${formatGBP(read.amount)}, ${dayLabel(read.date, today)}`}</p>
         {read && (
-          <div className="flex flex-col gap-3 rounded-xl bg-well p-4">
+          <div className="flex flex-col gap-4 rounded-xl bg-well p-4">
             <p className="flex items-baseline justify-between gap-3">
               <span className="min-w-0">
                 <b className="block truncate">{read.name}</b>

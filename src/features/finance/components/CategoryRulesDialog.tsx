@@ -137,7 +137,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
         </DialogHeader>
 
         {/* Rule Editor Form */}
-        <form onSubmit={handleSave} className="surface-card bg-muted/20 p-4 space-y-3">
+        <form onSubmit={handleSave} className="surface-card bg-muted/20 p-4 space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-foreground flex items-center gap-2">
               {editingId ? <Edit2 className="h-3.5 w-3.5 text-primary" /> : <Plus className="h-3.5 w-3.5 text-primary" />}
@@ -157,7 +157,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label htmlFor="rule-merchant-pattern" className="text-xs text-muted-foreground">
                 Merchant pattern
@@ -203,7 +203,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label htmlFor="rule-direction" className="text-xs text-muted-foreground">
                 Direction (optional)

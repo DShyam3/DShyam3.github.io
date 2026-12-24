@@ -107,10 +107,10 @@ export function PaymentPanel({ payment, guess, reimbursed, categories, onChange,
               </li>
             ))}
           </ul>
-          <Button type="button" variant="outline" className="mt-3 h-11 w-full" onClick={onSplit}>Change the split</Button>
+          <Button type="button" variant="outline" className="mt-4 h-11 w-full" onClick={onSplit}>Change the split</Button>
         </section>
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1">
             <span className="text-xs text-muted-foreground">Category</span>
             <CategorySelect
@@ -237,7 +237,7 @@ function EditDetails({ payment, onChange }: { payment: MockTransaction; onChange
   return (
     <details className="border-t border-border pt-2">
       <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Edit details</summary>
-      <div className="flex flex-col gap-3 pt-2">
+      <div className="flex flex-col gap-4 pt-2">
         <label className={field}>
           Name
           <Input
@@ -248,7 +248,7 @@ function EditDetails({ payment, onChange }: { payment: MockTransaction; onChange
             className="min-h-11 text-foreground"
           />
         </label>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <label className={field}>
             Amount £
             <Input

@@ -22,7 +22,7 @@ import { MINIMUM_LEAVE_BEFORE_BANK_HOLIDAYS, USUAL_BANK_HOLIDAYS } from './minim
 import { incomeTaxRows, loanRows, niRows } from './tax-rates-model';
 import { Label, SEG_OFF, SEG_ON } from '../ui';
 
-const CHOICE = 'inline-flex min-h-11 flex-1 items-center justify-center whitespace-nowrap rounded-full px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+const CHOICE = 'inline-flex min-h-11 flex-auto items-center justify-center whitespace-nowrap rounded-full px-1 text-sm sm:px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 // Important: responsive.css sets the trigger's min-height outside any layer, which beats a plain utility.
 const SELECT = '!min-h-11 w-auto gap-2 rounded-lg text-sm text-foreground';
 const NUM = 'min-h-11 w-16 text-center tabular-nums';
@@ -100,7 +100,7 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   onChange: (v: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="flex min-w-0 flex-1 gap-1 rounded-full bg-muted p-1">
+    <div role="radiogroup" aria-label={label} className="flex min-w-0 flex-1 flex-wrap gap-1 rounded-3xl bg-muted p-1">
       {options.map(o => (
         <button
           key={o.key}

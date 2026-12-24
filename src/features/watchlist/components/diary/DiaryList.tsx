@@ -63,7 +63,7 @@ function EditDate({
         side="top"
         align="end"
         collisionPadding={{ top: 16, right: 16, bottom: 72, left: 16 }}
-        className="w-72 space-y-3"
+        className="w-72 space-y-4"
       >
         <div className="space-y-1">
           <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">

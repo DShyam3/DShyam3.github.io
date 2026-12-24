@@ -85,7 +85,7 @@ export function BalanceRecords({
   };
 
   return (
-    <section aria-label="Verified balances" className="space-y-3">
+    <section aria-label="Verified balances" className="space-y-4">
       <h4 className="text-sm font-semibold">Verified balances</h4>
 
       {records.length ? (
@@ -125,7 +125,7 @@ export function BalanceRecords({
 
       {/* Two boxes a row by the room it has: this form also stands in half a page. */}
       <div className="[container-type:inline-size]">
-        <form onSubmit={submit} className="grid grid-cols-1 gap-3 rounded-2xl bg-muted/40 p-4 [@container(min-width:20rem)]:grid-cols-2 [&>*]:min-w-0">
+        <form onSubmit={submit} className="grid grid-cols-1 gap-4 rounded-2xl bg-muted/40 p-4 [@container(min-width:20rem)]:grid-cols-2 [&>*]:min-w-0">
           <div className="space-y-2">
             <Label htmlFor={`${id}-balance`} className="text-xs text-muted-foreground">Balance (£)</Label>
             <Input id={`${id}-balance`} inputMode="decimal" required value={balance} onChange={e => setBalance(e.target.value)} className="tabular-nums" />

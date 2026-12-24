@@ -25,9 +25,33 @@ it('pads a card anywhere else the same, or 16px and less for a small tile', () =
   expect(odd(/["'`]((?=[^"'`]*\bbg-card\b)(?=[^"'`]*\brounded-[23]xl\b)[^"'`]*\bshadow-card\b[^"'`]*)["'`]/g, [...CARD, 'p-4', 'p-3'])).toEqual([]);
 });
 
-it('leaves no 20px gap, which is neither the 16px step nor the 24px one', () => {
-  const found = files.filter(name => /(?<![\w-])(?:gap|gap-x|gap-y|space-y)-5(?![\w.])/.test(readFileSync(join(SRC, name), 'utf8')));
-  expect(found).toEqual([]);
+/** Class strings that break a rule, as `file: classes`, so a failure says where to look. */
+const broken = (breaks: (classes: string[]) => boolean) => files.flatMap(name =>
+  [...readFileSync(join(SRC, name), 'utf8').matchAll(/(["'`])((?:(?!\1)[^\n])*)\1/g)]
+    .filter(match => breaks(match[2]!.split(/\s+/)))
+    .map(match => `${name}: ${match[2]!.slice(0, 90)}`));
+/** The class without its variants: `gap-3` for `sm:gap-3` and for `min-[700px]:gap-3`. */
+const plain = (name: string) => name.replace(/^(?:[\w-]*(?:\[[^\s\]]*\])?(?:\/\w+)?:)+/, '').replace(/^!|!$/g, '');
+
+it('leaves no 20px step up or down, which is neither the 16px one nor the 24px one', () => {
+  expect(broken(classes => classes.some(name => /^-?(?:gap|gap-x|gap-y|space-y|p|py|pt|pb|m|my|mt|mb)-5$/.test(plain(name))))).toEqual([]);
+});
+
+it('puts 16px between things stacked on each other, or 8px in a list, and keeps 12px for the parts of one row', () => {
+  expect(broken(classes => {
+    const names = classes.map(plain);
+    if (names.some(name => /^(?:space-y|gap-y|mt|mb)-3$/.test(name))) return true;
+    // `flex-col gap-3 sm:flex-row` is still a stack on a phone. A grid with a template of its own is one row,
+    // unless it fits as many columns as there is room for: on a phone that is one card under another.
+    return classes.includes('gap-3') && (classes.includes('flex-col')
+      || (classes.includes('grid') && !classes.some(name => /^grid-cols-\[(?!repeat\(auto-)/.test(name))));
+  })).toEqual([]);
+});
+
+it('puts 16px after a hairline', () => {
+  expect(broken(classes => classes.includes('border-t') && classes.includes('pt-3')
+    || classes.includes('border-b') && classes.includes('pb-3')
+    || classes.includes('border-y') && classes.includes('py-3'))).toEqual([]);
 });
 
 it('sizes every min-[] and max-[] in px', () => {

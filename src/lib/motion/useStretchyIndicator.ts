@@ -152,10 +152,13 @@ export function useStretchyIndicator(
     syncRef.current = measureTarget;
     measureTarget(true);
 
-    const ro = typeof ResizeObserver !== 'undefined'
-      ? new ResizeObserver(() => measureTarget(true))
-      : null;
+    const observes = typeof ResizeObserver !== 'undefined';
+    const ro = observes ? new ResizeObserver(() => measureTarget(true)) : null;
     ro?.observe(container);
+    // An item can change width inside a container that does not, once its label's font arrives:
+    // the active one then moves along, or onto another row. A travel under way only gets a new target.
+    const itemRo = observes ? new ResizeObserver(() => measureTarget(rafId === null)) : null;
+    for (const item of container.children) if (item !== indicator) itemRo?.observe(item);
 
     let mo: MutationObserver | null = null;
     if (observeAttribute && typeof MutationObserver !== 'undefined') {
@@ -181,6 +184,7 @@ export function useStretchyIndicator(
       syncRef.current = null;
       if (rafId !== null) cancelAnimationFrame(rafId);
       ro?.disconnect();
+      itemRo?.disconnect();
       mo?.disconnect();
       container.removeEventListener('pointerleave', onPointerLeave);
     };

@@ -294,7 +294,7 @@ export default function BudgetsPage() {
                 <span className="shrink-0 font-bold tabular-nums text-destructive">{glance(over.budget.left)} over</span>
               </button>
             )}
-            {!inYear && <dl className="mt-1 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t border-border pt-3 [&_dd]:font-bold [&_dd]:tabular-nums [&_dt]:text-xs [&_dt]:text-muted-foreground">
+            {!inYear && <dl className="mt-1 flex flex-wrap justify-between gap-x-4 gap-y-2 border-t border-border pt-4 [&_dd]:font-bold [&_dd]:tabular-nums [&_dt]:text-xs [&_dt]:text-muted-foreground">
               <div><dt>Budgets</dt><dd>{glance(now.amount)}</dd></div>
               <div><dt>Put away</dt><dd>{glance(putAway)}</dd></div>
               {spare !== null && <div><dt>Spare of pay</dt><dd className={cn(spare < 0 && 'text-destructive')}>{spare < 0 && '−'}{glance(spare)}</dd></div>}

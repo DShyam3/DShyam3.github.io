@@ -219,7 +219,7 @@ export function DiaryCalendar({
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
               </PopoverTrigger>
-              <PopoverContent align="start" className="w-[min(92vw,24rem)] p-4 space-y-3">
+              <PopoverContent align="start" className="w-[min(92vw,24rem)] p-4 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <Button
                     type="button"
@@ -432,7 +432,7 @@ export function DiaryCalendar({
         <div className="hidden md:block">
           <section
             aria-label={`Watches on ${formatDayHeading(selectedEntry.day)}`}
-            className="rounded-2xl bg-card shadow-card p-4 space-y-3"
+            className="rounded-2xl bg-card shadow-card p-4 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">

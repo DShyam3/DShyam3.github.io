@@ -105,7 +105,7 @@ export function DiaryHeatmap({
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
               </PopoverTrigger>
-              <PopoverContent align="start" className="w-72 p-4 space-y-3">
+              <PopoverContent align="start" className="w-72 p-4 space-y-4">
                 <p className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
                   Jump to year
                 </p>

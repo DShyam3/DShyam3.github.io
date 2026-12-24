@@ -195,7 +195,7 @@ const Index = () => {
       >
         {/* Mode Switcher Bar */}
         <div className="home-mode-bar" role="tablist" aria-label="Home workspace views">
-          <div className="home-mode-tabs">
+          <div className="home-mode-tabs" data-scroll-x>
             {(
               [
                 ['overview', '01 · Overview'],
@@ -620,7 +620,7 @@ const Index = () => {
               <DotMatrixText
                 text="PROJECTS"
                 size="md"
-                className="text-foreground mb-3 font-bold"
+                className="text-foreground mb-4 font-bold"
               />
               <span className="block max-w-xs text-sm leading-relaxed text-muted-foreground">
                 What I have built, what I am building, and what is planned.

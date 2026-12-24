@@ -245,7 +245,7 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
       )}
 
       {(linked.length > 0 || unlinkedPay.length > 0) && (
-        <section aria-labelledby="job-progression-heading" className="space-y-3">
+        <section aria-labelledby="job-progression-heading" className="space-y-4">
           <h3 id="job-progression-heading" className="text-xs font-semibold text-muted-foreground">Progression</h3>
           <ol className="ml-1 space-y-4 border-l border-border pl-4">
             {linked.map(({ role, pay }) => (
@@ -277,7 +277,7 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
         </section>
       )}
 
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-4">
         {facts.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -314,7 +314,7 @@ function JobDetail({ job, orgs, thisMonth, salarySacrifice, benefitsAnnual }: {
       )}
 
       {(recurring.length > 0 || oneOff.length > 0 || record.extras.length > 0 || record.pensionStartDate) && (
-        <ul className="space-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
+        <ul className="space-y-1 border-t border-border pt-4 text-xs text-muted-foreground">
           {record.pensionStartDate && record.pensionStartDate > record.firstPayDate && (
             <li>Pension contributions from {dayLabel(record.pensionStartDate)}</li>
           )}

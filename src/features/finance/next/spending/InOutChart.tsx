@@ -32,7 +32,7 @@ export function InOutChart({ columns, causes }: { columns: readonly ChartColumn[
   }, []);
 
   return (
-    <section aria-label="In, out and kept" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4 sm:p-6')}>
+    <section aria-label="In, out and kept" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-bold">In, out and kept</h2>
         <div className="flex gap-4 text-xs text-muted-foreground" aria-hidden="true">

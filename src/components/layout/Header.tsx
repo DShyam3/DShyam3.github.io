@@ -55,7 +55,7 @@ export function Header({
     // full width from the bottom edge, so it has to resolve against the
     // header rather than the right-hand cluster the button sits in.
     <header
-      className="app-header relative pt-5 pb-4 md:pt-6 md:pb-5 border-b border-border/50"
+      className="app-header relative py-4 md:pt-6 border-b border-border/50"
       data-socials-open={socialOpen || undefined}
     >
       <div>

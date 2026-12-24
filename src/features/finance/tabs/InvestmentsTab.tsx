@@ -299,7 +299,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-foreground">Investments</h2>
         </div>
@@ -349,7 +349,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
             </div>
 
             {holdings.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 text-center space-y-3">
+              <div className="flex flex-col items-center justify-center py-12 text-center space-y-4">
                 <div className="bg-well p-4 rounded-xl">
                   <Coins className="h-8 w-8 text-muted-foreground/40" />
                 </div>
@@ -550,7 +550,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
           <span className="text-xs text-muted-foreground">{activities.length} saved record{activities.length === 1 ? '' : 's'}</span>
         </div>
         {recentActivities.length === 0 ? (
-          <p className="rounded-xl bg-well px-3 py-5 text-center text-xs text-muted-foreground">Imported Trading 212 or Kraken trades appear here.</p>
+          <p className="rounded-xl bg-well p-4 text-center text-xs text-muted-foreground">Imported Trading 212 or Kraken trades appear here.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-left text-xs">
@@ -659,7 +659,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
               </div>
 
               {/* Calculator Summary Callout */}
-              <div className="bg-well rounded-xl p-4 mt-4 space-y-3 text-xs">
+              <div className="bg-well rounded-xl p-4 mt-4 space-y-4 text-xs">
                 <div className="flex items-center gap-2 font-semibold text-foreground text-xs">
                   <Info className="h-3.5 w-3.5 text-primary shrink-0" />
                   Projection Summary

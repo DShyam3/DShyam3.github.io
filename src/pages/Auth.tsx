@@ -142,7 +142,7 @@ const Auth = () => {
                     autoFocus
                   />
                 </div>
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-4">
                   <Button
                     type="submit"
                     className="w-full h-12 rounded-lg bg-primary hover:bg-primary/90 transition-all duration-300 shadow-lg shadow-primary/20 group"
@@ -164,7 +164,7 @@ const Auth = () => {
             ) : isAdmin ? (
               <div className="space-y-6 text-center">
                 <p className="text-sm font-medium text-primary">You are currently logged in as Admin.</p>
-                <div className="flex flex-col gap-3">
+                <div className="flex flex-col gap-4">
                   <Button onClick={() => navigate(from, { replace: true })} className="rounded-lg h-12">
                     {from === '/' ? 'Go to Home' : 'Go back'}
                   </Button>

@@ -217,7 +217,7 @@ export function Leave({ asked, onEditSetup }: {
 
   if (!insight || !lastYear) {
     return (
-      <section className={cn(CARD, 'flex flex-col items-start gap-3 p-4 sm:p-6')}>
+      <section className={cn(CARD, 'flex flex-col items-start gap-4 p-4 sm:p-6')}>
         <h2 className="text-lg font-bold">Set your leave allowance</h2>
         <p className="max-w-prose text-sm text-muted-foreground">
           Tell us how many days of leave you get and, if you have one, your birthday day off. The calendar and the plan for your year build from that.
@@ -443,7 +443,7 @@ export function Leave({ asked, onEditSetup }: {
           </div>
         )}
 
-        <ul className="flex flex-col gap-3 text-xs">
+        <ul className="flex flex-col gap-2 text-xs">
           {bars.map(b => (
             <li key={b.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[8rem_minmax(0,1fr)_16rem]">
               <span className="text-muted-foreground">{b.label}</span>

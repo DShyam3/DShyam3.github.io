@@ -85,7 +85,7 @@ export const thoughtsCollection: CollectionConfig<ThoughtRow> = {
         <DetailSection label="Thought">
           {/* Paragraphs are split on blank lines; the body is plain text, not
               markdown, so nothing here needs sanitising. */}
-          <div className="space-y-3 leading-relaxed">
+          <div className="space-y-4 leading-relaxed">
             {thought.body.split(/\n{2,}/).map((para, i) => (
               <p key={i} className="whitespace-pre-wrap">
                 {para}

@@ -23,8 +23,8 @@ export function ErrorScreen({ title, message, children }: {
   }, []);
   return (
     <main className="min-h-[100dvh] bg-background flex items-center justify-center px-6">
-      <div className="flex max-w-md flex-col items-center gap-3 text-center text-sm font-sans">
-        <div role="alert" className="space-y-3">
+      <div className="flex max-w-md flex-col items-center gap-4 text-center text-sm font-sans">
+        <div role="alert" className="space-y-4">
           <h1 ref={titleRef} tabIndex={-1} className="font-semibold">{title}</h1>
           <p className="text-muted-foreground">{message}</p>
         </div>

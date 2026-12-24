@@ -92,7 +92,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
           ))}
         </div>
 
-        <div className={cn('grid gap-3', single ? 'grid-cols-1' : 'grid-cols-2')}>
+        <div className={cn('grid gap-4', single ? 'grid-cols-1' : 'grid-cols-2')}>
           <label className={field}>
             {label}
             <Input type="date" value={draft.start} onChange={e => setStart(e.target.value)} className="min-h-11" />

@@ -73,7 +73,7 @@ export function KeptChart({ input }: { input: UkTaxInput }) {
           <p className="m-0 text-center text-xs text-muted-foreground">Filled: kept. Below: new salary.</p>
         </div>
 
-        <div aria-live="polite" className="flex min-w-0 flex-col gap-3 self-start rounded-xl bg-well p-4 text-sm">
+        <div aria-live="polite" className="flex min-w-0 flex-col gap-4 self-start rounded-xl bg-well p-4 text-sm">
           <div className="flex flex-col gap-1">
             <b>{formatWholeGBP(step.from)} to {formatWholeGBP(step.to)}</b>
             <span className="flex flex-wrap items-baseline gap-x-2"><span className={cn(FIGURE, 'text-2xl text-positive')}>{formatWholeGBP(step.kept)}</span>{share(step.kept)} kept</span>
@@ -87,7 +87,7 @@ export function KeptChart({ input }: { input: UkTaxInput }) {
             ))}
           </dl>
           {moved.length > 0 && (
-            <ul className="m-0 flex list-none flex-col gap-1 border-t border-border p-0 pt-3 text-xs text-muted-foreground">
+            <ul className="m-0 flex list-none flex-col gap-1 border-t border-border p-0 pt-4 text-xs text-muted-foreground">
               {moved.map(c => <li key={c.at}><b className="text-foreground">From {axisMoney(c.at)}</b> {reasons(c).join('; ')}</li>)}
             </ul>
           )}

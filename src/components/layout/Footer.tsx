@@ -7,7 +7,7 @@ export function Footer() {
     const location = <DotMatrixText text={SITE.location} size="xs" wrap={false} />;
 
     return (
-        <footer className="app-footer py-4 md:py-5 border-t border-border/50">
+        <footer className="app-footer py-4 border-t border-border/50">
             <div className="flex flex-nowrap items-center justify-between gap-3 md:gap-4 text-xs text-muted-foreground">
                 <div className="shrink-0"><PrivacyDialog /></div>
                 {/* One row at every width. On a phone the place and clock sit at

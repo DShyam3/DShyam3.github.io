@@ -63,7 +63,7 @@ export function WatchlistNav({ current, className }: { current: WatchlistView; c
     <nav
       ref={navRef}
       aria-label="Watchlist"
-      className={cn('relative isolate flex flex-wrap items-center gap-1', className)}
+      className={cn('relative isolate flex w-full flex-wrap items-center gap-1 sm:w-auto', className)}
     >
       <span
         ref={pillRef}
@@ -78,12 +78,13 @@ export function WatchlistNav({ current, className }: { current: WatchlistView; c
             asChild
             variant="ghost"
             className={cn(
-              't-press relative z-10 gap-2 rounded-full',
+              // On a phone the four share one row, without their icons.
+              't-press relative z-10 flex-auto gap-2 rounded-full px-1 sm:flex-none sm:px-4',
               active && 'text-secondary-foreground hover:bg-transparent',
             )}
           >
             <Link to={to} aria-current={active ? 'page' : undefined}>
-              <span data-active={active ? 'true' : 'false'} className="t-pop-on-active inline-flex">
+              <span data-active={active ? 'true' : 'false'} className="t-pop-on-active hidden sm:inline-flex">
                 <AppIcon icon={Icon} active={active} className="h-4 w-4" />
               </span>
               <DotMatrixText text={label} size="ui" wrap={false} />
@@ -104,7 +105,7 @@ export function LibrarySubNav({ current, className }: { current: LibrarySubView;
     <nav
       aria-label="Library views"
       className={cn(
-        'inline-flex flex-wrap items-center gap-1 rounded-2xl border border-border/60 bg-muted/40 p-1',
+        'flex w-full flex-wrap items-center gap-1 rounded-2xl border border-border/60 bg-muted/40 p-1 sm:inline-flex sm:w-auto',
         className,
       )}
     >
@@ -117,14 +118,14 @@ export function LibrarySubNav({ current, className }: { current: LibrarySubView;
             to={to}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              't-press inline-flex min-h-9 items-center gap-2 rounded-full px-3 text-xs font-medium transition-colors',
+              't-press inline-flex min-h-9 flex-auto items-center justify-center gap-2 rounded-full px-0 text-xs min-[360px]:px-1 sm:flex-none sm:px-3 font-medium transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
               active
                 ? 'bg-background text-foreground shadow-sm border border-border/60'
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            <AppIcon icon={ResolvedIcon} active={active} className="h-3.5 w-3.5" />
+            <AppIcon icon={ResolvedIcon} active={active} className="hidden h-3.5 w-3.5 sm:block" />
             <span>{label}</span>
           </Link>
         );

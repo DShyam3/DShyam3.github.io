@@ -50,7 +50,7 @@ export function YearPanel({ category, year, today, onLine }: { category: BudgetC
     <>
       <MonthBars bars={{ what: 'Spent', months, on }} today={today} onPick={setOn} />
       <ThingName thing={categoryKey(category.name)} className={cn(SMALL_LINK, '-my-2 self-end')}>Payments<span className="sr-only"> in {category.name}</span></ThingName>
-      <section aria-label={`Lines in ${category.name}`} className="border-t border-border pt-3">
+      <section aria-label={`Lines in ${category.name}`} className="border-t border-border pt-4">
         <h3 className="flex justify-between gap-3 text-xs"><b>Lines</b>{category.items.length > 0 && <span className="text-muted-foreground">usual cost a year</span>}</h3>
         <ul>{category.items.map(line => <LineOfYear key={line.id} line={line} today={today} onPress={() => onLine(line)} />)}</ul>
         <button type="button" onClick={() => onLine(null)} className={cn(LINK, 'my-0')}>Add a line</button>
@@ -74,7 +74,7 @@ export function ComesRoundCard({ rounds, today, onLine, onAdd }: { rounds: reado
             ))}
           </ul>
         )}
-      {onAdd && <button type="button" onClick={onAdd} className={cn(LINK, '-mb-2')}>{rounds.length === 0 ? 'Add the first' : 'Add another'}</button>}
+      {onAdd && <button type="button" onClick={onAdd} className={cn(LINK, '-mb-2 mt-0')}>{rounds.length === 0 ? 'Add the first' : 'Add another'}</button>}
     </section>
   );
 }

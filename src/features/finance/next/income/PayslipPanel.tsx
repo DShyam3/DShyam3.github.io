@@ -49,7 +49,7 @@ function Lines({ payslip }: { payslip: Payslip }) {
       <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         As the payslip lists it
       </summary>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         {nonEmpty.map(([key, title, sign]) => (
           <table key={key} className="w-full table-fixed text-sm">
             <caption className="py-1 text-left text-xs text-muted-foreground">{title}</caption>
@@ -106,7 +106,7 @@ export function PayslipPanel({ payslip: p, orgs, inBank, onClose, onOpenPdf, onD
             </div>
 
             <div className="flex flex-col gap-4 p-4 text-sm sm:p-6">
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-4">
                 <div className="flex items-baseline justify-between gap-3">
                   <Label>Take-home</Label>
                   <span className="min-w-0 break-all text-3xl font-bold text-positive">{formatGBP(p.net)}</span>

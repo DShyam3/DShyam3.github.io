@@ -91,7 +91,7 @@ function OverviewStrip({
       <section
         aria-label="Top ranked model"
         data-palette="peach"
-        className="ambient-card flex flex-col justify-between gap-3 rounded-2xl p-4 sm:p-6"
+        className="ambient-card flex flex-col justify-between gap-4 rounded-2xl p-4 sm:p-6"
       >
         <div className="flex items-baseline justify-between gap-2">
           <DotMatrixText text="TOP TEXT MODEL" size="xs" />
@@ -116,7 +116,7 @@ function OverviewStrip({
 
       <section
         aria-label="New models this month"
-        className="flex flex-col justify-between gap-3 rounded-2xl bg-card shadow-card p-4 sm:p-6"
+        className="flex flex-col justify-between gap-4 rounded-2xl bg-card shadow-card p-4 sm:p-6"
       >
         <div className="flex items-baseline justify-between gap-2">
           <DotMatrixText text={`NEW IN ${NEW_MODEL_DAYS}D`} size="xs" />
@@ -136,7 +136,7 @@ function OverviewStrip({
 
       <section
         aria-label="Local hardware readiness"
-        className="flex flex-col justify-between gap-3 rounded-2xl bg-card shadow-card p-4 sm:p-6"
+        className="flex flex-col justify-between gap-4 rounded-2xl bg-card shadow-card p-4 sm:p-6"
       >
         <div className="flex items-baseline justify-between gap-2">
           <DotMatrixText text="LOCAL READY" size="xs" />
@@ -439,11 +439,11 @@ function Headlines({ items, sources, loading }: {
           })()}
 
           {rest.length > 0 && (
-            <ul className="grid gap-3 sm:grid-cols-2">
+            <ul className="grid gap-4 sm:grid-cols-2">
               {rest.map((item) => {
                 const href = safeHref(item.url);
                 const cardBody = (
-                  <div className="flex h-full flex-col justify-between gap-3">
+                  <div className="flex h-full flex-col justify-between gap-4">
                     <span className="line-clamp-3 break-words text-sm font-medium leading-snug text-foreground">
                       {item.title}
                     </span>
@@ -501,7 +501,7 @@ function NewModels({ recent, arenaByKey, loading }: {
     >
       {loading ? <LoadingRows rows={5} /> : recent.length === 0 ? <Empty>No new models in the last {NEW_MODEL_DAYS} days.</Empty> : (
         <div className="space-y-4">
-          <ul className="space-y-3">
+          <ul className="space-y-4">
             {recent.slice(0, shown).map((model) => {
               const kind = licenceKind(model.is_open_weight, model.license);
               const score = arenaByKey.get(modelKey(model.name));

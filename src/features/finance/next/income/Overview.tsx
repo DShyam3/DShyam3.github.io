@@ -183,7 +183,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
           <Link to={pathForIncome('breakdown')} className={LINK}>Full breakdown →</Link>
         </div>
         {hasSalary ? (
-          <div className="grid grid-cols-2 gap-3 [&>*:last-child]:col-span-2 [@container(min-width:48rem)]:grid-cols-5 [@container(min-width:48rem)]:[&>*:last-child]:col-span-1">
+          <div className="grid grid-cols-2 gap-4 [&>*:last-child]:col-span-2 [@container(min-width:48rem)]:grid-cols-5 [@container(min-width:48rem)]:[&>*:last-child]:col-span-1">
             {periods.map(p => (
               <div key={p.label} className="flex min-w-0 flex-col gap-1 rounded-xl bg-muted px-3 py-3">
                 <Label>{p.label}</Label>
@@ -200,7 +200,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
       </section>
 
       <div className="flex flex-wrap gap-4 lg:gap-6">
-        <section aria-label="Recent payslips" className={cn(CARD, 'flex min-w-0 flex-[999_1_480px] flex-col gap-3 p-4 sm:p-6')}>
+        <section aria-label="Recent payslips" className={cn(CARD, 'flex min-w-0 flex-[999_1_480px] flex-col gap-4 p-4 sm:p-6')}>
           <h2 className="text-base font-bold">Recent payslips</h2>
           {recent.length ? (
             <table className="w-full table-fixed text-sm">

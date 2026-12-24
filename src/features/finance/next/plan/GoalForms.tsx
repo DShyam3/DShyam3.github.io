@@ -57,7 +57,7 @@ export function GoalForm({ goal, fund, onSave, onDelete, onPayments }: {
           <Field label="Name"><Input value={name} maxLength={60} required autoComplete="off" onChange={e => setName(e.target.value)} className={FIELD} /></Field>
           <Field label="Emoji"><Input value={emoji} maxLength={8} placeholder="🎯" onChange={e => setEmoji(e.target.value)} className={cn(FIELD, 'px-1 text-center')} /></Field>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <Money label="Target (£)" value={target} onChange={setTarget} required />
           <Money label="Saved so far (£)" value={current} onChange={setCurrent} />
           <Money label="Put away a month (£)" value={part} onChange={setPart} />
@@ -102,7 +102,7 @@ export function MoneyForm({ goal, accounts, onSave }: { goal: Goal; accounts: re
       <SheetTitle>Add money</SheetTitle>
       <form onSubmit={submit} className="flex min-w-0 flex-col gap-4">
         <p className="text-sm">{goal.emoji} {goal.name}</p>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-4">
           <Money label="Amount (£)" value={text} onChange={setText} required />
           <Day label="Date" value={date} onChange={setDate} max={today} />
         </div>

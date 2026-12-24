@@ -66,7 +66,7 @@ export function HistoricalNetWorthCard() {
   const pensionNote = missingEmployerPensionNote(allowances.payslipsWithoutEmployerPension);
 
   return (
-    <section aria-label="Net worth" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4 sm:p-6')}>
+    <section aria-label="Net worth" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <h2 className="flex items-center gap-1 text-sm text-muted-foreground">

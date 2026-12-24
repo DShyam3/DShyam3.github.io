@@ -121,7 +121,7 @@ export function TravelJournalPanel({ city, journal, isAdmin, legacyVisited }: Pr
     {journal.error ? <div role="alert" className="space-y-2 text-sm"><p>Could not load the travel journal.</p><Button variant="outline" size="sm" onClick={() => { void journal.refresh(); }}>Try again</Button></div> : null}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <div className="flex flex-wrap gap-1" role="tablist" aria-label="City journal sections">{['Overview', 'Visits', 'Favourites', 'Photos'].map((value, index, tabs) => <Button key={value} id={`${id}-${value}`} aria-controls={`${id}-panel`} role="tab" aria-selected={tab === value} tabIndex={tab === value ? 0 : -1} variant={tab === value ? 'secondary' : 'ghost'} size="sm" onClick={() => setTab(value)} onKeyDown={event => { const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : undefined; if (next !== undefined) { event.preventDefault(); setTab(tabs[next]); document.getElementById(`${id}-${tabs[next]}`)?.focus(); } }}>{value}</Button>)}</div>
-    <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="space-y-3">
+    <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${tab}`} className="space-y-4">
       {tab === 'Overview' && <>
         {cover && <Photo memory={cover} url={cover.photo_path ? photoUrls?.get(cover.photo_path) : undefined} loading={photosLoading} onOpen={() => setPhotoId(cover.id)} />}
         {notes.length > 0 ? notes.map(memoryItem) : <p className="text-sm text-muted-foreground">No city memories recorded yet.</p>}

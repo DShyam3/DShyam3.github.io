@@ -79,7 +79,7 @@ export function TravelWrappedView({
 
   if (!summary.totalLegs && !itinerary.some(item => item.status === 'completed' && isTransportKind(item.kind))) {
     return (
-      <div className="mx-auto max-w-lg space-y-3 py-12 text-center">
+      <div className="mx-auto max-w-lg space-y-4 py-12 text-center">
         <div className="mx-auto flex h-12 w-12 items-center justify-center text-chart-1">
           <Plane className="h-6 w-6" aria-hidden="true" />
         </div>
@@ -165,7 +165,7 @@ export function TravelWrappedView({
       </div>
 
       {summary.totalLegs === 0 ? (
-        <div className="space-y-3 py-12 text-center">
+        <div className="space-y-4 py-12 text-center">
           <p className="text-sm text-muted-foreground">No completed journeys recorded for {periodLabel(period)}.</p>
           <Button type="button" variant="link" size="sm" onClick={() => setPeriodValue(encodePeriod({ kind: 'all' }))}>
             Show all time
@@ -263,7 +263,7 @@ export function TravelWrappedView({
           <div className="grid gap-x-8 gap-y-6 [@container(min-width:36rem)]:grid-cols-2">
             {summary.topRoutes.length > 0 && (
               <section>
-                <h3 className="border-b border-border pb-3 text-sm font-bold">Top routes</h3>
+                <h3 className="border-b border-border pb-4 text-sm font-bold">Top routes</h3>
                 <ol className="divide-y divide-border/50 text-sm">
                   {summary.topRoutes.slice(0, 6).map(route => (
                     <li key={route.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3">
@@ -278,7 +278,7 @@ export function TravelWrappedView({
 
             {summary.topStops.length > 0 && (
               <section>
-                <h3 className="border-b border-border pb-3 text-sm font-bold">Top airports &amp; stops</h3>
+                <h3 className="border-b border-border pb-4 text-sm font-bold">Top airports &amp; stops</h3>
                 <ol className="divide-y divide-border/50 text-sm">
                   {summary.topStops.slice(0, 6).map(entry => (
                     <li key={entry.stop.key} className="flex items-center gap-3 py-3">
@@ -303,7 +303,7 @@ export function TravelWrappedView({
               { title: 'Top aircraft & vehicles', entries: summary.topVehicles },
             ].map(({ title, entries }) => entries.length > 0 && (
               <section key={title}>
-                <h3 className="border-b border-border pb-3 text-sm font-bold">{title}</h3>
+                <h3 className="border-b border-border pb-4 text-sm font-bold">{title}</h3>
                 <ol className="divide-y divide-border/50 text-sm">
                   {entries.slice(0, 6).map(entry => (
                     <li key={entry.label} className="flex items-center justify-between gap-3 py-3">
@@ -331,7 +331,7 @@ function JourneyChart({ summary }: { summary: TravelWrappedSummary }) {
   const maxCount = peakBucket?.count ?? 1;
 
   return (
-    <section className="space-y-3 border-b border-border pb-4">
+    <section className="space-y-4 border-b border-border pb-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="text-sm font-bold">{summary.period.kind === 'year' ? 'Journeys by month' : 'Journeys by year'}</h3>
         <p aria-live="polite" className="text-xs text-muted-foreground">
@@ -343,7 +343,7 @@ function JourneyChart({ summary }: { summary: TravelWrappedSummary }) {
           )}
         </p>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] gap-y-3 [@container(min-width:17rem)]:grid-cols-[repeat(auto-fit,minmax(16.66%,1fr))] [@container(min-width:34rem)]:grid-cols-[repeat(auto-fit,minmax(8.33%,1fr))]">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] gap-y-4 [@container(min-width:17rem)]:grid-cols-[repeat(auto-fit,minmax(16.66%,1fr))] [@container(min-width:34rem)]:grid-cols-[repeat(auto-fit,minmax(8.33%,1fr))]">
         {rhythm.map(bucket => {
           const pressed = bucket === active;
           const highlighted = bucket === readout;

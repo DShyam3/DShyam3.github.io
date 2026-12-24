@@ -302,7 +302,7 @@ export function People() {
   return (
     <div ref={pageRef} tabIndex={-1} className="flex min-w-0 flex-col gap-6 focus:outline-none">
       {(groups.length > 0 || openShares.length > 0) && (
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-4">
           <Label>To match</Label>
           <Notices groups={groups} open={openShares} nameOf={nameOf} />
         </div>

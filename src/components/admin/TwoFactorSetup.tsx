@@ -131,7 +131,7 @@ export const TwoFactorSetup = () => {
 
   if (phase.kind === 'off') {
     return (
-      <div className="space-y-3">
+      <div className="space-y-4">
         <p className="text-sm text-muted-foreground">Two-factor authentication is off.</p>
         <Button
           variant="outline"
@@ -185,7 +185,7 @@ export const TwoFactorSetup = () => {
           autoFocus
         />
       </div>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         <Button
           type="submit"
           disabled={busy || code.length !== 6}

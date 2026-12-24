@@ -20,7 +20,7 @@ export function PosterCard({ title, poster, subtitle, meta, actions, footer, sch
       <div className="relative">
         <button ref={cardRef} type="button" onClick={onOpen} aria-label={`${title} — open details`} className="block w-full overflow-hidden rounded-t-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <div className="aspect-[2/3] overflow-hidden bg-muted">
-            {poster && poster !== failed ? <img src={poster} alt={title} loading="lazy" onError={() => setFailed(poster)} className="h-full w-full object-contain" /> : <div className="missing-art flex h-full flex-col items-center justify-center gap-3 p-4"><Film className="h-6 w-6" /><span className="text-xs">No poster available</span></div>}
+            {poster && poster !== failed ? <img src={poster} alt={title} loading="lazy" onError={() => setFailed(poster)} className="h-full w-full object-contain" /> : <div className="missing-art flex h-full flex-col items-center justify-center gap-4 p-4"><Film className="h-6 w-6" /><span className="text-xs">No poster available</span></div>}
           </div>
         </button>
         {actions}

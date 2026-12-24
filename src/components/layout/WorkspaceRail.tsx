@@ -131,7 +131,7 @@ export function WorkspaceRail() {
           </nav>
         </div>
 
-        <div className="mt-3 pt-3 border-t border-border/50 space-y-2">
+        <div className="mt-4 pt-4 border-t border-border/50 space-y-2">
           {isAdmin && (
             <Link
               to="/dev"

@@ -16,8 +16,6 @@ interface ResponsivePopoverProps {
   title: string;
   /** Accessible name of the panel. Defaults to the title. */
   label?: string;
-  /** Gap between the children. */
-  spacing?: 'space-y-3' | 'space-y-4';
   /** Which edge of the trigger the popover lines up with. */
   align?: 'start' | 'end';
   children: ReactNode;
@@ -33,7 +31,6 @@ export function ResponsivePopover({
   trigger,
   title,
   label = title,
-  spacing = 'space-y-3',
   align = 'end',
   children,
 }: ResponsivePopoverProps) {
@@ -47,7 +44,7 @@ export function ResponsivePopover({
           <DrawerHeader className="text-left">
             <DrawerTitle>{title}</DrawerTitle>
           </DrawerHeader>
-          <div className={`app-scroll overflow-y-auto px-4 pb-6 ${spacing}`}>{children}</div>
+          <div className="app-scroll space-y-4 overflow-y-auto px-4 pb-6">{children}</div>
         </DrawerContent>
       </Drawer>
     );
@@ -59,7 +56,7 @@ export function ResponsivePopover({
       <PopoverContent
         align={align}
         collisionPadding={12}
-        className={`w-80 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain ${spacing}`}
+        className="w-80 max-w-[calc(100vw-24px)] space-y-4 overflow-y-auto overscroll-contain"
         style={{ maxHeight: 'min(480px, var(--radix-popover-content-available-height))' }}
         aria-label={label}
       >

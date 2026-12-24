@@ -62,9 +62,9 @@ export function NextDays({ forecast, planned, ready, accountsFailed, rough }: {
       {end && <span className="text-sm font-normal text-muted-foreground">estimate to {formatDayMonth(end)}</span>}
     </h2>
   );
-  const card = cn(CARD, 'flex min-w-0 scroll-mt-4 flex-col gap-3 p-4 sm:p-6');
+  const card = cn(CARD, 'flex min-w-0 scroll-mt-4 flex-col gap-4 p-4 sm:p-6');
   if (!ready) {
-    return <section id="plan-forecast" aria-label="Next 60 days" className={card}>{head}<div role="status" aria-label="Loading the next 60 days" className="flex flex-col gap-3"><Skeleton className="h-14 rounded-xl" /><Skeleton className="h-72 rounded-xl" /></div></section>;
+    return <section id="plan-forecast" aria-label="Next 60 days" className={card}>{head}<div role="status" aria-label="Loading the next 60 days" className="flex flex-col gap-4"><Skeleton className="h-14 rounded-xl" /><Skeleton className="h-72 rounded-xl" /></div></section>;
   }
   if (forecast.available === false || !planned) {
     return <section id="plan-forecast" aria-label="Next 60 days" className={card}>{head}<p className="text-sm text-muted-foreground">{accountsFailed ? 'Your accounts did not load.' : UNAVAILABLE[forecast.available === false ? forecast.reason : 'invalid_window']}</p></section>;

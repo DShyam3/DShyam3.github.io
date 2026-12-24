@@ -125,7 +125,7 @@ export default function MerchantsPage() {
         </div>
       </PageHead>
 
-      <section aria-label="Top shops" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4 sm:p-6 [container-type:inline-size]')}>
+      <section aria-label="Top shops" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6 [container-type:inline-size]')}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold">Top shops of {yearName}</h2>
           <div className="flex flex-wrap items-center gap-2">

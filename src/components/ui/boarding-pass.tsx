@@ -657,7 +657,7 @@ export function BoardingPass({
             className="pointer-events-none absolute inset-0 z-10 opacity-0"
           />
 
-          <div className="relative z-20 space-y-3">
+          <div className="relative z-20 space-y-4">
             {/* Pass header */}
             <div className="flex items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
@@ -718,7 +718,7 @@ export function BoardingPass({
             )}
 
             {/* Stub metadata footer */}
-            <div className="flex items-end justify-between gap-3 border-t border-dashed border-border/80 pt-3 font-mono text-xs">
+            <div className="flex items-end justify-between gap-3 border-t border-dashed border-border/80 pt-4 font-mono text-xs">
               <div className="min-w-0">
                 <p className="text-muted-foreground">Departs</p>
                 <p className="truncate font-medium tabular-nums text-foreground">{departs}</p>
@@ -738,8 +738,8 @@ export function BoardingPass({
         </div>
 
         {/* Back face: Arrival, aircraft, trip & notes */}
-        <div className="absolute inset-0 flex flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-primary/35 bg-popover p-4 font-mono text-xs shadow-md [backface-visibility:hidden] [transform:rotateY(180deg)]">
-          <div className="space-y-3 overflow-y-auto">
+        <div className="absolute inset-0 flex flex-col justify-between gap-4 overflow-hidden rounded-2xl border border-primary/35 bg-popover p-4 font-mono text-xs shadow-md [backface-visibility:hidden] [transform:rotateY(180deg)]">
+          <div className="space-y-4 overflow-y-auto">
             <div className="flex items-center justify-between gap-2">
               <span className="readout-label text-primary">Flight details</span>
               <span className="tabular-nums text-muted-foreground">{origin.toUpperCase()} → {destination.toUpperCase()}</span>

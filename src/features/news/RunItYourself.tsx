@@ -92,7 +92,7 @@ function MachineGaugeCard({
   const maxB = largestAtFullSpeedB(machine);
 
   const content = (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="flex items-center gap-2 break-words text-sm font-semibold leading-snug text-foreground">
@@ -275,7 +275,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading }: {
       {loading ? <LoadingRows rows={5} /> : (
         <>
           {machines.length > 0 ? (
-            <ul className={cn('grid gap-3', machines.length === 1 ? 'grid-cols-1' : machines.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-3')}>
+            <ul className={cn('grid gap-4', machines.length === 1 ? 'grid-cols-1' : machines.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-3')}>
               {machines.map((machine, idx) => (
                 <MachineGaugeCard
                   key={machine.id}
@@ -295,7 +295,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading }: {
             <Empty>No matching open models with a known size yet.</Empty>
           ) : display === 'visual' && activeMachine ? (
             <>
-              <ul className="space-y-3" aria-label={`Open models on ${activeMachine.name}`}>
+              <ul className="space-y-4" aria-label={`Open models on ${activeMachine.name}`}>
                 {visible.slice(0, shown).map((c) => {
                   const fit = c.fits[safeMachineIdx];
                   const speedPct = fit.tokensPerSecond !== null
@@ -343,7 +343,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading }: {
                         </div>
                       </div>
 
-                      <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                      <div className="mt-4 grid gap-4 sm:grid-cols-2">
                         <div className="space-y-1">
                           <div className="flex justify-between font-mono text-xs tabular-nums text-muted-foreground">
                             <span>Memory footprint</span>

@@ -781,10 +781,10 @@ function FinanceView() {
                 </div>
               </div>
             </header>
-            <div className="pt-5">
-              {subTabs.length > 1 && <div className="mb-5"><FinanceSubNav label={surface.label} tabs={subTabs} /></div>}
+            <div className="pt-4">
+              {subTabs.length > 1 && <div className="mb-4"><FinanceSubNav label={surface.label} tabs={subTabs} /></div>}
           {!profileId ? (
-            <div role={profileLoadState === 'error' ? 'alert' : 'status'} className="py-16 text-center text-sm space-y-3">
+            <div role={profileLoadState === 'error' ? 'alert' : 'status'} className="py-16 text-center text-sm space-y-4">
               <p className="font-semibold">{profileLoadState === 'error' ? 'Finance could not load' : 'Loading finance profiles…'}</p>
               {profileLoadError && <p className="text-muted-foreground">{profileLoadError}</p>}
               {profileLoadState === 'error' && <Button variant="outline" onClick={() => { void retryProfiles(); }}>Try again</Button>}
@@ -798,7 +798,7 @@ function FinanceView() {
           <div ref={unloadedSlotRef} tabIndex={-1} className="outline-none">
             <p role="status" className="sr-only">{unloadedCleared ? 'Finance data loaded.' : ''}</p>
             {unloaded.length > 0 && (
-              <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm">
+              <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm">
                 <p role="alert" className="min-w-0 flex-1 text-pretty">
                   <span className="font-semibold">
                     {nothingLoaded

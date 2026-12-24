@@ -139,7 +139,7 @@ export function StatSparkCard({
   if (!active) return null;
 
   return (
-    <div className={cn('rounded-2xl bg-card p-4 shadow-card space-y-3', className)}>
+    <div className={cn('rounded-2xl bg-card p-4 shadow-card space-y-4', className)}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1">
           <p className="readout-label text-muted-foreground">{title}</p>

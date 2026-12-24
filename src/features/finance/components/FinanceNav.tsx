@@ -53,7 +53,7 @@ export function FinanceBottomNav({ active, onAdd }: { active: SurfaceKey; onAdd?
   return (
     <div className="relative">
     {onAdd && (
-      <button type="button" aria-label="Add" onClick={onAdd} className={cn('absolute bottom-full right-4 mb-4 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-raised', FOCUS, 'focus-visible:ring-offset-2 focus-visible:ring-offset-background')}>
+      <button type="button" aria-label="Add" onClick={onAdd} className={cn('absolute bottom-full right-4 mb-4 md:mb-[72px] grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-raised', FOCUS, 'focus-visible:ring-offset-2 focus-visible:ring-offset-background')}>
         <Plus className="size-6" aria-hidden="true" />
       </button>
     )}

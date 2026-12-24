@@ -319,7 +319,7 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
   ];
 
   return (
-    <div className="fact-grid" role="list">
+    <div className="fact-grid" role="list" data-scroll-x>
       {facts.filter((fact): fact is Fact => fact !== null).map((fact) => {
         const Icon = fact.icon;
         return (

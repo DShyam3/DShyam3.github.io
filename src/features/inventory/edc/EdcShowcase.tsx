@@ -28,7 +28,7 @@ export function EdcShowcase({ items, allItems, config, isAdmin }: EdcShowcasePro
   if (groups.size === 0) {
     return (
       <div className="py-12 text-center text-muted-foreground">
-        <Package className="mx-auto mb-3 h-8 w-8" aria-hidden="true" />
+        <Package className="mx-auto mb-4 h-8 w-8" aria-hidden="true" />
         <p className="text-sm">{selectedItems.length ? 'No EDC items match your filters.' : 'No everyday carry selected yet.'}</p>
         <p className="mt-2 text-xs">
           {selectedItems.length ? 'Try another search or filter.' : isAdmin ? 'Use Edit EDC to choose items from your inventory.' : 'Selected everyday carry items will appear here.'}
@@ -40,7 +40,7 @@ export function EdcShowcase({ items, allItems, config, isAdmin }: EdcShowcasePro
   return (
     <div className="space-y-8">
       {[...groups].sort(([a], [b]) => a.localeCompare(b)).map(([label, items]) => (
-        <section key={label} className="space-y-3" aria-label={label}>
+        <section key={label} className="space-y-4" aria-label={label}>
           <h2 className="text-lg font-medium">{label}</h2>
           <CardGrid>
             {items.map((item) => (

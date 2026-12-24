@@ -78,7 +78,7 @@ export function FranchiseRatingsInspector({
       onClose,
       onReplaced: onClose,
       node: (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
             <span>{target.kindLabel}</span>
             <span className="font-mono tabular-nums">

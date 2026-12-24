@@ -134,7 +134,7 @@ export function LibraryActions({
   };
 
   return (
-    <section aria-label="Library controls" className="space-y-2 border-y border-border/60 py-3">
+    <section aria-label="Library controls" className="space-y-2 border-y border-border/60 py-4">
       <div className="flex flex-wrap items-center gap-2">
         {onSchedule ? (
           <Button

@@ -58,7 +58,6 @@ export function LinkCheckStatus({ links }: { links: CheckedLink[] }) {
   return (
     <ResponsivePopover
       title={title}
-      spacing="space-y-4"
       trigger={
         <Button
           variant="outline"

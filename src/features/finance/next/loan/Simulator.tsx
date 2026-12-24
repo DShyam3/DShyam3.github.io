@@ -106,7 +106,7 @@ export function Simulator({ backTo, sim, onSim, onUseMine, guesses, real, onReal
   ];
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-4">
       <Link ref={backRef} to={backTo} className={cn(LINK, 'my-0 -ml-1 self-start pr-2')}><ChevronLeft className="size-4" aria-hidden="true" />Student loan</Link>
       <div className={PAGE}>
         <section aria-label="Simulated loan" className={cn(CARD, STAYS, 'flex min-w-0 flex-col gap-4 p-4 [container-type:inline-size] sm:p-6')}>
@@ -140,7 +140,7 @@ export function Simulator({ backTo, sim, onSim, onUseMine, guesses, real, onReal
               <h2 className="text-base font-bold">The loan</h2>
               {onUseMine && <button type="button" onClick={onUseMine} className={cn(QUIET, 'bg-muted')}>Use my loan</button>}
             </div>
-            <div className="grid grid-cols-1 gap-3 [@container(min-width:20rem)]:grid-cols-2 [@container(min-width:38rem)]:grid-cols-4 [&>*]:min-w-0">
+            <div className="grid grid-cols-1 gap-4 [@container(min-width:20rem)]:grid-cols-2 [@container(min-width:38rem)]:grid-cols-4 [&>*]:min-w-0">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="sim-plan" className="text-xs text-muted-foreground">Plan</Label>
                 <Select value={plan} onValueChange={v => onSim({ plan: v as StudentLoanPlanKey })}>

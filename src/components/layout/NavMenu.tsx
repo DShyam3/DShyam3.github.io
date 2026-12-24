@@ -191,7 +191,7 @@ export function NavMenu({ className }: { className?: string }) {
             );
           })}
         </nav>
-        <div className="mt-3 flex flex-wrap items-center gap-3 border-t pt-3">
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t pt-4">
           <Button variant={largerDisplay ? 'secondary' : 'outline'} onClick={toggleDisplaySize} aria-pressed={largerDisplay}>
             <AppIcon icon={SFTextformatSize} className="h-4 w-4" />
             <DotMatrixText
@@ -204,7 +204,7 @@ export function NavMenu({ className }: { className?: string }) {
         </div>
         {/* The header's social button is hidden below 700px, so the links
             live here on a phone. */}
-        <div className="mt-3 flex items-center gap-1 border-t pt-3 min-[700px]:hidden">
+        <div className="mt-4 flex items-center gap-1 border-t pt-4 min-[700px]:hidden">
           {SITE.socials.map(({ label, href, icon }) => {
             const Icon = socialIcons[icon];
             return (

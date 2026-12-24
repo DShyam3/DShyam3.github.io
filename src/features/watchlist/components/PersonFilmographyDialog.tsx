@@ -86,7 +86,7 @@ function MediaSplit<T>({
   const tv = items.filter(isTv);
   const movies = items.filter((item) => !isTv(item));
   return (
-    <div className="space-y-3 pl-2">
+    <div className="space-y-4 pl-2">
       {tv.length > 0 ? (
         <CollapsibleSection title="TV Shows" count={tv.length} defaultOpen={defaultOpen} subtle>
           {renderGrid(tv)}
@@ -280,7 +280,7 @@ export function PersonFilmographyDialog({
             </div>
           )}
 
-          <div className="border-t border-border/60 pt-4 space-y-3">
+          <div className="border-t border-border/60 pt-4 space-y-4">
             {tmdbQuery.isLoading ? (
               <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />

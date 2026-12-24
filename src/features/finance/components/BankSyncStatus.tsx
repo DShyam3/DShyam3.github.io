@@ -143,7 +143,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
           })}
         </ul>
 
-        <div className="space-y-2 border-t border-border pt-3">
+        <div className="space-y-2 border-t border-border pt-4">
           {isError ? (
             <p className="py-2 text-center text-xs text-muted-foreground">Could not load sync history</p>
           ) : history.length === 0 ? (
@@ -226,7 +226,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
           )}
         </div>
 
-        <p className="shrink-0 flex items-center gap-1 border-t border-border pt-3 text-xs text-muted-foreground">
+        <p className="shrink-0 flex items-center gap-1 border-t border-border pt-4 text-xs text-muted-foreground">
           <Timer className="h-3 w-3" />
           Next nightly sync{' '}
           {nextScheduledSync(now).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}

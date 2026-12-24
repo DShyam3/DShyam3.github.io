@@ -443,8 +443,12 @@ website right?"
 | 24px | `lg:gap-6` | Between cards once there is room |
 | 32px | `space-y-8` | Between whole sections of a page that each have a heading of their own |
 
-12px (`gap-3`) is for the parts of one row, such as a mark, a name and an amount.
-There is no 20px step.
+12px (`gap-3`) is for the parts of one row, such as a mark, a name and an amount. Never
+between things stacked on each other: that is 16px, or 8px in a list. After a hairline it
+is 16px (`border-t pt-4`), or 8px above a total or a row of a list. A row with
+a hairline and its own padding both ways (`border-t py-3`) keeps 12px. There is no 20px step.
+Poster grids set their gap in CSS: 16px, 24px from 640px outside the Watchlist, and 12px for Discover on a
+phone and for the Watchlist in a short window, where the height is what runs out.
 
 | Container | Padding |
 |---|---|
@@ -456,7 +460,13 @@ There is no 20px step.
 
 - A Finance page is `STACK` in [ui.tsx](src/features/finance/next/ui.tsx). `Card`, `CardHeader`, `CardContent` and `CardFooter` in [card.tsx](src/components/ui/card.tsx) have the padding built in.
 - Under a page's title the order is the same everywhere: title and the round buttons on the first row, then the page's own buttons, 8px below. The round buttons never move from page to page.
-- `src/theme/card-spacing.test.ts` fails a card with other padding, and any 20px gap.
+- This holds for every app, page, sub page, sheet and form, those not written yet included. Two checks see to it, since the owner asked that "all future changes" meet them (23 December 2026):
+  - `src/theme/card-spacing.test.ts` reads every file and fails a card with other padding, 12px between stacked things, `pt-3` or `pb-3` at a hairline, and any 20px step up or down. It runs before each deploy, so those cannot go live. It reads the classes of one string: a gap written in CSS or split over two strings is not seen.
+  - `npm run check:layout` opens every page on a touch screen 402px, 320px and 820px wide, and at 402px presses the page's buttons and cards and looks at what they open, for up to 20 seconds a page. It fails when two buttons cover each other, a button is cut off at the side, or anything is wider than the screen. It finds the pages itself and uses invented rows. It is run by hand, before shipping a change to `src/`; add `-- /travel` for one app.
+- A grid that gets its columns from `sm:` up still says `grid-cols-1` below it. Without it the one column is as wide as its longest word or button, and pushes the row off a phone.
+- Hide a table from sight inside a `<div className="sr-only">`, never with `sr-only` on the table itself: a table ignores the 1px width and makes the page wider than a phone.
+- A box that is meant to scroll sideways says so with `overflow-x-auto`, or `data-scroll-x` where the class is in CSS. Any other sideways scroll fails the check.
+- A row of tabs stays on one row on a phone, at the standard display size. Under 640px the Watchlist's tabs share the width and drop their icons (`flex-auto px-1 sm:flex-none sm:px-4`); the last one alone on a second row costs 48px of every page.
 - Write `min-[...]` and `max-[...]` in px. Tailwind makes them in one unit only, so a single one in rem took every `max-[699px]:` rule off the top bar. The same test checks it.
 
 **Packed grids.** For a grid of many small cells you can press, such as the episode
@@ -469,6 +479,8 @@ ratings in [RatingHeatmap.tsx](src/features/watchlist/components/RatingHeatmap.t
 - Cells are `!min-w-0`, so a column can be narrower than 44px, and columns are
   `minmax(1.5rem, 1fr)`. This is the one place a target may be under 44px wide: it is
   still 44px tall and never under 24px wide.
+- The same goes for a row of bars you can press, one a month or one a decade: without
+  `!min-w-0` twelve of them need 528px, and the last months leave the screen.
 - When the columns no longer fit at 24px, the grid scrolls sideways inside itself. The
   page never does.
 - Fill the width. When one or two columns would leave most of a phone empty, wrap the
@@ -580,8 +592,9 @@ brands, in portrait and landscape.
 - Standard root type is `100%`, preserving the browser's preferred base size.
   Shared content is capped at `100rem`, with `clamp(1rem, 2vw, 2rem)` gutters.
 - `CardGrid` uses width-driven, auto-fill columns: a `12.5rem` minimum and
-  `1.25rem` gap from 640px. Cards never shrink to fit a target number of rows
-  into the viewport height. Watchlist overrides the minimum to `11rem`,
+  `1.5rem` gap from 640px. Cards never shrink to fit a target number of rows
+  into the viewport height. Watchlist overrides the minimum to `11rem`, `8rem` below
+  640px so two posters fit from 320px,
   `9.5rem` in short tablet/desktop windows, and `12.5rem` on large tall screens.
   Narrow card bodies adapt through a container query.
 - Keep Discover suggestions in one continuous grid per tab. A month with

@@ -547,7 +547,7 @@ export default function Dev() {
                 />
               </div>
 
-              <dl className="grid grid-cols-2 gap-3 border-t border-border/50 pt-4 font-mono sm:grid-cols-4 lg:col-span-6 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+              <dl className="grid grid-cols-2 gap-4 border-t border-border/50 pt-4 font-mono sm:grid-cols-4 lg:col-span-6 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
                 <div>
                   <dt className="text-xs text-muted-foreground">{inlineRange} calls</dt>
                   <dd className="mt-1 text-base font-semibold tabular-nums text-foreground">
@@ -581,7 +581,7 @@ export default function Dev() {
         {alerts.length > 0 && (
           <section
             aria-label="Active alerts"
-            className="space-y-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-4"
+            className="space-y-4 rounded-2xl border border-destructive/40 bg-destructive/10 p-4"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-[0.08em] text-destructive">
@@ -589,7 +589,7 @@ export default function Dev() {
                 Needs attention ({alerts.length})
               </span>
             </div>
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {alerts.map((item) => (
                 <li
                   key={item.svc.id}
@@ -820,7 +820,7 @@ export default function Dev() {
 
             {historyTab === 'overview' && !historyQuery.isError && (
               <>
-                <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                   {([
                     ['Calls', historySummary.calls.toLocaleString(), 'text-foreground'],
                     ['Rate limited', historySummary.rateLimited.toLocaleString(), historySummary.rateLimited > 0 ? 'text-chart-4' : 'text-foreground'],
@@ -836,7 +836,7 @@ export default function Dev() {
                   ))}
                 </dl>
 
-                <div className="space-y-3 rounded-xl border border-border/60 bg-card/40 p-4">
+                <div className="space-y-4 rounded-xl border border-border/60 bg-card/40 p-4">
                   <h3 className="font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
                     Calls per {historyRange === '1h' ? '5 minutes' : historyRange === '24h' ? 'hour' : 'day'}
                   </h3>
@@ -893,7 +893,7 @@ export default function Dev() {
                   )}
                 </div>
 
-                <div className="space-y-3 rounded-xl border border-border/60 bg-card/40 p-4">
+                <div className="space-y-4 rounded-xl border border-border/60 bg-card/40 p-4">
                   <h3 className="font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">Busiest endpoints</h3>
                   {historyEndpoints.length === 0 ? (
                     <p className="text-sm text-muted-foreground">{historyQuery.isPending ? 'Loading…' : 'No endpoints recorded in this range.'}</p>
@@ -934,7 +934,7 @@ export default function Dev() {
             )}
 
             {historyTab === 'log' && !historyQuery.isError && (
-              <div className="space-y-3 rounded-xl border border-border/60 bg-card/40 p-4">
+              <div className="space-y-4 rounded-xl border border-border/60 bg-card/40 p-4">
                 <p className="text-xs text-muted-foreground">
                   Newest {CALL_LOG_ROWS} records in this range.
                 </p>
@@ -974,7 +974,7 @@ export default function Dev() {
             )}
 
             {historyTab === 'session' && (
-              <div className="space-y-3 rounded-xl border border-border/60 bg-card/40 p-4">
+              <div className="space-y-4 rounded-xl border border-border/60 bg-card/40 p-4">
                 <p className="text-xs text-muted-foreground">
                   Latest 30 calls made in this tab ({sessionSamples.length} captured).
                 </p>
@@ -1055,7 +1055,7 @@ function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, onDebug
     <article
       aria-labelledby={`api-${svc.id}`}
       className={cn(
-        'flex flex-col justify-between gap-3 rounded-2xl border bg-card p-4 shadow-card',
+        'flex flex-col justify-between gap-4 rounded-2xl border bg-card p-4 shadow-card',
         tone === 'problem'
           ? 'border-destructive/50'
           : tone === 'warning'
@@ -1064,8 +1064,8 @@ function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, onDebug
       )}
     >
       <div className="space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-1 basis-28 items-center gap-2">
             <h3 id={`api-${svc.id}`} className="truncate text-sm font-semibold text-foreground">
               {svc.name}
             </h3>

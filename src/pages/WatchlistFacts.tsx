@@ -142,7 +142,7 @@ function HighestRatedSection({
           <li
             key={`${entry.category}:${entry.id}`}
             className={cn(
-              'flex w-44 shrink-0 snap-start flex-col gap-3 rounded-2xl border bg-card p-3 shadow-card sm:w-48 lg:w-52',
+              'flex w-44 shrink-0 snap-start flex-col gap-4 rounded-2xl border bg-card p-3 shadow-card sm:w-48 lg:w-52',
               idx === 0 ? 'border-primary/60' : 'border-transparent',
             )}
           >
@@ -582,7 +582,7 @@ function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
                       onClick={() => setActiveDecade(isSelected ? null : row.label)}
                       aria-pressed={isSelected}
                       aria-label={`${row.label}: ${row.count} titles (${share}%)`}
-                      className="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="group flex h-full !min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span
                         aria-hidden="true"
@@ -630,23 +630,26 @@ function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
                 );
               })}
             </div>
-            <table className="sr-only">
-              <caption>Watched titles by release decade</caption>
-              <thead>
-                <tr>
-                  <th>Decade</th>
-                  <th>Titles</th>
-                </tr>
-              </thead>
-              <tbody>
-                {chronological.map((row) => (
-                  <tr key={row.label}>
-                    <td>{row.label}</td>
-                    <td>{row.count}</td>
+            {/* The box is hidden, not the table: a table ignores the 1px width and widens the page. */}
+            <div className="sr-only">
+              <table>
+                <caption>Watched titles by release decade</caption>
+                <thead>
+                  <tr>
+                    <th>Decade</th>
+                    <th>Titles</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {chronological.map((row) => (
+                    <tr key={row.label}>
+                      <td>{row.label}</td>
+                      <td>{row.count}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </CardContent>
@@ -873,7 +876,7 @@ export default function WatchlistFacts() {
             <HighestRatedSection highestRated={facts.highestRated} />
 
             <section aria-labelledby="facts-people-heading" className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-4">
                 <div className="flex min-w-0 items-center gap-2">
                   <h2 id="facts-people-heading" className="text-[1.4rem] leading-tight">
                     <DotMatrixText text="PEOPLE & COLLABORATORS" size="sm" />
@@ -970,7 +973,7 @@ export default function WatchlistFacts() {
             </section>
 
             <section aria-labelledby="facts-taste-heading" className="space-y-4">
-              <div className="border-b border-border/50 pb-3">
+              <div className="border-b border-border/50 pb-4">
                 <h2 id="facts-taste-heading" className="text-[1.4rem] leading-tight">
                   <DotMatrixText text="TASTE, PLATFORMS & ERAS" size="sm" />
                 </h2>

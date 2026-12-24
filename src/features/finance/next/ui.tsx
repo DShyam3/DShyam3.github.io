@@ -66,7 +66,7 @@ export function OpenRow({ open, onToggle, face, children }: { open: boolean; onT
         <span className="min-w-0 flex-1">{face}</span>
         <ChevronDown aria-hidden="true" className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-180')} />
       </button>
-      {open && <div id={id} className="mb-3 min-w-0 rounded-xl bg-well p-3 sm:p-4">{children}</div>}
+      {open && <div id={id} className="mb-4 min-w-0 rounded-xl bg-well p-3 sm:p-4">{children}</div>}
     </li>
   );
 }

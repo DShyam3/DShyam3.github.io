@@ -78,7 +78,7 @@ export function PublishedRates() {
   );
 
   return (
-    <section aria-label="Published rates" className="space-y-3">
+    <section aria-label="Published rates" className="space-y-4">
       <div className="flex min-w-0 items-center gap-2">
         <h4 className="text-sm font-semibold">Published rates</h4>
         <InfoTip title="Published rates">
@@ -125,7 +125,7 @@ export function PublishedRates() {
       )}
 
       {adding ? (
-        <form onSubmit={submit} className="grid grid-cols-1 gap-3 rounded-xl bg-card p-4 [@container(min-width:20rem)]:grid-cols-2 [&>*]:min-w-0">
+        <form onSubmit={submit} className="grid grid-cols-1 gap-4 rounded-xl bg-card p-4 [@container(min-width:20rem)]:grid-cols-2 [&>*]:min-w-0">
           {field('from', 'From', from, setFrom, { type: 'date', inputMode: undefined, required: true, autoFocus: true })}
           {field('rpi', 'RPI (%)', rpi, setRpi, { required: true })}
           {field('cap', 'Cap (%)', cap, setCap, { placeholder: 'None' })}

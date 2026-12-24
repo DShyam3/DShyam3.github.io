@@ -71,7 +71,7 @@ function ThingBody({ thing, trail, onBack, heading }: {
   return (
     // One box, so the card's own spacing and the room for its close button fall on the first line only.
     <div className="flex min-w-0 flex-col gap-4 !pr-0">
-      <div className="flex min-w-0 flex-col gap-3 pr-10">
+      <div className="flex min-w-0 flex-col gap-4 pr-10">
         {trail.length > 1 && <Trail trail={trail} onBack={onBack} />}
         <div className="flex min-w-0 items-center gap-3">
           <ThingFace thing={thing} className="size-12 text-base" />

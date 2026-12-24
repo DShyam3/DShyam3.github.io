@@ -132,7 +132,7 @@ function MediaFace({
         )}
         style={{ aspectRatio: aspect, ...(plate && showImage ? plate.style : undefined) }}
       >
-        {loading && <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-muted-foreground" role="status"><Fallback className="h-8 w-8" aria-hidden="true" /><span className="text-xs">Loading artwork…</span></div>}
+        {loading && <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 text-muted-foreground" role="status"><Fallback className="h-8 w-8" aria-hidden="true" /><span className="text-xs">Loading artwork…</span></div>}
         {imagePending ? null : showImage ? (
           <img
             src={image}
@@ -152,7 +152,7 @@ function MediaFace({
             }}
           />
         ) : (
-          <div className="missing-art w-full h-full flex flex-col items-center justify-center gap-3 p-6 text-center">
+          <div className="missing-art w-full h-full flex flex-col items-center justify-center gap-4 p-6 text-center">
             <Fallback className="h-9 w-9 text-primary" aria-hidden="true" />
             <span className="text-sm font-medium line-clamp-3">{title}</span>
             {brokenImage ? (

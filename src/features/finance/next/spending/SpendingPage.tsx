@@ -212,7 +212,7 @@ const Amount = ({ amount, share }: { amount: number; share: number | null }) => 
 
 function Categories({ groups, picked, onPick }: { groups: readonly CategoryGroup[]; picked: CategoryPick | null; onPick: (pick: CategoryPick | null) => void }) {
   return (
-    <section aria-label="Categories" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4 sm:p-6')}>
+    <section aria-label="Categories" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-bold">Categories</h2>
         <Link to={pathForTab('budget')} className={LINK}>Edit budgets →</Link>
@@ -276,7 +276,7 @@ function Shops({ shops, total, picked, onPick }: { shops: readonly Shop[]; total
   // The one picked is always listed, however little went there.
   const rows = shops.filter((shop, i) => i < shown || shop.slug === picked);
   return (
-    <section aria-label="Shops" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4 sm:p-6')}>
+    <section aria-label="Shops" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-bold">Shops</h2>
         <Link to={pathForTab('merchants')} className={LINK}>By year →</Link>

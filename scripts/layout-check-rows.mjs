@@ -1,0 +1,108 @@
+/**
+ * Invented rows for `layout-check.mjs`. Nothing here is a real person, place, payment or trip.
+ * Collections are made from the column types, so a new table has rows without being listed here;
+ * a table is only written out where its values have to mean something.
+ */
+import { readFileSync } from 'node:fs';
+
+export const USER = '00000000-0000-4000-8000-0000000000aa';
+const PROFILE = '00000000-0000-4000-8000-000000000001';
+const NOW = new Date();
+let made = 1000;
+const uuid = () => `00000000-0000-4000-8000-${String(++made).padStart(12, '0')}`;
+const day = (ago = 0) => new Date(NOW.getTime() - ago * 864e5).toISOString().slice(0, 10);
+const LONG = 'With A Rather Long Name That Has To Wrap On A Phone';
+const stamp = () => ({ created_at: NOW.toISOString(), updated_at: NOW.toISOString() });
+const times = (count, make) => Array.from({ length: count }, (_, i) => make(i));
+
+const types = readFileSync(new URL('../src/integrations/supabase/types.ts', import.meta.url), 'utf8');
+/** Rows for any table, from its columns alone. */
+export function plainRows(table, count = 7) {
+  const columns = types.match(new RegExp(`\\n      ${table}: \\{\\n        Row: \\{\\n([\\s\\S]*?)\\n        \\}`))?.[1];
+  if (!columns) return [];
+  return times(count, i => Object.fromEntries(columns.split('\n').map(line => {
+    const [, key, type] = line.match(/^\s*(\w+): (.*)$/) ?? [];
+    if (!key) return ['', null];
+    if (key === 'id') return [key, type === 'number' ? i + 1 : uuid()];
+    if (/(_at|_on|date|day)$/.test(key) && type.includes('string')) return [key, key.endsWith('_at') ? new Date(NOW.getTime() - i * 864e5).toISOString() : day(i)];
+    if (/(url|image|link|icon|cover|poster|backdrop)/.test(key)) return [key, type.includes('null') ? null : 'https://example.com/'];
+    if (type.includes('[]')) return [key, ['Example', 'Sample']];
+    if (type.includes('number')) return [key, 12 + i];
+    if (type.includes('boolean')) return [key, i % 2 === 0];
+    if (type.includes('string')) return [key, i % 3 ? `Example ${key.replace(/_/g, ' ')} ${i}` : `Example ${LONG} ${i}`];
+    return [key, type.includes('null') ? null : []];
+  }).filter(([key]) => key)));
+}
+
+const title = i => i % 3 ? `Example Title ${i}` : `Example Title ${i} ${LONG}`;
+const film = i => ({ ...plainRows('movies', 1)[0], id: 100 + i, title: title(i), genre: 'Drama', genre_ids: [18], platform: 'Netflix', platforms: ['Netflix'], watch_links: {}, original_language: 'en', origin_country: ['GB'], release_date: day(i * 40), release_year: NOW.getFullYear() - i, runtime: 110, library_state: 'active', watched: i % 2 === 0, watched_at: i % 2 ? null : new Date(NOW.getTime() - i * 864e5).toISOString(), franchise: i < 6 ? 'Example Saga' : null, additional_franchises: [], tmdb_id: null, collection_id: null, collection_name: null, imdb_rating: 7.8, cinema_facts: null, pinned: false });
+const show = i => {
+  const seasons = [1, 2, 6, 15][i % 4];
+  const row = { ...plainRows('tv_shows', 1)[0], id: i + 1, title: title(i), genre: 'Drama', genre_ids: [18], platform: 'Netflix', platforms: ['Netflix'], watch_links: {}, original_language: 'en', origin_country: ['GB'], release_date: day(900), library_state: 'watching', status: 'Ended', franchise: null, additional_franchises: [], tmdb_id: null, creators: ['Ann Example'], top_cast: ['Alexandra Examplehaugh', 'Cy Example'], cinema_facts: null, imdb_rating: 8.1, pinned: false };
+  row.tv_show_seasons = times(seasons, s => ({ id: i * 100 + s + 1, tv_show_id: row.id, season_number: s + 1, release_date: day(800 - s * 30), watched: s === 0, overview: null, created_at: NOW.toISOString(), tv_show_episodes: times(10, e => ({ id: i * 10000 + s * 100 + e + 1, episode_number: e + 1, title: `Chapter ${e + 1}`, overview: null, watched: s === 0 || i % 2 === 0, watched_at: s === 0 ? new Date(NOW.getTime() - (e + i) * 864e5).toISOString() : null, runtime: 45, release_date: day(s === seasons - 1 ? -e : 800), imdb_rating: 7 + (e * 7 + s * 3) % 23 / 10, tmdb_rating: 8 })) }));
+  return row;
+};
+const shows = times(8, show);
+const episodes = shows.flatMap(row => row.tv_show_seasons.flatMap(({ tv_show_episodes, ...season }) =>
+  tv_show_episodes.map(episode => ({ ...episode, season_id: season.id, tv_show_seasons: { ...season, tv_shows: row } }))));
+
+const money = () => ({ id: uuid(), ...stamp(), is_default: false, profile_id: PROFILE, emoji: null });
+const account = (name, type, balance) => ({ ...money(), name, type, balance, issuer: 'Example Bank', color: null, credit_limit: type === 'credit' ? 3000 : null, interest_rate: type === 'savings' ? 4.1 : null, annual_fee: 0, account_number_last4: '1234', sort_code: null, closed_on: null, opened_on: '2020-01-01', use_case: null });
+const accounts = [account('Everyday Current', 'current', 1234.5), account('Rainy Day Savings', 'savings', 8200), account('Travel Card', 'credit', -412.33), account('Stocks ISA', 'investment', 15400)];
+const categories = [['Housing', 'needs', 1100], ['Groceries', 'needs', 350], ['Eating out', 'wants', 200], ['Transport', 'needs', 160], [`Hobbies ${LONG}`, 'wants', 250], ['Savings', 'savings', 500]].map(([name, group_type, budgeted]) => ({ ...money(), name, group_type, budgeted, budget_history: [], is_template: false }));
+const items = categories.flatMap(c => [1, 2].map(n => ({ ...money(), name: `${c.name} ${n}`, category_id: c.id, budgeted: c.budgeted / 2, spent: c.budgeted / 4, every_weeks: n === 2 ? 4 : null, is_template: false, linked_account_id: null, provider: null })));
+const payment = (name, category, amount, date, i) => ({ ...money(), name: name.toUpperCase(), merchant: name, provider_category: null, provider_transaction_id: null, category, amount, date, is_reviewed: i % 4 !== 0, account_id: accounts[i % 3].id, bank_account_id: accounts[i % 3].id, goal_id: null, notes: null, tags: [], is_recurring: false });
+const shops = ['Example Grocer', 'Sample Coffee House', 'Placeholder Rail', `Demo Shop ${LONG}`, 'Mock Books'];
+const debt = (name, type, balance, more) => ({ ...money(), name, type, balance, original_amount: balance * 1.5, interest_rate: 4.3, min_payment: 180, lender: 'Sample Finance', color: null, course_end_date: null, draws: [], final_payment: 0, notes: null, payoff_date: null, rate_periods: [], repayment_type: 'repayment', start_date: '2024-01-01', student_loan_plan: null, write_off_years: null, ...more });
+
+const finance = {
+  finance_profiles: [{ id: PROFILE, ...stamp(), birth_year: 1990, currency: 'GBP', emoji: null, is_public: false, is_self: true, name: 'Example Person', owner_user_id: USER, pension_growth_percent: 5, region: 'england', retirement_age: 67 }],
+  finance_bank_accounts: accounts,
+  finance_budget_categories: categories,
+  finance_budget_items: items,
+  finance_transactions: [...times(150, i => payment(shops[i % 5], categories[i % 5].name, -(3 + i * 37 % 90 + 0.45), day(i), i)), ...times(9, i => payment('Example Employer', 'Income', 2500, day(i * 30 + 3), 1))],
+  finance_payslips: times(8, i => ({ ...money(), employer: 'Example Employer Ltd', gross: 3200, income_tax: 430, national_insurance: 180, net: 2500, notes: null, other_deductions: 0, pay_date: day(i * 30 + 3), pension_employee: 90, pension_employer: 160, period_start: null, period_end: null, storage_path: null, student_loan: 0, lines: [] })),
+  finance_recurring_bills: [['Rent', 900, 1], ['Demo Stream', 10.99, 5], [`Gym ${LONG}`, 35, 18], ['Broadband', 30, 27]].map(([name, amount, due_date]) => ({ ...money(), name, amount, due_date, category: 'Housing', detection_key: null, due_month: null, frequency: 'monthly', is_paid: false, last_paid_date: null, linked_account_id: accounts[0].id, linked_budget_item_id: null, paid_for_due_date: null, pays_account_id: null, provider: null, status: 'active', tag: null })),
+  finance_goals: [['House deposit', 20000, 8200], ['New bike', 900, 300]].map(([name, target_amount, current_amount], i) => ({ ...money(), name, target_amount, current_amount, is_emergency_fund: i === 0, monthly_contribution: 200, start_date: day(300), status: 'active', target_date: day(-500) })),
+  finance_debts: [debt('Student loan', 'student-loan', 31000, { course_end_date: '2018-06-30', repayment_type: 'income', start_date: '2015-09-01', student_loan_plan: 'plan2', write_off_years: 30 }), debt('Car loan', 'loan', 4200)],
+  finance_investment_holdings: [['Example Global Fund', 120, 80, 95], ['Sample Shares', 10, 150, 210]].map(([name, shares, avg_price, current_price]) => ({ ...money(), name, shares, avg_price, current_price, account_id: accounts[3].id, category: 'Funds', cost_basis_known: true, current_price_known: true, ticker: null })),
+  finance_net_worth_snapshots: times(12, i => ({ ...money(), captured_on: day(i * 30), assets: 26000 - i * 500, liabilities: 5000, net_worth: 21000 - i * 500 })),
+  finance_credit_scores: [901, 890, 880].map((score, i) => ({ ...money(), bureau: 'experian', score, date: day(i * 31), storage_path: null })),
+  finance_credit_bureaus: [{ ...money(), key: 'experian', label: 'Experian', max_score: 999, color: null, gradient: null }],
+  finance_memberships: [{ ...money(), name: 'Example Lounge', type: 'lounge', annual_fee: 99, renews_on: day(-90), status: 'active', use_case: null }],
+  finance_user_holidays: [{ ...money(), start_date: day(130), end_date: day(126), count: 5, half_day: null, occasion: 'Summer', type: 'annual' }],
+  finance_settings: [{ ...money(), tax_year: NOW.getFullYear(), gross_salary: 38400, personal_allowance: 12570, active_savings_types: null, bank_holidays: 8, birthday_day: null, birthday_month: null, birthday_leave_enabled: false, birthday_leave_rule: 'none', employer_pension_percent: 5, leave_policy: {}, package_benefits: [], pay_day_of_month: 20, payday_biweekly_anchor: null, payday_schedule: 'monthly', payday_weekday: null, pension_type: 'salary_sacrifice', pension_type_before: null, pension_type_since: null, personal_pension_percent: 3, student_loan_plan: 'plan2', tax_code: '1257L', uk_region: 'england', weekends: 104, work_holidays: 25, working_hours_per_day: 7.5 }],
+};
+
+const own = () => ({ id: uuid(), owner_id: USER, ...stamp(), is_public: false });
+const trips = [[`Example weekend ${LONG}`, 'planned', -70], ['Sample rail trip', 'completed', 200], ['Demo ski week', 'completed', 340]].map(([name, status, ago]) => ({ ...own(), title: name, status, start_date: day(ago), end_date: day(ago - 6), notes: 'Invented notes.' }));
+const visits = [['lisbon', 'Lisbon', 'PT'], ['paris', 'Paris', 'FR'], ['geneva', 'Geneva', 'CH']].map(([city_key, city_name, country_code], i) => ({ ...own(), city_key, city_name, country_code, status: i ? 'confirmed' : 'planned', start_date: trips[i].start_date, end_date: trips[i].end_date, notes: '', trip_id: trips[i].id }));
+const booking = (name, kind, trip, more) => ({ ...own(), title: name, kind, trip_id: trips[trip].id, status: trip ? 'completed' : 'planned', start_date: trips[trip].start_date, end_date: trips[trip].start_date, start_time: '09:15', end_time: '12:05', arrival_time_zone: null, time_zone: null, cabin: null, carrier: 'Example Travel', delay_minutes: null, dest_lat: null, dest_lon: null, destination: null, distance_km: null, duration_minutes: null, notes: '', origin: null, origin_lat: null, origin_lon: null, seat: null, service_number: null, source_key: null, source_name: null, track_points: null, vehicle_type: null, ...more });
+const travel = {
+  travel_trips: trips,
+  travel_visits: visits,
+  travel_itinerary: [
+    booking('Flight to Lisbon', 'flight', 0, { origin: 'LHR', destination: 'LIS', service_number: 'XX123', seat: '12A', cabin: 'economy', origin_lat: 51.47, origin_lon: -0.45, dest_lat: 38.77, dest_lon: -9.13, distance_km: 1560, duration_minutes: 170 }),
+    booking(`Example Hotel ${LONG}`, 'stay', 0),
+    booking('Train to Paris', 'train', 1, { origin: 'London', destination: 'Paris', origin_lat: 51.53, origin_lon: -0.12, dest_lat: 48.88, dest_lon: 2.35, distance_km: 340, duration_minutes: 136, delay_minutes: 12 }),
+    booking('Flight home', 'flight', 2, { origin: 'GVA', destination: 'LHR', origin_lat: 46.23, origin_lon: 6.1, dest_lat: 51.47, dest_lon: -0.45, distance_km: 750, duration_minutes: 100 }),
+  ],
+  travel_memories: visits.slice(1).map((v, i) => ({ ...own(), title: `Example memory ${i}`, body: 'A few invented lines, long enough to wrap on a phone.', category: 'food', city_key: v.city_key, city_name: v.city_name, country_code: v.country_code, is_cover: false, kind: i ? 'note' : 'favourite', link_url: null, photo_path: null, sort_order: i, trip_id: v.trip_id, visit_id: v.id })),
+  travel_spots: [`Example Bakery ${LONG}`, 'Demo Museum'].map((name, i) => ({ ...own(), name, category: i ? 'sight' : 'food', city: 'Lisbon', lat: 38.7 + i / 100, lon: -9.14, link_url: null, planned_date: null, trip_id: i ? null : trips[0].id, visited: false })),
+  travel_packing: ['Passport', `Shoes ${LONG}`].map((label, i) => ({ ...own(), label, trip_id: trips[0].id, inventory_id: null, packed: i === 0 })),
+  travel_import_declined: [],
+  visited_cities: [['Lisbon', 'PT', 38.72, -9.14], ['Paris', 'FR', 48.86, 2.35], ['Geneva', 'CH', 46.2, 6.14]].map(([city_name, country_code, lat, lon], i) => ({ id: i + 1, city_name, country_code, lat, lon, dot_col: 60 + i, dot_row: 20 + i, created_at: NOW.toISOString() })),
+  visited_countries: [['PT', 'Portugal'], ['FR', 'France'], ['CH', 'Switzerland']].map(([country_code, country_name], i) => ({ id: i + 1, country_code, country_name, flag_url: null, created_at: NOW.toISOString() })),
+};
+
+const EDC = ['Tech', 'Wardrobe'];
+/** Every table the check answers for. One not named here gets `plainRows`, or none under Finance and settings. */
+const ROWS = {
+  ...finance, ...travel,
+  movies: times(12, film), tv_shows: shows, tv_show_episodes: episodes,
+  tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
+  inventory_items: plainRows('inventory_items', 9).map((row, i) => ({ ...row, category: EDC[i % 2], is_edc: true, is_wishlist: false, price: 1299.99 })),
+  books: plainRows('books').map(row => ({ ...row, category: 'completed', genre: 'Example genre' })),
+  links: plainRows('links').map(row => ({ ...row, category: 'Websites' })),
+};
+export const rowsFor = table => ROWS[table] ?? (/^(finance_|admin_|site_|sync_|rate_|image_|link_checks|uk_|weekly_|watchlist_|viewing_|favourites|api_)/.test(table) ? [] : plainRows(table));

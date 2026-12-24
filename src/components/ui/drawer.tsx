@@ -54,7 +54,7 @@ const DrawerContent = React.forwardRef<
       {!hideHandle && (
         <div
           aria-hidden="true"
-          className="mx-auto mt-3 mb-1 h-1.5 w-11 shrink-0 rounded-full bg-muted-foreground/35"
+          className="mx-auto mt-4 mb-1 h-1.5 w-11 shrink-0 rounded-full bg-muted-foreground/35"
         />
       )}
       {children}

@@ -338,7 +338,7 @@ function Agenda({ items, from, picked, onPick }: { items: readonly AgendaItem[];
 
 function Bar({ title, onClear, children }: { title: string; onClear: () => void; children: ReactNode }) {
   return (
-    <div data-pick-bar className="flex flex-col gap-3 rounded-2xl bg-well p-4">
+    <div data-pick-bar className="flex flex-col gap-4 rounded-2xl bg-well p-4">
       <div className="flex items-start justify-between gap-2">
         <b className="min-w-0 [overflow-wrap:anywhere]">{title}</b>
         <button type="button" aria-label="Clear" onClick={onClear} className={cn('-mr-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground', PRESS)}><X className="size-4" aria-hidden="true" /></button>

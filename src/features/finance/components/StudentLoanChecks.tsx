@@ -33,7 +33,7 @@ export function StudentLoanChecks({
   if (readings.length !== 1 && pairs.length === 0 && !rebuilt && !borrowingMissing) return null;
 
   return (
-    <section aria-label="Checking SLC's figures" className="flex min-w-0 flex-col gap-3 border-t border-border pt-4">
+    <section aria-label="Checking SLC's figures" className="flex min-w-0 flex-col gap-4 border-t border-border pt-4">
       <div className="flex min-w-0 items-center gap-2">
         <h4 className="text-sm font-semibold">Was the rate right?</h4>
         <InfoTip title="Checking SLC's figures">

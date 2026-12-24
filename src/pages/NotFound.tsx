@@ -16,7 +16,7 @@ const NotFound = () => {
   return (
     <AppShell title="Not found" subtitle="404">
       <div className="mx-auto flex max-w-md flex-col items-center py-20 text-center">
-        <p className="mb-3" aria-hidden="true">
+        <p className="mb-4" aria-hidden="true">
           <DotMatrixText text="404" size="lg" className="text-primary" />
         </p>
         <p className="mb-2 font-mono text-sm text-foreground">

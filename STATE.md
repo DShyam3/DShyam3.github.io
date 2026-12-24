@@ -1,12 +1,14 @@
 # State
-Updated 2026-12-23. Branch `claude/clever-cerf-j1k6pk`.
+Updated 2026-12-23. Branch `claude/gracious-cori-0jlqmk`.
 
-## Last closed: three Finance bugs (on `main` with the owner's yes)
-- With several student loans each payslip's deduction is divided between them (`student-loan-share.ts`): the loan page, its projection, the loan cards and the loan form. Why: `REHAUL_HISTORY.md`, *One deduction, several student loans*. What is left is in `REHAUL_PLAN.md`, Known limits.
-- A part refund no longer lowers a subscription's price. A payslip match undone puts the payment's category back at once.
-- No migration, no function change. Hosted has one student loan on each of two profiles, so no loan figure shown today changes.
+## Last closed: one spacing on every page (working branch only, NOT on `main`; the owner has not seen it)
+- 16px between stacked things and after a hairline, 8px in lists, in every app. `src/theme/card-spacing.test.ts` now fails 12px between stacked things and any 20px step, and it runs before each deploy.
+- `npm run check:layout` opens every page at 402px, 320px and 820px (an upright iPad) with invented rows and fails on overlaps and on anything wider than the screen. By hand, not in CI: it needs Playwright.
+- Fixed on a phone: Watchlist tabs on one row, two posters across from 320px, the franchise card's strip, the week's days at 320px, the Year in review and Facts charts running off the screen, the Year in hours bar cut short, "Add another" on Budgets over the row above, Leave preferences scrolling sideways, Dev's alerts running off a 320px screen. On an upright iPad: Finance's add button over the search bar, the Franchises toolbar running off the screen.
+- Open: the Finished and Library toolbars still take three rows on a phone; the Library views wrap at the larger display size.
 
 ## Before it, on `main`, 2026-12-23
+- Three Finance bugs: a loan deduction is divided between several student loans, a part refund no longer lowers a subscription's price, and an undone payslip match puts its category back. Why: `REHAUL_HISTORY.md`, *One deduction, several student loans*.
 - The owner's five pictures: one bill suggestion per subscription, one bill card, Today asks about the last 14 days only, sums on one line at iPad widths, date boxes inside their card.
 - Logos the owner can add, from Review's No logo list. `merchant-logo-cache` v32 is on hosted and matches the repo. Not tried: a real upload to hosted, HEIC pictures.
 - Watchlist rating cells no longer overlap on touch screens; with many seasons the grid scrolls sideways and its E labels scroll away with it.
@@ -25,6 +27,7 @@ Updated 2026-12-23. Branch `claude/clever-cerf-j1k6pk`.
 - Tests, comments, commit messages and documents use invented figures only.
 
 ## Not checked
+- The spacing change on a real iPhone, in Safari, at the larger display size, or a real iPad. The layout check stops after 20 seconds of pressing on a page: 13 long pages were not pressed to the end.
 - The three Finance bugs on the owner's real rows; the Student loan page was opened at phone size with two made-up loans and a stand-in backend. No published rule was found for two loans on one plan, so sharing them by balance is an assumption.
 - The pictures round on the owner's real payments, a real iPhone or iPad; the bill card inside Safari itself.
 - A real iPhone or Safari; real data; "What if I spend" pressed live; the pay question and Income filing on real payments; Travel's date picker after its restyle.
@@ -56,6 +59,5 @@ c. The money calendar feed (`.ics`): the owner decides whether amounts go in.
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| One spacing on every page | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,645 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 47 pages at 3 widths; reviewer (Opus) twice, findings fixed, last fixes not reviewed again; typecheck:functions not run (no Deno, no functions changed); ship-check, graphify and floorplan not run |
 | Three Finance bugs | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,643 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, 9 findings, 7 fixed and 2 kept as known limits, fixes not reviewed again; typecheck:functions not run (no functions changed) |
-| Pictures round: bills, Today, tiles, touch sizes | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,625 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, 4 wrong-figure cases and the rest fixed, fixes not reviewed again |
-| Watchlist episode ratings, merged with the pictures round | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,626 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read each half once, findings fixed; typecheck:functions not run (no Deno, no functions changed) |

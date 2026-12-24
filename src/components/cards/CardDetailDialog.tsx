@@ -152,7 +152,7 @@ export function CardDetailDialog({
             ) : null}
           </div>
 
-          <div className="space-y-3 text-xs leading-relaxed">
+          <div className="space-y-4 text-xs leading-relaxed">
             {children}
           </div>
 
@@ -163,7 +163,7 @@ export function CardDetailDialog({
           ) : null}
 
           {(editAction || onDelete) ? (
-            <div className="pt-3 border-t border-border/50 flex flex-wrap justify-end gap-2">
+            <div className="pt-4 border-t border-border/50 flex flex-wrap justify-end gap-2">
               {editAction}
               {onDelete ? (
                 <Button

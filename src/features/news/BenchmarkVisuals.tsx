@@ -82,7 +82,7 @@ export function TopModelsChart({
         </span>
       </div>
 
-      <ol className="space-y-3" aria-label={`Top ${top.length} models on ${BENCHMARK_META[benchmark].title}`}>
+      <ol className="space-y-2" aria-label={`Top ${top.length} models on ${BENCHMARK_META[benchmark].title}`}>
         {top.map((row, index) => {
           const open = arenaIsOpen(row);
           const pct = Math.max(8, Math.min(100, ((row.rating - floor) / range) * 100));
@@ -216,7 +216,7 @@ export function ScoreVsPriceChart({
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <ChartLegend />
         <span className="font-mono text-xs text-muted-foreground">

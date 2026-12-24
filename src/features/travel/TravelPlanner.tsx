@@ -65,7 +65,7 @@ export function SpotDialog({ editing, plan, trips, close, pick }: {
           }} />
         </label>
         <label className="block">Place name<Input required maxLength={200} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <label>City or region<Input maxLength={200} value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} /></label>
           <label>Category<select className={field} value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>
             {Object.entries(categories).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -80,7 +80,7 @@ export function SpotDialog({ editing, plan, trips, close, pick }: {
           </div>
           {!point && <p className="text-xs text-muted-foreground">Without coordinates this stays on your list until you place a pin.</p>}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <label className="min-w-0">Trip<select className={field} value={form.trip_id ?? ''} onChange={e => setForm({ ...form, trip_id: e.target.value || null, planned_date: null })}>
             <option value="">No trip yet</option>
             {trips.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
@@ -144,7 +144,7 @@ function PackingList({ tripId, plan }: { tripId: string; plan: TravelPlan }) {
   const inventory = usePackingInventory(plan.owner);
   const gear = new Map(inventory.data?.map(item => [item.id, item.name]));
   const name = choice ? gear.get(choice) : label.trim();
-  return <section className="min-w-0 space-y-3" aria-label="Packing list">
+  return <section className="min-w-0 space-y-4" aria-label="Packing list">
     <div className="flex items-center gap-2"><Luggage size={18} aria-hidden="true" /><h3 className="font-bold">Packing</h3>
       <span className="ml-auto text-xs text-muted-foreground">{items.filter(i => i.packed).length} / {items.length} packed</span></div>
     <form className="space-y-2" onSubmit={event => {
@@ -218,7 +218,7 @@ export function TravelPlanner({ plan, journal, trips, tripId, chooseTrip, edit, 
     {query.isLoading ? <p role="status">Loading planner…</p> : query.isError ? <p role="alert">Could not load your private planner. <Button variant="outline" onClick={() => void query.refetch()}>Try again</Button></p> : <>
       {change.isError && <p role="alert">{saveError} <Button variant="outline" onClick={() => { change.reset(); void query.refetch(); }}>Refresh</Button></p>}
       {journal.error && <p role="alert">Trips are unavailable. <Button onClick={() => void journal.refresh()}>Retry</Button></p>}
-      <div className="flex flex-wrap items-center gap-2 border-y border-border py-3">
+      <div className="flex flex-wrap items-center gap-2 border-y border-border py-4">
         {trip ? <Button variant="outline" onClick={() => setEditor({ table: 'itinerary', tripId: trip.id })}>Add journey or activity</Button> :
           <Input type="search" aria-label="Find saved places" className="h-11 min-w-0 flex-1 basis-52" placeholder="Search places or cities" value={search} onChange={e => setSearch(e.target.value)} />}
         {trip && <Button variant="outline" onClick={preview}><MapPin aria-hidden="true" />Preview trip</Button>}

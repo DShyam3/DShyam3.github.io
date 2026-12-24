@@ -179,7 +179,7 @@ export function PayslipRescanDialog({ open, onOpenChange }: {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 py-2">
+        <div className="space-y-4 py-2">
           {isScanning && (
             <p className="text-xs text-muted-foreground flex items-center gap-2">
               <RefreshCw className="h-3.5 w-3.5 animate-spin shrink-0" aria-hidden="true" />

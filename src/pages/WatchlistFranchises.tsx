@@ -522,7 +522,7 @@ export default function WatchlistFranchises() {
   ];
 
   const toolbar = (
-    <div className="watchlist-toolbar space-y-3 py-2">
+    <div className="watchlist-toolbar space-y-4 py-2">
       <div className="flex min-w-0 flex-wrap items-center justify-start gap-3">
         <WatchlistNav current="library" />
         <LibrarySubNav current="franchises" />
@@ -586,7 +586,7 @@ export default function WatchlistFranchises() {
           })}
         </div>
 
-        <div className="flex flex-1 basis-64 flex-wrap items-center justify-end gap-2">
+        <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center justify-end gap-2">
           <div className="relative min-w-[13rem] flex-1 max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
@@ -614,7 +614,7 @@ export default function WatchlistFranchises() {
           </div>
 
           <Select value={progressFilter} onValueChange={(value) => setProgressFilter(value as FranchiseProgress)}>
-            <SelectTrigger aria-label="Completion status" className="h-11 w-auto sm:hidden">
+            <SelectTrigger aria-label="Completion status" className="h-11 w-auto lg:hidden">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -630,11 +630,11 @@ export default function WatchlistFranchises() {
             options={PROGRESS_OPTIONS}
             value={progressFilter}
             onChange={setProgressFilter}
-            className="hidden sm:inline-flex"
+            className="hidden lg:inline-flex"
           />
 
           <Select value={sortBy} onValueChange={(value) => setSortBy(value as FranchiseSort)}>
-            <SelectTrigger aria-label="Sort franchises" className="h-11 w-auto sm:hidden">
+            <SelectTrigger aria-label="Sort franchises" className="h-11 w-auto lg:hidden">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -650,7 +650,7 @@ export default function WatchlistFranchises() {
             options={SORT_OPTIONS}
             value={sortBy}
             onChange={setSortBy}
-            className="hidden sm:inline-flex"
+            className="hidden lg:inline-flex"
           />
         </div>
       </div>
@@ -661,7 +661,7 @@ export default function WatchlistFranchises() {
     <AppShell title="Watchlist" subtitle="Franchises" toolbar={toolbar}>
       <DismissedContext.Provider value={notInterested}>
         <div className="space-y-8 pb-8 pt-4">
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <MetricTile
               label="Franchises tracked"
               value={totalCount}
@@ -696,7 +696,7 @@ export default function WatchlistFranchises() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-4">
             <div className="space-y-1">
               <CountLabel
                 count={loading ? undefined : visibleCardKeys.length}
@@ -736,7 +736,7 @@ export default function WatchlistFranchises() {
           </div>
 
           {showCategory('library') && filteredCustomFranchises.length > 0 && (
-            <section aria-labelledby="custom-franchises-heading" className="min-w-0 space-y-3">
+            <section aria-labelledby="custom-franchises-heading" className="min-w-0 space-y-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="space-y-1">
                   <h2 id="custom-franchises-heading" className="flex items-center gap-2">
@@ -789,7 +789,7 @@ export default function WatchlistFranchises() {
           )}
 
           {showCategory('orders') && (
-            <section aria-labelledby="orders-heading" className="min-w-0 space-y-3">
+            <section aria-labelledby="orders-heading" className="min-w-0 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1">
                   <h2 id="orders-heading" className="flex items-center gap-2">
@@ -838,7 +838,7 @@ export default function WatchlistFranchises() {
           )}
 
           {showCategory('tv-spinoffs') && (
-            <section aria-labelledby="tv-spinoffs-heading" className="min-w-0 space-y-3">
+            <section aria-labelledby="tv-spinoffs-heading" className="min-w-0 space-y-4">
               <div className="space-y-1">
                 <div className="flex min-w-0 items-center gap-2">
                   <h2 id="tv-spinoffs-heading" className="flex items-center gap-2">
@@ -898,7 +898,7 @@ export default function WatchlistFranchises() {
           )}
 
           {showCategory('film-series') && (
-            <section aria-labelledby="series-heading" className="min-w-0 space-y-3">
+            <section aria-labelledby="series-heading" className="min-w-0 space-y-4">
               <div className="space-y-1">
                 <div className="flex min-w-0 items-center gap-2">
                   <h2 id="series-heading" className="flex items-center gap-2">

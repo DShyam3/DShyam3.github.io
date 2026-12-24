@@ -284,7 +284,7 @@ export default function BankAccountsSection() {
                   const { daysLeft, state } = bankLink(conn, now);
 
                   return (
-                    <div key={conn.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-3 hover:bg-muted/60 transition-colors">
+                    <div key={conn.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 gap-4 hover:bg-muted/60 transition-colors">
                       <div className="flex items-center gap-3 min-w-0">
                         <BankLogo name={providerName} className="h-10 w-10" />
                         <div className="min-w-0">
@@ -575,7 +575,7 @@ export default function BankAccountsSection() {
                   required
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <Label htmlFor="edit-acc-sort" className="text-xs text-muted-foreground">Sort Code</Label>
                   <Input

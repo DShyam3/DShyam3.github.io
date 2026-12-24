@@ -122,7 +122,7 @@ export function BreakdownMeter({
   const active = segments.find(s => s.id === selectedId) ?? null;
 
   return (
-    <div className={cn('rounded-2xl bg-card p-4 shadow-card space-y-3', className)}>
+    <div className={cn('rounded-2xl bg-card p-4 shadow-card space-y-4', className)}>
       <div className="flex items-baseline justify-between gap-3">
         <p className="readout-label text-foreground">{title}</p>
         <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
@@ -150,7 +150,7 @@ export function BreakdownMeter({
               aria-label={`${seg.label}: ${seg.formatted} (${pct}%)`}
               onClick={() => setSelectedId(prev => (prev === seg.id ? null : seg.id))}
               style={{ backgroundColor: seg.color }}
-              className="h-full min-w-0 shrink-0 cursor-pointer transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring first:rounded-l-full last:rounded-r-full will-change-transform"
+              className="h-full !min-w-0 shrink-0 cursor-pointer transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring first:rounded-l-full last:rounded-r-full will-change-transform"
             />
           );
         })}

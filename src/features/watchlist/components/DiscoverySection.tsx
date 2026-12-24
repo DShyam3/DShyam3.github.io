@@ -607,7 +607,7 @@ function DiscoverAddSearch({ type }: { type: LibraryType }) {
         const releaseDate = result.release_date || result.first_air_date;
         const notOutYet = !!releaseDate && releaseDate.slice(0, 10) > todayLocal();
         return (
-          <div className="mt-3">
+          <div className="mt-4">
             <WatchedWhenMenu
               releaseDate={releaseDate || undefined}
               releaseText={result.media_type === 'tv' ? "On each episode's air date" : undefined}
@@ -759,7 +759,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
   return (
     <div className="flex flex-col gap-8">
       {isAdmin && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <DiscoverAddSearch type={type} />
           <RateWatchedEntry type={type} />
         </div>
@@ -837,14 +837,14 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
           </div>
         )}
         {discovery.franchises.length > 0 && (
-          <div className="space-y-3 pb-4">
+          <div className="space-y-4 pb-4">
             <div className="flex items-center gap-2 border-b border-border/50 pb-2">
               <h3 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
                 From your franchises &amp; collections
               </h3>
               <span className="text-xs tabular-nums text-muted-foreground">({discovery.franchises.length})</span>
             </div>
-            <div ref={franchiseGridRef} onFocus={onFranchiseFocus} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-3">
+            <div ref={franchiseGridRef} onFocus={onFranchiseFocus} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-4">
               {discovery.franchises.map((group) => (
                 <DiscoveryFranchiseCard
                   key={group.key}
@@ -869,7 +869,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
             )}
           </div>
         )}
-        <div className="space-y-3">
+        <div className="space-y-4">
           {discovery.franchises.length > 0 && (
             <div className="flex items-center gap-2 border-b border-border/50 pb-2">
               <h3 className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">

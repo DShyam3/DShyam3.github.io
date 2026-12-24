@@ -134,7 +134,7 @@ function AccountBody({ account, link, onRenew, renewing, saving, onEdit, onToggl
         {link && link.state !== 'ok' && !account.closedOn && <div className="rounded-xl bg-well p-3"><RenewLine link={link} bank={bankOf(issuer || account.name).name} onRenew={onRenew} busy={renewing} /></div>}
       </div>
 
-      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-4 gap-y-3 text-sm">
+      <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-x-4 gap-y-4 text-sm">
         {facts.map(([name, value]) => value && (
           <div key={name} className="min-w-0">
             <dt className="text-xs text-muted-foreground">{name}</dt>

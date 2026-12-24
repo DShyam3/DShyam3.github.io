@@ -169,7 +169,7 @@ export default function CashFlowPage() {
       )}
 
       {!hasLoaded ? (
-        <div className="flex flex-col gap-3" role="status" aria-label="Loading cash flow">
+        <div className="flex flex-col gap-4" role="status" aria-label="Loading cash flow">
           <Skeleton className="h-28 w-full rounded-2xl" />
           <Skeleton className="h-64 w-full rounded-2xl" />
         </div>

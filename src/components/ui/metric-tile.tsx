@@ -132,7 +132,7 @@ export function MetricTile({
       ? 'ambient-card gradient-metric-tile'
       : 'surface-card',
     // A size container, so the value steps down to fit a narrow tile rather than spill out of it.
-    'flex flex-col justify-between gap-3 border p-4 sm:p-6 text-left [container-type:inline-size]',
+    'flex flex-col justify-between gap-4 border p-4 sm:p-6 text-left [container-type:inline-size]',
     onClick &&
       'cursor-pointer transition-colors hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
     className,

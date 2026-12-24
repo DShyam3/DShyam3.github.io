@@ -58,7 +58,7 @@ export function TonightSection({ type, onSelect }: TonightSectionProps) {
   return (
     <section
       aria-labelledby="today-tonight-heading"
-      className="shrink-0 rounded-2xl bg-card shadow-card p-4 space-y-3"
+      className="shrink-0 rounded-2xl bg-card shadow-card p-4 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -121,7 +121,7 @@ export function TonightSection({ type, onSelect }: TonightSectionProps) {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {picks.map((pick) => {
             const title = displayTitle(pick.item.title, pick.item.year);
             const platformToShow = pick.subscribedPlatform ?? pick.item.streaming_platform;

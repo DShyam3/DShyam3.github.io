@@ -307,7 +307,7 @@ export function DebtFormDialog({
             </p>
           )}
 
-          <fieldset className="space-y-3 border-t border-border pt-4">
+          <fieldset className="space-y-4 border-t border-border pt-4">
             <legend className="text-sm font-semibold">
               Borrowing history <span className="font-normal text-muted-foreground">(optional)</span>
             </legend>

@@ -354,7 +354,7 @@ export function CommandDock() {
                 {quickActions.length > 0 ? (
                   <CommandGroup
                     heading={<span className="readout-label"><DotMatrixText text={`Quick actions (${quickActions.length})`} size="ui" /></span>}
-                    className="mt-3 border-t border-border/50 pt-3 [&_[cmdk-group-items]]:grid [&_[cmdk-group-items]]:grid-cols-1 sm:[&_[cmdk-group-items]]:grid-cols-2 [&_[cmdk-group-items]]:gap-2"
+                    className="mt-4 border-t border-border/50 pt-4 [&_[cmdk-group-items]]:grid [&_[cmdk-group-items]]:grid-cols-1 sm:[&_[cmdk-group-items]]:grid-cols-2 [&_[cmdk-group-items]]:gap-2"
                   >
                     {quickActions.map((action) => {
                       const Icon = action.Icon;

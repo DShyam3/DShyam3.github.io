@@ -94,7 +94,7 @@ export function BudgetRow({ row: { category, budget, spent, usual }, month, year
           : <BudgetLine spent={spent} total={budget.total} carried={budget.carried} month={month} />)}
     </span>
   );
-  return <OpenRow open={open} onToggle={onToggle} face={face}><div className="flex min-w-0 flex-col gap-3">{children}</div></OpenRow>;
+  return <OpenRow open={open} onToggle={onToggle} face={face}><div className="flex min-w-0 flex-col gap-4">{children}</div></OpenRow>;
 }
 
 export const SMALL_LINK = cn('inline-flex min-h-11 items-center justify-end rounded text-xs text-muted-foreground underline decoration-border underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground', FOCUS);
@@ -147,7 +147,7 @@ export function BudgetPanel({ row: { category, budget, was, spent, usual }, mont
       {away ? !unknown && spent > 0 && (
         <dl className={SUMS}><Sum label={`Put away in ${nameOf(month)}`} amount={pounds(spent)}>{payments}</Sum></dl>
       ) : (
-        <form noValidate aria-label={`${category.name} budget`} onSubmit={(e: FormEvent) => { e.preventDefault(); if (changed) onSave(); }} className="flex min-w-0 flex-col gap-3">
+        <form noValidate aria-label={`${category.name} budget`} onSubmit={(e: FormEvent) => { e.preventDefault(); if (changed) onSave(); }} className="flex min-w-0 flex-col gap-4">
           <div className="flex items-center justify-between gap-3">
             <label htmlFor={field} className="text-sm">Budget<span className="block text-xs text-muted-foreground">a month</span></label>
             <span className="flex items-center rounded-full bg-card">
@@ -202,7 +202,7 @@ export function BudgetPanel({ row: { category, budget, was, spent, usual }, mont
         </form>
       )}
 
-      <section aria-label={`Lines in ${category.name}`} className={cn((!away || spent > 0) && 'border-t border-border pt-3')}>
+      <section aria-label={`Lines in ${category.name}`} className={cn((!away || spent > 0) && 'border-t border-border pt-4')}>
         <h3 className="flex justify-between gap-3 text-xs"><b>Lines</b>{lines.length > 0 && <span className="text-muted-foreground">{away ? 'put away a month' : 'usual cost a month'}</span>}</h3>
         <ul>
           {lines.map(line => (

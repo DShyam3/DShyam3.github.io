@@ -46,7 +46,7 @@ export function WhatIf({ asked, onAsk, today, answer, days, wait, less, missing 
   const [says, tone] = !answer ? ['', 'good' as const] : answer.fits && short ? ['Only if savings are moved in', 'warn' as const] : SAYS[answer.result.verdict];
 
   return (
-    <section aria-label="What if I spend" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4 sm:p-6')}>
+    <section aria-label="What if I spend" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <h2 className="text-base font-bold">What if I spend…</h2>
       <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)_max-content] gap-2 [@container(min-width:24rem)]:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_auto]">
         <span className="relative">

@@ -97,7 +97,7 @@ export function BillCard({ draft, names, templates, budgetCategories, budgetItem
       <Input type="date" max={toISODate(new Date())} value={draft.lastPaidDate ?? ''} onChange={event => set({ lastPaidDate: event.target.value || undefined })} className={box} />
     </label>
   ) : (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-2 gap-4">
       <label className={field}>
         Day of the month
         <Input
@@ -152,7 +152,7 @@ export function BillCard({ draft, names, templates, budgetCategories, budgetItem
             </fieldset>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-4">
             <label className={field}>
               Amount (£)
               <Input

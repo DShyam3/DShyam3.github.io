@@ -104,7 +104,7 @@ export default function ReviewPage({ lists }: { lists: ReviewLists }) {
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={title} className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4 sm:p-6')}>
+    <section aria-label={title} className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
         <h2 className={cn('rounded text-base font-bold', RING)}>{title}</h2>
         {aside}
@@ -310,7 +310,7 @@ function UndoList({ rows, answering }: { rows: readonly UndoRow[]; answering: An
   const [limit, setLimit] = useState(PAGE);
   if (rows.length === 0) return null;
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-muted px-4 py-2">
+    <div className="flex flex-col gap-4 rounded-xl bg-muted px-4 py-2">
       <ul className="divide-y divide-border">
         {rows.slice(0, limit).map(row => (
           <li key={row.key} className={cn('flex items-center gap-3 py-2 text-sm', RING)}>
@@ -495,7 +495,7 @@ function Logos({ shops: found, answering, short, onMore }: { shops: readonly Sho
           </ul>
           {!short && limit < shops.length && <Button type="button" variant="outline" className="h-11 self-start" onClick={() => setLimit(limit + PAGE)}>Show more shops</Button>}
           {asked.length > 0 && (
-            <section aria-label="Ask an agent" className="flex flex-col gap-3 rounded-xl bg-muted p-4">
+            <section aria-label="Ask an agent" className="flex flex-col gap-4 rounded-xl bg-muted p-4">
               <h3 className="text-sm font-bold">Ask an agent about {plural(asked.length, 'shop')}</h3>
               <p className="text-sm">Paste this into any agent, then add the pictures it finds above. Whoever runs the agent will see these names, so leave people unticked.</p>
               <Textarea readOnly aria-label="Prompt for an agent" value={logoPrompt(asked)} rows={10} className="bg-card text-base sm:text-sm" />

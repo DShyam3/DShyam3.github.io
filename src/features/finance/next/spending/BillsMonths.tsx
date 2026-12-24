@@ -16,7 +16,7 @@ export function BillsMonths({ months, formatGBP }: { months: AheadMonth[]; forma
   const top = step * 4;
   const height = (m: AheadMonth) => `${(Math.max(0, m.total) / top) * 100}%`;
   return (
-    <section aria-label="Which months cost more" className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-4 sm:p-6 [container-type:inline-size]')}>
+    <section aria-label="Which months cost more" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6 [container-type:inline-size]')}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-bold">{months[0].month === 1 ? `Which months of ${months[0].year} cost more` : 'Which months ahead cost more'}</h2>
         <span className="text-sm tabular-nums text-muted-foreground">{formatGBP(yearTotal(months))} in the year</span>

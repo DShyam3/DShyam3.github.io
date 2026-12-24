@@ -49,6 +49,9 @@ This project maintains two complementary code graphs — `graphify-out/` (AST sy
   npm script reaches; Deno is the runtime they actually run on
 - `npm run build`
 - `yes | npx --yes impeccable detect src/` -- 0 UI anti-patterns (also run `npx --yes impeccable detect http://localhost:PORT` against the running preview/dev server when verifying rendered pages)
+- `npm run check:layout` -- opens every page and sub page at 402px, 320px and 820px with touch on, invented
+  rows and no backend, and fails on buttons that cover each other or anything wider than the screen.
+  Run it for any change to `src/` that can move something; `-- /travel` checks one app. Needs Playwright
 - `npm run ship-check` -- should-i-ship launch-readiness scan, writes to `.should-i-ship/` (gitignored)
 - `security/AI-CHECKLIST.md` -- the vibe-check audit, run on request: "Run the security audit defined in security/AI-CHECKLIST.md against this project"
 - A migration reaches hosted through `supabase db push --remote` (preview with
@@ -61,7 +64,7 @@ Before closing out `STATE.md` on any task that touches `src/`, apply the relevan
 
 | Trigger | Skill(s) to run at the end of the task | What it enforces |
 |---|---|---|
-| Any UI, CSS, or component change | `impeccable` (`yes | npx --yes impeccable detect src/`) + `web-design-guidelines` + `mobile-native` | 0 anti-patterns, 44px coarse-pointer touch targets, visible focus rings, keyboard reachability, focus restoration, and `@media (hover: hover) and (pointer: fine)` gating |
+| Any UI, CSS, or component change | `impeccable` (`yes | npx --yes impeccable detect src/`) + `web-design-guidelines` + `mobile-native` + `npm run check:layout` | 0 anti-patterns, no overlapping buttons on a phone, 44px coarse-pointer touch targets, visible focus rings, keyboard reachability, focus restoration, and `@media (hover: hover) and (pointer: fine)` gating |
 | Any animation, transition, drawer, or motion change | `review-animations` + `animation-performance` | No `transition: all`, no `scale(0)` entrance, no `ease-in`, UI durations < 300ms, origin-aware popovers, compositor-only `transform`/`opacity`, and `@media (prefers-reduced-motion: reduce)` |
 | New or refactored React hooks, queries, or large lists | `react-best-practices` | No async waterfalls, no derived state in `useEffect`, no barrel-import bloat, and $O(1)$ `Map`/`Set` lookups in hot paths |
 | A new card, table, inspector, or data view | `break-ui` | Survives worst-case data (long titles, unbreakable strings, missing artwork, zero items, huge numbers) without clipping or horizontal scroll |

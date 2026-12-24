@@ -324,7 +324,7 @@ export function LogStreamPanel({
                 </button>
 
                 {expanded && (
-                  <div className="space-y-3 border-t border-border/40 bg-muted/20 px-4 py-3 text-xs">
+                  <div className="space-y-4 border-t border-border/40 bg-muted/20 p-4 text-xs">
                     {row.outcome !== 'ok' && (
                       <div className="rounded-lg bg-well p-3">
                         <p className="font-mono text-xs font-semibold text-foreground">Suggested next step</p>

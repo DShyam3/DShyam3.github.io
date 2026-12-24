@@ -89,9 +89,9 @@ export function FranchiseCard({
           aria-controls={bodyId}
           className="t-press group relative flex min-w-0 flex-1 items-start justify-between gap-4 p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:p-6"
         >
-          <span className="min-w-0 flex-1 space-y-3">
+          <span className="min-w-0 flex-1 space-y-4">
             {/* Title-first header with crisp tabular completion readout */}
-            <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 max-sm:min-h-8 max-sm:pr-24">
               <span className="break-words text-base font-semibold leading-snug tracking-tight text-foreground sm:text-lg">
                 {name}
               </span>
@@ -175,7 +175,7 @@ export function FranchiseCard({
             ) : null}
           </span>
 
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/60 bg-background/70 text-muted-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-border [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground">
+          <span className="absolute right-4 top-4 flex h-8 w-8 shrink-0 items-center sm:static justify-center rounded-full border border-border/60 bg-background/70 text-muted-foreground transition-colors [@media(hover:hover)_and_(pointer:fine)]:group-hover:border-border [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-foreground">
             <ChevronDown
               data-open={open}
               className="t-chevron-flip h-4 w-4 shrink-0"
@@ -185,7 +185,7 @@ export function FranchiseCard({
         </button>
 
         {onOpenRatings && (
-          <div className="relative shrink-0 pr-4 pt-4 sm:pr-5 sm:pt-5">
+          <div className="absolute right-14 top-4 flex h-8 items-center sm:relative sm:right-auto sm:top-auto sm:block sm:h-auto sm:shrink-0 sm:pr-6 sm:pt-6">
             <button
               type="button"
               onClick={onOpenRatings}

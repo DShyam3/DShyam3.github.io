@@ -100,7 +100,7 @@ export function StudentLoanLedger({
   const more = all || (view === 'month' ? months.length : taxYears.length) > rows.length;
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex items-center gap-2">
         <PillSwitch label="Show" options={VIEWS} value={view} onChange={v => { setView(v); setAll(false); }} className="min-w-0 flex-1 sm:flex-none" />
         <InfoTip title="Paid and interest">

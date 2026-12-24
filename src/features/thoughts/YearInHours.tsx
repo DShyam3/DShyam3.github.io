@@ -317,7 +317,7 @@ export function YearInHours() {
   return (
     <div className="space-y-6">
       {/* Header Section */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
         <div className="min-w-0">
           <h3 className="text-sm uppercase tracking-wider font-mono font-semibold text-foreground flex items-center gap-2">
             <Clock className="h-4 w-4 text-primary shrink-0" /> A year in hours
@@ -374,7 +374,7 @@ export function YearInHours() {
                 transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
                 className="overflow-hidden"
               >
-                <ul className="mt-3 space-y-3 list-disc pl-4 leading-relaxed [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_a]:break-words">
+                <ul className="mt-4 space-y-2 list-disc pl-4 leading-relaxed [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_a]:break-words">
             <li>
               <span className="font-semibold text-foreground">Sleep / time in bed:</span>{' '}
               <a href="https://www.dreams.co.uk/sleep-matters-club/the-2026-uk-sleep-survey" target="_blank" rel="noopener noreferrer">Dreams, January 2026</a>{' '}
@@ -777,7 +777,7 @@ export function YearInHours() {
               </div>
 
               {/* Top Highlights */}
-              <div className="flex-1 w-full grid grid-cols-2 gap-3">
+              <div className="flex-1 w-full grid grid-cols-2 gap-4">
                 {tiles.map((tile) => {
                   const tileValue = hoursIn(tile.hours, unit);
                   return (
@@ -809,7 +809,7 @@ export function YearInHours() {
             />
 
             {/* 24h Day Timeline Bar */}
-            <div className="border-t border-border/40 pt-4 space-y-3">
+            <div className="border-t border-border/40 pt-4 space-y-4">
               <div className="flex justify-between items-center text-xs font-mono font-semibold text-muted-foreground">
                 <span className="flex items-center gap-2 text-xs">
                   <Clock className="h-3.5 w-3.5 text-primary" /> An average day
@@ -871,7 +871,7 @@ export function YearInHours() {
                 )}
               </p>
             </div>
-            <ul className="space-y-3">
+            <ul className="space-y-2">
               {freeTime.map((a) => (
                 <li key={a.key} className="space-y-2">
                   <div className="flex flex-wrap justify-between gap-x-3 text-xs">

@@ -184,7 +184,7 @@ export default function WatchlistDiary() {
         </div>
 
         {isPending && (
-          <div role="status" aria-label="Loading the diary" className="space-y-3">
+          <div role="status" aria-label="Loading the diary" className="space-y-4">
             {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-14 animate-pulse rounded-lg bg-muted" />)}
           </div>
         )}

@@ -73,8 +73,8 @@ export function PlanSettings({ now, later, pot, yearly, payEach, onSave }: {
   return (
     <>
       <SheetTitle>Plan settings</SheetTitle>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <div className="grid grid-cols-2 items-end gap-3">
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <div className="grid grid-cols-2 items-end gap-4">
           {number('Year born', born, setBorn, thisYear - 100, thisYear - 14, 1, false)}
           {number('Stop work at', stop, setStop, 40, 100)}
           {number('Growth over inflation %', growth, setGrowth, -5, 15, 'any')}

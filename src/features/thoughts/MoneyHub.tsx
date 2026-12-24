@@ -350,7 +350,7 @@ export function MoneyHub() {
           <CityPicker id="money-hub-destination" label="Compare with" value={destination} exclude={baseline} onChange={setDestination} />
         </div>
 
-        <div className="space-y-3 rounded-2xl bg-card p-4 shadow-card">
+        <div className="space-y-4 rounded-2xl bg-card p-4 shadow-card">
           <div className="grid gap-4 sm:grid-cols-3">
             <CurrencyPicker id="money-hub-display-currency" label="Comparison currency" value={displayCurrency} onChange={setDisplayCurrency} />
             {needsFx && (
@@ -546,7 +546,7 @@ export function MoneyHub() {
                 )}
                 {city.gross !== null && !city.validGross && <p role="alert" className="text-sm text-destructive">Enter a valid annual gross amount of zero or more.</p>}
                 {city.result.invalid && <p role="alert" className="text-sm text-destructive">Enter valid amounts of zero or more, with percentages in range.</p>}
-                <dl className="space-y-3 text-sm">
+                <dl className="space-y-4 text-sm">
                   <div><dt className="text-muted-foreground">Monthly take-home {city.calculated ? '(calculated)' : '(your figure)'}</dt><dd className="text-xl font-bold tabular-nums">{money(city.result.monthlyTakeHome, city.currency)}</dd></div>
                   {city.result.monthlyDeductions && (
                     <div>
@@ -633,7 +633,7 @@ export function MoneyHub() {
                 )}
                 <details className="border-t border-border pt-4">
                   <summary className="cursor-pointer text-sm font-medium">Edit monthly costs ({city.currency})</summary>
-                  <div className="space-y-3 pt-4">
+                  <div className="space-y-4 pt-4">
                     {MONEY_HUB_COSTS.map(cost => {
                       const rawVal = costs[city.id]?.[cost.id] ?? '';
                       return (
@@ -659,7 +659,7 @@ export function MoneyHub() {
                 </details>
                 <details className="border-t border-border pt-4">
                   <summary className="cursor-pointer text-sm font-medium">Upfront relocation costs &amp; deposits ({city.currency})</summary>
-                  <div className="space-y-3 pt-4">
+                  <div className="space-y-4 pt-4">
                     {MONEY_HUB_RELOCATION_ITEMS.map(item => (
                       <div key={item.id} className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
@@ -685,7 +685,7 @@ export function MoneyHub() {
                         Enter valid relocation amounts of zero or more.
                       </p>
                     )}
-                    <dl className="space-y-2 border-t border-border pt-3 text-sm">
+                    <dl className="space-y-2 border-t border-border pt-4 text-sm">
                       <div className="flex items-baseline justify-between gap-3">
                         <dt className="text-muted-foreground">Refundable deposits tied up</dt>
                         <dd className="tabular-nums">{money(relocationResult.depositsTiedUp, city.currency)}</dd>
@@ -717,7 +717,7 @@ export function MoneyHub() {
         })}
       </div>
 
-      <section className="space-y-3 border-t border-border pt-6 text-sm" aria-label="Payroll coverage">
+      <section className="space-y-4 border-t border-border pt-6 text-sm" aria-label="Payroll coverage">
         <div className="flex min-w-0 items-center gap-2">
           <h3 className="font-sans text-lg font-semibold">How take-home is worked out</h3>
           <InfoTip title="How take-home is worked out">
@@ -777,7 +777,7 @@ export function MoneyHub() {
             );
           }
           return (
-            <div key={jurisdiction.id} className="space-y-3">
+            <div key={jurisdiction.id} className="space-y-4">
               <h4 className="text-sm font-medium">{jurisdiction.name}</h4>
               <div className="grid gap-4 lg:grid-cols-3">
                 {MONEY_HUB_PROVISION_KINDS.map(group => (
@@ -787,7 +787,7 @@ export function MoneyHub() {
                     </CardHeader>
                     <CardContent className="space-y-4 text-sm">
                       {provisions.filter(provision => provision.kind === group.id).map(provision => (
-                        <div key={provision.id} className="space-y-2 border-t border-border pt-3 first:border-t-0 first:pt-0">
+                        <div key={provision.id} className="space-y-2 border-t border-border pt-4 first:border-t-0 first:pt-0">
                           <div className="flex flex-wrap items-baseline justify-between gap-2">
                             <h5 className="font-medium text-foreground">{provision.title}</h5>
                             <Badge variant="outline">{MONEY_HUB_ELIGIBILITY_LABELS[provision.eligibilityState]}</Badge>

@@ -145,7 +145,7 @@ export default function DebtsSurface() {
                       aria-pressed={isSelected}
                       onClick={() => setSelectedId(o.debt.id)}
                       className={cn(
-                        'grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-5 py-4 text-left transition-colors sm:grid-cols-[minmax(0,1fr)_8rem_7rem_10rem]',
+                        'grid w-full grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-4 sm:px-6 text-left transition-colors sm:grid-cols-[minmax(0,1fr)_8rem_7rem_10rem]',
                         isSelected ? 'bg-well' : 'hover:bg-muted/60',
                       )}
                     >
@@ -301,7 +301,7 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
         <p className="text-sm text-muted-foreground">Add a monthly payment to see when this clears.</p>
       )}
 
-      <div className="grid gap-6 border-t border-border pt-5 md:grid-cols-2">
+      <div className="grid gap-6 border-t border-border pt-4 md:grid-cols-2">
         <BalanceRecords
           debt={debt}
           expectedOn={date => {

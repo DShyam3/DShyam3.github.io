@@ -66,7 +66,7 @@ export function BookMetadataLookup({ values, onChange }: {
   };
 
   return (
-    <div className="space-y-3 rounded-lg border bg-secondary/20 p-4">
+    <div className="space-y-4 rounded-lg border bg-secondary/20 p-4">
       <div className="flex items-start gap-4">
         {currentCover && <img src={currentCover} alt="Current book cover" className="h-24 w-16 shrink-0 rounded object-contain" />}
         <div className="min-w-0 space-y-2">
@@ -83,7 +83,7 @@ export function BookMetadataLookup({ values, onChange }: {
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}Search
           </Button>
         </div>
-        <div className="space-y-3" aria-live="polite" aria-busy={loading}>
+        <div className="space-y-4" aria-live="polite" aria-busy={loading}>
           {lookupError && <p role="alert" className="text-sm text-destructive">{lookupError}</p>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           {loading && <p className="text-sm text-muted-foreground">Finding matching editions…</p>}
@@ -91,7 +91,7 @@ export function BookMetadataLookup({ values, onChange }: {
             const info = result.volumeInfo;
             const cover = safeHref(info.imageLinks?.thumbnail?.replace(/^http:/, 'https:'));
             return (
-              <div key={result.id} className="flex items-start gap-4 border-t pt-3">
+              <div key={result.id} className="flex items-start gap-4 border-t pt-4">
                 <div className="flex h-24 w-16 shrink-0 items-center justify-center rounded bg-secondary">
                   {cover ? <img src={cover} alt="" className="h-full w-full object-contain" /> : <BookOpen className="h-6 w-6 text-muted-foreground" />}
                 </div>

@@ -171,14 +171,14 @@ export function TravelWrappedDeck({ open, onOpenChange, summary }: TravelWrapped
           {slides.map((slide, i) => <span key={slide.title} className={`h-1 flex-1 rounded-full ${i <= active ? 'bg-chart-1' : 'bg-muted'}`} />)}
         </div>
         {summary.mappedLegs > 0 && <PassportMap summary={summary} />}
-        <div aria-live="polite" aria-atomic="true" className="min-h-48 space-y-3 tabular-nums [overflow-wrap:anywhere]">
+        <div aria-live="polite" aria-atomic="true" className="min-h-48 space-y-4 tabular-nums [overflow-wrap:anywhere]">
           <h3 className="text-sm font-bold text-chart-1">{current.title}</h3>
           <p className="text-4xl font-bold tracking-tight">{current.value}</p>
           {current.comparison && <p className="text-sm font-medium">{current.comparison}</p>}
-          <div className="space-y-3 text-sm text-muted-foreground">{current.detail}</div>
+          <div className="space-y-4 text-sm text-muted-foreground">{current.detail}</div>
           {summary.mappedLegs < summary.totalLegs && <p className="text-xs text-muted-foreground">{summary.mappedLegs} of {summary.totalLegs} journeys mapped</p>}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
           <Button variant="ghost" size="sm" className="min-h-11" disabled={!active} onClick={() => setIndex(active - 1)}>
             <ChevronLeft aria-hidden="true" /> Back
           </Button>

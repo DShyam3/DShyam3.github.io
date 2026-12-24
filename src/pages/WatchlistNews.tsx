@@ -266,7 +266,7 @@ function FeaturedCard({ featured, run, onOpen }: { featured: FeaturedRow; run: S
               ? <img src={featured.poster} alt="" onError={() => setBroken(true)} className="h-full w-full object-cover" />
               : <span className="flex h-full items-center justify-center"><Tv className="h-6 w-6 text-muted-foreground" /></span>}
           </button>
-          <div className="min-w-0 max-w-xl flex-1 space-y-3">
+          <div className="min-w-0 max-w-xl flex-1 space-y-4">
             <h2 id="news-featured-title" className="text-xl font-semibold leading-tight sm:text-2xl" style={{ textWrap: 'balance' }}>{featured.title}</h2>
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
               <span>{featured.line} · {shortDay(featured.date)}</span>
@@ -314,7 +314,7 @@ function UpdatesList({
   failed: boolean;
 }) {
   return (
-    <section className="news-pane news-pane-updates flex min-h-0 flex-1 flex-col min-w-0 rounded-2xl bg-card shadow-card p-4 space-y-3" aria-label="Updates">
+    <section className="news-pane news-pane-updates flex min-h-0 flex-1 flex-col min-w-0 rounded-2xl bg-card shadow-card p-4 space-y-4" aria-label="Updates">
       <h2 className="news-pane-heading shrink-0"><DotMatrixText text="UPDATES" size="sm" /></h2>
       {failed && (
         <SectionFailure>
@@ -398,7 +398,7 @@ function UpcomingGrid({
   failed: boolean;
 }) {
   return (
-    <section className="news-pane news-pane-upcoming min-w-0 space-y-3">
+    <section className="news-pane news-pane-upcoming min-w-0 space-y-4">
       <h2 className="news-pane-heading"><DotMatrixText text="UPCOMING" size="sm" /></h2>
       {failed && (
         <SectionFailure>
@@ -782,7 +782,7 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
         <div className="news-left-col flex flex-col gap-4 min-w-0">
           {featured && <div className="shrink-0"><FeaturedCard key={`${featured.entityType}:${featured.entityId}`} featured={featured} run={featuredRun} onOpen={() => openDetail(featured)} /></div>}
           {!pinnedLoading && pinnedFailed && <SectionFailure>Could not load the countdown.</SectionFailure>}
-          <section className="shrink-0 space-y-3" aria-labelledby="news-out-now">
+          <section className="shrink-0 space-y-4" aria-labelledby="news-out-now">
             <h2 id="news-out-now" className="news-pane-heading"><DotMatrixText text="OUT NOW" size="sm" /></h2>
             {outNowLoading && <p role="status" className="text-sm text-muted-foreground">Loading new releases…</p>}
             {outNowFailed && <SectionFailure>Some new releases could not load.</SectionFailure>}

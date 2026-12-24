@@ -91,7 +91,7 @@ export function MonthBars({ bars, today, onPick, tall, first }: {
         </span>
       </figcaption>
       {/* Room for the chosen bar's own figure above it, and the axis figures that sit half outside. */}
-      <div className="flex gap-2 pb-2 pt-5">
+      <div className="flex gap-2 pb-2 pt-4">
         <div aria-hidden="true" className={cn('relative w-10 shrink-0 text-xs tabular-nums text-muted-foreground', height)}>
           {ticks.map(tick => <span key={tick} className="absolute right-0 translate-y-1/2" style={{ bottom: `${at(tick)}%` }}>{tick < 0 && '−'}{axisMoney(Math.abs(tick))}</span>)}
         </div>

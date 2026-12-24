@@ -642,7 +642,7 @@ const Watchlist = () => {
                   <span className={showSyncCompact ? 'tabular-nums' : 'sr-only sm:not-sr-only'}>{syncBadgeLabel}</span>
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="end" collisionPadding={12} className="flex w-[380px] max-w-[calc(100vw-24px)] flex-col gap-3 overflow-hidden" style={{ maxHeight: 'min(480px, var(--radix-popover-content-available-height))' }} aria-label="Sync history">
+              <PopoverContent align="end" collisionPadding={12} className="flex w-[380px] max-w-[calc(100vw-24px)] flex-col gap-4 overflow-hidden" style={{ maxHeight: 'min(480px, var(--radix-popover-content-available-height))' }} aria-label="Sync history">
           <div className="flex shrink-0 items-center justify-between gap-2">
             <h3 className="text-xs font-semibold flex items-center gap-2 text-muted-foreground">
               <History className="h-3 w-3" />
@@ -956,7 +956,7 @@ const Watchlist = () => {
                 const onShelf = visibleWatchlist.filter((item) => gridShelfOf(item) === shelf);
                 if (onShelf.length === 0) return null;
                 return (
-                  <section key={shelf} aria-label={`${shelf}: ${onShelf.length}`} className="space-y-3">
+                  <section key={shelf} aria-label={`${shelf}: ${onShelf.length}`} className="space-y-4">
                     <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">{getCategoryIcon(shelf)}{shelf} · {onShelf.length}</h2>
                     <CardGrid>{onShelf.map(renderCard)}</CardGrid>
                   </section>
