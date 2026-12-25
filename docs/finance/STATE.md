@@ -1,10 +1,11 @@
 # Finance state
-Updated 2026-12-25. Branch `claude/finance-five-tabs`. **Nothing in the first section is committed or on `main` yet.**
+Updated 2026-12-25. Branch `claude/finance-five-tabs`. Level with `main` and live.
 
-## Last closed, in this folder only: tax history, calendar, credit, the owner's twelve points
+## Last closed (on `main` with the owner's yes): tax history, calendar, credit, the owner's twelve points
 - Tax rates for 2020/21 to 2027/28 with a history page, and the app moves to the next tax year by itself on 6 April. Rows the owner saved still win. Why: `REHAUL_HISTORY.md`.
 - Calendar: a day opens as a bubble, Back closes it; logos of the first three; the month's bills, repeats, pay and biggest purchases (5, 10, 20 or 50, kept per device) under or beside it. A payment that repeats, and a card's next payment, show as expected and count in no sum but the calendar's.
 - Credit: limits, use, and what helps or hurts, linked or by hand. An estimate, never a score.
+- Today also shows what is left of the month's budget and of all card limits together (`Limits.tsx`), the same sums as Budgets and Your credit (`limitRows`, `cardLimits`). A link to `#your-credit` opens Accounts at that card; the Net worth tab still opens at the top. Reviewed; the fixes after it were tried in Chromium, not reviewed again.
 - Today: "Is this your pay?" first, one card for the emergency fund, Check opens the payment, the question keeps its place. Payments: Friends for a person, "Paying my credit card", likeliest categories first. Bill card: "Also from" can be edited.
 - Payments keeps its filters (`filterAddress`); words stay out of the address (`WORD_PARTS`).
 
@@ -20,7 +21,6 @@ Updated 2026-12-25. Branch `claude/finance-five-tabs`. **Nothing in the first se
 - Six Finance pages joined; Plan and Student loan joined. Why: `REHAUL_HISTORY.md`, *Six Finance pages, one app*.
 
 ## Owner decisions waiting
-- Commit this round and put it live.
 - Limits of three of the owner's cards are still to be typed in.
 - Investment price source (blocks Net worth).
 - Calendar feed: amounts or names only, since anyone with the link can read it.
