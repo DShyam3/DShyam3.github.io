@@ -12,6 +12,8 @@
  * are dated user inputs, and payroll arithmetic lives in the calculators.
  */
 
+import { UK_RULES_NOW, ukTaxYearLabel } from './uk-tax-years';
+
 export const MONEY_HUB_CURRENCIES = [
   'GBP', 'EUR', 'CHF', 'SEK', 'DKK', 'NOK', 'PLN',
   'USD', 'CAD', 'AUD', 'NZD', 'SGD', 'HKD', 'JPY', 'AED',
@@ -49,14 +51,15 @@ const LOCAL_CHARGES = 'Local taxes & household charges';
 const HEALTHCARE_ONCE =
   'Count healthcare once: include premiums or charges here only if they are not already taken out of the net pay above.';
 const CALENDAR_2026 = 'Calendar year 2026';
-const UK_2026_27 = '2026/27 UK tax year (6 April 2026 to 5 April 2027)';
+const { taxYear } = UK_RULES_NOW;
+const UK_YEAR = `${ukTaxYearLabel(taxYear)} UK tax year (6 April ${taxYear} to 5 April ${taxYear + 1})`;
 const UK_HEALTHCARE =
   'NHS care is funded through tax and National Insurance; enter dental, optical, prescription or private cover costs here.';
 const UK_DEVOLVED_HEALTHCARE =
   'NHS care is funded through tax and National Insurance; enter any dental, optical or private cover costs here.';
 const HMRC: MoneyHubReference = {
-  label: 'GOV.UK rates and thresholds 2026 to 2027',
-  url: 'https://www.gov.uk/guidance/rates-and-thresholds-for-employers-2026-to-2027',
+  label: `GOV.UK rates and thresholds ${taxYear} to ${taxYear + 1}`,
+  url: `https://www.gov.uk/guidance/rates-and-thresholds-for-employers-${taxYear}-to-${taxYear + 1}`,
 };
 const IRS: MoneyHubReference = { label: 'Internal Revenue Service', url: 'https://www.irs.gov/' };
 const CRA: MoneyHubReference = { label: 'Canada Revenue Agency', url: 'https://www.canada.ca/en/revenue-agency.html' };
@@ -74,22 +77,22 @@ const US_HEALTHCARE =
 export const MONEY_HUB_JURISDICTIONS = [
   {
     id: 'GB-ENG', countryCode: 'GB', countryName: 'United Kingdom', name: 'England', currency: 'GBP',
-    taxPeriod: UK_2026_27, payroll: 'calculated', localChargesLabel: 'Council Tax',
+    taxPeriod: UK_YEAR, payroll: 'calculated', localChargesLabel: 'Council Tax',
     healthcareNote: UK_HEALTHCARE, references: [HMRC],
   },
   {
     id: 'GB-SCT', countryCode: 'GB', countryName: 'United Kingdom', name: 'Scotland', currency: 'GBP',
-    taxPeriod: UK_2026_27, payroll: 'calculated', localChargesLabel: 'Council Tax',
+    taxPeriod: UK_YEAR, payroll: 'calculated', localChargesLabel: 'Council Tax',
     healthcareNote: UK_DEVOLVED_HEALTHCARE, references: [HMRC],
   },
   {
     id: 'GB-WLS', countryCode: 'GB', countryName: 'United Kingdom', name: 'Wales', currency: 'GBP',
-    taxPeriod: UK_2026_27, payroll: 'calculated', localChargesLabel: 'Council Tax',
+    taxPeriod: UK_YEAR, payroll: 'calculated', localChargesLabel: 'Council Tax',
     healthcareNote: UK_DEVOLVED_HEALTHCARE, references: [HMRC],
   },
   {
     id: 'GB-NIR', countryCode: 'GB', countryName: 'United Kingdom', name: 'Northern Ireland', currency: 'GBP',
-    taxPeriod: UK_2026_27, payroll: 'calculated', localChargesLabel: 'Domestic rates',
+    taxPeriod: UK_YEAR, payroll: 'calculated', localChargesLabel: 'Domestic rates',
     healthcareNote: UK_DEVOLVED_HEALTHCARE, references: [HMRC],
   },
   {

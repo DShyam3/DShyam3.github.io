@@ -10,13 +10,7 @@ import {
   type SurfaceKey,
   type TabKey,
 } from './surfaces';
-import {
-  assignPaidPeriod,
-  billNameFrom,
-  isRecurringPaidForPeriod,
-  usualDay,
-  type RecurringCandidate,
-} from '@/lib/finance/recurring-detection';
+import { assignPaidPeriod, isRecurringPaidForPeriod } from '@/lib/finance/recurring-detection';
 import {
   investmentActivityId,
   type ImportedInvestmentActivity,
@@ -66,20 +60,6 @@ export const autoCategorizeRecurring = (name: string, recurringTemplates: Recurr
   );
   return match || null;
 };
-
-/** Everything the bank already says about a bill. */
-export const draftFromCandidate = (candidate: RecurringCandidate): Omit<RecurringBill, 'id'> => ({
-  name: billNameFrom(candidate.name),
-  amount: candidate.amount,
-  frequency: candidate.frequency,
-  dueDate: usualDay(candidate),
-  dueMonth: Number(candidate.lastPaidDate.slice(5, 7)),
-  linkedAccountId: candidate.accountId,
-  detectionKey: candidate.key,
-  lastPaidDate: candidate.lastPaidDate,
-  status: 'active',
-  isPaid: false,
-});
 
 export const holdingKey = (holding: Pick<InvestmentHolding, 'accountId' | 'name' | 'ticker' | 'category'>) => {
   const asset = (holding.ticker || holding.name).trim().toUpperCase().replace(/[^A-Z0-9.-]/g, '');

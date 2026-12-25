@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { PaidFields } from '@/lib/finance/recurring-detection';
+import type { PaidFields, RecurringCandidate } from '@/lib/finance/recurring-detection';
 import type { MockTransaction, RecurringBill } from '../../finance-types';
 import type { Links, ThingKey } from './things';
 
@@ -9,6 +9,8 @@ export interface LinkActions {
   updateTransactions: (next: MockTransaction[] | ((now: MockTransaction[]) => MockTransaction[])) => void;
   toggleRecurringPaid: (id: string, before?: PaidFields) => void;
   editBill: (bill: RecurringBill) => void;
+  /** Saves a found repeat as a bill, or as not one, which is never asked again. */
+  answerRepeat: (candidate: RecurringCandidate, isBill: boolean) => Promise<void>;
   addBill: () => void;
   /** Opens Add for a payment made on that day. */
   addPayment: (day: string) => void;

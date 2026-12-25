@@ -14,6 +14,7 @@ import {
 } from '@/features/watchlist/tonight-picker';
 import { useWatchlist } from '@/features/watchlist/useWatchlist';
 import { displayTitle } from '@/features/watchlist/watchlist-utils';
+import { useChoice } from '@/hooks/useChoice';
 import { cn } from '@/lib/utils';
 
 interface TonightSectionProps {
@@ -23,7 +24,7 @@ interface TonightSectionProps {
 
 export function TonightSection({ type, onSelect }: TonightSectionProps) {
   const { watchlist, favourites, subscribedPlatforms, loading } = useWatchlist();
-  const [duration, setDuration] = useState<TonightDuration>('any');
+  const [duration, setDuration] = useChoice<TonightDuration>('time', TONIGHT_DURATION_OPTIONS.map((opt) => opt.key), 'any');
   const [offset, setOffset] = useState(0);
   const [snoozedKeys, setSnoozedKeys] = useState<Set<string>>(() => readTonightSnoozes());
 

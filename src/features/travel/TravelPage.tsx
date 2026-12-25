@@ -16,7 +16,9 @@ import { CONTINENT_ORDER } from '@/features/travel/continents';
 import { useContinentMap, loadCountriesJson } from '@/features/travel/useContinentMap';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { FlagStrip } from '@/components/shared/FlagStrip';
+import { useChoice } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
+import { recall, remember } from '@/lib/remember';
 import { Flag, Search, X, Maximize2, Minimize2, ChevronDown, Plane, Compass, Layers, Map as MapIcon, ChartColumn, BookOpen, Upload, Archive, Ellipsis, ChevronRight } from 'lucide-react';
 import { CountryCityPanel, type City } from '@/features/travel/CountryCityPanel';
 import { Input } from '@/components/ui/input';
@@ -65,6 +67,9 @@ interface CachedCountryItem {
     capitalLatLng?: [number, number];
 }
 const SEARCH_BATCH = 8;
+const OPEN_KEY = 'travel:open';
+/** A layer or a section is either on, or left out of the address. */
+const ON = ['on'] as const;
 let cachedAllCountries: CachedCountryItem[] | null = null;
 
 
@@ -73,28 +78,30 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     const { isAdmin } = useAuth();
     const { selectTarget, resetTarget, setDockedDetail } = useWorkspaceInspector();
     const journal = useTravelJournal();
-    const [section, setSection] = useState<'places' | 'wrapped' | 'trips' | 'planner'>('places');
-    const [tripId, chooseTrip] = useState('');
+    const [section, setSection] = useChoice<'places' | 'wrapped' | 'trips' | 'planner'>('view', owner ? ['wrapped', 'trips', 'planner'] : ['wrapped', 'trips'], 'places');
     const [editing, edit] = useState<EditingSpot | null>(null);
     const [pickFrom, setPickFrom] = useState<'planner' | 'places' | null>(null);
     const [previewTrip, setPreviewTrip] = useState(false);
-    const [showSaved, setShowSaved] = useState(false);
+    const [saved, setSaved] = useChoice('wishlist', ON, '');
+    const showSaved = saved === 'on';
     const [mappedId, setMappedId] = useState<string | null>(null);
     const [photos, setPhotos] = useState<PhotoPoint[]>([]);
     const [photoOpen, setPhotoOpen] = useState(false);
     const plan = useTravelPlan(owner, section === 'planner' || showSaved || previewTrip || !!editing);
     const trips = journal.data.trips.filter(trip => trip.owner_id === owner);
+    const [tripId, chooseTrip] = useChoice<string>('plan', trips.map(trip => trip.id), '');
     const pins = useMemo(() => showSaved || previewTrip ? plan.spots.flatMap(spot =>
         spot.lat !== null && spot.lon !== null && (previewTrip ? spot.trip_id === tripId : !spot.visited || spot.id === mappedId)
             ? [{ id: spot.id, lat: spot.lat, lon: spot.lon, name: spot.name }] : []) : [], [showSaved, plan.spots, mappedId, previewTrip, tripId]);
     const mapped = pins.find(pin => pin.id === mappedId);
-    const [routesEnabled, setShowRoutes] = useState(false);
-    const showRoutes = routesEnabled || previewTrip;
-    const [showCapitals, setShowCapitals] = useState(false);
-    const [needWorldAirports, setWorldAirports] = useState(false);
-    const [needWorldPorts, setWorldPorts] = useState(false);
-    const [routePeriodValue, setRoutePeriodValue] = useState('all');
-    const [routeMode, setRouteMode] = useState<TravelTransportKind | 'all'>('all');
+    const [routesLayer, setRoutesLayer] = useChoice('routes', ON, '');
+    const showRoutes = routesLayer === 'on' || previewTrip;
+    const [capitalsLayer, setCapitalsLayer] = useChoice('capitals', ON, '');
+    const showCapitals = capitalsLayer === 'on';
+    const [airportsLayer, setAirportsLayer] = useChoice('airports', ON, '');
+    const needWorldAirports = airportsLayer === 'on';
+    const [portsLayer, setPortsLayer] = useChoice('ports', ON, '');
+    const needWorldPorts = portsLayer === 'on';
     const [hoveredRoute, setHoveredRoute] = useState<RouteHit | null>(null);
     const [selectedRoute, setSelectedRoute] = useState<RouteHit | null>(null);
     const airportCoords = useAirportCoords(showRoutes || section === 'wrapped' || needWorldAirports);
@@ -142,6 +149,8 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     }, [showCapitals, allCountries, needWorldAirports, needWorldPorts, airportCoords, worldPorts]);
     const routePeriods = useMemo(() => availablePeriods(journal.data.itinerary), [journal.data.itinerary]);
     const routeModes = useMemo(() => availableModes(journal.data.itinerary), [journal.data.itinerary]);
+    const [routePeriodValue, setRoutePeriodValue] = useChoice<string>('route-period', [...routePeriods.decades.map(d => `decade:${d}`), ...routePeriods.years.map(y => `year:${y}`)], 'all');
+    const [routeMode, setRouteMode] = useChoice<TravelTransportKind | 'all'>('route-mode', routeModes, 'all');
     const completedTransportCount = useMemo(
         () => filterTransportItems(journal.data.itinerary, { period: { kind: 'all' }, mode: 'all', includePlanned: false }).length,
         [journal.data.itinerary],
@@ -277,8 +286,10 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
 
     // Keep a usable map when the shell is wide but short. Matches Index.css.
     const stacked = !useMediaQuery('(min-width: 1024px) and (min-height: 720px)');
-    const [wideMap, setWideMap] = useState(false);
-    const [openSections, setOpenSections] = useState<Set<string>>(() => new Set());
+    const [mapSize, setMapSize] = useChoice('map', ['wide'], '');
+    const wideMap = mapSize === 'wide';
+    const [openSections, setOpenSections] = useState<Set<string>>(() => new Set(recall(OPEN_KEY)?.split(',')));
+    useEffect(() => remember(OPEN_KEY, [...openSections].join(',') || null), [openSections]);
     const toggleSection = useCallback((key: string) => setOpenSections(prev => {
         const next = new Set(prev);
         if (next.has(key)) next.delete(key); else next.add(key);
@@ -287,11 +298,11 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
 
 
     // Drill-down state: which country is expanded to show cities
-    const [selectedCountry, setSelectedCountry] = useState<{
-        code: string;
-        name: string;
-        flagUrl: string;
-    } | null>(null);
+    const [countryCode, setCountryCode] = useChoice<string>('country', /^[A-Z]{2}$/, '');
+    const countryName = visitedCountries.find(c => c.country_code === countryCode)?.country_name ?? allCountries.find(c => c.code === countryCode)?.name;
+    const selectedCountry = useMemo(() => countryName
+        ? { code: countryCode, name: countryName, flagUrl: `https://flagcdn.com/w80/${countryCode.toLowerCase()}.png` }
+        : null, [countryCode, countryName]);
 
     // The search field stays mounted while matches replace the continent index.
     const [countrySearch, setCountrySearch] = useState('');
@@ -363,7 +374,8 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     // Counts against the bodies that publish a membership list. See
     // memberships.ts -- FIFA and the IOC do not count countries the way ISO
     // does, and the differences are documented there rather than guessed at.
-    const [showStats, setShowStats] = useState(false);
+    const [stats, setStats] = useChoice('memberships', ON, '');
+    const showStats = stats === 'on';
     const memberships = useMemo(() => buildMemberships(sovereignCodes), [sovereignCodes]);
     const membershipStats = useMemo(
         () =>
@@ -512,21 +524,16 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     }, [addCountry, visitedCodes]);
 
     // Handle clicking a country row to drill into cities
-    const handleCountryClick = useCallback((code: string, name: string) => {
-        const flagUrl = `https://flagcdn.com/w80/${code.toLowerCase()}.png`;
+    const handleCountryClick = useCallback((code: string) => {
         clearSelection();
         setCountrySearch('');
-        setWideMap(false);
-        setShowStats(false);
+        setMapSize('');
+        setStats('');
         setCountryError('');
         setSearchLimit(SEARCH_BATCH);
-        setSelectedCountry({ code, name, flagUrl });
+        setCountryCode(code);
         setFocusTrigger(prev => prev + 1);
-    }, [clearSelection]);
-
-    const onGlobeCountryClick = useCallback((code: string, name: string) => {
-        handleCountryClick(code, name);
-    }, [handleCountryClick]);
+    }, [clearSelection, setCountryCode, setMapSize, setStats]);
 
     const handleCityPanelBack = useCallback(() => {
         const code = selectedCountry?.code;
@@ -537,9 +544,9 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
             setOpenSections(prev => prev.has(section) ? prev : new Set(prev).add(section));
         }
         clearSelection();
-        setSelectedCountry(null);
+        setCountryCode('');
         requestAnimationFrame(() => (document.querySelector<HTMLElement>(`[data-country="${code}"]`) ?? searchRef.current)?.focus());
-    }, [selectedCountry, clearSelection, sovereignCodes, continentByCode]);
+    }, [selectedCountry, clearSelection, sovereignCodes, continentByCode, setCountryCode]);
 
     const journalCities = useMemo(() => [...new Map([
         ...visitedCities.map(cityIdentity), ...journal.data.visits, ...journal.data.memories,
@@ -588,7 +595,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                     className="travel-country-link"
                     data-country={country.country_code}
                     aria-label={`Explore ${country.country_name}, ${cityCount} ${cityCount === 1 ? 'city' : 'cities'}`}
-                    onClick={() => handleCountryClick(country.country_code, country.country_name)}
+                    onClick={() => handleCountryClick(country.country_code)}
                 >
                 <span className="travel-flag">
                     <img src={flag} alt={`${country.country_name} flag`} width={28} height={19} className="travel-flag-img"
@@ -683,13 +690,13 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                             }}
                             preview={() => {
                                 changeSection('places');
-                                setSelectedCountry(null);
+                                setCountryCode('');
                                 setPreviewTrip(true);
                             }}
                             edit={edit} selectItem={selectItem} selectedItemId={selectedItemId} locate={spot => {
                                 changeSection('places');
-                                setSelectedCountry(null);
-                                setShowSaved(true);
+                                setCountryCode('');
+                                setSaved('on');
                                 setMappedId(spot.id);
                                 setFocusTrigger(value => value + 1);
                             }} />
@@ -705,7 +712,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                     ) : section === 'trips' ? <TravelJournalWorkspace journal={journal} isAdmin={isAdmin} cities={journalCities} onSelectCity={selectCity} selectedItemId={selectedItem ? selectedItem.id : null} onSelectItem={selectItem} /> : <>
                     <div className="w-full flex-1 min-h-0 flex flex-col">
                         <div className="travel-layout" data-expanded={wideMap && !stacked}>
-                            <aside className="travel-sidebar" aria-label="Places explorer" id="places-explorer" hidden={wideMap && !stacked}>
+                            <aside data-page-scroll className="travel-sidebar" aria-label="Places explorer" id="places-explorer" hidden={wideMap && !stacked}>
                                 {selectedCountry ? (
                                     <CountryCityPanel
                                         key={selectedCountry.code}
@@ -739,7 +746,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                                 <span>{places.visited === 1 ? 'place' : 'places'}</span>
                                             </button>
                                             <span><strong>{visitedCities.length}</strong>{visitedCities.length === 1 ? 'city' : 'cities'}</span>
-                                            <button type="button" onClick={() => setShowStats(v => !v)} aria-expanded={showStats}
+                                            <button type="button" onClick={() => setStats(showStats ? '' : 'on')} aria-expanded={showStats}
                                                 aria-label={`Membership breakdown, ${places.visited} of ${places.total} places, ${placesPercent}%`}>
                                                 <strong>{placesPercent}%</strong>
                                                 <span>of {places.total} <ChevronDown size={14} className={showStats ? 'rotate-180' : ''} aria-hidden="true" /></span>
@@ -802,7 +809,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                                 {matches.slice(0, searchLimit).map(({ country, city }) => (
                                                     <button type="button" key={city?.city_key ?? country.code} className="travel-country-link"
                                                         onClick={() => {
-                                                            handleCountryClick(country.code, country.name);
+                                                            handleCountryClick(country.code);
                                                             if (city) selectCity(city);
                                                         }}>
                                                         <img className="travel-flag" src={`https://flagcdn.com/w80/${country.code.toLowerCase()}.png`} width={28} height={19} alt="" />
@@ -861,7 +868,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                     focusedCity={focusedCity}
                                     focusedCountryPoint={focusedCountryPoint}
                                     onCountryHover={handleCountryHover}
-                                    onCountryClick={onGlobeCountryClick}
+                                    onCountryClick={handleCountryClick}
                                     routes={showRoutes ? activeRouteData.routes : undefined}
                                     routeStops={routeStops}
                                     worldHubs={activeWorldHubs}
@@ -894,12 +901,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                             <button
                                                 type="button"
                                                 className="travel-tooltip-open t-press"
-                                                onClick={() => {
-                                                    const countryName = allCountries.find(c => c.code === hovered.code)?.name
-                                                        ?? visitedCountries.find(c => c.country_code === hovered.code)?.country_name
-                                                        ?? hovered.name;
-                                                    handleCountryClick(hovered.code, countryName);
-                                                }}
+                                                onClick={() => handleCountryClick(hovered.code)}
                                                 aria-label={`Open ${hovered.name}`}
                                             >
                                                 Open
@@ -910,7 +912,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                     {!stacked && (
                                         <button type="button" className="travel-layer-menu" aria-controls="places-explorer"
                                             aria-label={wideMap ? 'Show places' : 'Expand map'} title={wideMap ? 'Show places' : 'Expand map'}
-                                            onClick={() => setWideMap(value => !value)}>
+                                            onClick={() => setMapSize(wideMap ? '' : 'wide')}>
                                             {wideMap ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
                                         </button>
                                     )}
@@ -924,17 +926,17 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                             {owner && !previewTrip && <>
                                                 <DropdownMenuCheckboxItem checked={showSaved} onCheckedChange={value => {
                                                     setMappedId(null);
-                                                    setShowSaved(value);
+                                                    setSaved(value ? 'on' : '');
                                                 }}>Wishlist</DropdownMenuCheckboxItem>
                                                 <DropdownMenuItem disabled={!!pickFrom} onSelect={() => {
-                                                    setShowSaved(true);
+                                                    setSaved('on');
                                                     setPickFrom('places');
                                                 }}>Drop a pin</DropdownMenuItem>
                                                 <DropdownMenuItem onSelect={() => setPhotoOpen(true)}>Photo heatmap{photos.length ? ' · ' + photos.length : ''}</DropdownMenuItem>
                                             </>}
-                                            <DropdownMenuCheckboxItem checked={showCapitals} onCheckedChange={setShowCapitals}>Capitals</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={needWorldAirports} onCheckedChange={setWorldAirports}>Airports</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={needWorldPorts} onCheckedChange={setWorldPorts}>Ports</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={showCapitals} onCheckedChange={value => setCapitalsLayer(value ? 'on' : '')}>Capitals</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={needWorldAirports} onCheckedChange={value => setAirportsLayer(value ? 'on' : '')}>Airports</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={needWorldPorts} onCheckedChange={value => setPortsLayer(value ? 'on' : '')}>Ports</DropdownMenuCheckboxItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                     {!previewTrip && completedTransportCount > 0 && (
@@ -945,7 +947,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                                 variant={showRoutes ? 'secondary' : 'outline'}
                                                 aria-pressed={showRoutes}
                                                 onClick={() => {
-                                                    setShowRoutes(prev => !prev);
+                                                    setRoutesLayer(routesLayer ? '' : 'on');
                                                     setSelectedRoute(null);
                                                     setHoveredRoute(null);
                                                 }}

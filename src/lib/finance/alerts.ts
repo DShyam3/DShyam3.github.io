@@ -12,6 +12,7 @@
  */
 
 import { monthsUntil, planGoals, savedParts } from './goal-plan';
+import { exactTaxYearOf, UK_TAX_YEARS } from './uk-tax-years';
 
 export type AlertSeverity = 'critical' | 'warning' | 'info';
 
@@ -23,8 +24,16 @@ export type FinanceAlert =
   /** Bills whose due day has already passed and are still unpaid. */
   | { code: 'bills_overdue'; severity: 'critical'; count: number; total: number }
   | { code: 'bills_due_soon'; severity: 'warning'; count: number; total: number; withinDays: number }
-  /** Spendable cash has fallen below what the emergency fund should hold. */
-  | { code: 'emergency_fund_short'; severity: 'critical'; shortfall: number; target: number }
+  /** Spendable cash has fallen below what the emergency fund should hold. It speaks for the fund's goal too, so
+   *  that goal gets no `goal_off_track` of its own; `late` is there when it will also miss its date. */
+  | {
+      code: 'emergency_fund_short';
+      severity: 'critical';
+      shortfall: number;
+      target: number;
+      goalId?: string;
+      late?: { monthsNeeded: number; monthsAvailable: number };
+    }
   | { code: 'unreviewed_transactions'; severity: 'info'; count: number }
   /** At the current contribution rate the goal misses its target date. */
   | {
@@ -72,6 +81,8 @@ export type FinanceAlert =
   | { code: 'people_share_open'; severity: 'info'; count: number; total: number }
   /** Unmatched payslips whose exact take-home reached the bank. */
   | { code: 'payslips_to_match'; severity: 'info'; count: number; total: number }
+  /** The next tax year starts within a month, or has started, and the app has no rates for it. */
+  | { code: 'tax_rates_missing'; severity: 'info'; taxYear: number }
   /** Tax code is non-cumulative/emergency or latest regular payslip tax drifts from expected. */
   | {
       code: 'tax_code_check';
@@ -104,6 +115,7 @@ export interface AlertGoal {
   monthlyContribution: number;
   /** YYYY-MM-DD, or empty when the goal has no deadline. */
   targetDate: string;
+  isEmergencyFund?: boolean;
 }
 
 export interface AlertDebt {
@@ -250,14 +262,10 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
   const emergencyShortfall = round2(
     Math.max(0, input.emergencyFundTarget - input.liquidAssets),
   );
-  if (input.emergencyFundTarget > 0 && emergencyShortfall > 0) {
-    alerts.push({
-      code: 'emergency_fund_short',
-      severity: 'critical',
-      shortfall: emergencyShortfall,
-      target: input.emergencyFundTarget,
-    });
-  }
+  const short: Extract<FinanceAlert, { code: 'emergency_fund_short' }> | null = input.emergencyFundTarget > 0 && emergencyShortfall > 0
+    ? { code: 'emergency_fund_short', severity: 'critical', shortfall: emergencyShortfall, target: input.emergencyFundTarget }
+    : null;
+  if (short) alerts.push(short);
 
   const dueThisMonth = input.bills.filter(b => b.dueThisMonth && !b.isPaid);
 
@@ -297,12 +305,16 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
   // The same dates Plan gives: a finished goal's money moves on to the rest.
   const plan = planGoals(input.goals, savedParts(input.goals), 600);
   for (const goal of input.goals) {
+    const saidAbove = goal.isEmergencyFund ? short : null;
+    if (saidAbove) saidAbove.goalId = goal.id;
     const remaining = goal.targetAmount - goal.currentAmount;
     if (remaining <= 0 || goal.monthlyContribution <= 0) continue;
     const monthsAvailable = monthsUntil(today, goal.targetDate);
     if (monthsAvailable === null) continue;
     const monthsNeeded = plan.doneIn.get(goal.id) ?? Math.ceil(remaining / goal.monthlyContribution);
-    if (monthsNeeded > monthsAvailable) {
+    if (monthsNeeded > monthsAvailable && saidAbove) {
+      saidAbove.late = { monthsNeeded, monthsAvailable };
+    } else if (monthsNeeded > monthsAvailable) {
       alerts.push({
         code: 'goal_off_track',
         severity: 'warning',
@@ -440,6 +452,13 @@ export const deriveAlerts = (input: AlertInput, today: string): FinanceAlert[] =
       count: input.payslipsToMatch.count,
       total: round2(input.payslipsToMatch.total),
     });
+  }
+
+  const inAMonth = new Date(`${today}T00:00:00`);
+  inAMonth.setMonth(inAMonth.getMonth() + 1);
+  const nextTaxYear = exactTaxYearOf(inAMonth);
+  if (nextTaxYear > UK_TAX_YEARS[UK_TAX_YEARS.length - 1]!) {
+    alerts.push({ code: 'tax_rates_missing', severity: 'info', taxYear: nextTaxYear });
   }
 
   if (input.taxCheck) {

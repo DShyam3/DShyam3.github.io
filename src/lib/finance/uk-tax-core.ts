@@ -1,11 +1,11 @@
 /**
- * A "what if" UK take-home and marginal-rate calculator for tax year 2026/27.
+ * A "what if" UK take-home and marginal-rate calculator, for any tax year with rules.
  *
  * Answers questions like "what do I keep of the next £1k?" and "where are the
  * cliffs?" for a hypothetical income, not for anyone's recorded payslips. The
- * statutory constants sit in one typed rule set below so next year's update is
- * a single edit, and nothing is read from anywhere: every assumption is an
- * argument the caller states and the UI can show.
+ * statutory figures come from `./uk-tax-years`, one row a tax year, this year's
+ * unless the caller names another; every other assumption is an argument the
+ * caller states and the UI can show.
  *
  * Figures are returned **unrounded**. The UI formats; rounding here would make
  * the marginal rate (a difference of two totals) jitter by pence.
@@ -20,18 +20,24 @@
  * caller states. NI and student loan thresholds are statutory and do not move
  * with the tax code.
  *
- * Pure, like everything here: no clock, no Supabase, no model output anywhere
- * near the arithmetic.
+ * Pure, like everything here: no Supabase, no model output anywhere near the
+ * arithmetic, and the one clock read is `UK_RULES_NOW`.
  */
 
-export type UkTaxRegion = 'rUK' | 'scotland';
+import {
+  UK_RULES_NOW, ukTaxRules, ukTaxYearLabel,
+  type UkIncomeTaxBandName, type UkTaxBand, type UkTaxRegion, type UkTaxRules, type UkUndergradPlan,
+} from './uk-tax-years';
+
+export type { UkIncomeTaxBandName, UkTaxRegion, UkUndergradPlan };
 export type UkIncomeKind = 'employed' | 'self-employed';
 export type UkPensionMethod = 'salary-sacrifice' | 'net-pay' | 'relief-at-source';
 /** What a pension share is a share of: all of `income`, or the auto-enrolment qualifying earnings in it. */
 export type UkPensionBasis = 'salary' | 'qualifying';
-export type UkUndergradPlan = 'none' | 'plan1' | 'plan2' | 'plan4' | 'plan5';
 
 export interface UkTaxInput {
+  /** The tax year whose rules apply, as the year it starts in. Omitted is the one in force. */
+  taxYear?: number;
   /** £/yr: gross salary (employed) or taxable profit (self-employed). */
   income: number;
   kind: UkIncomeKind;
@@ -124,44 +130,27 @@ export interface UkMarginalRates {
   total: number;
 }
 
-/** The income tax bands of either region: rUK has basic, higher and additional; Scotland the other four as well. */
-export type UkIncomeTaxBandName =
-  | 'starter'
-  | 'basic'
-  | 'intermediate'
-  | 'higher'
-  | 'advanced'
-  | 'top'
-  | 'additional';
-
-/** The tax year the rule set below describes. */
-export const UK_TAX_YEAR_LABEL = '2026/27';
+/** The tax year whose rules are in force. */
+export const UK_TAX_YEAR_LABEL = ukTaxYearLabel(UK_RULES_NOW.taxYear);
 
 /** First day of that tax year. */
-export const UK_TAX_YEAR_START = `${UK_TAX_YEAR_LABEL.slice(0, 4)}-04-06`;
-
-/** Class 1 employee National Insurance for 2026/27, annual thresholds. */
-export const UK_EMPLOYEE_NI = {
-  lowerThreshold: 12_570,
-  upperThreshold: 50_270,
-  mainRate: 0.08,
-  upperRate: 0.02,
-} as const;
+export const UK_TAX_YEAR_START = `${UK_RULES_NOW.taxYear}-04-06`;
 
 /** The standard personal allowance (tax code 1257L), £/yr, before the £100,000 taper. */
-export const UK_STATUTORY_PERSONAL_ALLOWANCE = 12_570;
+export const UK_STATUTORY_PERSONAL_ALLOWANCE = UK_RULES_NOW.personalAllowance;
 
-/** 6 Apr 2026 and 5 Apr 2027 are both Mondays, so the tax year holds 53 benefit weeks (as 2020/21 did). */
-export const UK_CHILD_BENEFIT_WEEKS = 53;
+/** Mondays in the tax year: 52, or 53 as in 2020/21 and 2026/27. */
+export const UK_CHILD_BENEFIT_WEEKS = UK_RULES_NOW.childBenefitWeeks;
 
 /** Adjusted net income where the High Income Child Benefit Charge starts. */
-export const UK_CHILD_BENEFIT_CHARGE_START = 60_000;
+export const UK_CHILD_BENEFIT_CHARGE_START = UK_RULES_NOW.charge.from;
 
 /** Adjusted net income where the charge takes 100% of the child benefit. */
-export const UK_CHILD_BENEFIT_CHARGE_END = 80_000;
+export const UK_CHILD_BENEFIT_CHARGE_END = UK_RULES_NOW.charge.to;
 
-/** The charge is 1% of the child benefit for every complete £200 above the start. */
-export const UK_CHILD_BENEFIT_CHARGE_STEP = 200;
+/** The charge is 1% of the child benefit for every complete step above the start: £200, or £100 before 2024/25. */
+const chargeStep = ({ charge }: UkTaxRules): number => (charge.to - charge.from) / 100;
+export const UK_CHILD_BENEFIT_CHARGE_STEP = chargeStep(UK_RULES_NOW);
 
 /** Adjusted net income above which childcare support is lost in full. */
 export const UK_CHILDCARE_CUTOFF = 100_000;
@@ -173,7 +162,7 @@ export const UK_ALLOWANCE_TAPER_START = 100_000;
 export const UK_ALLOWANCE_TAPER_RATE = 0.5;
 
 /**
- * Automatic enrolment for 2026/27, held at the 2025/26 figures: the earnings
+ * Automatic enrolment: the earnings
  * above which an employer must enrol a worker, the qualifying earnings band a
  * minimum contribution is a share of, and the employee's minimum gross share
  * of it (the employer adds at least 3%). The trigger is not modelled, so a
@@ -182,7 +171,7 @@ export const UK_ALLOWANCE_TAPER_RATE = 0.5;
 export const UK_AUTO_ENROLMENT = {
   earningsTrigger: 10_000,
   lowerQualifyingEarnings: 6_240,
-  upperQualifyingEarnings: 50_270,
+  upperQualifyingEarnings: UK_RULES_NOW.autoEnrolmentTo,
   minimumEmployeeShare: 0.05,
 } as const;
 
@@ -209,92 +198,25 @@ export const UK_STANDARD_TAX_INPUT: UkTaxInput = {
   marriageAllowance: false,
 };
 
-interface Band {
-  name: UkIncomeTaxBandName;
-  /** Cumulative upper limit on taxable income. */
-  limit: number;
-  rate: number;
-}
-
-interface UkTaxRules {
-  personalAllowance: number;
-  taperStart: number;
-  taperRate: number;
-  /** Bands on taxable income, lowest first; the last limit is Infinity. */
-  bands: Record<UkTaxRegion, Band[]>;
+/** Band positions, the same every year. */
+const FIXED = {
   /**
    * Bands before this index keep their limit under relief at source: Scotland's
    * 19% starter band does not stretch, because the extension is of the 20% band
    * onward.
    */
-  firstExtendedBand: Record<UkTaxRegion, number>;
+  firstExtendedBand: { rUK: 0, scotland: 1 } as Record<UkTaxRegion, number>,
   /** Index of the band whose (extended) limit marriage allowance eligibility tests against. */
-  marriageAllowanceBand: Record<UkTaxRegion, number>;
-  marriageAllowanceReduction: number;
-  niLower: number;
-  niUpper: number;
-  class1: { main: number; upper: number };
-  class4: { main: number; upper: number };
-  undergradThreshold: Record<UkUndergradPlan, number>;
-  studentLoanRate: number;
-  postgradThreshold: number;
-  postgradRate: number;
-  weeksPerYear: number;
-  childBenefitWeekly: { first: number; further: number };
-  hicbcStart: number;
-  hicbcStepSize: number;
-  hicbcFullAt: number;
-  childcareCutoff: number;
-  qualifyingEarnings: { lower: number; upper: number };
-  maxChildren: number;
-  maxCurvePoints: number;
-  maxMarginalBands: number;
-}
-
-const RULES: UkTaxRules = {
-  personalAllowance: UK_STATUTORY_PERSONAL_ALLOWANCE,
-  taperStart: UK_ALLOWANCE_TAPER_START,
-  taperRate: UK_ALLOWANCE_TAPER_RATE,
-  bands: {
-    rUK: [
-      { name: 'basic', limit: 37700, rate: 0.2 },
-      { name: 'higher', limit: 125140, rate: 0.4 },
-      { name: 'additional', limit: Infinity, rate: 0.45 },
-    ],
-    scotland: [
-      { name: 'starter', limit: 3967, rate: 0.19 },
-      { name: 'basic', limit: 16956, rate: 0.2 },
-      { name: 'intermediate', limit: 31092, rate: 0.21 },
-      { name: 'higher', limit: 62430, rate: 0.42 },
-      { name: 'advanced', limit: 125140, rate: 0.45 },
-      { name: 'top', limit: Infinity, rate: 0.48 },
-    ],
-  },
-  firstExtendedBand: { rUK: 0, scotland: 1 },
-  marriageAllowanceBand: { rUK: 0, scotland: 2 },
-  marriageAllowanceReduction: 0.2 * 1260,
-  niLower: UK_EMPLOYEE_NI.lowerThreshold,
-  niUpper: UK_EMPLOYEE_NI.upperThreshold,
-  class1: { main: UK_EMPLOYEE_NI.mainRate, upper: UK_EMPLOYEE_NI.upperRate },
-  class4: { main: 0.06, upper: 0.02 },
-  undergradThreshold: { none: Infinity, plan1: 26900, plan2: 29385, plan4: 33795, plan5: 25000 },
+  marriageAllowanceBand: { rUK: 0, scotland: 2 } as Record<UkTaxRegion, number>,
   studentLoanRate: 0.09,
   postgradThreshold: 21000,
   postgradRate: 0.06,
-  weeksPerYear: UK_CHILD_BENEFIT_WEEKS,
-  childBenefitWeekly: { first: 27.05, further: 17.9 },
-  hicbcStart: UK_CHILD_BENEFIT_CHARGE_START,
-  hicbcStepSize: UK_CHILD_BENEFIT_CHARGE_STEP,
-  hicbcFullAt: UK_CHILD_BENEFIT_CHARGE_END,
-  childcareCutoff: UK_CHILDCARE_CUTOFF,
-  qualifyingEarnings: {
-    lower: UK_AUTO_ENROLMENT.lowerQualifyingEarnings,
-    upper: UK_AUTO_ENROLMENT.upperQualifyingEarnings,
-  },
   maxChildren: 20,
-  maxCurvePoints: 2000,
   maxMarginalBands: 200,
 };
+
+const loanThreshold = (rules: UkTaxRules, plan: UkUndergradPlan): number => (plan === 'none' ? Infinity : rules.loanFrom[plan]);
+const marriageReduction = (rules: UkTaxRules): number => 0.2 * rules.marriageAllowance;
 
 const UNDERGRAD_PLANS: readonly UkUndergradPlan[] = ['none', 'plan1', 'plan2', 'plan4', 'plan5'];
 
@@ -310,11 +232,12 @@ const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.m
  * something from "is the allowance below the standard one" reads the same
  * sanitised value the engine does, not the raw field.
  */
-export const ukBasePersonalAllowance = (stated: number | undefined): number =>
-  typeof stated === 'number' && Number.isFinite(stated) && stated >= 0 ? stated : RULES.personalAllowance;
+export const ukBasePersonalAllowance = (stated: number | undefined, rules: UkTaxRules = UK_RULES_NOW): number =>
+  typeof stated === 'number' && Number.isFinite(stated) && stated >= 0 ? stated : rules.personalAllowance;
 
 /** Input after sanitising and after the self-employed substitutions. */
 interface Resolved {
+  rules: UkTaxRules;
   income: number;
   kind: UkIncomeKind;
   region: UkTaxRegion;
@@ -344,22 +267,23 @@ interface Resolved {
  * The pounds of `income` a pension share is a share of: all of it, or the
  * qualifying earnings, the part of it between the lower and upper limits.
  */
-const pensionBasisOf = (basis: UkPensionBasis, income: number): number =>
+const pensionBasisOf = (rules: UkTaxRules, basis: UkPensionBasis, income: number): number =>
   basis === 'qualifying'
-    ? clamp(income - RULES.qualifyingEarnings.lower, 0, RULES.qualifyingEarnings.upper - RULES.qualifyingEarnings.lower)
+    ? clamp(income - UK_AUTO_ENROLMENT.lowerQualifyingEarnings, 0, rules.autoEnrolmentTo - UK_AUTO_ENROLMENT.lowerQualifyingEarnings)
     : income;
 
 /** `pensionBasisOf` in linear pieces: from each `from` to the next, the basis grows by `slope` per pound of income. */
-const PENSION_BASIS_PIECES: Record<UkPensionBasis, readonly { from: number; slope: number }[]> = {
-  salary: [{ from: 0, slope: 1 }],
-  qualifying: [
-    { from: 0, slope: 0 },
-    { from: RULES.qualifyingEarnings.lower, slope: 1 },
-    { from: RULES.qualifyingEarnings.upper, slope: 0 },
-  ],
-};
+const pensionBasisPieces = ({ rules, pensionBasis }: Resolved): readonly { from: number; slope: number }[] =>
+  pensionBasis === 'qualifying'
+    ? [
+      { from: 0, slope: 0 },
+      { from: UK_AUTO_ENROLMENT.lowerQualifyingEarnings, slope: 1 },
+      { from: rules.autoEnrolmentTo, slope: 0 },
+    ]
+    : [{ from: 0, slope: 1 }];
 
 const resolve = (input: UkTaxInput): Resolved => {
+  const rules = input.taxYear === undefined ? UK_RULES_NOW : ukTaxRules(input.taxYear);
   const income = nonNegative(input.income);
   const kind: UkIncomeKind = input.kind === 'self-employed' ? 'self-employed' : 'employed';
   const region: UkTaxRegion = input.region === 'scotland' ? 'scotland' : 'rUK';
@@ -375,27 +299,28 @@ const resolve = (input: UkTaxInput): Resolved => {
   const pensionShare = Math.min(1, nonNegative(input.pensionShare ?? 0));
   const pensionBasis: UkPensionBasis = input.pensionBasis === 'qualifying' ? 'qualifying' : 'salary';
   return {
+    rules,
     income,
     kind,
     region,
     bik: employed ? nonNegative(input.benefitsInKind) : 0,
-    contribution: Math.min(pensionFixed + pensionShare * pensionBasisOf(pensionBasis, income), income),
+    contribution: Math.min(pensionFixed + pensionShare * pensionBasisOf(rules, pensionBasis, income), income),
     pensionFixed,
     pensionShare,
     pensionBasis,
     method: employed ? requested : 'relief-at-source',
     plan,
     postgrad: input.postgradLoan === true,
-    children: clamp(Math.floor(nonNegative(input.children)), 0, RULES.maxChildren),
+    children: clamp(Math.floor(nonNegative(input.children)), 0, FIXED.maxChildren),
     childcareSupport: nonNegative(input.childcareSupport),
     marriageAllowance: input.marriageAllowance === true,
-    allowance: ukBasePersonalAllowance(input.personalAllowance),
+    allowance: ukBasePersonalAllowance(input.personalAllowance, rules),
   };
 };
 
 /** What the pension as entered comes to at `income`, before the cap at income. */
 const uncappedContributionAt = (r: Resolved, income: number): number =>
-  r.pensionFixed + r.pensionShare * pensionBasisOf(r.pensionBasis, income);
+  r.pensionFixed + r.pensionShare * pensionBasisOf(r.rules, r.pensionBasis, income);
 
 /** `r` at another income, with the contribution taken there as `resolve` takes it. */
 const resolvedAt = (r: Resolved, income: number): Resolved => ({
@@ -428,7 +353,7 @@ const onePoundMore = (r: Resolved): Resolved => {
  * reaches `net`, as when a share of 1 of the salary leaves nothing at any.
  */
 const incomeLeaving = (net: number, r: Resolved): number => {
-  const pieces = PENSION_BASIS_PIECES[r.pensionBasis];
+  const pieces = pensionBasisPieces(r);
   for (let i = 0; i < pieces.length; i++) {
     const { from, slope } = pieces[i];
     const to = i + 1 < pieces.length ? pieces[i + 1].from : Infinity;
@@ -448,14 +373,14 @@ const preTaxDeductionOf = (r: Resolved): number =>
 const rasGrossOf = (r: Resolved): number => (r.method === 'relief-at-source' ? r.contribution : 0);
 
 /** The region's bands with relief at source's extension applied to the 20% band onward. */
-const bandsFor = (region: UkTaxRegion, rasGross: number): Band[] =>
-  RULES.bands[region].map((band, i) =>
-    i >= RULES.firstExtendedBand[region] && Number.isFinite(band.limit)
+const bandsFor = ({ rules, region }: Resolved, rasGross: number): UkTaxBand[] =>
+  rules.bands[region].map((band, i) =>
+    i >= FIXED.firstExtendedBand[region] && Number.isFinite(band.limit)
       ? { ...band, limit: band.limit + rasGross }
       : band,
   );
 
-const taxOnBands = (taxable: number, bands: Band[]): number => {
+const taxOnBands = (taxable: number, bands: UkTaxBand[]): number => {
   let tax = 0;
   let lower = 0;
   for (const band of bands) {
@@ -468,15 +393,15 @@ const taxOnBands = (taxable: number, bands: Band[]): number => {
 
 /** The taxable-income ceiling that marriage allowance eligibility tests against. */
 const marriageAllowanceLimit = (r: Resolved): number =>
-  bandsFor(r.region, rasGrossOf(r))[RULES.marriageAllowanceBand[r.region]].limit;
+  bandsFor(r, rasGrossOf(r))[FIXED.marriageAllowanceBand[r.region]].limit;
 
 const aboveThreshold = (base: number, threshold: number, rate: number): number =>
   Math.max(0, base - threshold) * rate;
 
-const childBenefitFor = (children: number): number =>
+const childBenefitFor = ({ rules, children }: Resolved): number =>
   children <= 0
     ? 0
-    : (RULES.childBenefitWeekly.first + (children - 1) * RULES.childBenefitWeekly.further) * RULES.weeksPerYear;
+    : (rules.childBenefit.first + (children - 1) * rules.childBenefit.further) * rules.childBenefitWeeks;
 
 interface Mode {
   /**
@@ -496,6 +421,7 @@ interface Computed {
 }
 
 const compute = (r: Resolved, mode: Mode): Computed => {
+  const { ni, charge } = r.rules;
   const sacrifice = sacrificeOf(r);
   const rasGross = rasGrossOf(r);
 
@@ -503,43 +429,43 @@ const compute = (r: Resolved, mode: Mode): Computed => {
   const totalIncome = pay + r.bik;
   const adjustedNetIncome = totalIncome - rasGross;
 
-  const excess = Math.max(0, adjustedNetIncome - RULES.taperStart);
-  const taperLoss = RULES.taperRate * excess;
+  const excess = Math.max(0, adjustedNetIncome - UK_ALLOWANCE_TAPER_START);
+  const taperLoss = UK_ALLOWANCE_TAPER_RATE * excess;
   const personalAllowance = Math.max(0, r.allowance - (mode.smooth ? taperLoss : Math.floor(taperLoss)));
   const taxableIncome = Math.max(0, totalIncome - personalAllowance);
 
-  const taxBeforeRelief = taxOnBands(taxableIncome, bandsFor(r.region, rasGross));
+  const taxBeforeRelief = taxOnBands(taxableIncome, bandsFor(r, rasGross));
   const marriageAllowanceEligible =
     mode.marriageAllowanceEligible ?? (r.marriageAllowance && taxableIncome <= marriageAllowanceLimit(r));
   const marriageAllowanceRelief = marriageAllowanceEligible
-    ? Math.min(RULES.marriageAllowanceReduction, taxBeforeRelief)
+    ? Math.min(marriageReduction(r.rules), taxBeforeRelief)
     : 0;
   const incomeTax = taxBeforeRelief - marriageAllowanceRelief;
 
   // NI and loans are on pay, not on benefits in kind, and a net-pay pension
   // does not reduce them. Only salary sacrifice does.
   const contributionBase = r.income - sacrifice;
-  const niRates = r.kind === 'self-employed' ? RULES.class4 : RULES.class1;
+  const niRates = r.kind === 'self-employed' ? r.rules.class4 : ni;
   const nationalInsurance =
-    aboveThreshold(Math.min(contributionBase, RULES.niUpper), RULES.niLower, niRates.main) +
-    aboveThreshold(contributionBase, RULES.niUpper, niRates.upper);
-  const studentLoan = aboveThreshold(contributionBase, RULES.undergradThreshold[r.plan], RULES.studentLoanRate);
+    aboveThreshold(Math.min(contributionBase, ni.upperFrom), ni.from, niRates.main) +
+    aboveThreshold(contributionBase, ni.upperFrom, niRates.upper);
+  const studentLoan = aboveThreshold(contributionBase, loanThreshold(r.rules, r.plan), FIXED.studentLoanRate);
   const postgradLoan = r.postgrad
-    ? aboveThreshold(contributionBase, RULES.postgradThreshold, RULES.postgradRate)
+    ? aboveThreshold(contributionBase, FIXED.postgradThreshold, FIXED.postgradRate)
     : 0;
 
-  const childBenefit = childBenefitFor(r.children);
+  const childBenefit = childBenefitFor(r);
   const hicbcShare = mode.smooth
-    ? clamp((adjustedNetIncome - RULES.hicbcStart) / (RULES.hicbcFullAt - RULES.hicbcStart), 0, 1)
-    : adjustedNetIncome > RULES.hicbcStart
+    ? clamp((adjustedNetIncome - charge.from) / (charge.to - charge.from), 0, 1)
+    : adjustedNetIncome > charge.from
       ? Math.min(
           100,
-          Math.floor((adjustedNetIncome - RULES.hicbcStart) / RULES.hicbcStepSize),
+          Math.floor((adjustedNetIncome - charge.from) / chargeStep(r.rules)),
         ) / 100
       : 0;
   const childBenefitCharge = childBenefit * hicbcShare;
 
-  const childcareSupportKept = adjustedNetIncome > RULES.childcareCutoff ? 0 : r.childcareSupport;
+  const childcareSupportKept = adjustedNetIncome > UK_CHILDCARE_CUTOFF ? 0 : r.childcareSupport;
 
   const pensionFromPay = r.method === 'relief-at-source' ? 0.8 * r.contribution : r.contribution;
   const takeHome =
@@ -573,8 +499,8 @@ const compute = (r: Resolved, mode: Mode): Computed => {
       takeHome,
       netWithSupport: takeHome + childcareSupportKept,
       effectiveRate: grossIncome > 0 ? deductions / grossIncome : 0,
-      aboveTaperStart: adjustedNetIncome - RULES.taperStart,
-      aboveChildBenefitStart: adjustedNetIncome - RULES.hicbcStart,
+      aboveTaperStart: adjustedNetIncome - UK_ALLOWANCE_TAPER_START,
+      aboveChildBenefitStart: adjustedNetIncome - charge.from,
     },
     marriageAllowanceEligible,
   };
@@ -583,7 +509,7 @@ const compute = (r: Resolved, mode: Mode): Computed => {
 const deductionsOf = (b: UkTaxBreakdown): number =>
   b.incomeTax + b.nationalInsurance + b.studentLoan + b.postgradLoan + b.childBenefitCharge;
 
-/** The full 2026/27 calculation for one hypothetical income. */
+/** The full calculation for one hypothetical income. */
 export const calculateUkTax = (input: UkTaxInput): UkTaxBreakdown =>
   compute(resolve(input), { smooth: false }).breakdown;
 
@@ -740,13 +666,13 @@ const readMarginal = (input: UkTaxInput): MarginalReading => {
     childBenefitCharge: slope(next.childBenefitCharge, now.childBenefitCharge),
     total: slope(deductionsOf(next), deductionsOf(now)),
   };
-  const bands = bandsFor(base.region, rasGrossOf(base));
+  const bands = bandsFor(base, rasGrossOf(base));
   const holding = bands.find(band => now.taxableIncome < band.limit) ?? bands[bands.length - 1];
   return {
     rates,
     pensionFromPay: slope(next.pensionFromPay, now.pensionFromPay),
     incomeTaxBand: Math.abs(rates.incomeTax) <= RATE_TOLERANCE ? null : holding.name,
-    allowanceTapering: now.adjustedNetIncome > RULES.taperStart && now.personalAllowance > 0,
+    allowanceTapering: now.adjustedNetIncome > UK_ALLOWANCE_TAPER_START && now.personalAllowance > 0,
   };
 };
 
@@ -775,7 +701,7 @@ export const ukTaxCliffs = (input: UkTaxInput): UkTaxCliff[] => {
   if (r.childcareSupport > 0) {
     cliffs.push({
       kind: 'childcare',
-      atIncome: incomeLeaving(RULES.childcareCutoff - r.bik, r),
+      atIncome: incomeLeaving(UK_CHILDCARE_CUTOFF - r.bik, r),
       cost: r.childcareSupport,
     });
   }
@@ -786,15 +712,15 @@ export const ukTaxCliffs = (input: UkTaxInput): UkTaxCliff[] => {
     // start, which holds for any allowance up to about £62,000), so taxable
     // income of the ceiling is total income of the ceiling plus the stated
     // allowance.
-    const ceiling = RULES.bands[r.region][RULES.marriageAllowanceBand[r.region]].limit;
+    const ceiling = r.rules.bands[r.region][FIXED.marriageAllowanceBand[r.region]].limit;
     const atIncome = incomeLeaving(ceiling + r.allowance - r.bik, r);
     const there = resolvedAt(r, atIncome);
     cliffs.push({
       kind: 'marriage-allowance',
       atIncome,
       cost: Math.min(
-        RULES.marriageAllowanceReduction,
-        taxOnBands(marriageAllowanceLimit(there), bandsFor(r.region, rasGrossOf(there))),
+        marriageReduction(r.rules),
+        taxOnBands(marriageAllowanceLimit(there), bandsFor(r, rasGrossOf(there))),
       ),
     });
   }
@@ -810,20 +736,19 @@ export const ukTaxCliffs = (input: UkTaxInput): UkTaxCliff[] => {
 
 /** @internal Shared with `./uk-tax-curves`. */
 export type {
-  Band as _UkTaxBand,
   MarginalReading as _UkTaxMarginalReading,
   Resolved as _UkTaxResolved,
 };
 
 /** A region's income tax bands on taxable income, lowest first (the last limit is Infinity): copies, so the rules stay untouched. */
-export const ukIncomeTaxBands = (region: UkTaxRegion): Band[] => RULES.bands[region].map(b => ({ ...b }));
+export const ukIncomeTaxBands = (region: UkTaxRegion, rules: UkTaxRules = UK_RULES_NOW): UkTaxBand[] => rules.bands[region].map(b => ({ ...b }));
 
 /** Student loan repayment thresholds (£/yr) and rates, for showing the rules beside the figures. */
-export const ukStudentLoanRules = () => ({
-  undergradThreshold: { ...RULES.undergradThreshold },
-  undergradRate: RULES.studentLoanRate,
-  postgradThreshold: RULES.postgradThreshold,
-  postgradRate: RULES.postgradRate,
+export const ukStudentLoanRules = (rules: UkTaxRules = UK_RULES_NOW) => ({
+  undergradThreshold: { none: Infinity, ...rules.loanFrom },
+  undergradRate: FIXED.studentLoanRate,
+  postgradThreshold: FIXED.postgradThreshold,
+  postgradRate: FIXED.postgradRate,
 });
 
 /** @internal Shared with `./uk-tax-curves`. */
@@ -838,13 +763,15 @@ export const ukIncomeAtAdjustedNet = (input: UkTaxInput, adjustedNetIncome: numb
 };
 
 export const _ukTaxInternals = {
-  RULES,
+  FIXED,
+  loanThreshold,
+  marriageReduction,
   bandsFor,
   resolve,
   compute,
   RATE_TOLERANCE,
   readMarginal,
   incomeLeaving,
-  PENSION_BASIS_PIECES,
+  pensionBasisPieces,
 };
 

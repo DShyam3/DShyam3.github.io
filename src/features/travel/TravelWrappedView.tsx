@@ -3,6 +3,7 @@ import { Eye, EyeOff, Plane, Play, Upload } from 'lucide-react';
 import { vehicleMarker } from '@/components/dot-matrix/vehicleMarker';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useChoice } from '@/hooks/useChoice';
 import type { TravelItinerary, TravelTransportKind } from './journal-types';
 import { countryName } from './journal-flights';
 import {
@@ -56,11 +57,12 @@ export function TravelWrappedView({
   const periods = useMemo(() => availablePeriods(itinerary), [itinerary]);
   const modes = useMemo(() => availableModes(itinerary.filter(item => item.status === 'completed')), [itinerary]);
 
-  const [periodValue, setPeriodValue] = useState<string>(() =>
+  const [periodValue, setPeriodValue] = useChoice<string>(
+    'period',
+    ['all', ...periods.decades.map(d => `decade:${d}`), ...periods.years.map(y => `year:${y}`)],
     periods.years.length > 0 ? `year:${periods.years[0]}` : 'all',
   );
-  const [selectedMode, setMode] = useState<TravelTransportKind | 'all'>('all');
-  const mode = selectedMode !== 'all' && modes.includes(selectedMode) ? selectedMode : 'all';
+  const [mode, setMode] = useChoice<TravelTransportKind | 'all'>('mode', modes, 'all');
   const [deckOpen, setDeckOpen] = useState(false);
 
   const period = useMemo(() => decodePeriod(periodValue), [periodValue]);

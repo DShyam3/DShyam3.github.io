@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { BankAccount, MockTransaction } from '../../finance-types';
 import {
-  filterPayments, guessedCategories, monthRange, needsCategory, paymentDays, paymentMonths, paymentRows,
+  filterAddress, filterPayments, guessedCategories, monthRange, needsCategory, paymentDays, paymentMonths, paymentRows,
   refundChoices, shopId, wholeMonth, type PaymentFilter,
 } from './activity-model';
 import { justThis } from './spending-model';
@@ -80,6 +80,24 @@ describe('months', () => {
     expect(wholeMonth('2026-12-01', '2026-12-31')).toBe('2026-12');
     expect(wholeMonth('2026-12-01', '2026-12-30')).toBeNull();
     expect(wholeMonth(null, null)).toBeNull();
+  });
+});
+
+describe('filterAddress', () => {
+  const start: PaymentFilter = { ...ALL, ...monthRange('2026-12') };
+  const of = (next: Partial<PaymentFilter>, group?: string) => filterAddress({ ...start, ...next }, start, group);
+
+  it('leaves out the view the page opens with, and everything that is words', () => {
+    expect(of({})).toEqual({});
+    expect(of({ query: 'words', shop: 'a-shop', category: justThis('Words') })).toEqual({});
+  });
+  it('holds ids, choices and dates, with every month as two empty dates', () => {
+    expect(of({ account: 'card', sort: 'largest' }, 'b1')).toEqual({ group: 'b1', account: 'card', sort: 'largest' });
+    expect(of({ from: null, to: null })).toEqual({ from: '', to: '' });
+    expect(of(monthRange('2026-11'))).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+  });
+  it('gives the dates with a kind, which alone would mean every month', () => {
+    expect(of({ kind: 'in' })).toEqual({ kind: 'in', from: '2026-12-01', to: '2026-12-31' });
   });
 });
 

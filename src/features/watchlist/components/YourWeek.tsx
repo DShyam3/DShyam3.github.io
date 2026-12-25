@@ -11,6 +11,7 @@ import { buildCalendarEvents, calendarDateKey, calendarWeekStart, type CalendarE
 import { ScheduleItem } from './ScheduleItem';
 import { SmartScheduleDialog } from './SmartScheduleDialog';
 import { WatchlistDetailDialog } from './WatchlistDetailDialog';
+import { useChoice } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { cn } from '@/lib/utils';
 
@@ -35,7 +36,7 @@ export function readDeclinedReleases(): string[] {
 
 export function YourWeek({ schedule, watchlist, loading, declined: controlledDeclined, onDeclineChange, ...actions }: YourWeekProps) {
   const [expanded, setExpanded] = useState(false);
-  const [view, setView] = useState<'week' | 'month'>('week');
+  const [view, setView] = useChoice<'week' | 'month'>('calendar', ['month'], 'week');
   const [anchor, setAnchor] = useState(() => new Date());
   const [pickedDayKey, setPickedDayKey] = useState<string | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<CalendarEvent | null>(null);

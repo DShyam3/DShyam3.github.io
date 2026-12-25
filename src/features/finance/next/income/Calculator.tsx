@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -15,7 +16,8 @@ import {
   type UkTaxInput,
 } from '@/lib/finance/uk-tax-calculator';
 import { cn } from '@/lib/utils';
-import { CARD, Label as Heading, Seg, SEG_BOX } from '../ui';
+import { pathForIncome } from './paths';
+import { CARD, Label as Heading, LINK, Seg, SEG_BOX } from '../ui';
 import { KeptChart } from './KeptChart';
 import {
   applyChange,
@@ -374,7 +376,7 @@ export function Calculator() {
           </ul>
         </div>
       )}
-      <p className="m-0 text-xs text-muted-foreground">{UK_TAX_YEAR_LABEL} UK rules. Nothing here changes your setup.</p>
+      <p className="m-0 text-xs text-muted-foreground">{UK_TAX_YEAR_LABEL} UK rules. Nothing here changes your setup. <Link to={pathForIncome('tax-years')} className={cn(LINK, 'text-xs')}>Every year →</Link></p>
     </div>
   );
 }

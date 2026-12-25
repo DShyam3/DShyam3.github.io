@@ -6,6 +6,7 @@ import { InfoTip } from '@/components/ui/info-tip';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PillSwitch } from '@/features/finance/components/PillSwitch';
 import type { ClientUsageSample } from '@/integrations/supabase/api-usage-fetch';
+import { useChoice } from '@/hooks/useChoice';
 import { formatRelativeTime } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import {
@@ -118,7 +119,7 @@ export function LogStreamPanel({
   error: boolean;
   nowMs: number;
 }) {
-  const [mode, setMode] = useState<LogMode>('errors');
+  const [mode, setMode] = useChoice<LogMode>('calls', ['all', 'session'], 'errors');
   const [query, setQuery] = useState('');
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);

@@ -25,6 +25,7 @@ import { ActionButton } from '@/components/shared/ActionButton';
 import { supabase } from '@/integrations/supabase/client';
 import { ASSETS_URL } from '@/lib/constants';
 import { useSiteContent } from '@/hooks/useSiteContent';
+import { useChoice } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { SITE } from '@/config/site';
 import { useExperience, useEducation, Experience, Education } from '@/hooks/useResume';
@@ -58,9 +59,7 @@ const Index = () => {
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
   // `/?view=experience` opens on the CV, so other pages (a job on Payslips) can link to it.
-  const [activeMode, setActiveMode] = useState<HomeMode>(() =>
-    new URLSearchParams(window.location.search).get('view') === 'experience' ? 'experience' : 'overview',
-  );
+  const [activeMode, setActiveMode] = useChoice<HomeMode>('view', ['experience', 'biography'], 'overview');
 
   const { isAdmin } = useAuth();
   const { toast } = useToast();
@@ -263,6 +262,7 @@ const Index = () => {
         {/* 01 · OVERVIEW MODE */}
         {activeMode === 'overview' && (
           <div
+            data-page-scroll
             className="home-overview-scroll app-scroll"
             role="region"
             aria-label="Personal OS Overview"
@@ -405,6 +405,7 @@ const Index = () => {
             </div>
             <div className="border-b border-border/50 mb-6 shrink-0" />
             <div
+              data-page-scroll
               className="about-timeline-grid about-card-scroll app-scroll"
               tabIndex={0}
               role="region"
@@ -566,7 +567,7 @@ const Index = () => {
 
         {/* 03 · BIOGRAPHY & PROJECTS MODE */}
         {activeMode === 'biography' && (
-          <div className="home-bio-grid app-scroll">
+          <div data-page-scroll className="home-bio-grid app-scroll">
             <div
               id="about-intro"
               role="region"

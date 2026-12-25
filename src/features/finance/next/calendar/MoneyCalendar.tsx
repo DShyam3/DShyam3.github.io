@@ -1,32 +1,44 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Check, X } from 'lucide-react';
+import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence } from 'framer-motion';
+import { Check } from 'lucide-react';
 import { AnimatedNumber } from '@/components/ui/animated-number';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { epochDay, isoOfEpochDay } from '@/lib/finance/dates';
 import { monthWeeks } from '@/lib/finance/money-calendar';
+import { withoutSavings } from '@/lib/finance/savings-payments';
+import { detectSubscriptionLifecycles, subscriptionPayments } from '@/lib/finance/subscription-lifecycle';
 import { cn } from '@/lib/utils';
+import { EmployerOrgsContext } from '../../employer-logo';
 import { useFinanceData } from '../../FinanceDataContext';
 import { pathForTab } from '../../surfaces';
+import { useMerchantLogos } from '../../useMerchantLogos';
 import { formatGBP } from '../../utils/calculations';
 import { useThings } from '../links/context';
 import { PRESS, ThingFace, ThingName } from '../links/pieces';
-import { ThingDetails } from '../links/ThingCard';
-import { addMonths, dayKey, keyOf, monthName } from '../links/things';
+import { addMonths, dayKey, keyOf, monthName, splitKey, type ThingKey } from '../links/things';
 import { dayLabel } from '../today/today-model';
 import { CARD, FIGURE, LINK } from '../ui';
-import { cellOf, comingUp, dayWords, isWeekend, monthTotal, PAY, payOf, shadeDays, type ComingRow, type DayCell } from './calendar-model';
-import { DayFace, DayMarks, HeadButton, Key, MonthHead, SQUARE, STEP, Swatch, WeekDays } from './parts';
+import { cellOf, dayWords, isWeekend, logoOf, monthLists, monthTotal, PAY, shadeDays, stackOf, type ComingRow, type DayCell } from './calendar-model';
+import { DayBubble, Dim } from './DayBubble';
+import { DayFace, DayMarks, HeadButton, Key, MoneyRow, MonthHead, ROW_NOTE, SQUARE, STEP, Swatch, WeekDays } from './parts';
 
 const AHEAD = 11;
+/** How many of the biggest purchases may be listed. The first is the usual one; the choice stays on this device. */
+const TOPS = ['5', '10', '20', '50'];
+const TOP_KEY = 'finance:biggest-purchases';
+const storedTop = () => {
+  try { return TOPS.find(top => top === localStorage.getItem(TOP_KEY)) ?? TOPS[0]!; } catch { return TOPS[0]!; }
+};
 const GBP = { style: 'currency', currency: 'GBP' } as const;
 const LOOK: Record<NonNullable<DayCell['figure']>['look'], string> = {
   spent: 'font-bold text-foreground', due: 'text-muted-foreground', late: 'font-bold text-destructive', in: 'font-bold text-positive', expected: 'text-muted-foreground',
 };
 
 /**
- * A month of money: what went each day, what is due, when pay comes and which days are off. What is coming
- * is listed beside it until a day is pressed, and then what is in that day.
- * The day is in the address, so it can be linked to, and Back comes back to it.
+ * A month of money: what went each day, what is due, when pay comes and which days are off, with the month's bills,
+ * pay and largest payments listed beside it. A pressed day opens as a bubble over the month.
+ * The day is in the address, so it can be linked to, and Back closes it.
  */
 export function MoneyCalendar({ today, only, unavailable }: {
   today: string;
@@ -35,7 +47,9 @@ export function MoneyCalendar({ today, only, unavailable }: {
   unavailable?: string | null;
 }) {
   const { links, openThing } = useThings();
-  const { mockTransactions, allRecurrings } = useFinanceData();
+  const { mockTransactions, allRecurrings, spendingLedger, budgetCategories } = useFinanceData();
+  const logos = useMerchantLogos();
+  const orgs = useContext(EmployerOrgsContext);
   const [params, setParams] = useSearchParams();
   const asked = params.get('day');
   const thisMonth = today.slice(0, 7);
@@ -56,28 +70,59 @@ export function MoneyCalendar({ today, only, unavailable }: {
       shade: only ? new Map<string, never>() : shadeDays(days),
     };
   }, [links, month, only]);
-  const cells = own.map(d => cellOf(d, today, only));
+  const logo = (thing: ThingKey) => {
+    const name = links().mark(thing);
+    return logoOf(splitKey(thing)?.kind === 'account' ? { name: null, bank: name ?? undefined } : { name, ...links().money(thing) }, logos, orgs);
+  };
   const cards = useMemo(() => new Set(allRecurrings.filter(bill => bill.paysAccountId).map(bill => bill.id)), [allRecurrings]);
   const total = monthTotal(own, month, today, only, cards);
+  const paymentOf = useMemo(() => { const byId = new Map(spendingLedger.map(tx => [tx.id, tx])); return (id: string) => byId.get(id); }, [spendingLedger]);
+  const cells = new Map(own.map(d => {
+    const cell = cellOf(d, today, only);
+    const bought = only ? [] : d.payments.filter(id => (paymentOf(id)?.amount ?? 0) > 0 && !d.bills.some(bill => bill.paymentId === id)).map(id => keyOf('payment', id));
+    return [d.date, { ...cell, marks: stackOf(cell, logo, bought) }] as const;
+  }));
+  const everyday = useMemo(() => ({
+    ledger: withoutSavings(spendingLedger, budgetCategories),
+    subscriptions: new Set(detectSubscriptionLifecycles(subscriptionPayments(spendingLedger), today).subscriptions.map(s => s.slug)),
+    repeated: new Set(links().repeats().flatMap(repeat => repeat.candidate.payments.map(tx => tx.id))),
+  }), [links, spendingLedger, budgetCategories, today]);
+
+  // A card already open, as after Back, keeps the focus until it closes. One opened from the bubble lies over it.
+  const state = useLocation().state as { cards?: unknown[]; dayPressed?: boolean } | null;
+  const covered = Boolean(state?.cards?.length);
+  const navigate = useNavigate();
+  const [up, setUp] = useState<string | null>(null);
+  const open = covered && up !== picked ? null : picked;
+  const openDay = own.find(d => d.date === open);
 
   const page = useRef<HTMLDivElement>(null);
-  const side = useRef<HTMLDivElement>(null);
+  const byKey = useRef(false);
+  /** The way the month last moved, for the way it slides in. */
+  const [turn, setTurn] = useState(0);
   /** The day the arrow keys have reached. */
   const [cursor, setCursor] = useState<string | null>(null);
+  if (up !== open) {
+    setUp(open);
+    // Closed by Back too: the focus returns to its day, in the month that was open.
+    if (up && !picked) { setCursor(up); setShown(up.slice(0, 7)); }
+  }
   useEffect(() => {
-    if (cursor) page.current?.querySelector<HTMLElement>(`[data-day="${cursor}"]`)?.focus();
-  }, [cursor, month]);
+    // Not while a bubble is open: it takes the focus back.
+    if (cursor && !open) page.current?.querySelector<HTMLElement>(`[data-day="${cursor}"]`)?.focus();
+  }, [cursor, month, open]);
 
   /** A day, or a month with none picked. `at` is where the arrow keys are, if they are what moved it. */
   const go = (to: string, next: string | null, at: string | null = null) => {
     setCursor(at);
     setShown(to);
-    if (next !== picked) setParams(now => { if (next) now.set('day', next); else now.delete('day'); return now; }, { replace: true, preventScrollReset: true });
-  };
-  /** Beside the calendar the day fills the panel. Under it, that would be out of sight, so its card opens instead. */
-  const beside = () => side.current !== null && side.current.getBoundingClientRect().left > page.current!.getBoundingClientRect().right;
-  const press = (date: string) => {
-    if (beside()) go(month, date); else openThing(dayKey(date));
+    if (to !== month) setTurn(to > month ? 1 : -1);
+    if (next !== picked) {
+      setParams(now => { if (next) now.set('day', next); else now.delete('day'); return now; }, {
+        // The first day pressed is a step for Back to take. From one day to another is not.
+        replace: picked !== null, preventScrollReset: true, state: { ...state, dayPressed: next !== null && (picked === null || state?.dayPressed) },
+      });
+    }
   };
   const move = (e: KeyboardEvent<HTMLElement>, date: string, col: number) => {
     const turn = e.key === 'PageUp' ? -1 : e.key === 'PageDown' ? 1 : 0;
@@ -86,16 +131,34 @@ export function MoneyCalendar({ today, only, unavailable }: {
     e.preventDefault();
     const target = turn ? `${addMonths(date.slice(0, 7), turn)}-01` : isoOfEpochDay(epochDay(date)! + by!);
     if (!inReach(target.slice(0, 7))) return;
-    go(target.slice(0, 7), beside() ? target : null, target);
+    go(target.slice(0, 7), null, target);
   };
+  // A step back takes a moment, and a second one would leave the page.
+  const leaving = useRef(false);
+  useEffect(() => { leaving.current = false; }, [picked]);
   const close = () => {
-    const back = page.current?.querySelector<HTMLElement>(`[data-day="${picked}"]`);
-    go(month, null);
-    back?.focus({ preventScroll: true });
+    if (!state?.dayPressed) return go(month, null, picked);
+    if (!leaving.current) navigate(-1);
+    leaving.current = true;
   };
+  /** The days are under the dimmed page, so the one that was pressed is found by where it is. */
+  const pressThrough = ({ clientX: x, clientY: y }: { clientX: number; clientY: number }) => {
+    const day = [...page.current!.querySelectorAll<HTMLElement>('[data-day]')].find(el => {
+      const at = el.getBoundingClientRect();
+      return x >= at.left && x < at.right && y >= at.top && y < at.bottom;
+    })?.dataset.day;
+    byKey.current = false;
+    if (day && day !== picked) go(month, day); else if (picked) close();
+  };
+  // The dimmed page still takes presses while it fades, with what it was given when it began to.
+  const press = useRef(pressThrough);
+  press.current = pressThrough;
   const tabStop = (cursor?.startsWith(month) ? cursor : picked) ?? (month === thisMonth ? today : `${month}-01`);
 
-  const has = (look: keyof typeof LOOK) => cells.some(c => c.figure?.look === look);
+  const drawn = [...cells.values()];
+  const has = (look: keyof typeof LOOK) => drawn.some(c => c.figure?.look === look);
+  const faded = drawn.flatMap(c => c.fades.filter(thing => c.marks.includes(thing)));
+  const usual = faded.find(thing => splitKey(thing)?.kind !== 'payslip');
 
   if (unavailable) {
     return (
@@ -108,63 +171,75 @@ export function MoneyCalendar({ today, only, unavailable }: {
 
   return (
     <section aria-label="Calendar" className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-6')}>
-      <div className={cn('grid gap-6', !only && '[@container(min-width:56rem)]:grid-cols-[minmax(0,1fr)_20rem] [@container(min-width:56rem)]:gap-8')}>
+      <div className={cn('grid gap-6', !only && '[@container(min-width:56rem)]:grid-cols-[minmax(0,1fr)_21rem] [@container(min-width:56rem)]:gap-8')}>
         <div className="flex min-w-0 flex-col gap-4">
           <div>
             <MonthHead title={<ThingName thing={keyOf('month', month)}>{monthName(month, today)}</ThingName>} onStep={by => go(addMonths(month, by), null)} ends={[month <= first, month >= last]}>
               {month !== thisMonth && <HeadButton onClick={() => go(thisMonth, null, today)}>Today</HeadButton>}
             </MonthHead>
-            <p className="flex flex-wrap items-baseline gap-x-2">
+            {/* On a phone the words have a line of their own, one long, so longer ones do not push the month down. */}
+            <p className="flex flex-col [@container(min-width:40rem)]:flex-row [@container(min-width:40rem)]:items-baseline [@container(min-width:40rem)]:gap-2">
               <AnimatedNumber value={total.amount} format={GBP} className={cn(FIGURE, 'text-2xl')} />
-              <span aria-live="polite" className="text-sm text-muted-foreground">{total.words}</span>
+              <span aria-live="polite" className="text-xs text-muted-foreground [@container(min-width:19rem)]:text-sm">{total.words}</span>
             </p>
           </div>
 
           <div ref={page} role="grid" aria-label={`${monthName(month, today)}, day by day`} className="-mx-2">
             <WeekDays />
-            {weeks.map((week, row) => (
-              <div key={row} role="row" className="grid grid-cols-7">
-                {week.map((day, col) => {
-                  if (!day.date.startsWith(month)) return <span key={col} role="gridcell" />;
-                  const cell = cellOf(day, today, only);
-                  const look = shade.get(day.date) ?? null;
-                  // A run stops at the end of the month, where the next one takes it up.
-                  const like = (by: number) => { const other = week[col + by]; return look !== null && other !== undefined && other.date.startsWith(month) && look !== 'half' && shade.get(other.date) === look; };
-                  const pay = payOf(day);
-                  return (
-                    <button
-                      key={col}
-                      type="button"
-                      role="gridcell"
-                      data-day={day.date}
-                      aria-selected={day.date === picked}
-                      aria-current={day.date === today ? 'date' : undefined}
-                      aria-label={dayWords(day, today, only)}
-                      tabIndex={day.date === tabStop ? 0 : -1}
-                      onClick={() => press(day.date)}
-                      onKeyDown={e => move(e, day.date, col)}
-                      className={cn(SQUARE, 'min-h-[4.5rem] justify-start pb-2')}
-                    >
-                      <DayFace
-                        number={Number(day.date.slice(8))}
-                        look={look}
-                        joins={[like(-1), like(1)]}
-                        picked={day.date === picked ? [false, false] : null}
-                        today={day.date === today}
-                        quiet={isWeekend(day.date) || day.bankHoliday !== null}
-                      />
-                      {cell.figure && <span aria-hidden="true" className={cn('whitespace-nowrap text-xs leading-4 tabular-nums', LOOK[cell.figure.look])}>{cell.figure.text}</span>}
-                      <DayMarks
-                        marks={cell.marks}
-                        fades={day.pay?.landed === false ? pay : null}
-                        late={cell.late ? cell.marks.find(thing => thing !== pay) : undefined}
-                        done={cell.done}
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            ))}
+            {/* One height for every month, so nothing under it moves when the month does. */}
+            <div
+              key={month}
+              role="rowgroup"
+              className={cn(
+                'grid min-h-[30rem] auto-rows-fr [@container(min-width:40rem)]:min-h-[33rem]',
+                turn !== 0 && ['animate-in fade-in-0 duration-150 ease-[var(--ease-out-strong)]', turn > 0 ? 'motion-safe:slide-in-from-right-6' : 'motion-safe:slide-in-from-left-6'],
+              )}
+            >
+              {weeks.map((week, row) => (
+                <div key={row} role="row" className="grid grid-cols-7">
+                  {week.map((day, col) => {
+                    if (!day.date.startsWith(month)) return <span key={col} role="gridcell" />;
+                    const cell = cells.get(day.date)!;
+                    const look = shade.get(day.date) ?? null;
+                    // A run stops at the end of the month, where the next one takes it up.
+                    const like = (by: number) => { const other = week[col + by]; return look !== null && other !== undefined && other.date.startsWith(month) && look !== 'half' && shade.get(other.date) === look; };
+                    return (
+                      <button
+                        key={col}
+                        type="button"
+                        role="gridcell"
+                        data-day={day.date}
+                        aria-selected={day.date === picked}
+                        aria-haspopup="dialog"
+                        aria-current={day.date === today ? 'date' : undefined}
+                        aria-label={dayWords(day, today, only)}
+                        tabIndex={day.date === tabStop ? 0 : -1}
+                        onClick={e => { byKey.current = e.detail === 0; go(month, day.date); }}
+                        onKeyDown={e => move(e, day.date, col)}
+                        // Six weeks fit the height of five with nothing between the lines.
+                        className={cn(SQUARE, 'justify-start', weeks.length > 5 ? 'gap-0' : 'pb-2')}
+                      >
+                        <DayFace
+                          number={Number(day.date.slice(8))}
+                          look={look}
+                          joins={[like(-1), like(1)]}
+                          picked={null}
+                          today={day.date === today}
+                          quiet={isWeekend(day.date) || day.bankHoliday !== null}
+                        />
+                        {cell.figure && <span aria-hidden="true" className={cn('whitespace-nowrap text-xs leading-4 tabular-nums', LOOK[cell.figure.look])}>{cell.figure.text}</span>}
+                        <DayMarks
+                          marks={cell.marks}
+                          fades={cell.fades}
+                          late={cell.late}
+                          done={cell.done}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
@@ -174,9 +249,9 @@ export function MoneyCalendar({ today, only, unavailable }: {
                 ['due', has('due'), <span className={LOOK.due}>£</span>],
                 ['late', has('late'), <span className={LOOK.late}>£</span>],
                 ['in', has('in'), <span className={LOOK.in}>+£</span>],
-                ['bill paid', cells.some(c => c.done), <Check className="size-3 text-positive" strokeWidth={3} />, 'hidden [@container(min-width:40rem)]:flex'],
+                ['bill paid', drawn.some(c => c.done), <Check className="size-3 text-positive" strokeWidth={3} />, 'hidden [@container(min-width:40rem)]:flex'],
                 ['pay', !only && own.some(d => d.pay?.landed), <ThingFace thing={PAY} className="size-5" />],
-                ['pay expected', !only && own.some(d => d.pay?.landed === false), <ThingFace thing={PAY} className="size-5 opacity-50" />],
+                [usual ? 'expected' : 'pay expected', faded.length > 0, <ThingFace thing={usual ?? PAY} className="size-5 text-xs opacity-50" />],
                 ['day off', own.some(d => shade.get(d.date) === 'off'), <Swatch look="off" />],
                 ['half day off', own.some(d => shade.get(d.date) === 'half'), <Swatch look="half" />],
                 ['sick', own.some(d => shade.get(d.date) === 'sick'), <Swatch look="sick" />],
@@ -186,65 +261,76 @@ export function MoneyCalendar({ today, only, unavailable }: {
           </div>
         </div>
 
-        {(!only || month !== thisMonth) && (
-          <div ref={side} className="min-w-0 border-t border-border pt-4 [@container(min-width:56rem)]:border-l [@container(min-width:56rem)]:border-t-0 [@container(min-width:56rem)]:pl-8 [@container(min-width:56rem)]:pt-1">
-            {picked
-              ? <DayPanel key={picked} date={picked} today={today} onClose={close} />
-              : <Coming rows={comingUp(own, month, today, only)} month={month} today={today} />}
-          </div>
-        )}
+        {(!only || month !== thisMonth) && <Lists rows={monthLists(own, month, today, { ...everyday, only })} month={month} today={today} />}
       </div>
+
+      <AnimatePresence
+        initial={false}
+        // A day pressed while its bubble was leaving can lose the focus to it.
+        onExitComplete={() => { if (cursor && !open && document.activeElement === document.body) page.current?.querySelector<HTMLElement>(`[data-day="${cursor}"]`)?.focus(); }}
+      >
+        {openDay && <Dim key="dim" onPress={e => press.current(e)} />}
+        {openDay && <DayBubble key={openDay.date} day={openDay} today={today} grid={page} byKey={byKey.current} paymentOf={paymentOf} onClose={close} />}
+      </AnimatePresence>
     </section>
   );
 }
 
-const ROW_NOTE: Record<ComingRow['look'], string> = { pay: '', expected: ', expected', due: '', paid: '', late: ', late' };
+/** A list that scrolls by itself beside the month. */
+const SCROLLS = 'app-scroll min-w-0 [@container(min-width:56rem)]:-mx-2 [@container(min-width:56rem)]:overflow-y-auto [@container(min-width:56rem)]:px-2';
 
-/** Bills and pay in the order they land. */
-function Coming({ rows, month, today }: { rows: readonly ComingRow[]; month: string; today: string }) {
-  const { links, openThing } = useThings();
+/** The month's bills, pay and subscriptions, and the largest payments that are none of them. */
+function Lists({ rows: { coming, been, largest }, month, today }: { rows: ReturnType<typeof monthLists>; month: string; today: string }) {
+  const { links } = useThings();
+  const [top, setTop] = useState(storedTop);
+  const chooseTop = (next: string) => {
+    setTop(next);
+    try { localStorage.setItem(TOP_KEY, next); } catch { /* Storage may be off: kept for this visit only. */ }
+  };
+  const purchases = largest.slice(0, Number(top));
+  const long = purchases.length > Number(TOPS[0]);
   const over = month < today.slice(0, 7);
+  const all = links().view(keyOf('month', month))?.page.to;
+  const nothing = coming.length + been.length + largest.length === 0;
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <h3 className="text-base font-bold">{over ? 'Bills and pay' : 'Coming up'}</h3>
-      {rows.length === 0 && <p className="text-sm text-muted-foreground">{over ? 'No bills or pay seen.' : 'Nothing left to pay or land.'}</p>}
-      <ul className="app-scroll -mx-2 flex flex-col [@container(min-width:56rem)]:max-h-[32rem] [@container(min-width:56rem)]:overflow-y-auto">
-        {rows.map(({ key, date, thing, amount, look }) => (
-          <li key={key}>
-            <button type="button" onClick={() => openThing(thing ?? dayKey(date))} className={cn('flex min-h-14 w-full items-center gap-3 rounded-xl px-2 py-2 text-sm', PRESS, 'focus-visible:ring-inset')}>
-              <ThingFace thing={thing ?? PAY} className="size-9" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate font-medium">{look === 'pay' || look === 'expected' ? 'Pay' : links().brief(thing!)?.name ?? 'Bill'}</span>
-                <span className={cn('truncate text-xs', look === 'late' ? 'text-destructive' : 'text-muted-foreground')}>{date === today ? 'Today' : dayLabel(date)}{ROW_NOTE[look]}</span>
-              </span>
-              <span className={cn('shrink-0 font-bold tabular-nums', look === 'pay' && 'text-positive')}>{(look === 'pay' || look === 'expected') && '+'}{formatGBP(amount)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+    <div className="relative min-w-0 border-t border-border pt-4 [@container(min-width:56rem)]:border-l [@container(min-width:56rem)]:border-t-0">
+      {/* Beside the month it is as tall as the month, and long lists scroll, so the biggest purchases stay in sight: past five of them, in at least half. */}
+      <div className={cn('grid grid-cols-1 content-start gap-6 [@container(min-width:56rem)]:absolute [@container(min-width:56rem)]:inset-0 [@container(min-width:56rem)]:flex [@container(min-width:56rem)]:flex-col [@container(min-width:56rem)]:pl-8', largest.length > 0 && coming.length + been.length > 0 && '[@container(min-width:40rem)]:grid-cols-2')}>
+        {nothing && <p className="text-sm text-muted-foreground">{over ? 'No bills or pay seen.' : 'Nothing left to pay or land.'}</p>}
+        {coming.length + been.length > 0 && (
+          <div className={cn(SCROLLS, 'flex flex-col gap-4')}>
+            <List title="Coming up" rows={coming} today={today} />
+            <List title={over ? 'Bills and pay' : 'Paid so far'} rows={been} today={today} />
+          </div>
+        )}
+        {purchases.length > 0 && (
+          <div className={cn(SCROLLS, long ? '[@container(min-width:56rem)]:min-h-[50%] [@container(min-width:56rem)]:shrink-[99]' : '[@container(min-width:56rem)]:shrink-0')}>
+            <List title="Biggest purchases" rows={purchases} today={today}>
+              {largest.length > Number(TOPS[0]) && (
+                <Select value={top} onValueChange={chooseTop}>
+                  <SelectTrigger aria-label="How many to show" className="-my-2 mr-auto !min-h-11 w-auto shrink-0 gap-1 rounded-full border-transparent bg-transparent px-2 tabular-nums text-muted-foreground"><SelectValue /></SelectTrigger>
+                  <SelectContent>{TOPS.map(option => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent>
+                </Select>
+              )}
+              {all && <Link to={all} className={LINK}><span className="sr-only">See </span>All →</Link>}
+            </List>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
-/** The picked day, as its card shows it. */
-function DayPanel({ date, today, onClose }: { date: string; today: string; onClose: () => void }) {
-  const { links } = useThings();
-  const thing = dayKey(date);
-  const view = links().view(thing);
-  if (!view) return null;
+function List({ title, rows, today, children }: { title: string; rows: readonly ComingRow[]; today: string; children?: ReactNode }) {
+  if (rows.length === 0) return null;
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex items-start justify-between gap-2">
-        <div aria-live="polite" className="flex min-w-0 flex-col">
-          <h3 className="text-base font-bold">{date === today ? 'Today' : view.name}</h3>
-          <p className="flex flex-wrap items-baseline gap-x-2">
-            <span className={cn(FIGURE, 'text-2xl')}>{view.figure}</span>
-            <span className="text-sm text-muted-foreground">{view.note}</span>
-          </p>
-        </div>
-        <button type="button" aria-label="Back to what is coming up" onClick={onClose} className={cn('-mr-2 -mt-2 grid size-11 shrink-0 place-items-center rounded-full text-muted-foreground', PRESS)}><X className="size-4" aria-hidden="true" /></button>
-      </div>
-      <ThingDetails thing={thing} view={view} today={today} />
-    </div>
+    <section aria-label={title} className="flex min-w-0 flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-4"><h3 className="text-base font-bold">{title}</h3>{children}</div>
+      <ul className="-mx-2">
+        {rows.map(row => (
+          <li key={row.key}><MoneyRow row={row} line={[row.date === today ? 'Today' : dayLabel(row.date), ROW_NOTE[row.look]].filter(Boolean).join(', ')} /></li>
+        ))}
+      </ul>
+    </section>
   );
 }

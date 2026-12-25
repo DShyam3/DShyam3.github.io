@@ -6,6 +6,7 @@ describe('income paths', () => {
     expect(incomeSubFromPath('/finance/income')).toBe('');
     expect(incomeSubFromPath('/finance/income/payslips')).toBe('payslips');
     expect(incomeSubFromPath('/finance/income/breakdown')).toBe('breakdown');
+    expect(incomeSubFromPath(pathForIncome('tax-years'))).toBe('tax-years');
     expect(incomeSubFromPath(pathForIncome('people'))).toBe('people');
   });
 

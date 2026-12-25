@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, countFilters, defaultFor, nextFilters, revealFilters } from './facets';
+import { ALL, countFilters, defaultFor, filtersIn, filtersOut, nextFilters, revealFilters } from './facets';
 import type { CollectionRow, FacetDef } from './types';
 
 interface Item extends CollectionRow {
@@ -90,5 +90,20 @@ describe('countFilters', () => {
   it('counts any other option under what picking it would give', () => {
     expect(countFilters([resetting, ownedByDefault], revealed, 'category', 'tech'))
       .toEqual({ category: 'tech', owned: 'false' });
+  });
+});
+
+describe('filters in the address', () => {
+  const read = (search: string) => filtersIn([category, owned], new URLSearchParams(search));
+
+  it('takes what is on offer, and the default for the rest', () => {
+    expect(read('?category=tech&owned=true')).toEqual({ category: 'tech', owned: 'true' });
+    expect(read('?category=gone')).toEqual({ category: 'edc', owned: ALL });
+  });
+
+  it('comes back the same, with the defaults left out', () => {
+    expect(filtersOut([category, owned], { category: 'edc', owned: ALL })).toEqual({ category: null, owned: null });
+    expect(filtersOut([category, owned], { category: ALL, owned: 'true' })).toEqual({ category: ALL, owned: 'true' });
+    expect(read('?category=all')).toEqual({ category: ALL, owned: ALL });
   });
 });

@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { SPRING_PILL } from '@/theme/motion';
 import { AlertTriangle, ChevronDown, Clock } from 'lucide-react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip as RechartsTooltip } from 'recharts';
+import { useChoice } from '@/hooks/useChoice';
 import { cn } from '@/lib/utils';
 import {
   AVERAGE_YEAR_HOURS_INPUT,
@@ -226,7 +227,7 @@ export function YearInHours() {
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const sourcesPanelId = useId();
   const [input, setInput] = useState<YearHoursInput>(DHYAN_YEAR_HOURS_INPUT);
-  const [unit, setUnit] = useState<YearTimeUnit>('hours');
+  const [unit, setUnit] = useChoice<YearTimeUnit>('unit', UNITS.map((option) => option.unit), 'hours');
   const result = useMemo(() => yearHours(input), [input]);
   /** Hours as a figure in the chosen unit, unit named in full: "2,920 hours". */
   const inUnit = (hours: number) => `${amount(hoursIn(hours, unit))} ${unit}`;

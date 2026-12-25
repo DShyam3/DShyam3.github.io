@@ -18,6 +18,9 @@
  * ('external'). Only 'internal' changes a figure.
  */
 
+import { epochDay } from './dates';
+import { merchantPatternFor } from './merchant-category';
+
 /** Ledger amounts are positive for money spent and negative for money received. */
 export interface TransferCandidateTransaction {
   id: string;
@@ -71,6 +74,8 @@ export interface TransferCycle {
 }
 
 export const TRANSFER_MATCH_WINDOW_DAYS = 3;
+/** After this long without rows a card is no longer kept up, so its repayments are asked about. */
+const UNLANDED_DAYS = 60;
 
 /**
  * The graph-search budget for `findTransferCycles`. Simple-cycle counts can
@@ -383,6 +388,60 @@ export const findAutoInternalSingleLegs = (
     return left.transactionId.localeCompare(right.transactionId);
   });
   return candidates;
+};
+
+/**
+ * Payments to one of the owner's cards that the card does not show yet. A card kept by hand gets its rows with
+ * the next import, so until then its repayment has no other side and would read as spending. Where it went is
+ * said by at least two earlier payments worded the same from the same account, all paired with that one card.
+ * One the card never showed while it was up to date, such as a loan from the same bank, spoils the proof.
+ */
+export const findUnlandedCardPayments = (
+  transactions: readonly TransferCandidateTransaction[],
+  /** Every pair already known, confirmed or clear enough to link. */
+  pairs: readonly { outflowId: string; inflowId: string }[],
+  answeredIds: ReadonlySet<string>,
+  /** Rows the owner said are their own money, with no other side to pair. Found too: the card was still paid. */
+  internalIds: ReadonlySet<string> = new Set(),
+): (SingleLegTransferCandidate & { cardId: string })[] => {
+  const byId = new Map(transactions.map(tx => [tx.id, tx]));
+  const span = new Map<string, { first: string; last: string }>();
+  for (const { accountId, date } of transactions) {
+    if (accountId === null) continue;
+    const { first, last } = span.get(accountId) ?? { first: date, last: date };
+    span.set(accountId, { first: date < first ? date : first, last: date > last ? date : last });
+  }
+  const wording = (tx: TransferCandidateTransaction): string | null => {
+    const pattern = merchantPatternFor(tx.name);
+    return pattern && tx.accountId !== null ? `${tx.accountId}|${pattern}` : null;
+  };
+  const seen = new Map<string, { cards: Set<string>; times: number }>();
+  for (const { outflowId, inflowId } of pairs) {
+    const [outflow, inflow] = [byId.get(outflowId), byId.get(inflowId)];
+    const key = outflow && wording(outflow);
+    if (!key || !inflow?.accountId || !isCardRepayment(outflow, inflow)) continue;
+    const known = seen.get(key) ?? { cards: new Set<string>(), times: 0 };
+    known.cards.add(inflow.accountId);
+    known.times += 1;
+    seen.set(key, known);
+  }
+  const paired = new Set(pairs.map(pair => pair.outflowId));
+  const daysAfter = (date: string, days: number) => (epochDay(date) ?? 0) + days;
+  const cardOf = new Map<string, string>();
+  for (const [key, { cards, times }] of seen) if (times >= 2 && cards.size === 1) cardOf.set(key, [...cards][0]!);
+  for (const tx of transactions) {
+    const key = pence(tx.amount) > 0 && !paired.has(tx.id) && !internalIds.has(tx.id) ? wording(tx) : null;
+    const shown = key && span.get(cardOf.get(key) ?? '');
+    // The last few days are left out: one sent then may land after the card's newest row.
+    if (shown && tx.date >= shown.first && (epochDay(tx.date) ?? 0) < daysAfter(shown.last, -TRANSFER_MATCH_WINDOW_DAYS)) cardOf.delete(key!);
+  }
+  return transactions.flatMap(tx => {
+    if (pence(tx.amount) <= 0 || (answeredIds.has(tx.id) && !internalIds.has(tx.id))) return [];
+    const cardId = cardOf.get(wording(tx) ?? '');
+    const last = cardId && span.get(cardId)?.last;
+    if (!cardId || !last || tx.date <= last || (epochDay(tx.date) ?? Infinity) > daysAfter(last, UNLANDED_DAYS)) return [];
+    return [{ transactionId: tx.id, direction: 'out' as const, amount: pence(tx.amount) / 100, accountId: tx.accountId, date: tx.date, signals: [], cardId }];
+  });
 };
 
 interface DatedTransaction extends TransferCandidateTransaction {

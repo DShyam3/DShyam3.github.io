@@ -23,7 +23,7 @@ describe('needsYou', () => {
       ],
       fixes: [fix('refund_match'), fix('category_fix'), fix('category_fix'), fix('category_fix', 'Uncategorised')],
       rebalance: { fingerprint: 'drift', suggestions: [suggestion('Groceries')], netMonthlyDelta: 60 },
-      insights: [{ code: 'subscription_price_hike', fingerprint: 'hike', severity: 'warning', merchantName: 'Music', from: 10.99, to: 11.99, deltaPercent: 9, changedOn: '2026-12-01' }],
+      insights: [{ code: 'subscription_price_hike', fingerprint: 'hike', severity: 'warning', merchantName: 'Music', slug: 'music', from: 10.99, to: 11.99, deltaPercent: 9, changedOn: '2026-12-01' }],
     });
     expect(items.map(i => i.key)).toEqual(['over_budget', 'fixes', 'hike', 'no_budget', 'drift']);
     expect(items[1]).toMatchObject({ title: '3 payments to fix', detail: '1 refund to match and 2 categories to change', to: '/finance/spending/review?show=fixes' });
@@ -42,10 +42,11 @@ describe('needsYou', () => {
     const items = needsYou({
       ...none,
       alerts: [{ code: 'over_budget', severity: 'warning', overBy: 1 }],
-      insights: [{ code: 'fee_leak', fingerprint: 'fees', severity: 'info', total12m: 14.2, count: 1 }],
+      insights: [{ code: 'fee_leak', fingerprint: 'fees', severity: 'info', total12m: 14.2, count: 1, transactionIds: ['f1'] }],
     });
     expect(items.map(i => i.dismiss)).toEqual([undefined, 'fees']);
     expect(items[1].detail).toBe('1 currency, interest or bank fee in 12 months');
+    expect(items[1].things).toEqual(['payment:f1']);
   });
 
   it('gives each goal its own key', () => {
@@ -53,6 +54,12 @@ describe('needsYou', () => {
     const items = needsYou({ ...none, alerts: [goal('a'), goal('b')] });
     expect(items.map(i => i.key)).toEqual(['goal:a', 'goal:b']);
     expect(items[0].detail).toBe('Needs about 1 month, has 0');
+  });
+
+  it('puts a short emergency fund and its late goal on one line', () => {
+    const [item, ...others] = needsYou({ ...none, alerts: [{ code: 'emergency_fund_short', severity: 'critical', shortfall: 500, target: 8000, goalId: 'e', late: { monthsNeeded: 6, monthsAvailable: 3 } }] });
+    expect(others).toEqual([]);
+    expect(item).toMatchObject({ detail: '£500.00 under its £8,000.00 target. Needs about 6 months, has 3', things: ['goal:e'] });
   });
 
   it('names several drifted budgets together', () => {

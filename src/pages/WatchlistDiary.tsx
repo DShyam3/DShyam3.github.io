@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, List } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
@@ -14,6 +14,8 @@ import { YearReviewView } from '@/features/watchlist/components/diary/YearReview
 import { SectionFailure } from '@/features/watchlist/components/SectionFailure';
 import { WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
+import { useChoice } from '@/hooks/useChoice';
+import { tabAddress } from '@/lib/last-address';
 import { buildDiary, type DiaryRow } from '@/features/watchlist/diary';
 import { diaryQueryOptions } from '@/features/watchlist/diary-query';
 import { useWatchlist } from '@/features/watchlist/useWatchlist';
@@ -30,19 +32,20 @@ type DiaryMode = 'calendar' | 'list';
 
 export default function WatchlistDiary() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const tab: Tab = searchParams.get('tab') === 'year' ? 'year' : 'diary';
+  const { pathname } = useLocation();
+  const [tab, showTab] = useChoice<Tab>('tab', ['year'], 'diary');
   const setTab = (next: Tab) => {
     if (next === 'stats') {
-      navigate('/watchlist/facts');
+      navigate(tabAddress('/watchlist/facts', pathname));
       return;
     }
-    setSearchParams(next === 'year' ? { tab: 'year' } : {}, { replace: true });
+    showTab(next);
   };
-  const [diaryMode, setDiaryMode] = useState<DiaryMode>('calendar');
-  const [pickedYear, setPickedYear] = useState<number | null>(null);
-  const [pickedMonth, setPickedMonth] = useState<{ year: number; month: number } | null>(null);
-  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [diaryMode, setDiaryMode] = useChoice<DiaryMode>('mode', ['list'], 'calendar');
+  const [pickedMonth, setPickedMonth] = useChoice<string>('month', /^\d{4}-(0[1-9]|1[0-2])$/, '');
+  const [pickedDay, setPickedDay] = useChoice<string>('day', /^\d{4}-\d\d-\d\d$/, '');
+  const selectedDay = pickedDay || null;
+  const setSelectedDay = (day: string | null) => setPickedDay(day ?? '');
   const { isAdmin } = useAuth();
   const { watchlist, setWatchedDates } = useWatchlist();
   const queryClient = useQueryClient();
@@ -61,7 +64,8 @@ export default function WatchlistDiary() {
     [diary, selectedDay],
   );
   const years = useMemo(() => yearsWithData(records), [records]);
-  const year = pickedYear !== null && years.includes(pickedYear) ? pickedYear : years[0];
+  const [pickedYear, setPickedYear] = useChoice<string>('year', years.map(String), '');
+  const year = pickedYear ? Number(pickedYear) : years[0];
 
   const defaultMonth = useMemo(() => {
     const latest = diary.days[0]?.day;
@@ -73,7 +77,7 @@ export default function WatchlistDiary() {
     return { year: now.getFullYear(), month: now.getMonth() };
   }, [diary.days]);
 
-  const activeMonth = pickedMonth ?? defaultMonth;
+  const activeMonth = pickedMonth ? { year: Number(pickedMonth.slice(0, 4)), month: Number(pickedMonth.slice(5)) - 1 } : defaultMonth;
 
   const ratings = useMemo(() => {
     const things: RatedThing[] = [];
@@ -135,15 +139,14 @@ export default function WatchlistDiary() {
   const handleSelectDay = (day: string | null) => {
     setSelectedDay(day);
     if (day) {
-      const [y, m] = day.split('-').map(Number);
-      setPickedYear(y);
-      setPickedMonth({ year: y, month: m - 1 });
+      setPickedYear(day.slice(0, 4));
+      setPickedMonth(day.slice(0, 7));
     }
   };
 
   const handleMonthChange = (nextYear: number, nextMonth: number) => {
-    setPickedMonth({ year: nextYear, month: nextMonth });
-    if (years.includes(nextYear)) setPickedYear(nextYear);
+    setPickedMonth(`${nextYear}-${String(nextMonth + 1).padStart(2, '0')}`);
+    if (years.includes(nextYear)) setPickedYear(String(nextYear));
   };
 
   const toolbar = (
@@ -166,7 +169,7 @@ export default function WatchlistDiary() {
               variant="outline"
               size="sm"
               className="min-h-11 gap-2 rounded-full px-4 text-xs"
-              onClick={() => setDiaryMode((mode) => (mode === 'calendar' ? 'list' : 'calendar'))}
+              onClick={() => setDiaryMode(diaryMode === 'calendar' ? 'list' : 'calendar')}
             >
               {diaryMode === 'calendar' ? (
                 <>
@@ -211,9 +214,9 @@ export default function WatchlistDiary() {
                   year={year}
                   activeMonth={activeMonth.year === year ? activeMonth.month : undefined}
                   onYearChange={(nextYear) => {
-                    setPickedYear(nextYear);
+                    setPickedYear(String(nextYear));
                     setSelectedDay(null);
-                    setPickedMonth({ year: nextYear, month: 0 });
+                    setPickedMonth(`${nextYear}-01`);
                   }}
                   selectedDay={selectedDay}
                   onSelectDay={handleSelectDay}
@@ -232,7 +235,7 @@ export default function WatchlistDiary() {
                   years={years}
                   year={year}
                   onYearChange={(nextYear) => {
-                    setPickedYear(nextYear);
+                    setPickedYear(String(nextYear));
                     setSelectedDay(null);
                   }}
                   selectedDay={selectedDay}
@@ -254,7 +257,7 @@ export default function WatchlistDiary() {
             <div className="space-y-6">
               <label className="flex items-center gap-3 text-sm">
                 <span>Year</span>
-                <Select value={String(year)} onValueChange={(value) => setPickedYear(Number(value))}>
+                <Select value={String(year)} onValueChange={setPickedYear}>
                   <SelectTrigger className="h-11 w-32 rounded-lg">
                     <SelectValue />
                   </SelectTrigger>

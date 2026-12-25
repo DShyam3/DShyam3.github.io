@@ -6,6 +6,8 @@ import { SFTextformatSize } from '@/components/ui/sf-symbols';
 import { useDisplayMode } from '@/contexts/DisplayModeContext';
 import { Button } from '@/components/ui/button';
 import { useSiteNavLinks } from './navLinks';
+import { startAfresh } from '@/hooks/useScrollPlace';
+import { appAddress } from '@/lib/last-address';
 import { cn } from '@/lib/utils';
 import { socialIcons } from '@/components/icons/SocialIcons';
 import { SITE } from '@/config/site';
@@ -162,7 +164,13 @@ export function NavMenu({ className }: { className?: string }) {
             return (
               <Link
                 key={link.to}
-                to={link.to}
+                to={appAddress(link.to, location.pathname)}
+                // The address may stay the same, and then nothing else would close the panel.
+                onClick={active ? press => {
+                  startAfresh(link.to, location.pathname, press);
+                  setOpen(false);
+                  buttonRef.current?.focus();
+                } : undefined}
                 data-section={link.id}
                 style={accentStyle}
                 aria-current={active ? 'page' : undefined}

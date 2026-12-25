@@ -115,7 +115,7 @@ function ShopEdits({ slug }: { slug: string }) {
   return (
     <div className="flex flex-col gap-1 text-xs text-muted-foreground">
       <span>Always file under</span>
-      <CategorySelect label="Always file under" value={rule?.category ?? ''} onChange={save} options={categories} placeholder="No rule yet" className="!min-h-11 w-full rounded-lg text-sm text-foreground" />
+      <CategorySelect label="Always file under" value={rule?.category ?? ''} onChange={save} options={categories} like={{ text, moneyIn: false }} placeholder="No rule yet" className="!min-h-11 w-full rounded-lg text-sm text-foreground" />
     </div>
   );
 }

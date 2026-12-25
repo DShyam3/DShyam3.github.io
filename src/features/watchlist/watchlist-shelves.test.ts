@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
-import { libraryViewFromParams, withLibraryView, type LibraryView } from './watchlist-shelves';
+import { libraryViewFromParams, namesLibraryView, withLibraryView, type LibraryView } from './watchlist-shelves';
 
 const params = (search: string) => new URLSearchParams(search);
 
@@ -24,6 +24,12 @@ describe('library view in the address', () => {
     expect(libraryViewFromParams(address, 'all')).toEqual(view);
     // Written again, it is the same address: no navigation loop.
     expect(withLibraryView(address, view).toString()).toBe(address.toString());
+  });
+
+  it('takes a bare address as everything, and one that only opens a title as no change', () => {
+    expect(namesLibraryView(params(''))).toBe(true);
+    expect(namesLibraryView(params('shelf=upcoming'))).toBe(true);
+    expect(namesLibraryView(params('title=movie-7'))).toBe(false);
   });
 
   it('leaves defaults out and starts a plain visit from the last type picked', () => {

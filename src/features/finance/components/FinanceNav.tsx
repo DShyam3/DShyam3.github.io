@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Briefcase, Landmark, LayoutDashboard, Plus, Receipt, Target } from 'lucide-react';
+import { tabLink } from '@/hooks/useScrollPlace';
 import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
 import { SEG_BAR, SEG_OFF } from '../next/ui';
 import { sectionChunks } from '../section-chunks';
-import { pathForTab, SURFACES, type SurfaceKey } from '../surfaces';
+import { pathForSurface, pathForTab, SURFACES, type SurfaceKey } from '../surfaces';
 
 const ICON: Record<SurfaceKey, typeof LayoutDashboard> = {
   home: LayoutDashboard,
@@ -15,10 +16,14 @@ const ICON: Record<SurfaceKey, typeof LayoutDashboard> = {
   plan: Target,
 };
 
+/** Plan is one page: `/finance/plan/goals` is a link to a part of it. */
+const homeOf = ({ key, tabs }: (typeof SURFACES)[number]) => (key === 'plan' ? pathForSurface(key) : pathForTab(tabs[0]));
+
 const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
 /** The five sections as one pill across the top, on wide screens. The filled pill slides to the open one. */
 export function FinanceTopNav({ active }: { active: SurfaceKey }) {
+  const { pathname } = useLocation();
   const row = useRef<HTMLElement>(null);
   const pill = useRef<HTMLSpanElement>(null);
   useStretchyIndicator(row, pill, { axis: 'x', activeSelector: '[aria-current="page"]', activeKey: active });
@@ -31,7 +36,7 @@ export function FinanceTopNav({ active }: { active: SurfaceKey }) {
         return (
           <Link
             key={surface.key}
-            to={pathForTab(surface.tabs[0])}
+            {...tabLink(homeOf(surface), pathname, current)}
             onPointerEnter={() => sectionChunks[surface.tabs[0]]()}
             aria-current={current ? 'page' : undefined}
             className={cn(
@@ -50,6 +55,7 @@ export function FinanceTopNav({ active }: { active: SurfaceKey }) {
 
 /** The same five along the bottom, where the top pill does not fit, with Add under the thumb above them. */
 export function FinanceBottomNav({ active, onAdd }: { active: SurfaceKey; onAdd?: () => void }) {
+  const { pathname } = useLocation();
   return (
     <div className="relative">
     {onAdd && (
@@ -64,7 +70,7 @@ export function FinanceBottomNav({ active, onAdd }: { active: SurfaceKey; onAdd?
         return (
           <Link
             key={surface.key}
-            to={pathForTab(surface.tabs[0])}
+            {...tabLink(homeOf(surface), pathname, current)}
             aria-current={current ? 'page' : undefined}
             className={cn(
               'flex min-h-14 min-w-0 flex-col items-center justify-center gap-1 text-xs tracking-tight transition-colors',
@@ -93,6 +99,7 @@ export interface SubTab {
 
 /** The sub tabs under a section's title. One scrolling row on a phone. */
 export function FinanceSubNav({ label, tabs }: { label: string; tabs: readonly SubTab[] }) {
+  const { pathname } = useLocation();
   const row = useRef<HTMLElement>(null);
   const activeKey = tabs.find(t => t.active)?.key;
   // A tab opened from a link elsewhere can sit past the edge of the row.
@@ -111,7 +118,7 @@ export function FinanceSubNav({ label, tabs }: { label: string; tabs: readonly S
       {tabs.map(tab => (
         <Link
           key={tab.key}
-          to={tab.to}
+          {...tabLink(tab.to, pathname, tab.active)}
           onPointerEnter={tab.onPointerEnter}
           aria-current={tab.active ? 'page' : undefined}
           className={cn(

@@ -15,7 +15,8 @@ import { LINK } from '../ui';
 import { refundChoices } from './activity-model';
 import { PlainSelect } from './AddPaymentSheet';
 import type { FromPayment } from './BudgetsPage';
-import { CategorySelect, type CategoryOption } from './CategorySelect';
+import type { CategoryOption } from './categories';
+import { CategorySelect } from './CategorySelect';
 
 const row = 'flex items-start justify-between gap-4 border-b border-border py-3 text-sm';
 
@@ -118,6 +119,7 @@ export function PaymentPanel({ payment, guess, reimbursed, categories, onChange,
               value={unfiled ? '' : payment.category}
               onChange={category => onChange({ category })}
               options={categories}
+              like={{ text: payment.merchant || payment.name, moneyIn: payment.amount < 0, guess }}
               placeholder={guess ? `${guess}, guessed` : 'No category yet'}
             />
             {guess && (

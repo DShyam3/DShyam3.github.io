@@ -10,6 +10,24 @@ export function defaultFor<T extends CollectionRow>(facet: FacetDef<T>): string 
   return facet.defaultValue ?? (facet.includeAll === false ? facet.options[0]?.key : ALL);
 }
 
+/** The filters an address names. A facet it leaves out, or one no longer on offer, is on its default. */
+export function filtersIn<T extends CollectionRow>(facets: FacetDef<T>[], params: URLSearchParams): Record<string, string> {
+  return Object.fromEntries(
+    facets.map((facet) => {
+      const asked = params.get(facet.key);
+      const known = asked === ALL || facet.options.some((option) => option.key === asked);
+      return [facet.key, asked && known ? asked : defaultFor(facet)];
+    }),
+  );
+}
+
+/** The same filters as changes to the address, which leaves the defaults out. */
+export function filtersOut<T extends CollectionRow>(facets: FacetDef<T>[], filters: Record<string, string>): Record<string, string | null> {
+  return Object.fromEntries(
+    facets.map((facet) => [facet.key, filters[facet.key] === defaultFor(facet) ? null : filters[facet.key]]),
+  );
+}
+
 /**
  * The filters that keep one row in view, for a record picked in the command
  * palette. A facet with an All option goes to All; one without goes to the

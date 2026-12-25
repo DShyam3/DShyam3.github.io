@@ -38,7 +38,7 @@ const split = applyTransactionSplits(ledger, new Map([['t4', [{ category: 'Gifts
 
 const data = (more: Partial<LinkData> = {}): LinkData => ({
   today: '2026-12-22',
-  payments, ledger, bankOf: () => undefined, ownMoney: new Set(['t5']),
+  payments, ledger, bankOf: () => undefined, cardPayments: new Map(), cardsBehind: new Set(), ownMoney: new Set(['t5']),
   categoryLedger: split,
   accounts: [account('everyday', 'checking', 900), account('card', 'credit', -150, { creditLimit: 1000 }), account('saver', 'savings', 400)],
   bills: [
@@ -237,10 +237,18 @@ describe('days', () => {
   });
 
   it('says what is due, expected or booked on a day ahead', () => {
-    expect(links.view(dayKey('2026-12-24'))!.more).toContain('pay expected');
+    // Its square on the calendar says the pay too.
+    expect(links.view(dayKey('2026-12-24'))).toMatchObject({ note: 'pay expected', more: expect.stringContaining('£150.00 due') });
     expect(links.view(dayKey('2026-12-25'))!.more).toContain('Christmas Day');
     expect(links.view(dayKey('2026-12-29'))!.more).toContain('Christmas break');
     expect(links.view(dayKey('2027-01-03'))).toMatchObject({ figure: '£30.00', note: 'due', links: [keyOf('bill', 'b1')], page: { label: 'Open Bills' } });
+  });
+
+  it('says what usually leaves on a day ahead, and leads to it', () => {
+    const stream = ['2026-09-08', '2026-10-08', '2026-11-08', '2026-12-08'].map(date => ({ ...payments[0]!, id: `s${date}`, name: 'Example Stream', merchant: undefined, amount: 9, date }));
+    const repeating = buildLinks(data({ payments: [...payments, ...stream], ledger: [...ledger, ...stream] }));
+    expect(repeating.view(dayKey('2027-01-08'))).toMatchObject({ figure: '£9.00', note: 'expected', links: [keyOf('payment', 's2026-12-08')] });
+    expect(repeating.brief(dayKey('2027-01-08'))!.figure).toBe('£9.00 expected');
   });
 
   it('knows nothing about a date that is not one', () => {

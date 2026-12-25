@@ -1,7 +1,10 @@
 import { localCalendarDay } from '@/lib/finance/dates';
 import { calendarYearOf, sumPayslips, taxYearOf, type Payslip } from '@/lib/finance/payslip';
 import type { ParsedPayslip } from '@/lib/finance/payslip-parse';
+import { ukTaxYearLabel as taxYearLabel } from '@/lib/finance/uk-tax-years';
 import { taxMonthIndex } from './overview-model';
+
+export { taxYearLabel };
 
 export type Grouping = 'tax' | 'calendar' | 'employer';
 
@@ -40,7 +43,6 @@ export function summarise(slips: readonly Payslip[]): Summary {
   };
 }
 
-export const taxYearLabel = (year: number) => `${year}/${String(year + 1).slice(2)}`;
 
 const NO_EMPLOYER = 'No employer';
 

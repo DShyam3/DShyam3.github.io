@@ -56,15 +56,18 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { visibleLibraryFor } from '@/features/watchlist/library-state';
 import { tvSeedIdsOf } from '@/features/watchlist/wikidata-cache-query';
+import { useChoice, useSearchText, useShown } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { useToast } from '@/hooks/use-toast';
+import { recall, remember } from '@/lib/remember';
 import { cn } from '@/lib/utils';
 
 /** Postgres unique_violation: the film or show is already in this order. */
 const UNIQUE_VIOLATION = '23505';
 const COLLECTIONS_PER_BATCH = 20;
 
-type FranchiseCategory = 'all' | 'film-series' | 'tv-spinoffs' | 'orders' | 'library';
+const CATEGORIES = ['all', 'film-series', 'tv-spinoffs', 'orders', 'library'] as const;
+type FranchiseCategory = (typeof CATEGORIES)[number];
 type FranchiseProgress = 'all' | 'in-progress' | 'completed' | 'not-started' | 'stopped';
 type FranchiseSort = 'largest' | 'progress' | 'alphabetical';
 
@@ -81,6 +84,8 @@ const SORT_OPTIONS: readonly { key: FranchiseSort; label: string }[] = [
   { key: 'progress', label: 'Most watched' },
   { key: 'alphabetical', label: 'A–Z' },
 ];
+
+const OPEN_KEY = 'franchises:open';
 
 /** A collection's name and its films' titles, for the search box. */
 const collectionSearchText = (c: { name: string; films: { title: string }[] }) =>
@@ -103,16 +108,20 @@ export default function WatchlistFranchises() {
   const [selected, setSelected] = useState<{ id: string; category: 'Movies' | 'TV Shows' } | null>(null);
   const [previewEntry, setPreviewEntry] = useState<OrderEntryView | null>(null);
   const [ratingsTarget, setRatingsTarget] = useState<FranchiseRatingsTarget | null>(null);
-  const [collectionLimit, setCollectionLimit] = useState(COLLECTIONS_PER_BATCH);
-  const [categoryFilter, setCategoryFilter] = useState<FranchiseCategory>('all');
-  const [progressFilter, setProgressFilter] = useState<FranchiseProgress>('all');
-  const [sortBy, setSortBy] = useState<FranchiseSort>('largest');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [openCards, setOpenCards] = useState<Set<string>>(() => new Set());
+  const [collectionLimit, setCollectionLimit] = useShown('series', COLLECTIONS_PER_BATCH);
+  const [categoryFilter, setCategoryFilter] = useChoice<FranchiseCategory>('show', CATEGORIES, 'all');
+  const [progressFilter, setProgressFilter] = useChoice('progress', PROGRESS_OPTIONS.map((option) => option.key), 'all');
+  const [sortBy, setSortBy] = useChoice('sort', SORT_OPTIONS.map((option) => option.key), 'largest');
+  const [searchQuery, setSearchQuery] = useSearchText();
+  const [openCards, setOpenCards] = useState<Set<string>>(() => new Set(recall(OPEN_KEY)?.split(' ')));
+  // The library's own franchises are keyed by a typed name, which is never stored.
+  useEffect(() => {
+    remember(OPEN_KEY, [...openCards].filter((key) => !key.startsWith('custom:')).join(' ') || null);
+  }, [openCards]);
 
   // Searching asks TMDB for every matching collection, so it waits for a
   // pause in typing rather than asking on each key.
-  const [settledQuery, setSettledQuery] = useState('');
+  const [settledQuery, setSettledQuery] = useState(searchQuery);
   useEffect(() => {
     const timer = setTimeout(() => setSettledQuery(searchQuery), 250);
     return () => clearTimeout(timer);
@@ -992,7 +1001,7 @@ export default function WatchlistFranchises() {
               )}
               {hasMoreCollections && (
                 <div className="flex justify-center pt-1">
-                  <Button variant="outline" onClick={() => setCollectionLimit((prev) => prev + COLLECTIONS_PER_BATCH)}>
+                  <Button variant="outline" onClick={() => setCollectionLimit(collectionLimit + COLLECTIONS_PER_BATCH)}>
                     Show more film series
                   </Button>
                 </div>
