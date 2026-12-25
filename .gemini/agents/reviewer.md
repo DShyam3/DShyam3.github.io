@@ -28,7 +28,7 @@ Findings only. No praise, no summary of what the diff does.
 4. **Leanness.** A third implementation of an idea that exists twice. An
    abstraction that makes nothing smaller or easier to find. Documentation
    contradicting the tree -- `FEATURES.md` claiming something unbuilt, or a
-   `REHAUL_PLAN.md` line left in after the work landed.
+   `docs/<app>/PLAN.md` line left in after the work landed.
 
 ## Output
 

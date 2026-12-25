@@ -3,6 +3,7 @@ import { ArrowLeft, ChevronRight, MapPin, Plus, Search, Trash2 } from 'lucide-re
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { formatDayMonth } from '@/lib/format-date';
+import { useChoice } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { TravelJournalEditor, type JournalEdit } from './TravelJournalEditor';
 import { ItineraryLog, ItineraryRows } from './TravelItineraryList';
@@ -27,7 +28,6 @@ function dateRange({ start_date, end_date }: Pick<TravelTrip, 'start_date' | 'en
 }
 
 export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelectCity, selectedItemId, onSelectItem }: Props) {
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [logOpen, setLogOpen] = useState<boolean | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -35,6 +35,7 @@ export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelect
   const [error, setError] = useState('');
   const { askDelete, deleteDialog } = useDeleteConfirm();
   const { trips, visits, memories, itinerary } = journal.data;
+  const [selectedId, setSelectedId] = useChoice<string>('trip', trips.map(item => item.id), '');
   const trip = trips.find(item => item.id === selectedId);
   const availableCities = useMemo(() => [...new Map([...cities, ...visits, ...memories].map(city => [city.city_key, { country_code: city.country_code, city_key: city.city_key, city_name: city.city_name }])).values()], [cities, visits, memories]);
   const needle = query.trim().toLocaleLowerCase();
@@ -52,7 +53,7 @@ export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelect
   const unassigned = itinerary.filter(item => !item.trip_id && (!needle || matches(item.title, item.origin, item.destination))).sort(compareItineraryStart);
 
   function removeTrip(item: TravelTrip) {
-    askDelete({ name: item.title, returnFocusTo: () => heading.current, description: 'Removing this trip deletes its packing list. Detach its saved places, visits, memories and itinerary items first.', onConfirm: async () => { try { await journal.remove('trips', item); setSelectedId(null); } catch { setError('Could not remove this trip. Check for linked records, then try again.'); } } });
+    askDelete({ name: item.title, returnFocusTo: () => heading.current, description: 'Removing this trip deletes its packing list. Detach its saved places, visits, memories and itinerary items first.', onConfirm: async () => { try { await journal.remove('trips', item); setSelectedId(''); } catch { setError('Could not remove this trip. Check for linked records, then try again.'); } } });
   }
 
   const hasEntries = trips.length > 0 || itinerary.some(item => !item.trip_id);
@@ -61,7 +62,7 @@ export function TravelJournalWorkspace({ journal, isAdmin, cities = [], onSelect
   return <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-label="Travel trips and itineraries">
     <div className="flex flex-wrap items-center gap-3">
       {trip && <Button size="sm" variant="ghost" onClick={() => {
-        setSelectedId(null);
+        setSelectedId('');
         requestAnimationFrame(() => (document.getElementById(`trip-${trip.id}`) ?? heading.current)?.focus());
       }}><ArrowLeft aria-hidden="true" />All trips</Button>}
       <h2 ref={heading} data-travel-heading tabIndex={-1} className="min-w-0 flex-1 basis-44 text-xl font-bold">{trip?.title ?? 'Trips & memories'}</h2>

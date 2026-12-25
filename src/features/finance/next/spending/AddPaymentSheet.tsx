@@ -8,7 +8,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { toISODate } from '@/lib/finance/dates';
 import type { BankAccount, Goal, MockTransaction } from '../../finance-types';
 import { Seg } from '../ui';
-import { CategorySelect, type CategoryOption } from './CategorySelect';
+import type { CategoryOption } from './categories';
+import { CategorySelect } from './CategorySelect';
 
 const field = 'flex min-w-0 flex-col gap-1 text-xs text-muted-foreground';
 const NONE = 'none';
@@ -85,7 +86,7 @@ export function AddPaymentSheet({ day, open, onOpenChange, onAdd, categories, ba
           </div>
           <div className={field}>
             <span>Category</span>
-            <CategorySelect label="Category" value={category} onChange={setCategory} options={categories} />
+            <CategorySelect label="Category" value={category} onChange={setCategory} options={categories} like={{ text: name, moneyIn }} />
           </div>
           <PlainSelect label="Account" value={account} onChange={setAccount} none="No account" options={bankAccounts} />
           <PlainSelect label="Goal (optional)" value={goal} onChange={setGoal} none="No goal" options={goals} />

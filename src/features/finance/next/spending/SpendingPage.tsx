@@ -1,7 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { afterTyping } from '@/hooks/useChoice';
 import { toISODate } from '@/lib/finance/dates';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
@@ -13,12 +14,16 @@ import { FOCUS, MonthBars, PRESS, ShareBar, ThingFace } from '../links/pieces';
 import { addMonths, categoryKey, keyOf, monthName, type ThingKey } from '../links/things';
 import { PageHead } from '../PageHead';
 import { CARD, FIGURE, LINK, STACK } from '../ui';
-import { filterPayments, guessedCategories, monthRange, paymentMonths, wholeMonth, type PaymentFilter } from './activity-model';
-import { KINDS, PaymentList } from './PaymentList';
+import { ADDRESS_PARTS, filterAddress, filterPayments, guessedCategories, monthRange, paymentMonths, wholeMonth, type PaymentFilter } from './activity-model';
+import { KINDS, PaymentList, SORTS } from './PaymentList';
 import {
   carryText, categoryGroups, justThis, leftText, samePick, spendingView, spends,
   type CategoryGroup, type CategoryPick, type Shop,
 } from './spending-model';
+
+/** The parts of a link that are somebody's words. They are kept with the Back step, and taken out of the address. */
+const WORD_PARTS = ['q', 'category', 'shop'];
+type Words = Pick<PaymentFilter, 'query' | 'category' | 'shop'> & { profile: string | null };
 
 const SHOPS = 6;
 const MORE_SHOPS = 20;
@@ -30,7 +35,7 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
   /** How many things are waiting in Review. */
   toReview: number;
 }) {
-  const { mockTransactions: transactions, spendingLedger, budgetCategories, budgets, paymentSplits, transferExcludedIds, profiles } = useFinanceData();
+  const { mockTransactions: transactions, bankAccounts, spendingLedger, budgetCategories, budgets, paymentSplits, transferExcludedIds, profiles, profileId } = useFinanceData();
   const { categoryLedger, exclusionsUnreliable } = useSpendingLedger();
   const { links, openThing } = useThings();
   const today = toISODate(new Date());
@@ -41,36 +46,67 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
 
   /* ---- What is picked ---- */
   const months = useMemo(() => paymentMonths(transactions), [transactions]);
-  const latest = months.find(month => month <= thisMonth) ?? thisMonth;
+  // The month the page opened on. A payment added in a newer one does not move a list being read.
+  const [latest] = useState(() => months.find(month => month <= thisMonth) ?? thisMonth);
   const start: PaymentFilter = { query: '', category: null, shop: null, account: null, kind: 'all', sort: 'newest', ...monthRange(latest) };
-  // A link carries its view in the address. It is read once and dropped, so a refresh after changing a filter does not put it back.
-  const [params, setParams] = useSearchParams();
-  const linkedView = (): PaymentFilter => {
+  const navigate = useNavigate();
+  const { key, search, state } = useLocation();
+  const byBack = useNavigationType() === 'POP';
+  const { words: wrote, by } = (state ?? {}) as { words?: Words; by?: number };
+  /** Marks the addresses this page wrote itself. */
+  const me = useRef(Math.random());
+  const params = new URLSearchParams(search);
+  const askedView = (): PaymentFilter => {
+    // One person's shop is not looked for in another's payments.
+    const words = wrote?.profile === profileId ? wrote : undefined;
     const group = budgetCategories.find(c => c.id === params.get('group'));
     const category = params.get('category');
+    const account = params.get('account');
     const kind = KINDS.find(option => option.value === params.get('kind'))?.value ?? 'all';
     const everywhere = params.has('q') || params.has('shop') || kind !== 'all';
     return {
       ...start,
-      query: params.get('q') ?? '',
-      category: group ? { label: group.name, names: budgets.namesOf(group.id) } : category ? justThis(category) : null,
-      shop: params.get('shop'),
-      account: params.get('account'),
+      query: params.get('q') ?? words?.query ?? '',
+      category: group ? { label: group.name, names: budgets.namesOf(group.id) } : category ? justThis(category) : words?.category ?? null,
+      shop: params.get('shop') ?? words?.shop ?? null,
+      // One remembered from another profile, or since removed, would leave nothing to show.
+      account: bankAccounts.some(a => a.id === account) || transactions.some(tx => tx.accountId === account) ? account : null,
       kind,
-      ...(params.has('from') || params.has('to') ? { from: params.get('from'), to: params.get('to') } : everywhere ? { from: null, to: null } : null),
+      sort: SORTS.find(option => option.value === params.get('sort'))?.value ?? start.sort,
+      ...(params.has('from') || params.has('to') ? { from: params.get('from') || null, to: params.get('to') || null } : everywhere ? { from: null, to: null } : null),
     };
   };
-  const [filter, setFilter] = useState<PaymentFilter>(linkedView);
-  const change = (next: Partial<PaymentFilter>) => setFilter(now => ({ ...now, ...next }));
+  const [filter, setFilter] = useState<PaymentFilter>(askedView);
+  const putInAddress = (view: PaymentFilter) => {
+    const next = new URLSearchParams(window.location.search);
+    // Another view starts from its first rows.
+    for (const part of [...ADDRESS_PARTS, ...WORD_PARTS, 'show']) next.delete(part);
+    const { query, category, shop } = view;
+    const group = budgetCategories.find(c => samePick(category, { label: c.name, names: budgets.namesOf(c.id) }))?.id;
+    for (const [part, value] of Object.entries(filterAddress(view, start, group))) next.set(part, value);
+    const words: Words = { query, category: group ? null : category, shop, profile: profileId };
+    navigate({ search: next.toString() }, { replace: true, state: { by: me.current, ...((query || words.category || shop) && { words }) } });
+  };
+  const typing = useRef<(() => void) | undefined>();
+  useEffect(() => () => typing.current?.(), []);
+  const change = (next: Partial<PaymentFilter>) => {
+    const view = { ...filter, ...next };
+    setFilter(view);
+    typing.current?.();
+    if (next.query) typing.current = afterTyping(() => putInAddress(view), 250);
+    else putInAddress(view);
+  };
   const oldReviewLink = params.has('status');
   useEffect(() => {
-    if (oldReviewLink || !params.toString()) return;
-    // A card opened over this page can link back to it, with another view.
-    setFilter(linkedView());
-    setParams({}, { replace: true });
+    // Its own arrives after the page has moved on, and would take back what was typed since.
+    if (oldReviewLink || (by === me.current && !byBack)) return;
+    // Back, the tab pressed again, or a card opened over this page that links to it with another view.
+    const asked = askedView();
+    setFilter(now => (JSON.stringify(now) === JSON.stringify(asked) ? now : asked));
+    if (WORD_PARTS.some(part => params.has(part))) putInAddress(asked);
     // Only a new address is a new view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params]);
+  }, [key]);
 
   /* ---- What it comes to ---- */
   const month = wholeMonth(filter.from, filter.to);

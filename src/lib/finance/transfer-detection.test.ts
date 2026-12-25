@@ -5,6 +5,7 @@ import {
   findSingleLegTransferCandidates,
   findTransferCycles,
   findTransferPairCandidates,
+  findUnlandedCardPayments,
   isHighConfidenceTransferPair,
   TRANSFER_MATCH_WINDOW_DAYS,
   transferExcludedTransactionIds,
@@ -566,6 +567,43 @@ describe('findAutoInternalSingleLegs', () => {
       const rows = [tx({ id: 'x', amount: 10, name: 'From Jane - Chase' })];
       expect(findAutoInternalSingleLegs(rows, new Set(), { fullName: 'Jane' })).toEqual([]);
     });
+  });
+});
+
+describe('findUnlandedCardPayments', () => {
+  const pay = (id: string, date: string, more: Partial<TransferCandidateTransaction> = {}) => tx({ id, date, name: 'OTTER CARD 4021', amount: 80, accountType: 'checking', ...more });
+  const land = (id: string, date: string, more: Partial<TransferCandidateTransaction> = {}) => tx({ id, date, name: 'Thank you', amount: -80, accountId: 'card', accountType: 'credit', ...more });
+  const rows = [pay('p1', '2026-01-20'), land('l1', '2026-01-21'), pay('p2', '2026-02-20'), land('l2', '2026-02-21'), pay('p3', '2026-03-20')];
+  const pairs = [{ outflowId: 'p1', inflowId: 'l1' }, { outflowId: 'p2', inflowId: 'l2' }];
+  const answered = new Set(['p1', 'l1', 'p2', 'l2']);
+  const found = (more: TransferCandidateTransaction[] = rows, known = pairs, done = answered) => findUnlandedCardPayments(more, known, done).map(c => c.transactionId);
+
+  it('counts a card payment as own money before the card shows it, when two earlier ones did', () => {
+    expect(found()).toEqual(['p3']);
+    expect(found(rows, pairs.slice(0, 1))).toEqual([]);
+    expect(found(rows, pairs, new Set([...answered, 'p3']))).toEqual([]);
+  });
+
+  it('asks instead once the card has later rows, or when two cards share the wording', () => {
+    expect(found([...rows, land('buy', '2026-03-22', { amount: 12, name: 'Cafe' })])).toEqual([]);
+    expect(found(rows.map(row => (row.id === 'l2' ? { ...row, accountId: 'other-card' } : row)))).toEqual([]);
+  });
+
+  it('is not fooled by a loan from the same bank, unless the owner said that was theirs too', () => {
+    const loan = (id: string, date: string) => pay(id, date, { name: 'OTTER CARD LOAN 77', amount: 150 });
+    const both = [...rows, loan('n1', '2026-02-05'), loan('n2', '2026-03-22')];
+    expect(found(both)).toEqual([]);
+    expect(findUnlandedCardPayments(both, pairs, answered, new Set(['n1'])).map(c => [c.transactionId, c.cardId])).toEqual([['p3', 'card'], ['n2', 'card']]);
+    // One already answered as their own money still paid the card.
+    expect(findUnlandedCardPayments(rows, pairs, new Set([...answered, 'p3']), new Set(['p3'])).map(c => c.cardId)).toEqual(['card']);
+  });
+
+  it('stops once the card has had no rows for two months', () => {
+    expect(found([...rows, pay('p4', '2026-04-22'), pay('p5', '2026-04-23')])).toEqual(['p3', 'p4']);
+  });
+
+  it('says nothing about another shop, or the same words on another account', () => {
+    expect(found([...rows.slice(0, 4), pay('x', '2026-03-20', { name: 'OTTER CAFE' }), pay('y', '2026-03-20', { accountId: 'joint' })])).toEqual([]);
   });
 });
 

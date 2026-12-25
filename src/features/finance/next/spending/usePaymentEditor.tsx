@@ -6,7 +6,8 @@ import { useFinanceData } from '../../FinanceDataContext';
 import type { MockTransaction } from '../../finance-types';
 import { useThings } from '../links/context';
 import { guessedCategories } from './activity-model';
-import { useCategoryOptions, type CategoryOption } from './CategorySelect';
+import type { CategoryOption } from './categories';
+import { useCategoryOptions } from './CategorySelect';
 import { PaymentPanel } from './PaymentPanel';
 import { SplitSheet } from './SplitSheet';
 

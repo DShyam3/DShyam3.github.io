@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { AppIcon } from '@/components/ui/icon';
 import {
@@ -14,6 +14,7 @@ import {
   type SFSymbolComponent,
 } from '@/components/ui/sf-symbols';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
+import { tabLink } from '@/hooks/useScrollPlace';
 import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
 
@@ -50,6 +51,7 @@ const LIBRARY_SUB_VIEWS: {
 export function WatchlistNav({ current, className }: { current: WatchlistView; className?: string }) {
   const navRef = useRef<HTMLElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
+  const { pathname } = useLocation();
 
   useStretchyIndicator(navRef, pillRef, {
     axis: 'x',
@@ -83,7 +85,11 @@ export function WatchlistNav({ current, className }: { current: WatchlistView; c
               active && 'text-secondary-foreground hover:bg-transparent',
             )}
           >
-            <Link to={to} aria-current={active ? 'page' : undefined}>
+            <Link
+              // The tab already lit gives the plain page, also from a view inside it.
+              {...tabLink(to, pathname, active)}
+              aria-current={active ? 'page' : undefined}
+            >
               <span data-active={active ? 'true' : 'false'} className="t-pop-on-active hidden sm:inline-flex">
                 <AppIcon icon={Icon} active={active} className="h-4 w-4" />
               </span>
@@ -101,6 +107,7 @@ export function WatchlistNav({ current, className }: { current: WatchlistView; c
  * Keeps each view's dedicated URL working while keeping the top nav to four hubs.
  */
 export function LibrarySubNav({ current, className }: { current: LibrarySubView; className?: string }) {
+  const { pathname } = useLocation();
   return (
     <nav
       aria-label="Library views"
@@ -115,7 +122,7 @@ export function LibrarySubNav({ current, className }: { current: LibrarySubView;
         return (
           <Link
             key={view}
-            to={to}
+            {...tabLink(to, pathname)}
             aria-current={active ? 'page' : undefined}
             className={cn(
               't-press inline-flex min-h-9 flex-auto items-center justify-center gap-2 rounded-full px-0 text-xs min-[360px]:px-1 sm:flex-none sm:px-3 font-medium transition-colors',

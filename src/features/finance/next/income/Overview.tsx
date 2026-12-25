@@ -153,7 +153,10 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
         </section>
 
         <section aria-label="Where your pay goes" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-4 p-4 sm:p-6')}>
-          <h2 className="text-base font-bold">Where your pay goes</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-bold">Where your pay goes</h2>
+            <Link to={pathForIncome('tax-years')} className={LINK}>Tax by year →</Link>
+          </div>
           {shares.length ? (
             <ul className="flex flex-col gap-4 text-sm">
               {shares.map(row => (

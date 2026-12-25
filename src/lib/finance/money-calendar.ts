@@ -6,8 +6,9 @@
  * day to come goes by the schedule. A bill or a payday is on one of the two, never both.
  */
 import type { BalanceForecast } from './balance-forecast';
-import { scheduleBills, type BillEvidence } from './bill-schedule';
+import { evidenceOf, scheduleBills, type BillEvidence } from './bill-schedule';
 import { epochDay, isoOfEpochDay } from './dates';
+import type { ExpectedRepeat } from './expected-repeats';
 import { payslipsUnseen, type ReceivedPay } from './pay-received';
 import { paydaysAwaited } from './payday';
 import { recurringPayments } from './recurring-detection';
@@ -23,6 +24,20 @@ export interface DayBill {
   paymentId?: string;
 }
 
+/** Something that usually leaves on this day, with no bill to say so. Only on days to come. */
+export interface DayExpected {
+  id: string;
+  name: string;
+  /** What it was last time; for a card, what it owes now, and null after its next payment. */
+  amount: number | null;
+  /** Given back within days, so it costs nothing. */
+  comesBack: boolean;
+  /** The card it pays off. */
+  cardId?: string;
+  /** Its newest payment. */
+  paymentId: string;
+}
+
 export interface MoneyDay {
   date: string;
   /** Left that day, bills included. Transfers and refunded money are not in it. */
@@ -32,6 +47,8 @@ export interface MoneyDay {
   payments: string[];
   /** Late, then due, then paid. */
   bills: DayBill[];
+  /** Dearest first. In none of the figures here: `expectedOn` adds it up. */
+  expected: DayExpected[];
   /** Pay the bank had that day. Where the bank shows none, what a payslip or the schedule says. */
   pay: { amount: number; /** It has come: the bank shows it, or its payslip's day is over. */ landed: boolean; payslipId?: string } | null;
   /** What the current accounts hold after it, before any spending that is not a bill. Null for a day that has been, or too far off to say. */
@@ -45,6 +62,9 @@ export interface MoneyCalendarInput {
   /** Payments with transfers and refunds taken off. */
   ledger: readonly MockTransaction[];
   bills: readonly RecurringBill[];
+  repeats?: readonly ExpectedRepeat[];
+  /** What each card owes, by account id. */
+  owed?: ReadonlyMap<string, number>;
   evidence: BillEvidence;
   payslips: readonly { id: string; payDate: string; net: number }[];
   received: readonly ReceivedPay[];
@@ -74,7 +94,7 @@ export function moneyDays(from: string, to: string, input: MoneyCalendarInput): 
   const days = new Map<string, MoneyDay>();
   for (let day = first; day <= last; day += 1) {
     const date = isoOfEpochDay(day);
-    days.set(date, { date, out: 0, in: 0, payments: [], bills: [], pay: null, left: null, off: null, bankHoliday: input.bankHolidays[date] ?? null });
+    days.set(date, { date, out: 0, in: 0, payments: [], bills: [], expected: [], pay: null, left: null, off: null, bankHoliday: input.bankHolidays[date] ?? null });
   }
 
   const rows = input.ledger.filter(tx => {
@@ -104,6 +124,20 @@ export function moneyDays(from: string, to: string, input: MoneyCalendarInput): 
     const ticked = status === 'paid' && date >= month && !banked;
     const state = status === 'due' ? 'due' : status === 'overdue' && date >= lateFrom ? 'late' : ticked ? 'paid' : null;
     if (state) days.get(date)?.bills.push({ billId, amount, state });
+  }
+
+  const repeats = input.repeats ?? [];
+  const seen = evidenceOf(new Map(repeats.map(({ bill, candidate }) => [bill.id, candidate.payments])));
+  for (const { bill, candidate, cardId, comesBack, paymentId } of repeats) {
+    const toCome = scheduleBills([bill], today, to, today, seen).occurrences.filter(o => o.status === 'due');
+    toCome.forEach(({ date }, i) => days.get(date)?.expected.push({
+      id: bill.id,
+      name: bill.name,
+      amount: cardId === undefined ? candidate.amount : (i === 0 && input.owed?.get(cardId)) || null,
+      comesBack,
+      ...(cardId !== undefined && { cardId }),
+      paymentId,
+    }));
   }
 
   const expected = new Map(forecast.events.flatMap(event => (event.kind === 'pay' ? [[event.date, event.amount] as const] : [])));
@@ -139,12 +173,36 @@ export function moneyDays(from: string, to: string, input: MoneyCalendarInput): 
     out: day.out / 100,
     in: day.in / 100,
     bills: day.bills.sort((a, b) => ORDER[a.state] - ORDER[b.state] || b.amount - a.amount || byName(a.billId, b.billId)),
+    expected: day.expected.sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0) || byName(a.id, b.id)),
   }));
 }
 
 /** What is still to pay on a day, late bills included. */
 export const dueOn = (day: MoneyDay): number =>
   day.bills.reduce((sum, bill) => (bill.state === 'paid' ? sum : sum + pence(bill.amount)), 0) / 100;
+
+/** What usually leaves on a day beyond its bills. Money given back and card repayments cost nothing new. */
+export const expectedOn = (day: MoneyDay): number =>
+  day.expected.reduce((sum, item) => (item.comesBack || item.cardId !== undefined ? sum : sum + pence(item.amount ?? 0)), 0) / 100;
+
+export interface DayHeadline {
+  kind: 'late' | 'pay' | 'due' | 'spent' | 'expected' | 'card' | 'in';
+  amount: number;
+}
+
+/** The one figure a day is known by, in its square, its bubble and its card alike: what needs doing, then pay, then what went, then what may go. */
+export function dayHeadline(day: MoneyDay): DayHeadline | null {
+  const [due, usual] = [dueOn(day), expectedOn(day)];
+  const toCards = day.expected.reduce((sum, item) => (item.cardId === undefined ? sum : sum + pence(item.amount ?? 0)), 0) / 100;
+  if (day.bills.some(bill => bill.state === 'late')) return { kind: 'late', amount: due };
+  if (day.pay) return { kind: 'pay', amount: day.pay.amount };
+  if (due > 0) return { kind: 'due', amount: (pence(due) + pence(usual)) / 100 };
+  if (day.out > 0) return { kind: 'spent', amount: day.out };
+  if (usual > 0) return { kind: 'expected', amount: usual };
+  // Spent already, so it is only named where nothing else is.
+  if (toCards > 0) return { kind: 'card', amount: toCards };
+  return day.in > 0 ? { kind: 'in', amount: day.in } : null;
+}
 
 /** Six whole weeks round a month, Monday first: always enough to hold it and the Monday after. */
 export function monthWeeks(month: string): string[][] {

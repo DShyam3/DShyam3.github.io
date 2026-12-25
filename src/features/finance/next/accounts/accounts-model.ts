@@ -91,6 +91,12 @@ export function linksByBank(connections: readonly TrueLayerConnection[], now: nu
   return byBank;
 }
 
+/** Whether the bank keeps an account up to date. Only accounts it made, ids `tl_`, can be. */
+export const feedOf = (account: BankAccount, link: BankLink | undefined): 'linked' | 'stopped' | 'hand' =>
+  (!account.id.startsWith('tl_') ? 'hand' : link && link.state !== 'stopped' ? 'linked' : 'stopped');
+
+export const FEED_WORDS = { linked: 'Linked', stopped: 'Not updating', hand: 'By hand' } as const;
+
 /** For a row: `stopped 2 Dec`, `renew soon`, or nothing. */
 export const linkNote = (link: BankLink | undefined): string =>
   link?.state === 'stopped' ? `stopped ${formatDayMonth(link.endsAt)}` : link?.state === 'soon' ? 'renew soon' : '';

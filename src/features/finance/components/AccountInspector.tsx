@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import type { BankAccount, MockTransaction } from '../finance-types';
 import { useFinanceData } from '../FinanceDataContext';
 import { limitUse, Onward, RenewLine } from '../next/accounts/BankList';
-import { compact, kindOf, owedWord, plural, pounds, type BankLink } from '../next/accounts/accounts-model';
+import { compact, FEED_WORDS, feedOf, kindOf, owedWord, plural, pounds, type BankLink } from '../next/accounts/accounts-model';
 import { FOCUS, PRESS, ShareBar, ThingLink } from '../next/links/pieces';
 import { useThings } from '../next/links/context';
 import { PaymentRow } from '../next/links/ThingCard';
@@ -37,6 +37,8 @@ interface AccountInspectorProps {
   /** The open account, or undefined for a shut card. */
   account: BankAccount | undefined;
   link: BankLink | undefined;
+  /** False until the bank connections have been read. */
+  linksKnown: boolean;
   onRenew: (connectionId: string) => void;
   renewing: boolean;
   saving: boolean;
@@ -63,7 +65,7 @@ export function AccountInspector({ account, focusIfGone, onClose, ...rest }: Acc
   );
 }
 
-function AccountBody({ account, link, onRenew, renewing, saving, onEdit, onToggleClosed, onDelete }: Omit<AccountInspectorProps, 'account' | 'focusIfGone' | 'onClose'> & { account: BankAccount }) {
+function AccountBody({ account, link, linksKnown, onRenew, renewing, saving, onEdit, onToggleClosed, onDelete }: Omit<AccountInspectorProps, 'account' | 'focusIfGone' | 'onClose'> & { account: BankAccount }) {
   const { mockTransactions, recurrings, investmentHoldings, transferExcludedIds, unloaded } = useFinanceData();
   const { ledger, exclusionsUnreliable } = useSpendingLedger();
   const { id, type } = account;
@@ -90,7 +92,14 @@ function AccountBody({ account, link, onRenew, renewing, saving, onEdit, onToggl
   const { tenure } = summary;
   const issuer = account.issuer.trim();
 
-  const facts: [string, string | null | undefined | false][] = [
+  const feed = feedOf(account, link);
+  const updated = account.closedOn || (!linksKnown && feed !== 'hand') ? null
+    : feed === 'linked' ? 'By your bank'
+      : feed === 'stopped' ? <span className="text-chart-4">{link?.endsAt ? `Not since ${formatDayMonth(link.endsAt)}` : FEED_WORDS.stopped}</span>
+        : FEED_WORDS.hand;
+
+  const facts: [string, ReactNode][] = [
+    ['Updated', updated],
     ['Sort code', account.sortCode?.replace(/(\d{2})(\d{2})(\d{2})/, '$1-$2-$3')],
     [type === 'credit' ? 'Card' : 'Account', account.accountNumberLast4 && `••${account.accountNumberLast4}`],
     ['Interest', account.interestRate != null && `${account.interestRate}% AER`],

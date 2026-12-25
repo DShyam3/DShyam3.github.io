@@ -272,3 +272,11 @@ export function isAppActive(app: AppManifest, pathname: string): boolean {
   if (base === '/') return clean === '/';
   return clean === base || clean.startsWith(`${base}/`);
 }
+
+/** Whether `pathname` opens a page of `app`, rather than "not found". */
+export function hasRoute(app: AppManifest, pathname: string): boolean {
+  const clean = normalizePath(pathname).toLowerCase();
+  return clean === app.basePath
+    || (app.wildcard === true && isAppActive(app, clean))
+    || app.subRoutes?.some((route) => route.path === clean) === true;
+}

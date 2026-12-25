@@ -2,8 +2,11 @@ import type { ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MARK_SHAPE } from '../../components/MerchantAvatar';
+import { formatGBP } from '../../utils/calculations';
+import { useThings } from '../links/context';
 import { PRESS, ThingFace } from '../links/pieces';
-import type { ThingKey } from '../links/things';
+import { dayKey, splitKey, type ThingKey } from '../links/things';
+import { PAY, type ComingRow } from './calendar-model';
 
 /** What every calendar in Finance is drawn with, so a month and a day look the same wherever they are. */
 
@@ -78,7 +81,11 @@ export function Strip({ look, joins: [before, after], small }: {
   );
 }
 
-export const SQUARE = cn('relative flex !min-w-0 flex-col items-center gap-1 rounded-xl pt-1 text-center focus-visible:z-10', PRESS);
+export const SQUARE = cn(
+  'relative flex !min-w-0 flex-col items-center gap-1 rounded-xl pt-1 text-center focus-visible:z-10',
+  // What the marks stand on, which the ring between them is drawn in.
+  '[--under:hsl(var(--card))] [@media(hover:hover)_and_(pointer:fine)]:hover:[--under:hsl(var(--muted))]', PRESS,
+);
 
 /** The inside of a day: the bar it is on, and its number in the middle of it, always in the same place. */
 export function DayFace({ number, look, joins, picked, today, bold, quiet }: {
@@ -96,31 +103,63 @@ export function DayFace({ number, look, joins, picked, today, bold, quiet }: {
     <>
       {look && <Strip look={look} joins={joins} />}
       {picked && <Strip look="picked" joins={picked} />}
-      <span aria-hidden="true" className="relative grid h-10 place-items-center">
+      <span aria-hidden="true" data-face className="relative grid h-10 place-items-center">
         <span className={cn('grid size-8 place-items-center rounded-full text-sm tabular-nums', today ? 'bg-primary font-bold text-primary-foreground' : bold ? 'font-bold' : quiet && !look && 'text-muted-foreground')}>{number}</span>
       </span>
     </>
   );
 }
 
-/** What lands on a day, under its number: two logos, or one and how many more. */
+/** What lands on a day, under its number: up to three pictures in one stack, the first on top. */
 export function DayMarks({ marks, fades, late, done }: {
   marks: readonly ThingKey[];
-  /** The mark that is only expected. */
-  fades?: ThingKey | null;
-  /** The mark ringed as late. */
-  late?: ThingKey;
+  /** The marks that are only expected. */
+  fades?: readonly ThingKey[];
+  /** The marks ringed as late. */
+  late?: readonly ThingKey[];
   done?: boolean;
 }) {
   if (marks.length === 0) return null;
   return (
     <span aria-hidden="true" className="flex items-center gap-1">
-      {marks.slice(0, marks.length > 2 ? 1 : 2).map(thing => (
-        <ThingFace key={thing} thing={thing} className={cn(MARK_SHAPE, 'size-5 text-xs [@container(min-width:40rem)]:size-6', thing === fades && 'opacity-50', thing === late && 'ring-2 ring-destructive')} />
-      ))}
-      {marks.length > 2 && <span className={cn(MARK_SHAPE, 'grid h-5 place-items-center bg-muted px-1 text-xs font-medium [@container(min-width:40rem)]:h-6')}>+{marks.length - 1}</span>}
+      <span className="isolate flex">
+        {marks.map((thing, i) => (
+          // Its own ground, or a faded mark would show the one under it.
+          <span
+            key={thing}
+            style={{ zIndex: marks.length - i }}
+            className={cn(MARK_SHAPE, 'relative bg-[--under]', late?.includes(thing) ? 'ring-2 ring-destructive' : marks.length > 1 && 'ring-2 ring-[color:var(--under)]', i > 0 && '-ml-3 [@container(min-width:19rem)]:-ml-2')}
+          >
+            <ThingFace thing={thing} className={cn('size-5 text-xs [@container(min-width:40rem)]:size-6', fades?.includes(thing) && 'opacity-50')} />
+          </span>
+        ))}
+      </span>
       {done && <Check className="hidden size-3 text-positive [@container(min-width:40rem)]:block" strokeWidth={3} />}
     </span>
+  );
+}
+
+export const ROW_NOTE: Record<ComingRow['look'], string> = {
+  pay: '', paid: '', due: '', late: 'late', expected: 'expected', repeat: 'expected', back: 'comes back', card: 'card payment, expected',
+};
+
+/** One bill, payment or payday in a list: its picture, its name over a quiet line, and what it came to. Opens its card. */
+export function MoneyRow({ row: { date, thing, name, amount, look }, line }: { row: ComingRow; line: string }) {
+  const { links, openThing } = useThings();
+  const own = thing && splitKey(thing)?.kind !== 'payslip' ? links().brief(thing)?.name ?? 'Bill' : 'Pay';
+  return (
+    <button type="button" onClick={() => openThing(thing ?? dayKey(date))} className={cn('flex min-h-11 w-full items-center gap-3 rounded-xl px-2 py-1 text-sm', PRESS, 'focus-visible:ring-inset')}>
+      <ThingFace thing={thing ?? PAY} className="size-8 text-xs" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className="truncate font-medium">{name ?? own}</span>
+          {amount !== null && (
+            <span className={cn('shrink-0 tabular-nums', look === 'back' ? 'text-muted-foreground' : 'font-bold', look === 'pay' && 'text-positive')}>{(look === 'pay' || look === 'expected') && '+'}{formatGBP(amount)}</span>
+          )}
+        </span>
+        {line && <span className={cn('truncate text-xs', look === 'late' ? 'text-destructive' : 'text-muted-foreground')}>{line}</span>}
+      </span>
+    </button>
   );
 }
 

@@ -10,7 +10,8 @@ import { formatDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import type { MockTransaction } from '../../finance-types';
 import { formatGBP } from '../../utils/calculations';
-import { CategorySelect, type CategoryOption } from './CategorySelect';
+import type { CategoryOption } from './categories';
+import { CategorySelect } from './CategorySelect';
 
 interface DraftPart {
   key: number;
@@ -77,7 +78,7 @@ export function SplitSheet({ payment, saved, categories, open, onOpenChange, onS
             <li key={part.key} className="flex flex-wrap items-end gap-2 border-b border-border py-3 first:pt-0">
               <div className="flex min-w-0 grow basis-52 flex-col gap-1">
                 <span className="text-xs text-muted-foreground">Part {i + 1} category</span>
-                <CategorySelect label={`Part ${i + 1} category`} value={part.category} onChange={category => patch(part.key, { category })} options={options} />
+                <CategorySelect label={`Part ${i + 1} category`} value={part.category} onChange={category => patch(part.key, { category })} options={options} like={{ text: payment.merchant || payment.name, moneyIn: payment.amount < 0 }} />
               </div>
               <label className="flex w-28 grow flex-col gap-1 text-xs text-muted-foreground sm:grow-0">
                 Amount £

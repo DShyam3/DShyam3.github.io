@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
 import type { BankAccount, TrueLayerConnection } from '../../finance-types';
 import { priceOf } from '../../utils/calculations';
-import { accountTail, bankLink, compact, datedPoints, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, rateOf, spacedMilestones, splitWords, typedBalance, wholeCash } from './accounts-model';
+import { accountTail, bankLink, compact, datedPoints, feedOf, linkNote, linksByBank, linkSentence, milestoneLabel, pounds, rateOf, spacedMilestones, splitWords, typedBalance, wholeCash } from './accounts-model';
 
 const NOW = Date.parse('2026-12-23T12:00:00Z');
 const connection = (id: string, provider_name: string, consent_expires_at: string | null, created_at?: string): TrueLayerConnection => ({
@@ -66,6 +66,16 @@ describe('bank links', () => {
       connection('later', 'uk-ob-barclays', '2027-03-01T00:00:00Z'), connection('first', 'Barclays Personal', '2026-12-30T00:00:00Z'), connection('none', 'Barclays', null),
     ], NOW);
     expect([...links].map(([key, link]) => [key, link.connectionId])).toEqual([['barclays', 'first']]);
+  });
+});
+
+describe('feedOf', () => {
+  const account = (id: string): BankAccount => ({ id, name: 'Everyday', type: 'checking', issuer: 'Lark', balance: 1, annualFee: 0 });
+  const link = (end: string) => bankLink(connection('c', 'Lark', end), NOW);
+  it('says who keeps an account up to date', () => {
+    const [ok, soon, stopped] = ['2027-03-01T00:00:00Z', '2026-12-30T00:00:00Z', '2026-12-01T00:00:00Z'].map(link);
+    expect([ok, soon, stopped, undefined].map(l => feedOf(account('tl_1'), l))).toEqual(['linked', 'linked', 'stopped', 'stopped']);
+    expect(feedOf(account('a_1'), ok)).toBe('hand');
   });
 });
 

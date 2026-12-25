@@ -24,6 +24,7 @@ export type FinanceInsight =
       amount: number;
       date: string;
       count: number;
+      transactionIds: string[];
     }
   | {
       code: 'fee_leak';
@@ -31,12 +32,15 @@ export type FinanceInsight =
       severity: 'info';
       total12m: number;
       count: number;
+      /** Newest first. */
+      transactionIds: string[];
     }
   | {
       code: 'subscription_price_hike';
       fingerprint: string;
       severity: 'warning';
       merchantName: string;
+      slug: string;
       from: number;
       to: number;
       deltaPercent: number;
@@ -47,6 +51,7 @@ export type FinanceInsight =
       fingerprint: string;
       severity: 'info';
       merchantName: string;
+      slug: string;
       amount: number;
       daysUntilRenewal: number;
       nextExpectedDate: string;
@@ -76,9 +81,9 @@ export function deriveFinanceInsights(
   const insights: FinanceInsight[] = [];
 
   // 1. Duplicate same-day charges in the last 30 days (amount >= £5)
-  const dupeBuckets = new Map<string, { merchantName: string; amount: number; date: string; count: number }>();
+  const dupeBuckets = new Map<string, { merchantName: string; amount: number; date: string; transactionIds: string[] }>();
   let feeTotal12m = 0;
-  let feeCount12m = 0;
+  const fees: InsightTransaction[] = [];
 
   for (const tx of transactions) {
     if (tx.amount <= 0) continue;
@@ -88,7 +93,7 @@ export function deriveFinanceInsights(
 
     if (age <= 365 && FEE_LEAK_PATTERN.test(tx.name)) {
       feeTotal12m += tx.amount;
-      feeCount12m += 1;
+      fees.push(tx);
     }
 
     if (age <= 30 && tx.amount >= 5) {
@@ -97,20 +102,20 @@ export function deriveFinanceInsights(
       const key = `${slug}|${tx.date}|${Math.round(tx.amount * 100)}`;
       const existing = dupeBuckets.get(key);
       if (existing) {
-        existing.count += 1;
+        existing.transactionIds.push(tx.id);
       } else {
         dupeBuckets.set(key, {
           merchantName: canonicalMerchantName(tx.merchant || tx.name),
           amount: round2(tx.amount),
           date: tx.date,
-          count: 1,
+          transactionIds: [tx.id],
         });
       }
     }
   }
 
   for (const [key, bucket] of dupeBuckets) {
-    if (bucket.count < 2) continue;
+    if (bucket.transactionIds.length < 2) continue;
     const fingerprint = `insight:dupe:${key}`;
     if (dismissedFingerprints.has(fingerprint)) continue;
     insights.push({
@@ -120,7 +125,8 @@ export function deriveFinanceInsights(
       merchantName: bucket.merchantName,
       amount: bucket.amount,
       date: bucket.date,
-      count: bucket.count,
+      count: bucket.transactionIds.length,
+      transactionIds: bucket.transactionIds,
     });
   }
 
@@ -138,6 +144,7 @@ export function deriveFinanceInsights(
             fingerprint,
             severity: 'warning',
             merchantName: sub.canonicalName,
+            slug: sub.slug,
             from: latestChange.from,
             to: latestChange.to,
             deltaPercent: latestChange.deltaPercent,
@@ -161,6 +168,7 @@ export function deriveFinanceInsights(
           fingerprint,
           severity: 'info',
           merchantName: sub.canonicalName,
+          slug: sub.slug,
           amount: sub.currentAmount,
           daysUntilRenewal: sub.daysUntilRenewal,
           nextExpectedDate: sub.nextExpectedDate,
@@ -178,7 +186,8 @@ export function deriveFinanceInsights(
         fingerprint,
         severity: 'info',
         total12m: round2(feeTotal12m),
-        count: feeCount12m,
+        count: fees.length,
+        transactionIds: fees.sort((a, b) => b.date.localeCompare(a.date)).map(tx => tx.id),
       });
     }
   }

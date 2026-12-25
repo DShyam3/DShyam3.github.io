@@ -24,7 +24,8 @@ describe('deriveFinanceInsights', () => {
       '2026-12-09',
     );
 
-    expect(insights.some(i => i.code === 'duplicate_charge')).toBe(true);
+    expect(insights.find(i => i.code === 'duplicate_charge')).toMatchObject({ count: 2, transactionIds: ['d1', 'd2'] });
+    expect(insights.find(i => i.code === 'fee_leak')).toMatchObject({ count: 1, transactionIds: ['f1'] });
     expect(insights.some(i => i.code === 'fee_leak' && i.total12m === 12.4)).toBe(true);
     expect(insights.some(i => i.code === 'subscription_price_hike' && i.merchantName === 'Spotify')).toBe(true);
   });

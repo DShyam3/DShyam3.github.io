@@ -97,6 +97,7 @@ export function useFinanceAlerts(today: string, review?: ReviewLists): FinanceAl
         currentAmount: g.currentAmount,
         monthlyContribution: g.monthlyContribution ?? 0,
         targetDate: g.targetDate || '',
+        isEmergencyFund: g.isEmergencyFund,
       })),
       // The rate in force today, not the one the debt was opened at: a card
       // whose promotional 0% has ended is charging its standard rate now.

@@ -25,6 +25,21 @@ export interface PaymentFilter {
   sort: PaymentSort;
 }
 
+/** The parts of a view of the payments an address may hold: ids, fixed choices and dates. */
+export const ADDRESS_PARTS = ['group', 'account', 'kind', 'sort', 'from', 'to'] as const;
+
+/**
+ * Those parts, without the ones the page opens with. The dates go in with a kind of payment, because a link
+ * to one without dates means every month. `group` is the budget category picked, where one was.
+ */
+export const filterAddress = ({ account, kind, sort, from, to }: PaymentFilter, start: PaymentFilter, group?: string): Partial<Record<(typeof ADDRESS_PARTS)[number], string>> => ({
+  ...(group && { group }),
+  ...(account && { account }),
+  ...(kind !== start.kind && { kind }),
+  ...(sort !== start.sort && { sort }),
+  ...((kind !== start.kind || from !== start.from || to !== start.to) && { from: from ?? '', to: to ?? '' }),
+});
+
 type Splits = ReadonlyMap<string, readonly SplitPart[]>;
 type Guesses = ReadonlyMap<string, string>;
 

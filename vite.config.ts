@@ -265,6 +265,7 @@ export default defineConfig(({ mode }) => {
     test: {
       include: ["src/**/*.test.ts"],
       environment: "node",
+      setupFiles: ["src/test-date.ts"],
     },
     build: {
       // Fonts always ship as files. Doto's subsets fall under the 4 kB inline

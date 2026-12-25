@@ -96,7 +96,7 @@ function ThingBody({ thing, trail, onBack, heading }: {
 
 const nothing = () => {};
 
-/** All of a card under its name and figure. A day in the calendar shows it too, where there is no month to pick and nothing to delete. */
+/** All of a card under its name and figure. */
 export function ThingDetails({ thing, view, today, onPick = nothing, onGone = nothing }: { thing: ThingKey; view: ThingView; today: string; onPick?: (month: string) => void; onGone?: () => void }) {
   const { bars, share, parts, payments } = view;
   const { kind } = splitKey(thing)!;

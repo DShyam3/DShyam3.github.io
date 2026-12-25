@@ -1,4 +1,5 @@
 import { taxYearOf, type Payslip } from './payslip';
+import { UK_RULES_NOW, ukTaxRules } from './uk-tax-years';
 
 /**
  * What the pension is on course to be worth.
@@ -110,16 +111,16 @@ export const annualPensionContribution = (
   employerPercent: number,
 ): number => round2(grossSalary * ((personalPercent + employerPercent) / 100));
 
-/** 2026/27 full UK new State Pension weekly rate (£/week). */
-export const UK_STATE_PENSION_WEEKLY = 241.3;
-/** 2026/27 full UK new State Pension annual rate (52 weeks, in today's money). */
+/** Full UK new State Pension weekly rate (£/week), this tax year. */
+export const UK_STATE_PENSION_WEEKLY = UK_RULES_NOW.statePensionWeekly;
+/** Full UK new State Pension annual rate (52 weeks, in today's money). */
 export const UK_STATE_PENSION_ANNUAL = round2(UK_STATE_PENSION_WEEKLY * 52);
 /** Minimum National Insurance qualifying years to receive any new State Pension. */
 export const UK_STATE_PENSION_MIN_YEARS = 10;
 /** Qualifying years needed for the full new State Pension. */
 export const UK_STATE_PENSION_FULL_YEARS = 35;
-/** 2025/26–2026/27 UK NI Lower Earnings Limit (£/year) to earn a qualifying year. */
-export const UK_NI_LOWER_EARNINGS_LIMIT = 6_500;
+/** UK NI Lower Earnings Limit (£/year) to earn a qualifying year, this tax year. */
+export const UK_NI_LOWER_EARNINGS_LIMIT = UK_RULES_NOW.lowerEarningsLimit;
 /** UK Lump Sum Allowance: maximum 25% tax-free cash across private pensions. */
 export const UK_PENSION_LUMP_SUM_ALLOWANCE = 268_275;
 /** Pot size at which 25% reaches the £268,275 Lump Sum Allowance (£1,073,100). */
@@ -158,7 +159,7 @@ export const ukPrivatePensionAccessAge = (birthYear: number | null): number => {
   return 57;
 };
 
-/** Pro-rata 2026/27 UK new State Pension estimate from NI qualifying years (0–35). */
+/** Pro-rata UK new State Pension estimate from NI qualifying years (0–35). */
 export const ukStatePensionEstimate = (qualifyingYears: number): StatePensionEstimate => {
   const clamped = Number.isFinite(qualifyingYears)
     ? Math.max(0, Math.min(UK_STATE_PENSION_FULL_YEARS, Math.floor(qualifyingYears)))
@@ -185,7 +186,7 @@ export const ukTaxFreeLumpSum = (pot: number): number =>
 
 /**
  * Counts distinct UK tax years in `payslips` whose combined gross pay meets the
- * NI Lower Earnings Limit (£6,500/yr). Only sees years with stored payslips —
+ * year's NI Lower Earnings Limit. Only sees years with stored payslips —
  * earlier jobs and NI credits are not visible here.
  */
 export const qualifyingNiYearsFromPayslips = (
@@ -198,8 +199,8 @@ export const qualifyingNiYearsFromPayslips = (
     grossByTaxYear.set(ty, (grossByTaxYear.get(ty) ?? 0) + Math.max(0, p.gross));
   }
   let qualifying = 0;
-  for (const totalGross of grossByTaxYear.values()) {
-    if (totalGross >= UK_NI_LOWER_EARNINGS_LIMIT) qualifying += 1;
+  for (const [year, totalGross] of grossByTaxYear) {
+    if (totalGross >= ukTaxRules(year).lowerEarningsLimit) qualifying += 1;
   }
   return qualifying;
 };

@@ -240,7 +240,7 @@ export function PersonFilmographyDialog({
                     items={group.items}
                     isTv={(item) => item.category === 'TV Shows'}
                     renderGrid={(subset) => (
-                      <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {subset.map((item) => {
                           const label = statusLabel(item);
                           const isTv = item.category === 'TV Shows';
@@ -307,7 +307,7 @@ export function PersonFilmographyDialog({
                       items={upcomingNotInLibrary}
                       isTv={(c) => c.mediaType === 'tv'}
                       renderGrid={(subset) => (
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {subset.map(renderTmdbCreditCard)}
                         </div>
                       )}
@@ -320,7 +320,7 @@ export function PersonFilmographyDialog({
                       items={otherNotInLibrary}
                       isTv={(c) => c.mediaType === 'tv'}
                       renderGrid={(subset) => (
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {subset.map(renderTmdbCreditCard)}
                         </div>
                       )}

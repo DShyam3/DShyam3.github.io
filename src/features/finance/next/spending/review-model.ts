@@ -5,6 +5,7 @@ import { matchesCategoryRule, type CategoryRule } from '@/lib/finance/category-r
 import { canonicalMerchantName } from '@/lib/finance/merchant';
 import { merchantPatternFor, unfiledMerchants, wordsAfterBankWording, type UnfiledMerchant } from '@/lib/finance/merchant-category';
 import { logoKey, payeeMark, type PayeeMark } from '@/lib/finance/payee-mark';
+import { parsePayee } from '@/lib/finance/people';
 import { isUncategorisedTransaction } from '@/lib/finance/review';
 import {
   findCrossCurrencyTransferCandidates, findSingleLegTransferCandidates, findTransferCycles, findTransferPairCandidates,
@@ -13,13 +14,18 @@ import {
 } from '@/lib/finance/transfer-detection';
 import type { TransactionFix } from '@/lib/finance/tx-fixes';
 import type { MockTransaction } from '../../finance-types';
+import { FRIENDS, OWN_MONEY, type CategoryOption } from './categories';
 
 /* ---- No category ---- */
 
 export interface UnfiledShop extends UnfiledMerchant {
   key: string;
-  /** What the classifier made of most of its payments. */
+  /** What the classifier made of most of its payments, or Friends for a person. */
   guess?: string;
+  /** Its payments still to file. */
+  ids: string[];
+  /** Money going to a card company from an account that is not a card. */
+  paysCard: boolean;
 }
 
 export interface Unfiled {
@@ -29,6 +35,9 @@ export interface Unfiled {
   loose: number;
 }
 
+/** Not what a card company charges for: a fee or interest is spending. */
+const CARD_COMPANY = /^(?!.*\b(?:fees?|interest|charges?)\b).*\b(?:barclaycard|american\s+express|amex|mbna|capital\s+one|vanquis|credit\s+card)\b/i;
+
 const shopKey = (pattern: string, direction: string): string => `${direction}:${pattern}`;
 
 export function unfiledShops(
@@ -36,23 +45,44 @@ export function unfiledShops(
   /** Rows answered elsewhere: own money, possible transfers and split payments. */
   answered: ReadonlySet<string>,
   guesses: ReadonlyMap<string, string>,
+  /** Card accounts: money leaving one is a purchase, not a repayment. */
+  cards: ReadonlySet<string> = new Set(),
 ): Unfiled {
   const open = transactions.filter(tx => isUncategorisedTransaction(tx) && !answered.has(tx.id));
   const votes = new Map<string, Map<string, number>>();
+  const payments = new Map<string, MockTransaction[]>();
   for (const tx of open) {
+    const key = shopKey(merchantPatternFor(tx.merchant || tx.name), tx.amount > 0 ? 'spend' : 'income');
+    payments.set(key, [...(payments.get(key) ?? []), tx]);
     const guess = guesses.get(tx.id);
     if (!guess) continue;
-    const key = shopKey(merchantPatternFor(tx.merchant || tx.name), tx.amount > 0 ? 'spend' : 'income');
     const tally = votes.get(key) ?? new Map<string, number>();
     votes.set(key, tally.set(guess, (tally.get(guess) ?? 0) + 1));
   }
+  const onCard = (tx: MockTransaction) => cards.has(tx.bankAccountId || tx.accountId || '');
   const shops = unfiledMerchants(open, answered).map(shop => {
     const key = shopKey(shop.pattern, shop.direction);
     const [best] = [...(votes.get(key) ?? [])].sort((a, b) => b[1] - a[1]);
-    return { ...shop, key, guess: best?.[0] };
+    const rows = payments.get(key) ?? [];
+    return {
+      ...shop,
+      key,
+      guess: best?.[0] ?? (rows.every(tx => parsePayee(tx, onCard(tx))) ? FRIENDS : undefined),
+      ids: rows.map(tx => tx.id),
+      paysCard: shop.direction === 'spend' && rows.every(tx => !onCard(tx) && CARD_COMPANY.test(tx.merchant || tx.name)),
+    };
   });
   return { shops, payments: open.length, loose: open.length - shops.reduce((sum, shop) => sum + shop.count, 0) };
 }
+
+/** What a shop's payments can be filed as: a category, or the owner's own money, which is neither spending nor income. */
+export const choicesFor = (shop: UnfiledShop, categories: readonly CategoryOption[]): CategoryOption[] => [
+  ...categories,
+  { name: OWN_MONEY, label: shop.paysCard ? 'Paying my credit card' : 'My own money', group: shop.direction === 'spend' ? 'not spending' : 'not income' },
+];
+
+/** What to put first in that list. */
+export const likeOf = (shop: UnfiledShop) => ({ text: shop.example, moneyIn: shop.direction === 'income', guess: shop.paysCard ? OWN_MONEY : shop.guess });
 
 /* ---- No logo ---- */
 

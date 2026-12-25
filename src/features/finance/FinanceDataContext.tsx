@@ -56,6 +56,7 @@ import { heldByGoals } from '@/lib/finance/goal-plan';
 import { applyTransactionSplits, liveSplits, type SplitPart, type StoredSplitPart } from '@/lib/finance/tx-splits';
 import {
   findAutoInternalSingleLegs,
+  findUnlandedCardPayments,
   findTransferPairCandidates,
   isHighConfidenceTransferPair,
   TRANSFER_MATCH_WINDOW_DAYS,
@@ -1624,26 +1625,20 @@ function useProvideFinanceData() {
   }, [isAdmin]);
 
   const decideTransferSingleLeg = async (
-    transactionId: string,
+    transactionId: string | readonly string[],
     verdict: SingleLegVerdict,
   ): Promise<boolean> => {
     if (!isAdmin || !profileId) return false;
+    const ids = new Set(typeof transactionId === 'string' ? [transactionId] : transactionId);
     // onConflict matches idx_finance_transfer_single_legs_profile_transaction.
-    const decision: StoredSingleLegDecision = {
-      id: `transfer_single_${transactionId}`,
-      transactionId,
-      verdict,
-      decidedAt: new Date().toISOString(),
-    };
+    const decidedAt = new Date().toISOString();
+    const decisions = [...ids].map((id): StoredSingleLegDecision => ({ id: `transfer_single_${id}`, transactionId: id, verdict, decidedAt }));
     const { error } = await supabase
       .from('finance_transfer_single_legs')
-      .upsert({
-        id: decision.id,
-        profile_id: profileId,
-        transaction_id: transactionId,
-        verdict,
-        decided_at: decision.decidedAt,
-      }, { onConflict: 'profile_id,transaction_id' });
+      .upsert(
+        decisions.map(({ id, transactionId: transaction_id }) => ({ id, profile_id: profileId, transaction_id, verdict, decided_at: decidedAt })),
+        { onConflict: 'profile_id,transaction_id' },
+      );
     if (error) {
       toast({
         title: 'Could not save that',
@@ -1652,7 +1647,7 @@ function useProvideFinanceData() {
       });
       return false;
     }
-    showSavedChange('transfer_single_legs', () => setTransferSingleLegs(prev => [...prev.filter(d => d.transactionId !== transactionId), decision]), fetchTransferSingleLegs);
+    showSavedChange('transfer_single_legs', () => setTransferSingleLegs(prev => [...prev.filter(d => !ids.has(d.transactionId)), ...decisions]), fetchTransferSingleLegs);
     toast({
       title: verdict === 'internal'
         ? 'Counted as a move between your own accounts'
@@ -3415,7 +3410,7 @@ function useProvideFinanceData() {
   // The site owner's name says "own money" only on the owner's own profile.
   const paymentSplits = useMemo(() => liveSplits(mockTransactions, storedSplits), [mockTransactions, storedSplits]);
   const isSelfProfile = profiles.some(p => p.id === profileId && p.isSelf);
-  const { autoTransferLinks, autoInternalSingleLegs, mlCategorised, classifier, excludedIds } = useMemo(() => {
+  const { autoTransferLinks, unlandedCardPayments, autoInternalSingleLegs, mlCategorised, classifier, excludedIds } = useMemo(() => {
     const accountsById = new Map(bankAccounts.map(a => [a.id, a]));
     const linkedIds = new Set<string>();
     for (const link of transferLinks) {
@@ -3454,11 +3449,20 @@ function useProvideFinanceData() {
       answeredIds.add(pair.inflowId);
     }
     for (const decision of transferSingleLegs) answeredIds.add(decision.transactionId);
-    const autoInternals = findAutoInternalSingleLegs(candidateTxs, answeredIds, {
+    const unlanded = findUnlandedCardPayments(
+      candidateTxs,
+      [...transferLinks.map(l => ({ outflowId: l.outflowTransactionId, inflowId: l.inflowTransactionId })), ...highConfidencePairs],
+      // "Not a transfer" on its pair is an answer too.
+      new Set([...answeredIds, ...transferDismissals.map(d => d.outflowTransactionId)]),
+      new Set(transferSingleLegs.flatMap(d => (d.verdict === 'internal' ? [d.transactionId] : []))),
+    );
+    const unasked = unlanded.filter(payment => !answeredIds.has(payment.transactionId));
+    for (const payment of unasked) answeredIds.add(payment.transactionId);
+    const autoInternals = [...unasked, ...findAutoInternalSingleLegs(candidateTxs, answeredIds, {
       fullName: isSelfProfile ? SITE.name : undefined,
       accountNames: bankAccounts.map(a => a.name),
       accountIssuers: bankAccounts.map(a => a.issuer ?? ''),
-    });
+    })];
 
     const excludedIds = transferExcludedTransactionIds(
       transferLinks,
@@ -3473,7 +3477,7 @@ function useProvideFinanceData() {
     // Train local in-browser ML classifier on categorised non-transfer rows
     const classifier = trainTransactionClassifier(withoutTransfers);
     const mlCategorised = applyMlCategories(withoutTransfers, classifier, 0.85);
-    return { autoTransferLinks: highConfidencePairs, autoInternalSingleLegs: autoInternals, mlCategorised, classifier, excludedIds };
+    return { autoTransferLinks: highConfidencePairs, unlandedCardPayments: unlanded, autoInternalSingleLegs: autoInternals, mlCategorised, classifier, excludedIds };
   }, [mockTransactions, bankAccounts, transferLinks, transferDismissals, transferSingleLegs, isSelfProfile, paymentSplits]);
 
   const spendingLedger = useMemo(() => applyTransactionNetting(mlCategorised, transactionNetting), [mlCategorised, transactionNetting]);
@@ -3583,6 +3587,7 @@ function useProvideFinanceData() {
     decideTransferSingleLeg,
     undoTransferSingleLeg,
     autoTransferLinks,
+    unlandedCardPayments,
     autoInternalSingleLegs,
     transactionNetting,
     transactionNettingAvailable,

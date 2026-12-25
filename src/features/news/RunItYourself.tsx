@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Cpu } from 'lucide-react';
 import { PillSwitch } from '@/features/finance/components/PillSwitch';
+import { useChoice, useShown } from '@/hooks/useChoice';
 import { cn } from '@/lib/utils';
 import {
   formatBillions,
@@ -177,17 +178,17 @@ export function RunItYourself({ models, arenaByKey, devices, loading }: {
   devices: readonly InventoryDevice[];
   loading: boolean;
 }) {
-  const [scope, setScope] = useState<Scope>('mine');
-  const [display, setDisplay] = useState<DisplayMode>('visual');
-  const [selectedMachineIdx, setSelectedMachineIdx] = useState(0);
-  const [shown, setShown] = useState(PAGE);
+  const [scope, setScope] = useChoice<Scope>('models', ['all'], 'mine');
+  const [display, setDisplay] = useChoice<DisplayMode>('sizes', ['table'], 'visual');
+  const [shown, setShown] = useShown('fits', PAGE);
 
   const machines = useMemo(
     () => devices.map(parseMachine).filter((machine): machine is Machine => machine !== null),
     [devices],
   );
 
-  const safeMachineIdx = selectedMachineIdx < machines.length ? selectedMachineIdx : 0;
+  const [machineId, setMachineId] = useChoice<string>('machine', machines.map((machine) => machine.id), '');
+  const safeMachineIdx = Math.max(0, machines.findIndex((machine) => machine.id === machineId));
   const activeMachine = machines[safeMachineIdx] ?? null;
 
   const candidates = useMemo(() => {
@@ -283,7 +284,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading }: {
                   selected={idx === safeMachineIdx}
                   selectable={machines.length > 1 && display === 'visual'}
                   runnableCount={runnableCounts[idx] ?? 0}
-                  onSelect={() => { setSelectedMachineIdx(idx); setShown(PAGE); }}
+                  onSelect={() => { setMachineId(machine.id); setShown(PAGE); }}
                 />
               ))}
             </ul>
@@ -384,7 +385,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading }: {
                   );
                 })}
               </ul>
-              <ShowMore shown={shown} total={visible.length} noun="models" onMore={() => setShown((n) => n + PAGE)} />
+              <ShowMore shown={shown} total={visible.length} noun="models" onMore={() => setShown(shown + PAGE)} />
             </>
           ) : (
             <>
@@ -430,7 +431,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading }: {
                   </tbody>
                 </table>
               </div>
-              <ShowMore shown={shown} total={visible.length} noun="models" onMore={() => setShown((n) => n + PAGE)} />
+              <ShowMore shown={shown} total={visible.length} noun="models" onMore={() => setShown(shown + PAGE)} />
             </>
           )}
         </>

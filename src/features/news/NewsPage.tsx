@@ -5,6 +5,7 @@ import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { CategoryBar } from '@/components/ui/bar-list';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PillSwitch } from '@/features/finance/components/PillSwitch';
+import { useChoice, useShown } from '@/hooks/useChoice';
 import { formatRelativeTime } from '@/lib/format-date';
 import { safeHref } from '@/lib/safe-url';
 import { cn } from '@/lib/utils';
@@ -187,10 +188,10 @@ function Leaderboard({ benchmarks, models, loading }: {
   models: readonly AiModelRow[];
   loading: boolean;
 }) {
-  const [mode, setMode] = useState<LeaderboardMode>('bars');
-  const [benchmark, setBenchmark] = useState<BenchmarkId>('text');
-  const [filter, setFilter] = useState<LicenceFilter>('all');
-  const [shown, setShown] = useState<number>(PAGE.leaderboard);
+  const [mode, setMode] = useChoice<LeaderboardMode>('scores', LEADERBOARD_MODES.map((option) => option.key), 'bars');
+  const [benchmark, setBenchmark] = useChoice<BenchmarkId>('benchmark', BENCHMARK_OPTIONS.map((option) => option.key), 'text');
+  const [filter, setFilter] = useChoice<LicenceFilter>('licence', LICENCE_FILTERS.map((option) => option.key), 'all');
+  const [shown, setShown] = useShown('ranked', PAGE.leaderboard);
   const priced = useMemo(() => catalogueByKey(models), [models]);
 
   const filteredActive = useMemo(
@@ -322,7 +323,7 @@ function Leaderboard({ benchmarks, models, loading }: {
               </tbody>
             </table>
           </div>
-          <ShowMore shown={shown} total={unified.length} noun="models" onMore={() => setShown((n) => n + PAGE.leaderboard)} />
+          <ShowMore shown={shown} total={unified.length} noun="models" onMore={() => setShown(shown + PAGE.leaderboard)} />
         </>
       )}
     </NewsSection>
@@ -334,8 +335,7 @@ function Headlines({ items, sources, loading }: {
   sources: readonly NewsSourceRow[];
   loading: boolean;
 }) {
-  const [sourceFilter, setSourceFilter] = useState<string>('all');
-  const [shown, setShown] = useState<number>(PAGE.headlines);
+  const [shown, setShown] = useShown('headlines', PAGE.headlines);
   const sourceName = useMemo(() => new Map(sources.map((s) => [s.id, s.name])), [sources]);
 
   const topSources = useMemo(() => {
@@ -348,6 +348,7 @@ function Headlines({ items, sources, loading }: {
       .slice(0, 5)
       .map(([id, count]) => ({ id, name: sourceName.get(id) ?? id, count }));
   }, [items, sourceName]);
+  const [sourceFilter, setSourceFilter] = useChoice<string>('source', topSources.map((source) => source.id), 'all');
 
   const filtered = useMemo(
     () => (sourceFilter === 'all' ? items : items.filter((item) => item.source_id === sourceFilter)),
@@ -479,7 +480,7 @@ function Headlines({ items, sources, loading }: {
             </ul>
           )}
 
-          <ShowMore shown={shown} total={filtered.length} noun="headlines" onMore={() => setShown((n) => n + PAGE.headlines)} />
+          <ShowMore shown={shown} total={filtered.length} noun="headlines" onMore={() => setShown(shown + PAGE.headlines)} />
         </div>
       )}
     </NewsSection>
@@ -491,7 +492,7 @@ function NewModels({ recent, arenaByKey, loading }: {
   arenaByKey: Map<string, ArenaScoreRow>;
   loading: boolean;
 }) {
-  const [shown, setShown] = useState<number>(PAGE.models);
+  const [shown, setShown] = useShown('catalogue', PAGE.models);
 
   return (
     <NewsSection
@@ -545,7 +546,7 @@ function NewModels({ recent, arenaByKey, loading }: {
               );
             })}
           </ul>
-          <ShowMore shown={shown} total={recent.length} noun="models" onMore={() => setShown((n) => n + PAGE.models)} />
+          <ShowMore shown={shown} total={recent.length} noun="models" onMore={() => setShown(shown + PAGE.models)} />
         </div>
       )}
     </NewsSection>

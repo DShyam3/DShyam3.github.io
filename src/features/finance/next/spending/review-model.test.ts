@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { logoKey, payeeMark } from '@/lib/finance/payee-mark';
 import type { TransactionFix } from '@/lib/finance/tx-fixes';
 import type { BankAccount, MockTransaction } from '../../finance-types';
-import { isFixToFiled, logoPrompt, possibleTransfers, recentQuestions, refiles, rulesByUse, shopOfKey, shopsWithoutLogo, unfiledShops } from './review-model';
+import { OWN_MONEY } from './categories';
+import { choicesFor, isFixToFiled, likeOf, logoPrompt, possibleTransfers, recentQuestions, refiles, rulesByUse, shopOfKey, shopsWithoutLogo, unfiledShops } from './review-model';
 
 const tx = (id: string, amount: number, rest: Partial<MockTransaction> = {}): MockTransaction => ({
   id, date: '2026-12-10', amount, name: 'Harris Barbers', category: '', isReviewed: false, ...rest,
@@ -23,6 +24,23 @@ describe('unfiledShops', () => {
   });
   it('leaves out rows answered elsewhere', () => {
     expect(unfiledShops(rows, new Set(['a', 'b', 'c', 'e', 'f']), new Map())).toEqual({ shops: [], payments: 0, loose: 0 });
+  });
+});
+
+describe('what a shop can be filed as', () => {
+  const shopOf = (...args: Parameters<typeof tx>) => unfiledShops([tx(...args)], none, new Map(), new Set(['card'])).shops[0]!;
+  it('offers Friends for a person, either way the money went', () => {
+    expect(shopOf('a', -20, { name: 'DOE J' })).toMatchObject({ guess: 'Friends', ids: ['a'], paysCard: false });
+    expect(shopOf('a', 20, { name: 'To Jane Doe' }).guess).toBe('Friends');
+    expect(shopOf('a', 20).guess).toBeUndefined();
+  });
+  it('knows a payment to a card company, but not one made on a card', () => {
+    const paid = shopOf('a', 300, { name: 'BARCLAYCARD', bankAccountId: 'main' });
+    expect([paid.paysCard, likeOf(paid).guess]).toEqual([true, OWN_MONEY]);
+    expect(choicesFor(paid, [{ name: 'Fun' }]).map(c => c.label ?? c.name)).toEqual(['Fun', 'Paying my credit card']);
+    expect(shopOf('a', 300, { name: 'BARCLAYCARD', bankAccountId: 'card' }).paysCard).toBe(false);
+    expect(shopOf('a', 3, { name: 'CREDIT CARD FEE' }).paysCard).toBe(false);
+    expect(choicesFor(shopOf('a', -20), []).map(c => [c.label, c.group])).toEqual([['My own money', 'not income']]);
   });
 });
 
@@ -97,7 +115,7 @@ describe('rulesByUse', () => {
 describe('recentQuestions', () => {
   const dated = [{ id: 'old', date: '2021-03-01' }, { id: 'edge', date: '2026-12-09' }, { id: 'before', date: '2026-12-08' }, { id: 'new', date: '2026-12-22' }];
   const move = (key: string, outId?: string, inId?: string) => ({ key, outId, inId, amount: 5, why: '' });
-  const shop = (key: string, latest: string) => ({ key, latest, pattern: key, label: key, direction: 'spend' as const, count: 2, total: 5, example: key });
+  const shop = (key: string, latest: string) => ({ key, latest, pattern: key, label: key, direction: 'spend' as const, count: 2, total: 5, example: key, ids: [], paysCard: false });
 
   it('asks about the days since only, and counts the rest', () => {
     const asked = recentQuestions([move('a', 'old'), move('b', undefined, 'edge'), move('c', 'before', 'new')], [shop('x', '2026-12-08'), shop('y', '2026-12-09')], dated, '2026-12-09');

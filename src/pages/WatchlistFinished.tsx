@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDockedDetailOpen } from '@/contexts/WorkspaceInspectorContext';
 import { cn } from '@/lib/utils';
+import { useLibraryAddress } from '@/features/watchlist/useLibraryAddress';
 import { useWatchlist, type WatchlistItem } from '@/features/watchlist/useWatchlist';
 import { useSchedule } from '@/features/watchlist/useSchedule';
 import { titleKey, type TitleRef } from '@/features/watchlist/title-ref';
@@ -47,7 +48,6 @@ import {
   findFavouriteFor,
   readStoredType,
   libraryViewFromParams,
-  withLibraryView,
   writeStoredType,
   type LibrarySort,
 } from '@/features/watchlist/watchlist-shelves';
@@ -79,7 +79,7 @@ export default function WatchlistFinished() {
   } = useSchedule();
 
 
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const [initial] = useState(() => libraryViewFromParams(params, readStoredType(), 'Finished'));
   const [libraryType, setLibraryTypeState] = useState<LibraryType>(initial.type);
   const setLibraryType = (type: LibraryType) => {
@@ -98,16 +98,18 @@ export default function WatchlistFinished() {
     ? []
     : SHELF_SORTS.Finished.filter((option) => option !== 'rating' || isAdmin);
   const [chosenSort, setSortOrder] = useState<LibrarySort>(initial.sort);
-  const nextParams = withLibraryView(params, { shelf: 'Finished', type: libraryType, query: searchQuery, searchAllShelves: true,
-    platform: selectedPlatform, genre: selectedGenre, autoCategory: selectedAutoCategory, status: selectedStatus, sort: chosenSort });
-  nextParams.delete('shelf');
-  const viewSearch = nextParams.toString();
-  useEffect(() => {
-    if (params.toString() === viewSearch) return;
-    const delay = (params.get('q') ?? '') !== searchQuery && searchQuery ? 250 : 0;
-    const timer = window.setTimeout(() => setParams(viewSearch, { replace: true, state: window.history.state?.usr }), delay);
-    return () => window.clearTimeout(timer);
-  }, [params, viewSearch, searchQuery, setParams]);
+  useLibraryAddress({
+    shelf: 'Finished', type: libraryType, query: searchQuery, searchAllShelves: true, platform: selectedPlatform,
+    genre: selectedGenre, autoCategory: selectedAutoCategory, status: selectedStatus, sort: chosenSort,
+  }, (asked) => {
+    setLibraryTypeState(asked.type);
+    setSearchQuery(asked.query);
+    setSelectedPlatform(asked.platform);
+    setSelectedGenre(asked.genre);
+    setSelectedAutoCategory(asked.autoCategory);
+    setSelectedStatus(asked.status);
+    setSortOrder(asked.sort);
+  }, { fixedShelf: 'Finished' });
   const sortOrder = sortOptions.includes(chosenSort) ? chosenSort : sortOptions[0] ?? 'alphabetical';
   const sortable = sortOptions.length > 1;
 

@@ -8,8 +8,11 @@ After modifying any code file, run `npm run lint`. The lint step must end with
 
 ## Always close out `STATE.md` when work lands
 
+Each app has its own, in `docs/finance/`, `docs/watchlist/`, `docs/travel/` or
+`docs/site/` (everything else). Root `STATE.md` is only the index.
+
 When a task closes -- the work is in the tree and the checks below are green --
-rewrite `STATE.md` before the turn ends. Do it without being asked and without
+rewrite the `STATE.md` of the app worked on before the turn ends. Do it without being asked and without
 offering first: a handoff written only when someone remembers to ask for it is
 the one that is missing when the next session opens cold.
 
@@ -19,7 +22,9 @@ this rule only fixes *when*, which is: now, not at some later tidy-up.
 
 The bar is a task closing, not a turn ending. Answering a question, running a
 check, or abandoning an attempt closes nothing and needs no rewrite. What
-counts is a line that was true in `STATE.md` and is not true any more.
+counts is a line that was true in that `STATE.md` and is not true any more. The
+root index changes only when an app is added or something binding every chat
+changes.
 
 Three things make the rewrite honest, and they matter more than doing it:
 
@@ -60,7 +65,7 @@ This project maintains two complementary code graphs — `graphify-out/` (AST sy
 
 ### End-of-task skill gate (when UI, motion, or React components change)
 
-Before closing out `STATE.md` on any task that touches `src/`, apply the relevant end-of-task review skills from `.agents/skills/`:
+Before closing out the app's `STATE.md` on any task that touches `src/`, apply the relevant end-of-task review skills from `.agents/skills/`:
 
 | Trigger | Skill(s) to run at the end of the task | What it enforces |
 |---|---|---|
@@ -69,31 +74,34 @@ Before closing out `STATE.md` on any task that touches `src/`, apply the relevan
 | New or refactored React hooks, queries, or large lists | `react-best-practices` | No async waterfalls, no derived state in `useEffect`, no barrel-import bloat, and $O(1)$ `Map`/`Set` lookups in hot paths |
 | A new card, table, inspector, or data view | `break-ui` | Survives worst-case data (long titles, unbreakable strings, missing artwork, zero items, huge numbers) without clipping or horizontal scroll |
 | The owner corrected a design, layout, or motion detail | `learn-taste` | Captures the correction and its reasoning into `DESIGN_SYSTEM.md` so future sessions do not repeat the mistake |
-| Code files changed and task is closing | `floorplan` (`refresh.mjs` + `recent-work.json` + `build.mjs`) + `graphify update .` + `scribe` | Updates `floorplan/index.html`, `graphify-out/`, `FEATURES.md`, `REHAUL_HISTORY.md`, and `STATE.md` |
+| Code files changed and task is closing | `floorplan` (`refresh.mjs` + `recent-work.json` + `build.mjs`) + `graphify update .` + `scribe` | Updates `floorplan/index.html`, `graphify-out/`, `FEATURES.md`, `REHAUL_HISTORY.md`, and the app's `STATE.md` |
 
 ## Which file to read, and which to write
 
-Six documents, one job each. Reading the wrong one wastes a context window;
+Seven documents, one job each. Reading the wrong one wastes a context window;
 writing to the wrong one is how a plan rots into a diary.
 
 | File | Holds | Lifetime |
 |---|---|---|
 | `AGENTS.md` | rules that bind every change | permanent |
-| `REHAUL_PLAN.md` | what is left, and the decisions behind it | until the decision changes |
+| `REHAUL_PLAN.md` | decisions that bind, and where each plan section lives | until the decision changes |
+| `docs/<app>/PLAN.md` | what is left for that app, and the decisions behind it | until the decision changes |
 | `REHAUL_HISTORY.md` | the audit and finished phases | append-only |
 | `FEATURES.md` | what the site does, present tense | matches the tree |
 | `DESIGN_SYSTEM.md` | how the UI is built | permanent |
-| `STATE.md` | branch, last green checks, next task, blockers | one session |
+| `docs/<app>/STATE.md` | branch, last green checks, next task, blockers for that app | one session |
 
-`STATE.md` is the handoff. Read it first; it is short by construction. It is a
-pointer rather than a record -- where it disagrees with `REHAUL_PLAN.md`, the
-plan wins, and the fix is to correct `STATE.md`.
+`docs/<app>/STATE.md` is the handoff. Read the one for the app you work on first,
+and rewrite only that one; it is short by construction. It is a pointer rather
+than a record -- where it disagrees with `REHAUL_PLAN.md` or the app's `PLAN.md`,
+the plan wins, and the fix is to correct the state. Root `STATE.md` is the index:
+it lists the apps and holds only what binds every chat.
 
 Three rules keep it from becoming a fourth plan document:
 
 - **Rewrite it, never append.** Every line is stale after the work it describes
   lands.
-- **Cap it at ~60 lines.** Over that, a task has finished without being closed:
+- **Cap each at ~60 lines.** Over that, a task has finished without being closed:
   move it into `REHAUL_HISTORY.md` and delete the lines.
 - **Two writers only** -- the end of a session, and the moment a task closes.
   Both are obligations rather than opportunities; see *Always close out
@@ -108,7 +116,7 @@ which is the expensive half. Finishing something is therefore a move, not a
 deletion:
 
 ```
-REHAUL_PLAN.md          the line is deleted when the work lands
+docs/<app>/PLAN.md      the line is deleted when the work lands
       |
       +--> FEATURES.md        always. present tense, what it now does
       |
@@ -243,8 +251,8 @@ spawn is worse than doing it inline:
 - **What not to touch**, where it is not obvious
 - **The edge cases**, for anything computing a figure
 
-Do not point a subagent at `REHAUL_PLAN.md` and expect it to find its own task.
-That is 1,300 lines spent re-deriving context the main thread already has.
+Do not point a subagent at a `PLAN.md` and expect it to find its own task.
+That is a whole plan spent re-deriving context the main thread already has.
 
 Report what came back honestly. A subagent can be wrong, and a confident table
 of `file:line` rows is exactly as convincing when the file does not exist.

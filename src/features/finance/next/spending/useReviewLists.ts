@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
+import { cardAccountIdsOf } from '@/lib/finance/people';
 import { transferPairKey } from '@/lib/finance/transfer-detection';
 import { refundFingerprint } from '@/lib/finance/tx-fixes';
 import { applyTransactionNetting, findRefundCandidates } from '@/lib/finance/tx-netting';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { guessedCategories } from './activity-model';
-import { isFixToFiled, possibleTransfers, refiles, unfiledShops, type PossibleTransfer, type RefundFix } from './review-model';
+import { OWN_MONEY } from './categories';
+import { isFixToFiled, possibleTransfers, refiles, unfiledShops, type PossibleTransfer, type RefundFix, type UnfiledShop } from './review-model';
 
 const NO_TRANSFERS: ReturnType<typeof possibleTransfers> = { rows: [], cycles: [], ids: new Set() };
 
@@ -34,8 +36,8 @@ export function useReviewLists(enabled: boolean) {
     for (const fix of transactionFixes) {
       if (fix.kind === 'category_fix' && !isFixToFiled(fix) && !guesses.has(fix.transactionId)) guesses.set(fix.transactionId, fix.toCategory);
     }
-    return unfiledShops(mockTransactions, new Set([...transferExcludedIds, ...transfers.ids, ...paymentSplits.keys()]), guesses);
-  }, [enabled, mockTransactions, ledger, transactionFixes, transferExcludedIds, transfers, paymentSplits]);
+    return unfiledShops(mockTransactions, new Set([...transferExcludedIds, ...transfers.ids, ...paymentSplits.keys()]), guesses, cardAccountIdsOf(bankAccounts));
+  }, [enabled, mockTransactions, bankAccounts, ledger, transactionFixes, transferExcludedIds, transfers, paymentSplits]);
 
   const refunds = useMemo(() => transactionFixes.filter((fix): fix is RefundFix => fix.kind === 'refund_match'), [transactionFixes]);
   const wrong = useMemo(() => refiles(transactionFixes), [transactionFixes]);
@@ -61,4 +63,12 @@ export function useAnswerTransfer() {
     outId && inId
       ? (isTransfer ? saveTransferLink : dismissTransferPair)(outId, inId)
       : decideTransferSingleLeg(key, isTransfer ? 'internal' : 'external');
+}
+
+/** Files a shop's payments: under a category with a rule for the next ones, or as own money, which has no rule. */
+export function useFileShop() {
+  const { saveCategoryRule, decideTransferSingleLeg } = useFinanceData();
+  return (shop: UnfiledShop, choice: string): Promise<unknown> => (choice === OWN_MONEY
+    ? decideTransferSingleLeg(shop.ids, 'internal')
+    : saveCategoryRule({ merchant_pattern: shop.pattern, category: choice, direction: shop.direction }));
 }

@@ -1,11 +1,18 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Film, Sparkles, Tv } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import type { LanguageGroup } from '@/features/watchlist/language-groups';
+import { recall, remember } from '@/lib/remember';
 
 const INITIAL_SUBSECTION_LIMIT = 48;
 const SUBSECTION_STEP = 48;
+
+const FOLDS_KEY = 'finished:folds';
+const SHOWN_KEY = 'finished:shown';
+const kept = (key: string) => [...new URLSearchParams(recall(key) ?? '')];
+const keep = (key: string, values: Record<string, unknown>) =>
+  remember(key, new URLSearchParams(Object.entries(values).map(([name, value]) => [name, String(value)])).toString() || null);
 
 interface LanguageGroupedSectionsProps<T> {
   groups: LanguageGroup<T>[];
@@ -24,8 +31,12 @@ export function LanguageGroupedSections<T>({
   renderGrid,
   forceExpand = false,
 }: LanguageGroupedSectionsProps<T>) {
-  const [toggles, setToggles] = useState<Record<string, boolean>>({});
-  const [limits, setLimits] = useState<Record<string, number>>({});
+  const [toggles, setToggles] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(kept(FOLDS_KEY).map(([key, folded]) => [key, folded === 'true'])));
+  const [limits, setLimits] = useState<Record<string, number>>(() =>
+    Object.fromEntries(kept(SHOWN_KEY).map(([key, count]) => [key, Number(count) || INITIAL_SUBSECTION_LIMIT])));
+  useEffect(() => keep(FOLDS_KEY, toggles), [toggles]);
+  useEffect(() => keep(SHOWN_KEY, limits), [limits]);
 
   const toggleGroup = (key: string, currentCollapsed: boolean) => {
     setToggles((prev) => ({ ...prev, [key]: !currentCollapsed }));

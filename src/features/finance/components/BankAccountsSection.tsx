@@ -19,6 +19,7 @@ import { toISODate } from '@/lib/finance/dates';
 import { holdingsMarketValue } from '@/lib/finance/net-worth';
 import { bankLink, linksByBank, plural } from '../next/accounts/accounts-model';
 import { BankList } from '../next/accounts/BankList';
+import { useSaveAccounts } from '../next/accounts/useSaveAccounts';
 import { CARD } from '../next/ui';
 import { AccountForm } from './AccountForm';
 import { AccountInspector } from './AccountInspector';
@@ -33,14 +34,13 @@ export default function BankAccountsSection() {
   const {
     bankAccounts,
     investmentHoldings,
-    currentLoadGenerations,
-    saveDataToSupabase,
     deleteFinanceRows,
     setBankAccounts,
     fetchSupabaseData,
     refreshAfterBankSync,
     unloaded,
   } = useFinanceData();
+  const { saveAccounts, savingAccount } = useSaveAccounts();
 
   const {
     trueLayerStatus,
@@ -59,23 +59,8 @@ export default function BankAccountsSection() {
   const [openId, setOpenId] = useState<string | null>(null);
   /** Where focus goes when the row that opened a card has left the page. */
   const addButton = React.useRef<HTMLButtonElement>(null);
-  const [savingAccount, setSavingAccount] = useState(false);
   const draftId = React.useRef<string | null>(null);
   const closeForm = () => { draftId.current = null; setForm(null); };
-  const saveAccounts = async (updated: BankAccount[]) => {
-    if (savingAccount) return false;
-    setSavingAccount(true);
-    const builtAt = currentLoadGenerations();
-    const saved = await saveDataToSupabase('accounts', { bankAccounts: updated }, builtAt);
-    if (!saved || currentLoadGenerations().finance_bank_accounts !== builtAt.finance_bank_accounts) {
-      await fetchSupabaseData({ skipStaticReference: true });
-    } else {
-      setBankAccounts(current => current === bankAccounts ? updated : current);
-    }
-    setSavingAccount(false);
-    return saved;
-  };
-
   const saveForm = async (typed: Omit<BankAccount, 'id'>) => {
     if (form === 'new') {
       const created = sanitizeBankAccounts([{ ...typed, id: draftId.current ??= 'a_' + crypto.randomUUID() }])[0]!;
@@ -174,12 +159,13 @@ export default function BankAccountsSection() {
             {unloaded.includes('bank_accounts') ? 'Your accounts did not load. Reload to try again.' : 'No accounts yet. Connect a bank, or add one by hand.'}
           </p>
         )}
-        <BankList banks={banks} closed={closed} looseShares={looseShares} links={links} onOpen={setOpenId} onRenew={renew} renewing={isConnectingTrueLayer} />
+        <BankList banks={banks} closed={closed} looseShares={looseShares} links={links} linksKnown={trueLayerStatus !== null} onOpen={setOpenId} onRenew={renew} renewing={isConnectingTrueLayer} />
       </section>
 
       <AccountInspector
         account={opened}
         link={opened && links.get(bankOf(opened.issuer || opened.name).key)}
+        linksKnown={trueLayerStatus !== null}
         onRenew={renew}
         renewing={isConnectingTrueLayer}
         saving={savingAccount}

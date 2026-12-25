@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/contexts/AuthContext';
+import { useChoice, useSearchText } from '@/hooks/useChoice';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { cn } from '@/lib/utils';
 import {
@@ -84,11 +85,10 @@ export default function WatchlistFavourites() {
   } = useTMDB();
   const { askDelete, deleteDialog } = useDeleteConfirm();
 
-  const [libraryType, setLibraryType] = useState<LibraryType>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedAutoCategory, setSelectedAutoCategory] =
-    useState<LibraryCategory | null>(null);
-  const [selectedLanguage, setSelectedLanguage] = useState<string>('all');
+  const [libraryType, setLibraryType] = useChoice<LibraryType>('type', ['all', 'movie', 'tv'], 'all');
+  const [searchQuery, setSearchQuery] = useSearchText();
+  const [kind, setKind] = useChoice<LibraryCategory | 'all'>('kind', LIBRARY_CATEGORIES, 'all');
+  const selectedAutoCategory = kind === 'all' ? null : kind;
   const [selectedDetail, setSelectedDetail] = useState<WatchlistItem | null>(null);
   const [favDialogOpen, setFavDialogOpen] = useState(false);
   const [favSearchQuery, setFavSearchQuery] = useState('');
@@ -205,6 +205,7 @@ export default function WatchlistFavourites() {
     }
     return list;
   }, [typeScopedFavourites]);
+  const [selectedLanguage, setSelectedLanguage] = useChoice('language', languageOptions.map((option) => option.code), 'all');
 
   const filteredFavourites = useMemo(() => {
     const normalizedQuery = searchQuery.trim().toLowerCase();
@@ -347,12 +348,8 @@ export default function WatchlistFavourites() {
           </Select>
         )}
         <Select
-          value={selectedAutoCategory ?? 'all'}
-          onValueChange={(value) =>
-            setSelectedAutoCategory(
-              value === 'all' ? null : (value as LibraryCategory),
-            )
-          }
+          value={kind}
+          onValueChange={(value) => setKind(value as LibraryCategory | 'all')}
         >
           <SelectTrigger
             aria-label="Automatic category"
@@ -405,7 +402,7 @@ export default function WatchlistFavourites() {
                 size="sm"
                 onClick={() => {
                   setSearchQuery('');
-                  setSelectedAutoCategory(null);
+                  setKind('all');
                   setSelectedLanguage('all');
                 }}
               >

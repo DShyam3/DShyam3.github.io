@@ -304,10 +304,11 @@ describe('plan2LowerThreshold on a published row', () => {
     expect(november.payment).toBe(5);
   });
 
-  it('falls back to the tax-config threshold without one', () => {
+  it("falls back to that year's published threshold without one", () => {
     const without = simulateStudentLoan({ ...base, rateSchedule: [row] });
     const november = without.months.find(m => m.date === '2024-11-01')!;
-    expect(november.payment).toBe(0);
+    // (28,000 - 27,295 in 2024/25) x 9% / 12 = 5.29.
+    expect(november.payment).toBe(5);
   });
 
   it('is ignored for other plans', () => {
@@ -2606,7 +2607,7 @@ describe("a top-up landing in the anchor's own month", () => {
 
   it('reaches the same October balance with borrowing as without: 40,000 + 70.54 interest - 120 = 39,950.54', () => {
     // 40,000 x 4.1% / 12 x 16 of 31 days after the 15th = 70.54; the 120 is the deduction on 31 October.
-    // Before the fix the draws run landed 691.65 on top of this: 40,643.41.
+    // Before the fix the draws run landed 696.62 on top of this: 40,648.39.
     const withDraws = october(sampleWithDraws);
     const without = october(sampleInput);
     expect(without.balance).toBe(39950.54);
@@ -2635,20 +2636,20 @@ describe("a top-up landing in the anchor's own month", () => {
       const sept = sim.months.find(m => m.date === '2026-09-01')!;
       // 2025-26's top-up, accrued before the anchor and due on 1 October 2026.
       const due = sept.pendingByTaxYear.find(p => p.taxYear === 2025)!;
-      expect(due).toEqual({ taxYear: 2025, amount: 691.65, landsOn: '2026-10-01' });
+      expect(due).toEqual({ taxYear: 2025, amount: 696.62, landsOn: '2026-10-01' });
       const found = sim.anchorCheck!;
       expect(near(found.rebuiltBalance, preLanding(sim) + due.amount)).toBe(true);
-      expect(found.rebuiltBalance).toBe(48410.09);
-      expect(found.gap).toBe(-8410.09);
+      expect(found.rebuiltBalance).toBe(48324.72);
+      expect(found.gap).toBe(-8324.72);
       expect(near(found.gap, 40000 - (preLanding(sim) + due.amount))).toBe(true);
-      // The same run without the landing would have left 691.65 more of gap.
+      // The same run without the landing would have left 696.62 more of gap.
       expect(near(40000 - preLanding(sim) - found.gap, due.amount)).toBe(true);
     });
 
     it("adds nothing when the anchor's month is not a landing month: lag 7 lands in November", () => {
       const sim = simulateStudentLoan(anchored({ ...sampleWithDraws, slcTiming: { confirmationLagMonths: 7 } }));
       expect(near(sim.anchorCheck!.rebuiltBalance, preLanding(sim))).toBe(true);
-      expect(sim.anchorCheck!.rebuiltBalance).toBe(47715.37);
+      expect(sim.anchorCheck!.rebuiltBalance).toBe(47625.03);
     });
 
     it('adds nothing when the year landing in the anchor month had no top-up to land', () => {
@@ -2820,5 +2821,42 @@ describe('pendingByTaxYear', () => {
     expect(before.pendingByTaxYear.map(p => p.taxYear)).toEqual([2026]);
     expect(before.pendingByTaxYear[0].amount).toBeGreaterThan(0);
     expect(sim.forgoneTopUp).toBe(before.pendingTopUp);
+  });
+});
+
+describe('published thresholds by tax year', () => {
+  const paid = (plan: 'plan1' | 'plan2' | 'plan4' | 'plan5', threshold: number, month: string, salary: number) =>
+    simulateStudentLoan({
+      plan, draws: [], courseEnd: '2024-05-31', salary, salaryFrom: '2026-04-06', salaryGrowth: 0, threshold, thresholdFrom: '2026-04-06',
+      repaymentRate: 9, writeOffYears: 30, assumptions: STUDENT_LOAN_DEFAULT_ASSUMPTIONS, anchor: { date: '2025-04-06', balance: 200000 }, today: '2026-04-06',
+    }).months.find(m => m.date === month)!.payment;
+  // £40,000 over the threshold repays £300 a month and a pound less of pay repays £299, which pins the threshold.
+  const either = (plan: 'plan1' | 'plan2' | 'plan4' | 'plan5', typed: number, month: string, expected: number) => {
+    const salary = Math.ceil(expected) + 40000;
+    return [paid(plan, typed, month, salary - 1), paid(plan, typed, month, salary)];
+  };
+
+  it('uses a published year as it stands, and grows from the last one after it', () => {
+    expect(either('plan5', 25000, '2027-04-01', 26025)).toEqual([299, 300]);
+    expect(either('plan5', 25000, '2028-04-01', 26025 * 1.025)).toEqual([299, 300]);
+    expect(either('plan1', 26900, '2027-04-01', 28005)).toEqual([299, 300]);
+    expect(either('plan1', 26900, '2028-04-01', 28005 * 1.025)).toEqual([299, 300]);
+  });
+
+  it('grows Plan 4 from 2026/27, as 2027/28 is not announced', () => {
+    expect(either('plan4', 33795, '2027-04-01', 33795 * 1.025)).toEqual([299, 300]);
+  });
+
+  it('holds Plan 2 to 2029/30 and raises it in 2030/31', () => {
+    expect(either('plan2', 29385, '2030-03-01', 29385)).toEqual([299, 300]);
+    expect(either('plan2', 29385, '2030-04-01', 29385 * 1.025)).toEqual([299, 300]);
+  });
+
+  it('grows a typed threshold from its own year', () => {
+    expect(either('plan5', 25500, '2027-04-01', 25500 * 1.025)).toEqual([299, 300]);
+  });
+
+  it('repays nothing on Plan 5 before April 2026', () => {
+    expect(paid('plan5', 25000, '2025-06-01', 90000)).toBe(0);
   });
 });

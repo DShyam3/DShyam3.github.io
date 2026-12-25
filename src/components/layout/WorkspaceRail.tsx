@@ -15,6 +15,8 @@ import {
   SFTextformatSize,
   SFWaveformPathEcg,
 } from '@/components/ui/sf-symbols';
+import { startAfresh } from '@/hooks/useScrollPlace';
+import { appAddress } from '@/lib/last-address';
 import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
 
@@ -52,7 +54,8 @@ export function WorkspaceRail() {
     return (
       <Link
         key={link.to}
-        to={link.to}
+        to={appAddress(link.to, location.pathname)}
+        onClick={press => startAfresh(link.to, location.pathname, press)}
         data-section={link.id}
         style={accentStyle}
         title={railCompact ? link.label : undefined}
@@ -134,7 +137,8 @@ export function WorkspaceRail() {
         <div className="mt-4 pt-4 border-t border-border/50 space-y-2">
           {isAdmin && (
             <Link
-              to="/dev"
+              to={appAddress('/dev', location.pathname)}
+              onClick={press => startAfresh('/dev', location.pathname, press)}
               data-section="dev"
               title={railCompact ? 'Dev' : undefined}
               aria-label={railCompact ? 'Dev' : undefined}

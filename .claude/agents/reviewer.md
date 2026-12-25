@@ -44,7 +44,7 @@ which a general reviewer does not know.
 - A new abstraction that does not make the project smaller or something easier
   to find
 - Documentation that contradicts the tree — `FEATURES.md` claiming something
-  unbuilt, or a `REHAUL_PLAN.md` line left in place after the work landed
+  unbuilt, or an app's `PLAN.md` line left in place after the work landed
 
 ## Output
 
