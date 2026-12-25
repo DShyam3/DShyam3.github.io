@@ -86,21 +86,35 @@ export async function readProfilesWithRetry<T extends { error: unknown }>(
   }
 }
 
+type Lists = Record<string, () => PromiseLike<unknown>>;
+
 /**
- * The rows a load read, read again while a save of the same list went out
- * since: rows older than a save would take it off the screen.
- * `lastSave` sends anything held back and gives the newest save, or `savedBefore` to stop.
+ * Reads every list, then again each one a save went out for meanwhile: rows
+ * older than a save would take it off the screen. `keysOf` names the saves
+ * that write a list, and `savedBefore` is the newest of each when reading began.
+ * `saves` sends anything held back and gives the newest now, or null to stop;
+ * `landed` waits for a write given up on that may still commit.
  */
-export async function readPastSaves<T>(
-  rows: T,
-  savedBefore: Promise<unknown> | undefined,
-  read: () => PromiseLike<T>,
-  lastSave: () => Promise<unknown> | undefined,
-): Promise<T> {
-  for (let before = savedBefore, now = lastSave(); now !== before && now !== savedBefore; now = lastSave()) {
+export async function readPastSaves<R extends Lists>(
+  reads: R,
+  keysOf: (list: string) => readonly string[],
+  savedBefore: ReadonlyMap<string, Promise<unknown>>,
+  saves: () => ReadonlyMap<string, Promise<unknown>> | null,
+  landed: () => Promise<unknown>,
+): Promise<{ [L in keyof R]: Awaited<ReturnType<R[L]>> }> {
+  const rows: Record<string, unknown> = {};
+  let before = savedBefore;
+  for (let due = Object.keys(reads); ;) {
+    await Promise.all(due.map(async list => { rows[list] = await reads[list]!(); }));
+    const last = saves();
+    if (!last) break;
+    const now = new Map(last);
+    const changed = (key: string) => now.get(key) !== before.get(key);
+    due = Object.keys(reads).filter(list => keysOf(list).some(changed));
+    if (due.length === 0) break;
+    await Promise.all(due.flatMap(keysOf).map(key => now.get(key)));
+    await landed();
     before = now;
-    await now;
-    rows = await read();
   }
-  return rows;
+  return rows as { [L in keyof R]: Awaited<ReturnType<R[L]>> };
 }

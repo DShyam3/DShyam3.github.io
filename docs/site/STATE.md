@@ -1,7 +1,11 @@
 # Site state
-Updated 2026-12-25. Branch `claude/gracious-cori-0jlqmk`, level with `origin/main`.
+Updated 2026-12-25.
 
-## Last closed: tidy-up (on `main` with the owner's yes)
+## Last closed: the small points left over (on `main` with the owner's yes)
+- A page file whose request fails outright is asked for once more on the other connection (`fetchFile` in `scripts/service-worker.js`). 50 fresh Chrome visits to the live site before the change had no failed file, so the old "1 in 10" could not be seen again; the retry is tested, not seen working live.
+- Finance, Watchlist and Travel have their own points in their own `STATE.md`.
+
+## Before that: tidy-up (on `main` with the owner's yes)
 - Ten code files were over 1,000 lines; six are now under. Moves only. Still over: `FinanceDataContext.tsx` (2,740, its load and save core kept whole), `DotMatrixGlobe.tsx` (2,241, one drawing routine that runs every frame, not touched), `holiday-planner.ts` (1,298, one search) and `WatchlistContext.tsx` (1,082).
 - The two circular imports through `src/collections/inventory.tsx` are gone (`src/features/inventory/types.ts`), and one between Discover's rules (`discovery-key.ts`). Finance's points: `docs/finance/STATE.md`.
 - Left out: tests, two data files, and server functions, which would need deploying.
@@ -43,12 +47,13 @@ Updated 2026-12-25. Branch `claude/gracious-cori-0jlqmk`, level with `origin/mai
 - Review points left alone: hover looks stay after a tap, arrow keys do nothing in the choice pills, the highlight's spring is slower than 300ms (the owner's preset).
 - Tooling: `supabase/sql-tests` and the drift check run by hand, not in CI; older worktrees still say `major_version = 15`.
 - TV library and Places: signed-in speed; boarding pass and dark mode; physical phones.
-- Connections, loading and News: a 3 s wait can still be hit on two loads within 20 s; about 1 in 10 fresh Chrome visits fail one file once (`net::ERR_FAILED`, retry loads it); the 2026-12-17 News table write is unexplained.
+- Connections, loading and News: a 3 s wait can still be hit on two loads within 20 s; the 2026-12-17 News table write is unexplained.
 - Service worker: in-app browser registration failure unresolved; iOS Safari, offline edit replay and real devices unverified.
 
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| The small points left over | 2026-12-25 | See `docs/finance/STATE.md`: one set of checks for all of them |
 | Tidy-up, merged with the iPad points and the small fixes | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,794 tests; build; Impeccable 0 issues (3 advisories); before the merge ship-check 93, moved lines compared, and pictures of all 47 pages at 5 widths compared before and after; `check:layout` on all pages at both display sizes, before and after the first merge, and on `/finance` again after the second, 0 faults; reviewer (Opus) three times, findings fixed; the merges themselves not reviewed; typecheck:functions not run (no functions changed) |
 | Every check, and its fixes, merged with the tax years, calendar and credit round | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,769 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 47 pages at 5 widths and both display sizes, the Finance and Watchlist pages again after the last fixes, 0 faults; typecheck:functions passed in an earlier deploy, no functions changed since; ship-check, `npm audit`, graphify and floorplan run before the merge; review skills (Opus) once and reviewer (Opus) three times, findings that matter fixed; the fixes after the last review looked at in pictures, not reviewed again |
 | Spacing rules applied everywhere | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,762 tests after merging with the Finance tax-year work, whose three new spacing breaks were fixed; build; Impeccable 0 issues (3 advisories); `check:layout` 141 of 141 page views ok; card distances measured on 47 pages at 402px and 1440px; reviewer (Opus) twice, no regressions left: missed spots and a 4px scroll in the full-screen travel photo view fixed, that last fix measured but not reviewed; typecheck:functions not run (no functions changed); ship-check, graphify and floorplan not run (folders absent) |

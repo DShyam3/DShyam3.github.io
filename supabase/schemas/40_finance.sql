@@ -279,7 +279,7 @@ COMMENT ON COLUMN "public"."finance_recurring_bills"."status" IS
     'User review outcome: active commitments, inactive commitments, or dismissed recurring-payment suggestions.';
 
 COMMENT ON COLUMN "public"."finance_recurring_bills"."detection_key" IS
-    'Deterministic merchant and account key used to associate a reviewed recurring payment with future bank-record suggestions.';
+    'The bank names of one bill, each a name and account, with a price in pence when only that price counts. Several are joined as a JSON list; one starting with "!" was taken off by hand.';
 
 COMMENT ON COLUMN "public"."finance_recurring_bills"."last_paid_date" IS
     'Last payment date confirmed by the user; nullable when no payment has been confirmed.';
@@ -324,13 +324,11 @@ CREATE TABLE IF NOT EXISTS "public"."finance_settings" (
     "bank_holidays" integer DEFAULT 8 NOT NULL,
     "work_holidays" integer DEFAULT 25 NOT NULL,
     "working_hours_per_day" numeric DEFAULT 7.5 NOT NULL,
-    "tax_year" integer DEFAULT 2026 NOT NULL,
     "uk_region" "text" DEFAULT 'england-and-wales'::"text" NOT NULL,
     "pay_day_of_month" integer DEFAULT 25,
     "payday_schedule" "text" DEFAULT 'monthly_date'::"text",
     "payday_weekday" integer DEFAULT 5,
     "payday_biweekly_anchor" "text" DEFAULT '2026-01-02'::"text",
-    "active_savings_types" "text"[] DEFAULT '{}'::"text"[],
     "birthday_leave_enabled" boolean DEFAULT false NOT NULL,
     "birthday_leave_rule" "text" DEFAULT 'within_week'::"text" NOT NULL,
     "birthday_month" integer,

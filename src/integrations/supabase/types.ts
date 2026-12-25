@@ -1870,7 +1870,6 @@ export type Database = {
       }
       finance_settings: {
         Row: {
-          active_savings_types: string[] | null
           bank_holidays: number
           birthday_day: number | null
           birthday_leave_enabled: boolean
@@ -1894,7 +1893,6 @@ export type Database = {
           profile_id: string | null
           student_loan_plan: string
           tax_code: string
-          tax_year: number
           uk_region: string
           updated_at: string
           weekends: number
@@ -1903,7 +1901,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          active_savings_types?: string[] | null
           bank_holidays?: number
           birthday_day?: number | null
           birthday_leave_enabled?: boolean
@@ -1927,7 +1924,6 @@ export type Database = {
           profile_id?: string | null
           student_loan_plan?: string
           tax_code?: string
-          tax_year?: number
           uk_region?: string
           updated_at?: string
           weekends?: number
@@ -1935,7 +1931,6 @@ export type Database = {
           working_hours_per_day?: number
         }
         Update: {
-          active_savings_types?: string[] | null
           bank_holidays?: number
           birthday_day?: number | null
           birthday_leave_enabled?: boolean
@@ -1959,7 +1954,6 @@ export type Database = {
           profile_id?: string | null
           student_loan_plan?: string
           tax_code?: string
-          tax_year?: number
           uk_region?: string
           updated_at?: string
           weekends?: number

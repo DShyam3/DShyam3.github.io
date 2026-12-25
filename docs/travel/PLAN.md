@@ -20,10 +20,9 @@ until explicitly published.
 
 Open now that it is live:
 
-- Verify the public/private read boundary on production with a real
-  published and a real private row, and one signed-in photo upload through
-  `travel-photo`, checking the stored file has no EXIF or GPS (so far only
-  signed-out requests and unauthenticated probes have run on production).
+- One signed-in photo upload through `travel-photo` on production, checking
+  the stored file has no EXIF or GPS. Private rows are hidden from a
+  signed-out visitor there; look again with a published trip once one exists.
 
 Later:
 

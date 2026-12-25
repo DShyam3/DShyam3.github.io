@@ -259,11 +259,11 @@ export default function WatchlistFinished() {
           value={libraryType}
           onChange={setLibraryType}
         />
-        <div className="relative min-w-[12rem] flex-1">
+        <div className="relative min-w-[7rem] sm:min-w-[12rem] flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label="Search finished"
-            placeholder="Search finished…"
+            placeholder="Search…"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             className={cn('h-11 w-full pl-9', searchQuery && 'pr-10')}
@@ -310,7 +310,7 @@ export default function WatchlistFinished() {
         />
         {sortable && (
           <Select value={sortOrder} onValueChange={(value) => setSortOrder(value as LibrarySort)}>
-            <SelectTrigger aria-label="Sort finished" className="h-11 w-[208px] shrink-0">
+            <SelectTrigger aria-label="Sort finished" className="h-11 grow basis-[9.25rem] sm:w-[208px] sm:flex-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

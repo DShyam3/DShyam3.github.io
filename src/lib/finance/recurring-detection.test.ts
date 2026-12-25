@@ -1043,6 +1043,35 @@ describe('one subscription under several bank names', () => {
     const rows = [...run('Netflix', 'current', 10, ['2026-06-08', '2026-07-08', '2026-08-08']), ...run('NETFLIX SUBSCR', 'card', 12, ['2026-08-20', '2026-09-20', '2026-10-20'])];
     expect(joinSameShop(found(rows))).toHaveLength(1);
   });
+  it('keeps apart a second service begun long after the first ended, at another price', () => {
+    const small = run('Netflix', 'current', 5, ['2025-10-08', '2025-11-08', '2025-12-08', '2026-01-08']);
+    const later = (amount: number, months: string[]) => run('NETFLIX SUBSCR', 'card', amount, months.map(m => `${m}-20`));
+    const summer = ['2026-06', '2026-07', '2026-08'];
+    expect(joinSameShop(found([...small, ...later(16, summer)]))).toHaveLength(2);
+    // One missed payment, or a price within twice, is still the same one under a new name.
+    expect(joinSameShop(found([...small, ...later(16, ['2026-02', '2026-03', '2026-04'])]))).toHaveLength(1);
+    expect(joinSameShop(found([...small, ...later(10, summer)]))).toHaveLength(1);
+    // The first one back can be an offer, or part of a month.
+    const back = [...run('NETFLIX SUBSCR', 'card', 1, ['2026-06-20']), ...run('NETFLIX SUBSCR', 'card', 5, ['2026-07-20', '2026-08-20'])];
+    expect(joinSameShop(found([...small, ...back]))).toHaveLength(1);
+    // The same from a bill's side, whichever of the two the bill is.
+    const pays = bill({ id: 'films', name: 'Netflix', detectionKey: recurringPaymentKey('Netflix', 'current') });
+    const [dear] = found(later(16, summer));
+    const [cheap] = found(small);
+    expect(billLikeCandidate(dear!, [pays], new Map([['films', [...small].reverse()]]))).toBeUndefined();
+    expect(billLikeCandidate(cheap!, [pays], new Map([['films', later(16, summer).reverse()]]))).toBeUndefined();
+    expect(billLikeCandidate(found(later(10, summer))[0]!, [pays], new Map([['films', small]]))?.id).toBe('films');
+  });
+  it('gives a third name to the one it came straight after', () => {
+    const [cheap, dear, newest] = [
+      run('Netflix', 'current', 5, ['2025-12-08', '2026-01-08', '2026-02-08']),
+      run('NETFLIX SUBSCR', 'card', 19, ['2026-05-20', '2026-06-20', '2026-07-20']),
+      run('NETFLIX.COM LONDON', 'card', 9, ['2026-08-20', '2026-09-20', '2026-10-20']),
+    ];
+    const names = joinSameShop(found([...cheap, ...dear, ...newest])).map(one => new Set(one.payments.map(row => row.amount)));
+    expect(names).toHaveLength(2);
+    expect(names).toContainEqual(new Set([19, 9]));
+  });
   it('never joins different shops, or different rhythms', () => {
     const numbers = [...run('00001111', 'current', 10, ['2026-01-05', '2026-02-05', '2026-03-05']), ...run('00002222', 'current', 300, ['2026-06-05', '2026-07-05', '2026-08-05'])];
     expect(joinSameShop(found(numbers))).toHaveLength(2);

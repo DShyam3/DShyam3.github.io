@@ -488,6 +488,24 @@ const clashes = (left: readonly MockTransaction[], right: readonly MockTransacti
   return days.filter(([day, side], index) => index > 0 && days[index - 1]![1] !== side && day - days[index - 1]![0] < min).length;
 };
 
+/**
+ * More than one payment missed between two lists, and no price in one within twice any in the other: the shop's other
+ * service, not the first under a new name. Either alone is common for one subscription: a card that lapsed, or a new
+ * plan. Every price counts, because the first one back can be an offer or part of a month.
+ */
+const isAnotherService = (left: readonly MockTransaction[], right: readonly MockTransaction[], frequency: RecurringBill['frequency']): boolean => {
+  const { max } = cadences.find(cadence => cadence.frequency === frequency)!;
+  const days = (rows: readonly MockTransaction[]) => rows.map(row => epochDay(row.date)!);
+  const gap = (before: number[], after: number[]) => Math.min(...after) - Math.max(...before);
+  if (Math.max(gap(days(left), days(right)), gap(days(right), days(left))) <= max * 2) return false;
+  const prices = new Set(right.map(pricePence));
+  return ![...new Set(left.map(pricePence))].some(a => [...prices].some(b => Math.max(a, b) <= Math.min(a, b) * 2));
+};
+
+/** Paid in turn, and close enough in time or price to be one subscription. */
+const isOneSubscription = (left: readonly MockTransaction[], right: readonly MockTransaction[], frequency: RecurringBill['frequency']): boolean =>
+  clashes(left, right, frequency) <= 1 && !isAnotherService(left, right, frequency);
+
 /** Several suggestions as one: every payment, and the newest one's price, account and rhythm. */
 export const joinCandidates = (parts: readonly RecurringCandidate[]): RecurringCandidate => {
   const all = parts.flatMap(part => part.parts ?? [part]).sort((a, b) => compare(a.lastPaidDate, b.lastPaidDate) || compare(a.key, b.key));
@@ -506,14 +524,15 @@ const shopOf = (name: string): string => resolveMerchant(name).slug || name.trim
 
 /**
  * Joins suggestions from the same shop, on any account, that never pay side by side. Any that do stay apart, and so
- * do those told apart by price: they were followed as far as they go when they were found.
+ * do a second service begun long after the first ended (`isAnotherService`) and those told apart by price: they were followed as far as they go when they were found.
  */
 export const joinSameShop = (candidates: readonly RecurringCandidate[]): RecurringCandidate[] => {
   const joined: RecurringCandidate[][] = [];
   const priced = ({ key }: RecurringCandidate) => detectionKeys(key).some(one => priceInKey(one) !== undefined);
   for (const candidate of [...candidates].sort((a, b) => compare(a.payments[0]!.date, b.payments[0]!.date) || compare(a.key, b.key))) {
-    const same = priced(candidate) ? undefined : joined.find(([first, ...rest]) => !priced(first!) && first!.frequency === candidate.frequency && shopOf(first!.name) === shopOf(candidate.name)
-      && clashes([first!, ...rest].flatMap(part => part.payments), candidate.payments, candidate.frequency) <= 1);
+    // The newest first: a new name follows the one it came straight after.
+    const same = priced(candidate) ? undefined : [...joined].reverse().find(([first, ...rest]) => !priced(first!) && first!.frequency === candidate.frequency && shopOf(first!.name) === shopOf(candidate.name)
+      && isOneSubscription([first!, ...rest].flatMap(part => part.payments), candidate.payments, candidate.frequency));
     if (same) same.push(candidate);
     else joined.push([candidate]);
   }
@@ -522,7 +541,7 @@ export const joinSameShop = (candidates: readonly RecurringCandidate[]): Recurri
 
 /**
  * The bill a suggestion looks like a new bank name for: the same shop and
- * rhythm, never paid side by side. A bill with no payment at the bank yet
+ * rhythm, never paid side by side, and not the shop's other service. A bill with no payment at the bank yet
  * cannot show that, so its price has to match instead.
  */
 export const billLikeCandidate = (
@@ -534,7 +553,7 @@ export const billLikeCandidate = (
   const seen = paid.get(bill.id) ?? [];
   const names = [bill.name, bill.provider, ...seen.slice(0, 1).map(row => row.merchant?.trim() || row.name)];
   return names.some(name => !!name && shopOf(name) === shopOf(candidate.name))
-    && (seen.length > 0 ? clashes(seen, candidate.payments, bill.frequency) <= 1 : bill.amount === candidate.amount);
+    && (seen.length > 0 ? isOneSubscription(seen, candidate.payments, bill.frequency) : bill.amount === candidate.amount);
 });
 
 /**

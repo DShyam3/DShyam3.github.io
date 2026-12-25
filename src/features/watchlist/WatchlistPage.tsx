@@ -530,14 +530,14 @@ const Watchlist = () => {
   );
 
   const toolbar = (
-    <div className="watchlist-toolbar watchlist-library-toolbar space-y-2 py-2">
+    <div className="watchlist-toolbar watchlist-library-toolbar flex flex-wrap items-center gap-2 py-2 sm:block sm:space-y-2">
       {/* Wraps rather than overflowing: past the viewport edge it widens the
-          whole page on a phone. ml-auto keeps the actions right if they drop. */}
-      <div className="flex min-w-0 flex-wrap items-center justify-start gap-x-3 gap-y-2">
+          whole page on a phone, where both rows are one flow so the actions and
+          the shelf share a line. ml-auto keeps the actions right if they drop. */}
+      <div className="contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
         <WatchlistNav current="library" />
         <LibrarySubNav current="active" />
-        <div className="ml-auto flex items-center gap-1">
-        {isAdmin && (
+        {isAdmin && <div className="flex items-center gap-1 sm:ml-auto">
           <TmdbSearchDialog
             open={open}
             onOpenChange={setOpen}
@@ -576,18 +576,14 @@ const Watchlist = () => {
               ) : null;
             }}
           />
-        )}
 
-          {isAdmin && (
             <ServicesPopover
               open={servicesOpen}
               onOpenChange={setServicesOpen}
               subscribedPlatforms={subscribedPlatforms}
               onToggle={toggleSubscription}
             />
-          )}
 
-          {isAdmin && (
             <Popover open={showSyncLog} onOpenChange={setShowSyncLog}>
               <PopoverTrigger asChild>
                 {/* Below sm the icon stands in for "Sync" and "Syncing…". Once
@@ -742,10 +738,9 @@ const Watchlist = () => {
           </div>
               </PopoverContent>
             </Popover>
-          )}
-        </div>
+        </div>}
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-2">
         <Select
           value={searching && searchAllShelves ? '__all__' : selectedCategory}
           onValueChange={(value) => {
@@ -767,7 +762,7 @@ const Watchlist = () => {
         >
           {/* A search covers every shelf by default; picking a shelf narrows
               an active search to that shelf instead of clearing it. */}
-          <SelectTrigger aria-label="Library shelf" className="h-11 w-[156px] sm:w-[210px] shrink-0 text-sm">
+          <SelectTrigger aria-label="Library shelf" className="h-11 grow basis-[8rem] text-sm sm:w-[210px] sm:flex-none">
             {/* Always given children: Radix portals the picked item's text in
                 otherwise, and switching between the two crashes the tree. */}
             <SelectValue>
@@ -798,13 +793,14 @@ const Watchlist = () => {
             ))}
           </SelectContent>
         </Select>
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:contents">
         <SegmentedControl label="Show films, series or both" options={LIBRARY_TYPE_OPTIONS} value={libraryType} onChange={setLibraryType} />
         {/* Compact min-width on phones so search shares a row where space allows. */}
-        <div className="relative min-w-[9rem] sm:min-w-[12rem] flex-1">
+        <div className="relative min-w-[7rem] sm:min-w-[12rem] flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label="Search your whole library"
-            placeholder="Search library…"
+            placeholder="Search all…"
             value={searchQuery}
             onChange={(event) => {
               const next = event.target.value;
@@ -852,7 +848,7 @@ const Watchlist = () => {
           }}
         />
           {sortable && <Select value={sortOrder} onValueChange={value => setSortOrder(value as LibrarySort)}>
-            <SelectTrigger aria-label="Sort library" className="h-11 w-[148px] sm:w-[208px] shrink-0"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Sort library" className="h-11 grow basis-[9.25rem] sm:w-[208px] sm:flex-none"><SelectValue /></SelectTrigger>
             <SelectContent>
               {sortOptions.map((option) => (
                 <SelectItem key={option} value={option}>
@@ -861,6 +857,7 @@ const Watchlist = () => {
               ))}
             </SelectContent>
           </Select>}
+        </div>
       </div>
     </div>
   );

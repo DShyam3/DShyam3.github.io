@@ -134,6 +134,7 @@ import {
   recurringRowsLoaded,
   rowsToWrite,
   saveKeysBlockedBy,
+  saveKeysOf,
   scopeToProfile,
   type StoredRow,
 } from './save-safety';
@@ -201,6 +202,12 @@ const oldestReadingFirst = (a: DebtObservation, b: DebtObservation): number =>
 // The last save or delete queued per collection key; the next one waits for
 // it, so two in flight cannot commit out of order or prune each other's rows.
 const saveChains = new Map<string, Promise<unknown>>();
+/** A write that skips the queue, noted under its table's name so a load waits for it or reads that table again. */
+const noteWrite = <T,>(table: string, write: PromiseLike<T>): Promise<T> => {
+  const sent = Promise.resolve(write);
+  saveChains.set(table, Promise.allSettled([saveChains.get(table), sent]));
+  return sent;
+};
 // Collections whose save timed out: the request may still land, so later
 // saves of that key are refused until it does, rather than raced, and a load
 // waits for it.
@@ -720,7 +727,7 @@ function useProvideFinanceData() {
     if (Object.keys(row).length === 0) return;
 
     setProfiles(prev => prev.map(p => (p.id === id ? { ...p, ...patch } : p)));
-    const { error } = await supabase.from('finance_profiles').update(row).eq('id', id);
+    const { error } = await noteWrite('profiles', supabase.from('finance_profiles').update(row).eq('id', id));
     if (error) {
       toast({
         title: 'Could not save profile',
@@ -784,7 +791,7 @@ function useProvideFinanceData() {
       createdAt: new Date().toISOString(),
     };
 
-    const { error } = await supabase.from('finance_debt_observations').insert({
+    const { error } = await noteWrite('debt_observations', supabase.from('finance_debt_observations').insert({
       id,
       profile_id: profileId,
       debt_id: observation.debtId,
@@ -793,7 +800,7 @@ function useProvideFinanceData() {
       source: observation.source,
       statement_date: observation.statementDate || null,
       note: observation.note || null,
-    });
+    }));
 
     if (error) {
       toast({ title: 'Could not record balance', description: error.message, variant: 'destructive' });
@@ -833,7 +840,7 @@ function useProvideFinanceData() {
   const deleteDebtObservation = async (id: string, debtId: string) => {
     if (!isAdmin || !profileId) return;
 
-    const { error } = await supabase.from('finance_debt_observations').delete().eq('id', id);
+    const { error } = await noteWrite('debt_observations', supabase.from('finance_debt_observations').delete().eq('id', id));
     if (error) {
       toast({ title: 'Could not delete observation', description: error.message, variant: 'destructive' });
       return;
@@ -912,7 +919,7 @@ function useProvideFinanceData() {
       updated_at: new Date().toISOString(),
     };
 
-    const { error } = await supabase.from('finance_category_rules').upsert(payload);
+    const { error } = await noteWrite('category_rules', supabase.from('finance_category_rules').upsert(payload));
     if (error) {
       toast({ title: 'Could not save category rule', description: error.message, variant: 'destructive' });
       return { error: new Error(error.message), countAffected: 0 };
@@ -942,7 +949,7 @@ function useProvideFinanceData() {
       return { error: new Error('No active profile') };
     }
 
-    const { error } = await supabase.from('finance_category_rules').delete().eq('id', id).eq('profile_id', profileId);
+    const { error } = await noteWrite('category_rules', supabase.from('finance_category_rules').delete().eq('id', id).eq('profile_id', profileId));
     if (error) {
       toast({ title: 'Could not delete rule', description: error.message, variant: 'destructive' });
       return { error: new Error(error.message) };
@@ -1051,7 +1058,7 @@ function useProvideFinanceData() {
       if (!current()) return;
       // A coalesced edit or save can land during the paged read.
       for (const flush of beforeLoadFlushesRef.current) flush();
-      if (['accounts', 'transactions'].some(key => pending.get(key) !== saveChains.get(key))) continue;
+      if (['accounts', 'transactions', 'category_rules'].some(key => pending.get(key) !== saveChains.get(key))) continue;
       if (accounts.error || transactions.error) return fetchSupabaseData({ skipStaticReference: true });
       applyBankAccounts(accounts, profileId);
       applyTransactions(transactions, profileId, categoryRulesRef.current);
@@ -1098,90 +1105,84 @@ function useProvideFinanceData() {
         // Saves held back are sent now, and saves already sent land first, so
         // the read below includes them.
         for (const flush of beforeLoadFlushesRef.current) flush();
-        const savedBeforeRead = saveChains.get('transactions');
-        await Promise.all(saveChains.values());
+        const savedBeforeRead = new Map(saveChains);
+        await Promise.all(savedBeforeRead.values());
         // Read after the waits: a save among them drops the cache.
         const cachedRef = options?.skipStaticReference ? referenceTablesCacheRef.current : null;
-        const transactions = readTransactions();
-        const [
-          settingsRes,
-          userHolidaysRes,
-          goalsRes,
-          contributionsRes,
-          bankAccountsRes,
-          investmentHoldingsRes,
-          investmentActivitiesRes,
-          membershipsRes,
-          debtsRes,
-          debtObservationsRes,
-          creditScoresRes,
-          budgetCategoriesRes,
-          budgetItemsRes,
-          recurringBillsRes,
-          firstTransactionsRes,
-          recurringTemplatesRes,
-          creditBureausRes,
-          holidayDefaultsRes,
-          budgetPresetsRes,
-          selfProfileRes,
-          categoryRulesRes
-        ] = await Promise.all([
-          scoped(supabase.from('finance_settings').select('id, is_default, gross_salary, pension_type, pension_type_before, pension_type_since, personal_pension_percent, employer_pension_percent, student_loan_plan, tax_code, personal_allowance, weekends, bank_holidays, work_holidays, working_hours_per_day, uk_region, pay_day_of_month, payday_schedule, payday_weekday, payday_biweekly_anchor, birthday_leave_enabled, birthday_leave_rule, birthday_month, birthday_day, package_benefits, leave_policy, updated_at')),
-          selectAllPages((from, to) => scoped(supabase.from('finance_user_holidays').select('id, is_default, start_date, end_date, occasion, count, type, half_day', { count: 'exact' }))
+        const {
+          settings: settingsRes,
+          user_holidays: userHolidaysRes,
+          goals: goalsRes,
+          goal_contributions: contributionsRes,
+          bank_accounts: bankAccountsRes,
+          investment_holdings: investmentHoldingsRes,
+          investment_activities: investmentActivitiesRes,
+          memberships: membershipsRes,
+          debts: debtsRes,
+          debt_observations: debtObservationsRes,
+          credit_scores: creditScoresRes,
+          budget_categories: budgetCategoriesRes,
+          budget_items: budgetItemsRes,
+          recurring_bills: recurringBillsRes,
+          transactions: transactionsRes,
+          recurring_templates: recurringTemplatesRes,
+          credit_bureaus: creditBureausRes,
+          holiday_defaults: holidayDefaultsRes,
+          budget_presets: budgetPresetsRes,
+          profiles: selfProfileRes,
+          category_rules: categoryRulesRes,
+        } = await readPastSaves({
+          transactions: readTransactions,
+          settings: () => scoped(supabase.from('finance_settings').select('id, is_default, gross_salary, pension_type, pension_type_before, pension_type_since, personal_pension_percent, employer_pension_percent, student_loan_plan, tax_code, personal_allowance, weekends, bank_holidays, work_holidays, working_hours_per_day, uk_region, pay_day_of_month, payday_schedule, payday_weekday, payday_biweekly_anchor, birthday_leave_enabled, birthday_leave_rule, birthday_month, birthday_day, package_benefits, leave_policy, updated_at')),
+          user_holidays: () => selectAllPages((from, to) => scoped(supabase.from('finance_user_holidays').select('id, is_default, start_date, end_date, occasion, count, type, half_day', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_goals').select('id, is_default, name, target_amount, current_amount, target_date, is_emergency_fund, monthly_contribution, start_date, status, emoji', { count: 'exact' }))
+          goals: () => selectAllPages((from, to) => scoped(supabase.from('finance_goals').select('id, is_default, name, target_amount, current_amount, target_date, is_emergency_fund, monthly_contribution, start_date, status, emoji', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_goal_contributions').select('id, is_default, goal_id, amount, date, note, bank_account_id', { count: 'exact' }))
+          goal_contributions: () => selectAllPages((from, to) => scoped(supabase.from('finance_goal_contributions').select('id, is_default, goal_id, amount, date, note, bank_account_id', { count: 'exact' }))
             .order('date', { ascending: true })
             .order('id', { ascending: true })
             .range(from, to), row => row.id),
-          readBankAccounts(),
-          selectAllPages((from, to) => scopedByProfile(supabase.from('finance_investment_holdings').select('id, account_id, name, ticker, shares, avg_price, cost_basis_known, current_price, current_price_known, category', { count: 'exact' }))
+          bank_accounts: readBankAccounts,
+          investment_holdings: () => selectAllPages((from, to) => scopedByProfile(supabase.from('finance_investment_holdings').select('id, account_id, name, ticker, shares, avg_price, cost_basis_known, current_price, current_price_known, category', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
-          selectAllPages((from, to) => scopedByProfile(supabase.from('finance_investment_activities').select('id, account_id, provider, activity_type, occurred_on, name, ticker, quantity, unit_price_gbp, source_reference', { count: 'exact' }))
+          investment_activities: () => selectAllPages((from, to) => scopedByProfile(supabase.from('finance_investment_activities').select('id, account_id, provider, activity_type, occurred_on, name, ticker, quantity, unit_price_gbp, source_reference', { count: 'exact' }))
             .order('occurred_on', { ascending: false })
             .order('id', { ascending: true })
             .range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_memberships').select('id, is_default, name, type, status, annual_fee, use_case, renews_on', { count: 'exact' }))
+          memberships: () => selectAllPages((from, to) => scoped(supabase.from('finance_memberships').select('id, is_default, name, type, status, annual_fee, use_case, renews_on', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_debts').select('id, is_default, name, type, lender, original_amount, balance, interest_rate, min_payment, start_date, course_end_date, payoff_date, repayment_type, student_loan_plan, write_off_years, draws, rate_periods, final_payment, notes, emoji, color', { count: 'exact' }))
+          debts: () => selectAllPages((from, to) => scoped(supabase.from('finance_debts').select('id, is_default, name, type, lender, original_amount, balance, interest_rate, min_payment, start_date, course_end_date, payoff_date, repayment_type, student_loan_plan, write_off_years, draws, rate_periods, final_payment, notes, emoji, color', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
-          selectAllPages((from, to) => scopedByProfile(supabase.from('finance_debt_observations').select('id, debt_id, observed_on, balance, source, statement_date, note, created_at', { count: 'exact' }))
+          debt_observations: () => selectAllPages((from, to) => scopedByProfile(supabase.from('finance_debt_observations').select('id, debt_id, observed_on, balance, source, statement_date, note, created_at', { count: 'exact' }))
             .order('observed_on', { ascending: true })
             .order('id', { ascending: true })
             .range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_credit_scores').select('id, is_default, bureau, date, score, storage_path', { count: 'exact' }))
+          credit_scores: () => selectAllPages((from, to) => scoped(supabase.from('finance_credit_scores').select('id, is_default, bureau, date, score, storage_path', { count: 'exact' }))
             .order('date').order('id').range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_budget_categories').select('id, is_default, is_template, name, budgeted, group_type, emoji, budget_history', { count: 'exact' }))
+          budget_categories: () => selectAllPages((from, to) => scoped(supabase.from('finance_budget_categories').select('id, is_default, is_template, name, budgeted, group_type, emoji, budget_history', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_budget_items').select('id, is_default, is_template, category_id, name, budgeted, spent, linked_account_id, emoji, provider, every_weeks', { count: 'exact' }))
+          budget_items: () => selectAllPages((from, to) => scoped(supabase.from('finance_budget_items').select('id, is_default, is_template, category_id, name, budgeted, spent, linked_account_id, emoji, provider, every_weeks', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
-          selectAllPages((from, to) => scoped(supabase.from('finance_recurring_bills').select('id, is_default, name, amount, due_date, is_paid, frequency, due_month, emoji, category, tag, linked_budget_item_id, linked_account_id, pays_account_id, provider, status, detection_key, last_paid_date, paid_for_due_date', { count: 'exact' }))
+          recurring_bills: () => selectAllPages((from, to) => scoped(supabase.from('finance_recurring_bills').select('id, is_default, name, amount, due_date, is_paid, frequency, due_month, emoji, category, tag, linked_budget_item_id, linked_account_id, pays_account_id, provider, status, detection_key, last_paid_date, paid_for_due_date', { count: 'exact' }))
             .order('id').range(from, to), row => row.id),
-          transactions,
-          cachedRef ? Promise.resolve(cachedRef.recurringTemplatesRes) : readRecurringTemplates(),
-          cachedRef ? Promise.resolve(cachedRef.creditBureausRes) : readCreditBureaus(),
-          cachedRef ? Promise.resolve(cachedRef.holidayDefaultsRes) : readHolidayDefaults(),
-          cachedRef ? Promise.resolve(cachedRef.budgetPresetsRes) : readBudgetPresets(),
-          skipProfilesRead
+          recurring_templates: () => cachedRef ? Promise.resolve(cachedRef.recurringTemplatesRes) : readRecurringTemplates(),
+          credit_bureaus: () => cachedRef ? Promise.resolve(cachedRef.creditBureausRes) : readCreditBureaus(),
+          holiday_defaults: () => cachedRef ? Promise.resolve(cachedRef.holidayDefaultsRes) : readHolidayDefaults(),
+          budget_presets: () => cachedRef ? Promise.resolve(cachedRef.budgetPresetsRes) : readBudgetPresets(),
+          profiles: () => skipProfilesRead
             ? Promise.resolve(null)
             : supabase
               .from('finance_profiles')
               .select(FINANCE_PROFILE_COLUMNS)
               .order('is_self', { ascending: false }),
           // The first rule that matches wins, so the order must hold between loads.
-          scopedByProfile(supabase.from('finance_category_rules').select('id, profile_id, merchant_pattern, category, rename_to, account_id, min_amount, max_amount, direction, created_at, updated_at')).order('created_at').order('id')
-        ]);
-        // A payment added or filed during the read is not in it, and showing it would drop that edit.
-        const transactionsRes = await readPastSaves(firstTransactionsRes, savedBeforeRead, async () => {
-          await lateWrites.settled(profileId, ABORTED_WRITE_GRACE_MS);
-          return readTransactions();
-        }, () => {
+          category_rules: () => scopedByProfile(supabase.from('finance_category_rules').select('id, profile_id, merchant_pattern, category, rename_to, account_id, min_amount, max_amount, direction, created_at, updated_at')).order('created_at').order('id'),
+        }, saveKeysOf, savedBeforeRead, () => {
           // A replaced load shows nothing, so it has nothing to catch up with.
-          if (loadSeq !== loadSeqRef.current) return savedBeforeRead;
+          if (loadSeq !== loadSeqRef.current) return null;
           for (const flush of beforeLoadFlushesRef.current) flush();
-          return saveChains.get('transactions');
-        });
+          return saveChains;
+        }, () => lateWrites.settled(profileId, ABORTED_WRITE_GRACE_MS));
         if (loadSeq !== loadSeqRef.current || profileId !== currentProfileRef.current) return;
 
         // Refreshes the switcher. The active profile was already resolved by
@@ -2232,7 +2233,6 @@ function useProvideFinanceData() {
           bank_holidays: settingsObj.bankHolidays,
           work_holidays: settingsObj.workHolidays,
           working_hours_per_day: settingsObj.workingHoursPerDay,
-          tax_year: settingsObj.taxYear,
           uk_region: settingsObj.ukRegion,
           pay_day_of_month: settingsObj.payDayOfMonth || null,
           payday_schedule: settingsObj.paydaySchedule || null,

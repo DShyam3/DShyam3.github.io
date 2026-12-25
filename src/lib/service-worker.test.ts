@@ -194,18 +194,41 @@ describe('service worker: a page file that stalls', () => {
     expect(calls).toHaveLength(2);
   });
 
-  it('does not ask again for a file that is gone or fails at once', async () => {
+  it('does not ask again for a file that is gone, or that the page gave up on', async () => {
     const { ask, calls } = startWorker();
     const gone = ask();
     await vi.advanceTimersByTimeAsync(100);
     calls[0].answer(new Response('', { status: 404 }));
     expect((await gone).status).toBe(404);
-    const offline = ask();
+    const page = new AbortController();
+    const left = ask(new Request(FILE, { signal: page.signal }));
     await vi.advanceTimersByTimeAsync(100);
-    calls[1].fail(new TypeError('Failed to fetch'));
-    await expect(offline).rejects.toThrow('Failed to fetch');
+    page.abort();
+    calls[1].fail(new DOMException('Aborted', 'AbortError'));
+    await expect(left).rejects.toThrow('Aborted');
     await vi.advanceTimersByTimeAsync(20_000);
     expect(calls).toHaveLength(2);
+  });
+
+  it('asks again at once, on the other connection, when a file fails outright, and only once', async () => {
+    const { ask, calls, put } = startWorker();
+    const dropped = ask();
+    await vi.advanceTimersByTimeAsync(100);
+    calls[0].fail(new TypeError('Failed to fetch'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls[1].init).toMatchObject({ credentials: 'omit', cache: 'no-store' });
+    calls[1].answer(new Response('second'));
+    await expect(dropped.then((r) => r.text())).resolves.toBe('second');
+    expect(put).toHaveBeenCalledOnce();
+    // With no network both fail at once, and the page hears the first reason.
+    const offline = ask();
+    await vi.advanceTimersByTimeAsync(0);
+    calls[2].fail(new TypeError('first'));
+    await vi.advanceTimersByTimeAsync(0);
+    calls[3].fail(new TypeError('second'));
+    await expect(offline).rejects.toThrow('first');
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(calls).toHaveLength(4);
   });
 });
 

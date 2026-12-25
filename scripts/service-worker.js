@@ -14,8 +14,8 @@
  * - /assets/ files are hashed and never change, so a stored copy is always
  *   right, whatever its Vary header says (a module import sends an Origin
  *   the precache request did not); one not stored is fetched and kept.
- * - Any same-origin file with no answer while nothing arrives for 3 s is
- *   asked for again, see `fetchFile`. Files move to a new connection before
+ * - Any same-origin file with no answer while nothing arrives for 3 s, or
+ *   whose connection drops, is asked for again, see `fetchFile`. Files move to a new connection before
  *   GitHub Pages can drop the old one, see `chooseConnection`.
  * - Each build precaches its own index and files, copying any already held
  *   by an earlier build. The previous build's cache stays one more version,
@@ -189,7 +189,7 @@ async function connectionStalls(first, connection) {
 }
 
 /**
- * Fetches a page or file, asking once more if the connection stalls.
+ * Fetches a page or file, asking once more if the connection stalls or drops.
  *
  * Files that stall do so together, on a connection that has died, and the
  * browser can take from 10 s to over a minute to notice. Asking again as usual
@@ -204,7 +204,12 @@ async function fetchFile(request) {
   const connection = chooseConnection();
   const firstStop = new AbortController();
   const first = ask(request, connection, firstStop.signal);
-  if (!await connectionStalls(first, connection)) return first;
+  if (!await connectionStalls(first, connection)) {
+    return first.catch((error) => {
+      if (request.signal?.aborted) throw error;
+      return ask(request, OTHER[connection], undefined, 'no-store').catch(() => { throw error; });
+    });
+  }
   // Too old for other files, whatever its age.
   follow(connection);
   openedAt[connection] = -Infinity;

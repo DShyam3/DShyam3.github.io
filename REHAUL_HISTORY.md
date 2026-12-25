@@ -4495,3 +4495,13 @@ Decision: a payment to a card whose own rows have stopped counts as the owner's 
 Decision: which question, page, scroll and view you were on is kept in this browser (`remember.ts`, `last-address.ts`), not in a cookie and not in the database. It is forgotten after a day and on signing out. Only named view choices are kept, from a list: a new one is dropped until it is added, so typed words, names and amounts cannot slip in. A question is kept as a short mark.
 
 Reason: a cookie is sent with every request, and the browser needs no server to know its own last page.
+
+### A second service, or the first one back — 2026-12-25
+
+Decision: the price now counts in one case. Two lists of payments at one shop are two services when more than one payment was missed between them and no price in one is within twice any price in the other. This narrows *One subscription, whatever the bank calls it*, which did not use the price at all.
+
+Reason: either sign alone is common for one subscription: a card that lapsed leaves a gap, a new plan changes the price. Every price is compared, not the two beside the gap, because a first payment back can be an offer or part of a month.
+
+Decision: a refresh reads again any list saved while it ran, until none was, rather than holding saves back or merging rows.
+
+Reason: the saved row is the truth, and a merge would be a second copy of the rules that decide what a list holds.

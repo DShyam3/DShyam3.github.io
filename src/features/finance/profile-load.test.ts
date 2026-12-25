@@ -156,34 +156,63 @@ describe('readProfilesWithRetry', () => {
 });
 
 describe('readPastSaves', () => {
-  it('keeps the first rows when nothing was saved since', async () => {
-    const read = vi.fn(async () => ['new']);
-    const save = Promise.resolve(true);
-    expect(await readPastSaves(['old'], save, read, () => save)).toEqual(['old']);
-    expect(read).not.toHaveBeenCalled();
+  const savedUnder: Record<string, string[]> = { goals: ['goals'], contributions: ['goals'], accounts: ['accounts'] };
+  const keysOf = (list: string) => savedUnder[list] ?? [];
+  const landed = async () => {};
+  const reader = (name: string) => vi.fn(async () => name);
+  const done = () => Promise.resolve(true);
+
+  it('reads each list once when nothing was saved since', async () => {
+    const reads = { goals: reader('goals'), accounts: reader('accounts') };
+    const saves = new Map([['goals', done()]]);
+    expect(await readPastSaves(reads, keysOf, new Map(saves), () => saves, landed)).toEqual({ goals: 'goals', accounts: 'accounts' });
+    expect(reads.goals).toHaveBeenCalledTimes(1);
+    expect(reads.accounts).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a goal saved after its list was read, and leaves the other lists alone', async () => {
+    let stored = 100;
+    const saves = new Map<string, Promise<unknown>>();
+    let slowDone = () => {};
+    const slow = new Promise<void>(resolve => { slowDone = resolve; });
+    const reads = {
+      goals: vi.fn(async () => stored),
+      contributions: reader('contributions'),
+      // Still reading when the goal is saved.
+      accounts: vi.fn(async () => { await slow; return 'accounts'; }),
+    };
+    const load = readPastSaves(reads, keysOf, new Map(), () => saves, landed);
+    await Promise.resolve();
+    saves.set('goals', Promise.resolve().then(() => { stored = 250; }));
+    slowDone();
+    expect(await load).toEqual({ goals: 250, contributions: 'contributions', accounts: 'accounts' });
+    expect(reads.goals).toHaveBeenCalledTimes(2);
+    expect(reads.contributions).toHaveBeenCalledTimes(2);
+    expect(reads.accounts).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads again after each save that lands during a read, once it has landed', async () => {
+    const stored = ['Bakery'];
+    const saves = new Map<string, Promise<unknown>>();
+    const save = (name: string) => saves.set('accounts', Promise.resolve().then(() => { stored.push(name); }));
+    const left = ['Cinema', 'Florist'];
+    const waited = vi.fn(landed);
+    const accounts = vi.fn(async () => {
+      const rows = [...stored];
+      const next = left.shift();
+      if (next) save(next);
+      return rows;
+    });
+    expect((await readPastSaves({ accounts }, keysOf, new Map(), () => saves, waited)).accounts).toEqual(['Bakery', 'Cinema', 'Florist']);
+    expect(accounts).toHaveBeenCalledTimes(3);
+    expect(waited).toHaveBeenCalledTimes(2);
   });
 
   it('stops once told to, even while saves keep landing', async () => {
-    const before = Promise.resolve(true);
-    let stop = false;
-    const read = vi.fn(async () => { stop = true; return ['new']; });
-    expect(await readPastSaves(['old'], before, read, () => (stop ? before : Promise.resolve(true)))).toEqual(['new']);
-    expect(read).toHaveBeenCalledTimes(1);
-  });
-
-  it('reads again after each save that lands during a read', async () => {
-    const stored = ['Bakery'];
-    const save = (name: string) => Promise.resolve().then(() => { stored.push(name); return true; });
-    let last = Promise.resolve(true);
-    const before = last;
-    last = save('Cinema');
-    let reads = 0;
-    const read = async () => {
-      const rows = [...stored];
-      if (++reads === 1) last = save('Florist');
-      return rows;
-    };
-    expect(await readPastSaves(['Bakery'], before, read, () => last)).toEqual(['Bakery', 'Cinema', 'Florist']);
-    expect(reads).toBe(2);
+    const saves = new Map<string, Promise<unknown>>();
+    const accounts = vi.fn(async () => { saves.set('accounts', done()); return 'rows'; });
+    let asked = 0;
+    await readPastSaves({ accounts }, keysOf, new Map(), () => (++asked > 1 ? null : saves), landed);
+    expect(accounts).toHaveBeenCalledTimes(2);
   });
 });

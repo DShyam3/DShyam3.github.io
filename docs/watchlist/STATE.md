@@ -1,7 +1,11 @@
 # Watchlist state
 Updated 2026-12-25.
 
-## Last closed: long files split (on `main` with the owner's yes)
+## Last closed: fewer toolbar rows on a phone (on `main` with the owner's yes)
+- Library, Finished and Favourites each lose a row on a phone: Add and the other buttons share a line with the shelf or the type switch. Search says "Search all…" or "Search…" at every width; nothing else changes from 640px up.
+- Not checked: a real iPhone, Safari.
+
+## Before that: long files split (on `main` with the owner's yes)
 - Moves only, nothing behaves differently: `watchlist-types.ts`, `watchlist-additions.ts` and `watchlist-sync.ts` out of `WatchlistContext.tsx`; `useDiscoveryFranchises.ts` out of `useDiscovery.ts`; `components/facts/`, `components/discovery/` and `FranchisesToolbar.tsx` out of the pages. Import types from `watchlist-types.ts`, not the context.
 - Not checked: a live sync, adding a title signed in.
 
@@ -14,7 +18,7 @@ Updated 2026-12-25.
 - Not checked: a real iPhone, Safari.
 
 ## Last closed: one spacing on every page (on `main` with the owner's yes)
-- Open: the Finished and Library toolbars still take three rows on a phone.
+- The same gaps and card padding as the rest of the site.
 
 ## Earlier, on `main`
 - Watchlist rating cells no longer overlap on touch screens; with many seasons the grid scrolls sideways and its E labels scroll away with it.

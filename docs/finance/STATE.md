@@ -1,8 +1,13 @@
 # Finance state
 Updated 2026-12-25. Everything below is on `main`.
 
-## Last closed: tidy-up (on `main` with the owner's yes)
-- A payment added or filed while Finance was refreshing could be lost, an old fault: the load now reads payments again if one was saved meanwhile (`readPastSaves`, `profile-load.ts`).
+## Last closed: the small points left over (on `main` with the owner's yes)
+- A save made while Finance refreshes keeps its new figure, for every list and the profile: the load reads again any list a save went out for meanwhile (`readPastSaves`, `noteWrite`). Tried in Chrome with invented rows: a balance changed mid-refresh stayed, and only the accounts were read again.
+- Two services of one brand, one begun long after the other ended and at no price near it, are two suggestions (`isAnotherService`). Why: `REHAUL_HISTORY.md`. The owner's own suggestions come out the same as before.
+- `finance_settings.tax_year` and `active_savings_types` are dropped by `20261225120000`. **Not on hosted.** The new build has to be live first, and a tab still on the old build cannot save settings until it reloads.
+- The snapshot timeout of 2026-12-18: the query takes about 85 ms for 14,190 rows, 13 of 13 calls were fine on 2026-12-25, none timed out in the logs. The machine was busy; the app already falls back to reading in pages.
+
+## Before that: tidy-up (on `main` with the owner's yes)
 - `FinanceDataContext.tsx` 3,704 to about 2,740 lines: list reads and writes moved to `finance-list-reads.ts` and `finance-list-writes.ts`. The load and save core stays whole on purpose.
 - Not checked: any of this against the real database.
 
@@ -26,10 +31,6 @@ Updated 2026-12-25. Everything below is on `main`.
 - Cashback card lists banks, not accounts (`cashbackByBank`), so rewards paid into two accounts of one bank read as one figure. Not seen on the owner's real rows.
 - Today: "Is this your pay?" first, one card for the emergency fund, Check opens the payment, the question keeps its place. Payments: Friends for a person, "Paying my credit card", likeliest categories first. Bill card: "Also from" can be edited.
 
-## Earlier, on `main`
-- Three Finance bugs: a loan deduction is divided between several student loans, a part refund no longer lowers a subscription's price, an undone payslip match puts its category back. Why: `REHAUL_HISTORY.md`, *One deduction, several student loans*.
-- Logos the owner can add (`merchant-logo-cache` v32 on hosted). Not tried: a real upload to hosted, HEIC pictures. Six Finance pages joined: `REHAUL_HISTORY.md`.
-
 ## Owner decisions waiting
 - Limits of three of the owner's cards are still to be typed in.
 - Investment price source (blocks Net worth).
@@ -38,20 +39,17 @@ Updated 2026-12-25. Everything below is on `main`.
 ## Not checked
 - This round on the site with the owner's rows, a real iPhone or iPad, Safari or a screen reader. Seen in Chromium at 320, 440, 1180 and 1366px on invented rows.
 - At a shop that shares one name: a newer subscription shows only after three payments at its price, two at one price are not found, and something bought once at a bill's price counts as its payment. A "went up" notice already dismissed shows once more.
-- The new cards on real accounts, a bank-linked account's card, a real iPhone or iPad. Checked in Chromium at 375, 440, 834 and 1180px on the local Demo profile, light mode only at 1024px.
+- The new cards on real accounts, and a bank-linked account's card.
 - The three Finance bugs on the owner's real rows; the Student loan page was opened at phone size with two made-up loans and a stand-in backend. No published rule was found for two loans on one plan, so sharing them by balance is an assumption.
-- The pictures round on the owner's real payments, a real iPhone or iPad; the bill card inside Safari itself.
 
 ## Still open, carried forward
-- An account balance or a goal changed while Finance is refreshing is saved, but shows its old figure until the next load. Payments no longer do this.
-- Finance cold loading: one `finance_transaction_snapshot` timeout on 2026-12-18, cause untraced.
+- Logos the owner adds: a real upload to hosted and HEIC pictures not tried.
 - Finance Merchants: "Pays off a card" dialog tested only; buttons not looked at in Safari.
 - Finance people and refunds: Unhide and restoring a dismissed refund not pressed live. Saves: a category set during a real bank sync is tested only; Sync after a profile switch; Cash flow's year review failed once. Saving a change date and confirming a transfer not tried live.
 - Income: Re-read PDFs not run; a real rate not saved; iOS Safari and the phone drawer; "Use the PDF's values" for the owner to decide.
-- Migrations: every one is on hosted (listed 2026-12-25). The import guards of `20261221205705` were not tried there.
-- Two settings columns are unread since the cards were simplified; drop them with a later migration.
+- Migrations: every one but `20261225120000` is on hosted (listed 2026-12-25). The import guards of `20261221205705` were not tried there.
 - Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top shops on Shops.
-- Bills: two services of one brand, one ending before the other starts, join as one suggestion (the ticks undo it); the `detection_key` comment in `40_finance.sql` still says one key, so correct it with the next migration.
+- Bills: two services of one brand still join when the second starts soon after the first, or at a price within twice the first's (the ticks undo it).
 - Not yet tried: real payslip and broker files through Add; a half or sick day from the new calendar; a statement import; a transfer on Between profiles.
 
 ## Next (`REHAUL_PLAN.md`, Finance redesign, in order)
@@ -61,6 +59,6 @@ b. The money calendar feed (`.ics`): the owner decides whether amounts go in.
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| The small points left over | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,801 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on `/finance`, Library, Finished and Favourites at 5 widths and both display sizes, through a stand-in for Playwright, 0 faults; migration tried on the local database and undone; reviewer (Opus) found two bugs and four risks, all fixed, the fixes not reviewed again; floorplan and ship-check not run |
 | Tidy-up, merged with the small fixes | 2026-12-25 | See `docs/site/STATE.md` |
 | The small fixes | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,793 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on `/finance` at 5 widths and both display sizes, through a stand-in for Playwright, 0 faults; adding a payment and the calendar presses tried in Chrome; reviewer (Opus) found no bug and four tidy-ups, done but not reviewed again |
-| The five points | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,790 tests (two slow ones timed out with everything running at once, and pass alone); build; Impeccable 0 issues (3 advisories); `check:layout` on `/finance` and `/travel` at 5 widths and both display sizes, through a stand-in for Playwright, 0 faults after two overlaps were fixed (a long shop name on Spending, "November" against Today on the calendar); reviewer (Opus) found 12 points, 11 fixed, one kept as a known limit above; the fixes were not reviewed again |
