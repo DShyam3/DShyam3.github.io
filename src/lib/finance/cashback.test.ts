@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCashbackTransaction, summarizeCashback, type CashbackInput } from './cashback';
+import { cashbackByBank, isCashbackTransaction, summarizeCashback, type CashbackInput } from './cashback';
 
 const tx = (
   name: string,
@@ -160,5 +160,27 @@ describe('nameless Santander credit-card cashback', () => {
   it('keeps old behaviour without context, and name rules ignore excludedIds', () => {
     expect(summarizeCashback(smallRows).count).toBe(0);
     expect(isCashbackTransaction(row('f', 'From Rewards', -2), { accounts, excludedIds: new Set(['f']) })).toBe(true);
+  });
+});
+
+describe('cashbackByBank', () => {
+  const accounts = [
+    { id: 'everyday', name: 'Everyday', issuer: 'Chase' },
+    { id: 'saver', name: 'Saver', issuer: 'CHASE' },
+    { id: 'card', name: 'Blue card', issuer: '' },
+  ];
+  it('adds up one bank paid into two accounts, in whole pence', () => {
+    const { byAccount } = summarizeCashback([
+      tx('From Rewards', -10.1, '2026-02-01', 'everyday'), tx('From Rewards', -0.2, '2026-03-01', 'everyday'),
+      tx('From Rewards', -5.05, '2026-01-01', 'saver'), tx('Cashback', -20, '2026-01-05', 'card'),
+    ]);
+    expect(cashbackByBank(byAccount, accounts)).toEqual([
+      { key: 'blue card', name: 'Blue card', accounts: 1, total: 20, count: 1, lastDate: '2026-01-05' },
+      { key: 'chase', name: 'Chase', accounts: 2, total: 15.35, count: 3, lastDate: '2026-03-01' },
+    ]);
+  });
+  it('keeps cashback whose account is gone, or was never known', () => {
+    const { byAccount } = summarizeCashback([tx('Cashback', -3, '2026-01-01', 'old'), tx('Cashback', -2, '2026-01-02', 'older'), tx('Cashback', -1, '2026-01-03')]);
+    expect(cashbackByBank(byAccount, accounts).map(b => [b.name, b.accounts, b.total])).toEqual([['Removed accounts', 2, 5], ['Unlinked account', 1, 1]]);
   });
 });
