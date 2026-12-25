@@ -44,9 +44,6 @@ const SAVE_KEYS_BY_TABLE: Readonly<Record<string, readonly string[]>> = {
   budget_presets: ['budget_presets'],
 };
 
-/** The queued saves that write a table; one written on its own is under its own name. */
-export const saveKeysOf = (table: string): readonly string[] => [table, ...(SAVE_KEYS_BY_TABLE[table] ?? [])];
-
 /** Save keys to refuse until a load of their tables succeeds. */
 export const saveKeysBlockedBy = (failedTables: readonly string[]): Set<string> =>
   new Set(failedTables.flatMap(table => SAVE_KEYS_BY_TABLE[table] ?? []));

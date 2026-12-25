@@ -2,7 +2,8 @@
 Updated 2026-12-25. Everything below is on `main`.
 
 ## Last closed: the small points left over (on `main` with the owner's yes)
-- A save made while Finance refreshes keeps its new figure, for every list and the profile: the load reads again any list a save went out for meanwhile (`readPastSaves`, `noteWrite`). Tried in Chrome with invented rows: a balance changed mid-refresh stayed, and only the accounts were read again.
+- Changes made during a refresh: if anything was saved meanwhile (`savedSince`, `profile-load.ts`), the load reads again before it shows a row. Two chats fixed this and the toolbars at the same time; the one on `main` first was kept. Added to it: a write outside the save queue is noted from its start (`noteWrite`), and a refresh after a bank sync looks at rules too.
+- Known: no limit on the re-reads, so saving faster than a load finishes keeps it loading until a pause; the rows on screen stay right.
 - Two services of one brand, one begun long after the other ended and at no price near it, are two suggestions (`isAnotherService`). Why: `REHAUL_HISTORY.md`. The owner's own suggestions come out the same as before.
 - `finance_settings.tax_year` and `active_savings_types` are dropped by `20261225120000`. **Not on hosted.** The new build has to be live first, and a tab still on the old build cannot save settings until it reloads.
 - The snapshot timeout of 2026-12-18: the query takes about 85 ms for 14,190 rows, 13 of 13 calls were fine on 2026-12-25, none timed out in the logs. The machine was busy; the app already falls back to reading in pages.
@@ -59,6 +60,6 @@ b. The money calendar feed (`.ics`): the owner decides whether amounts go in.
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| The small points left over | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,801 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on `/finance`, Library, Finished and Favourites at 5 widths and both display sizes, through a stand-in for Playwright, 0 faults; migration tried on the local database and undone; reviewer (Opus) found two bugs and four risks, all fixed, the fixes not reviewed again; floorplan and ship-check not run |
+| The small points left over | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,797 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on `/finance` (before the merge), Library, Finished and Favourites at 5 widths and both display sizes, through a stand-in for Playwright, 0 faults; migration tried on the local database and undone; reviewer (Opus) found two bugs and four risks, all fixed; the fixes and the merge with the other chat not reviewed again; floorplan and ship-check not run |
 | Tidy-up, merged with the small fixes | 2026-12-25 | See `docs/site/STATE.md` |
 | The small fixes | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,793 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on `/finance` at 5 widths and both display sizes, through a stand-in for Playwright, 0 faults; adding a payment and the calendar presses tried in Chrome; reviewer (Opus) found no bug and four tidy-ups, done but not reviewed again |

@@ -4502,6 +4502,6 @@ Decision: the price now counts in one case. Two lists of payments at one shop ar
 
 Reason: either sign alone is common for one subscription: a card that lapsed leaves a gap, a new plan changes the price. Every price is compared, not the two beside the gap, because a first payment back can be an offer or part of a month.
 
-Decision: a refresh reads again any list saved while it ran, until none was, rather than holding saves back or merging rows.
+Decision: a refresh reads everything again when anything was saved while it ran, until nothing was, rather than holding saves back or merging rows.
 
 Reason: the saved row is the truth, and a merge would be a second copy of the rules that decide what a list holds.

@@ -86,35 +86,6 @@ export async function readProfilesWithRetry<T extends { error: unknown }>(
   }
 }
 
-type Lists = Record<string, () => PromiseLike<unknown>>;
-
-/**
- * Reads every list, then again each one a save went out for meanwhile: rows
- * older than a save would take it off the screen. `keysOf` names the saves
- * that write a list, and `savedBefore` is the newest of each when reading began.
- * `saves` sends anything held back and gives the newest now, or null to stop;
- * `landed` waits for a write given up on that may still commit.
- */
-export async function readPastSaves<R extends Lists>(
-  reads: R,
-  keysOf: (list: string) => readonly string[],
-  savedBefore: ReadonlyMap<string, Promise<unknown>>,
-  saves: () => ReadonlyMap<string, Promise<unknown>> | null,
-  landed: () => Promise<unknown>,
-): Promise<{ [L in keyof R]: Awaited<ReturnType<R[L]>> }> {
-  const rows: Record<string, unknown> = {};
-  let before = savedBefore;
-  for (let due = Object.keys(reads); ;) {
-    await Promise.all(due.map(async list => { rows[list] = await reads[list]!(); }));
-    const last = saves();
-    if (!last) break;
-    const now = new Map(last);
-    const changed = (key: string) => now.get(key) !== before.get(key);
-    due = Object.keys(reads).filter(list => keysOf(list).some(changed));
-    if (due.length === 0) break;
-    await Promise.all(due.flatMap(keysOf).map(key => now.get(key)));
-    await landed();
-    before = now;
-  }
-  return rows as { [L in keyof R]: Awaited<ReturnType<R[L]>> };
-}
+/** Whether any list has a newer save than it had, going by the last save queued for each. */
+export const savedSince = (before: ReadonlyMap<string, unknown>, now: ReadonlyMap<string, unknown>): boolean =>
+  [...now].some(([list, save]) => before.get(list) !== save);

@@ -20,7 +20,6 @@ import {
   rowsToWrite,
   resolveBudgetItemLink,
   saveKeysBlockedBy,
-  saveKeysOf,
   type StoredRow,
 } from './save-safety';
 import { DEFAULT_BUDGET_CATEGORIES, mergeMissingDefaultCategories } from './finance-defaults';
@@ -182,14 +181,6 @@ describe('materialiseRecurringsForProfile', () => {
   it('leaves links as stored when the budget did not load', () => {
     const bills = materialiseRecurringsForProfile([bill('rec_own', 'item_rent')], new Set(['rec_own']), OWNER, null);
     expect(bills[0].linkedBudgetItemId).toBe('item_rent');
-  });
-});
-
-describe('saveKeysOf', () => {
-  it('names the saves that write a table, and the table itself for one written on its own', () => {
-    expect(saveKeysOf('goal_contributions')).toContain('goals');
-    expect(saveKeysOf('user_holidays')).toContain('settings');
-    expect(saveKeysOf('category_rules')).toEqual(['category_rules']);
   });
 });
 

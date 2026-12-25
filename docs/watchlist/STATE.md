@@ -1,9 +1,10 @@
 # Watchlist state
 Updated 2026-12-25.
 
-## Last closed: fewer toolbar rows on a phone (on `main` with the owner's yes)
-- Library, Finished and Favourites each lose a row on a phone: Add and the other buttons share a line with the shelf or the type switch. Search says "Search all…" or "Search…" at every width; nothing else changes from 640px up.
-- Not checked: a real iPhone, Safari.
+## Last closed: two lines of filters on a phone (on `main` with the owner's yes)
+- Library, Finished and Favourites: films and series beside Filters, search beside the order. Library's shelf shares its line with Add, services and sync. From 640px nothing moved. Filters is its icon alone where the word does not fit.
+- Known: under 640px the eye goes Filters then search and the shelf then Add, a keyboard the other way (`order-*`). Favourites takes three lines at 320px, in the larger size, and with two or more languages.
+- Not checked: a real iPhone, Safari, a keyboard on a phone-width window.
 
 ## Before that: long files split (on `main` with the owner's yes)
 - Moves only, nothing behaves differently: `watchlist-types.ts`, `watchlist-additions.ts` and `watchlist-sync.ts` out of `WatchlistContext.tsx`; `useDiscoveryFranchises.ts` out of `useDiscovery.ts`; `components/facts/`, `components/discovery/` and `FranchisesToolbar.tsx` out of the pages. Import types from `watchlist-types.ts`, not the context.
@@ -16,9 +17,6 @@ Updated 2026-12-25.
 ## Before that, on `main`: pages stay as they were left
 - Shelf, filters, sort, tab and how far down come back for a day (`src/lib/last-address.ts`, `src/hooks/useScrollPlace.ts`, `useLibraryAddress.ts`). A filter that matches nothing says so. The person card no longer slides sideways on a long title.
 - Not checked: a real iPhone, Safari.
-
-## Last closed: one spacing on every page (on `main` with the owner's yes)
-- The same gaps and card padding as the rest of the site.
 
 ## Earlier, on `main`
 - Watchlist rating cells no longer overlap on touch screens; with many seasons the grid scrolls sideways and its E labels scroll away with it.

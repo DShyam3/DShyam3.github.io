@@ -530,14 +530,15 @@ const Watchlist = () => {
   );
 
   const toolbar = (
-    <div className="watchlist-toolbar watchlist-library-toolbar flex flex-wrap items-center gap-2 py-2 sm:block sm:space-y-2">
+    // On a phone the two rows below are one, so the shelf can sit beside the actions: two lines of filters under it, not three.
+    <div className="watchlist-toolbar watchlist-library-toolbar py-2 [container-type:inline-size] sm:space-y-2 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-2">
       {/* Wraps rather than overflowing: past the viewport edge it widens the
-          whole page on a phone, where both rows are one flow so the actions and
-          the shelf share a line. ml-auto keeps the actions right if they drop. */}
-      <div className="contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
+          whole page on a phone. ml-auto keeps the actions right if they drop. */}
+      <div className="flex min-w-0 flex-wrap items-center justify-start gap-x-3 gap-y-2 max-sm:contents">
         <WatchlistNav current="library" />
         <LibrarySubNav current="active" />
-        {isAdmin && <div className="flex items-center gap-1 sm:ml-auto">
+        <div className="ml-auto flex items-center gap-1 empty:hidden max-sm:order-2">
+        {isAdmin && (
           <TmdbSearchDialog
             open={open}
             onOpenChange={setOpen}
@@ -576,14 +577,18 @@ const Watchlist = () => {
               ) : null;
             }}
           />
+        )}
 
+          {isAdmin && (
             <ServicesPopover
               open={servicesOpen}
               onOpenChange={setServicesOpen}
               subscribedPlatforms={subscribedPlatforms}
               onToggle={toggleSubscription}
             />
+          )}
 
+          {isAdmin && (
             <Popover open={showSyncLog} onOpenChange={setShowSyncLog}>
               <PopoverTrigger asChild>
                 {/* Below sm the icon stands in for "Sync" and "Syncing…". Once
@@ -738,9 +743,10 @@ const Watchlist = () => {
           </div>
               </PopoverContent>
             </Popover>
-        </div>}
+          )}
+        </div>
       </div>
-      <div className="contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:contents">
         <Select
           value={searching && searchAllShelves ? '__all__' : selectedCategory}
           onValueChange={(value) => {
@@ -762,13 +768,13 @@ const Watchlist = () => {
         >
           {/* A search covers every shelf by default; picking a shelf narrows
               an active search to that shelf instead of clearing it. */}
-          <SelectTrigger aria-label="Library shelf" className="h-11 grow basis-[8rem] text-sm sm:w-[210px] sm:flex-none">
+          <SelectTrigger aria-label="Library shelf" className="h-11 text-sm max-sm:order-1 max-sm:w-auto max-sm:grow max-sm:basis-[calc(100%-11rem)] sm:w-[210px] sm:shrink-0">
             {/* Always given children: Radix portals the picked item's text in
                 otherwise, and switching between the two crashes the tree. */}
             <SelectValue>
               {searching && searchAllShelves
                 ? `All shelves (${totalSearchMatches})`
-                : <span className="flex items-center gap-2">{getCategoryIcon(selectedCategory)}{selectedCategory} ({categoryCounts[selectedCategory]})</span>}
+                : <span className="flex items-center gap-2 [&>svg]:shrink-0 [@container(max-width:21.5rem)]:[&>svg]:hidden">{getCategoryIcon(selectedCategory)}{selectedCategory} ({categoryCounts[selectedCategory]})</span>}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -793,21 +799,20 @@ const Watchlist = () => {
             ))}
           </SelectContent>
         </Select>
-        <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:contents">
-        <SegmentedControl label="Show films, series or both" options={LIBRARY_TYPE_OPTIONS} value={libraryType} onChange={setLibraryType} />
-        {/* Compact min-width on phones so search shares a row where space allows. */}
-        <div className="relative min-w-[7rem] sm:min-w-[12rem] flex-1">
+        <SegmentedControl className="max-sm:order-3" label="Show films, series or both" options={LIBRARY_TYPE_OPTIONS} value={libraryType} onChange={setLibraryType} />
+        {/* On a phone the search starts a line of its own, with the order beside it. */}
+        <div className={cn('relative flex-1 max-sm:order-5 sm:min-w-[12rem]', sortable ? 'max-sm:basis-[calc(100%-10rem)]' : 'max-sm:basis-full')}>
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label="Search your whole library"
-            placeholder="Search all…"
+            placeholder="Search library…"
             value={searchQuery}
             onChange={(event) => {
               const next = event.target.value;
               if (!searching && next.trim()) setSearchAllShelves(true);
               setSearchQuery(next);
             }}
-            className={cn('h-11 w-full pl-9', searchQuery && 'pr-10')}
+            className={cn('h-11 w-full text-ellipsis pl-9', searchQuery && 'pr-10')}
           />
           {searchQuery && (
             <Button
@@ -848,7 +853,7 @@ const Watchlist = () => {
           }}
         />
           {sortable && <Select value={sortOrder} onValueChange={value => setSortOrder(value as LibrarySort)}>
-            <SelectTrigger aria-label="Sort library" className="h-11 grow basis-[9.25rem] sm:w-[208px] sm:flex-none"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Sort library" className="h-11 w-[9.25rem] shrink-0 max-sm:order-6 sm:w-[208px]"><SelectValue /></SelectTrigger>
             <SelectContent>
               {sortOptions.map((option) => (
                 <SelectItem key={option} value={option}>
@@ -857,7 +862,6 @@ const Watchlist = () => {
               ))}
             </SelectContent>
           </Select>}
-        </div>
       </div>
     </div>
   );

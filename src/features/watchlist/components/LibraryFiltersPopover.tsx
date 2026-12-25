@@ -73,9 +73,11 @@ export function LibraryFiltersPopover({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <Button variant="outline" className="h-11 gap-2">
+        {/* On a phone it shares a line with the films and series switch, and is its icon alone where the word does not fit. */}
+        <Button variant="outline" className="h-11 gap-2 max-sm:order-4 max-sm:flex-1 [@container(max-width:21.5rem)]:px-2">
           <Filter className="h-4 w-4" />
-          Filters{activeFilterCount > 0 && ` (${activeFilterCount})`}
+          <span className="[@container(max-width:21.5rem)]:sr-only">Filters</span>
+          {activeFilterCount > 0 && <span>({activeFilterCount})</span>}
         </Button>
       </PopoverTrigger>
       <PopoverContent

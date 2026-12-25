@@ -245,13 +245,13 @@ export default function WatchlistFavourites() {
     Boolean(selectedAutoCategory) || selectedLanguage !== 'all' || searching;
 
   const toolbar = (
-    // On a phone both rows are one flow, so Add shares a line.
-    <div className="watchlist-toolbar watchlist-library-toolbar flex flex-wrap items-center gap-2 py-2 sm:block sm:space-y-2">
-      <div className="contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-2">
+    // On a phone the two rows below are one, so Add can sit beside the films and series switch.
+    <div className="watchlist-toolbar watchlist-library-toolbar py-2 sm:space-y-2 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-start gap-x-3 gap-y-2 max-sm:contents">
         <WatchlistNav current="library" />
         <LibrarySubNav current="favourites" />
         {isAdmin && (
-          <div className="flex items-center gap-2 sm:ml-auto">
+          <div className="ml-auto flex items-center gap-2 max-sm:order-2">
             <TmdbSearchDialog
               open={favDialogOpen}
               onOpenChange={setFavDialogOpen}
@@ -300,21 +300,22 @@ export default function WatchlistFavourites() {
           </div>
         )}
       </div>
-      <div className="contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:contents">
         <SegmentedControl
+          className="max-sm:order-1"
           label="Show films, series or both"
           options={LIBRARY_TYPE_OPTIONS}
           value={libraryType}
           onChange={setLibraryType}
         />
-        <div className="relative min-w-[7rem] sm:min-w-[12rem] flex-1">
+        <div className="relative min-w-[12rem] flex-1 max-sm:order-3 max-sm:min-w-[9rem] max-sm:grow-[99]">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label="Search favourites"
-            placeholder="Search…"
+            placeholder="Search favourites…"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            className={cn('h-11 w-full pl-9', searchQuery && 'pr-10')}
+            className={cn('h-11 w-full text-ellipsis pl-9', searchQuery && 'pr-10')}
           />
           {searchQuery && (
             <Button
@@ -334,7 +335,7 @@ export default function WatchlistFavourites() {
           <Select value={selectedLanguage} onValueChange={setSelectedLanguage}>
             <SelectTrigger
               aria-label="Filter by language"
-              className="h-11 grow basis-[10rem] whitespace-nowrap text-sm sm:w-auto sm:min-w-[11rem] sm:flex-none"
+              className="h-11 w-auto min-w-[11rem] shrink-0 whitespace-nowrap max-sm:order-4 max-sm:grow text-sm"
             >
               <SelectValue placeholder="Language" />
             </SelectTrigger>
@@ -354,7 +355,7 @@ export default function WatchlistFavourites() {
         >
           <SelectTrigger
             aria-label="Automatic category"
-            className="h-11 grow basis-[10rem] whitespace-nowrap text-sm sm:w-auto sm:min-w-[11rem] sm:flex-none"
+            className="h-11 w-auto min-w-[11rem] shrink-0 whitespace-nowrap max-sm:order-4 max-sm:grow text-sm"
           >
             <SelectValue placeholder="Category" />
           </SelectTrigger>

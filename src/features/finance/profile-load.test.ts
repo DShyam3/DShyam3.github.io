@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PROFILE_LOAD_LIMIT_MS, readPastSaves, readProfilesWithDeadline, readProfilesWithRetry } from './profile-load';
+import { PROFILE_LOAD_LIMIT_MS, readProfilesWithDeadline, readProfilesWithRetry, savedSince } from './profile-load';
 
 describe('readProfilesWithDeadline', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -155,64 +155,12 @@ describe('readProfilesWithRetry', () => {
   });
 });
 
-describe('readPastSaves', () => {
-  const savedUnder: Record<string, string[]> = { goals: ['goals'], contributions: ['goals'], accounts: ['accounts'] };
-  const keysOf = (list: string) => savedUnder[list] ?? [];
-  const landed = async () => {};
-  const reader = (name: string) => vi.fn(async () => name);
-  const done = () => Promise.resolve(true);
-
-  it('reads each list once when nothing was saved since', async () => {
-    const reads = { goals: reader('goals'), accounts: reader('accounts') };
-    const saves = new Map([['goals', done()]]);
-    expect(await readPastSaves(reads, keysOf, new Map(saves), () => saves, landed)).toEqual({ goals: 'goals', accounts: 'accounts' });
-    expect(reads.goals).toHaveBeenCalledTimes(1);
-    expect(reads.accounts).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows a goal saved after its list was read, and leaves the other lists alone', async () => {
-    let stored = 100;
-    const saves = new Map<string, Promise<unknown>>();
-    let slowDone = () => {};
-    const slow = new Promise<void>(resolve => { slowDone = resolve; });
-    const reads = {
-      goals: vi.fn(async () => stored),
-      contributions: reader('contributions'),
-      // Still reading when the goal is saved.
-      accounts: vi.fn(async () => { await slow; return 'accounts'; }),
-    };
-    const load = readPastSaves(reads, keysOf, new Map(), () => saves, landed);
-    await Promise.resolve();
-    saves.set('goals', Promise.resolve().then(() => { stored = 250; }));
-    slowDone();
-    expect(await load).toEqual({ goals: 250, contributions: 'contributions', accounts: 'accounts' });
-    expect(reads.goals).toHaveBeenCalledTimes(2);
-    expect(reads.contributions).toHaveBeenCalledTimes(2);
-    expect(reads.accounts).toHaveBeenCalledTimes(1);
-  });
-
-  it('reads again after each save that lands during a read, once it has landed', async () => {
-    const stored = ['Bakery'];
-    const saves = new Map<string, Promise<unknown>>();
-    const save = (name: string) => saves.set('accounts', Promise.resolve().then(() => { stored.push(name); }));
-    const left = ['Cinema', 'Florist'];
-    const waited = vi.fn(landed);
-    const accounts = vi.fn(async () => {
-      const rows = [...stored];
-      const next = left.shift();
-      if (next) save(next);
-      return rows;
-    });
-    expect((await readPastSaves({ accounts }, keysOf, new Map(), () => saves, waited)).accounts).toEqual(['Bakery', 'Cinema', 'Florist']);
-    expect(accounts).toHaveBeenCalledTimes(3);
-    expect(waited).toHaveBeenCalledTimes(2);
-  });
-
-  it('stops once told to, even while saves keep landing', async () => {
-    const saves = new Map<string, Promise<unknown>>();
-    const accounts = vi.fn(async () => { saves.set('accounts', done()); return 'rows'; });
-    let asked = 0;
-    await readPastSaves({ accounts }, keysOf, new Map(), () => (++asked > 1 ? null : saves), landed);
-    expect(accounts).toHaveBeenCalledTimes(2);
+describe('savedSince', () => {
+  it('notices a newer save of any list, and a first one', () => {
+    const [balance, goal, newer] = [Promise.resolve(true), Promise.resolve(true), Promise.resolve(true)];
+    const before = new Map([['accounts', balance], ['goals', goal]]);
+    expect(savedSince(before, new Map(before))).toBe(false);
+    expect(savedSince(before, new Map(before).set('accounts', newer))).toBe(true);
+    expect(savedSince(before, new Map(before).set('settings', newer))).toBe(true);
   });
 });
