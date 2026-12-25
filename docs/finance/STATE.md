@@ -1,9 +1,9 @@
 # Finance state
-Updated 2026-12-25. Everything below is on `main`, except *Last closed*, on `claude/gracious-cori-0jlqmk`.
+Updated 2026-12-25. Everything below is on `main`.
 
-## Last closed: the calendar link (on `claude/gracious-cori-0jlqmk`, not on `main`)
+## Last closed: the calendar link (on `main` with the owner's yes)
 - "Add to your calendar" under the money calendar makes an `.ics` link, names and dates only (`calendar-feed.ts`, `calendar-feed-storage.ts`, `useCalendarFeed.ts`). Why a file and not a function: `REHAUL_HISTORY.md`.
-- **Migration `20261226100000` is not on hosted**, and has to be before the button works. Tested on a local stack: who can read and write, make, replace, stop, a tab left open.
+- Migration `20261226100000` is on hosted (bucket and four policies read back 2026-12-25; a signed-out upload is refused there). Tested on a local stack only: who can read and write, make, replace, stop, a tab left open.
 - Known: the file changes only while Finance is open. A person's name in a saved bill is in the link. A repeat not saved as a bill is in it only if it is a known brand or the owner's card, and every word with a number is taken out of a name, bar ones like O2 (`publicName`).
 - People page: everyone who paid back one purchase is matched in one save. Not tried in a browser.
 - Not checked: Apple or Google Calendar reading the link, a real iPhone.
@@ -45,7 +45,7 @@ Updated 2026-12-25. Everything below is on `main`, except *Last closed*, on `cla
 - Finance Merchants: "Pays off a card" dialog tested only; buttons not looked at in Safari.
 - Finance people and refunds: Unhide and restoring a dismissed refund not pressed live. Saves: a category set during a real bank sync is tested only; Sync after a profile switch; Cash flow's year review failed once. Saving a change date and confirming a transfer not tried live.
 - Income: Re-read PDFs not run; a real rate not saved; iOS Safari and the phone drawer; "Use the PDF's values" for the owner to decide.
-- Migrations: every one but `20261226100000` is on hosted (listed 2026-12-25). The import guards of `20261221205705` were not tried there.
+- Migrations: every one is on hosted (listed 2026-12-25). The import guards of `20261221205705` were not tried there.
 - Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top shops on Shops.
 - Bills: two services of one brand still join when the second starts soon after the first, or at a price within twice the first's (the ticks undo it).
 - Not yet tried: real payslip and broker files through Add; a half or sick day from the new calendar; a statement import; a transfer on Between profiles.
