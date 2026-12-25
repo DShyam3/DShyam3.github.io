@@ -1,11 +1,13 @@
 # State
-Updated 2026-12-25. Branch `claude/gracious-cori-0jlqmk`, one commit ahead of `origin/main`.
+Updated 2026-12-25. Branch `claude/gracious-cori-0jlqmk`, level with `origin/main`.
 
-## Last closed, not on `main` yet: every check run, and what it found (pushed to the branch, waits for the owner's yes to merge)
+## Last closed: every check run, and what it found (on `main` with the owner's yes)
 - `check:layout` had gaps: it stopped pressing once a dropdown was open, never opened a width above 820px or the larger display size, and its invented student loan was not one the app reads. It now closes what it opens, names what it could not press, opens 1024px and 1512px too, and takes `-- --larger`.
-- **Live until merged:** on laptops 1180 to 1680px wide, Franchises' "Completion status" covers some of the category pills. The spacing merge caused it; fixed on the branch.
+- On laptops 1180 to 1680px wide, Franchises' "Completion status" covered some of the category pills. The spacing merge caused it; fixed.
 - Fixed at the larger size: 18 page and width pairs ran off the side. Cards that split into columns by the window, not by their own room beside the rail, now go by their own room (Watch tonight, Discover, Stats, Year in hours, Calculator, Leave, People).
 - Fixed on a phone: month bars in Year in review touch each other so each is easier to press; "Scheduled" and "Stopped watching" no longer cut off; a person's titles no longer slide sideways; Library tabs 44px tall; the highlight behind a chosen tab sits exactly on it.
+- Income's People: a person's details sit beside the table from 58rem of room (1512px at the standard size), "To match" and "still out" lines are no longer cut short, and days drop on the narrowest phones so no figure runs over them. Budgets keeps names whole and drops the figure under them.
+- The check's invented payments had their signs reversed (money out is positive), so Finance was being checked on the wrong states. Fixed, with people and a part-paid meal added.
 - `src/theme/card-spacing.test.ts` also fails a grid with columns on a wide screen and none given for a phone.
 
 ## Before that, on `main`
@@ -30,8 +32,7 @@ Updated 2026-12-25. Branch `claude/gracious-cori-0jlqmk`, one commit ahead of `o
 - Anything on a real iPhone or iPad, or in Safari: spacing, the new cards, rating tiles, date boxes, Travel's date picker, the larger size. All seen in Chromium with invented rows, light mode.
 - Real accounts and payments: the new cards, a bank-linked account's card, the three Finance bugs, "What if I spend", the pay question and Income filing. No published rule was found for two loans on one plan, so sharing them by balance is an assumption.
 - Logos: a real upload to hosted, HEIC pictures.
-- People beside its table on a wide screen: the check has no invented people, so only read in code.
-- 320px at the larger size fits but is cramped: Budgets breaks category names mid-word. The layout check does not see clipped or broken words.
+- The layout check does not see clipped or broken words, or one figure printed over another; look at its pictures. It has no invented hidden people.
 
 ## Still open, carried forward
 - Layout: the Finished and Library toolbars take three rows on a phone. Review points left alone: hover looks stay after a tap, arrow keys do nothing in the choice pills, the highlight's spring is slower than 300ms (the owner's preset).
@@ -59,4 +60,4 @@ b. The money calendar feed (`.ics`): the owner decides whether amounts go in.
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| Every check, and its fixes | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,649 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 47 pages at 5 widths, at both display sizes, 0 faults, Money Hub fixed and checked again after the full run; typecheck:functions and function tests passed in the deploy of `main`, no functions changed since; ship-check, `npm audit`, graphify and floorplan run; review skills (Opus) and reviewer (Opus) once each, findings that matter fixed, the last fixes not reviewed again |
+| Every check, and its fixes | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,649 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 47 pages at 5 widths, at both display sizes, 0 faults, Money Hub, and Finance with its payments corrected, checked again after the full run; typecheck:functions and function tests passed in the deploy of `main`, no functions changed since; ship-check, `npm audit`, graphify and floorplan run; review skills (Opus) and reviewer (Opus) twice, findings that matter fixed; the last People and Budgets fixes looked at in pictures, not reviewed again |

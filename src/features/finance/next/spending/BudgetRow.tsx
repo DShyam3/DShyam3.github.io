@@ -83,8 +83,9 @@ export function BudgetRow({ row: { category, budget, spent, usual }, month, year
   const face = (
     <span id={`budget-${category.id}`} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3 gap-y-1">
       <span aria-hidden="true" className="row-span-3 text-center text-lg leading-5">{category.emoji || getCategoryDefaultEmoji(category.name)}</span>
-      <span className="flex justify-between gap-3 text-sm font-bold">
-        <span className="min-w-0 [overflow-wrap:anywhere]">{category.name}</span>
+      {/* The name keeps its longest word whole; the figure goes under it when both do not fit. */}
+      <span className="flex flex-wrap justify-between gap-x-3 text-sm font-bold">
+        <span className="w-min min-w-0 max-w-full grow break-words">{category.name}</span>
         <span className={cn('shrink-0 whitespace-nowrap tabular-nums', !plain && !none && (away ? budget.left <= 0 && 'text-positive' : budget.left < 0 && 'text-destructive'))}>{figure}</span>
       </span>
       {!plain && !none && <span className="py-1"><BudgetBar spent={away ? Math.min(spent, budget.total) : spent} total={budget.total} /></span>}

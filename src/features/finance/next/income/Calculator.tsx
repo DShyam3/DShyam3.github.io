@@ -321,7 +321,7 @@ export function Calculator() {
           <dl className="m-0 flex flex-col gap-2 border-t border-border pt-4 text-sm">
             {raise.pension > 0 && (
               <div className="flex flex-col gap-1">
-                <div className="flex justify-between gap-2"><dt>Into your pension</dt><dd className="m-0 font-bold tabular-nums">{signed(raise.pension)}</dd></div>
+                <div className="flex justify-between gap-2"><dt>Into your pension</dt><dd className="m-0 whitespace-nowrap font-bold tabular-nums">{signed(raise.pension)}</dd></div>
                 {raise.relief > 0 && (
                   <span className="text-xs text-muted-foreground">Includes {formatWholeGBP(raise.relief)} of basic-rate relief your provider adds.</span>
                 )}
@@ -330,7 +330,7 @@ export function Calculator() {
             {([['Income tax', raise.tax], ['National Insurance', raise.ni], ['Student loan', raise.loan]] as const)
               .filter(([, v]) => Math.abs(v) >= 0.5)
               .map(([l, v]) => (
-                <div key={l} className="flex justify-between gap-2"><dt>{l}</dt><dd className="m-0 font-bold tabular-nums">{signed(-v)}</dd></div>
+                <div key={l} className="flex justify-between gap-2"><dt>{l}</dt><dd className="m-0 whitespace-nowrap font-bold tabular-nums">{signed(-v)}</dd></div>
               ))}
           </dl>
         </Card>

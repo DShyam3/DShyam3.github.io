@@ -26,6 +26,8 @@ const ICON_BTN = cn('grid size-11 shrink-0 place-items-center rounded-lg', FOCUS
 const TEXT_BTN = cn('inline-flex min-h-11 shrink-0 items-center rounded-full border border-border px-4 text-sm', FOCUS);
 // Out drops on a narrow card so names keep their room.
 const WIDE = 'hidden [@container(min-width:30rem)]:table-cell';
+// Days drop on the narrowest, so a figure never runs over them.
+const ROOM = 'hidden [@container(min-width:20rem)]:table-cell';
 
 const dayFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const shortDate = (iso: string) => {
@@ -79,37 +81,44 @@ function Notices({ groups, open, nameOf }: { groups: SuggestionGroup[]; open: Op
         const names = [...new Set(g.matches.map(m => nameOf(m.personKey)))];
         const back = g.matches.reduce((n, m) => n + m.inflowAmount, 0);
         return (
-          <div key={g.parentId} className="flex items-center gap-3 px-4 py-3">
-            <span className="flex">
-              {names.slice(0, 2).map((n, i) => <Avatar key={n} name={n} overlap={i > 0} />)}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <b className="truncate text-sm">{listOf(names)} paid back <span className="text-positive">{formatGBP(back)}</span></b>
-              <span className="truncate text-xs text-muted-foreground">
-                {g.parentName} {formatGBP(g.parentAmount)} · {g.matches.length >= g.split ? 'all theirs' : `your share ${formatGBP(g.parentAmount / g.split)}`}
+          // Never cut short: the tick is pressed on who paid and how much.
+          <div key={g.parentId} className="flex flex-wrap items-center gap-3 px-4 py-3">
+            <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
+              <span className="flex">
+                {names.slice(0, 2).map((n, i) => <Avatar key={n} name={n} overlap={i > 0} />)}
               </span>
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <b className="break-words text-sm">{listOf(names)} paid back <span className="text-positive">{formatGBP(back)}</span></b>
+                <span className="break-words text-xs text-muted-foreground">
+                  {g.parentName} {formatGBP(g.parentAmount)} · {g.matches.length >= g.split ? 'all theirs' : `your share ${formatGBP(g.parentAmount / g.split)}`}
+                </span>
+              </div>
             </div>
-            <button type="button" aria-label="That's right" disabled={busy === g.parentId} onClick={() => void confirm(g)} className={cn(ICON_BTN, 'bg-primary text-primary-foreground disabled:opacity-50')}>
-              <Check className="size-4" aria-hidden="true" />
-            </button>
-            <button type="button" aria-label="Not this" disabled={busy === g.parentId} onClick={() => void reject(g)} className={cn(ICON_BTN, 'border border-border disabled:opacity-50')}>
-              <X className="size-4" aria-hidden="true" />
-            </button>
+            <div className="ml-auto flex gap-3">
+              <button type="button" aria-label="That's right" disabled={busy === g.parentId} onClick={() => void confirm(g)} className={cn(ICON_BTN, 'bg-primary text-primary-foreground disabled:opacity-50')}>
+                <Check className="size-4" aria-hidden="true" />
+              </button>
+              <button type="button" aria-label="Not this" disabled={busy === g.parentId} onClick={() => void reject(g)} className={cn(ICON_BTN, 'border border-border disabled:opacity-50')}>
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
           </div>
         );
       })}
       {open.map(s => (
-        <div key={s.parentId} className="flex items-center gap-3 px-4 py-3">
-          <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-chart-4/10 text-xs font-bold text-chart-4">
-            {s.split - 1 - s.paidShares}
-          </span>
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <b className="truncate text-sm">
-              <span className="text-chart-4">{formatGBP(s.shareAmount * (s.split - 1 - s.paidShares))}</span> still out
-            </b>
-            <span className="truncate text-xs text-muted-foreground">{s.parentName} · {s.daysOpen} days</span>
+        <div key={s.parentId} className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
+            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-chart-4/10 text-xs font-bold text-chart-4">
+              {s.split - 1 - s.paidShares}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <b className="break-words text-sm">
+                <span className="text-chart-4">{formatGBP(s.shareAmount * (s.split - 1 - s.paidShares))}</span> still out
+              </b>
+              <span className="break-words text-xs text-muted-foreground">{s.parentName} · {s.daysOpen} days</span>
+            </div>
           </div>
-          <button type="button" disabled={busy === s.parentId} onClick={() => void run(s.parentId, () => dismissSuggestion(settledFingerprint(s.parentId)))} className={cn(TEXT_BTN, 'disabled:opacity-50')}>
+          <button type="button" disabled={busy === s.parentId} onClick={() => void run(s.parentId, () => dismissSuggestion(settledFingerprint(s.parentId)))} className={cn(TEXT_BTN, 'ml-auto disabled:opacity-50')}>
             Settled
           </button>
         </div>
@@ -191,18 +200,18 @@ function PersonPanel({ person, onLink, panelRef }: { person: Person; onLink: (p:
             <tr className="text-right text-xs text-muted-foreground">
               <th scope="col" className="py-2 text-left font-normal">You paid</th>
               <th scope="col" className="py-2 pl-3 font-normal">Back</th>
-              <th scope="col" className="w-12 py-2 pl-3 font-normal">Days</th>
+              <th scope="col" className={cn('w-12 py-2 pl-3 font-normal', ROOM)}>Days</th>
               <th scope="col" className="w-12 py-2 pl-2 font-normal"><span className="sr-only">Action</span></th>
             </tr>
           </thead>
           <tbody>
             {confirmed.map(m => (
               <tr key={m.inflowId} className="border-t border-border text-right">
-                <td className="max-w-0 truncate py-1 text-left">
+                <td className="max-w-0 break-words py-1 text-left">
                   {m.parentName} <span className="text-muted-foreground">{formatGBP(m.parentAmount)} ÷ {m.split}</span>
                 </td>
                 <td className="py-1 pl-3 text-positive">{formatGBP(m.inflowAmount)}</td>
-                <td className="py-1 pl-3">{m.daysToRepay}</td>
+                <td className={cn('py-1 pl-3', ROOM)}>{m.daysToRepay}</td>
                 <td className="py-1 pl-2">
                   {m.nettingId && (
                     <button type="button" aria-label={`Unlink from ${m.parentName}`} onClick={() => void deleteTransactionNetting(m.nettingId!)} className={cn(ICON_BTN, 'ml-auto text-muted-foreground')}>
@@ -327,7 +336,7 @@ export function People() {
                   <th scope="col" className="w-1/2 py-2 text-left font-normal">Person</th>
                   <th scope="col" className="py-2 pl-3 font-normal">In</th>
                   <th scope="col" className={cn('py-2 pl-3 font-normal', WIDE)}>Out</th>
-                  <th scope="col" className="py-2 pl-3 font-normal">Pays back</th>
+                  <th scope="col" className={cn('py-2 pl-3 font-normal', ROOM)}>Pays back</th>
                 </tr>
               </thead>
               <tbody>
@@ -342,7 +351,7 @@ export function People() {
                       </th>
                       <td className="py-1 pl-3">{formatGBP(p.paidIn)}</td>
                       <td className={cn('py-1 pl-3', WIDE)}>{formatGBP(p.paidOut)}</td>
-                      <td className={cn('py-1 pl-3', p.medianDaysToRepay === null && 'text-muted-foreground')}>
+                      <td className={cn('py-1 pl-3', ROOM, p.medianDaysToRepay === null && 'text-muted-foreground')}>
                         {p.medianDaysToRepay === null ? '–' : `${p.medianDaysToRepay} days`}
                       </td>
                     </tr>
