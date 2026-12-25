@@ -394,7 +394,7 @@ export function createListWrites({
       return false;
     }
     showSavedChange('transaction_netting', () => setTransactionNetting(prev => [...prev.filter(n => !byInflow.has(n.inflowTransactionId)), ...saved]), fetchTransactionNetting);
-    toast({ title: byInflow.size > 1 ? `${byInflow.size} refunds matched` : kind === 'refund' ? 'Matched as a refund' : 'Linked as a reimbursement' });
+    toast({ title: byInflow.size > 1 ? `${byInflow.size} ${kind === 'refund' ? 'refunds' : 'reimbursements'} matched` : kind === 'refund' ? 'Matched as a refund' : 'Linked as a reimbursement' });
     return true;
   };
 

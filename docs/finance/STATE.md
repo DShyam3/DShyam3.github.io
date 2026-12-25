@@ -5,7 +5,7 @@ Updated 2026-12-25. Everything below is on `main`.
 - Changes made during a refresh: if anything was saved meanwhile (`savedSince`, `profile-load.ts`), the load reads again before it shows a row. Two chats fixed this and the toolbars at the same time; the one on `main` first was kept. Added to it: a write outside the save queue is noted from its start (`noteWrite`), and a refresh after a bank sync looks at rules too.
 - Known: no limit on the re-reads, so saving faster than a load finishes keeps it loading until a pause; the rows on screen stay right.
 - Two services of one brand, one begun long after the other ended and at no price near it, are two suggestions (`isAnotherService`). Why: `REHAUL_HISTORY.md`. The owner's own suggestions come out the same as before.
-- `finance_settings.tax_year` and `active_savings_types` are dropped by `20261225120000`. **Not on hosted.** The new build has to be live first, and a tab still on the old build cannot save settings until it reloads.
+- `finance_settings.tax_year` and `active_savings_types` are dropped by `20261225120000`, on hosted (its columns checked there 2026-12-25). A tab still on a build from before it cannot save settings until it reloads.
 - The snapshot timeout of 2026-12-18: the query takes about 85 ms for 14,190 rows, 13 of 13 calls were fine on 2026-12-25, none timed out in the logs. The machine was busy; the app already falls back to reading in pages.
 
 ## Before that: tidy-up (on `main` with the owner's yes)
@@ -48,7 +48,7 @@ Updated 2026-12-25. Everything below is on `main`.
 - Finance Merchants: "Pays off a card" dialog tested only; buttons not looked at in Safari.
 - Finance people and refunds: Unhide and restoring a dismissed refund not pressed live. Saves: a category set during a real bank sync is tested only; Sync after a profile switch; Cash flow's year review failed once. Saving a change date and confirming a transfer not tried live.
 - Income: Re-read PDFs not run; a real rate not saved; iOS Safari and the phone drawer; "Use the PDF's values" for the owner to decide.
-- Migrations: every one but `20261225120000` is on hosted (listed 2026-12-25). The import guards of `20261221205705` were not tried there.
+- Migrations: every one is on hosted (listed 2026-12-25). The import guards of `20261221205705` were not tried there.
 - Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top shops on Shops.
 - Bills: two services of one brand still join when the second starts soon after the first, or at a price within twice the first's (the ticks undo it).
 - Not yet tried: real payslip and broker files through Add; a half or sick day from the new calendar; a statement import; a transfer on Between profiles.
