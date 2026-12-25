@@ -530,7 +530,7 @@ function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
   const maxBarPx = 144;
 
   return (
-    <Card className="surface-card md:col-span-2">
+    <Card className="surface-card col-span-full">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base">Release decades</CardTitle>
@@ -579,7 +579,7 @@ function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
                       type="button"
                       onClick={() => setActiveDecade(isSelected ? null : row.label)}
                       aria-pressed={isSelected}
-                      aria-label={`${row.label}: ${row.count} titles (${share}%)`}
+                      aria-label={`${row.label}: ${row.count} title${row.count === 1 ? '' : 's'} (${share}%)`}
                       className="group flex h-full !min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span
@@ -841,7 +841,7 @@ export default function WatchlistFacts() {
               </div>
 
               {facts.mostWatchedShow || facts.longestWatchedMovie ? (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4 lg:gap-6">
                   {facts.mostWatchedShow ? (
                     <RecordCard
                       label="Most binged series"
@@ -941,7 +941,7 @@ export default function WatchlistFacts() {
               <div
                 className={cn(
                   'grid grid-cols-1 gap-4 lg:gap-6',
-                  peopleTab === 'all' ? 'lg:grid-cols-3' : 'max-w-3xl',
+                  peopleTab === 'all' ? 'xl:grid-cols-3' : 'max-w-3xl',
                 )}
               >
                 {(peopleTab === 'all' || peopleTab === 'cast') && (
@@ -982,7 +982,7 @@ export default function WatchlistFacts() {
                 </h2>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(18rem,calc(50%_-_0.75rem))),1fr))] gap-4 lg:gap-6">
                 <Card className="surface-card">
                   <CardHeader>
                     <CardTitle className="text-base">Top genres</CardTitle>

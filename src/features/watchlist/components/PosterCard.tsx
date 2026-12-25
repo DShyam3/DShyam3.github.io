@@ -31,7 +31,7 @@ export function PosterCard({ title, poster, subtitle, meta, actions, footer, sch
         <div className="card-meta mt-auto grid gap-1 pt-1">{meta}</div>
       </div>
       {footer}
-      {onSchedule && <button type="button" onClick={onSchedule} className="schedule-action flex min-h-11 w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap border-t px-2 py-2 text-xs font-medium text-primary hover:bg-primary/10" aria-label={`${scheduled ? 'Remove' : 'Add'} ${title} ${scheduled ? 'from' : 'to'} schedule`}><Calendar className="h-3.5 w-3.5 shrink-0" /><span>{scheduled ? 'Scheduled · remove' : 'Add to schedule'}</span></button>}
+      {onSchedule && <button type="button" onClick={onSchedule} className="schedule-action flex min-h-11 w-full shrink-0 items-center justify-center gap-2 border-t px-2 py-2 text-xs font-medium text-primary hover:bg-primary/10" aria-label={`${scheduled ? 'Remove' : 'Add'} ${title} ${scheduled ? 'from' : 'to'} schedule`}><Calendar className="h-3.5 w-3.5 shrink-0" /><span>{scheduled ? 'Scheduled · remove' : 'Add to schedule'}</span></button>}
     </article>
   );
 }

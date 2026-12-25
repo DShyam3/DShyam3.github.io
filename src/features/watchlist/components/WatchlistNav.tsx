@@ -125,7 +125,7 @@ export function LibrarySubNav({ current, className }: { current: LibrarySubView;
             {...tabLink(to, pathname)}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              't-press inline-flex min-h-9 flex-auto items-center justify-center gap-2 rounded-full px-0 text-xs min-[360px]:px-1 sm:flex-none sm:px-3 font-medium transition-colors',
+              't-press inline-flex min-h-9 [@media(pointer:coarse)]:min-h-11 flex-auto items-center justify-center gap-2 rounded-full px-0 text-xs min-[360px]:px-1 sm:flex-none sm:px-3 font-medium transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
               active
                 ? 'bg-background text-foreground shadow-sm border border-border/60'

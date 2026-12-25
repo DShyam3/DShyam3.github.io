@@ -106,8 +106,8 @@ interface DiaryCalendarProps {
 }
 
 /**
- * Month-calendar diary view: 7-column poster-filled month grid from `md+`,
- * compact month agenda below `md`, and an inline day inspector below the grid.
+ * Month-calendar diary view: 7-column poster-filled month grid where it has 30rem of room,
+ * compact month agenda where it has less (a phone, or a tablet beside the rail), and an inline day inspector below the grid.
  */
 export function DiaryCalendar({
   days,
@@ -194,7 +194,7 @@ export function DiaryCalendar({
   const monthLabel = MONTH_FORMAT.format(new Date(year, monthIndex, 1));
 
   return (
-    <div className="space-y-4 lg:space-y-6">
+    <div className="space-y-4 [container-type:inline-size] lg:space-y-6">
       <section
         aria-label={`Diary calendar for ${monthLabel}`}
         className="rounded-2xl bg-card shadow-card p-4 sm:p-6 space-y-4"
@@ -335,7 +335,7 @@ export function DiaryCalendar({
         </div>
 
         {/* Desktop 7-column month grid */}
-        <div className="hidden md:block">
+        <div className="hidden [@container(min-width:30rem)]:block">
           <div className="grid grid-cols-7 gap-2 pb-2">
             {WEEKDAYS.map((day) => (
               <div
@@ -394,7 +394,7 @@ export function DiaryCalendar({
                     {cell.dayNumber}
                   </span>
 
-                  <div className="flex items-end gap-1">
+                  <div className="flex flex-wrap items-end justify-center gap-1">
                     {posters.map((row) => (
                       <MiniPoster key={row.key} row={row} />
                     ))}
@@ -416,7 +416,7 @@ export function DiaryCalendar({
         </div>
 
         {/* Mobile month agenda */}
-        <div className="md:hidden">
+        <div className="[@container(min-width:30rem)]:hidden">
           {monthDays.length === 0 ? (
             <p className="py-6 text-center text-sm text-muted-foreground">
               Nothing logged in {monthLabel}.
@@ -429,7 +429,7 @@ export function DiaryCalendar({
 
       {/* Desktop selected-day detail panel (only shown when a day is picked to keep the view calm) */}
       {selectedEntry && (
-        <div className="hidden md:block">
+        <div className="hidden [@container(min-width:30rem)]:block">
           <section
             aria-label={`Watches on ${formatDayHeading(selectedEntry.day)}`}
             className="rounded-2xl bg-card shadow-card p-4 sm:p-6 space-y-4"

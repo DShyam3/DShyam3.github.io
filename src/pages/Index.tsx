@@ -349,7 +349,6 @@ const Index = () => {
                 <DotMatrixText
                   text="EXPERIENCE & EDUCATION"
                   size="sm"
-                  wrap={false}
                   className="text-foreground tracking-widest pl-1 font-semibold"
                 />
               </div>

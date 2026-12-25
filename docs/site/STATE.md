@@ -1,7 +1,13 @@
 # Site state
-Updated 2026-12-25. Branch `claude/determined-turing-ewft6d`, level with `origin/main`.
+Updated 2026-12-25. Branch `claude/gracious-cori-0jlqmk`, level with `origin/main`.
 
-## Last closed: the spacing rules applied everywhere (on `main` with the owner's yes)
+## Last closed: every check run, and what it found (on `main` with the owner's yes)
+- `check:layout` had gaps: it stopped pressing once a dropdown was open, never opened a width above 820px or the larger display size, and its invented payments (signs reversed: money out is positive) and student loan were not what the app reads. It now closes what it opens, names what it could not press, opens 1024px and 1512px too, takes `-- --larger`, and has invented people.
+- On laptops 1180 to 1680px wide, Franchises' "Completion status" covered some of the category pills. The spacing merge caused it; fixed.
+- About 20 page and width pairs ran off the side or overlapped at the larger size. Cards that split into columns by the window, not by their own room beside the rail, now go by their own room (Watch tonight, Discover, Stats, the Diary's month, Year in hours, Calculator, Leave, People).
+- On a phone: month bars in Year in review touch each other so each is easier to press; "Scheduled" and "Stopped watching" no longer cut off; Library tabs 44px tall; the highlight behind a chosen tab sits exactly on it.
+
+## Before that: the spacing rules applied everywhere (on `main` with the owner's yes)
 - An audit measured all 47 pages at 402px and 1440px and found places the first round missed. About 97 files fixed:
   - rows that wrap (`gap-x-3 gap-y-2`);
   - 24px gaps on a phone;
@@ -19,22 +25,17 @@ Updated 2026-12-25. Branch `claude/determined-turing-ewft6d`, level with `origin
 ## Before that: pages remember, and state per app (on `main`)
 - Every app and page comes back as it was left for a day, in this browser: `src/lib/remember.ts`, `last-address.ts` (the allowlist of what may be kept), `useChoice`, `useScrollPlace`. Why: `REHAUL_HISTORY.md`, *Remembering where you were*.
 - Each app has its own `STATE.md` and `PLAN.md` in `docs/`; `AGENTS.md` and the `reviewer` and `scribe` definitions of all three tools say so.
-- Playwright is not on this Mac. `check:layout` ran through a small stand-in over the installed Chrome, kept outside the repo.
-
-## Earlier: one spacing on every page (on `main` with the owner's yes)
-- 16px between stacked things and after a hairline, 8px in lists, in every app. `src/theme/card-spacing.test.ts` now fails 12px between stacked things and any 20px step, and it runs before each deploy.
-- `npm run check:layout` opens every page at 402px, 320px and 820px (an upright iPad) with invented rows and fails on overlaps and on anything wider than the screen. By hand, not in CI: it needs Playwright.
-- Fixed on a phone: Watchlist tabs on one row, two posters across from 320px, the franchise card's strip, the week's days at 320px, the Year in review and Facts charts running off the screen, the Year in hours bar cut short, "Add another" on Budgets over the row above, Leave preferences scrolling sideways, Dev's alerts running off a 320px screen. On an upright iPad: Finance's add button over the search bar, the Franchises toolbar running off the screen.
 
 ## Earlier, on `main`
 - Hosted: `20261223200000`, `20261223123000`, `20261223080000`, `20261222120000` (no payment split yet), `20261221210000`. Nightly logo cron (05:20 UTC) has not run yet.
 
 ## Not checked
-- The spacing round: not seen in Safari, on a real iPhone or iPad, in dark mode, or at the larger display size. The new Finance calendar, credit and tax history pages were opened by the layout check only. 13 dialogs were measured at 402px and 1440px with invented rows; Finance's cards over the page were opened at 402px only. The layout check stops after 20 seconds of pressing on a page, so 13 long pages were not pressed to the end.
+- Every layout change above on a real iPhone or iPad, or in Safari: seen in Chromium with invented rows, light mode. The layout check does not see clipped or broken words, or one figure printed over another; look at its pictures.
 - A real iPhone or Safari; real data; "What if I spend" pressed live; the pay question and Income filing on real payments; Travel's date picker after its restyle.
-- `ship-check` not run: no `floorplan/` folder in this worktree.
 
 ## Still open, carried forward
+- `ship-check` 92 of 100, no blockers: files over 300 lines, two circular imports through `src/collections/inventory.tsx`, console lines in two sync functions. `npm audit`: 4 moderate, one build-time cause in Tailwind 3.4, no fix published.
+- Review points left alone: hover looks stay after a tap, arrow keys do nothing in the choice pills, the highlight's spring is slower than 300ms (the owner's preset).
 - Tooling: `supabase/sql-tests` and the drift check run by hand, not in CI; older worktrees still say `major_version = 15`.
 - TV library and Places: signed-in speed; boarding pass and dark mode; physical phones.
 - Connections, loading and News: a 3 s wait can still be hit on two loads within 20 s; about 1 in 10 fresh Chrome visits fail one file once (`net::ERR_FAILED`, retry loads it); the 2026-12-17 News table write is unexplained.
@@ -43,5 +44,6 @@ Updated 2026-12-25. Branch `claude/determined-turing-ewft6d`, level with `origin
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| Every check, and its fixes, merged with the tax years, calendar and credit round | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,769 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 47 pages at 5 widths and both display sizes, the Finance and Watchlist pages again after the last fixes, 0 faults; typecheck:functions passed in an earlier deploy, no functions changed since; ship-check, `npm audit`, graphify and floorplan run before the merge; review skills (Opus) once and reviewer (Opus) three times, findings that matter fixed; the fixes after the last review looked at in pictures, not reviewed again |
 | Spacing rules applied everywhere | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,762 tests after merging with the Finance tax-year work, whose three new spacing breaks were fixed; build; Impeccable 0 issues (3 advisories); `check:layout` 141 of 141 page views ok; card distances measured on 47 pages at 402px and 1440px; reviewer (Opus) twice, no regressions left: missed spots and a 4px scroll in the full-screen travel photo view fixed, that last fix measured but not reviewed; typecheck:functions not run (no functions changed); ship-check, graphify and floorplan not run (folders absent) |
 | Pages remember, state per app | 2026-12-25 | See `docs/finance/STATE.md`: one set of checks for the whole folder. Floorplan and ship-check not run |

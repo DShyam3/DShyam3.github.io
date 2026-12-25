@@ -738,7 +738,7 @@ function FinanceView() {
         subtitle="Personal finance"
         bottomBar={<FinanceBottomNav active={activeSurface} onAdd={usable ? askToAdd : undefined} />}
         toolbar={(
-          <div className="wide-only flex items-center justify-between gap-2 xl:gap-4">
+          <div className="wide-only flex items-center justify-between gap-2 [html[data-display=larger]_&]:flex-wrap xl:gap-4">
             <FinanceTopNav active={activeSurface} />
             <div className="flex items-center gap-2">
               {loadingDb && (

@@ -792,7 +792,7 @@ export function MoneyHub() {
                             <h5 className="font-medium text-foreground">{provision.title}</h5>
                             <Badge variant="outline">{MONEY_HUB_ELIGIBILITY_LABELS[provision.eligibilityState]}</Badge>
                           </div>
-                          <dl className="space-y-2 text-xs text-muted-foreground">
+                          <dl className="space-y-2 break-words text-xs text-muted-foreground">
                             <div><dt className="font-medium text-foreground">Statutory baseline</dt><dd>{provision.statutoryEntitlement}</dd></div>
                             <div><dt className="font-medium text-foreground">Employer package</dt><dd>{provision.employerPackageNote}</dd></div>
                             <div><dt className="font-medium text-foreground">Charges and limits</dt><dd>{provision.separateChargesAndLimits}</dd></div>

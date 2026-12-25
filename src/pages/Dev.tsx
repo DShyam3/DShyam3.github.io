@@ -522,7 +522,7 @@ export default function Dev() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" size="sm" variant="outline" onClick={() => openHistoryFor('all')}>
                   <History className="h-3.5 w-3.5" aria-hidden="true" />
                   History
@@ -1066,7 +1066,7 @@ function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, onDebug
     >
       <div className="space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex min-w-0 flex-1 basis-28 items-center gap-2">
+          <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
             <h3 id={`api-${svc.id}`} className="truncate text-sm font-semibold text-foreground">
               {svc.name}
             </h3>
@@ -1081,7 +1081,7 @@ function ServiceCard({ svc, rows, live, state, status, nowMs, onHistory, onDebug
               </div>
             </InfoTip>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             {state === 'pending' ? (
               <span className="inline-flex min-h-5 items-center rounded-full bg-secondary px-2 font-mono text-xs text-muted-foreground">Checking…</span>
             ) : state === 'error' ? (

@@ -188,10 +188,11 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
             {/* Room for every line a budgeted month can have, so what is below does not move as the months are pressed. */}
             <div className={cn(measured && 'min-h-28 sm:min-h-24')} aria-live="polite">
               <h2 ref={figure} tabIndex={-1} className={cn(FIGURE, 'text-3xl outline-none')}>{formatGBP(view.total)}</h2>
-              <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+              {/* One name to press, and room for a finger between it and a "Show all" that had to go below. */}
+              <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground [overflow-wrap:anywhere] [@media(pointer:coarse)]:gap-y-6">
                 <span>
                   {saved ? 'put away' : 'spent'}
-                  {category && <> on <ThingName thing={categoryKey(category.label)} className={NAME}>{category.label}</ThingName></>}
+                  {category && <> on {shop ? <span className="font-medium text-foreground">{category.label}</span> : <ThingName thing={categoryKey(category.label)} className={NAME}>{category.label}</ThingName>}</>}
                   {shopName && <> at <ThingName thing={keyOf('shop', shop)} className={NAME}>{shopName}</ThingName></>} {when}
                 </span>
                 {(category || shop) && <button type="button" onClick={showAll} className={cn(LINK, '-my-3 underline')}>Show all</button>}

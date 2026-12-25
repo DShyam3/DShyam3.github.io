@@ -262,7 +262,7 @@ export default function BudgetsPage() {
       <div className="grid grid-cols-1 min-w-0 items-start gap-4 lg:gap-6 [@container(min-width:46rem)]:grid-cols-2">
         <div className="grid min-w-0 gap-4 lg:gap-6">
           <section aria-label={inYear ? year : monthName(month, month)} className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6')}>
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               <h2 className="text-base font-bold">{inYear ? year : monthName(month, month)}</h2>
               {!unknown && (
                 <div role="group" aria-label="Show" className={SEG_BOX}>

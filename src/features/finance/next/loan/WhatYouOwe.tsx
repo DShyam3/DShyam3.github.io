@@ -46,7 +46,7 @@ export function WhatYouOwe({ result, from, today, real, onReal, first }: {
 
   return (
     <div className="grid grid-cols-1 min-w-0 gap-4 [@container(min-width:34rem)]:grid-cols-[minmax(0,1fr)_18rem] [@container(min-width:34rem)]:gap-x-6">
-      <div className="col-span-full flex items-center justify-between gap-3">
+      <div className="col-span-full flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="whitespace-nowrap text-base font-bold">What you owe</h2>
         <button type="button" aria-pressed={real} onClick={() => onReal(!real)} className={cn(QUIET, real ? 'bg-primary text-primary-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:bg-primary/90' : 'bg-muted')}>
           Today&rsquo;s money

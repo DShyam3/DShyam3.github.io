@@ -189,7 +189,7 @@ export const WatchlistCard = React.memo(function WatchlistCard({
               ) : (
                 <span
                   className={cn(
-                    'inline-flex min-h-5 items-center text-xs px-2 rounded font-medium whitespace-nowrap',
+                    'inline-flex min-h-5 items-center text-xs px-2 rounded font-medium',
                     getStatusColor(status),
                   )}
                 >

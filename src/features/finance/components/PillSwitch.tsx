@@ -54,7 +54,7 @@ export function PillSwitch<T extends string>({ label, options, value, onChange, 
             aria-pressed={isActive}
             onClick={() => onChange(opt.key)}
             className={cn(
-              't-press relative z-10 min-h-9 flex-auto whitespace-nowrap rounded-full px-4 text-center text-sm font-medium transition-colors [@media(pointer:coarse)]:min-h-11',
+              't-press relative z-10 min-h-9 flex-auto rounded-full px-4 text-center text-sm font-medium transition-colors [@media(pointer:coarse)]:min-h-11',
               isActive ? 'text-primary-foreground' : SEG_OFF,
             )}
           >

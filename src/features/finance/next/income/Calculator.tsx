@@ -191,7 +191,7 @@ export function Calculator() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
+    <div className="flex min-w-0 flex-col gap-4 [container-type:inline-size] lg:gap-6">
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Start from" className={cn(SEG_BOX, 'mr-2')}>
           <Seg on={profile === 'standard'} onClick={() => pickProfile('standard')}>Standard</Seg>
@@ -296,7 +296,7 @@ export function Calculator() {
         </p>
       </section>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-6">
+      <div className="grid grid-cols-1 gap-4 [@container(min-width:40rem)]:grid-cols-3 lg:gap-6">
         <Card
           label="Where it goes"
           title={`Where ${formatWholeGBP(salary)} goes`}
@@ -323,7 +323,7 @@ export function Calculator() {
           <dl className="m-0 flex flex-col gap-2 border-t border-border pt-4 text-sm">
             {raise.pension > 0 && (
               <div className="flex flex-col gap-1">
-                <div className="flex justify-between gap-2"><dt>Into your pension</dt><dd className="m-0 font-bold tabular-nums">{signed(raise.pension)}</dd></div>
+                <div className="flex justify-between gap-2"><dt>Into your pension</dt><dd className="m-0 whitespace-nowrap font-bold tabular-nums">{signed(raise.pension)}</dd></div>
                 {raise.relief > 0 && (
                   <span className="text-xs text-muted-foreground">Includes {formatWholeGBP(raise.relief)} of basic-rate relief your provider adds.</span>
                 )}
@@ -332,7 +332,7 @@ export function Calculator() {
             {([['Income tax', raise.tax], ['National Insurance', raise.ni], ['Student loan', raise.loan]] as const)
               .filter(([, v]) => Math.abs(v) >= 0.5)
               .map(([l, v]) => (
-                <div key={l} className="flex justify-between gap-2"><dt>{l}</dt><dd className="m-0 font-bold tabular-nums">{signed(-v)}</dd></div>
+                <div key={l} className="flex justify-between gap-2"><dt>{l}</dt><dd className="m-0 whitespace-nowrap font-bold tabular-nums">{signed(-v)}</dd></div>
               ))}
           </dl>
         </Card>

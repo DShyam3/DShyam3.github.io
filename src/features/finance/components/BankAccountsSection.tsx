@@ -142,7 +142,7 @@ export default function BankAccountsSection() {
           <h2 className="text-base font-bold">Accounts</h2>
           {/* Between the title and the buttons where there is room, else a line of its own under them. */}
           {bankAccounts.length > 0 && <CashStrip className="order-last w-full max-w-md py-2 [@container(min-width:46rem)]:order-none [@container(min-width:46rem)]:w-96 [@container(min-width:46rem)]:py-0" />}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
               className="whitespace-nowrap"

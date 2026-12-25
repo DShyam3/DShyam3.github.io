@@ -177,7 +177,7 @@ export function MoneyCalendar({ today, only, unavailable }: {
         <div className="flex min-w-0 flex-col gap-4">
           <div>
             <MonthHead title={<ThingName thing={keyOf('month', month)}>{monthName(month, today)}</ThingName>} onStep={by => go(addMonths(month, by), null)} ends={[month <= first, month >= last]}>
-              {month !== thisMonth && <HeadButton onClick={() => go(thisMonth, null, today)}>Today</HeadButton>}
+              {month !== thisMonth && <HeadButton onClick={() => go(thisMonth, null, today)} className="hidden [@container(min-width:14rem)]:block">Today</HeadButton>}
             </MonthHead>
             {/* On a phone the words have a line of their own, one long, so longer ones do not push the month down. */}
             <p className="flex flex-col [@container(min-width:40rem)]:flex-row [@container(min-width:40rem)]:items-baseline [@container(min-width:40rem)]:gap-2">
@@ -326,7 +326,7 @@ function Lists({ rows: { coming, been, largest }, month, today }: { rows: Return
 function List({ title, rows, today, children }: { title: string; rows: readonly ComingRow[]; today: string; children?: ReactNode }) {
   if (rows.length === 0) return null;
   return (
-    <section aria-label={title} className="flex min-w-0 flex-col gap-1">
+    <section aria-label={title} className="flex min-w-0 flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-4"><h3 className="text-base font-bold">{title}</h3>{children}</div>
       <ul className="-mx-2">
         {rows.map(row => (

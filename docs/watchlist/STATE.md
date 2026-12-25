@@ -1,12 +1,16 @@
 # Watchlist state
 Updated 2026-12-25.
 
-## Last closed (on `main` with the owner's yes): pages stay as they were left
+## Last closed: the Diary and Stats beside the app rail (on `main` with the owner's yes)
+- Diary's month grid shows where it has 30rem of room, the phone's list where it has less (an upright iPad at the larger size with the rail open). Posters wrap inside their own day instead of lying over the next one.
+- Stats: the three people cards sit side by side from 1280px, so names are not broken every few letters.
+
+## Before that, on `main`: pages stay as they were left
 - Shelf, filters, sort, tab and how far down come back for a day (`src/lib/last-address.ts`, `src/hooks/useScrollPlace.ts`, `useLibraryAddress.ts`). A filter that matches nothing says so. The person card no longer slides sideways on a long title.
 - Not checked: a real iPhone, Safari.
 
 ## Last closed: one spacing on every page (on `main` with the owner's yes)
-- Open: the Finished and Library toolbars still take three rows on a phone; the Library views wrap at the larger display size.
+- Open: the Finished and Library toolbars still take three rows on a phone.
 
 ## Earlier, on `main`
 - Watchlist rating cells no longer overlap on touch screens; with many seasons the grid scrolls sideways and its E labels scroll away with it.
