@@ -44,7 +44,7 @@ Updated 2026-12-25. Branch `claude/determined-turing-ewft6d`, pushed but NOT on 
 - Tests, comments, commit messages and documents use invented figures only.
 
 ## Not checked
-- The spacing round: not seen in Safari, on a real iPhone or iPad, in dark mode, or at the larger display size. Dialogs were not measured again after the change. The layout check stops after 20 seconds of pressing on a page, so 13 long pages were not pressed to the end.
+- The spacing round: not seen in Safari, on a real iPhone or iPad, in dark mode, or at the larger display size. Dialogs and panels were measured again at 402px only, with invented rows; the audit never opened them at 1440px. The layout check stops after 20 seconds of pressing on a page, so 13 long pages were not pressed to the end.
 - The new cards on real accounts, a bank-linked account's card, a real iPhone or iPad. Checked in Chromium at 375, 440, 834 and 1180px on the local Demo profile, light mode only at 1024px.
 - The three Finance bugs on the owner's real rows; the Student loan page was opened at phone size with two made-up loans and a stand-in backend. No published rule was found for two loans on one plan, so sharing them by balance is an assumption.
 - The pictures round on the owner's real payments, a real iPhone or iPad; the bill card inside Safari itself.

@@ -257,7 +257,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
         </section>
 
         <section aria-label="Your setup" className={cn(CARD, 'flex min-w-0 flex-[1_1_320px] flex-col gap-2 p-4 sm:p-6 text-sm')}>
-          <h2 className="mb-1 text-base font-bold">Your setup</h2>
+          <h2 className="text-base font-bold">Your setup</h2>
           {!hasSalary && <p className="text-muted-foreground">No salary set yet. Edit your setup to add one.</p>}
           <SetupRow label="Salary" value={hasSalary ? formatGBPNoPence(settings.grossSalary) : 'Not set'} />
           <SetupRow label="Tax code" value={settings.taxCode || 'Not set'} />
