@@ -49,7 +49,8 @@ export interface DateRangePickerProps {
 const FADE_SEC = 0.19;
 const PREVIEW_ALPHA = 0.5;
 const CAP_PX = 18;
-const CELL_H = 40;
+/** A day's row: a fingertip tall on a touch screen. `.drp-day` has the same two heights. */
+const CELL_H = window.matchMedia?.('(pointer: coarse)').matches ? 44 : 40;
 const DOT_RADIUS = 18;
 
 interface FadeAnim {
@@ -690,7 +691,7 @@ export function DateRangePicker({
             }
             el.style.opacity = al.toFixed(3);
             el.style.width = `${f2(rr - l)}px`;
-            el.style.transform = `translate(${f2(l - r0)}px, ${r * CELL_H + 2}px) scaleY(${sy.toFixed(4)})`;
+            el.style.transform = `translate(${f2(l - r0)}px, ${r * CELL_H + CELL_H / 2 - DOT_RADIUS}px) scaleY(${sy.toFixed(4)})`;
           });
         });
 

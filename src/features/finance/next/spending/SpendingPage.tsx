@@ -1,24 +1,28 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { afterTyping } from '@/hooks/useChoice';
 import { addMonths, toISODate } from '@/lib/finance/dates';
+import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { pathForTab } from '../../surfaces';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { formatGBP } from '../../utils/calculations';
 import { useThings } from '../links/context';
-import { FOCUS, MonthBars, PRESS, ShareBar, ThingFace } from '../links/pieces';
-import { categoryKey, keyOf, monthName, type ThingKey } from '../links/things';
+import { MonthBars, PRESS, ShareBar, ThingFace, ThingName } from '../links/pieces';
+import { categoryKey, keyOf, monthName } from '../links/things';
 import { PageHead } from '../PageHead';
-import { CARD, FIGURE, LINK, STACK } from '../ui';
-import { ADDRESS_PARTS, filterAddress, filterPayments, guessedCategories, monthRange, paymentMonths, wholeMonth, type PaymentFilter } from './activity-model';
+import { CARD, FIGURE, LINK, Seg, SEG_BOX, STACK } from '../ui';
+import {
+  ADDRESS_PARTS, filterAddress, filterPayments, guessedCategories, monthRange, paymentMonths, wholeMonth, wholeYear, yearRange,
+  type PaymentFilter,
+} from './activity-model';
+import { yearBefore } from './cash-flow-model';
 import { KINDS, PaymentList, SORTS } from './PaymentList';
 import {
-  carryText, categoryGroups, justThis, leftText, samePick, spendingView, spends,
-  type CategoryGroup, type CategoryPick, type Shop,
+  carryText, categoryGroups, changeText, justThis, leftText, samePick, spendingView, spends, spentByYear,
+  type CategoryGroup, type CategoryPick, type Shop, type YearSpend,
 } from './spending-model';
 
 /** The parts of a link that are somebody's words. They are kept with the Back step, and taken out of the address. */
@@ -28,7 +32,7 @@ type Words = Pick<PaymentFilter, 'query' | 'category' | 'shop'> & { profile: str
 const SHOPS = 6;
 const MORE_SHOPS = 20;
 
-/** Spending: months, categories, shops and payments, each narrowed by the others. */
+/** Spending: months or years, categories, shops and payments, each narrowed by the others. */
 export default function SpendingPage({ possibleTransfers, toReview }: {
   /** Payments Review asks about. */
   possibleTransfers: ReadonlySet<string>;
@@ -37,7 +41,7 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
 }) {
   const { mockTransactions: transactions, bankAccounts, spendingLedger, budgetCategories, budgets, paymentSplits, transferExcludedIds, profiles, profileId } = useFinanceData();
   const { categoryLedger, exclusionsUnreliable } = useSpendingLedger();
-  const { links, openThing } = useThings();
+  const { links } = useThings();
   const today = toISODate(new Date());
   const thisMonth = today.slice(0, 7);
   const guesses = useMemo(() => guessedCategories(transactions, spendingLedger), [transactions, spendingLedger]);
@@ -110,6 +114,7 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
 
   /* ---- What it comes to ---- */
   const month = wholeMonth(filter.from, filter.to);
+  const year = wholeYear(filter.from, filter.to);
   // Typing runs ahead of the sums.
   const query = useDeferredValue(filter.query);
   const { category, shop, account, kind, from, to } = filter;
@@ -123,6 +128,18 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
   const within = useMemo(() => (narrowed ? new Set(matched.map(tx => tx.id)) : null), [narrowed, matched]);
   const spent = useMemo(() => spends(categoryLedger, budgets, today), [categoryLedger, budgets, today]);
   const view = useMemo(() => spendingView(spent, { from, to, category, shop, within }), [spent, from, to, category, shop, within]);
+  const firstMonth = months[months.length - 1] ?? thisMonth;
+  const firstDay = useMemo(() => transactions.reduce((first, tx) => (tx.date < first ? tx.date : first), today), [transactions, today]);
+  // A year still running is measured against the same days of the one before, and only when the records reach back over
+  // all of them. A first payment within its first week will do.
+  const against = useMemo(() => {
+    if (!year) return null;
+    const { from: first, to: last } = yearRange(year);
+    const before = yearBefore(first, last < today ? last : today);
+    if (firstDay > `${before.from.slice(0, 7)}-07`) return null;
+    const than = last <= today ? `in ${before.from.slice(0, 4)}` : `by ${formatDayMonth(before.to)} ${before.to.slice(0, 4)}`;
+    return changeText(view.total, spendingView(spent, { ...before, category, shop, within }).total, than);
+  }, [year, today, firstDay, view.total, spent, category, shop, within]);
   const anySpent = useMemo(() => spent.some(row => !within || within.has(row.payment)), [spent, within]);
 
   // A budget is for everything in it, so a shop's or a search's share of it is not measured against it.
@@ -142,12 +159,11 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
   const end = month && month < addMonths(thisMonth, -11) ? addMonths(month, 5) : thisMonth;
   const saved = budgeted !== null && budgeted !== undefined && budgets.isSavings(budgeted.id);
   const shopName = shop && (links().brief(keyOf('shop', shop))?.name ?? 'one shop');
-  const what = `${saved ? 'put away' : 'spent'}${category ? ` on ${category.label}` : ''}${shopName ? ` at ${shopName}` : ''}`;
-  const when = month ? `in ${monthName(month, today)}` : from || to ? 'on the dates chosen' : 'in every month';
+  const when = month ? `in ${monthName(month, today)}` : year ? `in ${year}` : from || to ? 'on the dates chosen' : 'in every month';
   const bills = links().view(keyOf('bills', 'all'))?.share;
   const pick = (next: CategoryPick | null) => change({ category: next });
-  /** The cross goes with what it removes, so focus moves to the figure that changed. */
-  const letGo = (next: Partial<PaymentFilter>) => { change(next); figure.current?.focus({ preventScroll: true }); };
+  /** The button goes with what it lets go of, so focus moves to the figure that changed. */
+  const showAll = () => { change({ category: null, shop: null }); figure.current?.focus({ preventScroll: true }); };
 
   return (
     <div className={STACK}>
@@ -161,19 +177,35 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
       <div className={cn('grid grid-cols-1 min-w-0 items-start gap-4 lg:gap-6', anySpent && '[@container(min-width:60rem)]:grid-cols-[minmax(0,1fr)_22rem] [@container(min-width:60rem)]:grid-rows-[auto_1fr]')}>
         {anySpent && (
           <section aria-label="Spent" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
-            {/* Room for all three lines whichever show, so what is below does not move as it is pressed. */}
-            <div className="min-h-28 sm:min-h-24" aria-live="polite">
-              <div className="flex flex-wrap items-start justify-between gap-x-3">
-                <h2 ref={figure} tabIndex={-1} className={cn(FIGURE, 'text-3xl outline-none')}>{formatGBP(view.total)}</h2>
-                <Link to={pathForTab('cash-flow')} className={cn(LINK, 'shrink-0')}>Cash flow →</Link>
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div role="group" aria-label="Show by" className={SEG_BOX}>
+                {/* Back to the newest month of the year being read. */}
+                <Seg on={!year} onClick={() => { if (year) change(monthRange(months.find(m => m.startsWith(year) && m <= thisMonth) ?? latest)); }}>Months</Seg>
+                <Seg on={year !== null} onClick={() => { if (!year) change(yearRange((month ?? latest).slice(0, 4))); }}>Years</Seg>
               </div>
-              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{what} {when}</p>
+              <Link to={year ? `${pathForTab('cash-flow')}?range=${year}` : pathForTab('cash-flow')} className={cn(LINK, 'shrink-0')}>{year ? `${year} in review` : 'Cash flow'} →</Link>
+            </div>
+            {/* Room for every line a budgeted month can have, so what is below does not move as the months are pressed. */}
+            <div className={cn(measured && 'min-h-28 sm:min-h-24')} aria-live="polite">
+              <h2 ref={figure} tabIndex={-1} className={cn(FIGURE, 'text-3xl outline-none')}>{formatGBP(view.total)}</h2>
+              {/* One name to press, and room for a finger between it and a "Show all" that had to go below. */}
+              <p className="flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground [overflow-wrap:anywhere] [@media(pointer:coarse)]:gap-y-6">
+                <span>
+                  {saved ? 'put away' : 'spent'}
+                  {category && <> on {shop ? <span className="font-medium text-foreground">{category.label}</span> : <ThingName thing={categoryKey(category.label)} className={NAME}>{category.label}</ThingName>}</>}
+                  {shopName && <> at <ThingName thing={keyOf('shop', shop)} className={NAME}>{shopName}</ThingName></>} {when}
+                </span>
+                {(category || shop) && <button type="button" onClick={showAll} className={cn(LINK, '-my-3 underline')}>Show all</button>}
+              </p>
+              {against && <p className="text-sm font-medium tabular-nums">{against}</p>}
               {measured
                 ? <p className={cn('text-sm font-medium tabular-nums', measured.spent > measured.total ? 'text-destructive' : 'text-positive')}>{leftText(measured.spent, measured)}</p>
-                : view.payments > 1 && <p className="text-sm tabular-nums text-muted-foreground">{formatGBP(view.total / view.payments)} a payment on average</p>}
+                : !against && view.payments > 1 && <p className="text-sm tabular-nums text-muted-foreground">{formatGBP(view.total / view.payments)} a payment on average</p>}
               {why && <p className="text-xs tabular-nums text-muted-foreground">{why}</p>}
             </div>
-            <MonthBars
+            {year ? (
+              <YearBars what={saved ? 'Put away' : 'Spent'} years={spentByYear(view.months, firstMonth, thisMonth)} on={year} onPick={next => change(yearRange(next))} />
+            ) : <MonthBars
               tall
               bars={{
                 what: saved ? 'Put away' : 'Spent',
@@ -187,7 +219,7 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
               today={today}
               // The month already picked lets go of it, for every month at once.
               onPick={next => change(next === month ? { from: null, to: null } : monthRange(next))}
-            />
+            />}
           </section>
         )}
 
@@ -209,13 +241,6 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
           onChange={change}
         />
       </div>
-      {(category || shop) && (
-        // Beside the Add button on a phone.
-        <div role="group" aria-label="Showing only" className="pointer-events-none sticky bottom-5 z-20 flex flex-wrap gap-2 max-lg:pr-16 lg:justify-center">
-          {category && <Picked label={category.label} thing={categoryKey(category.label)} onOpen={openThing} onRemove={() => letGo({ category: null })} />}
-          {shop && <Picked label={shopName} thing={keyOf('shop', shop)} onOpen={openThing} onRemove={() => letGo({ shop: null })} />}
-        </div>
-      )}
     </div>
   );
 }
@@ -228,13 +253,29 @@ function Pill({ to, label, note }: { to: string; label: string; note?: ReactNode
   );
 }
 
-/** Something the page is narrowed to: its name opens its card, the cross lets go of it. */
-function Picked({ label, thing, onOpen, onRemove }: { label: string; thing: ThingKey; onOpen: (thing: ThingKey) => void; onRemove: () => void }) {
+/** A name in a line of text. It opens its card, and is tall enough to press without making the line taller. */
+const NAME = '-my-3 font-medium text-foreground';
+
+/** A bar for each year, with its amount and its usual month. Pressing one shows that year. */
+function YearBars({ what, years, on, onPick }: { what: string; years: readonly YearSpend[]; on: string; onPick: (year: string) => void }) {
+  const most = Math.max(...years.map(y => y.total));
   return (
-    <span className="pointer-events-auto flex min-w-0 max-w-full items-center rounded-full bg-primary text-sm font-medium text-primary-foreground shadow-raised">
-      <button type="button" onClick={() => onOpen(thing)} className={cn('min-h-11 min-w-0 truncate rounded-l-full pl-4 pr-1', FOCUS)}>{label}</button>
-      <button type="button" onClick={onRemove} aria-label={`Show more than ${label}`} className={cn('grid size-11 shrink-0 place-items-center rounded-full', FOCUS)}><X className="size-4" aria-hidden="true" /></button>
-    </span>
+    <ul aria-label={`${what} by year`} className="-mx-2 -mb-2">
+      {years.map(({ year, total, aMonth }) => (
+        <li key={year}>
+          <button type="button" aria-pressed={year === on} onClick={() => onPick(year)} className={cn('flex min-h-12 w-full min-w-0 items-center gap-3 rounded-xl px-2 py-1 text-sm', PRESS)}>
+            <span className={cn('w-9 shrink-0 tabular-nums', year === on && 'font-bold')}>{year}</span>
+            <span aria-hidden="true" className="min-w-0 flex-1">
+              <span className={cn('block h-5 min-w-1 rounded-r-md transition-colors duration-150', year === on ? 'bg-chart-2' : 'bg-input')} style={{ width: `${most > 0 ? Math.max(0, (total / most) * 100) : 0}%` }} />
+            </span>
+            <span className="shrink-0 text-right tabular-nums">
+              <b className="block">{formatGBP(total)}</b>
+              <span className="block text-xs text-muted-foreground">{formatGBP(aMonth)} a month</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -242,7 +283,7 @@ const ROW = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-sm';
 const Amount = ({ amount, share }: { amount: number; share: number | null }) => (
   <>
     <span className="shrink-0 font-bold tabular-nums">{formatGBP(amount)}</span>
-    <span className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{share !== null && `${share}%`}</span>
+    <span className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{share !== null && (share === 0 && amount > 0 ? '<1%' : `${share}%`)}</span>
   </>
 );
 

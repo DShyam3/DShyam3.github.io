@@ -51,7 +51,7 @@ export function MonthHead({ title, onStep, ends = [false, false], children }: {
 }
 
 export const HeadButton = ({ onClick, className, children }: { onClick: () => void; className?: string; children: ReactNode }) => (
-  <button type="button" onClick={onClick} className={cn('min-h-11 rounded-full px-4 text-sm font-medium text-muted-foreground', PRESS, className)}>{children}</button>
+  <button type="button" onClick={onClick} className={cn('min-h-11 rounded-full px-2 text-sm font-medium text-muted-foreground [@container(min-width:20rem)]:px-4', PRESS, className)}>{children}</button>
 );
 
 export const WeekDays = () => (

@@ -80,14 +80,14 @@ describe('applyTransactionNetting', () => {
         { parentTransactionId: 'dinner', inflowTransactionId: 'f3' },
       ],
     );
-    expect(result).toEqual([{ id: 'dinner', amount: 30 }]);
+    expect(result).toEqual([{ id: 'dinner', amount: 30, bankAmount: 120 }]);
   });
 
   it('keeps the price before a refund, but not before a share paid back', () => {
     const rows = [{ id: 'sub', amount: 18 }, { id: 'half', amount: -9 }, { id: 'back', amount: -4 }];
     const share = { parentTransactionId: 'sub', inflowTransactionId: 'half', kind: 'reimbursement' as const };
     const refund = { parentTransactionId: 'sub', inflowTransactionId: 'back', kind: 'refund' as const };
-    expect(applyTransactionNetting(rows, [share])[0]).toEqual({ id: 'sub', amount: 9 });
-    expect(applyTransactionNetting(rows, [share, refund])).toEqual([{ id: 'sub', amount: 5, chargedAmount: 9 }]);
+    expect(applyTransactionNetting(rows, [share])[0]).toEqual({ id: 'sub', amount: 9, bankAmount: 18 });
+    expect(applyTransactionNetting(rows, [share, refund])).toEqual([{ id: 'sub', amount: 5, chargedAmount: 9, bankAmount: 18 }]);
   });
 });

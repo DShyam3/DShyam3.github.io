@@ -84,8 +84,10 @@ export function MoneyCalendar({ today, only, unavailable }: {
   }));
   const everyday = useMemo(() => ({
     ledger: withoutSavings(spendingLedger, budgetCategories),
-    subscriptions: new Set(detectSubscriptionLifecycles(subscriptionPayments(spendingLedger), today).subscriptions.map(s => s.slug)),
-    repeated: new Set(links().repeats().flatMap(repeat => repeat.candidate.payments.map(tx => tx.id))),
+    repeated: new Set([
+      ...detectSubscriptionLifecycles(subscriptionPayments(spendingLedger), today).subscriptions.flatMap(s => s.paymentIds),
+      ...links().repeats().flatMap(repeat => repeat.candidate.payments.map(tx => tx.id)),
+    ]),
   }), [links, spendingLedger, budgetCategories, today]);
 
   // A card already open, as after Back, keeps the focus until it closes. One opened from the bubble lies over it.
@@ -175,7 +177,7 @@ export function MoneyCalendar({ today, only, unavailable }: {
         <div className="flex min-w-0 flex-col gap-4">
           <div>
             <MonthHead title={<ThingName thing={keyOf('month', month)}>{monthName(month, today)}</ThingName>} onStep={by => go(addMonths(month, by), null)} ends={[month <= first, month >= last]}>
-              {month !== thisMonth && <HeadButton onClick={() => go(thisMonth, null, today)}>Today</HeadButton>}
+              {month !== thisMonth && <HeadButton onClick={() => go(thisMonth, null, today)} className="hidden [@container(min-width:14rem)]:block">Today</HeadButton>}
             </MonthHead>
             {/* On a phone the words have a line of their own, one long, so longer ones do not push the month down. */}
             <p className="flex flex-col [@container(min-width:40rem)]:flex-row [@container(min-width:40rem)]:items-baseline [@container(min-width:40rem)]:gap-2">

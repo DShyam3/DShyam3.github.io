@@ -1,7 +1,7 @@
 # Watchlist state
 Updated 2026-12-25.
 
-## Last closed: long files split (on `claude/gracious-cori-0jlqmk`, not on `main`)
+## Last closed: long files split (on `main` with the owner's yes)
 - Moves only, nothing behaves differently: `watchlist-types.ts`, `watchlist-additions.ts` and `watchlist-sync.ts` out of `WatchlistContext.tsx`; `useDiscoveryFranchises.ts` out of `useDiscovery.ts`; `components/facts/`, `components/discovery/` and `FranchisesToolbar.tsx` out of the pages. Import types from `watchlist-types.ts`, not the context.
 - Not checked: a live sync, adding a title signed in.
 

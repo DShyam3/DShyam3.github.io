@@ -116,7 +116,7 @@ export const sharePence = (pence: number, weights: readonly number[]): number[] 
  * off, so what is left is shared over the parts in proportion. A part that comes
  * to 0p is dropped; the others keep their numbers.
  */
-export const applyTransactionSplits = <T extends { id: string; amount: number; category: string; chargedAmount?: number }>(
+export const applyTransactionSplits = <T extends { id: string; amount: number; category: string; chargedAmount?: number; bankAmount?: number }>(
   ledger: readonly T[],
   splits: ReadonlyMap<string, readonly SplitPart[]>,
 ): (T & { partOf?: string })[] => {
@@ -129,7 +129,7 @@ export const applyTransactionSplits = <T extends { id: string; amount: number; c
     const shares = sharePence(pence, parts.map(part => toPence(part.amount)));
     return parts.flatMap((part, i) => (
       shares[i]
-        ? [{ ...tx, chargedAmount: undefined, id: `${tx.id}#${i + 1}`, partOf: tx.id, category: part.category, amount: shares[i]! / 100 }]
+        ? [{ ...tx, chargedAmount: undefined, bankAmount: tx.bankAmount ?? tx.amount, id: `${tx.id}#${i + 1}`, partOf: tx.id, category: part.category, amount: shares[i]! / 100 }]
         : []
     ));
   });

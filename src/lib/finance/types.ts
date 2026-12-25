@@ -242,6 +242,8 @@ export interface MockTransaction {
   storedCategory?: string;
   /** Set where a refund was taken off `amount`: what it was before that refund. */
   chargedAmount?: number;
+  /** What the bank took, set where a payback, refund or split changed `amount`: a bill knows its payments by it. */
+  bankAmount?: number;
   /** The category shown before `filePayAsIncome` put `Income` there, so it can go back. */
   filedOver?: string;
 }

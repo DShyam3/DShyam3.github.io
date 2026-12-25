@@ -149,13 +149,11 @@ const paymentRow = ({ id, date, amount }: Paid): ComingRow =>
  * A month in short lists: what is still to come, then the pay, bills and subscriptions that have been, soonest first,
  * and the largest payments that are none of those. A month that is over has nothing to come. No payment is in two lists.
  */
-export function monthLists(days: readonly MoneyDay[], month: string, today: string, { ledger, subscriptions, repeated, only }: {
+export function monthLists(days: readonly MoneyDay[], month: string, today: string, { ledger, repeated, only }: {
   /** Payments with transfers, savings and refunds taken off. */
   ledger: readonly Paid[];
-  /** The shops that are subscriptions, for those with no bill. */
-  subscriptions: ReadonlySet<string>;
-  /** The payments of what repeats with no bill, whatever kind of shop it is. */
-  repeated?: ReadonlySet<string>;
+  /** The payments of subscriptions, and of what else repeats, for those with no bill. */
+  repeated: ReadonlySet<string>;
   only?: 'bills';
 }): Record<'coming' | 'been' | 'largest', ComingRow[]> {
   const over = month < today.slice(0, 7);
@@ -163,7 +161,7 @@ export function monthLists(days: readonly MoneyDay[], month: string, today: stri
   const settled = ({ look }: ComingRow) => over || look === 'pay' || look === 'paid';
   const billed = new Set(days.flatMap(day => day.bills.map(bill => bill.paymentId)));
   const rest = ledger.filter(tx => tx.amount > 0 && tx.date.startsWith(month) && tx.date.slice(0, 10) <= today && !billed.has(tx.id));
-  const subscribed = (tx: Paid) => subscriptions.has(shopSlug(tx)) || Boolean(repeated?.has(tx.id));
+  const subscribed = (tx: Paid) => repeated.has(tx.id);
   return {
     coming: rows.filter(row => !settled(row)),
     been: [...rows.filter(settled), ...rest.filter(subscribed).map(paymentRow)].sort((a, b) => a.date.localeCompare(b.date)),

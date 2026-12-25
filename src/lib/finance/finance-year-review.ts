@@ -12,8 +12,8 @@
  *    year reports `monthsCovered` rather than padding the rest with zeros.
  *  - Net worth is null, not zero, when the series has no point to anchor
  *    both ends of the year (a start without an end is not a change).
- *  - Subscriptions are only those merchants whose slug the caller names; no
- *    recurring charge is guessed from the ledger here.
+ *  - Subscriptions are only the payments the caller names; no recurring
+ *    charge is guessed from the ledger here.
  *
  * Money is summed in integer pence and converted once at the end.
  */
@@ -21,6 +21,7 @@
 import {
   monthlyCashFlow, summariseCashFlow, type CashFlowTransaction,
 } from './cash-flow';
+import { resolveMerchant } from './merchant';
 import { merchantSpendByYear, type MerchantSpend } from './merchant-spend';
 import { netWorthMilestones, type NetWorthMilestone } from './net-worth-milestones';
 import type { NetWorthHistoryPoint } from './net-worth-history';
@@ -32,7 +33,8 @@ export interface FinanceYearReviewInput {
   today: string;
   ledger: readonly MockTransaction[];
   netWorthSeries: readonly NetWorthHistoryPoint[];
-  subscriptionSlugs: ReadonlySet<string>;
+  /** Every payment of a subscription, in any year. */
+  subscriptionPaymentIds: ReadonlySet<string>;
   /** Whole payments, for the shops: `ledger` may hold a split payment as its parts. */
   payments?: readonly MockTransaction[];
   /** Card account ids, so card rows follow the people-parsing card rule. */
@@ -81,7 +83,7 @@ const toPence = (amount: number): number => Math.round(amount * 100);
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 
 export function financeYearReview(input: FinanceYearReviewInput): FinanceYearReview {
-  const { year, today, ledger, netWorthSeries, subscriptionSlugs } = input;
+  const { year, today, ledger, netWorthSeries, subscriptionPaymentIds } = input;
   const todayMonth = today.slice(0, 7);
 
   // Same mapping as the Cash flow page, so the two agree to the penny.
@@ -106,9 +108,12 @@ export function financeYearReview(input: FinanceYearReviewInput): FinanceYearRev
   }
 
   const merchantYear = merchantSpendByYear(input.payments ?? ledger, year, input.cardAccountIds, input.dismissed);
-  const subscriptionPence = merchantYear.merchants
-    .filter(m => subscriptionSlugs.has(m.slug))
-    .reduce((sum, m) => sum + toPence(m.spend), 0);
+  const shops = new Set(merchantYear.merchants.map(m => m.slug));
+  const subscriptionPence = (input.payments ?? ledger)
+    .filter(tx => subscriptionPaymentIds.has(tx.id) && tx.amount > 0 && tx.date.startsWith(`${year}-`) && tx.date <= today
+      // A person paid every month is not a subscription.
+      && shops.has(resolveMerchant((tx.merchant?.trim() || tx.name).trim()).slug))
+    .reduce((sum, tx) => sum + toPence(tx.amount), 0);
 
   return {
     year,

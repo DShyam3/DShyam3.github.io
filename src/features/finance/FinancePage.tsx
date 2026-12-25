@@ -300,10 +300,11 @@ function FinanceView() {
   /** Bank names ticked on or off. A new bill takes the price, day and account of those left. */
   const pickBankNames = (keys: string[]) => setBillCard(card => {
     if (!card || keys.length === 0) return card;
+    const detectionKey = joinDetectionKeys(keys, card.names.map(known => known.key));
     const parts = card.from?.parts?.filter(part => keys.includes(part.key));
-    if (!parts?.length) return { ...card, draft: { ...card.draft, detectionKey: joinDetectionKeys(keys) } };
+    if (!parts?.length) return { ...card, draft: { ...card.draft, detectionKey } };
     const { name, category, linkedBudgetItemId, paysAccountId } = card.draft;
-    return { ...card, draft: { ...draftFromCandidate(joinCandidates(parts)), name, category, linkedBudgetItemId, paysAccountId } };
+    return { ...card, draft: { ...draftFromCandidate(joinCandidates(parts)), detectionKey, name, category, linkedBudgetItemId, paysAccountId } };
   });
 
   // A review records an obligation, never another debit against a bank balance.

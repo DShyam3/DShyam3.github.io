@@ -116,11 +116,11 @@ export default function BillsPage({
     const radar = detectSubscriptionLifecycles(subscriptionPayments(ledger), today);
     return {
       audit: auditSubscriptions(radar.subscriptions, today),
-      bySlug: new Map(radar.subscriptions.map(s => [s.slug, s])),
+      byId: new Map(radar.subscriptions.map(s => [s.id, s])),
       cancelled: radar.subscriptions.filter(s => s.status === 'cancelled'),
     };
   }, [ledger, today]);
-  const rises = new Map(subs.audit.priceRises.map(r => [r.slug, r]));
+  const rises = new Map(subs.audit.priceRises.map(r => [r.id, r]));
 
   const unpaid = rows.filter(r => r.status === 'due' || r.status === 'late');
   const month = monthName.format(new Date());
@@ -391,7 +391,7 @@ export default function BillsPage({
               {showCancelled && (
                 <ul aria-label="Cancelled" className="text-sm">
                   {subs.cancelled.map(s => (
-                    <li key={s.slug} className="flex items-center justify-between gap-3 border-t border-border py-2">
+                    <li key={s.id} className="flex items-center justify-between gap-3 border-t border-border py-2">
                       <ThingName thing={keyOf('shop', s.slug)} className="min-w-0 truncate">{s.canonicalName}</ThingName>
                       <span className="shrink-0 text-right text-xs text-muted-foreground">Last paid {formatGBP(s.currentAmount)} on {formatDate(s.lastPaidDate)}</span>
                     </li>
@@ -412,14 +412,14 @@ export default function BillsPage({
                   </thead>
                   <tbody>
                     {subs.audit.byYearlyCost.map(s => {
-                      const rise = rises.get(s.slug);
-                      const life = subs.bySlug.get(s.slug);
+                      const rise = rises.get(s.id);
+                      const life = subs.byId.get(s.id);
                       const next = life?.nextExpectedDate;
                       const change = rise && (
                         <><b className="text-destructive">+{formatGBP(rise.delta)}</b> in {formatMonthYear(rise.lastChangedOn)}</>
                       );
                       return (
-                        <tr key={s.slug} className="border-t border-border">
+                        <tr key={s.id} className="border-t border-border">
                           <th scope="row" className="py-3 text-left font-normal">
                             <span className="flex min-w-0 flex-col">
                               <ThingName thing={keyOf('shop', s.slug)} className="max-w-full truncate font-bold">{s.canonicalName}</ThingName>

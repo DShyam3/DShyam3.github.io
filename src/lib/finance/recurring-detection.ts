@@ -2,6 +2,8 @@
 import type { MockTransaction, RecurringBill } from './types';
 import { epochDay } from './dates';
 import { canonicalMerchantName, resolveMerchant } from './merchant';
+import { brandOf } from './merchant-category';
+import { commonDay, pricePence, subscriptionsByPrice } from './shared-name';
 
 export interface RecurringCandidate {
   /** One bank name and account, or several joined: read it with `detectionKeys`. */
@@ -29,29 +31,47 @@ export const recurringPaymentKey = (name: string, accountId?: string): string =>
 const paymentKey = (row: MockTransaction): string =>
   recurringPaymentKey(row.merchant?.trim() || row.name.trim(), row.bankAccountId || row.accountId);
 
+/** One name at one price, for a name the bank gives several subscriptions. */
+const withPrice = (key: string, pence: number): string => JSON.stringify([...(JSON.parse(key) as unknown[]).slice(0, 2), pence]);
+const partsOfKey = (key: string): unknown[] => {
+  try { const parts: unknown = JSON.parse(key); return Array.isArray(parts) ? parts : []; } catch { return []; }
+};
+const priceInKey = (key: string): number | undefined => { const price = partsOfKey(key)[2]; return typeof price === 'number' ? price : undefined; };
+const withoutPrice = (key: string): string => (priceInKey(key) === undefined ? key : JSON.stringify(partsOfKey(key).slice(0, 2)));
+/** A name with no price means every payment under it, those of one price included. */
+const keysMeet = (a: string, b: string): boolean => a === b || withoutPrice(a) === b || a === withoutPrice(b);
+const keyMatches = (keys: ReadonlySet<string>, row: MockTransaction): boolean => {
+  const key = paymentKey(row);
+  return keys.has(key) || keys.has(withPrice(key, pricePence(row)));
+};
+
 /**
  * The keys a bill or suggestion is known by. One is stored bare; several, for a
  * bill the bank has called by more than one name, are stored as a JSON list. A
- * bare key opens with a name, which never holds a bracket.
+ * bare key opens with a name, which never holds a bracket. One with `!` before
+ * it was taken off by hand.
  */
-export const detectionKeys = (stored: string | undefined): string[] => {
+const storedKeys = (stored: string | undefined): string[] => {
   if (!stored) return [];
   try {
     const list: unknown = JSON.parse(stored);
-    if (Array.isArray(list) && list.length > 0 && list.every(key => typeof key === 'string' && key.startsWith('['))) return list as string[];
+    if (Array.isArray(list) && list.length > 0 && list.every(key => typeof key === 'string' && /^!?\[/.test(key))) return list as string[];
   } catch { /* Not a list, so it is one key. */ }
   return [stored];
 };
+export const detectionKeys = (stored: string | undefined): string[] => storedKeys(stored).filter(key => !key.startsWith('!'));
+/** The bank names taken off a bill by hand, which it is never followed to again. */
+export const refusedKeys = (stored: string | undefined): string[] => storedKeys(stored).filter(key => key.startsWith('!')).map(key => key.slice(1));
 
-export const joinDetectionKeys = (keys: readonly string[]): string => {
-  const all = [...new Set(keys)];
+export const joinDetectionKeys = (keys: readonly string[], refused: readonly string[] = []): string => {
+  const all = [...new Set([...keys, ...refused.filter(key => !keys.includes(key)).map(key => `!${key}`)])];
   return all.length === 1 ? all[0]! : JSON.stringify(all);
 };
 
 export const candidateMatchesBill = (candidate: RecurringCandidate, bill: RecurringBill): boolean => {
   if (bill.detectionKey) {
     const known = detectionKeys(bill.detectionKey);
-    return detectionKeys(candidate.key).some(key => known.includes(key));
+    return detectionKeys(candidate.key).some(key => known.some(other => keysMeet(key, other)));
   }
   if (bill.linkedAccountId && bill.linkedAccountId !== candidate.accountId) return false;
   return [bill.name, bill.provider].some(name => !!name && normalizeName(name) === normalizeName(candidate.name));
@@ -347,7 +367,7 @@ export const recurringPayments = (
     const name = row.merchant?.trim() || row.name.trim();
     if (!normalizeName(name)) return false;
     const accountId = row.bankAccountId || row.accountId;
-    if (keys.size > 0) return keys.has(paymentKey(row));
+    if (keys.size > 0) return keyMatches(keys, row);
     if (bill.linkedAccountId && bill.linkedAccountId !== accountId) return false;
     return [bill.name, bill.provider].some(value => !!value && normalizeName(value) === normalizeName(name));
   }).sort((a, b) => compare(b.date, a.date) || compare(a.id, b.id)
@@ -366,6 +386,7 @@ const cadences: { frequency: RecurringBill['frequency']; min: number; max: numbe
  * exclusions. No amounts are estimated: varying bills use the latest payment.
  * At least 80% of consecutive date gaps must support a cadence. Same-day rows
  * count once; ties use transaction ID, then amount/name to remain input-order independent.
+ * What keeps no rhythm under its own name and account is looked at again by price (`shared-name.ts`).
  */
 export const detectRecurringPayments = (
   transactions: readonly MockTransaction[],
@@ -385,28 +406,48 @@ export const detectRecurringPayments = (
     groups.set(key, group);
   }
 
-  const candidates: RecurringCandidate[] = [];
-  for (const [key, rows] of groups) {
-    rows.sort((a, b) => compare(a.date, b.date) || compare(a.id, b.id)
-      || a.amount - b.amount || compare(a.merchant ?? '', b.merchant ?? '') || compare(a.name, b.name));
-    const payments = rows.filter((row, index) => index === 0 || row.date !== rows[index - 1].date);
-    if (payments.length < 2) continue;
-    const days = payments.map(row => epochDay(row.date)!);
-    const gaps = days.slice(1).map((day, index) => day - days[index]);
-    const cadence = cadences.find(({ min, max, support }) => payments.length >= support
-      && gaps.filter(gap => gap >= min && gap <= max).length / gaps.length >= 0.8);
-    if (!cadence) continue;
-    const latest = payments[payments.length - 1];
-    candidates.push({
+  const candidateOf = (key: string, payments: MockTransaction[], { frequency, days }: Pick<(typeof cadences)[number], 'frequency' | 'days'>): RecurringCandidate => {
+    const latest = payments[payments.length - 1]!;
+    return {
       key,
       name: latest.merchant?.trim() || latest.name.trim(),
       accountId: latest.bankAccountId || latest.accountId,
       amount: Math.round((latest.chargedAmount ?? latest.amount) * 100) / 100,
-      frequency: cadence.frequency,
+      frequency,
       lastPaidDate: latest.date,
       payments,
-      stale: todayDay - days[days.length - 1] > cadence.days * 1.5,
-    });
+      stale: todayDay - epochDay(latest.date)! > days * 1.5,
+    };
+  };
+
+  const candidates: RecurringCandidate[] = [];
+  const monthly: MockTransaction[][] = [];
+  const steady = new Set<string>();
+  const loose: MockTransaction[] = [];
+  for (const [key, rows] of groups) {
+    rows.sort((a, b) => compare(a.date, b.date) || compare(a.id, b.id)
+      || a.amount - b.amount || compare(a.merchant ?? '', b.merchant ?? '') || compare(a.name, b.name));
+    const payments = rows.filter((row, index) => index === 0 || row.date !== rows[index - 1].date);
+    const days = payments.map(row => epochDay(row.date)!);
+    const gaps = days.slice(1).map((day, index) => day - days[index]);
+    const cadence = gaps.length === 0 ? undefined : cadences.find(({ min, max, support }) => payments.length >= support
+      && gaps.filter(gap => gap >= min && gap <= max).length / gaps.length >= 0.8);
+    if (!cadence) loose.push(...rows);
+    else if (cadence.frequency === 'monthly') { monthly.push(payments); steady.add(key); }
+    else candidates.push(candidateOf(key, payments, cadence));
+  }
+
+  const aMonth = cadences.find(({ frequency }) => frequency === 'monthly')!;
+  for (const series of subscriptionsByPrice(loose, monthly)) {
+    const ids = new Set(series.map(row => row.id));
+    const byKey = new Map<string, MockTransaction[]>();
+    for (const row of series) {
+      const name = paymentKey(row);
+      // The name alone will do while nothing else is paid under it, and it outlasts a change of price.
+      const key = steady.has(name) || groups.get(name)!.every(other => ids.has(other.id)) ? name : withPrice(name, pricePence(row));
+      byKey.set(key, [...(byKey.get(key) ?? []), row]);
+    }
+    candidates.push(joinCandidates([...byKey].map(([key, payments]) => candidateOf(key, payments, aMonth))));
   }
   return candidates.sort((a, b) => compare(a.key, b.key));
 };
@@ -441,11 +482,15 @@ export const joinCandidates = (parts: readonly RecurringCandidate[]): RecurringC
 /** A name with no letters the shop rules know, such as an account number, is its own shop. */
 const shopOf = (name: string): string => resolveMerchant(name).slug || name.trim().toLowerCase();
 
-/** Joins suggestions from the same shop, on any account, that never pay side by side. Any that do stay apart. */
+/**
+ * Joins suggestions from the same shop, on any account, that never pay side by side. Any that do stay apart, and so
+ * do those told apart by price: they were followed as far as they go when they were found.
+ */
 export const joinSameShop = (candidates: readonly RecurringCandidate[]): RecurringCandidate[] => {
   const joined: RecurringCandidate[][] = [];
+  const priced = ({ key }: RecurringCandidate) => detectionKeys(key).some(one => priceInKey(one) !== undefined);
   for (const candidate of [...candidates].sort((a, b) => compare(a.payments[0]!.date, b.payments[0]!.date) || compare(a.key, b.key))) {
-    const same = joined.find(([first, ...rest]) => first!.frequency === candidate.frequency && shopOf(first!.name) === shopOf(candidate.name)
+    const same = priced(candidate) ? undefined : joined.find(([first, ...rest]) => !priced(first!) && first!.frequency === candidate.frequency && shopOf(first!.name) === shopOf(candidate.name)
       && clashes([first!, ...rest].flatMap(part => part.payments), candidate.payments, candidate.frequency) <= 1);
     if (same) same.push(candidate);
     else joined.push([candidate]);
@@ -479,9 +524,7 @@ export const usualDay = (candidate: Pick<RecurringCandidate, 'frequency' | 'last
   const { frequency, lastPaidDate, payments } = candidate.parts?.[candidate.parts.length - 1] ?? candidate;
   const day = (date: string) => Number(date.slice(8, 10));
   if (frequency !== 'monthly') return day(lastPaidDate);
-  const recent = payments.slice(-6).map(row => day(row.date));
-  const times = (value: number) => recent.filter(other => other === value).length;
-  return recent.reduce((best, value) => (times(value) > times(best) || (times(value) === times(best) && value < best) ? value : best), recent[0] ?? day(lastPaidDate));
+  return commonDay(payments) ?? day(lastPaidDate);
 };
 
 /**
@@ -493,7 +536,7 @@ export const usualDay = (candidate: Pick<RecurringCandidate, 'frequency' | 'last
 export const linkCandidate = (bill: RecurringBill, candidate: RecurringCandidate, paid: readonly MockTransaction[], today: string): RecurringBill => {
   // A bill matched by its name alone keeps those payments once it goes by keys.
   const own = bill.detectionKey ? detectionKeys(bill.detectionKey) : paid.map(paymentKey);
-  const linked: RecurringBill = { ...bill, detectionKey: joinDetectionKeys([...own, ...detectionKeys(candidate.key)]) };
+  const linked: RecurringBill = { ...bill, detectionKey: joinDetectionKeys([...own, ...detectionKeys(candidate.key)], refusedKeys(bill.detectionKey)) };
   const newest = paid.reduce((latest, row) => (row.date > latest ? row.date : latest), '');
   if (candidate.stale || candidate.lastPaidDate <= newest) return linked;
   const moved: RecurringBill = {
@@ -511,10 +554,35 @@ export const linkCandidate = (bill: RecurringBill, candidate: RecurringCandidate
   return moved;
 };
 
+/**
+ * Each bill with the names, cards and prices its own payments have moved on to, so a new one is known the month it
+ * comes. Only what is newer than the bill's own, and never past a name taken off by hand or one another bill has: a
+ * payment settles one bill. Active bills choose first.
+ */
+export const followBills = (bills: readonly RecurringBill[], candidates: readonly RecurringCandidate[]): RecurringBill[] => {
+  const moved = candidates.filter(candidate => candidate.parts);
+  const taken = bills.flatMap(bill => detectionKeys(bill.detectionKey));
+  const followed = new Map<string, RecurringBill>();
+  for (const bill of [...bills].sort((a, b) => Number(isActiveRecurring(b)) - Number(isActiveRecurring(a)))) {
+    const [known, refused] = [detectionKeys(bill.detectionKey), refusedKeys(bill.detectionKey)];
+    const more = moved.flatMap(({ parts }) => {
+      const own = parts!.map(part => known.some(key => keysMeet(key, part.key)));
+      if (!own.includes(true)) return [];
+      const newer = parts!.slice(own.lastIndexOf(true) + 1).map(part => part.key);
+      const end = newer.findIndex(key => [...taken, ...refused].some(other => keysMeet(key, other)));
+      return end < 0 ? newer : newer.slice(0, end);
+    });
+    if (more.length === 0) continue;
+    taken.push(...more);
+    followed.set(bill.id, { ...bill, detectionKey: joinDetectionKeys([...known, ...more], refused) });
+  }
+  return bills.map(bill => followed.get(bill.id) ?? bill);
+};
+
 /** A bank's wording as a name to read: no direct debit reference, no capitals. The owner can call the bill anything. */
 export const billNameFrom = (raw: string): string => {
   const plain = raw.replace(/^gc re\s+/i, '').replace(/\s+-\s+\S*\d\S*\s*$/, '');
-  return canonicalMerchantName(plain) || raw.trim();
+  return brandOf(plain)?.label ?? (canonicalMerchantName(plain) || raw.trim());
 };
 
 /** Everything the bank already says about a bill. */
@@ -552,12 +620,16 @@ export const billsFromSameShop = (
 
 export interface BankName { key: string; name: string; count: number }
 
-/** Each bank name behind a bill, newest first, with how many payments used it. A key says its name in lower case, which does until a payment is seen. */
+/**
+ * Each bank name behind a bill, newest first, with how many payments used it, then those taken off, so one can go
+ * back on. A key says its name in lower case, which does until a payment is seen.
+ */
 export const bankNames = (stored: string | undefined, payments: readonly MockTransaction[]): BankName[] => {
   const newestFirst = [...payments].sort((a, b) => compare(b.date, a.date));
-  const order = new Map(newestFirst.map((row, index) => [paymentKey(row), index] as const).reverse());
-  return detectionKeys(stored).map(key => {
-    const rows = newestFirst.filter(row => paymentKey(row) === key);
-    return { key, name: rows[0]?.merchant?.trim() || rows[0]?.name.trim() || nameInKey(key), count: rows.length };
-  }).sort((a, b) => (order.get(a.key) ?? Infinity) - (order.get(b.key) ?? Infinity));
+  return [...detectionKeys(stored), ...refusedKeys(stored)].map(key => {
+    const rows = newestFirst.filter(row => keyMatches(new Set([key]), row));
+    const price = priceInKey(key);
+    const name = rows[0]?.merchant?.trim() || rows[0]?.name.trim() || nameInKey(key);
+    return { key, name: price === undefined ? name : `${name}, £${(price / 100).toFixed(2)}`, count: rows.length, newest: rows[0]?.date ?? '' };
+  }).sort((a, b) => compare(b.newest, a.newest)).map(({ key, name, count }) => ({ key, name, count }));
 };

@@ -23,7 +23,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { isActiveRecurring, isRecurringPaidForPeriod } from '@/lib/finance/recurring-detection';
+import { detectRecurringPayments, followBills, isActiveRecurring, isRecurringPaidForPeriod } from '@/lib/finance/recurring-detection';
 import defaultPresets from '@/data/presets.json';
 import { SITE } from '@/config/site';
 import { supabase } from '@/integrations/supabase/client';
@@ -2436,18 +2436,6 @@ function useProvideFinanceData() {
   };
 
   const recurringToday = todayInLocalTimezone();
-  const visibleRecurrings = useMemo(
-    () =>
-      recurrings.map(bill => ({
-        ...bill,
-        isPaid: bill.isPaid && isRecurringPaidForPeriod(bill, recurringToday),
-      })),
-    [recurrings, recurringToday],
-  );
-  const activeRecurrings = useMemo(
-    () => visibleRecurrings.filter(isActiveRecurring),
-    [visibleRecurrings],
-  );
   // The site owner's name says "own money" only on the owner's own profile.
   const paymentSplits = useMemo(() => liveSplits(mockTransactions, storedSplits), [mockTransactions, storedSplits]);
   const isSelfProfile = profiles.some(p => p.id === profileId && p.isSelf);
@@ -2536,6 +2524,23 @@ function useProvideFinanceData() {
   );
   /** Changed budgets, ready to show and save: every change to a budget goes through this. Dated when saved: a page left open past midnight must not rewrite last month's. */
   const datedBudget = (next: BudgetCategory[]) => datedBudgets(budgetCategories, next, paymentsFailed ? null : categoryLedger, todayInLocalTimezone());
+  const transferExclusionsFailed = unloaded.includes('transfer_links') || unloaded.includes('transfer_single_legs');
+  // Without the transfers, a payment between own accounts could be followed as a bill's.
+  const visibleRecurrings = useMemo(
+    () =>
+      (transferExclusionsFailed || !recurrings.some(bill => bill.detectionKey)
+        ? recurrings
+        : followBills(recurrings, detectRecurringPayments(mockTransactions, recurringToday, excludedIds))
+      ).map(bill => ({
+        ...bill,
+        isPaid: bill.isPaid && isRecurringPaidForPeriod(bill, recurringToday),
+      })),
+    [recurrings, mockTransactions, excludedIds, transferExclusionsFailed, recurringToday],
+  );
+  const activeRecurrings = useMemo(
+    () => visibleRecurrings.filter(isActiveRecurring),
+    [visibleRecurrings],
+  );
   // Without this list a dismissed suggestion would be offered again, and "Apply
   // all" would make it, so no suggestion is offered until the list loads.
   const hiddenSuggestionsFailed = unloaded.includes('dismissed_suggestions');
@@ -2616,7 +2621,7 @@ function useProvideFinanceData() {
     // A confirmed transfer may still be in the ledger, where it reads as
     // spending or a bill payment. Lost dismissals and refunds cannot do that,
     // so only the not-loaded notice names those.
-    transferExclusionsFailed: unloaded.includes('transfer_links') || unloaded.includes('transfer_single_legs'),
+    transferExclusionsFailed,
     /** Every row answered as a transfer, linked or auto-linked: not a row to categorise. */
     transferExcludedIds: excludedIds,
     saveTransferLink,

@@ -149,11 +149,12 @@ export const findRefundCandidates = (
  *   (clamped at 0). Rows reduced to £0.00 are dropped so fully refunded items
  *   do not clutter spending totals. Refunds are added back in
  *   `chargedAmount`, for anything asking the price. A share someone pays back
- *   is not: it lowers what the thing costs every time.
+ *   is not: it lowers what the thing costs every time. `bankAmount` keeps what
+ *   the bank took.
  *
  * Raw transaction objects are never mutated.
  */
-export const applyTransactionNetting = <T extends { id: string; amount: number; chargedAmount?: number }>(
+export const applyTransactionNetting = <T extends { id: string; amount: number; chargedAmount?: number; bankAmount?: number }>(
   transactions: readonly T[],
   nettingLinks: readonly (Pick<StoredTransactionNetting, 'parentTransactionId' | 'inflowTransactionId'> & { kind?: TransactionNettingKind })[],
 ): T[] => {
@@ -188,7 +189,7 @@ export const applyTransactionNetting = <T extends { id: string; amount: number; 
       const remainingPence = Math.max(0, toPence(tx.amount) - reduction);
       if (remainingPence === 0) continue;
       const refund = refundPenceByParent.get(tx.id);
-      result.push({ ...tx, amount: remainingPence / 100, ...(refund && { chargedAmount: (remainingPence + refund) / 100 }) });
+      result.push({ ...tx, amount: remainingPence / 100, bankAmount: tx.amount, ...(refund && { chargedAmount: (remainingPence + refund) / 100 }) });
     } else {
       result.push(tx);
     }

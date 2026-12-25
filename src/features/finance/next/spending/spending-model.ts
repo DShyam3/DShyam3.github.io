@@ -99,6 +99,34 @@ export function spendingView(rows: readonly Spend[], picked: Picked): SpendingVi
   };
 }
 
+export interface YearSpend { year: string; total: number; /** A usual month of it. */ aMonth: number }
+
+/**
+ * Every year there are records for, newest first. `first` and `last` are the first and last months of records, and the
+ * average is over those months, so a year seen in part does not read as a cheap one.
+ */
+export function spentByYear(months: ReadonlyMap<string, number>, first: string, last: string): YearSpend[] {
+  const totals = new Map<string, number>();
+  for (const [month, amount] of months) totals.set(month.slice(0, 4), (totals.get(month.slice(0, 4)) ?? 0) + pence(amount));
+  const [start, end] = [Number(first.slice(0, 4)), Number(last.slice(0, 4))];
+  return Array.from({ length: Math.max(0, end - start + 1) }, (_, i) => {
+    const year = String(end - i);
+    const from = i === end - start ? Number(first.slice(5, 7)) : 1;
+    const to = i === 0 ? Number(last.slice(5, 7)) : 12;
+    const total = totals.get(year) ?? 0;
+    return { year, total: total / 100, aMonth: Math.round(total / (to - from + 1)) / 100 };
+  });
+}
+
+/** "£820.00 (6%) more than in 2025". Null with nothing to measure against. */
+export function changeText(now: number, before: number, than: string): string | null {
+  if (before <= 0) return null;
+  const by = pence(now) - pence(before);
+  if (by === 0) return `The same as ${than}`;
+  const share = Math.round((Math.abs(by) / pence(before)) * 100);
+  return `${formatGBP(Math.abs(by) / 100)} (${share < 1 ? '<1' : share.toLocaleString('en-GB')}%) ${by > 0 ? 'more' : 'less'} than ${than}`;
+}
+
 export interface CategoryRow {
   name: string;
   pick: CategoryPick;
