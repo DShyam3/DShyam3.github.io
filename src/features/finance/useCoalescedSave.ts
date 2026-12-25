@@ -9,6 +9,8 @@
  * trip to Supabase waits. Each list is built from the one before, so the last
  * holds every earlier edit, and a save writes the rows an edit replaced.
  *
+ * Each call answers once the write holding its edit has, with whether it was saved.
+ *
  * `registerFlush` lets a load send the pending list before it reads. Without
  * it a refresh inside the window replaced the rows on screen with copies that
  * lacked the pending edits: the next mark was built on those, the pending
@@ -19,7 +21,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 export function useCoalescedSave<T>(
-  save: (value: T) => void,
+  save: (value: T) => Promise<boolean>,
   { delayMs = 800, registerFlush }: { delayMs?: number; registerFlush?: (flush: () => void) => () => void } = {},
 ) {
   // Held in a ref so a caller passing an inline arrow does not restart the
@@ -31,7 +33,7 @@ export function useCoalescedSave<T>(
   // The save is captured with the value. `saveRef` follows the latest render,
   // so flushing through it after a profile switch would write one profile's
   // rows under the other's id.
-  const pending = useRef<{ value: T; save: (value: T) => void } | null>(null);
+  const pending = useRef<{ value: T; save: (value: T) => Promise<boolean>; waiting: ((saved: boolean) => void)[] } | null>(null);
 
   const flush = useCallback(() => {
     if (timer.current !== null) {
@@ -39,17 +41,18 @@ export function useCoalescedSave<T>(
       timer.current = null;
     }
     if (pending.current) {
-      const { value, save: pendingSave } = pending.current;
+      const { value, save: pendingSave, waiting } = pending.current;
       pending.current = null;
-      pendingSave(value);
+      const tell = (saved: boolean) => waiting.forEach(answer => answer(saved));
+      pendingSave(value).then(tell, () => tell(false));
     }
   }, []);
 
-  const schedule = useCallback((value: T) => {
-    pending.current = { value, save: saveRef.current };
+  const schedule = useCallback((value: T) => new Promise<boolean>(answer => {
+    pending.current = { value, save: saveRef.current, waiting: [...(pending.current?.waiting ?? []), answer] };
     if (timer.current !== null) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(flush, delayMs);
-  }, [delayMs, flush]);
+  }), [delayMs, flush]);
 
   useEffect(() => registerFlush?.(flush), [registerFlush, flush]);
 

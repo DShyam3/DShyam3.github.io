@@ -1,5 +1,5 @@
-import { discoveryKey, mediaOf } from './discovery';
-import type { WatchlistItem } from './WatchlistContext';
+import { discoveryKey, mediaOf } from './discovery-key';
+import type { WatchlistItem } from './watchlist-types';
 
 // Search results have no credits. Use the people in cached library credits to
 // choose which favourites to ask about, without a detail request per suggestion.

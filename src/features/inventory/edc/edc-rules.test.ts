@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { inventoryCollection, type InventoryRow } from '@/collections/inventory';
+import { inventoryCollection } from '@/collections/inventory';
+import type { InventoryRow } from '@/features/inventory/types';
 import { isInEdc } from './categories';
 
 // The collection config pulls in the photo uploader, whose client reads

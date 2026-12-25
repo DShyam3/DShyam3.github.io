@@ -1,4 +1,4 @@
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 import type { useTMDB } from './useTMDB';
 
 /** What `useTMDB().getMovieDetails` resolves to when it finds the title. */

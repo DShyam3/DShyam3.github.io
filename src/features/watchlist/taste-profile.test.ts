@@ -16,7 +16,7 @@ import {
   tasteTitles,
   titleWeight,
 } from './taste-profile';
-import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
+import type { FavouriteItem, WatchlistItem } from './watchlist-types';
 
 const names = (code: string) => ({ en: 'English', ja: 'Japanese', fr: 'French' } as Record<string, string>)[code] ?? code;
 

@@ -4,7 +4,7 @@ import {
   type RawTmdbCreditEntry,
   type TmdbPersonFilmography,
 } from './person-credits';
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 /**
  * Find all titles in the user's library that credit `name` in `directors`,

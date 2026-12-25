@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Season, WatchlistItem } from './WatchlistContext';
+import type { Season, WatchlistItem } from './watchlist-types';
 import { isRateable, pruneSkips, ratingQueue } from './rating-queue';
 
 const TODAY = new Date('2026-11-24T12:00:00Z');

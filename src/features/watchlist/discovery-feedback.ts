@@ -1,7 +1,7 @@
 import type { QueryFunctionContext } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
-import { discoveryKey } from './discovery';
+import { discoveryKey } from './discovery-key';
 import { isDismissSource, parseKey, SKIP_MS, titleFacts, type DismissalAnswer } from './discovery-answers';
 
 type Entry = [string, DismissalAnswer];

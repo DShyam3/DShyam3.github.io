@@ -1,7 +1,14 @@
 # Finance state
-Updated 2026-12-25. Everything below is on `main`.
+Updated 2026-12-25. On `main`, except *Last closed*.
 
-## Last closed: Income's People and Budgets names (on `main` with the owner's yes)
+## Last closed: tidy-up and the review points (on `claude/gracious-cori-0jlqmk`, not on `main`)
+- "Payment added" and "N payments added" show once the save is confirmed; a failed save shows only its own message.
+- A payment added or filed while Finance was refreshing could be lost, an old fault: the load now reads payments again if one was saved meanwhile (`readPastSaves`).
+- Bills are matched to payments once for the page and the card over it (`matchBills`). One `addMonths`, in `src/lib/finance/dates.ts`.
+- `FinanceDataContext.tsx` 3,704 to about 2,740 lines: list reads and writes moved to `finance-list-reads.ts` and `finance-list-writes.ts`. The load and save core stays whole on purpose.
+- Not checked: any of this against the real database.
+
+## Before that: Income's People and Budgets names (on `main` with the owner's yes)
 - People: a person's details sit beside the table from 58rem of room (1512px at the standard size). "To match" and "still out" lines are no longer cut short; days drop on the narrowest phones so no figure runs over them. Budgets keeps names whole and puts the figure under them when both do not fit.
 - `check:layout` has invented people, a meal to match and one part paid back. It has no hidden people.
 
@@ -13,11 +20,6 @@ Updated 2026-12-25. Everything below is on `main`.
 - Cashback card lists banks, not accounts (`cashbackByBank`), so rewards paid into two accounts of one bank read as one figure. Not seen on the owner's real rows.
 - Today: "Is this your pay?" first, one card for the emergency fund, Check opens the payment, the question keeps its place. Payments: Friends for a person, "Paying my credit card", likeliest categories first. Bill card: "Also from" can be edited.
 - Payments keeps its filters (`filterAddress`); words stay out of the address (`WORD_PARTS`).
-
-## Before that: simpler Finance cards (on `main` with the owner's yes)
-- Tax and income settings card removed. Your setup asks four things and folds the rest into rows that show their answer. Bank account, debt, holding and budget line cards share the pieces in `next/form.tsx` (*Forms in a card*, `DESIGN_SYSTEM.md`).
-- Figures that can move: day and hourly rates (weekends and bank holidays now follow the calendar's tax year), and every savings line counts (the public Demo profile's two lines now do). No migration; two columns are left unread.
-- Fixed on the way: "1,500" in the debt card saved as £1; a want such as Subscriptions was offered groceries; pickers sat 4px short of the box beside them on a wide screen.
 
 ## Earlier, on `main`
 - Three Finance bugs: a loan deduction is divided between several student loans, a part refund no longer lowers a subscription's price, an undone payslip match puts its category back. Why: `REHAUL_HISTORY.md`, *One deduction, several student loans*.
@@ -38,12 +40,11 @@ Updated 2026-12-25. Everything below is on `main`.
 - The pictures round on the owner's real payments, a real iPhone or iPad; the bill card inside Safari itself.
 
 ## Still open, carried forward
-- Finance review points: an added payment says "added" a second before its save is confirmed; Safe to spend is worked out twice while its card is open; one month helper in three files.
 - Finance cold loading: one `finance_transaction_snapshot` timeout on 2026-12-18, cause untraced.
 - Finance Merchants: "Pays off a card" dialog tested only; initials-style shop names can read as people; Safari focus ring on Merchants buttons.
 - Finance people and refunds: Unhide and restoring a dismissed refund not pressed live. Saves: a category set during a real bank sync is tested only; Sync after a profile switch; Cash flow's year review failed once. Saving a change date and confirming a transfer not tried live.
 - Income: Re-read PDFs not run; a real rate not saved; iOS Safari and the phone drawer; "Use the PDF's values" for the owner to decide.
-- Migrations: `20261221120000` needs `supabase migration up --local`; `20261221205705` (snapshot holdings, import guards) not run on hosted.
+- Two settings columns are unread since the cards were simplified; drop them with a later migration. Migrations: `20261221120000` needs `supabase migration up --local`; `20261221205705` (snapshot holdings, import guards) not run on hosted.
 - Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top shops on Shops.
 - Bills: two services of one brand, one ending before the other starts, join as one suggestion (the ticks undo it); the `detection_key` comment in `40_finance.sql` still says one key, so correct it with the next migration.
 - Not yet tried: real payslip and broker files through Add; a half or sick day from the new calendar; a statement import; a transfer on Between profiles.

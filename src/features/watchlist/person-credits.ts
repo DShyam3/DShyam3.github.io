@@ -4,7 +4,7 @@ import {
   libraryShelf,
   type LibraryShelf,
 } from './library-state';
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 export interface TmdbPersonProfile {
   id: number;

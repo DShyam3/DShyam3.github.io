@@ -1,4 +1,4 @@
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 /** A film or show as the app identifies it: row ids repeat across the two tables, so the id alone is not enough. */
 export type TitleRef = Pick<WatchlistItem, 'id' | 'category'>;

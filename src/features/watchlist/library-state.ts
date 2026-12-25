@@ -1,4 +1,4 @@
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 /**
  * Active is the default. Paused (series only) is a break: the show leaves

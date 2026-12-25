@@ -9,7 +9,7 @@
  * same profile, week and page always ask TMDB the same question.
  */
 
-import type { DiscoveryMedia } from './discovery';
+import type { DiscoveryMedia } from './discovery-key';
 import { GENRE_NAMES, avoidedGenres, tasteGenres, type TasteProfile } from './taste-profile';
 
 /**

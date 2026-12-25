@@ -11,7 +11,7 @@ import { scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/
 import { countsUnder, type Budgets } from '@/lib/finance/budget-carry';
 import { monthlyCashFlow, type CashFlowMonth } from '@/lib/finance/cash-flow';
 import { expectedRepeats, type ExpectedRepeat } from '@/lib/finance/expected-repeats';
-import { epochDay } from '@/lib/finance/dates';
+import { addMonths, epochDay } from '@/lib/finance/dates';
 import type { UserHoliday } from '@/lib/finance/holiday-core';
 import { canonicalMerchantName } from '@/lib/finance/merchant';
 import { dayHeadline, dueOn, expectedOn, moneyDays, type DayExpected, type MoneyCalendarInput, type MoneyDay } from '@/lib/finance/money-calendar';
@@ -136,10 +136,6 @@ const pence = (n: number): number => Math.round(n * 100);
 const total = (rows: readonly { amount: number }[]): number => rows.reduce((sum, row) => sum + pence(row.amount), 0) / 100;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-export const addMonths = (month: string, n: number): string => {
-  const at = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + n;
-  return `${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, '0')}`;
-};
 /** December, or December 2025 for another year. */
 export const monthName = (month: string, today: string): string =>
   `${MONTHS[Number(month.slice(5, 7)) - 1] ?? month}${month.slice(0, 4) === today.slice(0, 4) ? '' : ` ${month.slice(0, 4)}`}`;

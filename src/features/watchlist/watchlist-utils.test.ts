@@ -33,7 +33,7 @@ import {
   type UpdateEventCandidate,
   type UpdatesFeedRow,
 } from './watchlist-utils';
-import type { Episode, Season } from './WatchlistContext';
+import type { Episode, Season } from './watchlist-types';
 
 const episode = (overrides: Partial<Episode> = {}): Episode => ({
   episode_number: 1,

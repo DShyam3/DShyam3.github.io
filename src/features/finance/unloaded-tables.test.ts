@@ -103,12 +103,13 @@ describe('describeTables', () => {
 
 describe('lists read beside the main load', () => {
   const source = readFileSync(new URL('./FinanceDataContext.tsx', import.meta.url), 'utf8');
+  const readers = readFileSync(new URL('./finance-list-reads.ts', import.meta.url), 'utf8');
   const waitedFor = source.match(/const readSideLists = [\s\S]*?SIDE_LIST_WAIT_MS\)/)?.[0] ?? '';
-  const reads = [...source.matchAll(/\n {2}const (fetch\w+) = useCallback\(([\s\S]*?)\n {2}\}, \[/g)]
+  const reads = [...readers.matchAll(/\n {2}const (fetch\w+) = async \(([\s\S]*?)\n {2}\};/g)]
     .map(([, name, body]) => ({ name, body }));
 
   it('are all waited for before a section draws, so a late one never shows £0 or a default', () => {
-    expect(reads.length).toBeGreaterThanOrEqual(11);
+    expect(reads.length).toBe(12);
     expect(reads.map(r => r.name).filter(name => !waitedFor.includes(`${name}(`))).toEqual([]);
   });
 

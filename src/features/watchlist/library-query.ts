@@ -7,7 +7,7 @@ import type { LibraryState } from './library-state';
 import { releaseYear } from './watchlist-utils';
 import { missingActivityColumn, missingAdditionalFranchisesColumn, missingCategoryColumns } from './category-schema';
 import { readTvLibrary, TV_LIBRARY_COLUMNS } from './tv-library';
-import type { FavouriteItem, Season, WatchlistItem } from './WatchlistContext';
+import type { FavouriteItem, Season, WatchlistItem } from './watchlist-types';
 
 
 /** Everything the library grid and the favourites shelf render. */

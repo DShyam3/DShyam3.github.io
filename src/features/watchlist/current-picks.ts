@@ -1,4 +1,5 @@
-import { curateDiscovery, discoveryDate, discoveryKey, keepFirstSeenOrder, type DiscoveryItem, type DiscoverySource } from './discovery';
+import { curateDiscovery, discoveryDate, keepFirstSeenOrder, type DiscoveryItem, type DiscoverySource } from './discovery';
+import { discoveryKey } from './discovery-key';
 import { yearOf } from './discovery-answers';
 import type { LibraryType } from './library-state';
 import { avoidedGenres, recommendationFitScore, tasteGenres, type TasteProfile, type TasteProfiles } from './taste-profile';

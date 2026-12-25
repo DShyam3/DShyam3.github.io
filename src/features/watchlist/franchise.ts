@@ -3,7 +3,7 @@
  * watched. Pure; the caller supplies the library lookup.
  */
 
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 import type { FilmUniverseMember, WikidataTvSpinoffLink } from './tmdb-types';
 import { daysUntil, isSpecialsSeason } from './watchlist-utils';
 

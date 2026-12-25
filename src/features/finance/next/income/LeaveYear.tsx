@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { UserHoliday } from '@/lib/finance';
+import { addMonths } from '@/lib/finance/dates';
 import type { OptimalHolidayBridge } from '@/lib/finance/holiday-planner';
 import { cn } from '@/lib/utils';
 import { PAY } from '../calendar/calendar-model';
@@ -182,7 +183,7 @@ function MonthPane({ month, days, bands, pick, onPick, onPress, onStep, onDay, t
     if (by === null && page === 0) return;
     e.preventDefault();
     const target = page !== 0
-      ? days.filter(d => d.iso.slice(0, 7) === shiftMonth(iso, page)).find((d, _, list) => d.day === Math.min(Number(iso.slice(8)), list.length))
+      ? days.filter(d => d.iso.slice(0, 7) === addMonths(iso, page)).find((d, _, list) => d.day === Math.min(Number(iso.slice(8)), list.length))
       : days[from + by!];
     if (!target) return;
     byKey.current = true;
@@ -277,11 +278,6 @@ function MonthPane({ month, days, bands, pick, onPick, onPress, onStep, onDay, t
     </div>
   );
 }
-
-const shiftMonth = (iso: string, by: number): string => {
-  const [year, month] = iso.split('-').map(Number) as [number, number];
-  return new Date(Date.UTC(year, month - 1 + by, 1)).toISOString().slice(0, 7);
-};
 
 /** What comes off the allowance. */
 const COSTS: ReadonlySet<CalendarDay['kind']> = new Set(['leave', 'half', 'planned']);

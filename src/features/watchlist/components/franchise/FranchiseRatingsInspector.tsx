@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef } from 'react';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import type { OrderEntryView, OrderView } from '@/features/watchlist/franchise';
-import type { WatchlistItem } from '@/features/watchlist/WatchlistContext';
+import type { WatchlistItem } from '@/features/watchlist/watchlist-types';
 import type { FranchiseRatingInput } from '@/features/watchlist/rating-heatmap';
 import { FranchiseRatingHeatmap } from '../RatingHeatmap';
 

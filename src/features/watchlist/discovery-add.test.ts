@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { discoveryAddPayload, seriesStatus } from './discovery-add';
 import { libraryShelf } from './library-state';
 import type { DiscoveryItem } from './discovery';
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 type Detail = Parameters<typeof discoveryAddPayload>[1];
 const detail = (overrides: Partial<Detail> = {}): Detail => ({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { countdownRelease, isValidPersonalRating, libraryShelf, libraryStatus, matchesLibraryType, nextAirDate, nextRelease, nextSeasonToWatch, releaseCountdown, shelfFromParam, statusLabel } from './library-state';
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 const today = new Date(2026, 10, 17, 12);
 const show: WatchlistItem = {
   id: '1', title: 'Example', category: 'TV Shows', created_at: '', series_status: 'Returning Series',

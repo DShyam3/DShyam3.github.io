@@ -222,11 +222,11 @@ function FinanceView() {
   useEffect(() => { latestTransactions.current = mockTransactions; }, [mockTransactions]);
   const updateTransactions: LinkActions['updateTransactions'] = next => {
     const list = typeof next === 'function' ? next(latestTransactions.current) : next;
-    if (list === latestTransactions.current) return;
+    if (list === latestTransactions.current) return Promise.resolve(true);
     latestTransactions.current = list;
     setMockTransactions(list);
     // Coalesced: the review queue runs on held keys, and each press rewrites the whole array.
-    saveTransactionsSoon({ list, builtAt: currentLoadGenerations() });
+    return saveTransactionsSoon({ list, builtAt: currentLoadGenerations() });
   };
 
   // Connect/sync lives in a hook because both Home and Wealth offer it (7.2c-i).

@@ -1,4 +1,4 @@
-import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
+import type { FavouriteItem, WatchlistItem } from './watchlist-types';
 import type { TMDBResult } from './useTMDB';
 
 /** Match by TMDB identity, then the same exact title fallback as the add mutation. */

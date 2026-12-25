@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate, useNavigationType } from 'rea
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { afterTyping } from '@/hooks/useChoice';
-import { toISODate } from '@/lib/finance/dates';
+import { addMonths, toISODate } from '@/lib/finance/dates';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { pathForTab } from '../../surfaces';
@@ -11,7 +11,7 @@ import { useSpendingLedger } from '../../useSpendingLedger';
 import { formatGBP } from '../../utils/calculations';
 import { useThings } from '../links/context';
 import { FOCUS, MonthBars, PRESS, ShareBar, ThingFace } from '../links/pieces';
-import { addMonths, categoryKey, keyOf, monthName, type ThingKey } from '../links/things';
+import { categoryKey, keyOf, monthName, type ThingKey } from '../links/things';
 import { PageHead } from '../PageHead';
 import { CARD, FIGURE, LINK, STACK } from '../ui';
 import { ADDRESS_PARTS, filterAddress, filterPayments, guessedCategories, monthRange, paymentMonths, wholeMonth, type PaymentFilter } from './activity-model';

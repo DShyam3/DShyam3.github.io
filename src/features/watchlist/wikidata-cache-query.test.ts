@@ -11,7 +11,7 @@ import {
 } from './wikidata-cache-query';
 import { visibleLibraryFor } from './library-state';
 import { filmUniversesFromMembers, tvFranchisesFromLinks, type UniverseLibraryFilm } from './franchise';
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 import {
   fetchFilmUniverses,
   fetchTvSpinoffs,

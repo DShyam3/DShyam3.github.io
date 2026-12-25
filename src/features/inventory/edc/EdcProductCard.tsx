@@ -4,7 +4,7 @@ import { CardDetailDialog } from '@/components/cards/CardDetailDialog';
 import { plateProps, reportImageError, shownImageClass, useShownImage } from '@/lib/images/image-cache';
 import { cn } from '@/lib/utils';
 import { edcCategoryLabel } from './categories';
-import type { InventoryRow } from '@/collections/inventory';
+import type { InventoryRow } from '@/features/inventory/types';
 import type { CollectionConfig } from '@/collections/types';
 
 interface EdcProductCardProps {

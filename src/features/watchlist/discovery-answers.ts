@@ -1,4 +1,4 @@
-import type { DiscoveryMedia } from './discovery';
+import type { DiscoveryMedia } from './discovery-key';
 
 /**
  * Why a title was turned down. `not_interested` is the per-title button and

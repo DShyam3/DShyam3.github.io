@@ -1,4 +1,4 @@
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 /**
  * Where each score pill in the title Inspector links to.

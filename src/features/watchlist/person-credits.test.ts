@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 import {
   groupLibraryItemsByShelf,
   mergePersonFilmography,

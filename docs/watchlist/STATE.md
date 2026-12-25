@@ -1,7 +1,11 @@
 # Watchlist state
 Updated 2026-12-25.
 
-## Last closed: the Diary and Stats beside the app rail (on `main` with the owner's yes)
+## Last closed: long files split (on `claude/gracious-cori-0jlqmk`, not on `main`)
+- Moves only, nothing behaves differently: `watchlist-types.ts`, `watchlist-additions.ts` and `watchlist-sync.ts` out of `WatchlistContext.tsx`; `useDiscoveryFranchises.ts` out of `useDiscovery.ts`; `components/facts/`, `components/discovery/` and `FranchisesToolbar.tsx` out of the pages. Import types from `watchlist-types.ts`, not the context.
+- Not checked: a live sync, adding a title signed in.
+
+## Before that: the Diary and Stats beside the app rail (on `main` with the owner's yes)
 - Diary's month grid shows where it has 30rem of room, the phone's list where it has less (an upright iPad at the larger size with the rail open). Posters wrap inside their own day instead of lying over the next one.
 - Stats: the three people cards sit side by side from 1280px, so names are not broken every few letters.
 

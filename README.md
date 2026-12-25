@@ -114,7 +114,7 @@ supabase functions deploy merchant-logo-cache
 
 ### One watchlist sync, server-side
 
-`supabase/functions/watchlist-cron-sync/index.ts` is the only implementation. pg_cron calls it nightly; the Library page's **Sync now** and a detail card's resync call it with the admin's session through `WatchlistContext.tsx`'s `syncWatchlist` / `syncSingleItem`. Opening News or Library never starts one.
+`supabase/functions/watchlist-cron-sync/index.ts` is the only implementation. pg_cron calls it nightly; the Library page's **Sync now** and a detail card's resync call it with the admin's session through `watchlist-sync.ts`'s `syncWatchlist` / `syncSingleItem`. Opening News or Library never starts one.
 
 The browser used to run its own copy through `tmdb-proxy`. At 60 requests a minute per IP against a library of well over a thousand titles, that copy failed most titles on every run, so it was removed. `getPlatform` in `src/features/watchlist/sync-logic.ts` is still mirrored in the function for the add flow; change both together.
 

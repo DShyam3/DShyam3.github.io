@@ -1,6 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { FilmUniverseMember, WikidataTvSpinoffLink } from './tmdb-types';
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 /**
  * Discover and Franchises read tmdb-proxy's two Wikidata lookups from

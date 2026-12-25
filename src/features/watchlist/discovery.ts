@@ -1,11 +1,11 @@
-import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
+import { discoveryKey, mediaOf, type DiscoveryMedia } from './discovery-key';
+import type { FavouriteItem, WatchlistItem } from './watchlist-types';
 import { libraryShelf, libraryStatus, nextAirDate, type LibraryType } from './library-state';
 import { avoidedGenres, effectiveRating, recentWatchWeight, SEEN_STATUSES, type TasteProfile } from './taste-profile';
 import { preferredCreditSeeds } from './credit-seeds';
 import type { TMDBSearchItem } from './tmdb-types';
 import { languageDisplayName } from './language-groups';
 
-export type DiscoveryMedia = 'movie' | 'tv';
 export interface DiscoverySeed {
   id: number;
   media: DiscoveryMedia;
@@ -38,15 +38,12 @@ export interface DiscoverySource {
   shortReason?: string;
   wildcard?: boolean;
 }
-export const discoveryKey = (media: DiscoveryMedia, id: number) => `${media}:${id}`;
 export const discoveryDate = (item: DiscoveryItem) => item.release_date || item.first_air_date || '';
 
 /** How many seeds one page of suggestions asks TMDB about. */
 export const SEEDS_PER_PAGE = 4;
 /** The strong-signal seeds that rotate week to week; weaker ones follow. */
 const ROTATING_POOL = 24;
-
-export const mediaOf = (item: WatchlistItem): DiscoveryMedia => (item.category === 'Movies' ? 'movie' : 'tv');
 
 /**
  * Titles one page may show from a seed, by how much it says about taste: a

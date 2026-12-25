@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import { titleKey } from './title-ref';
-import type { Episode, Season, WatchlistItem } from './WatchlistContext';
+import type { Episode, Season, WatchlistItem } from './watchlist-types';
 
 /** What a title's detail view shows that the library grid does not read. */
 export interface TitleDetail {

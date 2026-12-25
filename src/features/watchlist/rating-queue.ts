@@ -8,7 +8,7 @@
  * and the same skips always give the same order.
  */
 
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 import { libraryStatus } from './library-state';
 import { titleKey } from './title-ref';
 

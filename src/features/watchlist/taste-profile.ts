@@ -8,10 +8,10 @@
  * separately in the visibility filter.
  */
 
-import { discoveryKey, mediaOf, type DiscoveryMedia } from './discovery';
+import { discoveryKey, mediaOf, type DiscoveryMedia } from './discovery-key';
 import { parseKey, yearOf, type DismissalAnswers } from './discovery-answers';
 import { libraryStatus, visibleLibraryFor } from './library-state';
-import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
+import type { FavouriteItem, WatchlistItem } from './watchlist-types';
 
 /** TMDB's genre names, films' ids. Series ids are mapped onto these first. */
 export const GENRE_NAMES: Readonly<Record<number, string>> = {

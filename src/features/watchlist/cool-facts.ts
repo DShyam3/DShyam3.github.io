@@ -1,4 +1,4 @@
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 export interface CreditsRow {
   key: string;

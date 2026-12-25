@@ -27,33 +27,27 @@ import { isActiveRecurring, isRecurringPaidForPeriod } from '@/lib/finance/recur
 import defaultPresets from '@/data/presets.json';
 import { SITE } from '@/config/site';
 import { supabase } from '@/integrations/supabase/client';
-import { readProfilesWithRetry } from './profile-load';
+import { readPastSaves, readProfilesWithRetry } from './profile-load';
 import { readProfileTransactions } from './transaction-snapshot';
 import { isRestTimeout } from '@/integrations/supabase/rest-timeout-fetch';
-import { deleteFinanceDocument } from './finance-storage';
-import { isMissingRelation, selectAllPages } from '@/integrations/supabase/select-all-pages';
-import type { Json, TablesInsert } from '@/integrations/supabase/types';
+import { selectAllPages } from '@/integrations/supabase/select-all-pages';
+import type { Json } from '@/integrations/supabase/types';
 import {
   applyMlCategories,
   applyTransactionNetting,
   buildTransactionFixes,
-  findPayslipReimbursementCandidates,
   normalizeLeavePolicy,
   trainTransactionClassifier,
   type Payslip,
-  type PayslipLine,
   type PayslipReimbursementLink,
-  type PayslipTransactionLink,
   type PayslipTransactionReconciliation,
   type ProfileTransfer,
   type StoredTransactionNetting,
-  type StudentLoanRateRow,
   type TransactionFix,
-  type TransactionNettingKind,
 } from '@/lib/finance';
 import { buildBudgets, datedBudgets, readHistory } from '@/lib/finance/budget-carry';
 import { heldByGoals } from '@/lib/finance/goal-plan';
-import { applyTransactionSplits, liveSplits, type SplitPart, type StoredSplitPart } from '@/lib/finance/tx-splits';
+import { applyTransactionSplits, liveSplits, type StoredSplitPart } from '@/lib/finance/tx-splits';
 import {
   findAutoInternalSingleLegs,
   findUnlandedCardPayments,
@@ -62,13 +56,10 @@ import {
   TRANSFER_MATCH_WINDOW_DAYS,
   transferExcludedTransactionIds,
   transferPairKey,
-  type SingleLegTransferCandidate,
-  type SingleLegVerdict,
   type StoredSingleLegDecision,
   type StoredTransferDismissal,
   type StoredTransferLink,
   type TransferCandidateTransaction,
-  type TransferPairCandidate,
 } from '@/lib/finance/transfer-detection';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -79,7 +70,6 @@ import {
   payReceived,
   payslipsToAsk,
   calculateRuleImpact,
-  normalizeHolidays,
   resolveBankHolidaysForRange,
   resolveBankHolidaysForYear,
   ukBasePersonalAllowance,
@@ -95,15 +85,12 @@ import {
   asStudentLoanPlan,
   asPaydaySchedule,
   asUkRegion,
-  fromJsonb,
 } from './finance-narrow';
 import type {
   BankAccount,
   FinanceProfile,
   BudgetCategory,
-  BudgetItem,
   CreditBureauConfig,
-  CreditScoreEntry,
   CategoryPreset,
   CreditScores,
   Debt,
@@ -120,16 +107,16 @@ import type {
 } from '@/features/finance/finance-types';
 import {
   ALL_PRESETS_FALLBACK,
-  createDefaultBudgetCategories,
   createDefaultFinanceSettings,
   currentTaxYear,
   DEFAULT_BIWEEKLY_ANCHOR,
   DEFAULT_BUDGET_CATEGORIES,
   DEFAULT_RECURRING_TEMPLATES,
   mergeMissingDefaultCategories,
-  presetsToDefaultCategories,
   makeBudgetMath,
 } from './finance-defaults';
+import { createListReads } from './finance-list-reads';
+import { createListWrites } from './finance-list-writes';
 import { createLateWrites } from './late-writes';
 import {
   ALL_GUARDED_SAVE_KEYS,
@@ -151,7 +138,6 @@ import {
   type StoredRow,
 } from './save-safety';
 import { PROFILE_COLLECTIONS, SIDE_LIST_WAIT_MS, createReadOrder, describeTables, planFailedLoad, unansweredAfter } from './unloaded-tables';
-import { resolvePayslipWrite } from '@/lib/finance/payslip-save';
 import {
   bankAccountFromRow,
   bankAccountRow,
@@ -201,6 +187,10 @@ import {
 
 export type { BreakdownRateMode, PayslipSaveOutcome, StoredStudentLoanRate };
 
+/** The reading that counts comes last: by the day it is for, then by when it was written down. */
+const oldestReadingFirst = (a: DebtObservation, b: DebtObservation): number =>
+  (a.statementDate || a.observedOn).localeCompare(b.statementDate || b.observedOn) || (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
+
 // The save queue outlives the provider. Finance's "Try again" mounts a fresh
 // provider while the failed one's last saves may still be in flight; with the
 // queue per mount, the new load would read before they land and show rows
@@ -210,10 +200,6 @@ export type { BreakdownRateMode, PayslipSaveOutcome, StoredStudentLoanRate };
 //
 // The last save or delete queued per collection key; the next one waits for
 // it, so two in flight cannot commit out of order or prune each other's rows.
-/** The reading that counts comes last: by the day it is for, then by when it was written down. */
-const oldestReadingFirst = (a: DebtObservation, b: DebtObservation): number =>
-  (a.statementDate || a.observedOn).localeCompare(b.statementDate || b.observedOn) || (a.createdAt ?? '').localeCompare(b.createdAt ?? '');
-
 const saveChains = new Map<string, Promise<unknown>>();
 // Collections whose save timed out: the request may still land, so later
 // saves of that key are refused until it does, rather than raced, and a load
@@ -233,23 +219,6 @@ function useProvideFinanceData() {
   const { toast } = useToast();
 
   const [presets, setPresets] = useState(ALL_PRESETS_FALLBACK);
-
-  const {
-    FOOD_ENTERTAINMENT_PRESETS,
-    HOUSING_PRESETS,
-    INSURANCE_PRESETS,
-    TRANSPORT_PRESETS,
-    SUBSCRIPTION_PRESETS,
-    LOANS_PRESETS,
-    GIFTS_DONATIONS_PRESETS,
-    HEALTH_WELLNESS_PRESETS,
-    PETS_PRESETS,
-    SHOPPING_PRESETS,
-    TRAVEL_HOLIDAYS_PRESETS,
-    OTHER_PRESETS,
-    FAMILY_KIDS_PRESETS,
-    EDUCATION_CAREER_PRESETS
-  } = presets;
 
   // Data States
   const [settings, setSettings] = useState<FinanceSettings>(() => createDefaultFinanceSettings());
@@ -763,948 +732,41 @@ function useProvideFinanceData() {
     }
   };
 
-  const fetchTransfers = useCallback(async (forProfile: string | null) => {
-    if (!isAdmin || !forProfile) return;
-    const read = sideReadOrderRef.current.start();
-    const { data, error } = await selectAllPages((from, to) => supabase
-      .from('finance_profile_transfers')
-      .select('id, from_profile_id, to_profile_id, from_transaction_id, to_transaction_id, amount, date, note', { count: 'exact' })
-      .or(`from_profile_id.eq.${forProfile},to_profile_id.eq.${forProfile}`)
-      .order('date', { ascending: false })
-      .order('id', { ascending: true })
-      .range(from, to), row => row.id);
-    // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('transfers', read)) return;
-    if (error) {
-      console.warn('transfers unavailable', error.message);
-      sideReadFailed('transfers', forProfile, () => setTransfers([]));
-      return;
-    }
-    sideReadLoaded('transfers', forProfile, read);
-    setTransfers(
-      (data ?? []).map(r => ({
-        id: r.id,
-        fromProfileId: r.from_profile_id,
-        toProfileId: r.to_profile_id,
-        fromTransactionId: r.from_transaction_id,
-        toTransactionId: r.to_transaction_id,
-        amount: Number(r.amount),
-        date: r.date,
-        note: r.note ?? undefined,
-      })),
-    );
-  }, [isAdmin]);
-
-  const saveTransfer = async (t: Omit<ProfileTransfer, 'id'> & { id?: string }) => {
-    if (!isAdmin) return;
-    const row = {
-      ...(t.id ? { id: t.id } : {}),
-      from_profile_id: t.fromProfileId,
-      to_profile_id: t.toProfileId,
-      from_transaction_id: t.fromTransactionId ?? null,
-      to_transaction_id: t.toTransactionId ?? null,
-      amount: t.amount,
-      date: t.date,
-      note: t.note ?? null,
-    };
-    const { error } = await supabase.from('finance_profile_transfers').upsert(row);
-    if (error) {
-      toast({ title: 'Could not save transfer', description: error.message, variant: 'destructive' });
-      return;
-    }
-    await fetchTransfers(profileId);
-  };
-
-  /* ---- Payslips (7.7) ---------------------------------------------------
-     Their own table rather than part of the big fetch: they are captured a
-     handful of times a year. */
-  const fetchPayslips = useCallback(async (forProfile: string | null) => {
-    if (!isAdmin || !forProfile) {
-      setPayslips([]);
-      return;
-    }
-    const read = sideReadOrderRef.current.start();
-    const { data, error } = await selectAllPages((from, to) => supabase
-      .from('finance_payslips')
-      .select('id, pay_date, employer, gross, income_tax, national_insurance, pension_employee, pension_employer, student_loan, other_deductions, net, storage_path, notes, lines', { count: 'exact' })
-      .eq('profile_id', forProfile)
-      .order('pay_date', { ascending: false })
-      .order('id', { ascending: true })
-      .range(from, to), row => row.id);
-    // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('payslips', read)) return;
-    if (error) {
-      console.warn('payslips unavailable', error.message);
-      sideReadFailed('payslips', forProfile, () => setPayslips([]));
-      return;
-    }
-    sideReadLoaded('payslips', forProfile, read);
-    setPayslips((data ?? []).map(r => ({
-      id: r.id,
-      payDate: r.pay_date,
-      employer: r.employer || undefined,
-      gross: Number(r.gross),
-      incomeTax: Number(r.income_tax),
-      nationalInsurance: Number(r.national_insurance),
-      pensionEmployee: Number(r.pension_employee),
-      pensionEmployer: Number(r.pension_employer),
-      studentLoan: Number(r.student_loan),
-      otherDeductions: Number(r.other_deductions),
-      net: Number(r.net),
-      storagePath: r.storage_path ?? undefined,
-      notes: r.notes ?? undefined,
-      lines: Array.isArray(r.lines) ? (r.lines as unknown as PayslipLine[]) : [],
-    })));
-  }, [isAdmin]);
-
   /* ---- Published student loan interest parameters ----------------------
      RPI, cap, Plan 2's full-rate income and Bank Rate, by the date SLC
      applies them. Reference data rather than anyone's own: every profile
      reads the same rows. Missing table or no rows leaves the list empty and
      the section falls back to its stated assumptions. */
   const [studentLoanRates, setStudentLoanRates] = useState<StoredStudentLoanRate[]>([]);
-  const fetchStudentLoanRates = useCallback(async () => {
-    if (!isAdmin) return;
-    const read = sideReadOrderRef.current.start();
-    const { data, error } = await supabase
-      .from('finance_student_loan_rates')
-      .select('id, is_default, effective_from, rpi_percent, cap_percent, plan2_lower_threshold, plan2_upper_threshold, bank_rate_percent, source')
-      .order('effective_from', { ascending: true });
-    if (sideReadOrderRef.current.isOld('student_loan_rates', read)) return;
-    // Shared rows, so they suit whichever profile is on screen by now.
-    const shownFor = currentProfileRef.current;
-    if (error) {
-      console.warn('student loan rates unavailable', error.message);
-      if (shownFor && !studentLoanRatesLoadedRef.current) sideReadFailed('student_loan_rates', shownFor, () => {});
-      return;
-    }
-    const rows = (data ?? []).map(r => ({
-      id: r.id,
-      isDefault: r.is_default,
-      source: r.source ?? undefined,
-      effectiveFrom: r.effective_from,
-      rpi: Number(r.rpi_percent),
-      rateCap: r.cap_percent === null ? null : Number(r.cap_percent),
-      plan2LowerThreshold: r.plan2_lower_threshold === null ? null : Number(r.plan2_lower_threshold),
-      plan2UpperThreshold: r.plan2_upper_threshold === null ? null : Number(r.plan2_upper_threshold),
-      bankRate: r.bank_rate_percent === null ? null : Number(r.bank_rate_percent),
-    }));
-    // A row you entered for a date replaces the shipped row for the same date.
-    const own = new Set(rows.filter(r => !r.isDefault).map(r => r.effectiveFrom));
-    studentLoanRatesLoadedRef.current = true;
-    if (shownFor) sideReadLoaded('student_loan_rates', shownFor, read);
-    setStudentLoanRates(rows.filter(r => !r.isDefault || !own.has(r.effectiveFrom)));
-  }, [isAdmin]);
 
-  /** Adds or replaces your row for a date. */
-  const saveStudentLoanRate = async (row: Omit<StoredStudentLoanRate, 'id' | 'isDefault'>) => {
-    if (!isAdmin) return;
-    const { error } = await supabase.from('finance_student_loan_rates').upsert({
-      is_default: false,
-      effective_from: row.effectiveFrom,
-      rpi_percent: row.rpi,
-      cap_percent: row.rateCap,
-      plan2_lower_threshold: row.plan2LowerThreshold ?? null,
-      plan2_upper_threshold: row.plan2UpperThreshold,
-      bank_rate_percent: row.bankRate,
-      source: row.source ?? null,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: 'is_default,effective_from' });
-    if (error) {
-      toast({ title: 'Could not save the rates', description: error.message, variant: 'destructive' });
-      return;
-    }
-    await fetchStudentLoanRates();
-  };
+  // One set of functions until the sign-in changes, so an effect that reads on a switch runs once.
+  const listReads = useMemo(() => createListReads({
+    isAdmin, sideReadOrderRef, currentProfileRef, studentLoanRatesLoadedRef, sideReadFailed, sideReadLoaded,
+    setTransfers, setPayslips, setStudentLoanRates, setPayslipReconciliations, setPayslipReimbursementLinks,
+    setPayslipReimbursementsAvailable, setTransferLinks, setTransactionNetting,
+    setTransactionNettingAvailable, setStoredSplits, setSplitsAvailable, setDismissedSuggestions,
+    setTransferDismissals, setTransferSingleLegs, setNetWorthHistory,
+  }), [isAdmin]);
+  const {
+    fetchTransfers, fetchPayslips, fetchStudentLoanRates, fetchPayslipReconciliations,
+    fetchPayslipReimbursementLinks, fetchTransferLinks, fetchTransactionNetting, fetchTransactionSplits,
+    fetchDismissedSuggestions, fetchTransferDismissals, fetchTransferSingleLegs, fetchNetWorthHistory,
+  } = listReads;
 
-  const deleteStudentLoanRate = async (id: string) => {
-    if (!isAdmin) return;
-    const { error } = await supabase.from('finance_student_loan_rates').delete().eq('id', id);
-    if (error) {
-      toast({ title: 'Could not delete the rates', description: error.message, variant: 'destructive' });
-      return;
-    }
-    await fetchStudentLoanRates();
-  };
-
-  /* ---- Payslip ↔ bank payment confirmations (7.8) ----------------------
-     Suggestions stay local and are computed from rows. This small table is
-     intentionally only the explicit confirmation, so a weak bank reference
-     can never silently become a financial fact. */
-  const fetchPayslipReconciliations = useCallback(async (forProfile: string | null) => {
-    if (!isAdmin || !forProfile) {
-      setPayslipReconciliations([]);
-      return;
-    }
-    const read = sideReadOrderRef.current.start();
-    const { data, error } = await selectAllPages((from, to) => supabase
-      .from('finance_payslip_transaction_reconciliations')
-      .select('id, payslip_id, transaction_id, confirmed_at', { count: 'exact' })
-      .eq('profile_id', forProfile)
-      .order('confirmed_at', { ascending: true })
-      .order('id', { ascending: true })
-      .range(from, to), row => row.id);
-    // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('payslip_reconciliations', read)) return;
-    if (error) {
-      console.warn('payslip reconciliations unavailable');
-      sideReadFailed('payslip_reconciliations', forProfile, () => setPayslipReconciliations([]));
-      return;
-    }
-    sideReadLoaded('payslip_reconciliations', forProfile, read);
-    setPayslipReconciliations((data ?? []).map(row => ({
-      id: row.id,
-      payslipId: row.payslip_id,
-      transactionId: row.transaction_id,
-      confirmedAt: row.confirmed_at,
-    })));
-  }, [isAdmin]);
-
-  const fetchPayslipReimbursementLinks = useCallback(async (forProfile: string | null) => {
-    if (!isAdmin || !forProfile) {
-      setPayslipReimbursementLinks([]);
-      setPayslipReimbursementsAvailable(false);
-      return;
-    }
-    setPayslipReimbursementsAvailable(false);
-    const read = sideReadOrderRef.current.start();
-    const { data, error } = await selectAllPages((from, to) => supabase
-      .from('finance_payslip_reimbursement_links')
-      .select('id, payslip_id, line_index, line_label, line_amount, transaction_id, confirmed_at', { count: 'exact' })
-      .eq('profile_id', forProfile)
-      .order('confirmed_at', { ascending: true })
-      .order('id', { ascending: true })
-      .range(from, to), row => row.id);
-    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('payslip_reimbursement_links', read)) return;
-    if (error) {
-      console.warn('payslip reimbursement links unavailable');
-      setPayslipReimbursementsAvailable(false);
-      sideReadFailed('payslip_reimbursement_links', forProfile, () => setPayslipReimbursementLinks([]));
-      return;
-    }
-    sideReadLoaded('payslip_reimbursement_links', forProfile, read);
-    setPayslipReimbursementsAvailable(true);
-    setPayslipReimbursementLinks((data ?? []).map(row => ({
-      id: row.id,
-      payslipId: row.payslip_id,
-      lineIndex: row.line_index,
-      lineLabel: row.line_label,
-      lineAmount: Number(row.line_amount),
-      transactionId: row.transaction_id,
-      confirmedAt: row.confirmed_at,
-    })));
-  }, [isAdmin]);
-
-  /* ---- Confirmed internal transfers -----------------------------------
-     Money moved between the owner's own accounts is neither income nor
-     spending, but in the ledger it looks exactly like both: a positive row
-     leaving one account and a negative row arriving in another. Left alone
-     it inflates every gross figure, and a round trip out to savings and
-     back inflates both sides at once.
-
-     `lib/finance/transfer-detection.ts` proposes the pairs; this table is
-     only the confirmations, for the same reason the payslip table above is.
-     An amount and a date agreeing is a coincidence often enough that acting
-     on it unasked would reclassify real income as internal movement. */
-  const fetchTransferLinks = useCallback(async (forProfile: string | null) => {
-    if (!isAdmin || !forProfile) {
-      setTransferLinks([]);
-      return;
-    }
-    const read = sideReadOrderRef.current.start();
-    const { data, error } = await selectAllPages((from, to) => supabase
-      .from('finance_transfer_links')
-      .select('id, outflow_transaction_id, inflow_transaction_id, confirmed_at', { count: 'exact' })
-      .eq('profile_id', forProfile)
-      .order('confirmed_at', { ascending: true })
-      .order('id', { ascending: true })
-      .range(from, to), row => row.id);
-    // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('transfer_links', read)) return;
-    if (error) {
-      console.warn('transfer links unavailable');
-      sideReadFailed('transfer_links', forProfile, () => setTransferLinks([]));
-      return;
-    }
-    sideReadLoaded('transfer_links', forProfile, read);
-    setTransferLinks((data ?? []).map((row: {
-      id: string;
-      outflow_transaction_id: string;
-      inflow_transaction_id: string;
-      confirmed_at: string;
-    }) => ({
-      id: row.id,
-      outflowTransactionId: row.outflow_transaction_id,
-      inflowTransactionId: row.inflow_transaction_id,
-      confirmedAt: row.confirmed_at,
-    })));
-  }, [isAdmin]);
-
-  const fetchTransactionNetting = useCallback(async (forProfile: string | null) => {
-    if (!isAdmin || !forProfile) {
-      setTransactionNetting([]);
-      setTransactionNettingAvailable(false);
-      return;
-    }
-    const read = sideReadOrderRef.current.start();
-    const { data, error } = await selectAllPages((from, to) => supabase
-      .from('finance_transaction_netting')
-      .select('id, parent_transaction_id, inflow_transaction_id, kind, created_at', { count: 'exact' })
-      .eq('profile_id', forProfile)
-      .order('created_at', { ascending: true })
-      .order('id', { ascending: true })
-      .range(from, to), row => row.id);
-    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('transaction_netting', read)) return;
-    if (error) {
-      const clear = () => {
-        setTransactionNetting([]);
-        setTransactionNettingAvailable(false);
-      };
-      // With no table yet, no refund was ever matched, so nothing is missing.
-      if (isMissingRelation(error)) {
-        clear();
-        sideReadLoaded('transaction_netting', forProfile, read);
-      } else sideReadFailed('transaction_netting', forProfile, clear);
-      return;
-    }
-    sideReadLoaded('transaction_netting', forProfile, read);
-    setTransactionNettingAvailable(true);
-    setTransactionNetting((data ?? []).map(row => ({
-      id: row.id,
-      parentTransactionId: row.parent_transaction_id,
-      inflowTransactionId: row.inflow_transaction_id,
-      kind: row.kind === 'reimbursement' ? 'reimbursement' : 'refund',
-      createdAt: row.created_at,
-    })));
-  }, [isAdmin]);
-
-  const fetchTransactionSplits = useCallback(async (forProfile: string | null) => {
-    if (!isAdmin || !forProfile) {
-      setStoredSplits([]);
-      setSplitsAvailable(false);
-      return;
-    }
-    const read = sideReadOrderRef.current.start();
-    const { data, error } = await selectAllPages((from, to) => supabase
-      .from('finance_transaction_splits')
-      .select('id, transaction_id, position, category, amount', { count: 'exact' })
-      .eq('profile_id', forProfile)
-      .order('transaction_id', { ascending: true })
-      .order('position', { ascending: true })
-      .range(from, to), row => row.id);
-    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('transaction_splits', read)) return;
-    if (error) {
-      const clear = () => {
-        setStoredSplits([]);
-        setSplitsAvailable(false);
-      };
-      // With no table yet, no payment was ever split, so nothing is missing.
-      if (isMissingRelation(error)) {
-        clear();
-        sideReadLoaded('transaction_splits', forProfile, read);
-      } else sideReadFailed('transaction_splits', forProfile, clear);
-      return;
-    }
-    sideReadLoaded('transaction_splits', forProfile, read);
-    setSplitsAvailable(true);
-    setStoredSplits((data ?? []).map(row => ({
-      transactionId: row.transaction_id,
-      position: row.position,
-      category: row.category,
-      amount: Number(row.amount),
-    })));
-  }, [isAdmin]);
-
-  const fetchDismissedSuggestions = useCallback(async (forProfile: string | null) => {
-    if (!isAdmin || !forProfile) {
-      setDismissedSuggestions(new Set());
-      return;
-    }
-    const read = sideReadOrderRef.current.start();
-    const { data, error } = await selectAllPages((from, to) => supabase
-      .from('finance_dismissed_suggestions')
-      .select('id, fingerprint', { count: 'exact' })
-      .eq('profile_id', forProfile)
-      .order('id', { ascending: true })
-      .range(from, to), row => row.id);
-    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('dismissed_suggestions', read)) return;
-    if (error) {
-      sideReadFailed('dismissed_suggestions', forProfile, () => setDismissedSuggestions(new Set()));
-      return;
-    }
-    sideReadLoaded('dismissed_suggestions', forProfile, read);
-    setDismissedSuggestions(new Set((data ?? []).map(row => row.fingerprint)));
-  }, [isAdmin]);
-
-  /* Pairs a person has said are not transfers. Detection leaves a likely pair
-     out of totals unless it is named here, so a failed read is flagged. */
-  const fetchTransferDismissals = useCallback(async (forProfile: string | null) => {
-    if (!isAdmin || !forProfile) {
-      setTransferDismissals([]);
-      return;
-    }
-    const read = sideReadOrderRef.current.start();
-    const { data, error } = await selectAllPages((from, to) => supabase
-      .from('finance_transfer_dismissals')
-      .select('id, outflow_transaction_id, inflow_transaction_id, dismissed_at', { count: 'exact' })
-      .eq('profile_id', forProfile)
-      .order('dismissed_at', { ascending: true })
-      .order('id', { ascending: true })
-      .range(from, to), row => row.id);
-    // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('transfer_dismissals', read)) return;
-    if (error) {
-      console.warn('transfer dismissals unavailable');
-      sideReadFailed('transfer_dismissals', forProfile, () => setTransferDismissals([]));
-      return;
-    }
-    sideReadLoaded('transfer_dismissals', forProfile, read);
-    setTransferDismissals((data ?? []).map((row: {
-      id: string;
-      outflow_transaction_id: string;
-      inflow_transaction_id: string;
-      dismissed_at: string;
-    }) => ({
-      id: row.id,
-      outflowTransactionId: row.outflow_transaction_id,
-      inflowTransactionId: row.inflow_transaction_id,
-      dismissedAt: row.dismissed_at,
-    })));
-  }, [isAdmin]);
-
-  /**
-   * 'unknown' when the write was abandoned for time: it may still commit, so a
-   * caller must not delete a file the row may now point at.
-   */
-  const savePayslip = async (slip: Payslip, refresh = true): Promise<PayslipSaveOutcome> => {
-    if (!isAdmin || !profileId || profileId !== currentProfileRef.current) return 'failed';
-    // An import can create a fresh client ID for an existing employer/pay-date
-    // row. Resolve its natural key first so correcting that row never changes
-    // the primary key a confirmed bank-payment link refers to.
-    const { data: existing, error: existingError } = await supabase
-      .from('finance_payslips')
-      .select('id, storage_path, notes, lines')
-      .eq('profile_id', profileId)
-      .eq('employer', slip.employer ?? '')
-      .eq('pay_date', slip.payDate)
-      .maybeSingle();
-    if (existingError) {
-      toast({
-        title: 'Could not look up payslip',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return 'failed';
-    }
-    const write = resolvePayslipWrite(slip, existing, new Set(payslips.map(p => p.id)));
-    if (write.kind === 'conflict') {
-      toast({
-        title: 'Another payslip has that date and employer',
-        description: 'Reload to see it, then edit that one instead.',
-        variant: 'destructive',
-      });
-      return 'failed';
-    }
-
-    const { error } = await supabase.from('finance_payslips').upsert({
-      id: write.id,
-      profile_id: profileId,
-      pay_date: slip.payDate,
-      employer: slip.employer ?? '',
-      gross: slip.gross,
-      income_tax: slip.incomeTax,
-      national_insurance: slip.nationalInsurance,
-      pension_employee: slip.pensionEmployee,
-      pension_employer: slip.pensionEmployer,
-      student_loan: slip.studentLoan,
-      other_deductions: slip.otherDeductions,
-      net: slip.net,
-      storage_path: write.storagePath,
-      notes: write.notes,
-      lines: write.lines as unknown as never,
-      updated_at: new Date().toISOString(),
-    // An ID is immutable once persisted; the natural-key lookup above chooses
-    // it and the primary-key upsert updates the row safely.
-    }, { onConflict: 'id' });
-    if (error) {
-      const unknown = isRestTimeout(error);
-      toast({
-        title: 'Could not save payslip',
-        description: unknown ? 'The database did not answer in time. Reload before trying again.' : 'Please try again.',
-        variant: 'destructive',
-      });
-      return unknown ? 'unknown' : 'failed';
-    }
-    if (refresh) await fetchPayslips(profileId);
-    return 'saved';
-  };
-
-  // A report can back several scores. An unreadable reference list is not empty.
-  const removeUnusedDocument = async (path: string) => {
-    if (!isAdmin || !profileId || profileId !== currentProfileRef.current || !path.startsWith(`${profileId}/`)) return;
-    try {
-      const [scores, slips] = await Promise.all([
-        supabase.from('finance_credit_scores').select('id').eq('storage_path', path).limit(1),
-        supabase.from('finance_payslips').select('id').eq('storage_path', path).limit(1),
-      ]);
-      if (!scores.error && !slips.error && scores.data?.length === 0 && slips.data?.length === 0) {
-        await deleteFinanceDocument(path);
-      }
-    } catch {
-      // The row has already committed. Leave cleanup to document reconciliation.
-      console.warn('Could not verify document cleanup');
-    }
-  };
-
-  const deletePayslip = async (id: string): Promise<boolean> => {
-    if (!isAdmin || !profileId) return false;
-    const { data, error } = await supabase.from('finance_payslips').delete()
-      .eq('id', id).eq('profile_id', profileId).select('id').single();
-    if (error || data?.id !== id) {
-      toast({
-        title: 'Could not delete payslip',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    }
-    // The foreign key removes its confirmation too. Refresh both local views
-    // so its old transaction is immediately eligible for another review.
-    await Promise.all([fetchPayslips(profileId), fetchPayslipReconciliations(profileId), fetchPayslipReimbursementLinks(profileId)]);
-    return true;
-  };
-
-  const savePayslipReconciliations = async (links: readonly PayslipTransactionLink[]): Promise<boolean> => {
-    if (!isAdmin || !profileId || links.length === 0) return false;
-    const confirmedAt = new Date().toISOString();
-    /* A plain insert, not an upsert: every payslip offered here is believed
-       unlinked. A conflict means another tab or device linked the payslip or
-       the transaction first, so it fails and the refetch below shows that
-       link, rather than overwriting one a person confirmed. */
-    const { error } = await supabase
-      .from('finance_payslip_transaction_reconciliations')
-      .insert(links.map(link => ({
-        profile_id: profileId,
-        payslip_id: link.payslipId,
-        transaction_id: link.transactionId,
-        confirmed_at: confirmedAt,
-      })));
-    if (error) {
-      await fetchPayslipReconciliations(profileId);
-      toast({
-        title: links.length === 1 ? 'Could not link bank payment' : 'Could not link bank payments',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    }
-    await fetchPayslipReconciliations(profileId);
-    toast({ title: links.length === 1 ? 'Bank payment linked' : `${links.length} bank payments linked` });
-    return true;
-  };
-
-  const savePayslipReconciliation = (payslipId: string, transactionId: string): Promise<boolean> =>
-    savePayslipReconciliations([{ payslipId, transactionId }]);
-
-  const deletePayslipReconciliation = async (payslipId: string): Promise<boolean> => {
-    if (!isAdmin || !profileId) return false;
-    const { error } = await supabase
-      .from('finance_payslip_transaction_reconciliations')
-      .delete()
-      .eq('profile_id', profileId)
-      .eq('payslip_id', payslipId);
-    if (error) {
-      toast({
-        title: 'Could not unlink bank payment',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    }
-    await fetchPayslipReconciliations(profileId);
-    toast({ title: 'Bank payment unlinked' });
-    return true;
-  };
-
-  const savePayslipReimbursementLink = async (payslipId: string, lineIndex: number, transactionId: string): Promise<boolean> => {
-    if (!isAdmin || !profileId) return false;
-    const payslip = payslips.find(item => item.id === payslipId);
-    const line = payslip?.lines?.[lineIndex];
-    const transaction = mockTransactions.find(item => item.id === transactionId);
-    if (!payslip || !line || !transaction || !findPayslipReimbursementCandidates(payslip, [transaction])
-      .some(candidate => candidate.lineIndex === lineIndex && candidate.transactionId === transactionId)) return false;
-    const { error } = await supabase.from('finance_payslip_reimbursement_links').insert({
-      profile_id: profileId,
-      payslip_id: payslipId,
-      line_index: lineIndex,
-      line_label: line.label,
-      line_amount: line.amount,
-      transaction_id: transactionId,
-    });
-    if (error) {
-      await fetchPayslipReimbursementLinks(profileId);
-      toast({ title: 'Could not confirm reimbursement', description: 'Please try again.', variant: 'destructive' });
-      return false;
-    }
-    await fetchPayslipReimbursementLinks(profileId);
-    toast({ title: 'Card expense linked to reimbursement' });
-    return true;
-  };
-
-  const deletePayslipReimbursementLink = async (id: string): Promise<boolean> => {
-    if (!isAdmin || !profileId) return false;
-    const { error } = await supabase.from('finance_payslip_reimbursement_links').delete().eq('id', id).eq('profile_id', profileId);
-    if (error) {
-      toast({ title: 'Could not unlink reimbursement', description: 'Please try again.', variant: 'destructive' });
-      return false;
-    }
-    await fetchPayslipReimbursementLinks(profileId);
-    toast({ title: 'Reimbursement unlinked' });
-    return true;
-  };
-
-  const saveTransferLink = async (
-    outflowTransactionId: string,
-    inflowTransactionId: string,
-  ): Promise<boolean> => {
-    if (!isAdmin || !profileId) return false;
-    /* onConflict names the composite unique index exactly. The single-column
-       form is what broke the payslip confirm above with Postgres 42P10, after
-       a later migration made that index profile-scoped. */
-    const link: StoredTransferLink = {
-      id: `transfer_link_${outflowTransactionId}_${inflowTransactionId}`,
-      outflowTransactionId,
-      inflowTransactionId,
-      confirmedAt: new Date().toISOString(),
-    };
-    const { error } = await supabase
-      .from('finance_transfer_links')
-      .upsert({
-        id: link.id,
-        profile_id: profileId,
-        outflow_transaction_id: outflowTransactionId,
-        inflow_transaction_id: inflowTransactionId,
-        confirmed_at: link.confirmedAt,
-      }, { onConflict: 'profile_id,outflow_transaction_id' });
-    if (error) {
-      toast({
-        title: 'Could not mark as a transfer',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    }
-    // Each side has one link, so this one replaces any that either had.
-    showSavedChange('transfer_links', () => setTransferLinks(prev => [...prev.filter(l => l.outflowTransactionId !== outflowTransactionId && l.inflowTransactionId !== inflowTransactionId), link]), fetchTransferLinks);
-    toast({ title: 'Marked as an internal transfer' });
-    return true;
-  };
-
-  const deleteTransferLink = async (id: string): Promise<boolean> => {
-    if (!isAdmin || !profileId) return false;
-    const { error } = await supabase
-      .from('finance_transfer_links')
-      .delete()
-      .eq('profile_id', profileId)
-      .eq('id', id);
-    if (error) {
-      toast({
-        title: 'Could not undo the transfer link',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    }
-    showSavedChange('transfer_links', () => setTransferLinks(prev => prev.filter(l => l.id !== id)), fetchTransferLinks);
-    toast({ title: 'No longer counted as a transfer' });
-    return true;
-  };
-
-  const saveTransactionNettings = async (
-    matches: readonly { parentTransactionId: string; inflowTransactionId: string }[],
-    kind: TransactionNettingKind = 'refund',
-  ): Promise<boolean> => {
-    if (!isAdmin || !profileId || !transactionNettingAvailable || profileId !== currentProfileRef.current) return false;
-    const byInflow = new Map(matches.map(m => [m.inflowTransactionId, m.parentTransactionId]));
-    const saved = Array.from(byInflow, ([inflowTransactionId, parentTransactionId]): StoredTransactionNetting => ({
-      id: `tx_netting_${parentTransactionId}_${inflowTransactionId}`,
-      parentTransactionId,
-      inflowTransactionId,
-      kind,
-      createdAt: new Date().toISOString(),
-    }));
-    const { error } = await supabase
-      .from('finance_transaction_netting')
-      .upsert(saved.map(n => ({
-        id: n.id,
-        profile_id: profileId,
-        parent_transaction_id: n.parentTransactionId,
-        inflow_transaction_id: n.inflowTransactionId,
-        kind,
-      })), { onConflict: 'profile_id,inflow_transaction_id' });
-    if (profileId !== currentProfileRef.current) return false;
-    if (error) {
-      // It may still have saved, so the list is read back rather than assumed.
-      await rereadAfterSave('transaction_netting', fetchTransactionNetting);
-      toast({ title: 'Could not confirm transaction matches', description: 'Check the refreshed matches before retrying.', variant: 'destructive' });
-      return false;
-    }
-    showSavedChange('transaction_netting', () => setTransactionNetting(prev => [...prev.filter(n => !byInflow.has(n.inflowTransactionId)), ...saved]), fetchTransactionNetting);
-    toast({ title: byInflow.size > 1 ? `${byInflow.size} refunds matched` : kind === 'refund' ? 'Matched as a refund' : 'Linked as a reimbursement' });
-    return true;
-  };
-
-  const saveTransactionNetting = (parentTransactionId: string, inflowTransactionId: string, kind?: TransactionNettingKind) =>
-    saveTransactionNettings([{ parentTransactionId, inflowTransactionId }], kind);
-
-  const deleteTransactionNetting = async (id: string): Promise<boolean> => {
-    if (!isAdmin || !profileId) return false;
-    const { error } = await supabase
-      .from('finance_transaction_netting')
-      .delete()
-      .eq('profile_id', profileId)
-      .eq('id', id);
-    if (error) {
-      toast({
-        title: 'Could not undo the refund match',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    }
-    showSavedChange('transaction_netting', () => setTransactionNetting(prev => prev.filter(n => n.id !== id)), fetchTransactionNetting);
-    toast({ title: 'Refund match removed' });
-    return true;
-  };
-
-  /** Replaces a payment's parts in one step; no parts puts it back under its own category. */
-  const savePaymentSplit = async (transactionId: string, parts: readonly SplitPart[]): Promise<boolean> => {
-    if (!isAdmin || !profileId || !splitsAvailable || profileId !== currentProfileRef.current) return false;
-    // The database checks the parts against the payment it holds, so an amount just edited goes first.
-    for (const flush of beforeLoadFlushesRef.current) flush();
-    await Promise.all(saveChains.values());
-    if (profileId !== currentProfileRef.current) return false;
-    const { error } = await supabase.rpc('save_finance_transaction_split', {
-      p_profile_id: profileId,
-      p_transaction_id: transactionId,
-      p_parts: parts.map(part => ({ category: part.category.trim(), amount: part.amount })),
-    });
-    if (profileId !== currentProfileRef.current) return false;
-    if (error) {
-      // It may still have saved, so the list is read back rather than assumed.
-      await rereadAfterSave('transaction_splits', fetchTransactionSplits);
-      toast({ title: 'Could not save the split', description: 'Check the payment, then try again.', variant: 'destructive' });
-      return false;
-    }
-    showSavedChange('transaction_splits', () => setStoredSplits(prev => [
-      ...prev.filter(part => part.transactionId !== transactionId),
-      ...parts.map((part, index) => ({ transactionId, position: index + 1, category: part.category.trim(), amount: part.amount })),
-    ]), fetchTransactionSplits);
-    toast({ title: parts.length > 0 ? `Split into ${parts.length} parts` : 'Split removed' });
-    return true;
-  };
-
-  const showDismissedChange = (change: (list: Set<string>) => void) =>
-    showSavedChange('dismissed_suggestions', () => setDismissedSuggestions(prev => {
-      const next = new Set(prev);
-      change(next);
-      return next;
-    }), fetchDismissedSuggestions);
-
-  const dismissSuggestions = async (fingerprints: readonly string[]): Promise<boolean> => {
-    if (!isAdmin || !profileId || fingerprints.length === 0) return false;
-    const rows = fingerprints.map(fingerprint => ({
-      id: `dismiss_${profileId}_${fingerprint}`,
-      profile_id: profileId,
-      fingerprint,
-    }));
-    const { error } = await supabase
-      .from('finance_dismissed_suggestions')
-      .upsert(rows, { onConflict: 'profile_id,fingerprint' });
-    if (error) {
-      toast({
-        title: 'Could not dismiss suggestion',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    }
-    showDismissedChange(list => fingerprints.forEach(fp => list.add(fp)));
-    return true;
-  };
-
-  const dismissSuggestion = async (fingerprint: string): Promise<boolean> =>
-    dismissSuggestions([fingerprint]);
-
-  const restoreSuggestion = async (fingerprint: string, done = 'Back in suggestions'): Promise<boolean> => {
-    if (!isAdmin || !profileId) return false;
-    const { error } = await supabase
-      .from('finance_dismissed_suggestions')
-      .delete()
-      .eq('profile_id', profileId)
-      .eq('fingerprint', fingerprint);
-    if (error) {
-      toast({
-        title: 'Could not bring it back',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    }
-    showDismissedChange(list => list.delete(fingerprint));
-    toast({ title: done });
-    return true;
-  };
-
-  const dismissTransferPair = async (
-    outflowTransactionId: string,
-    inflowTransactionId: string,
-  ): Promise<boolean> => {
-    if (!isAdmin || !profileId) return false;
-    // onConflict matches idx_finance_transfer_dismissals_profile_pair exactly.
-    const dismissal: StoredTransferDismissal = {
-      id: `transfer_dismissal_${outflowTransactionId}_${inflowTransactionId}`,
-      outflowTransactionId,
-      inflowTransactionId,
-      dismissedAt: new Date().toISOString(),
-    };
-    const { error } = await supabase
-      .from('finance_transfer_dismissals')
-      .upsert({
-        id: dismissal.id,
-        profile_id: profileId,
-        outflow_transaction_id: outflowTransactionId,
-        inflow_transaction_id: inflowTransactionId,
-        dismissed_at: dismissal.dismissedAt,
-      }, { onConflict: 'profile_id,outflow_transaction_id,inflow_transaction_id' });
-    if (error) {
-      toast({
-        title: 'Could not dismiss the pair',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    }
-    showSavedChange('transfer_dismissals', () => setTransferDismissals(prev => [...prev.filter(d => d.id !== dismissal.id), dismissal]), fetchTransferDismissals);
-    toast({ title: 'Pair dismissed' });
-    return true;
-  };
-
-  const fetchTransferSingleLegs = useCallback(async (forProfile: string | null) => {
-    if (!isAdmin || !forProfile) {
-      setTransferSingleLegs([]);
-      return;
-    }
-    const read = sideReadOrderRef.current.start();
-    const { data, error } = await selectAllPages((from, to) => supabase
-      .from('finance_transfer_single_legs')
-      .select('id, transaction_id, verdict, decided_at', { count: 'exact' })
-      .eq('profile_id', forProfile)
-      .order('decided_at', { ascending: true })
-      .order('id', { ascending: true })
-      .range(from, to), row => row.id);
-    // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('transfer_single_legs', read)) return;
-    if (error) {
-      console.warn('single-leg transfer decisions unavailable');
-      sideReadFailed('transfer_single_legs', forProfile, () => setTransferSingleLegs([]));
-      return;
-    }
-    sideReadLoaded('transfer_single_legs', forProfile, read);
-    setTransferSingleLegs((data ?? []).map((row: {
-      id: string;
-      transaction_id: string;
-      verdict: SingleLegVerdict;
-      decided_at: string;
-    }) => ({
-      id: row.id,
-      transactionId: row.transaction_id,
-      verdict: row.verdict,
-      decidedAt: row.decided_at,
-    })));
-  }, [isAdmin]);
-
-  const decideTransferSingleLeg = async (
-    transactionId: string | readonly string[],
-    verdict: SingleLegVerdict,
-  ): Promise<boolean> => {
-    if (!isAdmin || !profileId) return false;
-    const ids = new Set(typeof transactionId === 'string' ? [transactionId] : transactionId);
-    // onConflict matches idx_finance_transfer_single_legs_profile_transaction.
-    const decidedAt = new Date().toISOString();
-    const decisions = [...ids].map((id): StoredSingleLegDecision => ({ id: `transfer_single_${id}`, transactionId: id, verdict, decidedAt }));
-    const { error } = await supabase
-      .from('finance_transfer_single_legs')
-      .upsert(
-        decisions.map(({ id, transactionId: transaction_id }) => ({ id, profile_id: profileId, transaction_id, verdict, decided_at: decidedAt })),
-        { onConflict: 'profile_id,transaction_id' },
-      );
-    if (error) {
-      toast({
-        title: 'Could not save that',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    }
-    showSavedChange('transfer_single_legs', () => setTransferSingleLegs(prev => [...prev.filter(d => !ids.has(d.transactionId)), ...decisions]), fetchTransferSingleLegs);
-    toast({
-      title: verdict === 'internal'
-        ? 'Counted as a move between your own accounts'
-        : 'Counted as real spending or income',
-    });
-    return true;
-  };
-
-  const undoTransferSingleLeg = async (id: string): Promise<boolean> => {
-    if (!isAdmin || !profileId) return false;
-    const { error } = await supabase
-      .from('finance_transfer_single_legs')
-      .delete()
-      .eq('profile_id', profileId)
-      .eq('id', id);
-    if (error) {
-      toast({
-        title: 'Could not undo that',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    }
-    showSavedChange('transfer_single_legs', () => setTransferSingleLegs(prev => prev.filter(d => d.id !== id)), fetchTransferSingleLegs);
-    toast({ title: 'Back up for review' });
-    return true;
-  };
-
-  const restoreTransferPair = async (id: string): Promise<boolean> => {
-    if (!isAdmin || !profileId) return false;
-    const { error } = await supabase
-      .from('finance_transfer_dismissals')
-      .delete()
-      .eq('profile_id', profileId)
-      .eq('id', id);
-    if (error) {
-      toast({
-        title: 'Could not restore the pair',
-        description: 'Please try again.',
-        variant: 'destructive',
-      });
-      return false;
-    }
-    showSavedChange('transfer_dismissals', () => setTransferDismissals(prev => prev.filter(d => d.id !== id)), fetchTransferDismissals);
-    toast({ title: 'Pair restored for review' });
-    return true;
-  };
-
-  const deleteTransfer = async (id: string) => {
-    if (!isAdmin) return;
-    const { error } = await supabase.from('finance_profile_transfers').delete().eq('id', id);
-    if (error) {
-      toast({ title: 'Could not delete transfer', description: error.message, variant: 'destructive' });
-      return;
-    }
-    await fetchTransfers(profileId);
-  };
+  const {
+    saveTransfer, saveStudentLoanRate, deleteStudentLoanRate, savePayslip, removeUnusedDocument,
+    deletePayslip, savePayslipReconciliations, savePayslipReconciliation, deletePayslipReconciliation,
+    savePayslipReimbursementLink, deletePayslipReimbursementLink, saveTransferLink, deleteTransferLink,
+    saveTransactionNettings, saveTransactionNetting, deleteTransactionNetting, savePaymentSplit,
+    dismissSuggestions, dismissSuggestion, restoreSuggestion, dismissTransferPair, decideTransferSingleLeg,
+    undoTransferSingleLeg, restoreTransferPair, deleteTransfer,
+  } = createListWrites({
+    isAdmin, profileId, toast, currentProfileRef, saveChains, beforeLoadFlushesRef, showSavedChange,
+    rereadAfterSave, payslips, mockTransactions, transactionNettingAvailable, splitsAvailable,
+    setTransferLinks, setTransactionNetting, setStoredSplits, setDismissedSuggestions, setTransferDismissals,
+    setTransferSingleLegs,
+    reads: listReads,
+  });
 
   /* ---- Debt Observations (7.N) ------------------------------------------- */
   const addDebtObservation = async (observation: Omit<DebtObservation, 'id' | 'createdAt'>) => {
@@ -1898,38 +960,6 @@ function useProvideFinanceData() {
     return { error: null };
   }, [profileId, categoryRules, mockTransactions, reapplyRules, toast]);
 
-  const fetchNetWorthHistory = useCallback(async (forProfile: string | null) => {
-    if (!isAdmin || !forProfile) return;
-    // Keyed by day: the column list carries no id, and a profile has one
-    // snapshot per day (idx_finance_net_worth_snapshots_day).
-    const read = sideReadOrderRef.current.start();
-    const { data, error } = await selectAllPages((from, to) => supabase
-      .from('finance_net_worth_snapshots')
-      .select('captured_on, net_worth, assets, liabilities', { count: 'exact' })
-      .eq('profile_id', forProfile)
-      .order('captured_on', { ascending: true })
-      .order('id', { ascending: true })
-      .range(from, to), row => row.captured_on);
-    // Dropped if the switcher moved on while this read was in flight.
-    if (forProfile !== currentProfileRef.current || sideReadOrderRef.current.isOld('net_worth_history', read)) return;
-    if (error) {
-      // A missing series is not worth a toast: every other figure on the page
-      // is current state and still correct without it.
-      console.warn('net worth history unavailable', error.message);
-      sideReadFailed('net_worth_history', forProfile, () => setNetWorthHistory([]));
-      return;
-    }
-    sideReadLoaded('net_worth_history', forProfile, read);
-    setNetWorthHistory(
-      (data ?? []).map(r => ({
-        capturedOn: r.captured_on,
-        netWorth: Number(r.net_worth),
-        assets: Number(r.assets),
-        liabilities: Number(r.liabilities),
-      })),
-    );
-  }, [isAdmin]);
-
   /**
    * Every list read beside the main load, under the name the not-loaded notice
    * uses. Answers with the ones still out when the wait ends.
@@ -2068,6 +1098,7 @@ function useProvideFinanceData() {
         // Saves held back are sent now, and saves already sent land first, so
         // the read below includes them.
         for (const flush of beforeLoadFlushesRef.current) flush();
+        const savedBeforeRead = saveChains.get('transactions');
         await Promise.all(saveChains.values());
         // Read after the waits: a save among them drops the cache.
         const cachedRef = options?.skipStaticReference ? referenceTablesCacheRef.current : null;
@@ -2087,7 +1118,7 @@ function useProvideFinanceData() {
           budgetCategoriesRes,
           budgetItemsRes,
           recurringBillsRes,
-          transactionsRes,
+          firstTransactionsRes,
           recurringTemplatesRes,
           creditBureausRes,
           holidayDefaultsRes,
@@ -2141,6 +1172,16 @@ function useProvideFinanceData() {
           // The first rule that matches wins, so the order must hold between loads.
           scopedByProfile(supabase.from('finance_category_rules').select('id, profile_id, merchant_pattern, category, rename_to, account_id, min_amount, max_amount, direction, created_at, updated_at')).order('created_at').order('id')
         ]);
+        // A payment added or filed during the read is not in it, and showing it would drop that edit.
+        const transactionsRes = await readPastSaves(firstTransactionsRes, savedBeforeRead, async () => {
+          await lateWrites.settled(profileId, ABORTED_WRITE_GRACE_MS);
+          return readTransactions();
+        }, () => {
+          // A replaced load shows nothing, so it has nothing to catch up with.
+          if (loadSeq !== loadSeqRef.current) return savedBeforeRead;
+          for (const flush of beforeLoadFlushesRef.current) flush();
+          return saveChains.get('transactions');
+        });
         if (loadSeq !== loadSeqRef.current || profileId !== currentProfileRef.current) return;
 
         // Refreshes the switcher. The active profile was already resolved by

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { EdcProductCard } from './EdcProductCard';
 import { EdcBuilderDialog } from './EdcBuilderDialog';
 import { edcCategoryLabel, isInEdc } from './categories';
-import type { InventoryRow } from '@/collections/inventory';
+import type { InventoryRow } from '@/features/inventory/types';
 import type { CollectionConfig } from '@/collections/types';
 
 interface EdcShowcaseProps {

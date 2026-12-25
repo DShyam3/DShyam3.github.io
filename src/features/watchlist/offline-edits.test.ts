@@ -19,7 +19,7 @@ import {
   type OfflineEdits,
 } from './offline-edits';
 import { localNoonIso } from './watched-when';
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 const now = new Date('2026-12-05T21:40:00Z');
 

@@ -4,7 +4,7 @@ import type { TasteProfile, TasteProfiles } from './taste-profile';
 import { loadSources } from './useDiscoveryPages';
 import { supabase } from '@/integrations/supabase/client';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
-import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
+import type { FavouriteItem, WatchlistItem } from './watchlist-types';
 import {
   MIN_CREDIT_VOTES,
   PEOPLE_PER_ROLE,
@@ -16,7 +16,8 @@ import {
   type PersonSearchResult,
 } from './history-sources';
 import { createCallPacer } from './call-pacer';
-import { discoveryKey, SEEDS_PER_PAGE, upcomingGenreParams, type DiscoveryMedia, type DiscoverySeed, type DiscoverySource as Source } from './discovery';
+import { SEEDS_PER_PAGE, upcomingGenreParams, type DiscoverySeed, type DiscoverySource as Source } from './discovery';
+import { discoveryKey, type DiscoveryMedia } from './discovery-key';
 import type { TMDBSearchResponse } from './tmdb-types';
 import { detailRetry, detailRetryDelay } from './useTMDB';
 import { wildcardQuery, type WildcardQuery } from './wildcards';

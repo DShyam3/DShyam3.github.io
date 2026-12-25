@@ -1,4 +1,4 @@
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 /** Reusable labels derived from TMDB metadata, never stored per title. */
 export const LIBRARY_CATEGORIES = ['Anime', 'Cartoon', 'K-Drama (TV)', 'Action', 'Sci-Fi', 'Documentary'] as const;

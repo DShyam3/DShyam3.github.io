@@ -1,4 +1,4 @@
-import type { InventoryRow } from '@/collections/inventory';
+import type { InventoryRow } from '@/features/inventory/types';
 
 /**
  * Everyday carry is what is carried, and a wishlist item is not owned yet, so

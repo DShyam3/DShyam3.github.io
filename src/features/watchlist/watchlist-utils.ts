@@ -1,4 +1,4 @@
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 export const formatRuntime = (minutes?: number) => {
     if (!minutes) return '';

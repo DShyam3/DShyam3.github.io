@@ -1,5 +1,6 @@
-import type { WatchlistItem } from './WatchlistContext';
-import type { DiscoveryItem, DiscoveryMedia } from './discovery';
+import type { WatchlistItem } from './watchlist-types';
+import type { DiscoveryItem } from './discovery';
+import type { DiscoveryMedia } from './discovery-key';
 import type { useTMDB } from './useTMDB';
 
 type Detail = NonNullable<Awaited<ReturnType<ReturnType<typeof useTMDB>['getMovieDetails']>>>;

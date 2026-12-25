@@ -2,7 +2,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { saveRating, withRating, type RatingRow, type RatingTarget } from './ratings-query';
 import { localNoonIso, type SetWatchedArgs, type WatchedWhen } from './watched-when';
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 /**
  * Watched marks and personal ratings made with no connection, kept on this

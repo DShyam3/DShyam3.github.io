@@ -23,7 +23,7 @@ it('pads every finance card 16px, and 24px once there is room', () => {
 });
 
 /** The small tiles, which keep 16px or less at every width. A card as wide as the page is not one, so each is counted. */
-const TILES = ['components/ui/boarding-pass.tsx: p-4', 'components/ui/stat-spark-card.tsx: p-4', 'features/watchlist/components/diary/YearReviewView.tsx: p-3', 'pages/Dev.tsx: p-4', 'pages/WatchlistFacts.tsx: p-3'];
+const TILES = ['components/ui/boarding-pass.tsx: p-4', 'components/ui/stat-spark-card.tsx: p-4', 'features/dev/ServiceCard.tsx: p-4', 'features/watchlist/components/diary/YearReviewView.tsx: p-3', 'features/watchlist/components/facts/HighestRatedSection.tsx: p-3'];
 
 it('pads a card anywhere else the same, or 16px and less for a small tile', () => {
   const found = odd(/["'`]((?=[^"'`]*\bbg-card\b)(?=[^"'`]*\brounded-[23]xl\b)[^"'`]*\bshadow-card\b[^"'`]*)["'`]/g, CARD);

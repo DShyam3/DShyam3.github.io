@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { readFeedback } from './discovery-feedback';
 import { useAuth } from '@/contexts/AuthContext';
-import { discoveryKey, type DiscoveryMedia } from './discovery';
+import { discoveryKey, type DiscoveryMedia } from './discovery-key';
 import {
   answersHandover,
   hiddenFromSuggestionKeys,

@@ -3,7 +3,7 @@ import { blendCurrentPicks, currentSources, fillSeries, SERIES_MATCH_BATCHES, se
 import { LIKELY_SEEN_POOL_PAGES, LIKELY_SEEN_TOP_PAGES, admitWildcards, curateDiscovery, discoverySeeds, filmGroupsNeeded, forYouTiles, previewRecommendations, justLoggedSeeds, loggedStates, SEED_LIMITS, franchiseUpcomingItems, interleaveBySeed, interleaveFreshBySeed, interleaveUpcoming, keepFirstSeenOrder, keepHeldInPlace, LIKELY_SEEN_LANGUAGE_MIN_VOTES, likelySeenConsensus, likelySeenLanguage, likelySeenPoolPageItems, likelySeenPoolSources, likelySeenStillPaging, likelySeenTmdbPage, upcomingGenreParams, upcomingRelevanceScore, type DiscoveryItem } from './discovery';
 import { buildTasteProfiles, tasteTitles } from './taste-profile';
 import { hiddenFromSuggestionKeys, type DismissalAnswer, type DismissalAnswers } from './discovery-answers';
-import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
+import type { FavouriteItem, WatchlistItem } from './watchlist-types';
 
 const makeWatchlistItem = (overrides: Partial<WatchlistItem>): WatchlistItem => ({
   id: '1',

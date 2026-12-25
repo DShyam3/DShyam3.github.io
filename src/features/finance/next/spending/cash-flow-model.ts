@@ -1,7 +1,7 @@
 /** The figures the Cash flow page adds to lib/finance/cash-flow. Sums are in whole pence. */
 
 import type { CashFlowCategoryTotal, CashFlowMonth, CashFlowTransaction, CashFlowYear } from '@/lib/finance/cash-flow';
-import { getDaysInMonth } from '@/lib/finance/dates';
+import { addMonths, getDaysInMonth } from '@/lib/finance/dates';
 import { resolveMerchant } from '@/lib/finance/merchant';
 import type { NetWorthHistoryPoint } from '@/lib/finance/net-worth-history';
 import type { MockTransaction } from '@/lib/finance/types';
@@ -26,10 +26,6 @@ export const toCashRows = (ledger: readonly MockTransaction[]): CashFlowTransact
 export type RangeMode = 'month' | '3m' | '12m' | 'year' | 'custom';
 export interface CashRange { startMonth: string; endMonth: string; from: string; to: string }
 
-const addMonths = (key: string, n: number): string => {
-  const at = Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7)) - 1 + n;
-  return `${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, '0')}`;
-};
 const lastDay = (key: string) => `${key}-${getDaysInMonth(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1)}`;
 
 export function cashRange(

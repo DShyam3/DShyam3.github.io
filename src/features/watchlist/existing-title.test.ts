@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { findExistingFavourite, findExistingTitle } from './existing-title';
-import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
+import type { FavouriteItem, WatchlistItem } from './watchlist-types';
 import type { TMDBResult } from './useTMDB';
 
 describe('findExistingTitle', () => {

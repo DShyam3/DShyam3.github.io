@@ -7,25 +7,8 @@ import { cn } from '@/lib/utils';
 import { EdcToolbarButton, EdcShowcase } from '@/features/inventory/edc/EdcShowcase';
 import { isInEdc } from '@/features/inventory/edc/categories';
 import { safeHref } from '@/lib/safe-url';
-import type { CollectionConfig, CollectionRow } from './types';
-
-export interface InventoryRow extends CollectionRow {
-  name: string;
-  brand: string | null;
-  category: string;
-  subcategory: string | null;
-  price: number | null;
-  image: string | null;
-  link: string | null;
-  is_new: boolean | null;
-  is_wishlist: boolean | null;
-  description: string | null;
-  specs: string | null;
-  created_at: string;
-  is_edc?: boolean | null;
-  edc_slot?: string | null;
-  edc_order?: number | null;
-}
+import type { InventoryRow } from '@/features/inventory/types';
+import type { CollectionConfig } from './types';
 
 /**
  * Inventory always shows exactly one category -- there is no "everything"

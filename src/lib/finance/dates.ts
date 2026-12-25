@@ -25,6 +25,12 @@ export const isWeekend = (date: Date): boolean => {
 export const getDaysInMonth = (year: number, monthIndex: number): number =>
   new Date(year, monthIndex + 1, 0).getDate();
 
+/** A `YYYY-MM` moved on by so many months, or back for fewer than none. */
+export const addMonths = (month: string, n: number): string => {
+  const at = Number(month.slice(0, 4)) * 12 + Number(month.slice(5, 7)) - 1 + n;
+  return `${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, '0')}`;
+};
+
 const DAY_MS = 86_400_000;
 
 /** Written as a calendar day, whether or not that day exists. */

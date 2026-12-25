@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 // The pure helpers only; the query itself is not run here.
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 import { applyRatings, rollbackRating, withRating, type RatingRow } from './ratings-query';
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 const film: WatchlistItem = { id: '5', title: 'Film', category: 'Movies', created_at: '' };
 const show: WatchlistItem = {

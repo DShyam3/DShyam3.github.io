@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useReturnFocus } from '@/components/layout/useReturnFocus';
 import { useWatchlist } from '../useWatchlist';
-import type { WatchlistItem } from '../WatchlistContext';
+import type { WatchlistItem } from '../watchlist-types';
 import { PERSONAL_RATING_SCORES, matchesLibraryType, type LibraryType } from '../library-state';
 import { titleKey } from '../title-ref';
 import { describeWatchedAt } from '../watched-when';

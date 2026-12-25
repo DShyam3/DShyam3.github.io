@@ -5,7 +5,9 @@ import { TravelPlanner, SpotDialog, blankSpot, type EditingSpot } from './Travel
 import { useTravelPlan } from './useTravelPlan';
 import { TravelPhotoMap } from './TravelPhotoMap';
 import type { PhotoPoint } from './photo-locations';
-import { JourneyMap, type JourneyLeg } from './JourneyMap';
+import { JourneyMap } from './JourneyMap';
+import { TravelCountryRow } from './TravelCountryRow';
+import { useAtlasMapData, type CachedCountryItem } from './useAtlasMapData';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { useAuth } from '@/contexts/AuthContext';
 import { useVisitedCountries } from '@/features/travel/useVisitedCountries';
@@ -36,18 +38,13 @@ import { TravelItineraryDetail } from './TravelItineraryDetail';
 import { TravelWrappedView } from './TravelWrappedView';
 import { countryFlightRows, countryFlightSummary, useAirportCountries } from './journal-flights';
 import {
-    aggregateRoutes,
     availableModes,
     availablePeriods,
     filterTransportItems,
-    resolveLeg,
     TRANSPORT_LABELS,
     useAirportCoords,
-    type AggregatedRoute,
-    type AggregatedStop,
-    type TravelPeriod,
 } from './travel-routes';
-import type { MapWorldHub, RouteHit } from '@/components/dot-matrix/routeOverlay';
+import type { RouteHit } from '@/components/dot-matrix/routeOverlay';
 import { useWorldPorts } from './world-hubs';
 import { cityIdentity, cityKeyPoint, type CityIdentity, type TravelItinerary, type TravelTransportKind } from './journal-types';
 import '@/pages/Index.css';
@@ -58,18 +55,12 @@ interface RestCountry {
     name: { common: string };
 }
 
-// Module-level cache so returning to /travel does not re-fetch /countries.json
-// and trigger a second full render after the first paint.
-interface CachedCountryItem {
-    code: string;
-    name: string;
-    capitals?: string[];
-    capitalLatLng?: [number, number];
-}
 const SEARCH_BATCH = 8;
 const OPEN_KEY = 'travel:open';
 /** A layer or a section is either on, or left out of the address. */
 const ON = ['on'] as const;
+// Module-level cache so returning to /travel does not re-fetch /countries.json
+// and trigger a second full render after the first paint.
 let cachedAllCountries: CachedCountryItem[] | null = null;
 
 
@@ -107,46 +98,6 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     const airportCoords = useAirportCoords(showRoutes || section === 'wrapped' || needWorldAirports);
     const worldPorts = useWorldPorts(needWorldPorts);
     const [allCountries, setAllCountries] = useState<CachedCountryItem[]>(() => cachedAllCountries ?? []);
-    const activeWorldHubs = useMemo<MapWorldHub[] | undefined>(() => {
-        if (!needWorldAirports && !needWorldPorts && !showCapitals) return undefined;
-        const list: MapWorldHub[] = [];
-        if (showCapitals) {
-            for (const c of allCountries) {
-                if (!c.capitalLatLng || !c.capitals?.[0]) continue;
-                list.push({
-                    id: `cap:${c.code}`,
-                    kind: 'capital',
-                    name: c.capitals[0],
-                    lat: c.capitalLatLng[0],
-                    lon: c.capitalLatLng[1],
-                });
-            }
-        }
-        if (needWorldAirports && airportCoords) {
-            for (const ap of airportCoords.values()) {
-                list.push({
-                    id: `ap:${ap.code}`,
-                    kind: 'airport',
-                    name: ap.city ? `${ap.code} · ${ap.city}` : ap.code,
-                    code: ap.code,
-                    lat: ap.lat,
-                    lon: ap.lon,
-                });
-            }
-        }
-        if (needWorldPorts && worldPorts) {
-            for (const p of worldPorts) {
-                list.push({
-                    id: p.id,
-                    kind: 'port',
-                    name: p.name,
-                    lat: p.lat,
-                    lon: p.lon,
-                });
-            }
-        }
-        return list.length ? list : undefined;
-    }, [showCapitals, allCountries, needWorldAirports, needWorldPorts, airportCoords, worldPorts]);
     const routePeriods = useMemo(() => availablePeriods(journal.data.itinerary), [journal.data.itinerary]);
     const routeModes = useMemo(() => availableModes(journal.data.itinerary), [journal.data.itinerary]);
     const [routePeriodValue, setRoutePeriodValue] = useChoice<string>('route-period', [...routePeriods.decades.map(d => `decade:${d}`), ...routePeriods.years.map(y => `year:${y}`)], 'all');
@@ -155,47 +106,10 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
         () => filterTransportItems(journal.data.itinerary, { period: { kind: 'all' }, mode: 'all', includePlanned: false }).length,
         [journal.data.itinerary],
     );
-    const activeRouteData = useMemo(() => {
-        if (!showRoutes) {
-            return {
-                routes: [] as AggregatedRoute[],
-                stops: [] as AggregatedStop[],
-                chronological: [] as JourneyLeg[],
-            };
-        }
-        const period: TravelPeriod = routePeriodValue.startsWith('year:')
-            ? { kind: 'year', year: Number(routePeriodValue.slice(5)) }
-            : routePeriodValue.startsWith('decade:')
-                ? { kind: 'decade', decade: Number(routePeriodValue.slice(7)) }
-                : { kind: 'all' };
-        const filtered = previewTrip
-            ? filterTransportItems(journal.data.itinerary, { tripId, includePlanned: true })
-            : filterTransportItems(journal.data.itinerary, { period, mode: routeMode });
-        const legs = filtered.map(item => resolveLeg(item, airportCoords)).filter((leg): leg is NonNullable<typeof leg> => leg !== null);
-        const chronological = [...legs]
-            .sort((x, y) => {
-                const dx = `${x.item.start_date ?? '9999-99-99'}T${x.item.start_time ?? '00:00'}`;
-                const dy = `${y.item.start_date ?? '9999-99-99'}T${y.item.start_time ?? '00:00'}`;
-                return dx.localeCompare(dy);
-            })
-            .map(leg => ({
-                key: leg.item.id,
-                kind: leg.kind,
-                a: leg.origin,
-                b: leg.destination,
-                distanceKm: leg.distanceKm,
-                vehicleType: leg.item.vehicle_type,
-                trackPoints: leg.item.track_points ?? null,
-                date: leg.item.start_date,
-                startTime: leg.item.start_time,
-                endTime: leg.item.end_time,
-                carrier: leg.item.carrier ?? null,
-                serviceNumber: leg.item.service_number ?? null,
-                durationMinutes: leg.durationMinutes,
-                durationEstimated: leg.durationEstimated,
-            }));
-        return { ...aggregateRoutes(legs), chronological };
-    }, [showRoutes, airportCoords, journal.data.itinerary, routePeriodValue, routeMode, previewTrip, tripId]);
+    const { activeWorldHubs, activeRouteData } = useAtlasMapData({
+        needWorldAirports, needWorldPorts, showCapitals, allCountries, airportCoords, worldPorts,
+        showRoutes, journal, routePeriodValue, routeMode, previewTrip, tripId,
+    });
     const routeStops = useMemo(
         () => (showRoutes ? activeRouteData.stops.map(s => ({ ...s.stop, count: s.count, modes: s.modes })) : undefined),
         [showRoutes, activeRouteData.stops],
@@ -584,51 +498,6 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
     // The inspector outlives Travel. Clear private route and journal details before the next owner paints.
     useLayoutEffect(() => resetTarget, [resetTarget]);
 
-    const renderCountryRow = (country: (typeof visitedCountries)[number]) => {
-        const flag = country.flag_url || `https://flagcdn.com/w80/${country.country_code.toLowerCase()}.png`;
-        const isHighlighted = (selectedCountry?.code || hovered?.code) === country.country_code;
-        const cityCount = citiesByCountry[country.country_code]?.length ?? 0;
-        return (
-            <li key={country.country_code} className={`travel-country-row${isHighlighted ? ' travel-country-row--active' : ''}`}>
-                <button
-                    type="button"
-                    className="travel-country-link"
-                    data-country={country.country_code}
-                    aria-label={`Explore ${country.country_name}, ${cityCount} ${cityCount === 1 ? 'city' : 'cities'}`}
-                    onClick={() => handleCountryClick(country.country_code)}
-                >
-                <span className="travel-flag">
-                    <img src={flag} alt={`${country.country_name} flag`} width={28} height={19} className="travel-flag-img"
-                        onError={event => {
-                            const fallback = `https://flagcdn.com/w80/${country.country_code.toLowerCase()}.png`;
-                            if (event.currentTarget.src === fallback) event.currentTarget.hidden = true;
-                            else event.currentTarget.src = fallback;
-                        }}
-                    />
-                </span>
-                <span className="travel-country-name">{country.country_name}</span>
-                {cityCount > 0 && (
-                    <span className="travel-city-col">
-                        <span className="travel-city-count">{cityCount}</span>
-                        <span>{cityCount === 1 ? 'city' : 'cities'}</span>
-                    </span>
-                )}
-                <ChevronRight size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-                </button>
-                {isAdmin && (
-                    <button
-                        className="travel-remove-btn"
-                        onClick={(e) => { e.stopPropagation(); confirmRemoveCountry(country.country_code, country.country_name); }}
-                        aria-label={`Remove ${country.country_name}`}
-                        title={`Remove ${country.country_name}`}
-                    >
-                        <X className="w-3 h-3" />
-                    </button>
-                )}
-            </li>
-        );
-    };
-
     const renderSection = (key: string, countries: typeof visitedCountries, total?: number) => {
         const open = openSections.has(key);
         const listId = `travel-section-${key.replace(/\W+/g, '-').toLowerCase()}`;
@@ -644,7 +513,10 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                     {!open && <FlagStrip codes={countries.map(country => country.country_code)} className="travel-continent-flags" max={4} />}
                     {!!total && <progress value={countries.length} max={total} aria-label={`${label} visited`} />}
                 </button>
-                <ul id={listId} hidden={!open} className="travel-country-list">{open && countries.map(renderCountryRow)}</ul>
+                <ul id={listId} hidden={!open} className="travel-country-list">{open && countries.map(country => (
+                    <TravelCountryRow key={country.country_code} country={country} selectedCountry={selectedCountry} hovered={hovered}
+                        citiesByCountry={citiesByCountry} isAdmin={isAdmin} handleCountryClick={handleCountryClick} confirmRemoveCountry={confirmRemoveCountry} />
+                ))}</ul>
             </section>
         );
     };

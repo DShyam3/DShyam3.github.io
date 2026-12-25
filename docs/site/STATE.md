@@ -1,7 +1,12 @@
 # Site state
-Updated 2026-12-25. Branch `claude/gracious-cori-0jlqmk`, level with `origin/main`.
+Updated 2026-12-25. Branch `claude/gracious-cori-0jlqmk`, ahead of `main` by the tidy-up below.
 
-## Last closed: every check run, and what it found (on `main` with the owner's yes)
+## Last closed: tidy-up (on the branch, not on `main`; the owner has not been asked yet)
+- Ten code files were over 1,000 lines; six are now under. Moves only. Still over: `FinanceDataContext.tsx` (2,740, its load and save core kept whole), `DotMatrixGlobe.tsx` (2,241, one drawing routine that runs every frame, not touched), `holiday-planner.ts` (1,298, one search) and `WatchlistContext.tsx` (1,082).
+- The two circular imports through `src/collections/inventory.tsx` are gone (`src/features/inventory/types.ts`), and one between Discover's rules (`discovery-key.ts`). Finance's points: `docs/finance/STATE.md`.
+- Left out: tests, two data files, and server functions, which would need deploying.
+
+## Before that: every check run, and what it found (on `main` with the owner's yes)
 - `check:layout` had gaps: it stopped pressing once a dropdown was open, never opened a width above 820px or the larger display size, and its invented payments (signs reversed: money out is positive) and student loan were not what the app reads. It now closes what it opens, names what it could not press, opens 1024px and 1512px too, takes `-- --larger`, and has invented people.
 - On laptops 1180 to 1680px wide, Franchises' "Completion status" covered some of the category pills. The spacing merge caused it; fixed.
 - About 20 page and width pairs ran off the side or overlapped at the larger size. Cards that split into columns by the window, not by their own room beside the rail, now go by their own room (Watch tonight, Discover, Stats, the Diary's month, Year in hours, Calculator, Leave, People).
@@ -34,7 +39,7 @@ Updated 2026-12-25. Branch `claude/gracious-cori-0jlqmk`, level with `origin/mai
 - A real iPhone or Safari; real data; "What if I spend" pressed live; the pay question and Income filing on real payments; Travel's date picker after its restyle.
 
 ## Still open, carried forward
-- `ship-check` 92 of 100, no blockers: files over 300 lines, two circular imports through `src/collections/inventory.tsx`, console lines in two sync functions. `npm audit`: 4 moderate, one build-time cause in Tailwind 3.4, no fix published.
+- `ship-check` 92 of 100, no blockers: files over 300 lines, console lines in two sync functions. `npm audit`: 4 moderate, one build-time cause in Tailwind 3.4, no fix published.
 - Review points left alone: hover looks stay after a tap, arrow keys do nothing in the choice pills, the highlight's spring is slower than 300ms (the owner's preset).
 - Tooling: `supabase/sql-tests` and the drift check run by hand, not in CI; older worktrees still say `major_version = 15`.
 - TV library and Places: signed-in speed; boarding pass and dark mode; physical phones.

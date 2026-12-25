@@ -1,4 +1,4 @@
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 import { normaliseTitle, type LetterboxdFilm } from './letterboxd-import';
 import type { TraktParseResult, TraktTitleRef } from './trakt-import';
 import { localNoonIso } from './watched-when';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 import {
   buildImportPayload, buildLibraryIndex, chunk, classifyCandidates, filmsFromLetterboxd, importFromTrakt,
   matchFilm, matchShow, resolveVerdict, settle, summarisePlan, type Candidate, type ImportFilm, type ImportPlan, type ImportShowRef,

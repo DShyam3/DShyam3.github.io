@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { cn } from '@/lib/utils';
 import { reportImageError, useShownImage } from '@/lib/images/image-cache';
 import { edcCategoryLabel, isInEdc } from './categories';
-import type { InventoryRow } from '@/collections/inventory';
+import type { InventoryRow } from '@/features/inventory/types';
 
 interface EdcBuilderDialogProps {
   open: boolean;

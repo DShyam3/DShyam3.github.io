@@ -39,7 +39,8 @@ import { supabaseTableQuery } from './useSupabaseTable';
 
 import { hasRoute } from '@/apps/manifests';
 import { useActiveApp } from '@/apps/useActiveApp';
-import { inventoryCollection, type InventoryRow } from '@/collections/inventory';
+import { inventoryCollection } from '@/collections/inventory';
+import type { InventoryRow } from '@/features/inventory/types';
 import { linkChecksQuery } from '@/collections/components/LinkCheckStatus';
 import { newsQueries } from '@/features/news/useNewsData';
 import { isInEdc } from '@/features/inventory/edc/categories';

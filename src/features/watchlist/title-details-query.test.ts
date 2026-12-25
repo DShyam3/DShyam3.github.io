@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 // The pure helpers only; the read itself is not run here.
 vi.mock('@/integrations/supabase/client', () => ({ supabase: {} }));
 import { mergeTitleDetails, withoutTitleDetails, withTitleDetails, type TitleDetails } from './title-details-query';
-import type { WatchlistItem } from './WatchlistContext';
+import type { WatchlistItem } from './watchlist-types';
 
 const film: WatchlistItem = { id: '7', title: 'Heat', category: 'Movies', created_at: '', descriptionLoaded: false };
 const show: WatchlistItem = {

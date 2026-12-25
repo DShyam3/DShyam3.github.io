@@ -1,4 +1,4 @@
-import type { FavouriteItem, WatchlistItem } from './WatchlistContext';
+import type { FavouriteItem, WatchlistItem } from './watchlist-types';
 import {
   libraryShelf,
   matchesLibraryType,

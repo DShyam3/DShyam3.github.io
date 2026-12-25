@@ -8,3 +8,4 @@
 export * from './holiday-core';
 export * from './holiday-bank';
 export * from './holiday-planner';
+export * from './holiday-nearby-dates';
