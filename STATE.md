@@ -1,7 +1,7 @@
 # State
-Updated 2026-12-25. Branch `claude/determined-turing-ewft6d`, pushed but NOT on `main` yet; based on `origin/main`.
+Updated 2026-12-25. Branch `claude/determined-turing-ewft6d`, level with `origin/main`.
 
-## Last closed: the spacing rules applied everywhere (on the branch, not on `main`)
+## Last closed: the spacing rules applied everywhere (on `main` with the owner's yes)
 - An audit measured all 47 pages at 402px and 1440px and found places the first round missed. About 97 files fixed:
   - rows that wrap (`gap-x-3 gap-y-2`);
   - 24px gaps on a phone;
@@ -13,7 +13,8 @@ Updated 2026-12-25. Branch `claude/determined-turing-ewft6d`, pushed but NOT on 
   - the CSS files: Home, Travel, News, the globe, the date picker, privacy dialog.
 - `src/theme/card-spacing.test.ts` now catches these too. What it cannot see is listed in `DESIGN_SYSTEM.md`, *Spacing and containers*.
 - Unused `.ultrawide-finance-*` styles removed.
-- Open: `DialogContent` and `SheetContent` keep 24px at the sides on a phone (owner to decide; changing it must also update the `.glass-dialog.p-6` selector in `src/theme/responsive.css`). At 1440px the page's side gutter measures about 20px because it scales with the window; left alone. On Home at 1440x1000 the fact cards start about 40px lower, so they need a small scroll.
+- Dialogs and sheets now pad like cards, 16px on a phone and 24px from 640px (owner's yes).
+- Open: At 1440px the page's side gutter measures about 20px because it scales with the window; left alone. On Home at 1440x1000 the fact cards start about 40px lower, so they need a small scroll.
 
 ## Before that: one spacing on every page (on `main` with the owner's yes)
 - 16px between stacked things and after a hairline, 8px in lists, in every app. `src/theme/card-spacing.test.ts` fails 12px between stacked things and any 20px step; it runs before each deploy.
@@ -35,7 +36,6 @@ Updated 2026-12-25. Branch `claude/determined-turing-ewft6d`, pushed but NOT on 
 - Investment price source (blocks Net worth).
 - Calendar feed: amounts or names only, since anyone with the link can read it.
 - Supabase Postgres minor upgrade from the dashboard: not offered 2026-12-21; raise again from January 2027 with a fresh copy, then `supabase link` and rebuild the local stack.
-- `DialogContent` and `SheetContent` side padding on a phone (see *Last closed*).
 
 ## Public history was rewritten (2026-12-23, owner's yes)
 - The owner's real loan, pay and balance figures are out of every version on `main` and the three older GitHub branches. Commit ids from 2026-09-06 on are new, so ids quoted in older documents no longer match.
@@ -44,7 +44,7 @@ Updated 2026-12-25. Branch `claude/determined-turing-ewft6d`, pushed but NOT on 
 - Tests, comments, commit messages and documents use invented figures only.
 
 ## Not checked
-- The spacing round: not seen in Safari, on a real iPhone or iPad, in dark mode, or at the larger display size. Dialogs and panels were measured again at 402px only, with invented rows; the audit never opened them at 1440px. The layout check stops after 20 seconds of pressing on a page, so 13 long pages were not pressed to the end.
+- The spacing round: not seen in Safari, on a real iPhone or iPad, in dark mode, or at the larger display size. 13 dialogs were measured at 402px and 1440px with invented rows; Finance's cards over the page were opened at 402px only. The layout check stops after 20 seconds of pressing on a page, so 13 long pages were not pressed to the end.
 - The new cards on real accounts, a bank-linked account's card, a real iPhone or iPad. Checked in Chromium at 375, 440, 834 and 1180px on the local Demo profile, light mode only at 1024px.
 - The three Finance bugs on the owner's real rows; the Student loan page was opened at phone size with two made-up loans and a stand-in backend. No published rule was found for two loans on one plan, so sharing them by balance is an assumption.
 - The pictures round on the owner's real payments, a real iPhone or iPad; the bill card inside Safari itself.
@@ -76,6 +76,6 @@ b. The money calendar feed (`.ics`): the owner decides whether amounts go in.
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| Spacing rules applied everywhere | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,656 tests; build; Impeccable 0 issues (3 advisories); `check:layout` 141 of 141 page views ok, Watchlist pages run again after the last edit; card distances measured on 47 pages at 402px and 1440px; reviewer (Opus) once, no regressions, missed spots fixed, fixes not reviewed again; typecheck:functions not run (no functions changed); ship-check, graphify and floorplan not run (folders absent) |
+| Spacing rules applied everywhere | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,657 tests; build; Impeccable 0 issues (3 advisories); `check:layout` 141 of 141 page views ok; card distances measured on 47 pages at 402px and 1440px; reviewer (Opus) twice, no regressions left: missed spots and a 4px scroll in the full-screen travel photo view fixed, that last fix measured but not reviewed; typecheck:functions not run (no functions changed); ship-check, graphify and floorplan not run (folders absent) |
 | Simpler cards | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,646 tests (merged with the three Finance bugs); build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, 4 bugs and the rest fixed, fixes not reviewed again |
 | Three Finance bugs | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,643 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, 9 findings, 7 fixed and 2 kept as known limits, fixes not reviewed again; typecheck:functions not run (no functions changed) |

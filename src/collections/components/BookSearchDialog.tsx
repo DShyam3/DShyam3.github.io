@@ -84,7 +84,7 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
       if (!next) changeQuery('');
     }}>
       <DialogTrigger asChild><ActionButton icon={Plus} label="Add Book" /></DialogTrigger>
-      <DialogContent className="sm:max-w-3xl p-6 max-h-[85dvh] flex flex-col overflow-hidden">
+      <DialogContent className="sm:max-w-3xl max-h-[85dvh] flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="font-serif">Add Books</DialogTitle>
           <DialogDescription>Search book catalogues and add titles to your reading list.</DialogDescription>

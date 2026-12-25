@@ -35,7 +35,7 @@ function PhotoView({ album, index, onSelect, onClose }: {
   const move = (step: number) => onSelect(album[(index + step + album.length) % album.length].id);
 
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-    <DialogContent className="!w-screen !max-w-none h-dvh !max-h-dvh !rounded-none border-0 px-4 pb-4 sm:px-6"
+    <DialogContent className="!w-screen !max-w-none h-dvh !max-h-dvh !rounded-none border-0 sm:pb-4"
       onKeyDown={event => {
         if (album.length < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {

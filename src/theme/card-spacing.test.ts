@@ -121,6 +121,13 @@ it('takes no 12px step into a component that stacks what is inside it', () => {
     && classes.some(name => /^(?:gap|pt|pb)-3$/.test(name)))).toEqual([]);
 });
 
+it('pads a dialog or sheet like a card', () => {
+  for (const frame of ['dialog', 'sheet']) expect(readFileSync(join(SRC, `components/ui/${frame}.tsx`), 'utf8')).toContain(' p-4 sm:p-6 ');
+  // The frame's own `sm:p-6` outlives a lone `p-0`, which `cn()` reads as the phone's padding only.
+  expect(where(({ tag, classes }) => /^(?:Dialog|Sheet)Content$/.test(tag)
+    && (classes.some(name => /^p[xlr]?-6$/.test(name)) || classes.includes('p-0') && !classes.includes('sm:p-0')))).toEqual([]);
+});
+
 it('opens the step between cards to 24px once there is room', () => {
   const card = (kid: El) => isCard(kid) || drawsCard.has(kid.tag);
   expect(where(({ classes, kids, inCard }) => !inCard && kids.filter(card).length > 1

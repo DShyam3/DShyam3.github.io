@@ -637,8 +637,8 @@ export function EntityFormDialog<T extends CollectionRow, R>({
         The shared dialog body scrolls the entire form, including search results
         and actions, so short viewports never trap a nested scrolling region.
       */}
-      <DialogContent className={cn('p-0', config.formLayout === 'wide' ? 'sm:max-w-3xl' : 'sm:max-w-md')}>
-        <DialogHeader className="px-6 pt-6 shrink-0">
+      <DialogContent className={cn('p-0 sm:p-0', config.formLayout === 'wide' ? 'sm:max-w-3xl' : 'sm:max-w-md')}>
+        <DialogHeader className="px-4 pt-4 sm:px-6 sm:pt-6 shrink-0">
           <DialogTitle className="font-serif text-xl">
             {mode === 'add' ? `Add New ${config.noun.singular}` : `Edit ${config.noun.singular}`}
           </DialogTitle>
@@ -648,7 +648,7 @@ export function EntityFormDialog<T extends CollectionRow, R>({
         <form
           id={`${mode}-${config.table}-form`}
           onSubmit={handleSubmit}
-          className="min-w-0 space-y-4 px-6 pb-1"
+          className="min-w-0 space-y-4 px-4 pb-1 sm:px-6"
         >
           <fieldset disabled={saving || uploading} className="min-w-0 space-y-4">
           {saveError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{saveError}</p>}
@@ -674,7 +674,7 @@ export function EntityFormDialog<T extends CollectionRow, R>({
         </form>
 
         {/* Actions follow the fields in the shared dialog scroller. */}
-        <div className="flex flex-wrap gap-x-3 gap-y-2 px-6 pb-6">
+        <div className="flex flex-wrap gap-x-3 gap-y-2 px-4 pb-4 sm:px-6 sm:pb-6">
           <Button
             type="button"
             variant="outline"

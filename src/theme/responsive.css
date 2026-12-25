@@ -316,10 +316,10 @@ html[data-display="larger"] .city-remove-btn { opacity: 1; }
 /* The body's scrollbar sits in the dialog's right padding, not on the edge of
    its rows. macOS overlay scrollbars take no layout space and drew their track
    over bordered rows (the EDC builder); the margin hands the padding back, so
-   the content stays as wide as before. Only on the default p-6 frame: cn()
-   drops p-6 when a dialog sets its own padding, and p-0 has none to lend. It
-   keeps p-6 beside a px- or pr- override, which may leave less than the lane. */
-.glass-dialog.p-6:not([class*="px-"]):not([class*="pr-"]) > .dialog-body { margin-right: -.75rem; padding-right: .75rem; }
+   the content stays as wide as before. Only on the default p-4 sm:p-6 frame: cn()
+   drops p-4 when a dialog sets its own padding, and p-0 has none to lend. It
+   keeps p-4 beside a px- or pr- override, which may leave less than the lane. */
+.glass-dialog.p-4:not([class*="px-"]):not([class*="pr-"]) > .dialog-body { margin-right: -.75rem; padding-right: .75rem; }
 
 /* Keep the library frame compact; disclosure content lives in portals. */
 .app-shell[data-section="watchlist"] .app-toolbar,
