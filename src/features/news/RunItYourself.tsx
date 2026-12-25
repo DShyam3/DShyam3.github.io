@@ -276,7 +276,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading }: {
       {loading ? <LoadingRows rows={5} /> : (
         <>
           {machines.length > 0 ? (
-            <ul className={cn('grid gap-4', machines.length === 1 ? 'grid-cols-1' : machines.length === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2 xl:grid-cols-3')}>
+            <ul className={cn('grid grid-cols-1 gap-4 lg:gap-6', machines.length === 2 && 'sm:grid-cols-2', machines.length > 2 && 'sm:grid-cols-2 xl:grid-cols-3')}>
               {machines.map((machine, idx) => (
                 <MachineGaugeCard
                   key={machine.id}

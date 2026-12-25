@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BankAccount } from '@/features/finance/finance-types';
-import { ageWords, creditHealth } from './credit-health';
+import { ageWords, cardLimits, creditHealth } from './credit-health';
 import type { CreditScores } from './types';
 
 const TODAY = '2026-12-20';
@@ -42,6 +42,12 @@ describe('limit used', () => {
     const health = run([card('a', 100), card('b', 500, null), card('z', 900, 1000, { closedOn: '2026-01-01' })]);
     expect(health.use).toMatchObject({ owed: 100, limit: 1000 });
     expect(health.missing.map(a => a.id)).toEqual(['b']);
+  });
+  it('gives Today the same sums', () => {
+    const accounts = [card('a', 250.4), card('b', 100, 2000), card('c', 5, null), account('d', 'checking', 900)];
+    const { use, missing, left } = run(accounts);
+    expect(cardLimits(accounts)).toEqual({ use, missing, left });
+    expect([use!.owed, use!.limit, left, missing.length]).toEqual([350.4, 3000, 2649.6, 1]);
   });
 });
 

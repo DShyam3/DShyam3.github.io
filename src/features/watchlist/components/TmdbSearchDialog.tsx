@@ -93,15 +93,15 @@ export function TmdbSearchDialog({
         )}
       </DialogTrigger>
 
-      <DialogContent className="sm:max-w-3xl h-[600px] max-h-[90dvh] flex flex-col p-0">
-        <div className="p-6 pb-0">
+      <DialogContent className="sm:max-w-3xl h-[600px] max-h-[90dvh] flex flex-col p-0 sm:p-0">
+        <div className="p-4 pb-0 sm:p-6 sm:pb-0">
           <DialogHeader>
             <DialogTitle className="font-serif">{title}</DialogTitle>
             <DialogDescription className="sr-only">{description}</DialogDescription>
           </DialogHeader>
         </div>
 
-        <div className="flex-1 flex flex-col min-h-0 p-6 pt-4">
+        <div className="flex-1 flex flex-col min-h-0 p-4 sm:p-6 sm:pt-4">
           <div className="space-y-2 flex-shrink-0 mb-2">
             <Label htmlFor="tmdb-search">{searchLabel} *</Label>
             <div className="relative">
@@ -129,7 +129,7 @@ export function TmdbSearchDialog({
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto min-h-0 mt-4 -mx-6 px-6 border-t border-b border-border/50 bg-secondary/5">
+          <div className="flex-1 overflow-y-auto min-h-0 mt-4 -mx-4 px-4 sm:-mx-6 sm:px-6 border-t border-b border-border/50 bg-secondary/5">
             {showResults ? (
               <div className="divide-y divide-border/50">
                 {loading ? (
@@ -141,7 +141,7 @@ export function TmdbSearchDialog({
                     <div
                       key={resultKey(result)}
                       className={cn(
-                        'flex items-start gap-4 py-6 transition-[background-color] duration-200 -mx-6 px-6',
+                        'flex items-start gap-4 py-6 transition-[background-color] duration-200 -mx-4 px-4 sm:-mx-6 sm:px-6',
                         onSelect && 'cursor-pointer hover:bg-secondary/40',
                         isDisabled?.(result) && 'pointer-events-none [&_img]:opacity-60',
                       )}

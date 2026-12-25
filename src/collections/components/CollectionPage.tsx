@@ -190,7 +190,7 @@ function CollectionPageView<T extends CollectionRow, R>({
       toolbar={
         <div className="collection-toolbar space-y-2 py-2">
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
               <h2 className="inline-flex min-h-11 items-center gap-2 rounded-full bg-secondary px-4 py-2 text-sm font-medium text-secondary-foreground">
                 <CollectionIcon className="h-4 w-4 shrink-0" />
                 <DotMatrixText text={config.title} size="ui" wrap={false} />
@@ -246,7 +246,7 @@ function CollectionPageView<T extends CollectionRow, R>({
       }
     >
       {error && (
-        <div role="alert" className="flex flex-wrap items-center justify-center gap-3 py-4">
+        <div role="alert" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 py-4">
           Could not load {config.noun.plural.toLowerCase()}.
           <Button variant="outline" className="min-h-11" onClick={() => void refresh()}>Retry</Button>
         </div>

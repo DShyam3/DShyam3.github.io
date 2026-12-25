@@ -84,7 +84,7 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
       if (!next) changeQuery('');
     }}>
       <DialogTrigger asChild><ActionButton icon={Plus} label="Add Book" /></DialogTrigger>
-      <DialogContent className="sm:max-w-3xl p-6 max-h-[85dvh] flex flex-col overflow-hidden">
+      <DialogContent className="sm:max-w-3xl max-h-[85dvh] flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="font-serif">Add Books</DialogTitle>
           <DialogDescription>Search book catalogues and add titles to your reading list.</DialogDescription>
@@ -132,7 +132,7 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
                     <p className="text-sm text-muted-foreground">{author}{info.publishedDate && ` · ${info.publishedDate.slice(0, 4)}`}</p>
                     {info.description && <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed">{info.description}</p>}
                     <Button type="button" variant="outline" size="sm" disabled={isAdded || isPending} aria-label={`${isAdded ? 'Added' : isPending ? 'Adding' : 'Add'} ${info.title}`} onClick={() => void quickAdd(result)}>
-                      {isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : isAdded ? <Check className="h-4 w-4 mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+                      {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : isAdded ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                       {isPending ? 'Adding...' : isAdded ? 'Added' : 'Add'}
                     </Button>
                   </div>

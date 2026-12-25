@@ -757,7 +757,7 @@ function FinanceView() {
         <div className="relative flex w-full min-w-0 flex-col pb-24 pt-4 lg:pb-8 lg:pt-2">
             <header className="flex flex-col gap-1">
               {insideSpending && (
-                <div className="flex items-center justify-between gap-2 max-lg:mb-2">
+                <div className="flex items-center justify-between gap-2 max-lg:mb-1">
                   <Link to={pathForTab('transactions')} className={cn(LINK, '-ml-1 my-0')}><ChevronLeft className="size-4" aria-hidden="true" />Spending</Link>
                   <div className="flex shrink-0 items-center gap-2 lg:hidden">{controls}</div>
                 </div>
@@ -766,7 +766,7 @@ function FinanceView() {
                 <h1 className="flex min-h-11 min-w-0 items-center text-2xl font-medium tracking-tight max-[360px]:text-lg sm:text-3xl">{insideSpending ? TAB_LABELS[activeTab] : surface.label}</h1>
                 {!insideSpending && <div className="flex shrink-0 items-center gap-2 lg:hidden">{controls}</div>}
                 {/* Below `lg` the page's own buttons go under the controls, never beside them: there they pushed the controls down on some pages and not on others. */}
-                <div className={cn(insideSpending ? 'contents' : 'col-span-2 flex flex-wrap items-center gap-x-4 gap-y-2 lg:contents max-lg:has-[:is(a,button)]:mt-2')}>
+                <div className={cn(insideSpending ? 'contents' : 'col-span-2 flex flex-wrap items-center gap-x-4 gap-y-2 lg:contents max-lg:has-[:is(a,button)]:mt-1')}>
                   <div className={cn('col-span-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground max-lg:justify-between', activeTab === 'transactions' ? 'max-lg:ml-auto' : 'flex-1 basis-40')}>
                     {/* The page's own words go in a box of their own: React clears this line's text when it changes, and anything beside it. */}
                     {/* Beside buttons on a phone these words had room for one at a time. */}
@@ -809,7 +809,7 @@ function FinanceView() {
           <div ref={unloadedSlotRef} tabIndex={-1} className="outline-none">
             <p role="status" className="sr-only">{unloadedCleared ? 'Finance data loaded.' : ''}</p>
             {unloaded.length > 0 && (
-              <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm">
+              <div className="mb-4 lg:mb-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm">
                 <p role="alert" className="min-w-0 flex-1 text-pretty">
                   <span className="font-semibold">
                     {nothingLoaded

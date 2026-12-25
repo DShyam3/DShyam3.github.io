@@ -41,6 +41,16 @@ export const ageWords = (months: number): string => {
   return y === 0 ? `${m}m` : m === 0 ? `${y}y` : `${y}y ${m}m`;
 };
 
+/** The open credit cards' limits added up, what is left of them, and the cards that have none saved. */
+export function cardLimits(accounts: readonly BankAccount[]) {
+  const cards = accounts.filter(a => !a.closedOn && a.type === 'credit');
+  const use = creditUse(cards.map(a => ({ id: a.id, name: a.name, balance: a.balance, creditLimit: a.creditLimit ?? null })));
+  const missing = cards
+    .filter(a => !use?.cards.some(c => c.id === a.id))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  return { use, missing, left: use ? Math.max(0, Math.round((use.limit - use.owed) * 100) / 100) : 0 };
+}
+
 export function creditHealth({ accounts, firstPayment, scores, today }: {
   accounts: readonly BankAccount[];
   firstPayment: ReadonlyMap<string, string>;
@@ -48,15 +58,10 @@ export function creditHealth({ accounts, firstPayment, scores, today }: {
   today: string;
 }) {
   const open = accounts.filter(a => !a.closedOn);
-  const cards = open.filter(a => a.type === 'credit');
-  const use = creditUse(cards.map(a => ({ id: a.id, name: a.name, balance: a.balance, creditLimit: a.creditLimit ?? null })));
-  const missing = cards
-    .filter(a => !use?.cards.some(c => c.id === a.id))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const { use, missing, left } = cardLimits(accounts);
   // In pence times 100, so the raw ratio is compared exactly: 30% is not over, 30.4% is.
   const excess = use ? Math.round(use.owed * 100) * 100 - Math.round(use.limit * 100) * CREDIT_UTILISATION_THRESHOLD_PERCENT : 0;
   const toGoal = excess > 0 ? Math.ceil(excess / 10_000) : 0;
-  const left = use ? Math.max(0, Math.round((use.limit - use.owed) * 100) / 100) : 0;
   const nearly = (c: { owed: number; limit: number }) => c.owed * 100 >= c.limit * NEAR_LIMIT_PERCENT;
   const first = use?.cards[0];
   const fullest = first ? { id: first.id, name: first.name, percent: first.percent, nearLimit: nearly(first) } : null;

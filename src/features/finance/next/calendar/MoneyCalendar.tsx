@@ -171,7 +171,7 @@ export function MoneyCalendar({ today, only, unavailable }: {
 
   return (
     <section aria-label="Calendar" className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-6')}>
-      <div className={cn('grid gap-6', !only && '[@container(min-width:56rem)]:grid-cols-[minmax(0,1fr)_21rem] [@container(min-width:56rem)]:gap-8')}>
+      <div className={cn('grid grid-cols-1 gap-4 lg:gap-6', !only && '[@container(min-width:56rem)]:grid-cols-[minmax(0,1fr)_21rem] [@container(min-width:56rem)]:gap-8')}>
         <div className="flex min-w-0 flex-col gap-4">
           <div>
             <MonthHead title={<ThingName thing={keyOf('month', month)}>{monthName(month, today)}</ThingName>} onStep={by => go(addMonths(month, by), null)} ends={[month <= first, month >= last]}>
@@ -295,7 +295,7 @@ function Lists({ rows: { coming, been, largest }, month, today }: { rows: Return
   return (
     <div className="relative min-w-0 border-t border-border pt-4 [@container(min-width:56rem)]:border-l [@container(min-width:56rem)]:border-t-0">
       {/* Beside the month it is as tall as the month, and long lists scroll, so the biggest purchases stay in sight: past five of them, in at least half. */}
-      <div className={cn('grid grid-cols-1 content-start gap-6 [@container(min-width:56rem)]:absolute [@container(min-width:56rem)]:inset-0 [@container(min-width:56rem)]:flex [@container(min-width:56rem)]:flex-col [@container(min-width:56rem)]:pl-8', largest.length > 0 && coming.length + been.length > 0 && '[@container(min-width:40rem)]:grid-cols-2')}>
+      <div className={cn('grid grid-cols-1 content-start gap-4 lg:gap-6 [@container(min-width:56rem)]:absolute [@container(min-width:56rem)]:inset-0 [@container(min-width:56rem)]:flex [@container(min-width:56rem)]:flex-col [@container(min-width:56rem)]:pl-8', largest.length > 0 && coming.length + been.length > 0 && '[@container(min-width:40rem)]:grid-cols-2')}>
         {nothing && <p className="text-sm text-muted-foreground">{over ? 'No bills or pay seen.' : 'Nothing left to pay or land.'}</p>}
         {coming.length + been.length > 0 && (
           <div className={cn(SCROLLS, 'flex flex-col gap-4')}>

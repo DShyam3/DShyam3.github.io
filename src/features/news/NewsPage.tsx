@@ -79,7 +79,7 @@ function OverviewStrip({
 
   if (loading) {
     return (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3" aria-hidden="true">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-6" aria-hidden="true">
         <Skeleton className="h-32 rounded-2xl" />
         <Skeleton className="h-32 rounded-2xl" />
         <Skeleton className="h-32 rounded-2xl" />
@@ -88,7 +88,7 @@ function OverviewStrip({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-6">
       <section
         aria-label="Top ranked model"
         data-palette="peach"

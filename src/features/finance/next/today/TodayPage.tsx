@@ -3,6 +3,7 @@ import { detectBudgetDrift } from '@/lib/finance';
 import { evidenceOf, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { monthlyCashFlow } from '@/lib/finance/cash-flow';
 import { deriveFinanceChangeSummary } from '@/lib/finance/change-summary';
+import { cardLimits } from '@/lib/finance/credit-health';
 import { deriveFinanceInsights } from '@/lib/finance/insights';
 import { billPaymentsIn, billsGone, billsToAsk, monthMoney } from '@/lib/finance/month-money';
 import { detectSubscriptionLifecycles } from '@/lib/finance/subscription-lifecycle';
@@ -19,14 +20,16 @@ import { categoryKey, keyOf } from '../links/things';
 import { toCashRows } from '../spending/cash-flow-model';
 import type { ReviewLists } from '../spending/useReviewLists';
 import { Dial } from './Dial';
+import { Limits } from './Limits';
 import { MonthFlow } from './MonthFlow';
 import { needsYou } from './needs-you';
 import { NeedsYou } from './NeedsYou';
+import { limitRows } from './today-model';
 import { useSafeToSpend } from './useSafeToSpend';
 
 /** Today: what is safe to spend, one question at a time, where the month's money goes, and every day of it. */
 export default function TodayPage({ review }: { review: ReviewLists }) {
-  const { goals, budgetCategories, recurrings, transactionFixes, dismissedSuggestions, hiddenSuggestionsFailed, unloaded } = useFinanceData();
+  const { bankAccounts, goals, budgetCategories, recurrings, transactionFixes, dismissedSuggestions, hiddenSuggestionsFailed, unloaded } = useFinanceData();
   const { ledger, categoryLedger, exclusionsUnreliable } = useSpendingLedger();
   const everydayLedger = useEverydayLedger();
   const { currentMonth, spendingBudget } = useFinanceTotals();
@@ -98,7 +101,10 @@ export default function TodayPage({ review }: { review: ReviewLists }) {
           today={today}
           incomplete={unloaded.length > 0}
         />
-        <MonthFlow money={flow.money} faces={flow.faces} today={today} unavailable={noMonth} />
+        <MonthFlow money={flow.money} faces={flow.faces} today={today} unavailable={noMonth}>
+          {/* Own money counted as spending would eat into the budget. An account list that did not load would hide a card. */}
+          <Limits rows={limitRows(noMonth || exclusionsUnreliable ? null : spendingBudget, cardLimits(unloaded.includes('bank_accounts') ? [] : bankAccounts))} />
+        </MonthFlow>
       </div>
       <MoneyCalendar today={today} unavailable={notReady} />
     </div>

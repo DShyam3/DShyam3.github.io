@@ -235,7 +235,7 @@ export default function BankAccountsSection() {
                             state !== 'ok' ? 'text-chart-4 font-semibold' : 'text-muted-foreground hover:text-foreground',
                           )}
                         >
-                          <RefreshCw className="w-3 h-3 mr-1" />
+                          <RefreshCw className="w-3 h-3" />
                           Reconnect
                           <span className="sr-only"> {providerName} (opens in a new tab)</span>
                         </Button>
@@ -248,7 +248,7 @@ export default function BankAccountsSection() {
                           })}
                           className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         >
-                          <Trash2 className="w-3 h-3 mr-1" />
+                          <Trash2 className="w-3 h-3" />
                           Disconnect
                         </Button>
                       </div>
@@ -257,7 +257,7 @@ export default function BankAccountsSection() {
                 })}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-2">
                 <Button
                   onClick={() => connectTrueLayer({ newTab: true })}
                   disabled={isConnectingTrueLayer}

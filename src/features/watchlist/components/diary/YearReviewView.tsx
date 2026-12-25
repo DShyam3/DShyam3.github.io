@@ -49,7 +49,7 @@ function MonthChart({ months }: { months: YearReview['months'] }) {
 
   return (
     <Card className="surface-card">
-      <CardHeader className="pb-3">
+      <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base">Monthly rhythm</CardTitle>
           {focused ? (
@@ -174,7 +174,7 @@ function RatedCard({ title, things }: { title: string; things: YearReview['topRa
   if (things.length === 0) return null;
   return (
     <Card className="surface-card">
-      <CardHeader className="pb-3">
+      <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="text-base">{title}</CardTitle>
           <Star className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -218,12 +218,12 @@ export function YearReviewView({ review }: { review: YearReview }) {
   const days = (n: number) => `${n} day${n === 1 ? '' : 's'}`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       {/* Hero Bento */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
         <section
           aria-labelledby="year-review-hero-label"
-          className="ambient-card gradient-metric-tile col-span-2 flex flex-col justify-between gap-6 border p-4 [container-type:inline-size] sm:p-6 lg:row-span-2"
+          className="ambient-card gradient-metric-tile col-span-2 flex flex-col justify-between gap-4 lg:gap-6 border p-4 [container-type:inline-size] sm:p-6 lg:row-span-2"
         >
           <div className="flex items-start justify-between gap-2">
             <h2
@@ -289,7 +289,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
 
       {/* Highlights Strip */}
       {(review.busiestDay || review.longestStreak) && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-6">
           {review.busiestDay && (
             <Card className="surface-card">
               <CardContent className="flex items-start justify-between gap-4 p-4 sm:p-6">
@@ -375,7 +375,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
 
       {/* Top rated films & seasons */}
       {(review.topRatedFilms.length > 0 || review.topRatedSeasons.length > 0) && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
           <RatedCard title="Top rated films" things={review.topRatedFilms} />
           <RatedCard title="Top rated seasons" things={review.topRatedSeasons} />
         </div>
@@ -383,10 +383,10 @@ export function YearReviewView({ review }: { review: YearReview }) {
 
       {/* Genres & Streaming */}
       {(review.genres.length > 0 || review.platforms.length > 0) && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
           {review.genres.length > 0 && (
             <Card className="surface-card">
-              <CardHeader className="pb-3">
+              <CardHeader>
                 <CardTitle className="text-base">Genres</CardTitle>
               </CardHeader>
               <CardContent>
@@ -409,7 +409,7 @@ export function YearReviewView({ review }: { review: YearReview }) {
 
           {review.platforms.length > 0 && (
             <Card className="surface-card">
-              <CardHeader className="pb-3">
+              <CardHeader>
                 <div className="flex min-w-0 items-center gap-2">
                   <CardTitle className="text-base">Where they stream now</CardTitle>
                   <InfoTip title="Where they stream now">

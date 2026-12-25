@@ -83,7 +83,7 @@ export default function IncomePage() {
 
   const onEditSetup = () => setSetupOpen(true);
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
       {sub === '' && <Overview onEditSetup={onEditSetup} onOpenPayslip={setDetail} />}
       {sub === 'breakdown' && <PayBreakdown />}
       {sub === 'tax-years' && <TaxYears />}

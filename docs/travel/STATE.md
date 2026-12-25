@@ -1,7 +1,7 @@
 # Travel state
 Updated 2026-12-25.
 
-## Last closed, in Finance's folder only, not committed
+## Last closed (on `main` with the owner's yes)
 - Travel's views, trip and place on the page come back for a day, as on every page (`docs/site/STATE.md`).
 
 ## Still open, carried forward

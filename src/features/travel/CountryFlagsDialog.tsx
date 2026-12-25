@@ -126,7 +126,7 @@ export function CountryFlagsDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-5xl">
                 <DialogHeader>
-                    <div className="flex flex-wrap items-baseline gap-3">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
                         <DialogTitle>
                             <DotMatrixText text="World flags" size="sm" wrap={false} />
                         </DialogTitle>
@@ -139,7 +139,7 @@ export function CountryFlagsDialog({
                     </DialogDescription>
                 </DialogHeader>
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                     <div className="relative grow basis-60">
                         <Search
                             className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"

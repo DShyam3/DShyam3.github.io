@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { MonthMoney } from '@/lib/finance/month-money';
 import { formatWholeGBP } from '@/features/finance/utils/calculations';
@@ -26,12 +27,14 @@ interface Row {
 const FACES = 4;
 
 /** Where the month's money goes: one bar shared between its parts, and a row for each. */
-export function MonthFlow({ money: flow, faces, today, unavailable }: {
+export function MonthFlow({ money: flow, faces, today, unavailable, children }: {
   money: MonthMoney;
   faces: Record<MonthMoney['parts'][number]['key'], FlowFace[]>;
   today: string;
   /** Why there is nothing to draw. */
   unavailable: string | null;
+  /** Under the rows, whether or not the month is drawn. */
+  children?: ReactNode;
 }) {
   const { openThing } = useThings();
   const month = today.slice(0, 7);
@@ -90,6 +93,7 @@ export function MonthFlow({ money: flow, faces, today, unavailable }: {
           </ul>
         </>
       )}
+      {children}
     </section>
   );
 }

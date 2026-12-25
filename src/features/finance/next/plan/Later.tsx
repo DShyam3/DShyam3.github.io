@@ -93,7 +93,7 @@ export function Later({ later, pot, yearly, niYears, freed, today, onSettings }:
         {rows.length > 0 && <span className="text-sm font-normal text-muted-foreground">estimates, in today’s money</span>}
       </h2>
       <ul className="-mb-3">{rows.map(([, row]) => row)}</ul>
-      {!later && <p className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm text-muted-foreground">Your year of birth sets these dates.<button type="button" onClick={onSettings} className={cn(PILL, 'bg-muted text-foreground')}>Add it</button></p>}
+      {!later && <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-3 text-sm text-muted-foreground">Your year of birth sets these dates.<button type="button" onClick={onSettings} className={cn(PILL, 'bg-muted text-foreground')}>Add it</button></p>}
     </section>
   );
 }

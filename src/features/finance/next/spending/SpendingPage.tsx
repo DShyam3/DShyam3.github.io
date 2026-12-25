@@ -158,7 +158,7 @@ export default function SpendingPage({ possibleTransfers, toReview }: {
 
       {exclusionsUnreliable && <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">Transfers did not load, so own money moved counts as spending.</p>}
 
-      <div className={cn('grid min-w-0 items-start gap-4 lg:gap-6', anySpent && '[@container(min-width:60rem)]:grid-cols-[minmax(0,1fr)_22rem] [@container(min-width:60rem)]:grid-rows-[auto_1fr]')}>
+      <div className={cn('grid grid-cols-1 min-w-0 items-start gap-4 lg:gap-6', anySpent && '[@container(min-width:60rem)]:grid-cols-[minmax(0,1fr)_22rem] [@container(min-width:60rem)]:grid-rows-[auto_1fr]')}>
         {anySpent && (
           <section aria-label="Spent" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
             {/* Room for all three lines whichever show, so what is below does not move as it is pressed. */}

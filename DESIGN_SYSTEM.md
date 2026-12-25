@@ -449,6 +449,9 @@ website right?"
 between things stacked on each other: that is 16px, or 8px in a list. After a hairline it
 is 16px (`border-t pt-4`), or 8px above a total or a row of a list. A row with
 a hairline and its own padding both ways (`border-t py-3`) keeps 12px. There is no 20px step.
+A row that can wrap says `gap-x-3 gap-y-2`: once it wraps on a phone its parts are stacked, so
+they take 8px. A step of 24px always starts at 16px: `gap-4 lg:gap-6`, never `gap-6` alone.
+An icon chip under 44px tall, such as a score or a runtime, packs its icon and word 4px apart.
 Poster grids set their gap in CSS: 16px, 24px from 640px outside the Watchlist, and 12px for Discover on a
 phone and for the Watchlist in a short window, where the height is what runs out.
 
@@ -456,14 +459,15 @@ phone and for the Watchlist in a short window, where the height is what runs out
 |---|---|
 | Card | `p-4 sm:p-6`: 16px on a phone, 24px from 640px |
 | Card that is a list of rows | `px-4 sm:px-6`, the rows bring their own height |
-| Small tile, or a box inside a card (`bg-well`) | `p-3` or `p-4` at every width |
-| Card over the page (`PillCardContent`) | `p-4 sm:p-6` |
+| Small tile, or a box inside a card (`bg-well`) | `p-3` or `p-4` at every width. A card as wide as the page is not a tile |
+| Card over the page (`PillCardContent`), dialog or sheet | `p-4 sm:p-6`. A `DialogContent` that pads its own parts says `p-0 sm:p-0`; `p-0` alone keeps the 24px |
 | Page | 16px at the sides on a phone, from the app shell. A page adds none of its own, or its cards start further in than the row above them. A list that scrolls inside a page takes `-mx-4 px-4 md:mx-0 md:px-0`, so its shadows are not cut off |
 
 - A Finance page is `STACK` in [ui.tsx](src/features/finance/next/ui.tsx). `Card`, `CardHeader`, `CardContent` and `CardFooter` in [card.tsx](src/components/ui/card.tsx) have the padding built in.
 - Under a page's title the order is the same everywhere: title and the round buttons on the first row, then the page's own buttons, 8px below. The round buttons never move from page to page.
 - This holds for every app, page, sub page, sheet and form, those not written yet included. Two checks see to it, since the owner asked that "all future changes" meet them (23 December 2026):
-  - `src/theme/card-spacing.test.ts` reads every file and fails a card with other padding, 12px between stacked things, `pt-3` or `pb-3` at a hairline, any 20px step up or down, and a grid with columns from `sm:` up but none for a phone. It runs before each deploy, so those cannot go live. It reads the classes of one string: a gap written in CSS or split over two strings is not seen.
+  - `src/theme/card-spacing.test.ts` reads every component and fails a `bg-card` card with other padding, or 24px of it on a phone; 12px between stacked things, in a row that wraps, or passed into a card that stacks its contents; 24px between things on a phone; 32px in a grid; 16px between cards on a wide screen; anything but 16px or 8px after a hairline; any 20px step up or down; a `Button` whose icon has a margin on top of the button's own 8px; and a grid with no `grid-cols-1`. In the CSS files it looks only for a 20px step, a 12px stack and other padding under a top border. It runs before each deploy, so those cannot go live. A small tile that keeps 16px or less on a wide screen is counted in its `TILES` list.
+  - It does not see: cards that sit in a plain wrapper of their own, so their list still needs `lg:gap-6` by hand; 20px at the sides (`px-5`); a CSS `gap` set apart from the rule that makes the stack; or a dialog's own parts when it says `p-0 sm:p-0` and pads them itself.
   - `npm run check:layout` opens every page 402px, 320px, 820px, 1024px and 1512px wide (touch, except the last two), and at 402px presses the page's buttons and cards, closes what opens and names what it could not press. It fails when two buttons cover each other, a button is cut off at the side, or anything is wider than the screen. It does not see clipped text. It finds the pages itself and uses invented rows. It is run by hand, before shipping a change to `src/`, once as it is and once with `-- --larger`; add `-- /travel` for one app.
 - A grid that gets its columns from `sm:` up still says `grid-cols-1` below it. Without it the one column is as wide as its longest word or button, and pushes the row off a phone.
 - Hide a table from sight inside a `<div className="sr-only">`, never with `sr-only` on the table itself: a table ignores the 1px width and makes the page wider than a phone.
@@ -645,7 +649,7 @@ brands, in portrait and landscape.
 - Dialogs retain outer gutters and a bounded scrolling body, with the close
   control outside that body. The
   body's scrollbar is the thin `app-scroll` bar;
-  on the default p-6 frame it sits in the dialog's right padding, never over
+  on the default `p-4 sm:p-6` frame it sits in the dialog's right padding, never over
   content.
 - No control sits on top of text. The dialog close button is `2.75rem`, `0.5rem`
   in from the corner, and `.glass-dialog` reserves a `3.75rem` top inset for it

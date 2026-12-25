@@ -152,7 +152,7 @@ export default function CashFlowPage() {
       </PageHead>
 
       {mode === 'custom' && (
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-x-3 gap-y-2">
           {(['start', 'end'] as const).map(edge => (
             <label key={edge} className="flex items-center gap-2 text-sm text-muted-foreground">
               {edge === 'start' ? 'From' : 'To'}

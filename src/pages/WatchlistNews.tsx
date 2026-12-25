@@ -314,7 +314,7 @@ function UpdatesList({
   failed: boolean;
 }) {
   return (
-    <section className="news-pane news-pane-updates flex min-h-0 flex-1 flex-col min-w-0 rounded-2xl bg-card shadow-card p-4 space-y-4" aria-label="Updates">
+    <section className="news-pane news-pane-updates flex min-h-0 flex-1 flex-col min-w-0 rounded-2xl bg-card shadow-card p-4 sm:p-6 space-y-4" aria-label="Updates">
       <h2 className="news-pane-heading shrink-0"><DotMatrixText text="UPDATES" size="sm" /></h2>
       {failed && (
         <SectionFailure>
@@ -463,7 +463,7 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
   }, [newsWindow]);
 
   const toolbar = (
-    <div className="ultrawide-toolbar flex flex-wrap items-center justify-between gap-3">
+    <div className="ultrawide-toolbar flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <WatchlistNav current={panel} />
     </div>
   );
@@ -474,7 +474,7 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
       subtitle={panel === 'discover' ? 'Discover' : 'Today'}
       toolbar={toolbar}
     >
-      <div className={cn('curated-news py-2', panel === 'today' ? 'curated-news-following flex flex-col gap-4' : 'space-y-8 py-4')}>
+      <div className={cn('curated-news py-2', panel === 'today' ? 'curated-news-following flex flex-col gap-4 lg:gap-6' : 'space-y-8 py-4')}>
         <div className="shrink-0">
           <div className="grid grid-cols-2 gap-2 sm:hidden">
             <Select value={newsType} onValueChange={(value) => setNewsType(value as LibraryType)}>
@@ -511,7 +511,7 @@ const WatchlistNews = ({ panel = 'today' }: { panel?: WatchlistPanel }) => {
               </Select>
             )}
           </div>
-          <div className="ultrawide-toolbar hidden flex-wrap items-center justify-between gap-3 sm:flex">
+          <div className="ultrawide-toolbar hidden flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:flex">
             <SegmentedControl label="Show films, series or both" options={LIBRARY_TYPE_OPTIONS} value={newsType} onChange={setNewsType} />
             {panel === 'today' ? (
               <SegmentedControl label="Today time range" options={NEWS_WINDOW_OPTIONS} value={newsWindow} onChange={setNewsWindow} />
@@ -779,7 +779,7 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
     <>
       <TonightSection type={newsType} onSelect={openDetail} />
       <div className="ultrawide-news-grid">
-        <div className="news-left-col flex flex-col gap-4 min-w-0">
+        <div className="news-left-col flex flex-col gap-4 lg:gap-6 min-w-0">
           {featured && <div className="shrink-0"><FeaturedCard key={`${featured.entityType}:${featured.entityId}`} featured={featured} run={featuredRun} onOpen={() => openDetail(featured)} /></div>}
           {!pinnedLoading && pinnedFailed && <SectionFailure>Could not load the countdown.</SectionFailure>}
           <section className="shrink-0 space-y-4" aria-labelledby="news-out-now">
@@ -807,8 +807,8 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
           </section>
           {upcomingLoading ? <p role="status" className="text-sm text-muted-foreground">Loading upcoming releases…</p> : <UpcomingGrid items={visibleUpcoming} activeWindow={newsWindow} onSelect={openDetail} scheduleFor={(item) => scheduleFor(item.entityType, item.entityId, item.title, item.date)} failed={upcomingFailed} />}
         </div>
-        <div className="flex min-h-0 flex-col gap-4 min-w-0">
-          <section aria-label="Your week" className="news-calendar-pane shrink-0 rounded-2xl bg-card shadow-card p-4">
+        <div className="flex min-h-0 flex-col gap-4 lg:gap-6 min-w-0">
+          <section aria-label="Your week" className="news-calendar-pane shrink-0 rounded-2xl bg-card shadow-card p-4 sm:p-6">
             <YourWeek
               schedule={schedule}
               loading={scheduleLoading || watchlistLoading}

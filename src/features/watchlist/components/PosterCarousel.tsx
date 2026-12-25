@@ -72,7 +72,7 @@ export function PosterCarousel({
 
   return (
     <div className={cn('space-y-4', className)}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border/50 pb-4">
         {headerStart}
         <div className="flex flex-wrap items-center gap-2">
           {headerControls}
@@ -109,7 +109,7 @@ export function PosterCarousel({
         ref={railRef}
         onScroll={syncScrollState}
         aria-label={ariaLabel}
-        className="app-scroll flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2"
+        className="app-scroll flex snap-x snap-mandatory gap-4 overflow-x-auto overscroll-x-contain pb-2"
       >
         {children}
       </ol>

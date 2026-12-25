@@ -512,7 +512,7 @@ export default function Dev() {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 space-y-2">
                 <DotMatrixText text="SYSTEM HEALTH" size="xs" />
-                <div className="flex flex-wrap items-baseline gap-3">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
                   <h2 className={cn('font-mono text-2xl font-bold tracking-tight sm:text-3xl', overallTone)}>
                     {overallLabel}
                   </h2>
@@ -622,7 +622,7 @@ export default function Dev() {
           aria-labelledby="dev-traffic-heading"
           className="min-w-0 space-y-4 rounded-2xl bg-card shadow-card p-4 sm:p-6"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <div className="flex items-center gap-2">
               <h2 id="dev-traffic-heading" className="text-[1.4rem] leading-none">
                 <DotMatrixText text="TRAFFIC & ERRORS" size="sm" />
@@ -717,7 +717,7 @@ export default function Dev() {
 
         {/* Service Health Grid */}
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <PillSwitch
               label="Filter APIs by status"
               options={filterOptions}
@@ -742,7 +742,7 @@ export default function Dev() {
               No APIs match this filter.
             </p>
           ) : (
-            <section aria-label="APIs" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <section aria-label="APIs" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-6 xl:grid-cols-3">
               {visibleCards.map(({ svc, rows, live, state, status }) => (
                 <ServiceCard
                   key={svc.id}

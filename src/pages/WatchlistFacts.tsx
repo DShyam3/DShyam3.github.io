@@ -395,7 +395,7 @@ function PersonLeaderboardCard({
 
   return (
     <Card className="surface-card flex flex-col overflow-hidden">
-      <CardHeader className="pb-3">
+      <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <CardTitle className="flex items-center gap-2 text-base">
@@ -531,7 +531,7 @@ function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
 
   return (
     <Card className="surface-card col-span-full">
-      <CardHeader className="pb-3">
+      <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-base">Release decades</CardTitle>
           {focused ? (
@@ -761,11 +761,11 @@ export default function WatchlistFacts() {
           </div>
         ) : (
           <>
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <div className="space-y-4 lg:space-y-6">
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
                 <section
                   aria-labelledby="facts-total-label"
-                  className="ambient-card gradient-metric-tile col-span-2 flex flex-col justify-between gap-6 border p-4 [container-type:inline-size] sm:p-6 lg:row-span-2"
+                  className="ambient-card gradient-metric-tile col-span-2 flex flex-col justify-between gap-4 lg:gap-6 border p-4 [container-type:inline-size] sm:p-6 lg:row-span-2"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <h2 id="facts-total-label" className={EYEBROW}>Total watch time</h2>
@@ -841,7 +841,7 @@ export default function WatchlistFacts() {
               </div>
 
               {facts.mostWatchedShow || facts.longestWatchedMovie ? (
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4">
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4 lg:gap-6">
                   {facts.mostWatchedShow ? (
                     <RecordCard
                       label="Most binged series"
@@ -879,7 +879,7 @@ export default function WatchlistFacts() {
             <HighestRatedSection highestRated={facts.highestRated} />
 
             <section aria-labelledby="facts-people-heading" className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border/50 pb-4">
                 <div className="flex min-w-0 items-center gap-2">
                   <h2 id="facts-people-heading" className="text-[1.4rem] leading-tight">
                     <DotMatrixText text="PEOPLE & COLLABORATORS" size="sm" />
@@ -940,8 +940,8 @@ export default function WatchlistFacts() {
 
               <div
                 className={cn(
-                  'grid grid-cols-1 gap-4',
-                  peopleTab === 'all' ? 'lg:grid-cols-3 lg:max-xl:[html[data-display=larger]_&]:grid-cols-1' : 'max-w-3xl',
+                  'grid grid-cols-1 gap-4 lg:gap-6',
+                  peopleTab === 'all' ? 'xl:grid-cols-3' : 'max-w-3xl',
                 )}
               >
                 {(peopleTab === 'all' || peopleTab === 'cast') && (
@@ -982,9 +982,9 @@ export default function WatchlistFacts() {
                 </h2>
               </div>
 
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(18rem,calc(50%_-_0.5rem))),1fr))] gap-4">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(18rem,calc(50%_-_0.75rem))),1fr))] gap-4 lg:gap-6">
                 <Card className="surface-card">
-                  <CardHeader className="pb-3">
+                  <CardHeader>
                     <CardTitle className="text-base">Top genres</CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -1008,7 +1008,7 @@ export default function WatchlistFacts() {
                 </Card>
 
                 <Card className="surface-card">
-                  <CardHeader className="pb-3">
+                  <CardHeader>
                     <CardTitle className="text-base">Top platforms</CardTitle>
                   </CardHeader>
                   <CardContent>

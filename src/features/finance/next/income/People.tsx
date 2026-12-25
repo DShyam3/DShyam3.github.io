@@ -82,7 +82,7 @@ function Notices({ groups, open, nameOf }: { groups: SuggestionGroup[]; open: Op
         const back = g.matches.reduce((n, m) => n + m.inflowAmount, 0);
         return (
           // Never cut short: the tick is pressed on who paid and how much.
-          <div key={g.parentId} className="flex flex-wrap items-center gap-3 px-4 py-3">
+          <div key={g.parentId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
             <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
               <span className="flex">
                 {names.slice(0, 2).map((n, i) => <Avatar key={n} name={n} overlap={i > 0} />)}
@@ -106,7 +106,7 @@ function Notices({ groups, open, nameOf }: { groups: SuggestionGroup[]; open: Op
         );
       })}
       {open.map(s => (
-        <div key={s.parentId} className="flex flex-wrap items-center gap-3 px-4 py-3">
+        <div key={s.parentId} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
           <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
             <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full bg-chart-4/10 text-xs font-bold text-chart-4">
               {s.split - 1 - s.paidShares}
@@ -309,7 +309,7 @@ export function People() {
   const person = people.find(p => p.key === selected) ?? people[0] ?? null;
 
   return (
-    <div ref={pageRef} tabIndex={-1} className="flex min-w-0 flex-col gap-6 [container-type:inline-size] focus:outline-none">
+    <div ref={pageRef} tabIndex={-1} className="flex min-w-0 flex-col gap-4 lg:gap-6 [container-type:inline-size] focus:outline-none">
       {(groups.length > 0 || openShares.length > 0) && (
         <div className="flex flex-col gap-4">
           <Label>To match</Label>
@@ -323,7 +323,7 @@ export function People() {
         </p>
       ) : (
         // Panel first in the DOM: above the table when narrow, beside it from 58rem.
-        <div className="grid grid-cols-1 items-start gap-4 [@container(min-width:58rem)]:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 [@container(min-width:58rem)]:grid-cols-[minmax(0,1fr)_22rem]">
           {person && <PersonPanel person={person} onLink={setLinking} panelRef={panelRef} />}
           <section aria-label="People" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6 [container-type:inline-size] [@container(min-width:58rem)]:col-start-1 [@container(min-width:58rem)]:row-start-1')}>
             <div className="flex items-baseline justify-between gap-3">

@@ -5,14 +5,15 @@ Updated 2026-12-25. Everything below is on `main`.
 - People: a person's details sit beside the table from 58rem of room (1512px at the standard size). "To match" and "still out" lines are no longer cut short; days drop on the narrowest phones so no figure runs over them. Budgets keeps names whole and puts the figure under them when both do not fit.
 - `check:layout` has invented people, a meal to match and one part paid back. It has no hidden people.
 
-## Before that, on `main`: tax history, calendar, credit, the owner's twelve points
+## Before that (on `main` with the owner's yes): tax history, calendar, credit, the owner's twelve points
 - Tax rates for 2020/21 to 2027/28 with a history page, and the app moves to the next tax year by itself on 6 April. Rows the owner saved still win. Why: `REHAUL_HISTORY.md`.
 - Calendar: a day opens as a bubble, Back closes it; logos of the first three; the month's bills, repeats, pay and biggest purchases (5, 10, 20 or 50, kept per device) under or beside it. A payment that repeats, and a card's next payment, show as expected and count in no sum but the calendar's.
 - Credit: limits, use, and what helps or hurts, linked or by hand. An estimate, never a score.
+- Today also shows what is left of the month's budget and of all card limits together (`Limits.tsx`), the same sums as Budgets and Your credit (`limitRows`, `cardLimits`). A link to `#your-credit` opens Accounts at that card; the Net worth tab still opens at the top. Reviewed; the fixes after it were tried in Chromium, not reviewed again.
 - Today: "Is this your pay?" first, one card for the emergency fund, Check opens the payment, the question keeps its place. Payments: Friends for a person, "Paying my credit card", likeliest categories first. Bill card: "Also from" can be edited.
 - Payments keeps its filters (`filterAddress`); words stay out of the address (`WORD_PARTS`).
 
-## Before that: simpler Finance cards (on `main`)
+## Before that: simpler Finance cards (on `main` with the owner's yes)
 - Tax and income settings card removed. Your setup asks four things and folds the rest into rows that show their answer. Bank account, debt, holding and budget line cards share the pieces in `next/form.tsx` (*Forms in a card*, `DESIGN_SYSTEM.md`).
 - Figures that can move: day and hourly rates (weekends and bank holidays now follow the calendar's tax year), and every savings line counts (the public Demo profile's two lines now do). No migration; two columns are left unread.
 - Fixed on the way: "1,500" in the debt card saved as £1; a want such as Subscriptions was offered groceries; pickers sat 4px short of the box beside them on a wide screen.

@@ -59,6 +59,9 @@ export const pathForTab = (tab: TabKey): string => {
   return `/finance/${surface.key}/${tab}`;
 };
 
+/** Your credit, further down the Accounts page. */
+export const CREDIT_PATH = `${pathForTab('accounts')}#your-credit`;
+
 export const pathForSurface = (surface: SurfaceKey): string =>
   surface === 'home' ? '/finance' : `/finance/${surface}`;
 

@@ -72,7 +72,7 @@ export function BookMetadataLookup({ values, onChange }: {
         <div className="min-w-0 space-y-2">
           <p className="text-sm font-medium">Find cover & details</p>
           <p className="text-xs text-muted-foreground">Choose a matching edition to fill missing artwork, description and purchase link. Existing details stay as entered. You can also edit them manually below.</p>
-          {!started && <Button type="button" variant="outline" size="sm" onClick={find} disabled={!values.title?.trim()}><Search className="mr-2 h-4 w-4" />Find details</Button>}
+          {!started && <Button type="button" variant="outline" size="sm" onClick={find} disabled={!values.title?.trim()}><Search className="h-4 w-4" />Find details</Button>}
         </div>
       </div>
       {started && !picked && <>
@@ -80,7 +80,7 @@ export function BookMetadataLookup({ values, onChange }: {
         <div className="flex gap-2">
           <Input id={id} value={query} onChange={(event) => { setQuery(event.target.value); search(''); setPicked(false); }} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); find(); } }} />
           <Button type="button" variant="outline" onClick={find} disabled={pending || loading || query.trim().length < 2}>
-            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}Search
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}Search
           </Button>
         </div>
         <div className="space-y-4" aria-live="polite" aria-busy={loading}>

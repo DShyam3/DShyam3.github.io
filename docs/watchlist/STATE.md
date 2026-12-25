@@ -1,7 +1,7 @@
 # Watchlist state
 Updated 2026-12-25.
 
-## Last closed, on `main`: pages stay as they were left
+## Last closed (on `main` with the owner's yes): pages stay as they were left
 - Shelf, filters, sort, tab and how far down come back for a day (`src/lib/last-address.ts`, `src/hooks/useScrollPlace.ts`, `useLibraryAddress.ts`). A filter that matches nothing says so. The person card no longer slides sideways on a long title.
 - Not checked: a real iPhone, Safari.
 

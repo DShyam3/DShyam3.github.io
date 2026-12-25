@@ -40,7 +40,7 @@ SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 // content until an exit animation ends, and for those 300ms focus sat on a
 // live Save that Enter, pressed just after Escape, would press again.
 const sheetVariants = cva(
-  "fixed z-50 max-h-[100dvh] max-w-full overflow-y-auto overflow-x-hidden gap-4 bg-background p-6 shadow-lg transition ease-in-out data-[state=open]:animate-in data-[state=open]:duration-500",
+  "fixed z-50 max-h-[100dvh] max-w-full overflow-y-auto overflow-x-hidden gap-4 bg-background p-4 sm:p-6 shadow-lg transition ease-in-out data-[state=open]:animate-in data-[state=open]:duration-500",
   {
     variants: {
       side: {

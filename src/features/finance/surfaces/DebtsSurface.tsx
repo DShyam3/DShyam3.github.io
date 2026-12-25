@@ -113,8 +113,8 @@ export default function DebtsSurface() {
         }
       />
 
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-4 lg:gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <p className="text-sm text-muted-foreground">
             {studentTotal > 0 ? (
               <>
@@ -130,7 +130,7 @@ export default function DebtsSurface() {
         </div>
 
         {outlooks.length === 0 ? (
-          <p className="surface-card p-6 text-sm text-muted-foreground">
+          <p className="surface-card p-4 sm:p-6 text-sm text-muted-foreground">
             No debts recorded.
           </p>
         ) : (
@@ -228,8 +228,8 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
   ];
 
   return (
-    <section aria-label={`${debt.name} detail`} className="surface-card space-y-6 p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section aria-label={`${debt.name} detail`} className="surface-card space-y-4 lg:space-y-6 p-4 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
           <h3 className="text-lg font-semibold">{debt.name}</h3>
           <p className="text-sm text-muted-foreground">{repaymentLine(debt)}</p>
@@ -301,7 +301,7 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
         <p className="text-sm text-muted-foreground">Add a monthly payment to see when this clears.</p>
       )}
 
-      <div className="grid grid-cols-1 gap-6 border-t border-border pt-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:gap-6 border-t border-border pt-4 md:grid-cols-2">
         <BalanceRecords
           debt={debt}
           expectedOn={date => {

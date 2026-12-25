@@ -34,7 +34,7 @@ export function BudgetBar({ spent, total, thick }: { spent: number; total: numbe
   return (
     <span aria-hidden="true" className={cn('flex gap-1 overflow-hidden rounded-full bg-muted', thick ? 'h-3' : 'h-2')}>
       {share > 0 && <span className="bg-chart-2" style={{ width: `${share}%` }} />}
-      {over && <span className="flex-1 bg-destructive" />}
+      {over && <span className="min-w-1 flex-1 bg-destructive" />}
     </span>
   );
 }

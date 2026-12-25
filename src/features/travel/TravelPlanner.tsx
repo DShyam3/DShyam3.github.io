@@ -225,7 +225,7 @@ export function TravelPlanner({ plan, journal, trips, tripId, chooseTrip, edit, 
         {!trip && <Button variant="outline" onClick={() => { change.reset(); setPaste(true); }}>Paste from Notes</Button>}
         <Button onClick={() => edit(blankSpot(trip?.id))}><Plus aria-hidden="true" />Save place</Button>
       </div>
-      {trip ? <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,32%)]">
+      {trip ? <div className="grid grid-cols-1 gap-4 lg:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,32%)]">
         <section className="min-w-0 space-y-4">
           <h3 className="font-bold">Day by day</h3>
           <select className={field} aria-label="Add a saved place to this trip" value="" onChange={e => {

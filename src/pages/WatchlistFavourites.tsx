@@ -246,7 +246,7 @@ export default function WatchlistFavourites() {
 
   const toolbar = (
     <div className="watchlist-toolbar watchlist-library-toolbar space-y-2 py-2">
-      <div className="flex min-w-0 flex-wrap items-center justify-start gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-start gap-x-3 gap-y-2">
         <WatchlistNav current="library" />
         <LibrarySubNav current="favourites" />
         {isAdmin && (
@@ -417,7 +417,7 @@ export default function WatchlistFavourites() {
                 disabled={syncing}
               >
                 <RefreshCcw
-                  className={cn('mr-2 h-4 w-4', syncing && 'animate-spin')}
+                  className={cn('h-4 w-4', syncing && 'animate-spin')}
                 />
                 {syncing && syncProgress !== null
                   ? `Refreshing ${syncProgress}%`

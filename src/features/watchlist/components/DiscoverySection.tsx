@@ -759,7 +759,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
   return (
     <div className="flex flex-col gap-8">
       {isAdmin && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4 lg:gap-6">
           <DiscoverAddSearch type={type} />
           <RateWatchedEntry type={type} />
         </div>
@@ -831,7 +831,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
           </p>
         )}
         {discovery.franchisesFailed && (
-          <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
             <p>Some series and collections couldn’t load.</p>
             <Button variant="outline" size="sm" onClick={discovery.retryFranchises}>Retry</Button>
           </div>
@@ -844,7 +844,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
               </h3>
               <span className="text-xs tabular-nums text-muted-foreground">({discovery.franchises.length})</span>
             </div>
-            <div ref={franchiseGridRef} onFocus={onFranchiseFocus} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-4">
+            <div ref={franchiseGridRef} onFocus={onFranchiseFocus} className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,22rem),1fr))] items-start gap-4 lg:gap-6">
               {discovery.franchises.map((group) => (
                 <DiscoveryFranchiseCard
                   key={group.key}
@@ -896,7 +896,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
           <p role="status" className="text-sm text-muted-foreground">Finding more suggestions…</p>
         )}
         {discovery.failed && (
-          <div role="status" className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
+          <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground">
             <p>Suggestions couldn’t load.</p>
             <Button variant="outline" onClick={discovery.retry}>Retry</Button>
           </div>
@@ -917,7 +917,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
           </p>
         )}
         {!forYouLoading && (forYou.length > 0 || discovery.hasMore) && (
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 pt-2">
             {forYou.length > 0 && (
               <Button
                 variant="ghost"
@@ -943,7 +943,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
         </DiscoverPart>
       )}
 
-      <div ref={footerRef} tabIndex={-1} className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+      <div ref={footerRef} tabIndex={-1} className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-muted-foreground">
         <span className="flex items-center gap-1">
           Suggestions from TMDB
           <InfoTip title="Your Discover answers">

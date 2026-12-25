@@ -6,15 +6,27 @@ Updated 2026-12-25. Branch `claude/gracious-cori-0jlqmk`, level with `origin/mai
 - On laptops 1180 to 1680px wide, Franchises' "Completion status" covered some of the category pills. The spacing merge caused it; fixed.
 - About 20 page and width pairs ran off the side or overlapped at the larger size. Cards that split into columns by the window, not by their own room beside the rail, now go by their own room (Watch tonight, Discover, Stats, Year in hours, Calculator, Leave, People).
 - On a phone: month bars in Year in review touch each other so each is easier to press; "Scheduled" and "Stopped watching" no longer cut off; Library tabs 44px tall; the highlight behind a chosen tab sits exactly on it.
-- `src/theme/card-spacing.test.ts` also fails a grid with columns on a wide screen and none given for a phone.
 
-## Before that, on `main`: pages remember, and state per app
+## Before that: the spacing rules applied everywhere (on `main` with the owner's yes)
+- An audit measured all 47 pages at 402px and 1440px and found places the first round missed. About 97 files fixed:
+  - rows that wrap (`gap-x-3 gap-y-2`);
+  - 24px gaps on a phone;
+  - cards still 16px apart on a wide screen;
+  - cards padded 24px on a phone or 16px on a wide screen;
+  - 24px after a hairline;
+  - icons with a doubled gap inside a `Button`;
+  - grids with no `grid-cols-1`;
+  - the CSS files: Home, Travel, News, the globe, the date picker, privacy dialog.
+- `src/theme/card-spacing.test.ts` now catches these too. What it cannot see is listed in `DESIGN_SYSTEM.md`, *Spacing and containers*.
+- Unused `.ultrawide-finance-*` styles removed.
+- Dialogs and sheets now pad like cards, 16px on a phone and 24px from 640px (owner's yes).
+- Open: At 1440px the page's side gutter measures about 20px because it scales with the window; left alone. On Home at 1440x1000 the fact cards start about 40px lower, so they need a small scroll.
+
+## Before that: pages remember, and state per app (on `main`)
 - Every app and page comes back as it was left for a day, in this browser: `src/lib/remember.ts`, `last-address.ts` (the allowlist of what may be kept), `useChoice`, `useScrollPlace`. Why: `REHAUL_HISTORY.md`, *Remembering where you were*.
 - Each app has its own `STATE.md` and `PLAN.md` in `docs/`; `AGENTS.md` and the `reviewer` and `scribe` definitions of all three tools say so.
-- Playwright is not on this Mac. `check:layout` ran through a small stand-in over the installed Chrome, kept outside the repo.
 
 ## Earlier, on `main`
-- One spacing on every page: 16px between stacked things and after a hairline, 8px in lists. Rules in `DESIGN_SYSTEM.md`, *Spacing and containers*.
 - Hosted: `20261223200000`, `20261223123000`, `20261223080000`, `20261222120000` (no payment split yet), `20261221210000`. Nightly logo cron (05:20 UTC) has not run yet.
 
 ## Not checked
@@ -32,5 +44,6 @@ Updated 2026-12-25. Branch `claude/gracious-cori-0jlqmk`, level with `origin/mai
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| Every check, and its fixes, merged with the tax years, calendar and credit round | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,754 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 47 pages at 5 widths: at both display sizes; one fault, fixed, and Finance checked again after it; typecheck:functions passed in an earlier deploy, no functions changed since; ship-check, `npm audit`, graphify and floorplan run before the merge; review skills (Opus) once and reviewer (Opus) twice before the merge, findings that matter fixed; the last People and Budgets fixes and the merge itself not reviewed again |
+| Every check, and its fixes, merged with the tax years, calendar and credit round | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,767 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 47 pages at 5 widths and both display sizes; typecheck:functions passed in an earlier deploy, no functions changed since; ship-check, `npm audit`, graphify and floorplan run before the merge; review skills (Opus) once and reviewer (Opus) three times, findings that matter fixed; the merge with the spacing round reviewed once more, its fixes looked at in pictures |
+| Spacing rules applied everywhere | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,762 tests after merging with the Finance tax-year work, whose three new spacing breaks were fixed; build; Impeccable 0 issues (3 advisories); `check:layout` 141 of 141 page views ok; card distances measured on 47 pages at 402px and 1440px; reviewer (Opus) twice, no regressions left: missed spots and a 4px scroll in the full-screen travel photo view fixed, that last fix measured but not reviewed; typecheck:functions not run (no functions changed); ship-check, graphify and floorplan not run (folders absent) |
 | Pages remember, state per app | 2026-12-25 | See `docs/finance/STATE.md`: one set of checks for the whole folder. Floorplan and ship-check not run |

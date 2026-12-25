@@ -11,7 +11,7 @@ import type { TransactionFix } from '@/lib/finance/tx-fixes';
 import { UK_TAX_YEARS, ukTaxYearLabel } from '@/lib/finance/uk-tax-years';
 import { formatDayMonth } from '@/lib/format-date';
 import { formatGBP } from '../../utils/calculations';
-import { pathForTab } from '../../surfaces';
+import { CREDIT_PATH, pathForTab } from '../../surfaces';
 import { pathForIncome } from '../income/paths';
 import { keyOf, type ThingKey } from '../links/things';
 import { isFixToFiled } from '../spending/review-model';
@@ -73,7 +73,7 @@ const fromAlert = (alert: FinanceAlert): Omit<NeedsYouItem, 'key' | 'severity'> 
         action: 'Debts',
       };
     case 'credit_utilisation_high':
-      return { title: `Cards are ${alert.utilisationPercent}% used`, detail: `${formatGBP(alert.totalOwed)} of ${formatGBP(alert.totalLimit)}. Highest is ${alert.highestCardName}, ${alert.highestCardPercent}%`, to: pathForTab('accounts'), action: 'Accounts' };
+      return { title: `Cards are ${alert.utilisationPercent}% used`, detail: `${formatGBP(alert.totalOwed)} of ${formatGBP(alert.totalLimit)}. Highest is ${alert.highestCardName}, ${alert.highestCardPercent}%`, to: CREDIT_PATH, action: 'Cards' };
     case 'unreviewed_transactions':
       return { title: `${plural(alert.count, 'payment', 'payments')} with no category`, detail: 'File them by shop, or accept a guess', to: `${REVIEW}?show=category`, action: 'Sort' };
     case 'credit_scores_due':

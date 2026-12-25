@@ -118,7 +118,7 @@ export function LanguageGroupedSections<T>({
         return (
           <section
             key={group.key}
-            className="space-y-4 border-b border-border/40 pb-6 last:border-b-0"
+            className="space-y-4 border-b border-border/40 pb-4 last:border-b-0"
           >
             <button
               type="button"

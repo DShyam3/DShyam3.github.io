@@ -22,7 +22,7 @@ const NotFound = () => {
         <p className="mb-2 font-mono text-sm text-foreground">
           No page lives at <span className="break-all text-muted-foreground">{location.pathname}</span>
         </p>
-        <p className="mb-6 text-sm text-muted-foreground">
+        <p className="mb-4 lg:mb-6 text-sm text-muted-foreground">
           The route may have moved, or the address might be mistyped.
         </p>
         <Link

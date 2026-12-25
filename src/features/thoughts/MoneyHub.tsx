@@ -312,7 +312,7 @@ export function MoneyHub() {
         <p className="font-sans text-xl">How far a salary goes in another city</p>
       </header>
 
-      <section className="space-y-4" aria-label="Comparison settings">
+      <section className="space-y-4 lg:space-y-6" aria-label="Comparison settings">
         <PillSwitch label="Salary basis" options={SALARY_MODES} value={mode} onChange={setMode} />
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="ghost" onClick={resetToDefaults}>Reset to defaults</Button>
@@ -350,7 +350,7 @@ export function MoneyHub() {
           <CityPicker id="money-hub-destination" label="Compare with" value={destination} exclude={baseline} onChange={setDestination} />
         </div>
 
-        <div className="space-y-4 rounded-2xl bg-card p-4 shadow-card">
+        <div className="space-y-4 rounded-2xl bg-card p-4 sm:p-6 shadow-card">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <CurrencyPicker id="money-hub-display-currency" label="Comparison currency" value={displayCurrency} onChange={setDisplayCurrency} />
             {needsFx && (
@@ -402,7 +402,7 @@ export function MoneyHub() {
         </div>
 
         {showsUkOptions && (
-          <details className="rounded-2xl bg-card p-4 shadow-card">
+          <details className="rounded-2xl bg-card p-4 sm:p-6 shadow-card">
             <summary className="cursor-pointer text-sm font-medium">
               UK payroll options (pension, student loan, tax code allowance)
             </summary>
@@ -439,7 +439,7 @@ export function MoneyHub() {
                 <Label htmlFor="money-hub-personal-allowance">Base personal allowance (£/yr)</Label>
                 <Input id="money-hub-personal-allowance" type="text" inputMode="decimal" value={personalAllowance} onChange={event => setPersonalAllowance(event.target.value)} placeholder="12570 (default)" autoComplete="off" />
               </div>
-              <div className="flex items-center justify-between gap-3 pt-6">
+              <div className="flex items-center justify-between gap-3 sm:pt-6">
                 <Label htmlFor="money-hub-postgrad-loan">Postgraduate loan</Label>
                 <Switch id="money-hub-postgrad-loan" checked={postgradLoan} onCheckedChange={setPostgradLoan} />
               </div>
@@ -448,10 +448,10 @@ export function MoneyHub() {
         )}
 
         {showsDeOptions && (
-          <details className="rounded-2xl bg-card p-4 shadow-card">
+          <details className="rounded-2xl bg-card p-4 sm:p-6 shadow-card">
             <summary className="cursor-pointer text-sm font-medium">Germany payroll options (age, health fund)</summary>
             <div className="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2">
-              <div className="flex items-center justify-between gap-3 pt-6">
+              <div className="flex items-center justify-between gap-3 sm:pt-6">
                 <Label htmlFor="money-hub-de-aged-23">Aged 23 or over (childless care surcharge)</Label>
                 <Switch id="money-hub-de-aged-23" checked={deAged23} onCheckedChange={setDeAged23} />
               </div>
@@ -472,7 +472,7 @@ export function MoneyHub() {
         )}
       </section>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-6">
         {shown.map(city => {
           const isBaseline = city.id === baseline;
           const difference = compareMoneyHubCity(city.result, city.currency, baselineShown.result, baselineShown.currency, displayCurrency, fx);
@@ -717,7 +717,7 @@ export function MoneyHub() {
         })}
       </div>
 
-      <section className="space-y-4 border-t border-border pt-6 text-sm" aria-label="Payroll coverage">
+      <section className="space-y-4 border-t border-border pt-4 text-sm" aria-label="Payroll coverage">
         <div className="flex min-w-0 items-center gap-2">
           <h3 className="font-sans text-lg font-semibold">How take-home is worked out</h3>
           <InfoTip title="How take-home is worked out">
@@ -744,7 +744,7 @@ export function MoneyHub() {
             })}
           </InfoTip>
         </div>
-        <details className="rounded-2xl bg-card p-4 shadow-card">
+        <details className="rounded-2xl bg-card p-4 sm:p-6 shadow-card">
           <summary className="cursor-pointer font-medium">Coverage: {MONEY_HUB_CITIES.length} cities in {countryCount} countries</summary>
           <ul className="space-y-2 pt-4">
             {MONEY_HUB_JURISDICTIONS.map(jurisdiction => (
@@ -760,7 +760,7 @@ export function MoneyHub() {
         </details>
       </section>
 
-      <section className="space-y-4 border-t border-border pt-6" aria-label="Benefits, services and protections">
+      <section className="space-y-4 border-t border-border pt-4" aria-label="Benefits, services and protections">
         <div className="flex min-w-0 items-center gap-2">
           <h3 className="font-sans text-lg font-semibold">Benefits, services and protections</h3>
           <InfoTip title="Benefits, services and protections">
@@ -779,7 +779,7 @@ export function MoneyHub() {
           return (
             <div key={jurisdiction.id} className="space-y-4">
               <h4 className="text-sm font-medium">{jurisdiction.name}</h4>
-              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
                 {MONEY_HUB_PROVISION_KINDS.map(group => (
                   <Card key={group.id}>
                     <CardHeader>
@@ -814,7 +814,7 @@ export function MoneyHub() {
         })}
       </section>
 
-      <section className="flex items-center gap-2 border-t border-border pt-6" aria-label="Assumptions and sources">
+      <section className="flex items-center gap-2 border-t border-border pt-4" aria-label="Assumptions and sources">
         <h3 className="font-medium text-foreground">Assumptions and sources</h3>
         <InfoTip title="Assumptions and sources">
           <ul className="list-disc space-y-1 pl-4">

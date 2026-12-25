@@ -231,7 +231,7 @@ function TextFace({ title, subtitle, badge, actions, onOpen, openable }: FacePro
   return (
     <div
       className={cn(
-        'item-card p-6 group relative h-full flex flex-col',
+        'item-card p-4 sm:p-6 group relative h-full flex flex-col',
         openable && 'cursor-pointer',
       )}
       {...openableProps(openable, title, onOpen)}

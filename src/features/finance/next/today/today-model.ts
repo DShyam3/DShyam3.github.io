@@ -1,10 +1,14 @@
 /** Dates, signs and list rules behind the Today page: no React, no clock. */
 import type { RecurringBill } from '@/features/finance/finance-types';
+import type { MonthBudget } from '@/lib/finance/budget-carry';
+import { addPounds } from '@/lib/finance/budget-plan';
+import type { cardLimits } from '@/lib/finance/credit-health';
 import { epochDay } from '@/lib/finance/dates';
 import { tickRecurring } from '@/lib/finance/recurring-detection';
 import { formatDayMonth } from '@/lib/format-date';
 import { formatGBP } from '../../utils/calculations';
 import { moneyTicks } from '../income/overview-model';
+import { glance } from '../spending/budgets-model';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const weekday = (iso: string): string => DAYS[new Date(`${iso}T00:00:00Z`).getUTCDay()] ?? '';
@@ -18,6 +22,22 @@ export const untilLabel = (iso: string, today: string): string => {
   const days = (epochDay(iso) ?? 0) - (epochDay(today) ?? 0);
   return days <= 0 ? 'today' : days === 1 ? 'tomorrow' : days < 7 ? weekday(iso) : formatDayMonth(iso);
 };
+
+/**
+ * What is left of the month's budget and of the cards' limits, as Budgets and
+ * Your credit word it. One with nothing to measure against is left out.
+ */
+export function limitRows(budget: (MonthBudget & { spent: number }) | null, { use, missing }: ReturnType<typeof cardLimits>) {
+  const row = (key: 'budget' | 'cards', used: number, of: number, note: string) => {
+    const left = addPounds(of, -used);
+    // Last month's overspending can use up the whole budget, and "of £0" would not say what went.
+    return { key, used, of, over: left < 0, left: `${glance(left)} ${left < 0 ? 'over' : 'left'}`, detail: of > 0 ? `of ${glance(of)}` : `${glance(used)} spent`, note };
+  };
+  return [
+    ...(budget && budget.amount > 0 ? [row('budget', budget.spent, budget.total, '')] : []),
+    ...(use ? [row('cards', use.owed, use.limit, missing.length > 0 ? `on ${use.cards.length} of ${use.cards.length + missing.length} cards` : '')] : []),
+  ];
+}
 
 /** −£5.00, £0.00, and +£5.00 when `plus` is asked for. */
 export const signedGBP = (amount: number, plus = false): string =>

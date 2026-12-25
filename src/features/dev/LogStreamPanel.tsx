@@ -163,7 +163,7 @@ export function LogStreamPanel({
       aria-labelledby="dev-logs-heading"
       className="min-w-0 space-y-4 rounded-2xl bg-card shadow-card p-4 sm:p-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex items-center gap-2">
           <h2 id="dev-logs-heading" className="text-[1.4rem] leading-none">
             <DotMatrixText text="LOGS & DEBUGGER" size="sm" />
