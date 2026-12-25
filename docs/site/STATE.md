@@ -1,7 +1,7 @@
 # Site state
 Updated 2026-12-25. Branch `claude/finance-five-tabs`.
 
-## Last closed, in this folder only, not committed: pages remember, and state per app
+## Last closed (on `main` with the owner's yes): pages remember, and state per app
 - Every app and page comes back as it was left for a day, in this browser: `src/lib/remember.ts`, `last-address.ts` (the allowlist of what may be kept), `useChoice`, `useScrollPlace`. Why: `REHAUL_HISTORY.md`, *Remembering where you were*.
 - Each app has its own `STATE.md` and `PLAN.md` in `docs/`; `AGENTS.md` and the `reviewer` and `scribe` definitions of all three tools say so.
 - Playwright is not on this Mac. `check:layout` ran through a small stand-in over the installed Chrome, kept outside the repo.

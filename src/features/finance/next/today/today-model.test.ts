@@ -1,10 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import type { RecurringBill } from '@/features/finance/finance-types';
-import { canTick, dayLabel, keptTicks, signedGBP, untilLabel } from './today-model';
+import type { BankAccount, RecurringBill } from '@/features/finance/finance-types';
+import { cardLimits } from '@/lib/finance/credit-health';
+import { canTick, dayLabel, keptTicks, limitRows, signedGBP, untilLabel } from './today-model';
 
 const today = '2026-12-21';
 const bill = (over: Partial<RecurringBill>): RecurringBill =>
   ({ id: 'b', name: 'Bill', amount: 10, dueDate: 18, isPaid: false, frequency: 'monthly', ...over }) as RecurringBill;
+
+describe('what is left', () => {
+  const card = (id: string, owed: number, creditLimit: number | null): BankAccount =>
+    ({ id, name: id, type: 'credit', issuer: 'Larkfield', balance: -owed, annualFee: 0, creditLimit });
+  const budget = (amount: number, carried: number, spent: number) => ({ amount, carried, total: amount + carried, spent });
+  const said = (...args: Parameters<typeof limitRows>) => limitRows(...args).map(r => [r.left, r.detail, r.note].filter(Boolean).join(' '));
+  const none = cardLimits([]);
+
+  it('leaves out what has nothing to measure against', () => {
+    expect(said(null, none)).toEqual([]);
+    expect(said(budget(0, 0, 40), cardLimits([card('a', 5, null)]))).toEqual([]);
+  });
+  it('takes away in whole pence, so a half pound rounds as it does on Budgets', () => {
+    expect(said(budget(2068.2, 0, 509.7), none)).toEqual(['£1,559 left of £2,068']);
+  });
+  it('says what went when last month used up the whole budget', () => {
+    expect(said(budget(100, -150, 20), none)).toEqual(['£70 over £20 spent']);
+    expect(said(budget(100, 0, 100), none)).toEqual(['£0 left of £100']);
+  });
+  it('says how many cards are in the sum when some have no limit', () => {
+    expect(said(null, cardLimits([card('a', 250, 1000), card('b', 90, null)]))).toEqual(['£750 left of £1,000 on 1 of 2 cards']);
+    expect(said(null, cardLimits([card('a', 1020, 1000)]))).toEqual(['£20 over of £1,000']);
+  });
+});
 
 describe('day wording', () => {
   it('names the day', () => {

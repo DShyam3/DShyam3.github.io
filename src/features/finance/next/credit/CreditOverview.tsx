@@ -1,10 +1,12 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
 import { bankOf } from '@/lib/finance/bank-groups';
+import { addPounds } from '@/lib/finance/budget-plan';
 import { ageWords, creditHealth, type SignTone } from '@/lib/finance/credit-health';
 import { toISODate } from '@/lib/finance/dates';
 import { cn } from '@/lib/utils';
@@ -35,6 +37,10 @@ export function CreditOverview() {
   const { data: status = null } = useQuery({ ...trueLayerConnectionQuery, enabled: isAdmin });
   const { openThing } = useThings();
   const { saveAccounts, savingAccount } = useSaveAccounts();
+  const section = useRef<HTMLElement>(null);
+  const { hash } = useLocation();
+  // A link from Today lands here, under the rest of the page.
+  useEffect(() => { if (hash === '#your-credit') section.current?.scrollIntoView({ block: 'start' }); }, [hash]);
 
   const firstPayment = useMemo(() => {
     const first = new Map<string, string>();
@@ -71,7 +77,7 @@ export function CreditOverview() {
   };
 
   return (
-    <section aria-labelledby="your-credit" className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-6')}>
+    <section ref={section} aria-labelledby="your-credit" className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-6')}>
       <div className="flex min-w-0 flex-col gap-4">
         <h3 id="your-credit" className="text-base font-semibold">Your credit</h3>
         {estimate && (
@@ -87,8 +93,8 @@ export function CreditOverview() {
               <span>Limit used: <span className="whitespace-nowrap">{pounds(use.owed)} of {pounds(use.limit)}</span></span>
               <b>{use.percent}%</b>
             </p>
-            <ShareBar value={use.owed} of={use.limit} over={use.percent > 100} />
-            <p className="text-xs tabular-nums text-muted-foreground">{pounds(left)} left to use</p>
+            <ShareBar value={use.owed} of={use.limit} over={use.owed > use.limit} />
+            <p className="text-xs tabular-nums text-muted-foreground">{use.owed > use.limit ? `${pounds(addPounds(use.owed, -use.limit))} over` : `${pounds(left)} left to use`}</p>
           </div>
         )}
 
@@ -133,7 +139,7 @@ export function CreditOverview() {
                         <b>{use.percent}%</b>
                         <span className="whitespace-nowrap text-xs text-muted-foreground">{pounds(use.owed)} of {pounds(use.limit)}</span>
                       </span>
-                      <span className="basis-full"><ShareBar value={use.owed} of={use.limit} over={use.percent > 100} thin /></span>
+                      <span className="basis-full"><ShareBar value={use.owed} of={use.limit} over={use.owed > use.limit} thin /></span>
                     </button>
                   ) : (
                     <>
