@@ -23,7 +23,7 @@ export function Change({ by, same = 'same', first = 'first' }: { by: number | nu
 export function ScoreHistory({ bureau, name, lines, onOpen }: { bureau: BureauKey; name: string; lines: readonly ScoreLine[]; onOpen: (entry: CreditScoreEntry) => void }) {
   const [all, setAll] = useState(false);
   return (
-    <div className="grid gap-1 [@container(min-width:48rem)]:grid-cols-2 [@container(min-width:48rem)]:gap-8">
+    <div className="grid grid-cols-1 gap-1 [@container(min-width:48rem)]:grid-cols-2 [@container(min-width:48rem)]:gap-8">
       <div className="flex min-w-0 flex-col gap-1">
         {lines.length > 1 && <ScoreLineChart bureau={bureau} name={name} entries={lines.map(l => l.entry).reverse()} />}
         <Bands bureau={bureau} current={lines[0]!.band} />

@@ -179,7 +179,7 @@ export function DiaryList({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       {diary.days.slice(0, shown).map((day) => (
         <section key={day.day} aria-label={formatDayHeading(day.day)} className="space-y-1">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border/60 pb-1">

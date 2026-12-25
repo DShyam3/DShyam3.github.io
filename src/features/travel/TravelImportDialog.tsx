@@ -143,7 +143,7 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, declin
           {(error || parsed.error) && <p role="alert" className="text-sm text-destructive">{error || parsed.error}</p>}
           {parsed.result && format === 'csv' && <details className="rounded-xl border border-border p-3">
             <summary className="text-sm cursor-pointer">Review column mapping</summary>
-            <div className="grid gap-4 sm:grid-cols-2 mt-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 mt-4">
               {fields.map(([field, label]) => <div key={field} className="space-y-1">
                 <Label htmlFor={`${id}-${field}`}>{label}</Label>
                 <Select value={(mapping[field] ?? autoMapping[field]) || NONE} onValueChange={value => { setMapping(current => ({ ...current, [field]: value === NONE ? '' : value })); setChoices(new Map()); setStatuses({}); setRetryIds(null); }}>
@@ -205,7 +205,7 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, declin
         </fieldset>
         <DialogFooter>
           <Button variant="outline" disabled={saving} onClick={() => changeOpen(false)}>Cancel</Button>
-          <Button disabled={busy || checkingLeftOut || (chosen.length === 0 && decline.length === 0)} onClick={() => { void save(); }}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : leavingOutOnly ? null : <Upload className="mr-2 h-4 w-4" />}{saving ? 'Saving…' : leavingOutOnly ? `Leave out ${decline.length}` : `Save ${chosen.length} private item${chosen.length === 1 ? '' : 's'}`}</Button>
+          <Button disabled={busy || checkingLeftOut || (chosen.length === 0 && decline.length === 0)} onClick={() => { void save(); }}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : leavingOutOnly ? null : <Upload className="h-4 w-4" />}{saving ? 'Saving…' : leavingOutOnly ? `Leave out ${decline.length}` : `Save ${chosen.length} private item${chosen.length === 1 ? '' : 's'}`}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

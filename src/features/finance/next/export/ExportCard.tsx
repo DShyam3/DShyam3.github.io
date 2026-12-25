@@ -50,7 +50,7 @@ function ExportBody() {
           {periods.map(p => <Seg key={p.key} on={p.key === when} onClick={() => setWhen(p.key)}>{p.label}</Seg>)}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-well p-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-well p-4">
         <p aria-live="polite" className="text-sm">
           <b className="block text-xl font-medium tabular-nums">{count.toLocaleString('en-GB')} {count === 1 ? 'row' : 'rows'}</b>
         </p>

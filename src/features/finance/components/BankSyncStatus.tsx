@@ -237,7 +237,7 @@ export function BankSyncStatus({ status, isSyncing, syncAvailableAt, onSync, cla
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetTrigger asChild>{triggerButton}</SheetTrigger>
-      <PillCardContent aria-describedby={undefined} className="max-w-sm" bodyClassName="gap-3">{panelBody}</PillCardContent>
+      <PillCardContent aria-describedby={undefined} className="max-w-sm">{panelBody}</PillCardContent>
     </Sheet>
   );
 }

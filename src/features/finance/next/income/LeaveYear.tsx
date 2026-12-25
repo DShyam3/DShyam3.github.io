@@ -100,7 +100,7 @@ export function LeaveYear({ asked, paydays, months, rows, entries, remaining, to
 
   return (
     <section ref={whole} aria-label="Calendar" className={cn(CARD, 'p-4 [container-type:inline-size] sm:p-6')}>
-      <div className="grid gap-6 [@container(min-width:56rem)]:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] [@container(min-width:56rem)]:gap-10">
+      <div className="grid grid-cols-1 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] [@container(min-width:56rem)]:gap-10">
         <div className={cn('min-w-0 flex-col gap-4', view === 'year' ? 'hidden [@container(min-width:56rem)]:flex' : 'flex')}>
           <MonthPane
             month={month}

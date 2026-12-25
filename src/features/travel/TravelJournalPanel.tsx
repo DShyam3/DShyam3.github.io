@@ -35,7 +35,7 @@ function PhotoView({ album, index, onSelect, onClose }: {
   const move = (step: number) => onSelect(album[(index + step + album.length) % album.length].id);
 
   return <Dialog open onOpenChange={open => { if (!open) onClose(); }}>
-    <DialogContent className="!w-screen !max-w-none h-dvh !max-h-dvh !rounded-none border-0 px-4 pb-4 sm:px-6"
+    <DialogContent className="!w-screen !max-w-none h-dvh !max-h-dvh !rounded-none border-0 sm:pb-4"
       onKeyDown={event => {
         if (album.length < 2 || event.altKey || event.ctrlKey || event.metaKey) return;
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -111,7 +111,7 @@ export function TravelJournalPanel({ city, journal, isAdmin, legacyVisited }: Pr
       {memory.body && <p className="text-sm whitespace-pre-wrap break-words">{memory.body}</p>}
       {link && <a href={link} target={local ? undefined : '_blank'} rel={local ? undefined : 'noopener noreferrer'} className="inline-flex items-center gap-1 text-xs underline underline-offset-4">Related place or memory <ExternalLink className="h-3 w-3" /></a>}
       {memory.visit_id && <p className="text-xs text-muted-foreground">Visit: {visits.find(visit => visit.id === memory.visit_id)?.start_date ?? 'Dates not recorded'}</p>}
-      {isAdmin && <div className="flex gap-1"><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => setEdit({ table: 'memories', row: memory, city })}><Pencil className="mr-1 h-3 w-3" />Edit</Button><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => removeMemory(memory)} aria-label={`Delete ${memory.title}`}><Trash2 className="h-3 w-3" /></Button></div>}
+      {isAdmin && <div className="flex gap-1"><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => setEdit({ table: 'memories', row: memory, city })}><Pencil className="h-3 w-3" />Edit</Button><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => removeMemory(memory)} aria-label={`Delete ${memory.title}`}><Trash2 className="h-3 w-3" /></Button></div>}
     </article>;
   };
 
@@ -125,18 +125,18 @@ export function TravelJournalPanel({ city, journal, isAdmin, legacyVisited }: Pr
       {tab === 'Overview' && <>
         {cover && <Photo memory={cover} url={cover.photo_path ? photoUrls?.get(cover.photo_path) : undefined} loading={photosLoading} onOpen={() => setPhotoId(cover.id)} />}
         {notes.length > 0 ? notes.map(memoryItem) : <p className="text-sm text-muted-foreground">No city memories recorded yet.</p>}
-        {isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'memories', city, kind: 'note' })}><Plus className="mr-1 h-3 w-3" />Add a memory</Button>}
+        {isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'memories', city, kind: 'note' })}><Plus className="h-3 w-3" />Add a memory</Button>}
         {favourites.length > 0 && <><h3 className="readout-label pt-2">Favourite places</h3>{favourites.slice(0, 3).map(memoryItem)}</>}
         {photos.length > 0 && <><h3 className="readout-label pt-2">Moments here</h3><div className="grid grid-cols-2 gap-2">{photos.slice(0, 4).map(memory => <Photo key={memory.id} memory={memory} url={memory.photo_path ? photoUrls?.get(memory.photo_path) : undefined} loading={photosLoading} onOpen={() => setPhotoId(memory.id)} />)}</div></>}
       </>}
       {tab === 'Visits' && <>
-        {isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'visits', city })}><Plus className="mr-1 h-3 w-3" />Add visit</Button>}
+        {isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'visits', city })}><Plus className="h-3 w-3" />Add visit</Button>}
         {visits.length === 0 && <p className="text-sm text-muted-foreground">Dates not recorded. Add a stay or day visit when you know it; airport connections do not count.</p>}
         {visits.map(visit => <article key={visit.id} className="space-y-2 rounded-xl border border-border/60 p-3"><div className="flex items-center gap-2"><MapPin className="h-3 w-3 shrink-0" /><h3 className="text-sm font-medium">{visit.start_date ?? 'Dates not recorded'}{visit.end_date && visit.end_date !== visit.start_date ? ` – ${visit.end_date}` : ''}</h3></div><p className="text-xs text-muted-foreground">{visit.status}{isAdmin ? ` · ${visit.is_public ? 'Published' : 'Private'}` : ''}</p>{visit.trip_id && <p className="text-xs">{journal.data.trips.find(trip => trip.id === visit.trip_id)?.title ?? 'Linked trip'}</p>}{visit.notes && <p className="text-sm whitespace-pre-wrap break-words">{visit.notes}</p>}{isAdmin && <div className="flex gap-1"><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => setEdit({ table: 'visits', row: visit, city })}>Edit</Button><Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => removeVisit(visit)} aria-label={`Delete visit ${visit.start_date ?? 'without dates'}`}><Trash2 className="h-3 w-3" /></Button></div>}</article>)}
       </>}
-      {tab === 'Favourites' && <>{isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'memories', city, kind: 'favourite' })}><Plus className="mr-1 h-3 w-3" />Add favourite</Button>}{favourites.length > 0 ? favourites.map(memoryItem) : <p className="text-sm text-muted-foreground">Save the places and experiences you would come back for.</p>}</>}
+      {tab === 'Favourites' && <>{isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'memories', city, kind: 'favourite' })}><Plus className="h-3 w-3" />Add favourite</Button>}{favourites.length > 0 ? favourites.map(memoryItem) : <p className="text-sm text-muted-foreground">Save the places and experiences you would come back for.</p>}</>}
       {tab === 'Photos' && <>
-        {isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'memories', city, kind: 'photo' })}><Camera className="mr-1 h-3 w-3" />Add photo</Button>}
+        {isAdmin && <Button size="sm" variant="outline" disabled={journal.busy || Boolean(journal.error)} onClick={() => setEdit({ table: 'memories', city, kind: 'photo' })}><Camera className="h-3 w-3" />Add photo</Button>}
         {journal.data.trips.some(trip => photos.some(memory => memory.trip_id === trip.id)) && <label className="block space-y-2 text-xs">Filter album by trip<Select value={activeTrip || ALL} onValueChange={value => setTripFilter(value === ALL ? '' : value)}><SelectTrigger aria-label="Filter album by trip" className={FILTER_TRIGGER}><SelectValue /></SelectTrigger><SelectContent><SelectItem value={ALL}>All trips</SelectItem>{journal.data.trips.filter(trip => photos.some(memory => memory.trip_id === trip.id)).map(trip => <SelectItem key={trip.id} value={trip.id}>{trip.title}</SelectItem>)}</SelectContent></Select></label>}
         {visits.length > 0 && <label className="block space-y-2 text-xs">Filter album by visit<Select value={activeVisit || ALL} onValueChange={value => setVisitFilter(value === ALL ? '' : value)}><SelectTrigger aria-label="Filter album by visit" className={FILTER_TRIGGER}><SelectValue /></SelectTrigger><SelectContent><SelectItem value={ALL}>All visits</SelectItem>{visits.map(visit => <SelectItem key={visit.id} value={visit.id}>{visit.start_date ?? 'Dates not recorded'} · {visit.status}</SelectItem>)}</SelectContent></Select></label>}
         {selectedPhotos.length === 0 && <p className="text-sm text-muted-foreground">No photos in this album yet.</p>}

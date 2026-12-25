@@ -52,7 +52,7 @@ export function CashbackSummaryCard() {
       aria-label="Cashback earned"
       className="surface-card p-4 sm:p-6 space-y-4"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2">
             <h4 className="text-sm font-semibold text-foreground">
@@ -68,7 +68,7 @@ export function CashbackSummaryCard() {
           </div>
           {summary.count > 0 ? (
             <>
-              <div className="flex flex-wrap items-baseline gap-3">
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
                 <span className="text-2xl font-bold tabular-nums text-foreground">
                   {formatGBP(summary.total)}
                 </span>
@@ -204,7 +204,7 @@ export function CashbackSummaryCard() {
           )}
 
           {/* Per-bank breakdown */}
-          <div className="space-y-2 pt-1 border-t border-border">
+          <div className="space-y-2 pt-4 border-t border-border">
             <h5 className="text-xs font-semibold text-muted-foreground">
               By bank
             </h5>

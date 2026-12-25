@@ -194,13 +194,13 @@ export function DiaryCalendar({
   const monthLabel = MONTH_FORMAT.format(new Date(year, monthIndex, 1));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 lg:space-y-6">
       <section
         aria-label={`Diary calendar for ${monthLabel}`}
-        className="rounded-2xl bg-card shadow-card p-4 space-y-4"
+        className="rounded-2xl bg-card shadow-card p-4 sm:p-6 space-y-4"
       >
         {/* Header & navigation */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="space-y-1">
             <Popover
               open={pickerOpen}
@@ -432,7 +432,7 @@ export function DiaryCalendar({
         <div className="hidden md:block">
           <section
             aria-label={`Watches on ${formatDayHeading(selectedEntry.day)}`}
-            className="rounded-2xl bg-card shadow-card p-4 space-y-4"
+            className="rounded-2xl bg-card shadow-card p-4 sm:p-6 space-y-4"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">

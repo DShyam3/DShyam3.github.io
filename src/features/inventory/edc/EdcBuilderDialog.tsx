@@ -56,7 +56,7 @@ export function EdcBuilderDialog({ open, onOpenChange, onCloseAutoFocus, allItem
           <DialogTitle>Edit EDC</DialogTitle>
           <DialogDescription>Choose your everyday carry from what you own. Changes save automatically.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="min-w-0 space-y-2 text-sm">
             <span>Search inventory</span>
             <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name or brand" />

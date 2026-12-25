@@ -199,7 +199,7 @@ export function NavMenu({ className }: { className?: string }) {
             );
           })}
         </nav>
-        <div className="mt-4 flex flex-wrap items-center gap-3 border-t pt-4">
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-4">
           <Button variant={largerDisplay ? 'secondary' : 'outline'} onClick={toggleDisplaySize} aria-pressed={largerDisplay}>
             <AppIcon icon={SFTextformatSize} className="h-4 w-4" />
             <DotMatrixText

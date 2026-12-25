@@ -210,7 +210,7 @@ export function StatementImportDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          <div className="grid gap-4 sm:grid-cols-[1.3fr_1fr]">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1.3fr_1fr]">
             <div className="min-w-0 space-y-1">
               <span className="text-xs font-medium">Statement</span>
               <p className="flex min-h-11 items-center gap-2 text-sm"><FileUp className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{file.name}</span></p>
@@ -237,7 +237,7 @@ export function StatementImportDialog({
           </div>
 
           {parsed?.format === 'csv' && (
-            <div className="grid gap-4 sm:grid-cols-2 rounded-xl bg-well p-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl bg-well p-3">
               <div className="space-y-1">
                 <Label className="text-xs text-muted-foreground">Numeric dates</Label>
                 <Select value={numericDateOrder} onValueChange={(value: NumericDateOrder) => {

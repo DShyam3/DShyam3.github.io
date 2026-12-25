@@ -104,8 +104,8 @@ const Auth = () => {
       <div className="flex-1 flex flex-col selection:bg-primary/30">
         
         <div className="flex-1 flex flex-col items-center justify-center p-4">
-          <div data-palette="lavender" className="ambient-card w-full max-w-md bg-card/40 backdrop-blur-md rounded-[2rem] p-8 border border-primary/10 shadow-2xl animate-in zoom-in-95 duration-500">
-            <div className="flex flex-col items-center mb-8">
+          <div data-palette="lavender" className="ambient-card w-full max-w-md bg-card/40 backdrop-blur-md rounded-[2rem] p-4 sm:p-6 border border-primary/10 shadow-2xl animate-in zoom-in-95 duration-500">
+            <div className="flex flex-col items-center mb-4 lg:mb-6">
               <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4">
                 <Lock className="w-8 h-8 text-primary" />
               </div>
@@ -120,7 +120,7 @@ const Auth = () => {
             </div>
 
             {mfaRequired ? (
-              <form onSubmit={handleVerify} className="space-y-6">
+              <form onSubmit={handleVerify} className="space-y-4 lg:space-y-6">
                 <p id="admin-code-hint" className="text-sm text-center">Enter the 6-digit code from your authenticator app</p>
                 <div className="space-y-2">
                   <label htmlFor="admin-code" className="sr-only">
@@ -162,7 +162,7 @@ const Auth = () => {
                 </div>
               </form>
             ) : isAdmin ? (
-              <div className="space-y-6 text-center">
+              <div className="space-y-4 lg:space-y-6 text-center">
                 <p className="text-sm font-medium text-primary">You are currently logged in as Admin.</p>
                 <div className="flex flex-col gap-4">
                   <Button onClick={() => navigate(from, { replace: true })} className="rounded-lg h-12">
@@ -172,12 +172,12 @@ const Auth = () => {
                     Logout
                   </Button>
                 </div>
-                <div className="border-t border-primary/10 pt-6">
+                <div className="border-t border-primary/10 pt-4">
                   <TwoFactorSetup />
                 </div>
               </div>
             ) : (
-              <form onSubmit={handleLogin} className="space-y-6">
+              <form onSubmit={handleLogin} className="space-y-4 lg:space-y-6">
                 <div className="space-y-2">
                   {/* A placeholder is not a label: it disappears the moment
                       you type, and a screen reader may never announce it.

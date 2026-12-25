@@ -126,7 +126,7 @@ function ImportDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (op
               <Button variant="outline" disabled={stage === 'applying'} onClick={() => { if (stage === 'matching') run.cancelMatching(); else close(false); }}>Cancel</Button>
               {stage === 'pick' && <Button disabled={!parsed || (parsed.films.length + parsed.shows.length === 0)} onClick={() => { void run.startMatching(); }}>Match titles</Button>}
               {(stage === 'review' || stage === 'applying') && <Button disabled={stage === 'applying' || !summary || (summary.films + summary.episodes + summary.ratings === 0)} onClick={() => { void run.apply(); }}>
-                {stage === 'applying' ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Upload className="mr-2 h-4 w-4" />}
+                {stage === 'applying' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                 {stage === 'applying' ? 'Importing…' : 'Import'}
               </Button>}
             </>}

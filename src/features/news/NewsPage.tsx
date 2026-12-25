@@ -79,7 +79,7 @@ function OverviewStrip({
 
   if (loading) {
     return (
-      <div className="grid gap-4 md:grid-cols-3" aria-hidden="true">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-6" aria-hidden="true">
         <Skeleton className="h-32 rounded-2xl" />
         <Skeleton className="h-32 rounded-2xl" />
         <Skeleton className="h-32 rounded-2xl" />
@@ -88,7 +88,7 @@ function OverviewStrip({
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-3">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-6">
       <section
         aria-label="Top ranked model"
         data-palette="peach"
@@ -440,7 +440,7 @@ function Headlines({ items, sources, loading }: {
           })()}
 
           {rest.length > 0 && (
-            <ul className="grid gap-4 sm:grid-cols-2">
+            <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {rest.map((item) => {
                 const href = safeHref(item.url);
                 const cardBody = (
@@ -591,7 +591,7 @@ export default function NewsPage() {
 
         <Leaderboard benchmarks={benchmarks} models={modelRows} loading={benchmarksPending} />
 
-        <div className="grid gap-4 sm:gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12">
           <div className="min-w-0 lg:col-span-7">
             <Headlines items={headlines.data ?? []} sources={sources.data ?? []} loading={headlines.isPending} />
           </div>

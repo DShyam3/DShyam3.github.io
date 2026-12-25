@@ -160,7 +160,7 @@ export function BalanceRecords({
           {explained && (
             <p className="col-span-full text-xs text-muted-foreground" aria-live="polite">{explained}</p>
           )}
-          <div className="col-span-full flex flex-wrap items-center justify-between gap-3">
+          <div className="col-span-full flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <p className="text-xs text-muted-foreground">{hint}</p>
             <Button type="submit" disabled={saving}>Record balance</Button>
           </div>

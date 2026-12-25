@@ -193,11 +193,11 @@ export function PaymentList({ transactions, filter, start, months, guesses, poss
 
   return (
     <section ref={measure} aria-label="Payments" className="min-w-0">
-      <div ref={list} className={cn('flex min-w-0 flex-col gap-4 [container-type:inline-size]', wide && cn(CARD, 'p-4 sm:p-6'))}>
+      <div ref={list} className={cn('flex min-w-0 flex-col gap-4 [container-type:inline-size]', wide ? cn(CARD, 'p-4 sm:p-6') : 'lg:gap-6')}>
         <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h2 className="text-base font-bold">{when} · {rows.length.toLocaleString('en-GB')} {rows.length === 1 ? 'payment' : 'payments'}</h2>
           {rows.length > 0 && (picking ? (
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
                 <Checkbox checked={rows.every(tx => picked.has(tx.id))} onCheckedChange={checked => { if (checked) pickAll(); else setPicked(new Set()); }} />
                 Select all
@@ -353,7 +353,7 @@ export function PaymentList({ transactions, filter, start, months, guesses, poss
         )}
 
         {(drawn < rows.length || (elsewhere > 0 && filter.query.trim())) && (
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-xs text-muted-foreground">
             <span>{drawn < rows.length && `Showing ${drawn} of ${rows.length.toLocaleString('en-GB')}`}</span>
             <span className="flex flex-wrap gap-2">
               {elsewhere > 0 && filter.query.trim() && <Button type="button" variant="outline" className="h-11" onClick={() => onChange({ from: null, to: null })}>{elsewhere} more in other months</Button>}

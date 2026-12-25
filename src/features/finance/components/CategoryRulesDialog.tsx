@@ -151,7 +151,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
                 onClick={() => fill(null)}
                 className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
               >
-                <X className="h-3 w-3 mr-1" />
+                <X className="h-3 w-3" />
                 Cancel edit
               </Button>
             )}
@@ -251,7 +251,7 @@ export const CategoryRulesDialog: React.FC<CategoryRulesDialogProps> = ({
 
           {/* Impact preview */}
           {pattern.trim().length > 0 && (
-            <div className="flex items-center justify-between text-xs pt-1 text-muted-foreground border-t border-border">
+            <div className="flex items-center justify-between text-xs pt-2 text-muted-foreground border-t border-border">
               <span className="flex items-center gap-2">
                 <Check className="h-3.5 w-3.5 text-positive" />
                 Impact: <strong className="text-foreground tabular-nums">{liveImpact.unmodifiedCount}</strong> rows would update

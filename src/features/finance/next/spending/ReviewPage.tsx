@@ -84,7 +84,7 @@ export default function ReviewPage({ lists }: { lists: ReviewLists }) {
   const all = view === 'all';
 
   return (
-    <div ref={page} className="flex flex-col gap-6 [container-type:inline-size]">
+    <div ref={page} className="flex flex-col gap-4 lg:gap-6 [container-type:inline-size]">
       <PageHead subtitle={total === 0 ? 'Nothing to check' : `${plural(total, 'thing')} to check`} />
       <div className="scrollbar-hide -mx-3 -my-3 overflow-x-auto px-3 py-3">
         <div role="group" aria-label="Show" className={cn(SEG_BAR, 'w-max')}>
@@ -95,7 +95,7 @@ export default function ReviewPage({ lists }: { lists: ReviewLists }) {
       {(view === 'category' || (all && unfiled.payments > 0)) && <NoCategory key={view} lists={lists} answering={answering} short={all} onMore={() => setView('category')} />}
       {(all || view === 'transfers') && <Transfers key={`t-${view}`} lists={lists} answering={answering} short={all} onMore={() => setView('transfers')} />}
       {(view === 'logos' || (all && noLogo && noLogo.length > 0)) && <Logos key={`l-${view}`} shops={noLogo} answering={answering} short={all} onMore={() => setView('logos')} />}
-      <div className={cn('grid items-start gap-6', all && '[@container(min-width:58rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
+      <div className={cn('grid grid-cols-1 items-start gap-4 lg:gap-6', all && '[@container(min-width:58rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]')}>
         {(all || view === 'fixes') && <Fixes key={`f-${view}`} lists={lists} answering={answering} short={all} onMore={() => setView('fixes')} />}
         {(all || view === 'rules') && <Rules short={all} onMore={() => setView('rules')} />}
       </div>

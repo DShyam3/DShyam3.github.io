@@ -62,7 +62,7 @@ export default function StudentLoanSurface() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 [container-type:inline-size]">
+    <div className="flex min-w-0 flex-col gap-4 lg:gap-6 [container-type:inline-size]">
       {simulating ? (
         <Simulator backTo={pathForTab('student-loan')} sim={sim} onSim={patch => setSim(s => ({ ...s, ...patch }))} onUseMine={loan ? () => fillFrom(loan) : undefined} guesses={guesses} real={real} onReal={setReal} />
       ) : loan ? (

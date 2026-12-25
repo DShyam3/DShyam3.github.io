@@ -175,7 +175,7 @@ export function BookLeaveSheet({ open, onOpenChange, initial, remaining, editing
           </label>
         )}
 
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-4">
           <span className="text-xs text-muted-foreground">{daysLabel(Math.max(0, remaining - charge))} left after this</span>
           <div className="flex gap-2">
             <button

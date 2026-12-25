@@ -280,7 +280,7 @@ export function Leave({ asked, onEditSetup }: {
   const bestValue = bestValueLine(insight.breaks);
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" aria-label="Previous year" onClick={() => setYear(year - 1)} className={STEP}><ChevronLeft className="h-4 w-4" /></button>

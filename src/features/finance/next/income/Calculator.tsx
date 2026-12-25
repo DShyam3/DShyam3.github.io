@@ -191,7 +191,7 @@ export function Calculator() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Start from" className={cn(SEG_BOX, 'mr-2')}>
           <Seg on={profile === 'standard'} onClick={() => pickProfile('standard')}>Standard</Seg>
@@ -251,8 +251,8 @@ export function Calculator() {
         </Popover>
       </div>
 
-      <section aria-label="Your salary" className="flex min-w-0 flex-col gap-6 rounded-2xl bg-card p-4 sm:p-6 shadow-card">
-        <div className="flex flex-wrap items-end justify-between gap-6">
+      <section aria-label="Your salary" className="flex min-w-0 flex-col gap-4 lg:gap-6 rounded-2xl bg-card p-4 sm:p-6 shadow-card">
+        <div className="flex flex-wrap items-end justify-between gap-4 lg:gap-6">
           <label className="flex min-w-0 flex-col gap-2">
             <Heading>On a salary of</Heading>
             <span className="flex items-baseline gap-1 border-b-2 border-border focus-within:border-primary">
@@ -296,7 +296,7 @@ export function Calculator() {
         </p>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 lg:gap-6">
         <Card
           label="Where it goes"
           title={`Where ${formatWholeGBP(salary)} goes`}

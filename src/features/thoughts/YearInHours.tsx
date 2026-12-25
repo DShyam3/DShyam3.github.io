@@ -316,7 +316,7 @@ export function YearInHours() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       {/* Header Section */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
         <div className="min-w-0">
@@ -450,9 +450,9 @@ export function YearInHours() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
         {/* Left Column: Sliders */}
-        <div className="lg:col-span-5 flex flex-col gap-4">
+        <div className="lg:col-span-5 flex flex-col gap-4 lg:gap-6">
           <Card>
             <CardHeader className="pb-4">
               <CardTitle className="text-xs font-mono uppercase tracking-wider font-semibold">Needs</CardTitle>
@@ -702,7 +702,7 @@ export function YearInHours() {
         </div>
 
         {/* Right Column: Visualization & Table */}
-        <div className="lg:col-span-7 flex flex-col gap-6">
+        <div className="lg:col-span-7 flex flex-col gap-4 lg:gap-6">
           <div className="flex flex-wrap items-center justify-end gap-2">
             <span className="text-xs font-mono text-muted-foreground">Show in</span>
             <PillGroup<YearTimeUnit>
@@ -712,8 +712,8 @@ export function YearInHours() {
               onSelect={setUnit}
             />
           </div>
-          <Card className="p-4 sm:p-6 space-y-6">
-            <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row items-center justify-around gap-6">
+          <Card className="p-4 sm:p-6 space-y-4 lg:space-y-6">
+            <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row items-center justify-around gap-4 lg:gap-6">
               {/* Donut Chart */}
               <div className="w-52 h-52 flex items-center justify-center relative shrink-0">
                 <ResponsiveContainer width="100%" height="100%">

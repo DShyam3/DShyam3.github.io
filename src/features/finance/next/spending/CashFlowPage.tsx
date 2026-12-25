@@ -152,7 +152,7 @@ export default function CashFlowPage() {
       </PageHead>
 
       {mode === 'custom' && (
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap gap-x-3 gap-y-2">
           {(['start', 'end'] as const).map(edge => (
             <label key={edge} className="flex items-center gap-2 text-sm text-muted-foreground">
               {edge === 'start' ? 'From' : 'To'}
@@ -201,7 +201,7 @@ export default function CashFlowPage() {
 
           {columns.length > 1 && <InOutChart columns={columns} causes={causes} />}
 
-          <div className="grid items-start gap-4 lg:gap-6 [@container(min-width:60rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 [@container(min-width:60rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             {/* The flow draws its own card and heading. */}
             <section aria-label="Where it went" className={cn('flex min-w-0 flex-col gap-2 [container-type:inline-size]', view === 'table' && cn(CARD, 'p-4 sm:p-6'))}>
               <div className="flex flex-wrap items-center justify-between gap-2">

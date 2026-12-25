@@ -178,7 +178,7 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
     <div className={PAGE}>
       <section ref={cardRef} tabIndex={-1} aria-label="Your loan" className={cn(CARD, STAYS, 'flex min-w-0 flex-col gap-4 p-4 outline-none [container-type:inline-size] sm:p-6')}>
         {/* The facts sit under the line on a phone, and beside it, over the sums, where the card is wide. */}
-        <div className="grid gap-x-6 gap-y-1 [@container(min-width:34rem)]:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-1 [@container(min-width:34rem)]:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="col-span-full flex items-center justify-between gap-3">
             <span className="min-w-0 break-words text-sm text-muted-foreground">{loan.name} · {STUDENT_LOAN_PLAN_LABELS[mine.plan]}</span>
             <button type="button" onClick={onEdit} className={cn(LINK, '-mr-2 shrink-0 px-2')}>Edit</button>

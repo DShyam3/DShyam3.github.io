@@ -142,7 +142,7 @@ function WhatTheyTake() {
   const view = asked ?? (paid.length > 0 ? 'paid' : 'same');
   return (
     <section aria-label="What came off your pay" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6 [container-type:inline-size]')}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="text-base font-bold">What comes off your pay</h2>
         <div role="group" aria-label="Which pay" className={SEG_BOX}>
           <Seg on={view === 'paid'} onClick={() => setAsked('paid')}>Payslips</Seg>

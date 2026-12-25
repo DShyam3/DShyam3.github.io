@@ -17,7 +17,7 @@ export function NewsSection({ id, title, caption, info, actions, children }: {
 }) {
   return (
     <section aria-labelledby={id} className="min-w-0 space-y-4 rounded-2xl bg-card shadow-card p-4 sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div className="min-w-0 grow basis-60 space-y-1">
           <div className="flex items-center gap-2">
             {/* The heading is the size it draws, so the type scale reads true. */}

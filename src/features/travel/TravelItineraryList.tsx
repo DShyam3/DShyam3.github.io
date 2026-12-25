@@ -61,7 +61,7 @@ export function ItineraryLog({ items, selectedId, onSelect, open, onOpenChange }
     </button>
     <div id={id} hidden={!open}>
       {open && groups.map(group => <div key={group.year} role="group" aria-labelledby={`${id}-${group.year}`}
-        className="grid min-w-0 gap-x-4 border-b border-border py-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
+        className="grid grid-cols-1 min-w-0 gap-x-4 border-b border-border py-3 sm:grid-cols-[8rem_minmax(0,1fr)]">
         <h4 id={`${id}-${group.year}`} className="flex flex-wrap items-baseline gap-x-2 px-1 py-2 text-lg font-bold tabular-nums sm:pl-3">
           {group.year}<span className="text-xs font-normal text-muted-foreground">({group.items.length})</span>
         </h4>

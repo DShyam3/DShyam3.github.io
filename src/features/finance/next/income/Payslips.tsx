@@ -141,7 +141,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
 
   return (
     <div className={STACK}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="text-lg font-bold">Payslips</h2>
         {!notLoaded && <div className="flex flex-wrap items-center gap-2">
           {payslips.some(p => p.storagePath?.toLowerCase().endsWith('.pdf')) && (
@@ -184,7 +184,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
       ) : (
         <>
           {clearMatches.length > 0 && (
-            <div role="status" className={cn(CARD, 'flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-2 text-sm')}>
+            <div role="status" className={cn(CARD, 'flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 sm:px-6 py-2 text-sm')}>
               <span className="min-w-0">
                 {clearMatches.length === 1
                   ? 'One payslip has exactly one deposit of its take-home on its pay date.'
@@ -196,14 +196,14 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
             </div>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <SegmentedControl label="Group by" options={GROUPINGS} value={grouping} onChange={setGrouping} />
             <span className="text-xs text-muted-foreground">
               Figures below cover <b className="text-foreground">{scope.label}</b>
             </span>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 [@container(min-width:56rem)]:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 lg:gap-6 [@container(min-width:56rem)]:grid-cols-4">
             {tiles.map(t => <Tile key={t.label} {...t} />)}
           </div>
 
@@ -257,7 +257,7 @@ export function Payslips({ onOpenPayslip, onNewPayslip }: { onOpenPayslip: (p: P
             </section>
           )}
 
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 lg:gap-6">
             {groups.map((g, i) => {
               const gKey = `${grouping}:${g.key}`;
               const open = isOpen(g, i);

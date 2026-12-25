@@ -248,7 +248,7 @@ export default function WatchlistFinished() {
 
   const toolbar = (
     <div className="watchlist-toolbar watchlist-library-toolbar space-y-2 py-2">
-      <div className="flex min-w-0 flex-wrap items-center justify-start gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-start gap-x-3 gap-y-2">
         <WatchlistNav current="library" />
         <LibrarySubNav current="finished" />
       </div>

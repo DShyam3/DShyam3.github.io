@@ -215,7 +215,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
   const gainTone = comparableHoldings === 0 || portfolioStats.profitLoss === 0 ? undefined : portfolioStats.profitLoss > 0 ? 'text-positive' : 'text-destructive';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 lg:space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-foreground">Investments</h2>
@@ -252,7 +252,7 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
       </div>
 
       {/* 2. HOLDINGS LIST & PORTFOLIO ALLOCATION PIE CHART */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
         {/* Left Column: Holdings table */}
         <Card className="p-4 sm:p-6 lg:col-span-2 flex flex-col justify-between">
           <div className="space-y-4">
@@ -501,14 +501,14 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
 
       {/* 3. FUTURE VALUE PROJECTION CALCULATOR */}
       <Card className="p-4 sm:p-6">
-        <div className="space-y-6">
+        <div className="space-y-4 lg:space-y-6">
           <div className="space-y-1">
             <CardTitle className="text-xs font-semibold text-foreground">
               Compound Wealth Projection
             </CardTitle>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:gap-6">
             {/* Sliders column */}
             <div className="space-y-4 lg:col-span-1 py-1">
               <div className="space-y-2">
