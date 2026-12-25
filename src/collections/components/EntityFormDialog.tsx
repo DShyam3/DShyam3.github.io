@@ -659,7 +659,7 @@ export function EntityFormDialog<T extends CollectionRow, R>({
             />
           )}
 
-          <div className={config.formLayout === 'wide' ? 'grid gap-4 sm:grid-cols-2' : 'space-y-4'}>
+          <div className={config.formLayout === 'wide' ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : 'space-y-4'}>
             {config.fields.filter((field) => !field.advanced).map(renderField)}
           </div>
           {config.formEnhancement?.({ values, onChange: (picked) => setValues((prev) => ({ ...prev, ...picked })), mode })}

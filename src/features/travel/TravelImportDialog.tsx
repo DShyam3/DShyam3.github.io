@@ -143,7 +143,7 @@ export function TravelImportDialog({ open, onOpenChange, existing, trips, declin
           {(error || parsed.error) && <p role="alert" className="text-sm text-destructive">{error || parsed.error}</p>}
           {parsed.result && format === 'csv' && <details className="rounded-xl border border-border p-3">
             <summary className="text-sm cursor-pointer">Review column mapping</summary>
-            <div className="grid gap-4 sm:grid-cols-2 mt-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 mt-4">
               {fields.map(([field, label]) => <div key={field} className="space-y-1">
                 <Label htmlFor={`${id}-${field}`}>{label}</Label>
                 <Select value={(mapping[field] ?? autoMapping[field]) || NONE} onValueChange={value => { setMapping(current => ({ ...current, [field]: value === NONE ? '' : value })); setChoices(new Map()); setStatuses({}); setRetryIds(null); }}>

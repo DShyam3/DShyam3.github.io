@@ -55,7 +55,7 @@ export function SoFar({ today }: { today: string }) {
   const delta = pacing.deltaVsHistorical ?? pacing.deltaVsBudget;
 
   return (
-    <div className="grid items-start gap-4 sm:gap-6 [@container(min-width:60rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 [@container(min-width:60rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <section aria-label="Spending pace" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold">

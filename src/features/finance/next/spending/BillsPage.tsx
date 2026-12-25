@@ -254,7 +254,7 @@ export default function BillsPage({
         />
       </div>
 
-      <div className="grid items-start gap-4 [@container(min-width:56rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 [@container(min-width:56rem)]:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section aria-label={`Bills in ${month}`} className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6 [container-type:inline-size]')}>
           <div className="flex items-center justify-between gap-3">
             <h2 ref={monthHeading} tabIndex={-1} className="text-base font-bold outline-none">{month}</h2>

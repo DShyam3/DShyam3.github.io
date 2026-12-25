@@ -77,7 +77,7 @@ function MonthChart({ months }: { months: YearReview['months'] }) {
             <div />
           </div>
           <div
-            className="relative flex h-full items-end gap-1 sm:gap-3"
+            className="relative flex h-full items-end sm:gap-3"
             role="group"
             aria-label="Minutes watched per month, values in the table below"
           >
@@ -92,7 +92,7 @@ function MonthChart({ months }: { months: YearReview['months'] }) {
                   type="button"
                   onClick={() => setActiveMonth(isSelected ? null : m.month)}
                   aria-pressed={isSelected}
-                  aria-label={`${FULL_MONTH_NAMES[m.month - 1]}: ${formatMinutes(m.minutes)}, ${m.films} films, ${m.episodes} episodes`}
+                  aria-label={`${FULL_MONTH_NAMES[m.month - 1]}: ${formatMinutes(m.minutes)}, ${m.films} film${m.films === 1 ? '' : 's'}, ${m.episodes} episode${m.episodes === 1 ? '' : 's'}`}
                   className="group flex h-full !min-w-0 flex-1 flex-col items-center justify-end gap-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <span
@@ -109,7 +109,7 @@ function MonthChart({ months }: { months: YearReview['months'] }) {
                   <div
                     aria-hidden="true"
                     className={cn(
-                      'w-full max-w-10 rounded-t-sm transition-colors duration-200 motion-reduce:transition-none',
+                      'w-5/6 max-w-10 rounded-t-sm sm:w-full transition-colors duration-200 motion-reduce:transition-none',
                       m.minutes === 0
                         ? 'bg-muted/60'
                         : isPeak || isSelected
@@ -123,7 +123,7 @@ function MonthChart({ months }: { months: YearReview['months'] }) {
             })}
           </div>
         </div>
-        <div className="flex gap-1 border-t border-border/70 pt-2 sm:gap-3" aria-hidden="true">
+        <div className="flex border-t border-border/70 pt-2 sm:gap-3" aria-hidden="true">
           {months.map((m) => {
             const isPeak = peak && m.month === peak.month && m.minutes > 0;
             const isSelected = activeMonth === m.month;

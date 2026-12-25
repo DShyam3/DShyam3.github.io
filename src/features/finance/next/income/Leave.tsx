@@ -443,12 +443,12 @@ export function Leave({ asked, onEditSetup }: {
           </div>
         )}
 
-        <ul className="flex flex-col gap-2 text-xs">
+        <ul className="flex flex-col gap-2 text-xs [container-type:inline-size]">
           {bars.map(b => (
-            <li key={b.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[8rem_minmax(0,1fr)_16rem]">
+            <li key={b.key} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 [@container(min-width:36rem)]:grid-cols-[8rem_minmax(0,1fr)_16rem]">
               <span className="text-muted-foreground">{b.label}</span>
-              <span className="text-right tabular-nums sm:order-last"><b>{b.off}</b> {b.note}</span>
-              <div className="col-span-2 h-2 overflow-hidden rounded-full bg-muted sm:col-span-1">
+              <span className="text-right tabular-nums [@container(min-width:36rem)]:order-last"><b>{b.off}</b> {b.note}</span>
+              <div className="col-span-2 h-2 overflow-hidden rounded-full bg-muted [@container(min-width:36rem)]:col-span-1">
                 <div className={cn('h-full rounded-full', BAR_CLASS[b.key])} style={{ width: `${b.pct}%` }} />
               </div>
             </li>

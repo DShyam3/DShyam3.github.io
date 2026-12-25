@@ -81,7 +81,7 @@ function FlowTable({ graph }: { graph: CashFlowSankeyGraph }) {
     </tr>
   ));
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <table className="w-full text-xs">
         <caption className="pb-1 text-left text-muted-foreground">Money in · {formatGBP(Math.max(graph.income, graph.spend))}</caption>
         <tbody>{rows(into)}</tbody>

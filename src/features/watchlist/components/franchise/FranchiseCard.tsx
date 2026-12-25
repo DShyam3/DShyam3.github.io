@@ -91,12 +91,12 @@ export function FranchiseCard({
         >
           <span className="min-w-0 flex-1 space-y-4">
             {/* Title-first header with crisp tabular completion readout */}
-            <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 max-sm:min-h-8 max-sm:pr-24">
+            <span className={cn('flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 max-sm:min-h-8', onOpenRatings ? 'max-sm:pr-24' : 'max-sm:pr-10')}>
               <span className="break-words text-base font-semibold leading-snug tracking-tight text-foreground sm:text-lg">
                 {name}
               </span>
 
-              <span className="flex shrink-0 items-center gap-2 font-mono text-xs tabular-nums">
+              <span className={cn('flex items-center gap-2 font-mono text-xs tabular-nums', hasCounts && 'shrink-0')}>
                 {hasCounts ? (
                   <>
                     <span className="text-muted-foreground">

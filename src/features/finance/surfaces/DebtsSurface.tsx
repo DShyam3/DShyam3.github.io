@@ -301,7 +301,7 @@ function DebtDetail({ outlook, currentYear, onEdit, onDelete }: {
         <p className="text-sm text-muted-foreground">Add a monthly payment to see when this clears.</p>
       )}
 
-      <div className="grid gap-6 border-t border-border pt-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 border-t border-border pt-4 md:grid-cols-2">
         <BalanceRecords
           debt={debt}
           expectedOn={date => {

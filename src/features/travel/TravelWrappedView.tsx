@@ -174,7 +174,7 @@ export function TravelWrappedView({
       ) : (
         <>
           <section className="border-y border-border">
-            <div className="grid items-center gap-6 py-6 [@container(min-width:42rem)]:grid-cols-2">
+            <div className="grid grid-cols-1 items-center gap-6 py-6 [@container(min-width:42rem)]:grid-cols-2">
               <div className="min-w-0">
                 <h2 className="text-sm font-bold">{periodLabel(period)} · Distance {flightsOnly ? 'flown' : 'travelled'}</h2>
                 <p className="my-2 text-[clamp(2rem,7cqi,4.75rem)] font-bold leading-tight tracking-tight">
@@ -260,7 +260,7 @@ export function TravelWrappedView({
             )}
           </div>
 
-          <div className="grid gap-x-8 gap-y-6 [@container(min-width:36rem)]:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-8 gap-y-6 [@container(min-width:36rem)]:grid-cols-2">
             {summary.topRoutes.length > 0 && (
               <section>
                 <h3 className="border-b border-border pb-4 text-sm font-bold">Top routes</h3>

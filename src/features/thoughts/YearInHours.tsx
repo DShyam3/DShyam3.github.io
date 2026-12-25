@@ -711,8 +711,8 @@ export function YearInHours() {
               onSelect={setUnit}
             />
           </div>
-          <Card className="p-4 sm:p-6 space-y-6">
-            <div className="flex flex-col md:flex-row lg:flex-col xl:flex-row items-center justify-around gap-6">
+          <Card className="p-4 sm:p-6 space-y-6 [container-type:inline-size]">
+            <div className="flex flex-col items-center justify-around gap-6 [@container(min-width:36rem)]:flex-row">
               {/* Donut Chart */}
               <div className="w-52 h-52 flex items-center justify-center relative shrink-0">
                 <ResponsiveContainer width="100%" height="100%">

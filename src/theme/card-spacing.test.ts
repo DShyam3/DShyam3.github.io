@@ -54,6 +54,13 @@ it('puts 16px after a hairline', () => {
     || classes.includes('border-y') && classes.includes('py-3'))).toEqual([]);
 });
 
+it('gives a grid with columns on a wide screen its one column on a phone', () => {
+  // Without `grid-cols-1` that column is as wide as its longest title, and slides the page or sheet sideways.
+  expect(broken(classes => classes.includes('grid') && !classes.includes('hidden')
+    && classes.some(name => /^(?:sm|md|lg|xl|2xl|min-\[[^\]]+\]|\[@container[^\]]*\]):grid-cols-/.test(name))
+    && !classes.some(name => /^(?:max-.*:)?grid-cols-/.test(name) || name === 'grid-flow-col'))).toEqual([]);
+});
+
 it('sizes every min-[] and max-[] in px', () => {
   // Tailwind makes these variants in one unit only: a single `max-[22rem]:` took every `max-[699px]:` off the site's top bar.
   const found = files.filter(name => /(?<![\w-])(?:min|max)-\[[\d.]+(?!px)[a-z]+\]:/.test(readFileSync(join(SRC, name), 'utf8')));

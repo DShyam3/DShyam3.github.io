@@ -42,7 +42,7 @@ export function KeptChart({ input }: { input: UkTaxInput }) {
 
   return (
     <div className="[container-type:inline-size]">
-      <div className="grid gap-4 [@container(min-width:44rem)]:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="grid grid-cols-1 gap-4 [@container(min-width:44rem)]:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-2">
           <div role="group" aria-label="Each £10k on top" className="flex gap-1 [@container(min-width:21rem)]:gap-2">
             {steps.map((s, i) => (

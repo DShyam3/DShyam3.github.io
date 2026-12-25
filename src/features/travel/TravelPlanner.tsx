@@ -65,7 +65,7 @@ export function SpotDialog({ editing, plan, trips, close, pick }: {
           }} />
         </label>
         <label className="block">Place name<Input required maxLength={200} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label>City or region<Input maxLength={200} value={form.city} onChange={e => setForm({ ...form, city: e.target.value })} /></label>
           <label>Category<select className={field} value={form.category} onChange={e => setForm({ ...form, category: e.target.value })}>
             {Object.entries(categories).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -80,7 +80,7 @@ export function SpotDialog({ editing, plan, trips, close, pick }: {
           </div>
           {!point && <p className="text-xs text-muted-foreground">Without coordinates this stays on your list until you place a pin.</p>}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="min-w-0">Trip<select className={field} value={form.trip_id ?? ''} onChange={e => setForm({ ...form, trip_id: e.target.value || null, planned_date: null })}>
             <option value="">No trip yet</option>
             {trips.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
@@ -225,7 +225,7 @@ export function TravelPlanner({ plan, journal, trips, tripId, chooseTrip, edit, 
         {!trip && <Button variant="outline" onClick={() => { change.reset(); setPaste(true); }}>Paste from Notes</Button>}
         <Button onClick={() => edit(blankSpot(trip?.id))}><Plus aria-hidden="true" />Save place</Button>
       </div>
-      {trip ? <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,32%)]">
+      {trip ? <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,32%)]">
         <section className="min-w-0 space-y-4">
           <h3 className="font-bold">Day by day</h3>
           <select className={field} aria-label="Add a saved place to this trip" value="" onChange={e => {

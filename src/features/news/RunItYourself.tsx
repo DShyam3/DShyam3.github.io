@@ -343,7 +343,7 @@ export function RunItYourself({ models, arenaByKey, devices, loading }: {
                         </div>
                       </div>
 
-                      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="space-y-1">
                           <div className="flex justify-between font-mono text-xs tabular-nums text-muted-foreground">
                             <span>Memory footprint</span>

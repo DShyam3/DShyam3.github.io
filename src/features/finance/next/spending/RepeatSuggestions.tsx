@@ -70,7 +70,7 @@ export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, bu
               : <Button type="button" className="h-11 px-3" aria-label={`Add ${name} as a bill`} disabled={busy} onClick={() => onAdd(candidate)}>Add</Button>}
           </span>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 pl-12">
+        <div className="flex flex-wrap items-center gap-4 pl-12">
           <button type="button" aria-expanded={open} onClick={() => setHistory(open ? null : candidate.key)} className={cn(LINK, 'text-xs')}>
             {candidate.payments.length} payments{candidate.parts ? `, ${candidate.parts.length} names` : ''}
           </button>

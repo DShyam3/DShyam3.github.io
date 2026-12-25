@@ -72,13 +72,18 @@ export function useStretchyIndicator(
 
       const cRect = container.getBoundingClientRect();
       const aRect = active.getBoundingClientRect();
-      const relLeft = aRect.left - cRect.left + container.scrollLeft;
-      const relTop = aRect.top - cRect.top + container.scrollTop;
+      // Pressing a tab shrinks it for a moment, and an opening menu is still growing. Its size at rest is
+      // the one to take, around the same centre. The highlight starts inside the container's border.
+      const grown = container.offsetWidth ? cRect.width / container.offsetWidth || 1 : 1;
+      const width = active.offsetWidth || aRect.width;
+      const height = active.offsetHeight || aRect.height;
+      const relLeft = (aRect.left + aRect.width / 2 - cRect.left) / grown - width / 2 - container.clientLeft + container.scrollLeft;
+      const relTop = (aRect.top + aRect.height / 2 - cRect.top) / grown - height / 2 - container.clientTop + container.scrollTop;
 
       const nextStart = axis === 'x' ? relLeft : relTop;
-      const nextEnd = axis === 'x' ? relLeft + aRect.width : relTop + aRect.height;
+      const nextEnd = axis === 'x' ? relLeft + width : relTop + height;
       const nextCrossStart = axis === 'x' ? relTop : relLeft;
-      const nextCrossEnd = axis === 'x' ? relTop + aRect.height : relLeft + aRect.width;
+      const nextCrossEnd = axis === 'x' ? relTop + height : relLeft + width;
       const center = (nextStart + nextEnd) / 2;
 
       const shouldSnap = snap || reduced || !hasShown || prevCenterRef.current === null;

@@ -550,7 +550,7 @@ export default function WatchlistFranchises() {
         </Select>
 
         <div
-          className="hidden sm:flex flex-wrap items-center gap-1 rounded-full border border-border/70 bg-card/60 p-1"
+          className="hidden sm:flex flex-wrap items-center gap-1 rounded-3xl border border-border/70 bg-card/60 p-1"
           role="group"
           aria-label="Franchise categories"
         >
@@ -586,7 +586,7 @@ export default function WatchlistFranchises() {
           })}
         </div>
 
-        <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center justify-end gap-2">
+        <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center justify-end lg:min-w-[min(100%,40rem)] gap-2">
           <div className="relative min-w-[13rem] flex-1 max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input

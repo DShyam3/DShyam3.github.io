@@ -121,7 +121,7 @@ export function TonightSection({ type, onSelect }: TonightSectionProps) {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(15rem,calc((100%_-_2rem)/3))),1fr))] gap-4">
           {picks.map((pick) => {
             const title = displayTitle(pick.item.title, pick.item.year);
             const platformToShow = pick.subscribedPlatform ?? pick.item.streaming_platform;

@@ -759,7 +759,7 @@ export function DiscoverySection({ type, section }: { type: LibraryType; section
   return (
     <div className="flex flex-col gap-8">
       {isAdmin && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] gap-4">
           <DiscoverAddSearch type={type} />
           <RateWatchedEntry type={type} />
         </div>

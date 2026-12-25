@@ -1,24 +1,18 @@
 # State
-Updated 2026-12-24. Branch `claude/gracious-cori-0jlqmk`, level with `origin/main`.
+Updated 2026-12-25. Branch `claude/gracious-cori-0jlqmk`, one commit ahead of `origin/main`.
 
-## Last closed: one spacing on every page (on `main` with the owner's yes)
-- 16px between stacked things and after a hairline, 8px in lists, in every app. `src/theme/card-spacing.test.ts` now fails 12px between stacked things and any 20px step, and it runs before each deploy.
-- `npm run check:layout` opens every page at 402px, 320px and 820px (an upright iPad) with invented rows and fails on overlaps and on anything wider than the screen. By hand, not in CI: it needs Playwright.
-- Fixed on a phone: Watchlist tabs on one row, two posters across from 320px, the franchise card's strip, the week's days at 320px, the Year in review and Facts charts running off the screen, the Year in hours bar cut short, "Add another" on Budgets over the row above, Leave preferences scrolling sideways, Dev's alerts running off a 320px screen. On an upright iPad: Finance's add button over the search bar, the Franchises toolbar running off the screen.
-- Open: the Finished and Library toolbars still take three rows on a phone; the Library views wrap at the larger display size.
+## Last closed, not on `main` yet: every check run, and what it found (pushed to the branch, waits for the owner's yes to merge)
+- `check:layout` had gaps: it stopped pressing once a dropdown was open, never opened a width above 820px or the larger display size, and its invented student loan was not one the app reads. It now closes what it opens, names what it could not press, opens 1024px and 1512px too, and takes `-- --larger`.
+- **Live until merged:** on laptops 1180 to 1680px wide, Franchises' "Completion status" covers some of the category pills. The spacing merge caused it; fixed on the branch.
+- Fixed at the larger size: 18 page and width pairs ran off the side. Cards that split into columns by the window, not by their own room beside the rail, now go by their own room (Watch tonight, Discover, Stats, Year in hours, Calculator, Leave, People).
+- Fixed on a phone: month bars in Year in review touch each other so each is easier to press; "Scheduled" and "Stopped watching" no longer cut off; a person's titles no longer slide sideways; Library tabs 44px tall; the highlight behind a chosen tab sits exactly on it.
+- `src/theme/card-spacing.test.ts` also fails a grid with columns on a wide screen and none given for a phone.
 
-## Before that: simpler Finance cards (on `main` with the owner's yes)
-- Tax and income settings card removed. Your setup asks four things and folds the rest into rows that show their answer. Bank account, debt, holding and budget line cards share the pieces in `next/form.tsx` (*Forms in a card*, `DESIGN_SYSTEM.md`).
-- Figures that can move: day and hourly rates (weekends and bank holidays now follow the calendar's tax year), and every savings line counts (the public Demo profile's two lines now do). No migration; two columns are left unread.
-- Fixed on the way: "1,500" in the debt card saved as £1; a want such as Subscriptions was offered groceries; pickers sat 4px short of the box beside them on a wide screen.
-
-## Earlier, on `main`
-- Three Finance bugs: a loan deduction is divided between several student loans, a part refund no longer lowers a subscription's price, an undone payslip match puts its category back. Why: `REHAUL_HISTORY.md`, *One deduction, several student loans*.
-- The owner's five pictures: one bill suggestion per subscription, one bill card, Today asks about the last 14 days only, sums on one line at iPad widths, date boxes inside their card.
-- Logos the owner can add, from Review's No logo list. `merchant-logo-cache` v32 is on hosted and matches the repo. Not tried: a real upload to hosted, HEIC pictures.
-- Watchlist rating cells no longer overlap on touch screens; with many seasons the grid scrolls sideways and its E labels scroll away with it.
-- Six Finance pages joined; Plan and Student loan joined. Why: `REHAUL_HISTORY.md`, *Six Finance pages, one app*.
-- Hosted: `20261223200000`, `20261223123000`, `20261223080000`, `20261222120000` (no payment split yet), `20261221210000`. Nightly logo cron (05:20 UTC) has not run yet.
+## Before that, on `main`
+- One spacing on every page: 16px between stacked things and after a hairline, 8px in lists. Rules in `DESIGN_SYSTEM.md`, *Spacing and containers*.
+- Simpler Finance cards: the shared pieces are in `next/form.tsx`. Day and hourly rates follow the calendar's tax year; two columns are left unread, no migration.
+- Three Finance bugs (`REHAUL_HISTORY.md`, *One deduction, several student loans*), the owner's five pictures, logos the owner can add (`merchant-logo-cache` v32 matches the repo), six Finance pages joined (*Six Finance pages, one app*).
+- Hosted: `20261223200000`, `20261223123000`, `20261223080000`, `20261222120000` (no payment split yet), `20261221210000`. Whether the nightly logo cron (05:20 UTC) has run was not looked at.
 
 ## Owner decisions waiting
 - When to move to the fresh GitHub project.
@@ -33,15 +27,15 @@ Updated 2026-12-24. Branch `claude/gracious-cori-0jlqmk`, level with `origin/mai
 - Tests, comments, commit messages and documents use invented figures only.
 
 ## Not checked
-- The spacing change on a real iPhone, in Safari, at the larger display size, or a real iPad. The layout check stops after 20 seconds of pressing on a page: 13 long pages were not pressed to the end.
-- The new cards on real accounts, a bank-linked account's card, a real iPhone or iPad. Checked in Chromium at 375, 440, 834 and 1180px on the local Demo profile, light mode only at 1024px.
-- The three Finance bugs on the owner's real rows; the Student loan page was opened at phone size with two made-up loans and a stand-in backend. No published rule was found for two loans on one plan, so sharing them by balance is an assumption.
-- The pictures round on the owner's real payments, a real iPhone or iPad; the bill card inside Safari itself.
-- A real iPhone or Safari; real data; "What if I spend" pressed live; the pay question and Income filing on real payments; Travel's date picker after its restyle.
-- The new heatmap tiles on a real iPhone or in Safari: checked in Chromium phone emulation at 402px, 360px (larger display) and 320px with invented data, and in the real sheet with a made-up series and a stand-in backend.
-- `ship-check` not run: no `floorplan/` folder in this worktree.
+- Anything on a real iPhone or iPad, or in Safari: spacing, the new cards, rating tiles, date boxes, Travel's date picker, the larger size. All seen in Chromium with invented rows, light mode.
+- Real accounts and payments: the new cards, a bank-linked account's card, the three Finance bugs, "What if I spend", the pay question and Income filing. No published rule was found for two loans on one plan, so sharing them by balance is an assumption.
+- Logos: a real upload to hosted, HEIC pictures.
+- People beside its table on a wide screen: the check has no invented people, so only read in code.
+- 320px at the larger size fits but is cramped: Budgets breaks category names mid-word. The layout check does not see clipped or broken words.
 
 ## Still open, carried forward
+- Layout: the Finished and Library toolbars take three rows on a phone. Review points left alone: hover looks stay after a tap, arrow keys do nothing in the choice pills, the highlight's spring is slower than 300ms (the owner's preset).
+- `ship-check` 92 of 100, no blockers: files over 300 lines, two circular imports through `src/collections/inventory.tsx`, console lines in two sync functions. `npm audit`: 4 moderate, one build-time cause in Tailwind 3.4, no fix published.
 - Finance review points: an added payment says "added" a second before its save is confirmed; Safe to spend is worked out twice while its card is open; one month helper in three files.
 - Finance cold loading: one `finance_transaction_snapshot` timeout on 2026-12-18, cause untraced.
 - Finance Merchants: "Pays off a card" dialog tested only; initials-style shop names can read as people; Safari focus ring on Merchants buttons.
@@ -65,6 +59,4 @@ b. The money calendar feed (`.ics`): the owner decides whether amounts go in.
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| One spacing on every page | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,648 tests after merging with the simpler cards; build; Impeccable 0 issues (3 advisories); `check:layout` on 47 pages at 3 widths, and on Finance again after the merge; reviewer (Opus) twice, findings fixed, last fixes not reviewed again; typecheck:functions not run (no Deno, no functions changed); ship-check, graphify and floorplan not run |
-| Three Finance bugs | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; 4,643 tests; build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, 9 findings, 7 fixed and 2 kept as known limits, fixes not reviewed again; typecheck:functions not run (no functions changed) |
-| Simpler cards | 2026-12-23 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,646 tests (merged with the three Finance bugs); build; Impeccable 0 issues (3 advisories); reviewer (Opus) read it once, 4 bugs and the rest fixed, fixes not reviewed again |
+| Every check, and its fixes | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; 4,649 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 47 pages at 5 widths, at both display sizes, 0 faults, Money Hub fixed and checked again after the full run; typecheck:functions and function tests passed in the deploy of `main`, no functions changed since; ship-check, `npm audit`, graphify and floorplan run; review skills (Opus) and reviewer (Opus) once each, findings that matter fixed, the last fixes not reviewed again |

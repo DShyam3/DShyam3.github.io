@@ -1243,6 +1243,7 @@ credit cards align in one row.
 
 The menu offers persistent Standard and Larger display sizes. Larger increases
 text and controls while retaining ordinary browser keyboard navigation.
+Every page fits its window in both, from a 320px phone to a laptop.
 
 Dialogs maintain rounded corners and a gutter at all screen widths. A dialog
 body that scrolls shows a thin scrollbar, which on dialogs with the default

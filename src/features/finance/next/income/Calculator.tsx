@@ -189,7 +189,7 @@ export function Calculator() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4 [container-type:inline-size]">
       <div className="flex flex-wrap items-center gap-2">
         <div role="group" aria-label="Start from" className={cn(SEG_BOX, 'mr-2')}>
           <Seg on={profile === 'standard'} onClick={() => pickProfile('standard')}>Standard</Seg>
@@ -294,7 +294,7 @@ export function Calculator() {
         </p>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 [@container(min-width:40rem)]:grid-cols-3">
         <Card
           label="Where it goes"
           title={`Where ${formatWholeGBP(salary)} goes`}

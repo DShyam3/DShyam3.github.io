@@ -319,7 +319,7 @@ export function MoneyHub() {
         </div>
 
         {mode !== 'offers' && (
-          <div className="grid max-w-xl gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 max-w-xl gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="money-hub-salary">
                 {mode === 'converted' ? 'Annual gross salary' : 'Annual gross (same number in each local currency)'}
@@ -337,7 +337,7 @@ export function MoneyHub() {
           </p>
         )}
 
-        <div className="grid max-w-xl gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 max-w-xl gap-4 sm:grid-cols-2">
           <CityPicker
             id="money-hub-baseline"
             label="Baseline city"
@@ -351,7 +351,7 @@ export function MoneyHub() {
         </div>
 
         <div className="space-y-4 rounded-2xl bg-card p-4 shadow-card">
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <CurrencyPicker id="money-hub-display-currency" label="Comparison currency" value={displayCurrency} onChange={setDisplayCurrency} />
             {needsFx && (
               <>
@@ -364,7 +364,7 @@ export function MoneyHub() {
             )}
           </div>
           {needsFx && rateCurrencies.length > 0 && (
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               {rateCurrencies.map(currency => (
                 <div key={currency} className="space-y-2">
                   <Label htmlFor={`money-hub-rate-${currency}`}>{currency} per 1 {fxAnchor}</Label>
@@ -409,7 +409,7 @@ export function MoneyHub() {
             <p className="pt-3 text-xs text-muted-foreground">
               Employee pension starts at 0%. Auto-enrolment&apos;s minimum is {UK_AUTO_ENROLMENT.minimumEmployeeShare * 100}% of qualifying earnings.
             </p>
-            <div className="grid gap-4 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2 lg:grid-cols-3">
               <div className="space-y-2">
                 <Label htmlFor="money-hub-pension-percent">Employee pension (%)</Label>
                 <Input id="money-hub-pension-percent" type="text" inputMode="decimal" value={pensionPercent} onChange={event => setPensionPercent(event.target.value)} placeholder="0" autoComplete="off" />
@@ -450,7 +450,7 @@ export function MoneyHub() {
         {showsDeOptions && (
           <details className="rounded-2xl bg-card p-4 shadow-card">
             <summary className="cursor-pointer text-sm font-medium">Germany payroll options (age, health fund)</summary>
-            <div className="grid gap-4 pt-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 pt-4 sm:grid-cols-2">
               <div className="flex items-center justify-between gap-3 pt-6">
                 <Label htmlFor="money-hub-de-aged-23">Aged 23 or over (childless care surcharge)</Label>
                 <Switch id="money-hub-de-aged-23" checked={deAged23} onCheckedChange={setDeAged23} />
@@ -472,7 +472,7 @@ export function MoneyHub() {
         )}
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {shown.map(city => {
           const isBaseline = city.id === baseline;
           const difference = compareMoneyHubCity(city.result, city.currency, baselineShown.result, baselineShown.currency, displayCurrency, fx);
@@ -779,7 +779,7 @@ export function MoneyHub() {
           return (
             <div key={jurisdiction.id} className="space-y-4">
               <h4 className="text-sm font-medium">{jurisdiction.name}</h4>
-              <div className="grid gap-4 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 {MONEY_HUB_PROVISION_KINDS.map(group => (
                   <Card key={group.id}>
                     <CardHeader>
@@ -792,7 +792,7 @@ export function MoneyHub() {
                             <h5 className="font-medium text-foreground">{provision.title}</h5>
                             <Badge variant="outline">{MONEY_HUB_ELIGIBILITY_LABELS[provision.eligibilityState]}</Badge>
                           </div>
-                          <dl className="space-y-2 text-xs text-muted-foreground">
+                          <dl className="space-y-2 break-words text-xs text-muted-foreground">
                             <div><dt className="font-medium text-foreground">Statutory baseline</dt><dd>{provision.statutoryEntitlement}</dd></div>
                             <div><dt className="font-medium text-foreground">Employer package</dt><dd>{provision.employerPackageNote}</dd></div>
                             <div><dt className="font-medium text-foreground">Charges and limits</dt><dd>{provision.separateChargesAndLimits}</dd></div>
