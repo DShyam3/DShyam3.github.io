@@ -40,6 +40,7 @@ Updated 2026-12-25. On `main`, except *Last closed*.
 - The pictures round on the owner's real payments, a real iPhone or iPad; the bill card inside Safari itself.
 
 ## Still open, carried forward
+- An account balance or a goal changed while Finance is refreshing is saved, but shows its old figure until the next load. Payments no longer do this.
 - Finance cold loading: one `finance_transaction_snapshot` timeout on 2026-12-18, cause untraced.
 - Finance Merchants: "Pays off a card" dialog tested only; initials-style shop names can read as people; Safari focus ring on Merchants buttons.
 - Finance people and refunds: Unhide and restoring a dismissed refund not pressed live. Saves: a category set during a real bank sync is tested only; Sync after a profile switch; Cash flow's year review failed once. Saving a change date and confirming a transfer not tried live.
