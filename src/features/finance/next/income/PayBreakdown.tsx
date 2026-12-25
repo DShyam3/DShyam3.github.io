@@ -217,7 +217,7 @@ export function PayBreakdown() {
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
           <Link to={pathForIncome('')} className="inline-flex min-h-11 items-center self-start text-sm text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">← Back to overview</Link>
@@ -234,9 +234,9 @@ export function PayBreakdown() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-start gap-4">
+      <div className="flex flex-wrap items-start gap-4 lg:gap-6">
         <section aria-label="Breakdown" className={cn(CARD, 'flex min-w-0 flex-[999_1_620px] flex-col gap-4 p-4 sm:p-6')}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <h2 className="text-base font-bold">From salary to take-home</h2>
             <span className="text-xs text-muted-foreground">{Math.round(breakdownWorkingDays)} days a year · {settings.workingHoursPerDay} h a day</span>
           </div>

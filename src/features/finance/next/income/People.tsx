@@ -300,7 +300,7 @@ export function People() {
   const person = people.find(p => p.key === selected) ?? people[0] ?? null;
 
   return (
-    <div ref={pageRef} tabIndex={-1} className="flex min-w-0 flex-col gap-6 focus:outline-none">
+    <div ref={pageRef} tabIndex={-1} className="flex min-w-0 flex-col gap-4 lg:gap-6 focus:outline-none">
       {(groups.length > 0 || openShares.length > 0) && (
         <div className="flex flex-col gap-4">
           <Label>To match</Label>
@@ -314,7 +314,7 @@ export function People() {
         </p>
       ) : (
         // Panel first in the DOM: above the table when narrow, beside it from 58rem.
-        <div className="grid items-start gap-4 [container-type:inline-size] [@container(min-width:58rem)]:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 [container-type:inline-size] [@container(min-width:58rem)]:grid-cols-[minmax(0,1fr)_22rem]">
           {person && <PersonPanel person={person} onLink={setLinking} panelRef={panelRef} />}
           <section aria-label="People" className={cn(CARD, 'flex min-w-0 flex-col gap-2 p-4 sm:p-6 [container-type:inline-size] [@container(min-width:58rem)]:col-start-1 [@container(min-width:58rem)]:row-start-1')}>
             <div className="flex items-baseline justify-between gap-3">

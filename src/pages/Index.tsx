@@ -280,7 +280,7 @@ const Index = () => {
                   <span className="home-eyebrow-text">Personal Index · London</span>
                 </div>
 
-                <div className="my-2 overflow-hidden">
+                <div className="overflow-hidden">
                   <DotMatrixText
                     text="DHYAN SHYAM"
                     size="lg"
@@ -341,7 +341,7 @@ const Index = () => {
             role="region"
             aria-label="Experience and education"
             data-palette="sky"
-            className="about-pane about-experience ambient-card bg-card/40 backdrop-blur-sm rounded-[1.5rem] p-6 transition-[background-color] duration-200 hover:bg-card/50 flex-1 min-h-0 flex flex-col"
+            className="about-pane about-experience ambient-card bg-card/40 backdrop-blur-sm rounded-[1.5rem] p-4 sm:p-6 transition-[background-color] duration-200 hover:bg-card/50 flex-1 min-h-0 flex flex-col"
             style={{ boxShadow: 'var(--shadow-border)' }}
           >
             <div className="about-experience-heading flex flex-wrap items-center justify-between gap-2 mb-4 w-full shrink-0">
@@ -404,7 +404,7 @@ const Index = () => {
                 />
               </div>
             </div>
-            <div className="border-b border-border/50 mb-6 shrink-0" />
+            <div className="border-b border-border/50 mb-4 shrink-0" />
             <div
               className="about-timeline-grid about-card-scroll app-scroll"
               tabIndex={0}
@@ -412,7 +412,7 @@ const Index = () => {
               aria-label="Experience timeline"
             >
               {expLoading || eduLoading ? (
-                <div className="about-timeline-loading space-y-6">
+                <div className="about-timeline-loading space-y-4 lg:space-y-6">
                   {[...Array(3)].map((_, i) => (
                     <Skeleton key={i} className="h-20 w-full rounded-lg" />
                   ))}
@@ -573,7 +573,7 @@ const Index = () => {
               role="region"
               aria-label="About me"
               data-palette="sage"
-              className="about-pane ambient-card about-intro bg-card/40 backdrop-blur-sm rounded-[1.5rem] p-6 transition-[background-color] duration-200 hover:bg-card/50"
+              className="about-pane ambient-card about-intro bg-card/40 backdrop-blur-sm rounded-[1.5rem] p-4 sm:p-6 transition-[background-color] duration-200 hover:bg-card/50"
               style={{ boxShadow: 'var(--shadow-border)' }}
             >
               <div className="mb-4 w-full overflow-hidden">
@@ -611,7 +611,7 @@ const Index = () => {
               id="about-projects"
               onClick={() => navigate('/projects')}
               data-palette="peach"
-              className="about-pane about-projects ambient-card bg-card/40 backdrop-blur-sm rounded-[1.5rem] p-6 flex flex-col items-center justify-center text-center transition-[background-color] duration-200 hover:bg-card/50 group"
+              className="about-pane about-projects ambient-card bg-card/40 backdrop-blur-sm rounded-[1.5rem] p-4 sm:p-6 flex flex-col items-center justify-center text-center transition-[background-color] duration-200 hover:bg-card/50 group"
               style={{ boxShadow: 'var(--shadow-border)' }}
             >
               <span className="block bg-background/50 p-4 rounded-full mb-4 group-hover:scale-110 transition-transform duration-500">

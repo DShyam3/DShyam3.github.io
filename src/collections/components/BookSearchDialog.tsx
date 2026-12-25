@@ -89,7 +89,7 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
           <DialogTitle className="font-serif">Add Books</DialogTitle>
           <DialogDescription>Search book catalogues and add titles to your reading list.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <Label htmlFor="book-reading-status">Reading status</Label>
             <Select value={status} onValueChange={setStatus}>
@@ -132,7 +132,7 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
                     <p className="text-sm text-muted-foreground">{author}{info.publishedDate && ` · ${info.publishedDate.slice(0, 4)}`}</p>
                     {info.description && <p className="text-sm text-muted-foreground line-clamp-3 leading-relaxed">{info.description}</p>}
                     <Button type="button" variant="outline" size="sm" disabled={isAdded || isPending} aria-label={`${isAdded ? 'Added' : isPending ? 'Adding' : 'Add'} ${info.title}`} onClick={() => void quickAdd(result)}>
-                      {isPending ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : isAdded ? <Check className="h-4 w-4 mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+                      {isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : isAdded ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                       {isPending ? 'Adding...' : isAdded ? 'Added' : 'Add'}
                     </Button>
                   </div>

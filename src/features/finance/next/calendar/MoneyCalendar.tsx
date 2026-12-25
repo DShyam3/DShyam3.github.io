@@ -108,7 +108,7 @@ export function MoneyCalendar({ today, only, unavailable }: {
 
   return (
     <section aria-label="Calendar" className={cn(CARD, 'min-w-0 p-4 [container-type:inline-size] sm:p-6')}>
-      <div className={cn('grid gap-6', !only && '[@container(min-width:56rem)]:grid-cols-[minmax(0,1fr)_20rem] [@container(min-width:56rem)]:gap-8')}>
+      <div className={cn('grid grid-cols-1 gap-4 lg:gap-6', !only && '[@container(min-width:56rem)]:grid-cols-[minmax(0,1fr)_20rem] [@container(min-width:56rem)]:gap-8')}>
         <div className="flex min-w-0 flex-col gap-4">
           <div>
             <MonthHead title={<ThingName thing={keyOf('month', month)}>{monthName(month, today)}</ThingName>} onStep={by => go(addMonths(month, by), null)} ends={[month <= first, month >= last]}>

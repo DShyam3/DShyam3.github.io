@@ -10,13 +10,13 @@ export const QUIET = 't-press inline-flex min-h-11 items-center rounded-full bg-
 export const Est = () => <small className="text-xs font-normal text-muted-foreground"> est.</small>;
 
 /** The page: one column, two from the width Budgets splits at, and more room for the picture on a wide screen. */
-export const PAGE = 'grid min-w-0 items-start gap-4 lg:gap-6 [@container(min-width:46rem)]:grid-cols-2 [@container(min-width:88rem)]:grid-cols-[3fr_2fr]';
+export const PAGE = 'grid grid-cols-1 min-w-0 items-start gap-4 lg:gap-6 [@container(min-width:46rem)]:grid-cols-2 [@container(min-width:88rem)]:grid-cols-[3fr_2fr]';
 
 /** Beside the rows on a screen tall enough for all of it, the picture stays in view while they scroll. */
 export const STAYS = '[@media(min-height:52rem)]:[@container(min-width:46rem)]:sticky [@media(min-height:52rem)]:[@container(min-width:46rem)]:top-[calc(var(--toolbar-h,0px)+1rem)]';
 
 /** Two halves of a row's box: one over the other, or side by side where there is room, so a figure is never far from its name. */
-export const HALVES = 'grid min-w-0 gap-4 [&>*]:min-w-0 [@container(min-width:36rem)]:grid-cols-2 [@container(min-width:36rem)]:gap-8';
+export const HALVES = 'grid grid-cols-1 min-w-0 gap-4 [&>*]:min-w-0 [@container(min-width:36rem)]:grid-cols-2 [@container(min-width:36rem)]:gap-8';
 /** The second half, ruled off from the first while it sits under it. */
 export const SECOND = 'border-t border-border pt-4 [@container(min-width:36rem)]:border-t-0 [@container(min-width:36rem)]:pt-0';
 

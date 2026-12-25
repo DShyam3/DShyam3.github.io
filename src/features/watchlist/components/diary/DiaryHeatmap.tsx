@@ -88,10 +88,10 @@ export function DiaryHeatmap({
   return (
     <section
       aria-label={`Watch activity heatmap for ${year}`}
-      className="rounded-2xl bg-card shadow-card p-4 space-y-4"
+      className="rounded-2xl bg-card shadow-card p-4 sm:p-6 space-y-4"
     >
       {/* Unified header matching DiaryCalendar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="space-y-1">
           {years.length > 1 ? (
             <Popover open={yearPickerOpen} onOpenChange={setYearPickerOpen}>

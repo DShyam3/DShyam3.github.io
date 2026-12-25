@@ -84,7 +84,7 @@ export default function IncomePage() {
   // Money Hub moved to Thoughts; an old bookmark follows it.
   if (pathname.startsWith('/finance/income/money-hub')) return <Navigate to="/thoughts/money-hub" replace />;
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
       {sub === '' && <Overview onEditSetup={onEditSetup} onOpenPayslip={setDetail} />}
       {sub === 'breakdown' && <PayBreakdown />}
       {sub === 'payslips' && <Payslips onOpenPayslip={setDetail} onNewPayslip={() => setSheet('new')} />}

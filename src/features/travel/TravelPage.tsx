@@ -951,7 +951,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
                                                 }}
                                                 className="h-7 px-2 text-xs [@media(pointer:coarse)]:min-h-11"
                                             >
-                                                <Plane className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+                                                <Plane className="h-3.5 w-3.5" aria-hidden="true" />
                                                 Routes{showRoutes ? ` · ${activeRouteData.routes.length}` : ''}
                                             </Button>
                                             {showRoutes && (

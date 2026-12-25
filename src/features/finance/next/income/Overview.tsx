@@ -178,7 +178,7 @@ export function Overview({ onEditSetup, onOpenPayslip }: { onEditSetup: () => vo
       </div>
 
       <section aria-label="Your pay per period" className={cn(CARD, 'flex flex-col gap-4 p-4 sm:p-6')}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <h2 className="text-base font-bold">Your pay, per period</h2>
           <Link to={pathForIncome('breakdown')} className={LINK}>Full breakdown →</Link>
         </div>

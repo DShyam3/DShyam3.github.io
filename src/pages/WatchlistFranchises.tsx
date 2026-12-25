@@ -523,7 +523,7 @@ export default function WatchlistFranchises() {
 
   const toolbar = (
     <div className="watchlist-toolbar space-y-4 py-2">
-      <div className="flex min-w-0 flex-wrap items-center justify-start gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-start gap-x-3 gap-y-2">
         <WatchlistNav current="library" />
         <LibrarySubNav current="franchises" />
         {isAdmin ? (
@@ -661,7 +661,7 @@ export default function WatchlistFranchises() {
     <AppShell title="Watchlist" subtitle="Franchises" toolbar={toolbar}>
       <DismissedContext.Provider value={notInterested}>
         <div className="space-y-8 pb-8 pt-4">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
             <MetricTile
               label="Franchises tracked"
               value={totalCount}
@@ -747,7 +747,7 @@ export default function WatchlistFranchises() {
                   </h2>
                 </div>
               </div>
-              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-flow-dense">
+              <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-flow-dense lg:gap-6">
                 {filteredCustomFranchises.map((group) => {
                   const cardKey = `custom:${group.name}`;
                   return (
@@ -790,7 +790,7 @@ export default function WatchlistFranchises() {
 
           {showCategory('orders') && (
             <section aria-labelledby="orders-heading" className="min-w-0 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
                 <div className="space-y-1">
                   <h2 id="orders-heading" className="flex items-center gap-2">
                     <DotMatrixText text="YOUR VIEWING ORDERS" size="xs" />
@@ -808,7 +808,7 @@ export default function WatchlistFranchises() {
                 </p>
               )}
               {!loading && filteredOrders.length > 0 && (
-                <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-flow-dense">
+                <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-flow-dense lg:gap-6">
                   {filteredOrders.map(({ order, view }) => {
                     const cardKey = `order:${order.id}`;
                     return (
@@ -859,7 +859,7 @@ export default function WatchlistFranchises() {
                 </p>
               )}
               {filteredTvFranchises.length > 0 && (
-                <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-flow-dense">
+                <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-flow-dense lg:gap-6">
                   {filteredTvFranchises.map(({ franchise }) => {
                     const cardKey = `tv:${franchise.key}`;
                     return (
@@ -923,7 +923,7 @@ export default function WatchlistFranchises() {
                 </p>
               )}
               {(filteredFilmUniverses.length > 0 || filteredCollections.length > 0) && (
-                <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-flow-dense">
+                <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-flow-dense lg:gap-6">
                   {filteredFilmUniverses.map(({ universe }) => {
                     const cardKey = `universe:${universe.id}`;
                     return (

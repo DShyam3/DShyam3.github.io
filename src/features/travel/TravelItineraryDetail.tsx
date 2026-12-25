@@ -133,7 +133,7 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
     {item.kind === 'flight' && <p className="text-xs text-muted-foreground">A flight does not record a city visit. Add stays from the city's journal.</p>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     {isAdmin && <div className="flex flex-wrap gap-2">
-      <Button size="sm" variant="outline" disabled={journal.busy} onClick={() => setEditing(true)}><Pencil className="mr-1 h-3 w-3" />{item.trip_id ? 'Edit' : 'Assign to a trip'}</Button>
+      <Button size="sm" variant="outline" disabled={journal.busy} onClick={() => setEditing(true)}><Pencil className="h-3 w-3" />{item.trip_id ? 'Edit' : 'Assign to a trip'}</Button>
       {canAttachTrack && <>
         <input
           ref={trackInputRef}
@@ -144,12 +144,12 @@ export function TravelItineraryDetail({ item, journal, isAdmin, airports, onDele
           onChange={event => { void handleTrackUpload(event.target.files?.[0]); }}
         />
         <Button size="sm" variant="outline" disabled={journal.busy} onClick={() => trackInputRef.current?.click()}>
-          {hasTrack ? <Route className="mr-1 h-3 w-3" /> : <Upload className="mr-1 h-3 w-3" />}
+          {hasTrack ? <Route className="h-3 w-3" /> : <Upload className="h-3 w-3" />}
           {hasTrack ? 'Replace track' : 'Upload track (KML/GPX)'}
         </Button>
         {hasTrack && <Button size="sm" variant="ghost" disabled={journal.busy} onClick={() => { setError(''); journal.saveTrack(item, null).catch(err => setError(err instanceof Error ? err.message : 'Could not clear the track.')); }}>Clear track</Button>}
       </>}
-      <Button size="sm" variant="ghost" disabled={journal.busy} onClick={remove}><Trash2 className="mr-1 h-3 w-3" />Delete</Button>
+      <Button size="sm" variant="ghost" disabled={journal.busy} onClick={remove}><Trash2 className="h-3 w-3" />Delete</Button>
     </div>}
     {editing && isAdmin && <TravelJournalEditor key={`itinerary-${item.id}`} edit={{ table: 'itinerary', row: item }} journal={journal} onClose={() => setEditing(false)} />}
     {isAdmin && deleteDialog}

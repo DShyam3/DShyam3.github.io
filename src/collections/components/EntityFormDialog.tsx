@@ -659,7 +659,7 @@ export function EntityFormDialog<T extends CollectionRow, R>({
             />
           )}
 
-          <div className={config.formLayout === 'wide' ? 'grid gap-4 sm:grid-cols-2' : 'space-y-4'}>
+          <div className={config.formLayout === 'wide' ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : 'space-y-4'}>
             {config.fields.filter((field) => !field.advanced).map(renderField)}
           </div>
           {config.formEnhancement?.({ values, onChange: (picked) => setValues((prev) => ({ ...prev, ...picked })), mode })}
@@ -674,7 +674,7 @@ export function EntityFormDialog<T extends CollectionRow, R>({
         </form>
 
         {/* Actions follow the fields in the shared dialog scroller. */}
-        <div className="flex flex-wrap gap-3 px-6 pb-6">
+        <div className="flex flex-wrap gap-x-3 gap-y-2 px-6 pb-6">
           <Button
             type="button"
             variant="outline"

@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import ts from 'typescript';
 import { expect, it } from 'vitest';
 
 /** Cards are padded one way, so content starts at the same place on every page: DESIGN_SYSTEM.md, Spacing and containers. */
@@ -21,8 +22,12 @@ it('pads every finance card 16px, and 24px once there is room', () => {
   expect(odd(/cn\(CARD,\s*'([^']*)'/g, CARD)).toEqual([]);
 });
 
+/** The small tiles, which keep 16px or less at every width. A card as wide as the page is not one, so each is counted. */
+const TILES = ['components/ui/boarding-pass.tsx: p-4', 'components/ui/stat-spark-card.tsx: p-4', 'features/watchlist/components/diary/YearReviewView.tsx: p-3', 'pages/Dev.tsx: p-4', 'pages/WatchlistFacts.tsx: p-3'];
+
 it('pads a card anywhere else the same, or 16px and less for a small tile', () => {
-  expect(odd(/["'`]((?=[^"'`]*\bbg-card\b)(?=[^"'`]*\brounded-[23]xl\b)[^"'`]*\bshadow-card\b[^"'`]*)["'`]/g, [...CARD, 'p-4', 'p-3'])).toEqual([]);
+  const found = odd(/["'`]((?=[^"'`]*\bbg-card\b)(?=[^"'`]*\brounded-[23]xl\b)[^"'`]*\bshadow-card\b[^"'`]*)["'`]/g, CARD);
+  expect(found.map(card => card.replaceAll('\\', '/')).sort()).toEqual(TILES);
 });
 
 /** Class strings that break a rule, as `file: classes`, so a failure says where to look. */
@@ -48,10 +53,97 @@ it('puts 16px between things stacked on each other, or 8px in a list, and keeps 
   })).toEqual([]);
 });
 
-it('puts 16px after a hairline', () => {
-  expect(broken(classes => classes.includes('border-t') && classes.includes('pt-3')
-    || classes.includes('border-b') && classes.includes('pb-3')
+it('puts 8px above a row that wrapped, not the 12px between the parts of it', () => {
+  expect(broken(classes => classes.includes('flex-wrap') && classes.includes('gap-3'))).toEqual([]);
+});
+
+it('keeps 24px between stacked things for a wide screen', () => {
+  expect(broken(classes => classes.some(name => /^(?:gap|gap-y|space-y|mt|mb)-6$/.test(name))
+    // 32px is for whole sections stacked on each other, never the columns of a grid.
+    || classes.includes('grid') && classes.some(name => /^gap(?:-y)?-[7-9]$/.test(name)))).toEqual([]);
+});
+
+it('pads no card 24px on a phone', () => {
+  expect(broken(classes => classes.some(name => /^(?:surface|ambient|item|shadow)-card$/.test(name)) && classes.some(name => /^p-(?:[5-9]|1\d)$/.test(name)))).toEqual([]);
+});
+
+it('puts 16px after a hairline, or 8px, and nothing between or beyond', () => {
+  expect(broken(classes => classes.includes('border-t') && classes.some(name => /^pt-(?!0$|2$|4$)/.test(name))
+    // 4px under the heading of a list is its own row, so only 12px and what is past 16px.
+    || classes.includes('border-b') && classes.some(name => /^pb-(?:3|[5-9]|1\d)$/.test(name))
     || classes.includes('border-y') && classes.includes('py-3'))).toEqual([]);
+});
+
+it('gives a grid one column on a phone when its columns start wider', () => {
+  expect(broken(classes => classes.includes('grid') && classes.some(name => /:grid-cols-/.test(name)) && !classes.some(name => /^grid-cols-/.test(name)))).toEqual([]);
+  // And where a `cn()` keeps the two in strings of their own.
+  expect(where(({ classes }) => classes.includes('grid') && classes.some(name => /:grid-cols-/.test(name)) && !classes.some(name => /^grid-cols-/.test(name)))).toEqual([]);
+});
+
+/** One JSX element: its tag, the words in its class attributes (every branch of a `cn()`), and the elements right inside it. */
+type El = { at: string; tag: string; classes: string[]; kids: El[]; inCard: boolean };
+const isCard = ({ tag, classes }: El) => /(?:Card|Tile)$/.test(tag) || classes.some(name => /^(?:CARD|surface-card|ambient-card|shadow-card)$/.test(name)) && !classes.includes('rounded-full');
+/** Components with a card in them, so one is known by its name wherever it is used. */
+const drawsCard = new Set<string>();
+const elements = (name: string): El[] => {
+  const source = ts.createSourceFile(name, readFileSync(join(SRC, name), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const all: El[] = [];
+  const visit = (node: ts.Node, parent?: El, listed = false, inside = '') => {
+    if ((ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) && node.name && ts.isIdentifier(node.name)) inside = node.name.text;
+    const open = ts.isJsxElement(node) ? node.openingElement : ts.isJsxSelfClosingElement(node) ? node : null;
+    let next = parent;
+    if (open && open.tagName.getText() !== 'Fragment') {
+      const words = open.attributes.properties
+        .filter((attribute): attribute is ts.JsxAttribute => ts.isJsxAttribute(attribute) && /classname$/i.test(attribute.name.getText()))
+        .flatMap(attribute => attribute.initializer?.getText().match(/[^\s"'`{}(),]+/g) ?? []);
+      next = { at: `${name}:${source.getLineAndCharacterOfPosition(open.getStart()).line + 1}`, tag: open.tagName.getText(), classes: words, kids: [], inCard: !!parent && (parent.inCard || isCard(parent)) };
+      // One drawn by a `.map()` stands for a list of them.
+      parent?.kids.push(...(listed ? [next, next] : [next]));
+      if (/^[A-Z]/.test(inside) && isCard(next)) drawsCard.add(inside);
+      all.push(next);
+    }
+    // What an attribute draws, such as an `icon={<X />}`, is not inside the element.
+    const maps = ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'map';
+    ts.forEachChild(node, child => visit(child, ts.isJsxAttributes(child) ? undefined : next, maps || !open && listed, inside));
+  };
+  visit(source);
+  return all;
+};
+const tree = files.flatMap(elements);
+const where = (breaks: (element: El) => boolean) => tree.filter(breaks).map(element => `${element.at} ${element.classes.join(' ').slice(0, 90)}`);
+
+it('leaves the 8px beside an icon to the button, which has it built in', () => {
+  expect(where(({ tag, kids }) => tag === 'Button' && kids.some(kid => !kid.kids.length && kid.classes.some(name => /^m[rl]-\d/.test(name))))).toEqual([]);
+});
+
+it('takes no 12px step into a component that stacks what is inside it', () => {
+  expect(where(({ tag, classes }) => /^(?:PillCard|Dialog|Sheet|Drawer)Content$|^Card(?:Header|Content|Footer)$/.test(tag)
+    && classes.some(name => /^(?:gap|pt|pb)-3$/.test(name)))).toEqual([]);
+});
+
+it('opens the step between cards to 24px once there is room', () => {
+  const card = (kid: El) => isCard(kid) || drawsCard.has(kid.tag);
+  expect(where(({ classes, kids, inCard }) => !inCard && kids.filter(card).length > 1
+    && classes.some(name => /^(?:gap|space-y)-4$/.test(name)) && !classes.some(name => /^(?:sm|lg):(?:gap|space-y)-6$/.test(name)))).toEqual([]);
+});
+
+it('keeps the same steps in CSS', () => {
+  const sheets = (readdirSync(SRC, { recursive: true }) as string[]).filter(name => name.endsWith('.css'));
+  const found = sheets.flatMap(name => [...readFileSync(join(SRC, name), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{};]+)\{([^{}]*)\}/g)]
+    // A scrollbar's track is drawn, not laid out.
+    .filter(([, selector]) => !selector!.includes('scrollbar'))
+    .filter(([, , body]) => {
+      const value = (property: string) => new RegExp(`(?:^|[;\\s])${property}:\\s*([^;]+)`).exec(body!)?.[1]?.trim();
+      const steps = ['padding', 'padding-block', 'padding-top', 'padding-bottom', 'margin', 'margin-top', 'margin-bottom', 'gap', 'row-gap'].map(value);
+      const between = value('row-gap') ?? value('gap')?.split(/\s/)[0];
+      const stacks = value('flex-direction') === 'column' || value('flex-wrap') === 'wrap' || value('display') === 'grid';
+      const top = value('border-top') && value('padding-top');
+      return steps.some(step => /(?:^|\s)(?:20px|1\.25rem)(?:\s|$)/.test(step ?? ''))
+        || stacks && /^(?:12px|0?\.75rem)$/.test(between ?? '')
+        || !!top && !/^(?:0|0?\.5rem|8px|1rem|16px)$/.test(top);
+    })
+    .map(([, selector]) => `${name}: ${selector!.trim()}`));
+  expect(found).toEqual([]);
 });
 
 it('sizes every min-[] and max-[] in px', () => {

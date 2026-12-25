@@ -66,7 +66,7 @@
 .drp-week {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  margin-top: 12px;
+  margin-top: 8px;
   height: 20px;
   font-size: 0.75rem;
   font-weight: 500;

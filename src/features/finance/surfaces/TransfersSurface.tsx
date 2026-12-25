@@ -68,7 +68,7 @@ export default function TransfersSurface() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 lg:gap-6">
       <div className={cn(CARD, 'flex flex-col gap-1 p-4 sm:p-6')}>
         <p className="text-sm text-muted-foreground">Net position</p>
         <p className={cn(FIGURE, 'text-3xl')}>

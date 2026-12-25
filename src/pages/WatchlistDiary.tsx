@@ -158,7 +158,7 @@ export default function WatchlistDiary() {
   return (
     <AppShell title="Watchlist" subtitle="Diary" toolbar={toolbar}>
       <div className="space-y-4 pb-8 pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <SegmentedControl label="Diary view" options={TABS} value={tab} onChange={setTab} />
           {data && tab === 'diary' && (
             <Button
@@ -192,7 +192,7 @@ export default function WatchlistDiary() {
 
         {data && tab === 'diary' && (
           diaryMode === 'calendar' ? (
-            <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 items-start gap-4 lg:gap-6 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
               <DiaryCalendar
                 days={diary.days}
                 undated={diary.undated}
@@ -225,7 +225,7 @@ export default function WatchlistDiary() {
               )}
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-4 lg:space-y-6">
               {year !== undefined && (
                 <DiaryHeatmap
                   days={diary.days}
@@ -251,7 +251,7 @@ export default function WatchlistDiary() {
 
         {data && tab === 'year' && (
           review && year !== undefined ? (
-            <div className="space-y-6">
+            <div className="space-y-4 lg:space-y-6">
               <label className="flex items-center gap-3 text-sm">
                 <span>Year</span>
                 <Select value={String(year)} onValueChange={(value) => setPickedYear(Number(value))}>

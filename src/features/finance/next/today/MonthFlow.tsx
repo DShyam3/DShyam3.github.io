@@ -68,7 +68,7 @@ export function MonthFlow({ money: flow, faces, today, unavailable }: {
               </span>
             ))}
           </div>
-          <ul className="-mx-2 -mb-2 grid gap-x-6 [@container(min-width:56rem)]:grid-cols-2">
+          <ul className="-mx-2 -mb-2 grid grid-cols-1 gap-x-6 [@container(min-width:56rem)]:grid-cols-2">
             {rows.map(row => {
               const press = cn('flex min-h-14 w-full items-center gap-3 rounded-xl px-2', PRESS);
               const words = (

@@ -107,7 +107,7 @@ export function TravelWrappedDeck({ open, onOpenChange, summary }: TravelWrapped
     value: summary.uniqueStops.toLocaleString('en-GB'),
     comparison: comparison && comparisonText(comparison.stopDelta, comparison.year),
     detail: <>
-      <ul className="flex flex-wrap gap-3">
+      <ul className="flex flex-wrap gap-x-3 gap-y-2">
         {summary.topStops.map(({ stop }) => <li className="flex items-center gap-1 text-xs font-bold" key={stop.key} title={stop.label}>
           {stop.country && <img width="20" height="14" alt={countryName(stop.country)} src={`https://flagcdn.com/w40/${stop.country.toLowerCase()}.png`} className="h-3.5 w-5 rounded-sm object-cover" />}
           {stop.code}

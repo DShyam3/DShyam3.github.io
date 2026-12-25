@@ -91,7 +91,7 @@ export function TravelWrappedView({
         </p>
         {isAdmin && onOpenImport && (
           <Button type="button" variant="outline" size="sm" onClick={onOpenImport} className="[@media(pointer:coarse)]:min-h-11">
-            <Upload className="mr-2 h-4 w-4" aria-hidden="true" />
+            <Upload className="h-4 w-4" aria-hidden="true" />
             Import Flighty CSV
           </Button>
         )}
@@ -100,9 +100,9 @@ export function TravelWrappedView({
   }
 
   return (
-    <div className="min-w-0 space-y-6 pb-6 tabular-nums [container-type:inline-size] [overflow-wrap:anywhere]">
+    <div className="min-w-0 space-y-4 lg:space-y-6 pb-6 tabular-nums [container-type:inline-size] [overflow-wrap:anywhere]">
       {/* Toolbar: Period switcher, optional Mode filter, Play Wrapped, and owner publish toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <Select value={periodValue} onValueChange={setPeriodValue}>
             <SelectTrigger aria-label="Wrapped period" className="h-9 w-auto min-w-[8.5rem] [@media(pointer:coarse)]:min-h-11">
@@ -174,7 +174,7 @@ export function TravelWrappedView({
       ) : (
         <>
           <section className="border-y border-border">
-            <div className="grid items-center gap-6 py-6 [@container(min-width:42rem)]:grid-cols-2">
+            <div className="grid grid-cols-1 items-center gap-4 lg:gap-6 py-6 [@container(min-width:42rem)]:grid-cols-2">
               <div className="min-w-0">
                 <h2 className="text-sm font-bold">{periodLabel(period)} · Distance {flightsOnly ? 'flown' : 'travelled'}</h2>
                 <p className="my-2 text-[clamp(2rem,7cqi,4.75rem)] font-bold leading-tight tracking-tight">
@@ -260,7 +260,7 @@ export function TravelWrappedView({
             )}
           </div>
 
-          <div className="grid gap-x-8 gap-y-6 [@container(min-width:36rem)]:grid-cols-2">
+          <div className="grid grid-cols-1 gap-x-8 gap-y-4 lg:gap-y-6 [@container(min-width:36rem)]:grid-cols-2">
             {summary.topRoutes.length > 0 && (
               <section>
                 <h3 className="border-b border-border pb-4 text-sm font-bold">Top routes</h3>
