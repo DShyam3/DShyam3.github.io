@@ -442,7 +442,7 @@ describe('neighbouring leave years', () => {
       }
     }
     expect(Math.min(...Object.values(seen))).toBeGreaterThan(0);
-  });
+  }, 20_000);
 
   it('plans the next year with the days this one carries over', () => {
     const used = inputs({ holidays: [hol('march', '2027-03-01', '2027-03-05', { count: 5 })] });

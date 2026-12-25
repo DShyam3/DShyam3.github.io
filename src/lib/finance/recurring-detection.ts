@@ -344,6 +344,7 @@ export const coverageAfterEdit = (previous: RecurringBill, next: RecurringBill):
 export const isTransferLike = (row: Pick<MockTransaction, 'category' | 'providerCategory'>): boolean =>
   /\b(transfers?|xfer)\b/i.test(`${row.category} ${row.providerCategory ?? ''}`);
 
+const NONE: ReadonlySet<string> = new Set();
 const isEligiblePayment = (row: MockTransaction, todayDay: number, excludedIds: ReadonlySet<string>): boolean => {
   const day = epochDay(row.date);
   return day !== undefined && day <= todayDay && !excludedIds.has(row.id)
@@ -352,25 +353,46 @@ const isEligiblePayment = (row: MockTransaction, todayDay: number, excludedIds: 
     && !isTransferLike(row);
 };
 
+interface PaymentIndex { today: string; byKey: Map<string, MockTransaction[]>; byName: Map<string, MockTransaction[]> }
+const indexes = new WeakMap<readonly MockTransaction[], PaymentIndex>();
+
+/** A ledger's payments by the keys and names a bill can know them by, worked out once for each list. A changed list is a new one, never the same one edited. */
+const paymentIndex = (transactions: readonly MockTransaction[], today: string): PaymentIndex => {
+  const known = indexes.get(transactions);
+  if (known?.today === today) return known;
+  const index: PaymentIndex = { today, byKey: new Map(), byName: new Map() };
+  const put = (map: Map<string, MockTransaction[]>, key: string, row: MockTransaction) => {
+    const rows = map.get(key);
+    if (rows) rows.push(row); else map.set(key, [row]);
+  };
+  const todayDay = epochDay(today);
+  for (const row of todayDay === undefined ? [] : transactions) {
+    if (!isEligiblePayment(row, todayDay!, NONE)) continue;
+    const name = normalizeName(row.merchant?.trim() || row.name.trim());
+    if (!name) continue;
+    const key = paymentKey(row);
+    put(index.byKey, key, row);
+    put(index.byKey, withPrice(key, pricePence(row)), row);
+    put(index.byName, name, row);
+  }
+  indexes.set(transactions, index);
+  return index;
+};
+
 /** Every observed outflow that matches a bill, newest first. */
 export const recurringPayments = (
   transactions: readonly MockTransaction[],
   bill: RecurringBill,
   today: string,
-  excludedIds: ReadonlySet<string> = new Set(),
+  excludedIds: ReadonlySet<string> = NONE,
 ): MockTransaction[] => {
-  const todayDay = epochDay(today);
-  if (todayDay === undefined) return [];
-  const keys = new Set(detectionKeys(bill.detectionKey));
-  return transactions.filter(row => {
-    if (!isEligiblePayment(row, todayDay, excludedIds)) return false;
-    const name = row.merchant?.trim() || row.name.trim();
-    if (!normalizeName(name)) return false;
-    const accountId = row.bankAccountId || row.accountId;
-    if (keys.size > 0) return keyMatches(keys, row);
-    if (bill.linkedAccountId && bill.linkedAccountId !== accountId) return false;
-    return [bill.name, bill.provider].some(value => !!value && normalizeName(value) === normalizeName(name));
-  }).sort((a, b) => compare(b.date, a.date) || compare(a.id, b.id)
+  const { byKey, byName } = paymentIndex(transactions, today);
+  const keys = detectionKeys(bill.detectionKey);
+  const rows = keys.length > 0
+    ? keys.flatMap(key => byKey.get(key) ?? [])
+    : [bill.name, bill.provider].flatMap(name => (name && byName.get(normalizeName(name))) || [])
+      .filter(row => !bill.linkedAccountId || bill.linkedAccountId === (row.bankAccountId || row.accountId));
+  return [...new Set(rows)].filter(row => !excludedIds.has(row.id)).sort((a, b) => compare(b.date, a.date) || compare(a.id, b.id)
     || a.amount - b.amount || compare(a.merchant ?? '', b.merchant ?? '') || compare(a.name, b.name));
 };
 

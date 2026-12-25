@@ -143,14 +143,15 @@ export function MoneyCalendar({ today, only, unavailable }: {
     if (!leaving.current) navigate(-1);
     leaving.current = true;
   };
-  /** The days are under the dimmed page, so the one that was pressed is found by where it is. */
+  /** The days and the buttons beside the month's name are under the dimmed page, so the one that was pressed is found by where it is. */
   const pressThrough = ({ clientX: x, clientY: y }: { clientX: number; clientY: number }) => {
-    const day = [...page.current!.querySelectorAll<HTMLElement>('[data-day]')].find(el => {
+    const under = [...page.current!.closest('section')!.querySelectorAll<HTMLElement>('[data-day], h2 + div button')].find(el => {
       const at = el.getBoundingClientRect();
       return x >= at.left && x < at.right && y >= at.top && y < at.bottom;
-    })?.dataset.day;
+    });
+    const day = under?.dataset.day;
     byKey.current = false;
-    if (day && day !== picked) go(month, day); else if (picked) close();
+    if (day && day !== picked) go(month, day); else if (picked) close(); else if (!day) under?.click();
   };
   // The dimmed page still takes presses while it fades, with what it was given when it began to.
   const press = useRef(pressThrough);

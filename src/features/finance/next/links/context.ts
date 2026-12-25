@@ -5,8 +5,8 @@ import type { Links, ThingKey } from './things';
 
 /** Saves that live on the Finance page, because more than one section uses them. */
 export interface LinkActions {
-  /** The new list, or what to do to the one there now, for a save that waited for something first. Answers whether it was saved; a failed save says so itself. */
-  updateTransactions: (next: MockTransaction[] | ((now: MockTransaction[]) => MockTransaction[])) => Promise<boolean>;
+  /** The new list, or what to do to the one there now, for a save that waited for something first. Answers whether it was saved, sooner with `now`. */
+  updateTransactions: (next: MockTransaction[] | ((now: MockTransaction[]) => MockTransaction[]), how?: { now: boolean }) => Promise<boolean>;
   toggleRecurringPaid: (id: string, before?: PaidFields) => void;
   editBill: (bill: RecurringBill) => void;
   /** Saves a found repeat as a bill, or as not one, which is never asked again. */

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, calendarParts, epochDay, getDaysInMonth, isoOfEpochDay, isWeekend, localCalendarDay, toISODate } from './dates';
 
+describe('addMonths', () => {
+  it('crosses years both ways, from a month or a day', () => {
+    expect([addMonths('2026-12', 1), addMonths('2026-01', -1), addMonths('2026-03', -14), addMonths('2026-01-31', 1), addMonths('2026-06', 0)])
+      .toEqual(['2027-01', '2025-12', '2025-01', '2026-02', '2026-06']);
+  });
+});
+
 describe('localCalendarDay', () => {
   it('reads a YYYY-MM-DD string as that day, whatever the timezone', () => {
     expect(localCalendarDay('2026-01-01')).toEqual(calendarParts('2026-01-01'));
@@ -16,12 +23,6 @@ describe('localCalendarDay', () => {
     for (const bad of ['2026-02-30', '2026-13-01', '', 'not a date', new Date(Number.NaN)]) {
       expect(localCalendarDay(bad)).toBeUndefined();
     }
-  });
-});
-
-describe('addMonths', () => {
-  it('counts months across a year end', () => {
-    expect([addMonths('2026-12', 1), addMonths('2026-01', -1), addMonths('2026-03', -14)]).toEqual(['2027-01', '2025-12', '2025-01']);
   });
 });
 

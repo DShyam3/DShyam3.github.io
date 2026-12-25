@@ -91,19 +91,18 @@ export function AddHost({ asked, onImportHoldings }: {
   // Not over another open form, which it would cover half filled in.
   const over = useFileDrop(files => { void takeFiles(files); }, () => opened?.what === 'menu' || !document.querySelector('[role="dialog"], [role="alertdialog"]'));
 
-  const add = async (payment: MockTransaction) => {
+  const add = (payment: MockTransaction) => {
     if (noPayments()) return;
-    const saved = updateTransactions([payment, ...mockTransactions]);
     setOpened(null);
-    if (!(await saved)) return;
-    toast({
+    // A save that fails says so itself.
+    void updateTransactions([payment, ...mockTransactions], { now: true }).then(saved => saved && toast({
       title: 'Payment added',
       description: `${payment.name}, ${signedGBP(-payment.amount, true)}, ${dayLabel(payment.date, toISODate(new Date()))}`,
       action: { label: 'Open', onClick: () => openLatest.current(keyOf('payment', payment.id)) },
-    });
+    }));
   };
 
-  const imported = async (saved: Promise<boolean>, count: number) => (await saved) && toast({
+  const imported = (count: number) => toast({
     title: `${count.toLocaleString('en-GB')} ${count === 1 ? 'payment' : 'payments'} added`,
     action: { label: 'File them', onClick: () => goLatest.current(pathForTab('review')) },
   });
@@ -122,7 +121,7 @@ export function AddHost({ asked, onImportHoldings }: {
       <AddPaymentSheet key={`payment-${run}`} day={asked?.day} open={opened?.what === 'payment'} onOpenChange={close} onAdd={add} categories={categories} bankAccounts={bankAccounts} goals={goals} />
       <Suspense fallback={null}>
         {opened?.what === 'statement' && (
-          <StatementImportDialog key={run} open onOpenChange={close} file={opened.file} transactions={mockTransactions} bankAccounts={bankAccounts} formatGBP={formatGBP} onImport={(list, count) => { void imported(updateTransactions(list), count); }} />
+          <StatementImportDialog key={run} open onOpenChange={close} file={opened.file} transactions={mockTransactions} bankAccounts={bankAccounts} formatGBP={formatGBP} onImport={(list, count) => { void updateTransactions(list, { now: true }).then(saved => saved && imported(count)); }} />
         )}
         {opened?.what === 'investment' && (
           <InvestmentImportDialog key={run} open onOpenChange={close} file={opened.file} fileProvider={opened.provider} bankAccounts={bankAccounts} formatGBP={formatGBP} onImport={onImportHoldings} />

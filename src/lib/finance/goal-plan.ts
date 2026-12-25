@@ -7,7 +7,7 @@
  */
 
 import { categoryName } from './budget-carry';
-import { epochDay, isoOfEpochDay } from './dates';
+import { addMonths, epochDay, isoOfEpochDay } from './dates';
 
 export interface PlannedGoal {
   id: string;
@@ -168,8 +168,7 @@ export function plannedMoves({ today, paydays, bankHolidays, total, paidIn, spen
   const moves: PlannedMove[] = [];
   let owed = Math.max(0, pence(spend?.amount ?? 0));
   if (spend && owed > 0) {
-    const first = Number(today.slice(0, 4)) * 12 + Number(today.slice(5, 7)) - 1 + spend.month;
-    moves.push({ date: spend.month <= 0 ? today : `${Math.floor(first / 12)}-${String((first % 12) + 1).padStart(2, '0')}-01`, kind: 'spend', amount: owed / 100 });
+    moves.push({ date: spend.month <= 0 ? today : `${addMonths(today, spend.month)}-01`, kind: 'spend', amount: owed / 100 });
   }
   const months = new Set<string>();
   for (const payday of paydays) {

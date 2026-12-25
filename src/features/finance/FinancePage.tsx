@@ -220,13 +220,13 @@ function FinanceView() {
   // A save that waited must build on the payments there now: a bank sync may have added some meanwhile.
   const latestTransactions = useRef(mockTransactions);
   useEffect(() => { latestTransactions.current = mockTransactions; }, [mockTransactions]);
-  const updateTransactions: LinkActions['updateTransactions'] = next => {
+  const updateTransactions: LinkActions['updateTransactions'] = (next, how) => {
     const list = typeof next === 'function' ? next(latestTransactions.current) : next;
     if (list === latestTransactions.current) return Promise.resolve(true);
     latestTransactions.current = list;
     setMockTransactions(list);
     // Coalesced: the review queue runs on held keys, and each press rewrites the whole array.
-    return saveTransactionsSoon({ list, builtAt: currentLoadGenerations() });
+    return saveTransactionsSoon({ list, builtAt: currentLoadGenerations() }, how?.now ? 0 : undefined);
   };
 
   // Connect/sync lives in a hook because both Home and Wealth offer it (7.2c-i).
@@ -265,8 +265,6 @@ function FinanceView() {
     () => joinSameShop(detectedRecurrings.filter(c => !recurrings.some(b => candidateMatchesBill(c, b)))),
     [detectedRecurrings, recurrings],
   );
-  // Scans the whole ledger once per bill, so it runs only for the tab that
-  // shows it, and not again on every keystroke in the recurring dialogs.
   const paymentEvidence = useRecurringEvidence(activeTab === 'recurrings');
   useEffect(() => {
     setBillCard(null);

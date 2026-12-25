@@ -9,13 +9,14 @@
  * trip to Supabase waits. Each list is built from the one before, so the last
  * holds every earlier edit, and a save writes the rows an edit replaced.
  *
- * Each call answers once the write holding its edit has, with whether it was saved.
- *
  * `registerFlush` lets a load send the pending list before it reads. Without
  * it a refresh inside the window replaced the rows on screen with copies that
  * lacked the pending edits: the next mark was built on those, the pending
  * list holding the earlier marks was thrown away unsent, and a later edit to
  * a row could send its unmarked copy back.
+ *
+ * Each call answers whether the write that held its edit was saved, for
+ * whoever has to say so. One edit by itself has nothing to wait for: `wait` 0.
  */
 
 import { useCallback, useEffect, useRef } from 'react';
@@ -33,7 +34,7 @@ export function useCoalescedSave<T>(
   // The save is captured with the value. `saveRef` follows the latest render,
   // so flushing through it after a profile switch would write one profile's
   // rows under the other's id.
-  const pending = useRef<{ value: T; save: (value: T) => Promise<boolean>; waiting: ((saved: boolean) => void)[] } | null>(null);
+  const pending = useRef<{ value: T; save: (value: T) => Promise<boolean>; told: ((saved: boolean) => void)[] } | null>(null);
 
   const flush = useCallback(() => {
     if (timer.current !== null) {
@@ -41,17 +42,17 @@ export function useCoalescedSave<T>(
       timer.current = null;
     }
     if (pending.current) {
-      const { value, save: pendingSave, waiting } = pending.current;
+      const { value, save: pendingSave, told } = pending.current;
       pending.current = null;
-      const tell = (saved: boolean) => waiting.forEach(answer => answer(saved));
+      const tell = (saved: boolean) => told.forEach(answer => answer(saved));
       pendingSave(value).then(tell, () => tell(false));
     }
   }, []);
 
-  const schedule = useCallback((value: T) => new Promise<boolean>(answer => {
-    pending.current = { value, save: saveRef.current, waiting: [...(pending.current?.waiting ?? []), answer] };
+  const schedule = useCallback((value: T, wait = delayMs) => new Promise<boolean>(answer => {
+    pending.current = { value, save: saveRef.current, told: [...(pending.current?.told ?? []), answer] };
     if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(flush, delayMs);
+    timer.current = window.setTimeout(flush, wait);
   }), [delayMs, flush]);
 
   useEffect(() => registerFlush?.(flush), [registerFlush, flush]);

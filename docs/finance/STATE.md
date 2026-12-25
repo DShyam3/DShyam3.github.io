@@ -1,12 +1,16 @@
 # Finance state
 Updated 2026-12-25. Everything below is on `main`.
 
-## Last closed: tidy-up and the review points (on `main` with the owner's yes)
-- "Payment added" and "N payments added" show once the save is confirmed; a failed save shows only its own message.
-- A payment added or filed while Finance was refreshing could be lost, an old fault: the load now reads payments again if one was saved meanwhile (`readPastSaves`).
-- Bills are matched to payments once for the page and the card over it (`matchBills`). One `addMonths`, in `src/lib/finance/dates.ts`.
+## Last closed: tidy-up (on `main` with the owner's yes)
+- A payment added or filed while Finance was refreshing could be lost, an old fault: the load now reads payments again if one was saved meanwhile (`readPastSaves`, `profile-load.ts`).
 - `FinanceDataContext.tsx` 3,704 to about 2,740 lines: list reads and writes moved to `finance-list-reads.ts` and `finance-list-writes.ts`. The load and save core stays whole on purpose.
 - Not checked: any of this against the real database.
+
+## Before that: small fixes (on `main` with the owner's yes)
+- "Payment added" and "N payments added" show only once the save is confirmed (`useCoalescedSave` now answers); a failed save shows only its own notice.
+- Bills are matched to payments through one index per ledger (`paymentIndex` in `recurring-detection.ts`), so Safe to spend's second use costs nothing. 30 bills on 8,000 invented rows: 490 ms before, 19 ms the first time, 0.1 ms after; same rows as before in 3,600 random cases.
+- Calendar: a month arrow or Today pressed while a day is still closing is taken; the dimmed page passes the press on, because the bubble keeps the page locked until it has gone. One `addMonths`, in `dates.ts`. Two slow tests have 20 s.
+- Not tried: a statement import's notice in a browser, the site with the owner's rows, a real iPhone or iPad.
 
 ## Before that: the owner's five points from the iPad (on `main` with the owner's yes)
 - Subscriptions the detector missed. A known shop's payments with no rhythm under one name are now sorted by price (`shared-name.ts`), and followed when the name, card or price changes a month later on about the same day. Keys may hold a price, always what the bank took (`bankAmount`); one with `!` before it was unticked by hand. `followBills` adds newer names to a saved bill when it is read, never one another bill has; nothing is written. A lifecycle is now one subscription, not one shop. On the owner's rows, replayed off the site: both missing ones are found, and a payment that went up is followed.
@@ -41,10 +45,11 @@ Updated 2026-12-25. Everything below is on `main`.
 ## Still open, carried forward
 - An account balance or a goal changed while Finance is refreshing is saved, but shows its old figure until the next load. Payments no longer do this.
 - Finance cold loading: one `finance_transaction_snapshot` timeout on 2026-12-18, cause untraced.
-- Finance Merchants: "Pays off a card" dialog tested only; initials-style shop names can read as people; Safari focus ring on Merchants buttons.
+- Finance Merchants: "Pays off a card" dialog tested only; buttons not looked at in Safari.
 - Finance people and refunds: Unhide and restoring a dismissed refund not pressed live. Saves: a category set during a real bank sync is tested only; Sync after a profile switch; Cash flow's year review failed once. Saving a change date and confirming a transfer not tried live.
 - Income: Re-read PDFs not run; a real rate not saved; iOS Safari and the phone drawer; "Use the PDF's values" for the owner to decide.
-- Two settings columns are unread since the cards were simplified; drop them with a later migration. Migrations: `20261221120000` needs `supabase migration up --local`; `20261221205705` (snapshot holdings, import guards) not run on hosted.
+- Migrations: every one is on hosted (listed 2026-12-25). The import guards of `20261221205705` were not tried there.
+- Two settings columns are unread since the cards were simplified; drop them with a later migration.
 - Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top shops on Shops.
 - Bills: two services of one brand, one ending before the other starts, join as one suggestion (the ticks undo it); the `detection_key` comment in `40_finance.sql` still says one key, so correct it with the next migration.
 - Not yet tried: real payslip and broker files through Add; a half or sick day from the new calendar; a statement import; a transfer on Between profiles.
@@ -56,6 +61,6 @@ b. The money calendar feed (`.ics`): the owner decides whether amounts go in.
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| Tidy-up, merged with the iPad points | 2026-12-25 | See `docs/site/STATE.md` |
+| Tidy-up, merged with the small fixes | 2026-12-25 | See `docs/site/STATE.md` |
+| The small fixes | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,793 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on `/finance` at 5 widths and both display sizes, through a stand-in for Playwright, 0 faults; adding a payment and the calendar presses tried in Chrome; reviewer (Opus) found no bug and four tidy-ups, done but not reviewed again |
 | The five points | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,790 tests (two slow ones timed out with everything running at once, and pass alone); build; Impeccable 0 issues (3 advisories); `check:layout` on `/finance` and `/travel` at 5 widths and both display sizes, through a stand-in for Playwright, 0 faults after two overlaps were fixed (a long shop name on Spending, "November" against Today on the calendar); reviewer (Opus) found 12 points, 11 fixed, one kept as a known limit above; the fixes were not reviewed again |
-| Tax history, calendar, credit, twelve points, pages remember | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,753 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 47 pages at 3 widths through a stand-in for Playwright (16 long pages not pressed to the end); reviewer (Opus) on each part, findings fixed, the last five fixes tried in Chrome but not reviewed again |
