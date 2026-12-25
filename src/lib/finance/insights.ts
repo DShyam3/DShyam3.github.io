@@ -137,7 +137,7 @@ export function deriveFinanceInsights(
     if (latestChange && latestChange.deltaPercent > 5) {
       const changeDay = epochDay(latestChange.changedOn);
       if (changeDay !== undefined && todayDay - changeDay <= 120) {
-        const fingerprint = `insight:hike:${sub.slug}:${latestChange.changedOn}`;
+        const fingerprint = `insight:hike:${sub.id}:${latestChange.changedOn}`;
         if (!dismissedFingerprints.has(fingerprint)) {
           insights.push({
             code: 'subscription_price_hike',
@@ -161,7 +161,7 @@ export function deriveFinanceInsights(
       && sub.daysUntilRenewal <= 14
       && sub.nextExpectedDate
     ) {
-      const fingerprint = `insight:annual:${sub.slug}:${sub.nextExpectedDate}`;
+      const fingerprint = `insight:annual:${sub.id}:${sub.nextExpectedDate}`;
       if (!dismissedFingerprints.has(fingerprint)) {
         insights.push({
           code: 'annual_renewal_soon',

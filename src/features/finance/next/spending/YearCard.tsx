@@ -34,16 +34,16 @@ export function YearCard({ year, months, today }: { year: number; months: readon
     }).series,
     [bankAccounts, mockTransactions, investmentHoldings, debts, netWorthHistory, today],
   );
-  const subscriptionSlugs = useMemo(
-    () => new Set(detectSubscriptionLifecycles(subscriptionPayments(ledger), today).subscriptions.map(s => s.slug)),
+  const subscriptionPaymentIds = useMemo(
+    () => new Set(detectSubscriptionLifecycles(subscriptionPayments(ledger), today).subscriptions.flatMap(s => s.paymentIds)),
     [ledger, today],
   );
   const review = useMemo(
     () => financeYearReview({
       year, today, ledger: categoryLedger, payments: ledger, netWorthSeries: series,
-      subscriptionSlugs, cardAccountIds: cardAccountIdsOf(bankAccounts), dismissed: dismissedSuggestions,
+      subscriptionPaymentIds, cardAccountIds: cardAccountIdsOf(bankAccounts), dismissed: dismissedSuggestions,
     }),
-    [year, today, categoryLedger, ledger, series, subscriptionSlugs, bankAccounts, dismissedSuggestions],
+    [year, today, categoryLedger, ledger, series, subscriptionPaymentIds, bankAccounts, dismissedSuggestions],
   );
 
   const best = bestMonth(months);

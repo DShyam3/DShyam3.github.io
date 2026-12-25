@@ -1,0 +1,153 @@
+import { describe, expect, it } from 'vitest';
+import { expectedRepeats } from './expected-repeats';
+import { bankNames, billLikeCandidate, candidateMatchesBill, detectionKeys, detectRecurringPayments, draftFromCandidate, followBills, joinDetectionKeys, joinSameShop, recurringPaymentKey, recurringPayments } from './recurring-detection';
+import { subscriptionsByPrice } from './shared-name';
+import { detectSubscriptionLifecycles } from './subscription-lifecycle';
+import { applyTransactionNetting } from './tx-netting';
+import type { MockTransaction, RecurringBill } from './types';
+
+const TODAY = '2026-12-12';
+let n = 0;
+const paid = (name: string, amount: number, dates: string[], accountId = 'card'): MockTransaction[] =>
+  dates.map(date => ({ id: `t${++n}`, name, amount, date, accountId, category: '', isReviewed: true }));
+const on = (day: number, from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `2026-${String(from + i).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
+const STORE = 'Apple / iTunes';
+
+// Made up: music goes from a student price to the full one, storage stops, and one film is bought in between.
+const music = [...paid(STORE, 4, on(7, 4, 10)), ...paid(STORE, 7.5, ['2026-11-07'])];
+const storage = [...paid(STORE, 2, ['2026-05-21', '2026-06-22']), ...paid(STORE, 2, on(21, 7, 9))];
+const store = [...music, ...storage, ...paid(STORE, 13, ['2026-08-02'])];
+// The town after the name changes, and so does the card. The bigger one is not part of it.
+const chat = [
+  ...paid('OPENAI *CHATGPT SUBSCR LEEDS GB', 9, ['2026-07-03', '2026-08-03'], 'old'),
+  ...paid('OPENAI *CHATGPT SUBSCR YORK GB', 9, ['2026-09-03', '2026-10-05']),
+  ...paid('OPENAI *CHATGPT SUBSCR BATH GB', 9, ['2026-11-04']),
+  ...paid('OPENAI YORK GB', 40, ['2026-09-19']),
+];
+
+describe('one name, several subscriptions', () => {
+  const found = joinSameShop(detectRecurringPayments(store, TODAY));
+
+  it('tells them apart by price and day, and follows one through a new price', () => {
+    expect(found.map(c => [c.amount, c.frequency, c.lastPaidDate, c.stale, c.payments.length]).sort()).toEqual([
+      [2, 'monthly', '2026-09-21', true, 5],
+      [7.5, 'monthly', '2026-11-07', false, 8],
+    ]);
+  });
+
+  it('gives each bill its own payments, and names them by price', () => {
+    const [full, small] = [found.find(c => c.amount === 7.5)!, found.find(c => c.amount === 2)!];
+    const bill: RecurringBill = { ...draftFromCandidate(full), id: 'music' };
+    expect(bill.name).toBe('Apple');
+    expect(recurringPayments(store, bill, TODAY).map(tx => tx.id).sort()).toEqual(music.map(tx => tx.id).sort());
+    expect(bankNames(bill.detectionKey, music)).toMatchObject([{ name: `${STORE}, £7.50`, count: 1 }, { name: `${STORE}, £4.00`, count: 7 }]);
+    expect([candidateMatchesBill(full, bill), candidateMatchesBill(small, bill)]).toEqual([true, false]);
+    expect(billLikeCandidate(small, [bill], new Map([['music', music]]))).toBeUndefined();
+  });
+
+  it('knows its payments whether or not a share of each was paid back', () => {
+    const plan = [...paid(STORE, 16, on(7, 5, 11)), ...paid(STORE, 3, ['2026-06-20', '2026-08-02'])];
+    const shares = paid('Example Person', -8, on(9, 5, 10));
+    const net = applyTransactionNetting([...plan, ...shares], shares.map((tx, i) => ({ parentTransactionId: plan[i]!.id, inflowTransactionId: tx.id, kind: 'reimbursement' as const })));
+    const [whole, less] = [plan, net].map(rows => detectRecurringPayments(rows, TODAY));
+    expect(less!.map(c => c.key)).toEqual(whole!.map(c => c.key));
+    const bill: RecurringBill = { ...draftFromCandidate(whole![0]!), id: 'plan' };
+    expect(recurringPayments(net, bill, TODAY)).toHaveLength(7);
+  });
+
+  it('stays hidden where the whole name was turned down', () => {
+    const no: RecurringBill = { id: 'no', name: 'Apple', amount: 1, dueDate: 1, isPaid: false, frequency: 'monthly', status: 'dismissed', detectionKey: recurringPaymentKey(STORE, 'card') };
+    expect(found.every(c => candidateMatchesBill(c, no))).toBe(true);
+  });
+
+  it('lists what is still paid, and what was cancelled, as subscriptions of their own', () => {
+    const { subscriptions, monthlyBurn } = detectSubscriptionLifecycles(store, TODAY);
+    expect(subscriptions.map(s => [s.canonicalName, s.status, s.currentAmount])).toEqual([['Apple', 'active', 7.5], ['Apple', 'cancelled', 2]]);
+    expect(monthlyBurn).toBe(7.5);
+    expect(new Set(subscriptions.map(s => s.id)).size).toBe(2);
+    expect(subscriptions.flatMap(s => s.paymentIds).sort()).toEqual([...music, ...storage].map(tx => tx.id).sort());
+    expect(subscriptions[0]!.priceHistory).toMatchObject([{ from: 4, to: 7.5, changedOn: '2026-11-07' }]);
+  });
+});
+
+describe('one subscription, several names', () => {
+  it('is followed from town to town and card to card', () => {
+    const [one, ...rest] = detectRecurringPayments(chat, TODAY);
+    expect(rest).toEqual([]);
+    expect(one).toMatchObject({ amount: 9, frequency: 'monthly', lastPaidDate: '2026-11-04', stale: false, accountId: 'card' });
+    expect(one!.payments).toHaveLength(5);
+    expect(detectionKeys(one!.key)).toHaveLength(3);
+    expect(draftFromCandidate(one!).name).toBe('OpenAI');
+    expect(detectSubscriptionLifecycles(chat, TODAY).subscriptions).toMatchObject([{ canonicalName: 'OpenAI', status: 'active', currentAmount: 9, paymentCount: 5 }]);
+  });
+
+  it('is expected again next month', () => {
+    const next = expectedRepeats({ today: TODAY, payments: chat, ownMoney: new Set(), cardPayments: new Map(), accounts: [], bills: [], paid: new Map() });
+    expect(next.map(r => [r.bill.name, r.bill.amount])).toEqual([['OpenAI', 9]]);
+  });
+
+  it('keeps its bill the month the name, card or price changes', () => {
+    const first = detectRecurringPayments(chat.filter(tx => tx.date < '2026-10-01'), '2026-10-01');
+    const bill: RecurringBill = { ...draftFromCandidate(first[0]!), id: 'chat' };
+    expect(recurringPayments(chat, bill, TODAY)).toHaveLength(4);
+    const [followed] = followBills([bill], detectRecurringPayments(chat, TODAY));
+    expect(recurringPayments(chat, followed!, TODAY)).toHaveLength(5);
+    // Nothing new: the same bill, and an older name taken off by hand stays off.
+    expect(followBills([followed!], detectRecurringPayments(chat, TODAY))[0]).toBe(followed);
+    const fewer = { ...followed!, detectionKey: JSON.stringify(detectionKeys(followed!.detectionKey).slice(1)) };
+    expect(followBills([fewer], detectRecurringPayments(chat, TODAY))[0]).toBe(fewer);
+    const byHand: RecurringBill = { id: 'x', name: 'Rent', amount: 1, dueDate: 1, isPaid: false, frequency: 'monthly' };
+    expect(followBills([byHand], detectRecurringPayments(chat, TODAY))[0]).toBe(byHand);
+  });
+
+  it('leaves a name taken off by hand off, and lists it so it can go back on', () => {
+    const found = detectRecurringPayments(chat, TODAY);
+    const [newest, ...older] = detectionKeys(found[0]!.key).reverse();
+    const bill: RecurringBill = { ...draftFromCandidate(found[0]!), id: 'chat', detectionKey: joinDetectionKeys(older, [newest!, ...older]) };
+    expect(detectionKeys(bill.detectionKey)).toEqual(older);
+    expect(followBills([bill], found)[0]).toBe(bill);
+    expect(bankNames(bill.detectionKey, chat).map(name => name.key)).toContain(newest);
+    expect(followBills([{ ...bill, detectionKey: joinDetectionKeys(older) }], found)[0]!.detectionKey).toContain('bath');
+  });
+
+  it('gives one payment to one bill, the active one first', () => {
+    const found = detectRecurringPayments(chat, TODAY);
+    const [leeds, york, bath] = detectionKeys(found[0]!.key);
+    const bill = (id: string, key: string, status: RecurringBill['status'] = 'active'): RecurringBill => ({ ...draftFromCandidate(found[0]!), id, status, detectionKey: key });
+    const two = followBills([bill('a', leeds!), bill('b', york!)], found);
+    expect(two.map(b => detectionKeys(b.detectionKey))).toEqual([[leeds], [york, bath]]);
+    const stopped = followBills([bill('old', leeds!, 'inactive'), bill('now', leeds!)], found);
+    expect(stopped.map(b => detectionKeys(b.detectionKey).length)).toEqual([1, 3]);
+  });
+
+  it('is followed out of a name that had its own rhythm', () => {
+    const rows = [...paid('OPENAI *CHATGPT SUBSCR LEEDS GB', 9, on(3, 5, 9)), ...paid('OPENAI *CHATGPT SUBSCR YORK GB', 9, on(3, 10, 11), 'new')];
+    const [one, ...rest] = detectRecurringPayments(rows, TODAY);
+    expect(rest).toEqual([]);
+    expect(one).toMatchObject({ accountId: 'new', stale: false });
+    expect(one!.payments).toHaveLength(7);
+  });
+});
+
+describe('what is not a subscription', () => {
+  const none = (rows: MockTransaction[]) => expect(subscriptionsByPrice(rows)).toEqual([]);
+
+  it('leaves out one price paid on any day, a price paid twice, and groceries', () => {
+    none(paid(STORE, 2, ['2026-05-02', '2026-06-10', '2026-06-28', '2026-07-15', '2026-08-23', '2026-09-08']));
+    none(paid(STORE, 2, on(7, 5, 6)));
+    none(paid('TESCO STORES 2891', 3.4, on(7, 5, 11)));
+    none(paid('NANDOS LEEDS', 12.5, on(7, 5, 11)));
+  });
+
+  it('leaves out names no brand list knows, which may be a friend', () => {
+    none([...paid('Example Person', 20, on(7, 5, 11)), ...paid('Example Person', 35, on(16, 5, 11))]);
+  });
+
+  it('does not take a much dearer payment, or one on another day, for a new price', () => {
+    const rows = paid(STORE, 4, on(7, 4, 10));
+    expect(subscriptionsByPrice([...rows, ...paid(STORE, 90, ['2026-11-07'])])[0]).toHaveLength(7);
+    expect(subscriptionsByPrice([...rows, ...paid(STORE, 5, ['2026-11-11'])])[0]).toHaveLength(7);
+    // The same price, a few days late, comes before another on the day.
+    expect(subscriptionsByPrice([...rows, ...paid(STORE, 5, ['2026-11-07']), ...paid(STORE, 4, ['2026-11-10'], 'new')])[0]!.at(-1)).toMatchObject({ amount: 4, date: '2026-11-10' });
+  });
+});

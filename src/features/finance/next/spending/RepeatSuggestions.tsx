@@ -26,6 +26,12 @@ export interface RepeatSuggestionsProps {
   onJoin: (candidate: RecurringCandidate, other: RecurringCandidate) => void;
 }
 
+/** What was joined into one suggestion: the bank's names for it, else the prices of one name, else the accounts it left. */
+const partsText = (parts: readonly RecurringCandidate[]): string => {
+  const [names, prices] = [new Set(parts.map(part => part.name)).size, new Set(parts.map(part => part.amount)).size];
+  return names > 1 ? `, ${names} names` : prices > 1 ? `, ${prices} prices` : `, ${parts.length} accounts`;
+};
+
 /** Payments that repeat and are not a bill yet. Ones still being paid come first; the rest fold away. */
 export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, busy, formatGBP, onAdd, onDismiss, onLink, onJoin }: RepeatSuggestionsProps) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -72,7 +78,7 @@ export function RepeatSuggestions({ candidates, likeBill, bills, unavailable, bu
         </div>
         <div className="flex flex-wrap items-center gap-x-4 pl-12">
           <button type="button" aria-expanded={open} onClick={() => setHistory(open ? null : candidate.key)} className={cn(LINK, 'text-xs')}>
-            {candidate.payments.length} payments{candidate.parts ? `, ${candidate.parts.length} names` : ''}
+            {candidate.payments.length} payments{candidate.parts ? partsText(candidate.parts) : ''}
           </button>
           {(linkable.length > 0 || others.length > 0) && (
             <DropdownMenu>

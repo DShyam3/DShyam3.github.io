@@ -56,7 +56,7 @@ describe('monthTotal', () => {
 });
 
 describe('monthLists', () => {
-  const NONE = { ledger: [], subscriptions: new Set<string>() };
+  const NONE = { ledger: [], repeated: new Set<string>() };
   const spent = (id: string, date: string, amount: number, name = 'Corner Hardware') => ({ id, date, amount, name });
   const brief = (rows: { date: string; thing: string | null; look: string }[]) => rows.map(r => [r.date.slice(8), r.thing, r.look]);
 
@@ -75,7 +75,7 @@ describe('monthLists', () => {
   it('adds subscriptions with no bill to a month that is over, by date, and lists each payment once', () => {
     const days = [day('2026-11-05', { bills: [bill('rent', 900, 'paid', 'rent-tx')] }), day('2026-11-24', { pay: { amount: 2000, landed: true, payslipId: 'p1' } })];
     const ledger = [spent('rent-tx', '2026-11-05', 900, 'Example Lettings'), spent('sub', '2026-11-02', 9, 'Example Stream'), spent('sofa', '2026-11-09', 300)];
-    const lists = monthLists(days, '2026-11', TODAY, { ledger, subscriptions: new Set([shopId('Example Stream'), shopId('Example Lettings')]) });
+    const lists = monthLists(days, '2026-11', TODAY, { ledger, repeated: new Set(['sub', 'rent-tx']) });
     expect(lists.coming).toEqual([]);
     expect(brief(lists.been)).toEqual([['02', 'payment:sub', 'paid'], ['05', 'bill:rent', 'paid'], ['24', 'payslip:p1', 'pay']]);
     expect(brief(lists.largest)).toEqual([['09', 'payment:sofa', 'paid']]);
@@ -128,7 +128,7 @@ describe('what usually comes', () => {
   });
 
   it('is listed with what is coming, and in its day, and read out', () => {
-    const rows = monthLists([on({ expected: [card, stream, fee] })], '2027-01', TODAY, { ledger: [], subscriptions: new Set() }).coming;
+    const rows = monthLists([on({ expected: [card, stream, fee] })], '2027-01', TODAY, { ledger: [], repeated: new Set() }).coming;
     expect(rows.map(r => [r.thing, r.name, r.amount, r.look])).toEqual([
       ['account:card1', 'Example Card', 120, 'card'], ['payment:Example Stream-tx', 'Example Stream', 9, 'repeat'], ['payment:Example Fee-tx', 'Example Fee', 5, 'back'],
     ]);

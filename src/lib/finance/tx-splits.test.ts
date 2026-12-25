@@ -122,8 +122,8 @@ describe('applyTransactionSplits', () => {
     const ledger = [row('a', 64.2), row('b', 3)];
     const result = applyTransactionSplits(ledger, splitOf(41.7, 22.5));
     expect(result).toEqual([
-      { ...ledger[0], id: 'a#1', partOf: 'a', category: 'Category 1', amount: 41.7 },
-      { ...ledger[0], id: 'a#2', partOf: 'a', category: 'Category 2', amount: 22.5 },
+      { ...ledger[0], id: 'a#1', partOf: 'a', category: 'Category 1', amount: 41.7, bankAmount: 64.2 },
+      { ...ledger[0], id: 'a#2', partOf: 'a', category: 'Category 2', amount: 22.5, bankAmount: 64.2 },
       ledger[1],
     ]);
     expect(result[2]).toBe(ledger[1]);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BankAccount, MockTransaction } from '../../finance-types';
 import {
   filterAddress, filterPayments, guessedCategories, monthRange, needsCategory, paymentDays, paymentMonths, paymentRows,
-  refundChoices, shopId, wholeMonth, type PaymentFilter,
+  refundChoices, shopId, wholeMonth, wholeYear, yearRange, type PaymentFilter,
 } from './activity-model';
 import { justThis } from './spending-model';
 
@@ -80,6 +80,12 @@ describe('months', () => {
     expect(wholeMonth('2026-12-01', '2026-12-31')).toBe('2026-12');
     expect(wholeMonth('2026-12-01', '2026-12-30')).toBeNull();
     expect(wholeMonth(null, null)).toBeNull();
+  });
+  it('knows a whole year from any other range', () => {
+    expect(wholeYear(...(Object.values(yearRange('2026')) as [string, string]))).toBe('2026');
+    expect(wholeYear('2025-01-01', '2026-12-31')).toBeNull();
+    expect(wholeYear('2026-01-01', '2026-12-30')).toBeNull();
+    expect(wholeYear(null, '2026-12-31')).toBeNull();
   });
 });
 

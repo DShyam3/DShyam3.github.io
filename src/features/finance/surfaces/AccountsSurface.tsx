@@ -19,24 +19,18 @@ import MembershipsSection from '../components/MembershipsSection';
 import { useFinanceData } from '../FinanceDataContext';
 import { pounds } from '../next/accounts/accounts-model';
 import { Onward } from '../next/accounts/BankList';
-import { CashStrip } from '../next/accounts/CashStrip';
 import { CreditOverview } from '../next/credit/CreditOverview';
 import { CARD, ROW } from '../next/ui';
 import { pathForTab } from '../surfaces';
 
 export default function AccountsSurface() {
-  const { bankAccounts, unloaded } = useFinanceData();
+  const { unloaded } = useFinanceData();
 
   return (
     <div className="flex min-w-0 flex-col gap-4 [container-type:inline-size] lg:gap-6">
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 lg:gap-6 [@container(min-width:60rem)]:grid-cols-[26rem_minmax(0,1fr)] [@container(min-width:60rem)]:grid-rows-[auto_1fr]">
-        {/* With no accounts to read, both would state £0 as fact. */}
-        {!unloaded.includes('bank_accounts') && (
-          <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
-            <HistoricalNetWorthCard />
-            {bankAccounts.length > 0 && <CashStrip />}
-          </div>
-        )}
+        {/* With no accounts to read, it would state £0 as fact. */}
+        {!unloaded.includes('bank_accounts') && <HistoricalNetWorthCard />}
         <div className="min-w-0 [@container(min-width:60rem)]:col-start-2 [@container(min-width:60rem)]:row-span-2 [@container(min-width:60rem)]:row-start-1"><BankAccountsSection /></div>
         <More />
       </div>

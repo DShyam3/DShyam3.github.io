@@ -63,11 +63,11 @@ export function MonthFlow({ money: flow, faces, today, unavailable, children }: 
             <span className={cn(FIGURE, 'text-3xl text-foreground')}>{formatWholeGBP(moneyIn)}</span>
             {moneyIn === 0 ? 'in, none seen yet' : flow.expected > 0 ? `in, ${formatWholeGBP(flow.expected)} of it to come` : 'in'}
           </button>
-          <div aria-hidden="true" className="flex h-5 gap-1 overflow-hidden rounded-full">
+          {/* Each part has its own ends and a least width: clipped to one shape, a small first part was a sliver of its corner. */}
+          <div aria-hidden="true" className="flex h-5 gap-1">
             {rows.filter(row => !row.bad).map(row => (
-              <span key={row.label} className="flex min-w-1" style={{ flex: `${row.gone + row.toCome} 1 0` }}>
-                <span className={row.tone[0]} style={{ flex: `${row.gone} 1 0` }} />
-                <span className={row.tone[1]} style={{ flex: `${row.toCome} 1 0` }} />
+              <span key={row.label} className="flex min-w-6 overflow-hidden rounded-full" style={{ flex: `${row.gone + row.toCome} 1 0` }}>
+                {[row.gone, row.toCome].map((amount, i) => amount > 0 && <span key={row.tone[i]} className={cn('min-w-3', row.tone[i])} style={{ flex: `${amount} 1 0` }} />)}
               </span>
             ))}
           </div>

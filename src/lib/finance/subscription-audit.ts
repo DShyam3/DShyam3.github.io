@@ -9,6 +9,7 @@ import { epochDay } from './dates';
 import type { SubscriptionFrequency, SubscriptionLifecycle } from './subscription-lifecycle';
 
 export interface SubscriptionPriceRise {
+  id: string;
   slug: string;
   canonicalName: string;
   frequency: SubscriptionFrequency;
@@ -27,6 +28,7 @@ export interface SubscriptionPriceRise {
 }
 
 export interface SubscriptionCostShare {
+  id: string;
   slug: string;
   canonicalName: string;
   frequency: SubscriptionFrequency;
@@ -83,6 +85,7 @@ export const auditSubscriptions = (
     const to = s.currentAmount;
     if (!(to > from) || from <= 0) continue;
     priceRises.push({
+      id: s.id,
       slug: s.slug,
       canonicalName: s.canonicalName,
       frequency: s.frequency,
@@ -99,6 +102,7 @@ export const auditSubscriptions = (
   const annualTotal = round2(live.reduce((n, s) => n + s.annualisedCost, 0));
   const byYearlyCost = live
     .map(s => ({
+      id: s.id,
       slug: s.slug,
       canonicalName: s.canonicalName,
       frequency: s.frequency,

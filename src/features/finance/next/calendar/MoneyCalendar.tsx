@@ -84,8 +84,10 @@ export function MoneyCalendar({ today, only, unavailable }: {
   }));
   const everyday = useMemo(() => ({
     ledger: withoutSavings(spendingLedger, budgetCategories),
-    subscriptions: new Set(detectSubscriptionLifecycles(subscriptionPayments(spendingLedger), today).subscriptions.map(s => s.slug)),
-    repeated: new Set(links().repeats().flatMap(repeat => repeat.candidate.payments.map(tx => tx.id))),
+    repeated: new Set([
+      ...detectSubscriptionLifecycles(subscriptionPayments(spendingLedger), today).subscriptions.flatMap(s => s.paymentIds),
+      ...links().repeats().flatMap(repeat => repeat.candidate.payments.map(tx => tx.id)),
+    ]),
   }), [links, spendingLedger, budgetCategories, today]);
 
   // A card already open, as after Back, keeps the focus until it closes. One opened from the bubble lies over it.

@@ -3,7 +3,9 @@ import { auditSubscriptions } from './subscription-audit';
 import type { SubscriptionLifecycle } from './subscription-lifecycle';
 
 const sub = (o: Partial<SubscriptionLifecycle> = {}): SubscriptionLifecycle => ({
+  id: 'n1',
   slug: 'netflix',
+  paymentIds: ['n1'],
   canonicalName: 'Netflix',
   frequency: 'monthly',
   status: 'active',
@@ -44,7 +46,7 @@ describe('auditSubscriptions price rises', () => {
     });
     expect(auditSubscriptions([s], TODAY).priceRises).toEqual([
       {
-        slug: 'netflix', canonicalName: 'Netflix', frequency: 'monthly',
+        id: 'n1', slug: 'netflix', canonicalName: 'Netflix', frequency: 'monthly',
         from: 10, to: 14, delta: 4, extraPerYear: 48, changePercent: 40, lastChangedOn: '2026-08-01',
       },
     ]);

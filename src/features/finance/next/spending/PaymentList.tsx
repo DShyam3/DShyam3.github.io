@@ -27,7 +27,7 @@ import { dayKey, keyOf } from '../links/things';
 import { useSaveRows } from '../links/useThingExport';
 import { CARD } from '../ui';
 import {
-  countedAs, filterPayments, monthRange, needsCategory, paymentDays, paymentRows, wholeMonth,
+  countedAs, filterPayments, monthRange, needsCategory, paymentDays, paymentRows, wholeMonth, wholeYear,
   type PaymentFilter, type PaymentKind, type PaymentSort,
 } from './activity-model';
 import { justThis } from './spending-model';
@@ -103,6 +103,7 @@ export function PaymentList({ transactions, filter, start, months, guesses, poss
 
   const { from, to, category, shop, sort } = filter;
   const month = wholeMonth(from, to);
+  const year = wholeYear(from, to);
   /** A budget category is all its lines, as pressing it on the page is. */
   const wholeCategory = (name: string) => {
     const budget = budgetCategories.find(c => categoryName(c.name) === categoryName(name));
@@ -188,8 +189,8 @@ export function PaymentList({ transactions, filter, start, months, guesses, poss
     </span>
   );
 
-  const hiddenFilters = [filter.account !== null, filter.kind !== 'all', sort !== 'newest', !month && Boolean(from || to)].filter(Boolean).length;
-  const when = month ? monthTitle(month).split(' ')[0] : from || to ? 'Chosen dates' : 'All months';
+  const hiddenFilters = [filter.account !== null, filter.kind !== 'all', sort !== 'newest', !month && !year && Boolean(from || to)].filter(Boolean).length;
+  const when = month ? monthTitle(month).split(' ')[0] : year ?? (from || to ? 'Chosen dates' : 'All months');
 
   return (
     <section ref={measure} aria-label="Payments" className="min-w-0">
@@ -244,7 +245,7 @@ export function PaymentList({ transactions, filter, start, months, guesses, poss
                 value={month ?? (from || to ? 'dates' : ALL)}
                 onChange={value => { if (value !== 'dates') onChange(value === ALL ? { from: null, to: null } : monthRange(value)); }}
                 options={[
-                  ...(!month && (from || to) ? [{ value: 'dates', label: 'Chosen dates' }] : []),
+                  ...(!month && (from || to) ? [{ value: 'dates', label: year ?? 'Chosen dates' }] : []),
                   ...(month && !months.includes(month) ? [{ value: month, label: monthTitle(month) }] : []),
                   ...months.map(value => ({ value, label: monthTitle(value) })),
                   { value: ALL, label: 'All months' },

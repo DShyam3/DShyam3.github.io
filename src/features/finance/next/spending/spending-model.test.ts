@@ -4,7 +4,7 @@ import { monthlyCashFlow } from '@/lib/finance/cash-flow';
 import { applyTransactionSplits } from '@/lib/finance/tx-splits';
 import type { BudgetCategory, MockTransaction } from '../../finance-types';
 import { toCashRows } from './cash-flow-model';
-import { carryText, categoryGroups, justThis, leftText, samePick, spendingView, spends, type Picked } from './spending-model';
+import { carryText, categoryGroups, changeText, justThis, leftText, samePick, spendingView, spends, spentByYear, type Picked } from './spending-model';
 
 const tx = (id: string, date: string, name: string, amount: number, category: string): MockTransaction => ({ id, date, name, amount, category, isReviewed: true });
 const item = (name: string) => ({ id: name, name, budgeted: 0, spent: 0 });
@@ -90,5 +90,34 @@ describe('words', () => {
     expect(samePick({ label: 'Food', names: ['a', 'b'] }, { label: 'Food', names: ['b', 'a'] })).toBe(true);
     expect(samePick(justThis('a'), { label: 'Food', names: ['a', 'b'] })).toBe(false);
     expect(samePick(null, justThis('a'))).toBe(false);
+  });
+});
+
+describe('spentByYear', () => {
+  const months = new Map([['2024-11', 90], ['2024-12', 110], ['2026-01', 0.1], ['2026-02', 0.2]]);
+  it('adds each year up, newest first, over the months there are records for', () => {
+    expect(spentByYear(months, '2024-11', '2026-02')).toEqual([
+      { year: '2026', total: 0.3, aMonth: 0.15 },
+      { year: '2025', total: 0, aMonth: 0 },
+      { year: '2024', total: 200, aMonth: 100 },
+    ]);
+  });
+  it('averages a part year at both ends', () => expect(spentByYear(new Map([['2026-04', 30]]), '2026-04', '2026-06')).toEqual([{ year: '2026', total: 30, aMonth: 10 }]));
+  it('agrees with the page for the same year', () => {
+    const year = view({ from: '2026-01-01', to: '2026-12-31' });
+    expect(spentByYear(year.months, '2026-11', '2026-12')[0]!.total).toBe(year.total);
+  });
+  it('is empty when the records only start later', () => expect(spentByYear(new Map(), '2027-01', '2026-12')).toEqual([]));
+});
+
+describe('changeText', () => {
+  it('says how much, and the share of it', () => {
+    expect(changeText(106, 100, 'in 2025')).toBe('£6.00 (6%) more than in 2025');
+    expect(changeText(50, 100, 'in 2025')).toBe('£50.00 (50%) less than in 2025');
+    expect(changeText(100.1, 100, 'in 2025')).toBe('£0.10 (<1%) more than in 2025');
+  });
+  it('says so when nothing changed, and nothing when there is nothing to measure against', () => {
+    expect(changeText(100, 100, 'in 2025')).toBe('The same as in 2025');
+    expect([changeText(100, 0, 'in 2025'), changeText(100, -5, 'in 2025')]).toEqual([null, null]);
   });
 });

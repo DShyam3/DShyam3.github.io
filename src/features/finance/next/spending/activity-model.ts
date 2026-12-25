@@ -117,6 +117,14 @@ export const wholeMonth = (from: string | null, to: string | null): string | nul
   return range.from === from && range.to === to ? month : null;
 };
 
+export const yearRange = (year: string): { from: string; to: string } => ({ from: `${year}-01-01`, to: `${year}-12-31` });
+
+/** The calendar year a range covers exactly, or null for any other range. */
+export const wholeYear = (from: string | null, to: string | null): string | null => {
+  const year = from?.slice(0, 4);
+  return year && from === `${year}-01-01` && to === `${year}-12-31` ? year : null;
+};
+
 export interface PaymentDay {
   date: string;
   rows: MockTransaction[];

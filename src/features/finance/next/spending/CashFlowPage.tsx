@@ -11,6 +11,7 @@ import { useFinanceData } from '../../FinanceDataContext';
 import { pathForTab } from '../../surfaces';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { PageHead } from '../PageHead';
+import { paymentMonths } from './activity-model';
 import { CARD, Seg, SEG_BAR, SEG_BOX, SEG_ON, Tile } from '../ui';
 import {
   cashRange, changePercent, chartColumns, foldPayers, monthCauses, ownMoneyMoved, payerShares,
@@ -95,7 +96,11 @@ export default function CashFlowPage() {
   const { startMonth, endMonth, from, to } = cashRange(mode, today, year, custom);
   const rows = useMemo(() => toCashRows(categoryLedger), [categoryLedger]);
   const months = useMemo(() => monthlyCashFlow(rows, startMonth, endMonth, today.slice(0, 7)), [rows, startMonth, endMonth, today]);
-  const summary = useMemo(() => summariseCashFlow(months), [months]);
+  // Averages are over the months there are records for, as on Spending.
+  const summary = useMemo(() => {
+    const first = paymentMonths(mockTransactions).pop() ?? '';
+    return summariseCashFlow(months.filter(m => m.key >= first));
+  }, [months, mockTransactions]);
   const years = useMemo(() => {
     const found = new Set([thisYear, year]);
     for (const tx of ledger) {
