@@ -1,7 +1,7 @@
 # Watchlist state
 Updated 2026-12-25.
 
-## Last closed: two lines of filters on a phone (on `claude/gracious-cori-0jlqmk`, not on `main`)
+## Last closed: two lines of filters on a phone (on `main` with the owner's yes)
 - Library, Finished and Favourites: films and series beside Filters, search beside the order. Library's shelf shares its line with Add, services and sync. From 640px nothing moved. Filters is its icon alone where the word does not fit.
 - Known: under 640px the eye goes Filters then search and the shelf then Add, a keyboard the other way (`order-*`). Favourites takes three lines at 320px, in the larger size, and with two or more languages.
 - Not checked: a real iPhone, Safari, a keyboard on a phone-width window.

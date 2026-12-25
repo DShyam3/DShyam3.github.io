@@ -1,7 +1,7 @@
 # Finance state
-Updated 2026-12-25. Everything below is on `main`, except *Last closed*, on `claude/gracious-cori-0jlqmk`.
+Updated 2026-12-25. Everything below is on `main`.
 
-## Last closed: changes made during a refresh (on `claude/gracious-cori-0jlqmk`, not on `main`)
+## Last closed: changes made during a refresh (on `main` with the owner's yes)
 - An account balance, goal, category rule, profile edit or debt reading changed while Finance was refreshing showed its old figure until the next load. Now, if anything was saved meanwhile (`savedSince`, `profile-load.ts`; `markSaved` for writes outside the save queue), the load reads again before it shows a row. This replaces `readPastSaves`, which covered payments only.
 - Known: no limit on the re-reads, so saving faster than a load finishes keeps it loading until a pause; the rows on screen stay right.
 - Not checked: against the real database or in a browser with a slow connection. The last line, a profile edit put back after its own save, was suggested by the reviewer and not reviewed again.
