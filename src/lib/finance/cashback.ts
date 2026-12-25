@@ -6,7 +6,9 @@
  * Only money-in rows whose name looks like a cashback payout count; a
  * money-out "cashback" row is a till cash withdrawal, never an earning.
  */
-import type { MockTransaction } from './types';
+import { bankOf } from './bank-groups';
+import { addPounds } from './budget-plan';
+import type { BankAccount, MockTransaction } from './types';
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const CASHBACK_RES = [/\bcash\s?-?back\b/i, /\brebate\b/i, /^from rewards$/i];
@@ -187,4 +189,26 @@ export function summarizeCashback(transactions: readonly CashbackInput[], contex
       .map(([year, b]) => ({ year, total: fromPence(b.pence), count: b.count })),
     byMonth,
   };
+}
+
+export interface BankCashback { key: string; name: string; accounts: number; total: number; count: number; lastDate: string }
+
+/** Each bank's cashback as one figure, however many of its accounts it was paid into. The most first. */
+export function cashbackByBank(rows: CashbackSummary['byAccount'], accounts: readonly Pick<BankAccount, 'id' | 'name' | 'issuer'>[]): BankCashback[] {
+  const byId = new Map(accounts.map(a => [a.id, a]));
+  const banks = new Map<string, BankCashback>();
+  for (const { accountId, total, count, lastDate } of rows) {
+    const account = accountId === null ? undefined : byId.get(accountId);
+    const bank = account ? bankOf(account.issuer?.trim() || account.name)
+      : accountId === null ? { key: 'unlinked:', name: 'Unlinked account' } : { key: 'removed:', name: 'Removed accounts' };
+    const was = banks.get(bank.key);
+    banks.set(bank.key, {
+      ...bank,
+      accounts: (was?.accounts ?? 0) + 1,
+      total: addPounds(was?.total ?? 0, total),
+      count: (was?.count ?? 0) + count,
+      lastDate: was && was.lastDate > lastDate ? was.lastDate : lastDate,
+    });
+  }
+  return [...banks.values()].sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
 }

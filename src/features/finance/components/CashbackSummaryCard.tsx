@@ -3,7 +3,9 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as RechartsT
 import { InfoTip } from '@/components/ui/info-tip';
 import { useFinanceData } from '../FinanceDataContext';
 import { formatGBP } from '../utils/calculations';
-import { summarizeCashback } from '@/lib/finance/cashback';
+import { cashbackByBank, summarizeCashback } from '@/lib/finance/cashback';
+import { formatDayMonth } from '@/lib/format-date';
+import { plural } from '../next/accounts/accounts-model';
 import { BankLogo } from './BankLogo';
 import { cn } from '@/lib/utils';
 
@@ -23,10 +25,7 @@ export function CashbackSummaryCard() {
   const summary = useMemo(() => summarizeCashback(mockTransactions, { accounts: bankAccounts, excludedIds: transferExcludedIds }),
     [mockTransactions, bankAccounts, transferExcludedIds],);
 
-  const accountsById = useMemo(
-    () => new Map(bankAccounts.map(a => [a.id, a])),
-    [bankAccounts],
-  );
+  const banks = cashbackByBank(summary.byAccount, bankAccounts);
 
   const activeYear =
     selectedYear === 'all' || summary.byYear.some(y => y.year === selectedYear)
@@ -64,6 +63,7 @@ export function CashbackSummaryCard() {
             </h4>
             <InfoTip title="Cashback earned">
               <p>Sums money-in cashback, rebate, and Chase rewards payouts across all synced accounts. Till cashback withdrawals, refunds, and reversals are excluded.</p>
+              <p>Chase payouts count when the bank names them From Rewards. A bonus paid that way is in the total but not marked as one. A bonus paid under another name is not counted.</p>
             </InfoTip>
           </div>
           {summary.count > 0 ? (
@@ -142,11 +142,11 @@ export function CashbackSummaryCard() {
                       : 'border-border/40 bg-background/40 hover:border-border/70',
                   )}
                 >
-                  <div className="text-[11px] text-muted-foreground">{y.year}</div>
+                  <div className="text-xs text-muted-foreground">{y.year}</div>
                   <div className="text-sm font-semibold tabular-nums text-foreground">
                     {formatGBP(y.total)}
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {y.count} {y.count === 1 ? 'payout' : 'payouts'}
                   </div>
                 </button>
@@ -203,39 +203,36 @@ export function CashbackSummaryCard() {
             </div>
           )}
 
-          {/* Per-account breakdown */}
+          {/* Per-bank breakdown */}
           <div className="space-y-2 pt-1 border-t border-border">
             <h5 className="text-xs font-semibold text-muted-foreground">
-              By account
+              By bank
             </h5>
             <ul className="space-y-2">
-              {summary.byAccount.map(row => {
-                const account = row.accountId ? accountsById.get(row.accountId) : undefined;
-                const label = account ? account.name : row.accountId ? 'Removed account' : 'Unlinked account';
-                const subParts = [
-                  account?.issuer,
-                  account?.accountNumberLast4 ? `••${account.accountNumberLast4}` : null,
-                  `${row.count} ${row.count === 1 ? 'payout' : 'payouts'}`,
-                  `last ${row.lastDate}`,
-                ].filter(Boolean);
-                const sharePct = summary.total > 0 ? Math.min(100, (row.total / summary.total) * 100) : 0;
+              {banks.map(bank => {
+                const said = [
+                  bank.accounts > 1 && `${bank.accounts} accounts`,
+                  plural(bank.count, 'payout'),
+                  `last ${formatDayMonth(bank.lastDate, { withYear: true })}`,
+                ].filter(Boolean).join(' · ');
+                const sharePct = summary.total > 0 ? Math.min(100, (bank.total / summary.total) * 100) : 0;
 
                 return (
-                  <li key={row.accountId ?? 'unlinked'} className="space-y-1">
+                  <li key={bank.key} className="space-y-1">
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        <BankLogo name={account?.issuer || account?.name || label} />
+                        <BankLogo name={bank.name} />
                         <div className="min-w-0">
                           <div className="text-xs font-medium text-foreground truncate">
-                            {label}
+                            {bank.name}
                           </div>
-                          <div className="text-[11px] text-muted-foreground truncate">
-                            {subParts.join(' · ')}
+                          <div className="text-xs text-muted-foreground">
+                            {said}
                           </div>
                         </div>
                       </div>
                       <span className="text-xs font-semibold tabular-nums text-foreground shrink-0">
-                        {formatGBP(row.total)}
+                        {formatGBP(bank.total)}
                       </span>
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-muted/50 overflow-hidden">

@@ -887,7 +887,8 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
   whose sharing has stopped or is about to says so, with Reconnect or Renew.
   Cash, what is owed and what that leaves stand beside the list, with rows for
   pensions and for cashback, which opens its yearly totals, monthly chart and
-  a breakdown by account.
+  a breakdown by bank, each bank one figure however many of its accounts it was
+  paid into.
   - An account opens a card with its balance, sort code (`XX-XX-XX`), last four
     digits (`••1234`), age (from an optional opened date or the first payment),
     interest, limit or "Not known", scheduled bills, what was spent each month
