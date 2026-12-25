@@ -1,12 +1,15 @@
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { WorkspaceRail } from '@/components/layout/WorkspaceRail';
 import { WorkspaceInspector } from '@/components/layout/WorkspaceInspector';
 import { CommandDock } from '@/components/layout/CommandDock';
+import { useAuth } from '@/contexts/AuthContext';
 import { useDisplayMode } from '@/contexts/DisplayModeContext';
+import { useScrollPlace } from '@/hooks/useScrollPlace';
 import { useActiveApp } from '@/apps/useActiveApp';
+import { mayKeep, rememberAddress } from '@/lib/last-address';
 import { cn } from '@/lib/utils';
 
 /** The largest share of the middle card a pinned toolbar may take. */
@@ -48,7 +51,8 @@ export function AppShell({
   toolbar,
   bottomBar,
 }: AppShellProps) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const { isAdmin } = useAuth();
   const activeApp = useActiveApp();
   const section = activeApp?.id ?? (pathname.split('/')[1] || 'about');
   const { railCollapsed, railCompact } = useDisplayMode();
@@ -58,6 +62,12 @@ export function AppShell({
   const accentStyle = activeApp?.accentHsl
     ? ({ '--section-colour': activeApp.accentHsl } as CSSProperties)
     : undefined;
+
+  const keep = mayKeep(pathname, isAdmin);
+  useEffect(() => {
+    if (keep) rememberAddress(pathname, search);
+  }, [keep, pathname, search]);
+  useScrollPlace(mainRef, keep);
 
   // Whether the toolbar pins depends on how its controls wrap, which CSS
   // cannot read: four rows of filters on a tablet would take a third of the

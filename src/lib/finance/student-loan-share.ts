@@ -26,23 +26,7 @@ export interface RepayingLoan {
 /** A plan's repayment threshold (£/yr) and rate (percent). */
 export type PlanRulesOf = (plan: StudentLoanPlanKey) => { threshold: number; ratePercent: number };
 
-/**
- * Published thresholds of past tax years, by the year they start in. Later years are the tax engine's.
- * shortcut: payslips before April 2023 use 2023-24's; add gov.uk's older rows when someone with two plans has some.
- */
-const PAST_THRESHOLDS: Record<number, Partial<Record<StudentLoanPlanKey, number>>> = {
-  2023: { plan1: 22_015, plan2: 27_295, plan4: 27_660 },
-  2024: { plan1: 24_990, plan2: 27_295, plan4: 31_395 },
-  2025: { plan1: 26_065, plan2: 28_470, plan4: 32_745 },
-};
-
-const rulesOn = (date: string): PlanRulesOf => {
-  const past = PAST_THRESHOLDS[Math.max(2023, exactTaxYearOf(parseISODate(date)))];
-  return plan => {
-    const now = engineStudentLoanPlanRules(plan);
-    return { ...now, threshold: past?.[plan] ?? now.threshold };
-  };
-};
+const rulesOn = (date: string): PlanRulesOf => plan => engineStudentLoanPlanRules(plan, exactTaxYearOf(parseISODate(date)));
 
 /** The loans payroll is repaying on a date. Before any is due there is nothing to tell them apart, so all of them. */
 const heldOn = (loans: readonly RepayingLoan[], date: string): readonly RepayingLoan[] => {
@@ -67,7 +51,7 @@ export const loanShare = (
   id: string,
   loans: readonly RepayingLoan[],
   { amount, annualPay, date }: { amount: number; annualPay: number; date: string },
-  rulesOf: PlanRulesOf = engineStudentLoanPlanRules,
+  rulesOf: PlanRulesOf = plan => engineStudentLoanPlanRules(plan),
 ): number => {
   if (loans.length < 2) return amount;
   const held = heldOn(loans, date);
@@ -97,7 +81,7 @@ export const loanMonthlyRepayment = (
   loans: readonly RepayingLoan[],
   annualPay: number,
   date: string,
-  rulesOf: PlanRulesOf = engineStudentLoanPlanRules,
+  rulesOf: PlanRulesOf = plan => engineStudentLoanPlanRules(plan),
 ): number => {
   const held = heldOn(loans, date);
   const [lowest] = undergradPlans(held, rulesOf);

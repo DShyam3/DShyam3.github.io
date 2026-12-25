@@ -37,6 +37,7 @@ import { EDUCATION_READ, EXPERIENCE_READ } from './useResume';
 import { ABOUT_READ } from './useSiteContent';
 import { supabaseTableQuery } from './useSupabaseTable';
 
+import { hasRoute } from '@/apps/manifests';
 import { useActiveApp } from '@/apps/useActiveApp';
 import { inventoryCollection, type InventoryRow } from '@/collections/inventory';
 import { linkChecksQuery } from '@/collections/components/LinkCheckStatus';
@@ -60,7 +61,7 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
   const restoring = useIsRestoring();
   const app = useActiveApp();
   const path = window.location.pathname.replace(/\/$/, '') || '/';
-  const eligible = !!app && (app.wildcard || app.basePath === path || app.subRoutes?.some(route => route.path === path) === true);
+  const eligible = !!app && hasRoute(app, path);
   const ready = eligible && !restoring && !isAuthLoading && !mfaRequired && (!isAdmin || owner);
 
   useEffect(() => {

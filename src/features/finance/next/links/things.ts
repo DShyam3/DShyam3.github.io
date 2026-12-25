@@ -10,10 +10,11 @@ import { forecastBalance, type BalanceForecastInput } from '@/lib/finance/balanc
 import { scheduleBills, settledBillIdsForCurrentMonth, weeksThisMonth } from '@/lib/finance/bill-schedule';
 import { countsUnder, type Budgets } from '@/lib/finance/budget-carry';
 import { monthlyCashFlow, type CashFlowMonth } from '@/lib/finance/cash-flow';
+import { expectedRepeats, type ExpectedRepeat } from '@/lib/finance/expected-repeats';
 import { epochDay } from '@/lib/finance/dates';
 import type { UserHoliday } from '@/lib/finance/holiday-core';
 import { canonicalMerchantName } from '@/lib/finance/merchant';
-import { dueOn, moneyDays, type MoneyCalendarInput, type MoneyDay } from '@/lib/finance/money-calendar';
+import { dayHeadline, dueOn, expectedOn, moneyDays, type DayExpected, type MoneyCalendarInput, type MoneyDay } from '@/lib/finance/money-calendar';
 import type { ReceivedPay } from '@/lib/finance/pay-received';
 import { sumPayslips, type Payslip } from '@/lib/finance/payslip';
 import { isActiveRecurring, recurringPayments } from '@/lib/finance/recurring-detection';
@@ -59,6 +60,10 @@ export interface LinkData {
   /** The same money, a split payment as its parts. */
   categoryLedger: readonly (MockTransaction & { partOf?: string })[];
   ownMoney: ReadonlySet<string>;
+  /** Payments that paid a card, and which. */
+  cardPayments: ReadonlyMap<string, string>;
+  /** Cards with a payment sent that their own rows do not show yet, so what they owe is not known. */
+  cardsBehind: ReadonlySet<string>;
   /** The bank a payment involves, worn when the money went to no shop. */
   bankOf: (tx: MockTransaction) => string | undefined;
   accounts: readonly BankAccount[];
@@ -183,6 +188,8 @@ export interface Links {
   payment: (id: string) => MockTransaction | undefined;
   /** What each day in a range holds. Reaches a year ahead. */
   days: (from: string, to: string) => MoneyDay[];
+  /** What repeats with no bill to say so. */
+  repeats: () => readonly ExpectedRepeat[];
   /** The date a bill is next due, or was missed. */
   due: (billId: string) => string | undefined;
   /** What a logo is looked up by: a shop's bank text, a bill's provider, an account's bank. */
@@ -190,6 +197,21 @@ export interface Links {
   /** What the picture of a payment, or of a shop's newest one, needs beside its name. */
   money: (key: string) => { ownMoney: boolean; bank?: string };
 }
+
+/** A repeat wears its newest payment's mark, and a card repayment the card's. */
+export const repeatKey = (item: DayExpected): ThingKey => (item.cardId === undefined ? keyOf('payment', item.paymentId) : keyOf('account', item.cardId));
+
+const dueWords = (day: MoneyDay) => (dueOn(day) === 0 ? 'expected' : expectedOn(day) === 0 ? 'due' : 'due or expected');
+/** A day's headline in words. */
+const dayLine = (day: MoneyDay): Pick<ThingView, 'figure' | 'note'> | null => {
+  const head = dayHeadline(day);
+  if (!head) return null;
+  const { kind, amount } = head;
+  return {
+    figure: `${kind === 'pay' || kind === 'in' ? '+' : ''}${money(amount)}`,
+    note: kind === 'due' ? dueWords(day) : kind === 'card' ? 'card payment expected' : kind === 'pay' && !day.pay!.landed ? 'pay expected' : kind,
+  };
+};
 
 export function buildLinks(data: LinkData): Links {
   const { today } = data;
@@ -255,12 +277,19 @@ export function buildLinks(data: LinkData): Links {
     return cash.get(month);
   };
 
+  let found: readonly ExpectedRepeat[] | null = null;
+  // Until bills and transfers are here, a bill's own payments and money between accounts would read as repeats.
+  const repeats = () => (found ??= !data.billsReady ? [] : expectedRepeats({
+    today, payments: data.payments, ownMoney: data.ownMoney, cardPayments: data.cardPayments, accounts: data.accounts, bills: data.bills,
+    paid: new Map(bills.map(bill => [bill.id, recurringPayments(data.ledger, bill, today)])),
+  }));
+
   let calendar: MoneyCalendarInput | null = null;
   const days = (from: string, to: string): MoneyDay[] => {
     // Bills that have not loaded would all look late, and what is left would look like more.
     const known = data.billsReady ? bills : [];
     calendar ??= {
-      today, evidence, bills: known, ledger: data.ledger, payslips: data.payslips, received: data.received, paySchedule: data.pay.schedule, daysOff: data.daysOff, bankHolidays: data.bankHolidays,
+      today, evidence, bills: known, repeats: repeats(), owed: new Map(data.accounts.filter(a => !data.cardsBehind.has(a.id)).map(a => [a.id, Math.max(0, -a.balance)])), ledger: data.ledger, payslips: data.payslips, received: data.received, paySchedule: data.pay.schedule, daysOff: data.daysOff, bankHolidays: data.bankHolidays,
       forecast: forecastBalance({ today, days: AHEAD_DAYS, accounts: data.billsReady ? data.accounts : [], bills: known, evidence, transactions: data.ledger, payday: data.pay }),
     };
     return moneyDays(from, to, calendar);
@@ -366,8 +395,8 @@ export function buildLinks(data: LinkData): Links {
       case 'day': {
         if (epochDay(id) === undefined) return null;
         const day = dayOn(id)!;
-        const due = dueOn(day);
-        return { name: dayLabel(id, today), figure: day.out > 0 ? `${money(day.out)} spent` : due > 0 ? `${money(due)} due` : day.pay ? `${money(day.pay.amount)} pay${day.pay.landed ? '' : ' expected'}` : day.in > 0 ? `${money(day.in)} in` : id <= today ? 'nothing spent' : 'nothing due' };
+        const line = dayLine(day);
+        return { name: dayLabel(id, today), figure: line ? `${line.figure} ${line.note}` : id <= today ? 'nothing spent' : 'nothing due' };
       }
       case 'safe': return { name: 'Safe to spend', figure: '' };
     }
@@ -601,28 +630,30 @@ export function buildLinks(data: LinkData): Links {
       }
       case 'day': {
         const day = dayOn(id)!;
-        const due = dueOn(day);
+        const [due, usual] = [dueOn(day), expectedOn(day)];
         const been = id <= today;
         const { pay } = day;
         const mine = day.payments.length;
-        const late = day.bills.some(b => b.state === 'late');
-        const figure = been || due === 0 && !pay ? (day.out > 0 ? money(day.out) : been ? 'Nothing spent' : 'Nothing due') : due > 0 ? money(due) : `+${money(pay!.amount)}`;
-        const note = been ? [day.out > 0 && `spent${id === today ? ' so far' : ''}`, mine > 0 && plural(mine, 'payment')].filter(Boolean).join(', ')
-          : due > 0 ? 'due' : pay ? 'pay expected' : '';
+        const kind = dayHeadline(day)?.kind;
+        const line = dayLine(day);
+        const spent = `spent${id === today ? ' so far' : ''}, ${plural(mine, 'payment')}`;
+        const toPay = due > 0 || usual > 0;
         return {
-          name, figure, note,
+          name, figure: line?.figure ?? (been ? 'Nothing spent' : 'Nothing due'), note: kind === 'spent' ? spent : line?.note ?? '',
           more: [
             day.bankHoliday,
             day.off?.label,
-            been && due > 0 && `${money(due)} ${late ? 'late' : 'due'}`,
-            pay && (been || due > 0) && `${money(pay.amount)} pay${pay.landed ? '' : ' expected'}`,
-            day.in > 0 && !pay && `${money(day.in)} in`,
+            kind !== 'spent' && day.out > 0 && `${money(day.out)} ${spent}`,
+            kind !== 'late' && kind !== 'due' && kind !== 'expected' && toPay && `${money((Math.round(due * 100) + Math.round(usual * 100)) / 100)} ${dueWords(day)}`,
+            pay && kind !== 'pay' && `${money(pay.amount)} pay${pay.landed ? '' : ' expected'}`,
+            day.in > 0 && !pay && kind !== 'in' && `${money(day.in)} in`,
             day.left !== null && `${money(day.left)} left after it, before everyday spending`,
           ].filter(Boolean).join(' · ') || undefined,
           links: links(self, [
             pay?.payslipId && keyOf('payslip', pay.payslipId),
             // One the bank shows is a payment below, which leads to its bill.
             ...day.bills.filter(b => !b.paymentId).map(b => keyOf('bill', b.billId)),
+            ...day.expected.map(repeatKey),
             keyOf('month', id.slice(0, 7)),
           ], Infinity),
           payments: day.payments,
@@ -669,7 +700,7 @@ export function buildLinks(data: LinkData): Links {
   };
 
   return {
-    brief, view, find, days,
+    brief, view, find, days, repeats,
     payment: id => paymentById.get(id),
     due: id => nextDue.get(id),
     money: key => {

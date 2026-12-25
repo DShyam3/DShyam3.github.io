@@ -146,6 +146,8 @@ describe('UK State Pension & private pension rules', () => {
       { payDate: '2026-06-30', gross: UK_NI_LOWER_EARNINGS_LIMIT },
       // 2024/25: below LEL -> does not count
       { payDate: '2024-08-31', gross: 1200 },
+      // 2027/28: enough for 2026/27, but under its own limit -> does not count
+      { payDate: '2027-06-30', gross: UK_NI_LOWER_EARNINGS_LIMIT },
       // Malformed date -> ignored
       { payDate: '', gross: 10000 },
     ];

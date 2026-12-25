@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MockTransaction, RecurringBill } from '@/features/finance/finance-types';
 import {
-  assignPaidPeriod, bankNames, billLikeCandidate, billNameFrom, candidateMatchesBill, coverageAfterEdit, detectionKeys, detectRecurringPayments, earlyPaymentTarget, isActiveRecurring,
+  assignPaidPeriod, bankNames, billLikeCandidate, billNameFrom, billsFromSameShop, candidateMatchesBill, coverageAfterEdit, detectionKeys, detectRecurringPayments, earlyPaymentTarget, isActiveRecurring,
   isRecurringPaidForPeriod, joinCandidates, joinDetectionKeys, joinSameShop, linkCandidate, payRecurringEarly, recurringCoverage, recurringPayments, recurringPaymentKey,
   recurringPeriodDue, shiftPeriodDue, tickIsForEarlierDate, tickRecurring, untickRecurring, usualDay,
 } from './recurring-detection';
@@ -1115,5 +1115,30 @@ describe('one subscription under several bank names', () => {
     expect(billNameFrom('CLUB EXAMPLE FEE')).toBe('Club Example Fee');
     expect(billNameFrom('NETFLIX SUBSCR')).toBe('Netflix');
     expect(billNameFrom('Half - Price')).toBe('Half Price');
+  });
+});
+
+describe('billsFromSameShop', () => {
+  const key = (name: string) => recurringPaymentKey(name, 'current');
+  const names = (draft: Parameters<typeof billsFromSameShop>[0], bills: RecurringBill[]) => billsFromSameShop(draft, bills).map(b => b.name);
+  const draft = { name: 'Cloudhost storage', detectionKey: key('cloudhost') };
+
+  it('finds a shop by bank name though the names differ, sorted by name', () => {
+    expect(names(draft, [
+      bill({ id: 'b', name: 'Website', detectionKey: key('cloudhost') }),
+      bill({ id: 'a', name: 'Email', detectionKey: joinDetectionKeys([key('other'), key('cloudhost')]) }),
+    ])).toEqual(['Email', 'Website']);
+  });
+  it('finds a shop by name only, with no detection key on either side', () => {
+    expect(names({ name: 'Cloudhost' }, [bill({ name: 'cloudhost' })])).toEqual(['cloudhost']);
+    expect(names(draft, [bill({ name: 'Cloudhost' })])).toEqual(['Cloudhost']);
+  });
+  it('leaves out another shop, inactive and dismissed bills, and the bill itself', () => {
+    expect(names({ ...draft, id: 'self' }, [
+      bill({ id: 'self', name: 'Cloudhost' }),
+      bill({ id: 'gym', name: 'Example Gym', detectionKey: key('example gym') }),
+      bill({ id: 'old', name: 'Cloudhost', status: 'inactive' }),
+      bill({ id: 'no', name: 'Cloudhost', status: 'dismissed' }),
+    ])).toEqual([]);
   });
 });

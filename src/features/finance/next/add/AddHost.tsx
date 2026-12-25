@@ -203,7 +203,7 @@ function AddMenu({ day, onAdd, onPayment, onFiles, onLeave }: {
               <span className={cn('shrink-0 text-xl font-medium tabular-nums', read.moneyIn && 'text-positive')}>{read.moneyIn ? signedGBP(read.amount, true) : formatGBP(read.amount)}</span>
             </p>
             <div className="grid grid-cols-2 gap-2">
-              <div className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground"><span>Category</span><CategorySelect label="Category" value={category || guess} onChange={setCategory} options={categories} /></div>
+              <div className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground"><span>Category</span><CategorySelect label="Category" value={category || guess} onChange={setCategory} options={categories} like={{ text: read.name, moneyIn: read.moneyIn }} /></div>
               <PlainSelect label="Account" value={account} onChange={setAccount} none="No account" options={openAccounts} />
             </div>
             <Button type="submit">Add payment</Button>

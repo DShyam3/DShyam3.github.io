@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { taxYearOf } from '@/lib/finance/payslip';
 import { toISODate } from '@/lib/finance/dates';
+import { UK_AUTO_ENROLMENT, UK_TAX_YEAR_LABEL } from '@/lib/finance/uk-tax-core';
 import type { BreakdownRateMode } from '../../finance-data-helpers';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useFinanceTotals } from '../../useFinanceTotals';
@@ -136,7 +137,7 @@ function MinimumsTable({ rows }: { rows: MinimumRow[] }) {
     <section aria-label="Against the UK minimum" className={cn(CARD, 'flex min-w-0 flex-col gap-4 p-4 sm:p-6')}>
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-bold">Against the UK minimum</h2>
-        <span className="text-sm text-muted-foreground">What the law guarantees any full-time employee in 2026/27, next to your job.</span>
+        <span className="text-sm text-muted-foreground">What the law guarantees any full-time employee in {UK_TAX_YEAR_LABEL}, next to your job.</span>
       </div>
       <div className="min-w-0 overflow-x-auto [container-type:inline-size]">
         <table className="w-full text-sm">
@@ -171,7 +172,7 @@ function MinimumsTable({ rows }: { rows: MinimumRow[] }) {
         </table>
       </div>
       <span className="text-xs text-muted-foreground">
-        National Living Wage {formatGBP(UK_MINIMUMS.hourlyWage)} an hour (21 and over), counted over 260 paid days a year. Leave is 5.6 weeks, at most 28 days, bank holidays included. Pension minimums are 3% from the employer and 8% in all, of earnings between £6,240 and £50,270, once you earn £10,000. Assumes a five-day week.
+        National Living Wage {formatGBP(UK_MINIMUMS.hourlyWage)} an hour (21 and over), counted over 260 paid days a year. Leave is 5.6 weeks, at most 28 days, bank holidays included. Pension minimums are 3% from the employer and 8% in all, of earnings between {formatGBPNoPence(UK_AUTO_ENROLMENT.lowerQualifyingEarnings)} and {formatGBPNoPence(UK_AUTO_ENROLMENT.upperQualifyingEarnings)}, once you earn {formatGBPNoPence(UK_AUTO_ENROLMENT.earningsTrigger)}. Assumes a five-day week.
       </span>
     </section>
   );

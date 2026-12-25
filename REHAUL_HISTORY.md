@@ -4469,3 +4469,29 @@ Decision: every savings line in a budget counts. Before, a line counted only whi
 Decision: a card's folded row shows its answer, and an amount left blank is kept as not known.
 
 Reason: a fold that hides an error or a guessed £0 is worse than a long card.
+
+### Every tax year since 2020, chosen by date — 2026-12-25
+
+Decision: the UK rules live in the code, one row a tax year, from 2020/21 to 2027/28 (`uk-tax-years.ts`). The year in force is picked from today's date, so 2027/28 starts by itself on 6 April 2027. A payslip is read by its own year's rules.
+
+Reason: a rate typed into the database can be wrong for one profile and nobody notices; a row in the code has a source link and a test against the published figures. A year nobody has added falls back to the newest one.
+
+Decision: a figure that is not final is marked, not guessed. Plan 4's threshold for 2027/28 was not announced when the row was added.
+
+### What the bank shows repeating, before anyone saves a bill — 2026-12-25
+
+Decision: the calendar shows a payment that leaves by itself on the same day each month as expected, with no setup. It is in no total: not in safe to spend, the forecast, or what is left to pay. Today asks "Is … a monthly bill?", and a yes saves the bill and counts it.
+
+Reason: an owner with no bills saved saw £0.00 due for a month full of subscriptions. Counting a guess would be worse: a wrong bill changes what is safe to spend and reads exactly like a right one.
+
+Decision: a habit is not a bill. It has to land within four days of the same day in at least 80% of its last six payments, or, weekly, at the same price.
+
+Decision: a card's repayment shows what the card owes for the next one only. After that the day shows with no amount, because nobody knows what will be spent.
+
+Decision: a payment to a card whose own rows have stopped counts as the owner's own money when two earlier payments with the same words were matched to that one card. Otherwise the app asks.
+
+### Remembering where you were — 2026-12-25
+
+Decision: which question, page, scroll and view you were on is kept in this browser (`remember.ts`, `last-address.ts`), not in a cookie and not in the database. It is forgotten after a day and on signing out. Only named view choices are kept, from a list: a new one is dropped until it is added, so typed words, names and amounts cannot slip in. A question is kept as a short mark.
+
+Reason: a cookie is sent with every request, and the browser needs no server to know its own last page.

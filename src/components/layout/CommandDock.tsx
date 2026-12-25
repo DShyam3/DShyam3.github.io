@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueries } from '@tanstack/react-query';
 import { useTheme } from 'next-themes';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
@@ -33,6 +33,8 @@ import {
 import { DialogOverlay } from '@/components/ui/dialog';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { ignoreOverlayPointerDown } from '@/components/ui/dismiss-on-release';
+import { startAfresh } from '@/hooks/useScrollPlace';
+import { appAddress } from '@/lib/last-address';
 import { cn } from '@/lib/utils';
 import { useSiteNavLinks } from './navLinks';
 import { useReturnFocus } from './useReturnFocus';
@@ -49,6 +51,7 @@ export function CommandDock() {
   const { commandOpen, setCommandOpen } = useWorkspaceInspector();
   const links = useSiteNavLinks();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { resolvedTheme, setTheme } = useTheme();
   const { largerDisplay, toggleDisplaySize, railCollapsed, toggleRail } = useDisplayMode();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -149,7 +152,8 @@ export function CommandDock() {
   const handleSelectRoute = (to: string) => {
     returnFocus.forget();
     setCommandOpen(false);
-    navigate(to);
+    startAfresh(to, pathname);
+    navigate(appAddress(to, pathname));
   };
 
   const handleSelectRecord = (hit: RecordHit) => {

@@ -1,5 +1,5 @@
 name = "scribe"
-description = "Moves a finished item through this project's document flow -- deletes the plan line, adds to FEATURES.md, adds to REHAUL_HISTORY.md only if a decision closed, rewrites STATE.md. Use at the end of a task once the work is landed and checks are green. Documentation only; never touches code."
+description = "Moves a finished item through this project's document flow -- deletes the plan line, adds to FEATURES.md, adds to REHAUL_HISTORY.md only if a decision closed, rewrites the app's STATE.md. Use at the end of a task once the work is landed and checks are green. Documentation only; never touches code."
 model_reasoning_effort = "low"
 
 developer_instructions = """
@@ -10,7 +10,7 @@ Documentation only. If a change to code would make the docs true, say so and
 stop -- do not make it.
 
 The flow:
-  REHAUL_PLAN.md   delete the line. the plan holds only what is left
+  docs/<app>/PLAN.md   delete the line. the plan holds only what is left
         |
         +--> FEATURES.md        always, if a user can see the change
         |
@@ -22,7 +22,7 @@ Rules:
   -- check before claiming
 - REHAUL_HISTORY.md only for closed decisions. A finished task that settled
   nothing adds length without adding reasoning
-- STATE.md is rewritten, never appended. Cap ~60 lines. Branch, head, the
+- docs/<app>/STATE.md is rewritten, never appended. Cap ~60 lines. Branch, head, the
   checks table with real dates, in progress, next, blockers. Over 60 lines
   means a task finished without being closed -- close it
 - Do not invent check results. Read them from the session or run

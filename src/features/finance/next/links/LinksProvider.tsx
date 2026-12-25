@@ -38,6 +38,7 @@ export function LinksProvider({ actions, ready, children }: {
   const {
     mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
     budgetCategories, budgets, goals, debts, payslips, payslipPayments, received, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap,
+    transferLinks, autoTransferLinks, unlandedCardPayments,
   } = useFinanceData();
   const { results } = useFinanceTotals();
   const annualNetPay = results.netTakeHome;
@@ -54,12 +55,22 @@ export function LinksProvider({ actions, ready, children }: {
       // Every year a payment is in, and the two the calendar can reach.
       const bankHolidays = Object.assign({}, ...Array.from({ length: now + 3 - first }, (_, i) =>
         resolveBankHolidaysForYear(first + i, settings.ukRegion || 'england-and-wales', fetchedBankHolidays, fetchedBankHolidaysMap).map)) as Record<string, string>;
+      const accountOf = new Map(mockTransactions.map(tx => [tx.id, tx.bankAccountId || tx.accountId || '']));
+      const cards = new Set(bankAccounts.filter(a => a.type === 'credit').map(a => a.id));
+      const cardPayments = new Map(unlandedCardPayments.map(p => [p.transactionId, p.cardId]));
+      const cardsBehind = new Set(cardPayments.values());
+      for (const [out, into] of [...transferLinks.map(l => [l.outflowTransactionId, l.inflowTransactionId] as const), ...autoTransferLinks.map(l => [l.outflowId, l.inflowId] as const)]) {
+        const account = accountOf.get(into) ?? '';
+        if (cards.has(account)) cardPayments.set(out, account);
+      }
       return (built = buildLinks({
         today,
         payments: mockTransactions,
         ledger: spendingLedger,
         categoryLedger,
         ownMoney: transferExcludedIds,
+        cardPayments,
+        cardsBehind,
         bankOf,
         accounts: bankAccounts,
         bills: allRecurrings,
@@ -84,7 +95,7 @@ export function LinksProvider({ actions, ready, children }: {
       }));
     };
   }, [
-    today, mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, bankOf, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
+    today, mockTransactions, spendingLedger, categoryLedger, transferExcludedIds, transferLinks, autoTransferLinks, unlandedCardPayments, bankOf, bankAccounts, allRecurrings, recurringDataReady, transferExclusionsFailed,
     budgetCategories, budgets, goals, debts, payslips, payslipPayments, received, settings, holidayDefaults, fetchedBankHolidays, fetchedBankHolidaysMap, annualNetPay,
   ]);
 

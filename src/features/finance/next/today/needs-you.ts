@@ -8,10 +8,12 @@ import type { AlertSeverity, FinanceAlert } from '@/lib/finance';
 import type { BudgetRebalanceProposal } from '@/lib/finance/budget-drift';
 import type { FinanceInsight } from '@/lib/finance/insights';
 import type { TransactionFix } from '@/lib/finance/tx-fixes';
+import { UK_TAX_YEARS, ukTaxYearLabel } from '@/lib/finance/uk-tax-years';
 import { formatDayMonth } from '@/lib/format-date';
 import { formatGBP } from '../../utils/calculations';
 import { pathForTab } from '../../surfaces';
 import { pathForIncome } from '../income/paths';
+import { keyOf, type ThingKey } from '../links/things';
 import { isFixToFiled } from '../spending/review-model';
 
 export interface NeedsYouItem {
@@ -23,8 +25,8 @@ export interface NeedsYouItem {
   action: string;
   /** Set when the row can be hidden for good. The others go once their cause does. */
   dismiss?: string;
-  /** The goal it is about, to open. */
-  goalId?: string;
+  /** What it is about, each with a card to open: a goal, a shop, or the payments themselves. */
+  things?: ThingKey[];
 }
 
 const BILLS = pathForTab('recurrings');
@@ -37,6 +39,9 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const listOf = (names: readonly string[]) =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 
+const lateBy = (goal: { monthsNeeded: number; monthsAvailable: number }) =>
+  `Needs about ${plural(goal.monthsNeeded, 'month', 'months')}, has ${goal.monthsAvailable}`;
+
 const fromAlert = (alert: FinanceAlert): Omit<NeedsYouItem, 'key' | 'severity'> | null => {
   switch (alert.code) {
     // The next 14 days show these, on the same page.
@@ -45,13 +50,19 @@ const fromAlert = (alert: FinanceAlert): Omit<NeedsYouItem, 'key' | 'severity'> 
     case 'bills_overdue':
       return { title: `${plural(alert.count, 'bill looks', 'bills look')} late`, detail: `${formatGBP(alert.total)} in all`, to: BILLS, action: 'Bills' };
     case 'emergency_fund_short':
-      return { title: 'Emergency fund is short', detail: `${formatGBP(alert.shortfall)} under its ${formatGBP(alert.target)} target`, to: pathForTab('goals'), action: 'Goals' };
+      return {
+        title: 'Emergency fund is short',
+        detail: `${formatGBP(alert.shortfall)} under its ${formatGBP(alert.target)} target${alert.late ? `. ${lateBy(alert.late)}` : ''}`,
+        to: pathForTab('goals'),
+        action: 'Goals',
+        ...(alert.goalId && { things: [keyOf('goal', alert.goalId)] }),
+      };
     case 'over_budget':
       return { title: 'Spending is over budget', detail: `${formatGBP(alert.overBy)} past this month's budget`, to: SPENDING, action: 'Spending' };
     case 'no_budget':
       return { title: 'No spending budget set', detail: 'Nothing to measure this month against', to: pathForTab('budget'), action: 'Set one' };
     case 'goal_off_track':
-      return { title: `${alert.goalName} will miss its date`, detail: `Needs about ${plural(alert.monthsNeeded, 'month', 'months')}, has ${alert.monthsAvailable}`, to: `${pathForTab('goals')}?goal=${encodeURIComponent(alert.goalId)}`, action: 'Open goal' };
+      return { title: `${alert.goalName} will miss its date`, detail: lateBy(alert), to: `${pathForTab('goals')}?goal=${encodeURIComponent(alert.goalId)}`, action: 'Open goal', things: [keyOf('goal', alert.goalId)] };
     case 'costly_debt_beside_cash':
       return {
         title: `${alert.highestAprDebtName} costs more than cash earns`,
@@ -73,6 +84,8 @@ const fromAlert = (alert: FinanceAlert): Omit<NeedsYouItem, 'key' | 'severity'> 
       return { title: 'Shared costs still owed to you', detail: `${formatGBP(alert.total)} across ${plural(alert.count, 'payment', 'payments')}`, to: pathForIncome('people'), action: 'People' };
     case 'payslips_to_match':
       return { title: `${plural(alert.count, 'payslip', 'payslips')} to match`, detail: `${formatGBP(alert.total)} found in the bank`, to: pathForIncome('payslips'), action: 'Match' };
+    case 'tax_rates_missing':
+      return { title: `No ${ukTaxYearLabel(alert.taxYear)} tax rates yet`, detail: `The app uses ${ukTaxYearLabel(UK_TAX_YEARS[UK_TAX_YEARS.length - 1]!)}'s until they are added`, to: pathForIncome('tax-years'), action: 'Rates' };
     case 'tax_code_check': {
       const drift = alert.monthlyDiff === null ? null
         : `${formatGBP(Math.abs(alert.monthlyDiff))} ${alert.monthlyDiff > 0 ? 'more' : 'less'} tax than expected on your latest payslip`;
@@ -86,13 +99,13 @@ const fromAlert = (alert: FinanceAlert): Omit<NeedsYouItem, 'key' | 'severity'> 
 const fromInsight = (insight: FinanceInsight): Omit<NeedsYouItem, 'key' | 'severity' | 'dismiss'> => {
   switch (insight.code) {
     case 'duplicate_charge':
-      return { title: `${insight.merchantName} charged ${insight.count} times`, detail: `${formatGBP(insight.amount)} each on ${formatDayMonth(insight.date)}`, to: SPENDING, action: 'Check' };
+      return { title: `${insight.merchantName} charged ${insight.count} times`, detail: `${formatGBP(insight.amount)} each on ${formatDayMonth(insight.date)}`, to: SPENDING, action: 'Check', things: insight.transactionIds.map(id => keyOf('payment', id)) };
     case 'subscription_price_hike':
-      return { title: `${insight.merchantName} went up`, detail: `${formatGBP(insight.from)} to ${formatGBP(insight.to)}, +${insight.deltaPercent}%`, to: BILLS, action: 'Bills' };
+      return { title: `${insight.merchantName} went up`, detail: `${formatGBP(insight.from)} to ${formatGBP(insight.to)}, +${insight.deltaPercent}%`, to: BILLS, action: 'Bills', things: [keyOf('shop', insight.slug)] };
     case 'annual_renewal_soon':
-      return { title: `${insight.merchantName} renews soon`, detail: `${formatGBP(insight.amount)} on ${formatDayMonth(insight.nextExpectedDate)}`, to: BILLS, action: 'Bills' };
+      return { title: `${insight.merchantName} renews soon`, detail: `${formatGBP(insight.amount)} on ${formatDayMonth(insight.nextExpectedDate)}`, to: BILLS, action: 'Bills', things: [keyOf('shop', insight.slug)] };
     case 'fee_leak':
-      return { title: `${formatGBP(insight.total12m)} in bank charges`, detail: `${plural(insight.count, 'currency, interest or bank fee', 'currency, interest and bank fees')} in 12 months`, to: SPENDING, action: 'Check' };
+      return { title: `${formatGBP(insight.total12m)} in bank charges`, detail: `${plural(insight.count, 'currency, interest or bank fee', 'currency, interest and bank fees')} in 12 months`, to: SPENDING, action: 'Check', things: insight.transactionIds.map(id => keyOf('payment', id)) };
   }
 };
 
@@ -113,8 +126,7 @@ export const needsYou = ({ alerts, fixes: suggested, rebalance, insights, asksBi
     if (alert.code === 'bills_overdue' && asksBills) continue;
     const words = fromAlert(alert);
     // One alert of each kind exists at a time, bar goals.
-    const goalId = alert.code === 'goal_off_track' ? alert.goalId : undefined;
-    if (words) items.push({ key: goalId ? `goal:${goalId}` : alert.code, goalId, severity: alert.severity, ...words });
+    if (words) items.push({ key: alert.code === 'goal_off_track' ? `goal:${alert.goalId}` : alert.code, severity: alert.severity, ...words });
   }
   if (fixes.length > 0) {
     const refunds = fixes.filter(fix => fix.kind === 'refund_match').length;

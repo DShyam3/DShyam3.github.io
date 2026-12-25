@@ -1,6 +1,6 @@
 import { financeLoad } from '@/lib/load-metrics';
 import { toISODate } from '@/lib/finance/dates';
-import { memo, Suspense, useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
+import { memo, Suspense, useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, Navigate, useLocation, useMatch, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -20,7 +20,6 @@ import {
   CashFlowPage,
   TodaySurface,
   DebtsSurface,
-  draftFromCandidate,
   MerchantsPage,
   ReviewPage,
   PlanPage,
@@ -43,7 +42,7 @@ import { announceTrueLayerLink, consumeTrueLayerConnectIntent, consumeTrueLayerO
 import { useSpendingLedger } from './useSpendingLedger';
 import { useRecurringEvidence } from './useRecurringEvidence';
 import {
-  assignPaidPeriod, bankNames, billLikeCandidate, candidateMatchesBill, coverageAfterEdit, detectionKeys, detectRecurringPayments, isRecurringPaidForPeriod,
+  assignPaidPeriod, bankNames, billsFromSameShop, billLikeCandidate, candidateMatchesBill, coverageAfterEdit, detectionKeys, draftFromCandidate, detectRecurringPayments, isRecurringPaidForPeriod,
   joinCandidates, joinDetectionKeys, joinSameShop, linkCandidate, payRecurringEarly, tickRecurring, untickRecurring,
   type BankName, type PaidFields, type RecurringCandidate,
   HOW_OFTEN,
@@ -144,10 +143,6 @@ function FinanceView() {
   useEffect(() => {
     sectionChunks[activeTab]().catch(() => {});
   }, [activeTab]);
-  // The menu stays in reach while the page scrolls, so another section can be picked from half way down this one.
-  useLayoutEffect(() => {
-    document.querySelector('.app-frame')?.scrollTo(0, 0);
-  }, [pathname]);
   const figures = useHiddenFigures();
   // The not-loaded notice disappears once a retry reads every table, taking
   // its focused button with it. Focus then goes to the notice's slot, which
@@ -189,7 +184,7 @@ function FinanceView() {
         key: t.key || 'overview',
         label: t.label,
         to: pathForIncome(t.key),
-        active: t.key === (incomeSub === 'breakdown' ? '' : incomeSub),
+        active: t.key === (incomeSub === 'breakdown' || incomeSub === 'tax-years' ? '' : incomeSub),
       }))
     // Spending is one page. The rest of it opens from the part it belongs to, and leads back. Plan is one page with an address for each part.
     : activeSurface === 'spending' || activeSurface === 'plan' ? []
@@ -249,7 +244,9 @@ function FinanceView() {
   // Dynamic Budget Presets loaded from Supabase or Fallback
 
   /** The open bill card: what is typed, every bank name it could go by, and the suggestion it came from. */
-  const [billCard, setBillCard] = useState<{ draft: BillDraft; names: BankName[]; from?: RecurringCandidate } | null>(null);
+  // `back` is the card to return to after editing another bill from the same shop.
+  type OpenBill = { draft: BillDraft; names: BankName[]; from?: RecurringCandidate; back?: OpenBill };
+  const [billCard, setBillCard] = useState<OpenBill | null>(null);
 
 
   const [recurringBusy, setRecurringBusy] = useState(false);
@@ -283,16 +280,22 @@ function FinanceView() {
     [recurringCandidates, recurrings, paymentEvidence],
   );
 
-  const reviewRecurringCandidate = (candidate: RecurringCandidate) => {
-    const draft = draftFromCandidate(candidate);
+  const billFrom = (candidate: RecurringCandidate): Omit<RecurringBill, 'id'> => {
     // Payments are filed under a budget line or its group; a bill takes the group.
     const filed = candidate.payments[candidate.payments.length - 1]?.category;
     const group = budgetCategories.find(c => c.name === filed) ?? budgetCategories.find(c => c.items.some(item => item.name === filed));
-    setBillCard({ draft: { ...draft, category: group?.name }, names: bankNames(candidate.key, candidate.payments), from: candidate });
+    return { ...draftFromCandidate(candidate), category: group?.name };
   };
+
+  const reviewRecurringCandidate = (candidate: RecurringCandidate) =>
+    setBillCard({ draft: billFrom(candidate), names: bankNames(candidate.key, candidate.payments), from: candidate });
 
   const editBill = (bill: RecurringBill) =>
     setBillCard({ draft: bill, names: bankNames(bill.detectionKey, paymentEvidence.get(bill.id) ?? []) });
+
+  const editFromCard = (bill: RecurringBill) =>
+    setBillCard(card => card && { draft: bill, names: bankNames(bill.detectionKey, paymentEvidence.get(bill.id) ?? []), back: card });
+  const closeBillCard = () => setBillCard(card => card?.back ?? null);
 
   /** Bank names ticked on or off. A new bill takes the price, day and account of those left. */
   const pickBankNames = (keys: string[]) => setBillCard(card => {
@@ -331,8 +334,15 @@ function FinanceView() {
   const dismissRecurringCandidate = async (candidate: RecurringCandidate) => {
     if (recurrings.some(b => candidateMatchesBill(candidate, b))) return;
     await persistRecurringReview([...recurrings, {
-      ...draftFromCandidate(candidate), id: crypto.randomUUID(), status: 'dismissed', lastPaidDate: undefined,
+      ...draftFromCandidate(candidate), id: crypto.randomUUID(), status: 'dismissed',
     }]);
+  };
+
+  /** Today's yes or no to something that repeats. */
+  const answerRepeat = async (candidate: RecurringCandidate, isBill: boolean) => {
+    if (!isBill) { await dismissRecurringCandidate(candidate); return; }
+    if (recurrings.some(b => candidateMatchesBill(candidate, b))) return;
+    await persistRecurringReview([...recurrings, { ...billFrom(candidate), id: crypto.randomUUID() }]);
   };
 
   const linkRecurringCandidate = async (candidate: RecurringCandidate, bill: RecurringBill) => {
@@ -544,7 +554,7 @@ function FinanceView() {
 
     const updated = [...recurrings, created];
     if (!(await persistRecurringReview(updated, budgetChanged ? updatedBudget : undefined))) return;
-    setBillCard(null);
+    closeBillCard();
     toast({ title: `${created.name} added` });
   };
 
@@ -581,7 +591,7 @@ function FinanceView() {
       provider: activeRecurring.provider?.trim() || undefined,
     };
     if (!(await persistRecurringReview(recurrings.map(r => r.id === activeRecurring.id ? normalizedRecurring : r)))) return;
-    setBillCard(null);
+    closeBillCard();
     toast({ title: `${normalizedRecurring.name} saved` });
   };
 
@@ -648,6 +658,8 @@ function FinanceView() {
   if (!isAdmin) {
     return <Navigate to="/" replace />;
   }
+  // Money Hub moved to Thoughts; an old bookmark follows it. Before the shell, which would remember it as Finance's page.
+  if (pathname.startsWith('/finance/income/money-hub')) return <Navigate to="/thoughts/money-hub" replace />;
 
   // Helper values for calculations
 
@@ -712,6 +724,7 @@ function FinanceView() {
     updateTransactions,
     toggleRecurringPaid,
     editBill,
+    answerRepeat,
     addBill: openAddBill,
     addPayment: (day: string) => setAddAsked({ day }),
     billsBusy: recurringBusy || loadingDb || !recurringDataReady,
@@ -904,6 +917,8 @@ function FinanceView() {
         <BillCard
           draft={billCard.draft}
           names={billCard.names}
+          sameShop={billCard.back ? [] : billsFromSameShop(billCard.draft, recurrings)}
+          onEdit={editFromCard}
           templates={recurringTemplates}
           budgetCategories={budgetCategories}
           budgetItems={allBudgetItems}
@@ -916,7 +931,7 @@ function FinanceView() {
             const dueDate = draft.dueDate || 1; // A weekly bill has none, and the column needs one.
             void (draft.id ? handleEditRecurring({ ...draft, dueDate, id: draft.id, amount: Number(draft.amount) }) : handleAddRecurring({ ...draft, dueDate }));
           }}
-          onClose={() => setBillCard(null)}
+          onClose={closeBillCard}
         />
       )}
 

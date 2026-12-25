@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { forecastBalance } from './balance-forecast';
 import type { UserHoliday } from './holiday-core';
-import { dueOn, moneyDays, monthWeeks, type MoneyCalendarInput } from './money-calendar';
+import { dayHeadline, dueOn, moneyDays, monthWeeks, type DayBill, type DayExpected, type MoneyCalendarInput, type MoneyDay } from './money-calendar';
 import type { BankAccount, MockTransaction, RecurringBill } from './types';
 
 const today = '2026-12-22';
@@ -130,6 +130,31 @@ describe('dueOn', () => {
     const day = on('2026-12-24', { bills: [bill('a', 'A', 10.1), bill('b', 'B', 20.2)] });
     expect(dueOn(day)).toBe(30.3);
     expect(dueOn({ ...day, bills: day.bills.map(b => ({ ...b, state: 'paid' as const })) })).toBe(0);
+  });
+});
+
+describe('dayHeadline', () => {
+  const head = (over: Partial<MoneyDay>) => {
+    const found = dayHeadline({ date: today, out: 0, in: 0, payments: [], bills: [], expected: [], pay: null, left: null, off: null, bankHoliday: null, ...over });
+    return found && [found.kind, found.amount];
+  };
+  const gas = (state: DayBill['state']): DayBill => ({ billId: 'gas', amount: 32.1, state });
+  const usual = (amount: number | null, over: Partial<DayExpected> = {}): DayExpected => ({ id: 'x', name: 'Example Stream', amount, comesBack: false, paymentId: 'x', ...over });
+  const pay = { amount: 2000, landed: false };
+
+  it('puts what is late first, then pay, then what is due', () => {
+    expect(head({ bills: [gas('late')], pay, out: 60 })).toEqual(['late', 32.1]);
+    expect(head({ bills: [gas('due')], pay })).toEqual(['pay', 2000]);
+    expect(head({ out: 83, pay: { ...pay, landed: true } })).toEqual(['pay', 2000]);
+    expect(head({ bills: [gas('due')], expected: [usual(9.2)], out: 10 })).toEqual(['due', 41.3]);
+  });
+
+  it('never lets a guess hide what was spent', () => {
+    expect(head({ expected: [usual(9.99)], out: 60 })).toEqual(['spent', 60]);
+    expect(head({ expected: [usual(9.99), usual(120, { cardId: 'c' })] })).toEqual(['expected', 9.99]);
+    expect(head({ expected: [usual(5, { comesBack: true }), usual(120, { cardId: 'c' })], in: 20 })).toEqual(['card', 120]);
+    expect(head({ expected: [usual(5, { comesBack: true })], in: 20 })).toEqual(['in', 20]);
+    expect(head({ expected: [usual(5, { comesBack: true })] })).toBeNull();
   });
 });
 

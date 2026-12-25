@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { useShown } from '@/hooks/useChoice';
 import { canonicalMerchantName, isUncategorisedTransaction } from '@/lib/finance';
 import { categoryName } from '@/lib/finance/budget-carry';
 import { formatDayMonth } from '@/lib/format-date';
@@ -47,7 +48,7 @@ export const KINDS: readonly { value: PaymentKind; label: string }[] = [
   { value: 'own', label: 'Own money moved' },
   { value: 'no-category', label: 'No category' },
 ];
-const SORTS: readonly { value: PaymentSort; label: string }[] = [
+export const SORTS: readonly { value: PaymentSort; label: string }[] = [
   { value: 'newest', label: 'Newest first' },
   { value: 'oldest', label: 'Oldest first' },
   { value: 'largest', label: 'Largest first' },
@@ -88,13 +89,13 @@ export function PaymentList({ transactions, filter, start, months, guesses, poss
     watcher.current.observe(page);
   }, []);
 
-  const [shown, setShown] = useState(PAGE);
+  const [shown, setShown] = useShown('show', PAGE);
   const [focusedId, setFocusedId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  // Another view starts at the top with nothing picked: Delete must not reach a payment picked in the last one.
+  // Another view starts with nothing picked: Delete must not reach a payment picked in the last one.
   const [seen, setSeen] = useState(filter);
-  if (seen !== filter) { setSeen(filter); setShown(PAGE); setPicked(new Set()); }
+  if (seen !== filter) { setSeen(filter); setPicked(new Set()); }
   const { categories, update, remove, askDelete, dialogs } = usePaymentEditor(ids => {
     setPicked(new Set());
     if (focusedId && ids.has(focusedId)) setFocusedId(null);

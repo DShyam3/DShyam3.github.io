@@ -31,6 +31,7 @@ import {
   type StudentLoanSimResult,
 } from './student-loan-assumptions';
 import { loanMonthlyRepayment, type RepayingLoan } from './student-loan-share';
+import { UK_TAX_YEARS, ukTaxRules } from './uk-tax-years';
 
 const addMonths = (date: Date, delta: number): Date =>
   new Date(date.getFullYear(), date.getMonth() + delta, 1);
@@ -44,6 +45,14 @@ const monthsBetween = (a: Date, b: Date): number =>
  * that tax year lands.
  */
 const topUpLandingMonth = (taxYear: number, lagMonths: number): Date => addMonths(new Date(taxYear + 1, 3, 1), lagMonths);
+
+/** A plan's published threshold for a tax year, or the nearest published one moved by `growth` % an April. */
+const tableThreshold = (plan: StudentLoanPlanKey, taxYear: number, growth: number): number => {
+  const held = UK_TAX_YEARS
+    .filter(y => plan === 'postgrad' || !ukTaxRules(y).notAnnounced?.includes(plan))
+    .reduce((a, b) => (Math.abs(b - taxYear) < Math.abs(a - taxYear) ? b : a));
+  return engineStudentLoanPlanRules(plan, held).threshold * Math.pow(1 + growth / 100, thresholdRises(plan, held, taxYear));
+};
 
 export interface StudentLoanDraw {
   date: string;
@@ -204,7 +213,7 @@ export interface StudentLoanSimInput {
   salaryFrom: string;
   /** % a year, applied each April. */
   salaryGrowth: number;
-  /** Repayment threshold in the tax year containing `thresholdFrom`. */
+  /** Repayment threshold in the tax year containing `thresholdFrom`; the published one follows the published years. */
   threshold: number;
   thresholdFrom: string;
   /** Percent, e.g. 9. */
@@ -487,6 +496,8 @@ export const simulateStudentLoan = (input: StudentLoanSimInput): StudentLoanSimR
   const salaryBaseTaxYear = taxYearOf(parseISODate(salaryFrom));
   const thresholdBaseTaxYear = taxYearOf(parseISODate(thresholdFrom));
   const todayMonth = monthStart(parseISODate(today));
+  // A threshold that is not the published one was typed, so the published years must not replace it.
+  const typedThreshold = threshold !== engineStudentLoanPlanRules(plan, thresholdBaseTaxYear).threshold;
 
   const months: StudentLoanMonth[] = [];
   let balance = 0;
@@ -533,12 +544,13 @@ export const simulateStudentLoan = (input: StudentLoanSimInput): StudentLoanSimR
     // they keep the income override where there is one.
     const repaymentPayTy = taxYear >= salaryBaseTaxYear || !hasIncomeOverride ? modelledSalaryTy : incomeOverride;
     // A published Plan 2 threshold is used as-is, like the upper one below,
-    // for both repayments and the interest slide; other plans keep the
-    // tax-config threshold, since the rows only carry Plan 2's.
+    // for both repayments and the interest slide; the rows only carry Plan 2's.
     const growthOf = (p: StudentLoanPlanKey) => Math.pow(1 + assumptions.thresholdGrowth / 100, thresholdRises(p, thresholdBaseTaxYear, taxYear));
     const thresholdOf = (p: StudentLoanPlanKey) => (p === 'plan2' && rateRow && rateRow.plan2LowerThreshold != null
       ? rateRow.plan2LowerThreshold
-      : (p === plan ? threshold : engineStudentLoanPlanRules(p).threshold) * growthOf(p));
+      : p === plan && typedThreshold
+        ? threshold * growthOf(p)
+        : tableThreshold(p, taxYear, assumptions.thresholdGrowth));
     const growth = growthOf(plan);
     const thresholdTy = thresholdOf(plan);
     const upperTy =

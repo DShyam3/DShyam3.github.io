@@ -1,8 +1,9 @@
-import { Navigate, useNavigationType, useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { CountLabel } from '@/components/shared/CountLabel';
 import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
+import { useLibraryAddress } from '@/features/watchlist/useLibraryAddress';
 import { useWatchlist, WatchlistItem } from '@/features/watchlist/useWatchlist';
 import { useSchedule } from '@/features/watchlist/useSchedule';
 import { useTMDB, type TMDBResult } from '@/features/watchlist/useTMDB';
@@ -83,15 +84,12 @@ import {
   formatNextAutoSync,
   formatSyncTimestamp,
   libraryViewFromParams,
-  readLibraryPlace,
   readStoredType,
   selectCategoryItems,
   syncEntryFailureBadge,
   syncEntryTypeLabel,
   withLibraryView,
-  writeLibraryPlace,
   writeStoredType,
-  type LibraryPlace,
   type LibrarySort,
   type LibraryView,
   type Shelf,
@@ -151,7 +149,7 @@ const Watchlist = () => {
 
   const [open, setOpen] = useState(false);
   const [servicesOpen, setServicesOpen] = useState(false);
-  const [viewParams, setViewParams] = useSearchParams();
+  const [viewParams] = useSearchParams();
   // ?category=favourites and ?category=finished redirect to their own tabs
   // below; the view is not written to the address while one is pending.
   const category = viewParams.get('category');
@@ -209,30 +207,20 @@ const Watchlist = () => {
     status: selectedStatus,
     sort: chosenSort,
   };
-  // The view in the address, replaced rather than pushed: a filter change
-  // adds no Back step. An open title's parameter and its entry's history
-  // state are kept.
-  // Typing reaches the address once it pauses (Safari refuses more than 100
-  // replaceState calls in 30 seconds); clearing the box reaches it at once.
-  const [addressQuery, setAddressQuery] = useState(searchQuery);
-  if (!searchQuery && addressQuery) setAddressQuery('');
-  useEffect(() => {
-    if (addressQuery === searchQuery) return;
-    const timer = window.setTimeout(() => setAddressQuery(searchQuery), 300);
-    return () => window.clearTimeout(timer);
-  }, [searchQuery, addressQuery]);
-  const viewSearch = withLibraryView(viewParams, { ...view, query: addressQuery }).toString();
-  useEffect(() => {
-    if (redirect || viewSearch === viewParams.toString()) return;
-    setViewParams(new URLSearchParams(viewSearch), { replace: true, state: window.history.state?.usr });
-  }, [redirect, viewSearch, viewParams, setViewParams]);
+  useLibraryAddress(view, (asked) => {
+    setSelectedCategory(asked.shelf);
+    setLibraryTypeState(asked.type);
+    setSearchQuery(asked.query);
+    setSearchAllShelves(asked.searchAllShelves);
+    setSelectedPlatform(asked.platform);
+    setSelectedGenre(asked.genre);
+    setSelectedAutoCategory(asked.autoCategory);
+    setSelectedStatus(asked.status);
+    setSortOrder(asked.sort);
+  }, { paused: redirect !== null });
 
-  // Where the list was scrolled to, kept for this tab: coming Back to the
-  // same view (from another tab, or a reload) opens at the same cards.
   const placeView = withLibraryView(new URLSearchParams(), view).toString();
-  const navigationType = useNavigationType();
-  const [savedPlace] = useState(() => (navigationType === 'POP' ? readLibraryPlace(placeView) : null));
-  const [visibleCount, setVisibleCount] = useState(savedPlace?.count ?? 48);
+  const [visibleCount, setVisibleCount] = useState(48);
   // A new view starts again from its first cards.
   const [countedView, setCountedView] = useState(placeView);
   if (countedView !== placeView) {
@@ -240,37 +228,6 @@ const Watchlist = () => {
     setVisibleCount(48);
   }
   const resultsScrollRef = useRef<HTMLDivElement>(null);
-  const placeRef = useRef<LibraryPlace>({ view: placeView, top: savedPlace?.top ?? 0, count: visibleCount });
-  placeRef.current.view = placeView;
-  placeRef.current.count = visibleCount;
-  // More cards drawn moves no scrollbar, but a reload must draw them again.
-  useEffect(() => writeLibraryPlace(placeRef.current), [visibleCount]);
-  useEffect(() => {
-    const main = resultsScrollRef.current;
-    if (!main) return;
-    let timer: number | undefined;
-    const save = () => {
-      timer = undefined;
-      writeLibraryPlace(placeRef.current);
-    };
-    const onScroll = () => {
-      placeRef.current.top = main.scrollTop;
-      timer ??= window.setTimeout(save, 200);
-    };
-    main.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      main.removeEventListener('scroll', onScroll);
-      window.clearTimeout(timer);
-      save();
-    };
-  }, []);
-  const restoredRef = useRef(false);
-  useLayoutEffect(() => {
-    if (restoredRef.current || !savedPlace || loading) return;
-    restoredRef.current = true;
-    const main = resultsScrollRef.current;
-    if (main) main.scrollTop = savedPlace.top;
-  }, [savedPlace, loading]);
 
   const [title, setTitle] = useState('');
   // Keyed `${media_type}-${id}`: a film and a series can share a TMDB id.
@@ -933,6 +890,7 @@ const Watchlist = () => {
         </div>
         <div
           ref={resultsScrollRef}
+          data-page-scroll
           tabIndex={0}
           role="region"
           aria-label="Library results"
@@ -946,7 +904,9 @@ const Watchlist = () => {
             </CardGrid>
           ) : filteredWatchlist.length === 0 ? (
             <p className="text-center py-16 text-muted-foreground">
-              {searching ? `Nothing ${searchAllShelves ? 'in your library' : `on ${selectedCategory}`} matches “${searchQuery.trim()}”` : `Nothing on ${selectedCategory} yet`}
+              {searching ? `Nothing ${searchAllShelves ? 'in your library' : `on ${selectedCategory}`} matches “${searchQuery.trim()}”`
+                : libraryType !== 'all' || selectedPlatform || selectedGenre || selectedAutoCategory || selectedStatus ? `Nothing on ${selectedCategory} matches these filters`
+                : `Nothing on ${selectedCategory} yet`}
             </p>
           ) : searching && searchAllShelves ? (
             <div className="space-y-8">

@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { flushPublicQueryPersistence } from '@/lib/query-cache-persistence';
 import { endReadSession } from '@/integrations/supabase/write-tracking-fetch';
 import { resetLoads } from '@/lib/load-metrics';
+import { forgetAll } from '@/lib/remember';
 import { mfaStepRequired } from '@/lib/auth-aal';
 
 interface AuthContextType {
@@ -133,6 +134,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                 setConfirmedAdmin(false);
                 endReadSession();
                 resetLoads();
+                forgetAll();
                 queryClient.clear();
                 storeAdmin(null);
                 // Immediately overwrite IndexedDB so rating-derived Discover
@@ -221,6 +223,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             // If the session was already removed locally despite the server error, clear state
             const { data } = await supabase.auth.getSession();
             if (!data.session) {
+                forgetAll();
                 setVerifiedOwner(null);
                 setSession(null);
                 setMfaRequired(false);

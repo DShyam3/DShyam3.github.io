@@ -52,8 +52,8 @@ export const benefitValueOf = (benefit: PackageBenefit, grossSalary: number): nu
  * Income tax, National Insurance and student loans come from
  * `calculateUkTax` in lib/finance/uk-tax-calculator.ts, the engine the Tax
  * Calculator runs, so the two pages agree for Scottish and relief-at-source
- * profiles. That engine describes one tax year (2026/27), so no tax
- * configuration is read.
+ * profiles. That engine takes its rates from `uk-tax-years`, by date, so no
+ * tax configuration is read.
  *
  * The pension percentage is the gross contribution. What leaves pay for it is
  * `personalPensionRate` (80% of it under relief at source), and

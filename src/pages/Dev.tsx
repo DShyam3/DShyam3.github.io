@@ -16,6 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
 import { flushClientUsage, getSessionUsageSamples } from '@/integrations/supabase/api-usage-fetch';
+import { useChoice } from '@/hooks/useChoice';
 import { formatRelativeTime } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import {
@@ -198,9 +199,9 @@ export default function Dev() {
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
-  const [inlineRange, setInlineRange] = useState<InlineRange>('24h');
-  const [logServiceFilter, setLogServiceFilter] = useState<ServiceId | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useChoice<StatusFilter>('status', ['attention', 'healthy', 'idle'], 'all');
+  const [inlineRange, setInlineRange] = useChoice<InlineRange>('range', ['1h', '7d'], '24h');
+  const [logServiceFilter, setLogServiceFilter] = useChoice<ServiceId | 'all'>('service', SERVICES.map((service) => service.id), 'all');
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyService, setHistoryService] = useState<ServiceId | 'all'>('all');

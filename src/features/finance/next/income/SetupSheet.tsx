@@ -19,7 +19,7 @@ import { ukTaxInputFromSettings } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import type { FinanceSettings } from '../../finance-types';
 import { MINIMUM_LEAVE_BEFORE_BANK_HOLIDAYS, USUAL_BANK_HOLIDAYS } from './minimums-model';
-import { incomeTaxRows, loanRows, niRows } from './tax-rates-model';
+import { RateTables } from './RateTables';
 import { More } from '../form';
 import { Label, SEG_OFF, SEG_ON } from '../ui';
 
@@ -135,50 +135,6 @@ export function Pick({ a, value, options, onChange, label }: {
         {options.map(o => <SelectItem key={o.key} value={o.key}>{o.label}</SelectItem>)}
       </SelectContent>
     </Select>
-  );
-}
-
-const pct = (rate: number) => `${Math.round(rate * 1000) / 10}%`;
-
-/** The rules every figure on the page uses, read from the engine. Nothing here is editable: the engine is fixed to one tax year. */
-function TaxRates({ region, loan }: {
-  region: FinanceSettings['ukRegion'];
-  loan: FinanceSettings['studentLoanPlan'];
-}) {
-  const sections: { title: string; rows: { key: string; label: string; note: string; rate: number }[] }[] = [
-    { title: 'Income tax', rows: incomeTaxRows(region === 'scotland' ? 'scotland' : 'rUK').map(r => ({ ...r, note: r.upTo === null ? 'above' : `to ${formatWholeGBP(r.upTo)}` })) },
-    { title: 'National Insurance', rows: niRows().map(r => ({ ...r, note: r.upTo === null ? 'above' : `to ${formatWholeGBP(r.upTo)}` })) },
-    {
-      title: 'Student loan',
-      rows: loanRows().map(r => ({
-        key: r.plan,
-        label: `${LOANS.find(l => l.key === r.plan)?.label ?? r.plan}${r.plan === loan ? ' · yours' : ''}`,
-        note: `over ${formatWholeGBP(r.over)}`,
-        rate: r.rate,
-      })),
-    },
-  ];
-  return (
-    // Published thresholds, not the owner's figures, so the hidden-figures mask leaves them clear.
-    <div data-reveal-figures="true" className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-      {sections.map(s => (
-        <section key={s.title} aria-label={s.title.toLowerCase()} className="flex flex-col">
-          <Label>{s.title}</Label>
-          <table className="mt-1 w-full text-sm tabular-nums">
-            <tbody>
-              {s.rows.map(r => (
-                <tr key={r.key} className="border-t border-border">
-                  <th scope="row" className="py-2 text-left font-normal">{r.label}</th>
-                  <td className="py-2 pl-3 text-right text-muted-foreground">{r.note}</td>
-                  <td className="w-14 py-2 pl-3 text-right font-bold">{pct(r.rate)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ))}
-      <p className="m-0 text-xs text-muted-foreground">The allowance shrinks £1 for every £2 over £100,000. Every figure on this page uses these {UK_TAX_YEAR_LABEL} rules.</p>
-    </div>
   );
 }
 
@@ -355,7 +311,12 @@ function SetupBody({ onClose }: { onClose: () => void }) {
         </div>
       </SheetHeader>
 
-      {view === 'rates' && <TaxRates region={region} loan={loan} />}
+      {view === 'rates' && (
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+          <RateTables region={region} loan={loan} />
+          <p data-reveal-figures="true" className="m-0 text-xs text-muted-foreground">The allowance shrinks £1 for every £2 over £100,000. Every figure on this page uses these {UK_TAX_YEAR_LABEL} rules.</p>
+        </div>
+      )}
 
       {/* Hidden, not unmounted, so the drafts survive a look at the rates. A class, since `flex` beats the hidden attribute. */}
       <div className={cn('min-h-0 flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden [container-type:inline-size]', view === 'rates' ? 'hidden' : 'flex')}>

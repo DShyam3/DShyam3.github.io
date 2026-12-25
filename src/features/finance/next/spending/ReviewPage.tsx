@@ -20,9 +20,10 @@ import { useReviewShortcuts } from '../../useReviewShortcuts';
 import { formatGBP } from '../../utils/calculations';
 import { PageHead } from '../PageHead';
 import { CARD, LINK, Seg, SEG_BAR } from '../ui';
+import { OWN_MONEY } from './categories';
 import { CategorySelect, useCategoryOptions } from './CategorySelect';
-import { logoPrompt, rulesByUse, shopOfKey, shopsWithoutLogo, type ShopWithoutLogo, type UnfiledShop } from './review-model';
-import { useAnswerTransfer, type ReviewLists } from './useReviewLists';
+import { choicesFor, likeOf, logoPrompt, rulesByUse, shopOfKey, shopsWithoutLogo, type ShopWithoutLogo, type UnfiledShop } from './review-model';
+import { useAnswerTransfer, useFileShop, type ReviewLists } from './useReviewLists';
 
 const VIEWS = ['all', 'category', 'transfers', 'fixes', 'logos', 'rules'] as const;
 type View = (typeof VIEWS)[number];
@@ -128,7 +129,8 @@ const ROW = cn('grid items-center gap-x-4 gap-y-2 border-b border-border py-3 te
 const SHOP_COLUMNS = '[@container(min-width:48rem)]:grid-cols-[minmax(0,2fr)_5rem_7rem_minmax(12rem,1.2fr)_6rem]';
 
 function NoCategory({ lists, answering, short, onMore }: { lists: ReviewLists; answering: Answering; short: boolean; onMore: () => void }) {
-  const { mockTransactions, saveCategoryRule } = useFinanceData();
+  const { mockTransactions } = useFinanceData();
+  const fileShop = useFileShop();
   const { shops, payments, loose } = lists.unfiled;
   const categories = useCategoryOptions();
   const [choices, setChoices] = useState<Record<string, string>>({});
@@ -144,7 +146,7 @@ function NoCategory({ lists, answering, short, onMore }: { lists: ReviewLists; a
   const choiceOf = (shop: UnfiledShop) => choices[shop.key] ?? shop.guess ?? '';
   const file = (shop: UnfiledShop) => {
     const category = choiceOf(shop);
-    if (category) answering.run(() => saveCategoryRule({ merchant_pattern: shop.pattern, category, direction: shop.direction }));
+    if (category) answering.run(() => fileShop(shop, category));
   };
   useReviewShortcuts({
     orderedIds: keys,
@@ -168,8 +170,8 @@ function NoCategory({ lists, answering, short, onMore }: { lists: ReviewLists; a
           </div>
           <ul>
             {shown.map(shop => {
-              const inAll = files.get(shop.key) ?? shop.count;
               const choice = choiceOf(shop);
+              const inAll = choice === OWN_MONEY ? shop.count : files.get(shop.key) ?? shop.count;
               return (
                 <li key={shop.key} className={cn(ROW, 'grid-cols-[minmax(0,1fr)_auto]', SHOP_COLUMNS, shop.key === focused && 'bg-primary/5')}>
                   <div className="flex min-w-0 items-center gap-3">
@@ -182,14 +184,14 @@ function NoCategory({ lists, answering, short, onMore }: { lists: ReviewLists; a
                   <span className="hidden text-right tabular-nums [@container(min-width:48rem)]:block">{shop.count}</span>
                   <span className="text-right tabular-nums">{formatGBP(shop.total)}</span>
                   <div className="flex min-w-0 flex-col gap-1">
-                    <CategorySelect label={`Category for ${shop.label}`} value={choice} onChange={category => setChoices(c => ({ ...c, [shop.key]: category }))} options={categories} />
+                    <CategorySelect label={`Category for ${shop.label}`} value={choice} onChange={category => setChoices(c => ({ ...c, [shop.key]: category }))} options={choicesFor(shop, categories)} like={likeOf(shop)} />
                     {(inAll > shop.count || (choice && choice === shop.guess && !choices[shop.key])) && (
                       <span className="text-xs text-muted-foreground">
                         {[choice && !choices[shop.key] && 'Guessed', inAll > shop.count && `files ${inAll} in all`].filter(Boolean).join(', ')}
                       </span>
                     )}
                   </div>
-                  <Button type="button" variant={choice ? 'default' : 'outline'} className="h-11 justify-self-end" disabled={!choice || answering.busy} onClick={() => file(shop)} aria-label={`File ${plural(shop.count, 'payment')} from ${shop.label}${choice && ` as ${choice}`}`}>File {shop.count}</Button>
+                  <Button type="button" variant={choice ? 'default' : 'outline'} className="h-11 justify-self-end" disabled={!choice || answering.busy} onClick={() => file(shop)} aria-label={`File ${plural(shop.count, 'payment')} from ${shop.label}${choice && ` as ${choice === OWN_MONEY ? 'your own money' : choice}`}`}>File {shop.count}</Button>
                 </li>
               );
             })}

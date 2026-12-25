@@ -7,6 +7,9 @@
 
 import type { StudentLoanPlanKey } from './debt';
 import { ukStudentLoanRules } from './uk-tax-core';
+import { exactTaxYearOf, UK_RULES_NOW, ukTaxRules } from './uk-tax-years';
+
+export { exactTaxYearOf };
 
 /** @internal Shared with `./student-loan-simulation` and `./student-loan-ledger`. */
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -25,18 +28,6 @@ export const monthStart = (date: Date): Date => new Date(date.getFullYear(), dat
 
 /** @internal April–December of year Y is tax year Y; January–March is tax year Y-1. */
 export const taxYearOf = (date: Date): number => (date.getMonth() + 1 >= 4 ? date.getFullYear() : date.getFullYear() - 1);
-
-/**
- * Exact UK tax year of a date: on or after 6 April of year Y is tax year Y,
- * before it is Y-1. Used only by `incomeByTaxYear`, which buckets payslips
- * by their exact pay date; `taxYearOf` above (April 1, not 6) is what the
- * simulator itself uses, and the two never need to agree because the
- * simulator only ever evaluates it on the 1st of a month.
- */
-export const exactTaxYearOf = (date: Date): number => {
-  const aprilSixth = new Date(date.getFullYear(), 3, 6);
-  return date >= aprilSixth ? date.getFullYear() : date.getFullYear() - 1;
-};
 
 /** Position of a calendar month (1-12) within the UK tax year cycle: April is 1, March is 12. */
 const taxYearMonthPosition = (calendarMonth: number): number => (calendarMonth >= 4 ? calendarMonth - 3 : calendarMonth + 9);
@@ -412,9 +403,9 @@ export interface StudentLoanSimResult {
   anchorCheck?: { date: string; slcBalance: number; rebuiltBalance: number; gap: number };
 }
 
-/** A plan's repayment threshold (£/yr) and rate (percent) from the tax engine. */
-export const engineStudentLoanPlanRules = (plan: StudentLoanPlanKey): { threshold: number; ratePercent: number } => {
-  const r = ukStudentLoanRules();
+/** A plan's repayment threshold (£/yr) and rate (percent) from the tax engine, in a tax year or the one in force. */
+export const engineStudentLoanPlanRules = (plan: StudentLoanPlanKey, taxYear?: number): { threshold: number; ratePercent: number } => {
+  const r = ukStudentLoanRules(taxYear === undefined ? UK_RULES_NOW : ukTaxRules(taxYear));
   if (plan === 'postgrad') return { threshold: r.postgradThreshold, ratePercent: r.postgradRate * 100 };
   return { threshold: r.undergradThreshold[plan], ratePercent: r.undergradRate * 100 };
 };

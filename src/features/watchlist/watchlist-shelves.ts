@@ -140,32 +140,9 @@ export function libraryViewFromParams(params: URLSearchParams, storedType: Libra
   };
 }
 
-const PLACE_KEY = 'watchlist-library-place';
-
-/** How far down a view the list was: the scroll offset and how many cards were drawn. */
-export interface LibraryPlace {
-  view: string;
-  top: number;
-  count: number;
-}
-
-/** The place kept for this tab, if it was in the same view. */
-export function readLibraryPlace(view: string): LibraryPlace | null {
-  try {
-    const place = JSON.parse(sessionStorage.getItem(PLACE_KEY) ?? 'null') as LibraryPlace | null;
-    return place?.view === view && Number.isFinite(place.top) && Number.isInteger(place.count) ? place : null;
-  } catch {
-    return null;
-  }
-}
-
-export function writeLibraryPlace(place: LibraryPlace): void {
-  try {
-    sessionStorage.setItem(PLACE_KEY, JSON.stringify(place));
-  } catch {
-    // Unavailable storage only means Back starts at the top.
-  }
-}
+/** Whether an address says which titles to show. A bare one does: everything. One that only opens a title does not. */
+export const namesLibraryView = (params: URLSearchParams): boolean =>
+  !params.toString() || VIEW_KEYS.some((key) => params.has(key));
 
 /** The address for a view, keeping any other parameter (an open title). */
 export function withLibraryView(params: URLSearchParams, view: LibraryView): URLSearchParams {

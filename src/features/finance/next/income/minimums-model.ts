@@ -1,13 +1,14 @@
 /**
- * A job set against the UK legal minimums for 2026/27: pay against the
+ * A job set against this tax year's UK legal minimums: pay against the
  * National Living Wage, days off against statutory leave, pension against the
  * auto-enrolment minimum. Rules over settings, nothing generated.
  */
 import { UK_AUTO_ENROLMENT } from '@/lib/finance/uk-tax-core';
+import { UK_RULES_NOW } from '@/lib/finance/uk-tax-years';
 
 export const UK_MINIMUMS = {
-  /** National Living Wage, 21 and over, from 1 April 2026. */
-  hourlyWage: 12.71,
+  /** National Living Wage, 21 and over. */
+  hourlyWage: UK_RULES_NOW.livingWage,
   /** Statutory leave is 5.6 weeks, at most 28 days; bank holidays may count toward it. */
   leaveWeeks: 5.6,
   leaveCapDays: 28,

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   CheckCircle2,
@@ -44,6 +44,8 @@ import {
 import { fetchWatchlistCreditsIndex } from '@/features/watchlist/cool-facts-query';
 import { fetchTmdbPersonProfileUrl } from '@/features/watchlist/person-credits-query';
 import { useWatchlist } from '@/features/watchlist/useWatchlist';
+import { useChoice } from '@/hooks/useChoice';
+import { tabAddress } from '@/lib/last-address';
 import { cn } from '@/lib/utils';
 
 type DiarySubTab = 'diary' | 'year' | 'stats';
@@ -110,13 +112,9 @@ function HighestRatedSection({
   highestRated: Record<CoolFactsRatingSource, RatedHighlight[]>;
 }) {
   const availableTabs = RATING_SOURCE_TABS.filter((tab) => highestRated[tab.key].length > 0);
-  const [pickedSource, setPickedSource] = useState<CoolFactsRatingSource | null>(null);
+  const [activeSource, setPickedSource] = useChoice('scores', availableTabs.map((tab) => tab.key), availableTabs[0]?.key ?? 'mine');
   if (availableTabs.length === 0) return null;
 
-  const activeSource =
-    pickedSource && availableTabs.some((t) => t.key === pickedSource)
-      ? pickedSource
-      : availableTabs[0].key;
   const items = highestRated[activeSource];
 
   return (
@@ -661,7 +659,7 @@ function DecadesChartCard({ rows }: { rows: LabelCount[] }) {
 export default function WatchlistFacts() {
   const { watchlist, loading: libraryLoading } = useWatchlist();
   const [selectedPerson, setSelectedPerson] = useState<string | null>(null);
-  const [peopleTab, setPeopleTab] = useState<PeopleTab>('all');
+  const [peopleTab, setPeopleTab] = useChoice('people', PEOPLE_TABS.map((tab) => tab.key), 'all');
   const [personQuery, setPersonQuery] = useState('');
 
   // Skip the separate credits fetch when titleDetailsQuery has already
@@ -724,9 +722,14 @@ export default function WatchlistFacts() {
   );
 
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const handleDiaryTab = (next: DiarySubTab) => {
-    if (next === 'diary') navigate('/watchlist/diary');
-    else if (next === 'year') navigate('/watchlist/diary?tab=year');
+    if (next === 'stats') return;
+    // The Diary as it was left, on the half just asked for.
+    const params = new URLSearchParams(tabAddress('/watchlist/diary', pathname).split('?')[1]);
+    if (next === 'year') params.set('tab', 'year');
+    else params.delete('tab');
+    navigate({ pathname: '/watchlist/diary', search: params.toString() });
   };
 
   const toolbar = (

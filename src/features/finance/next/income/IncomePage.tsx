@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useToast } from '@/hooks/use-toast';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { formatDate } from '@/lib/format-date';
@@ -19,6 +19,7 @@ import { Payslips } from './Payslips';
 import { PayslipSheet, type PayslipTarget } from './PayslipSheet';
 import { People } from './People';
 import { SetupSheet } from './SetupSheet';
+import { TaxYears } from './TaxYears';
 import { incomeSubFromPath } from './paths';
 
 /** The Income pages. The finance shell draws their title and sub tabs. */
@@ -81,12 +82,11 @@ export default function IncomePage() {
   };
 
   const onEditSetup = () => setSetupOpen(true);
-  // Money Hub moved to Thoughts; an old bookmark follows it.
-  if (pathname.startsWith('/finance/income/money-hub')) return <Navigate to="/thoughts/money-hub" replace />;
   return (
     <div className="flex min-w-0 flex-col gap-4 lg:gap-6">
       {sub === '' && <Overview onEditSetup={onEditSetup} onOpenPayslip={setDetail} />}
       {sub === 'breakdown' && <PayBreakdown />}
+      {sub === 'tax-years' && <TaxYears />}
       {sub === 'payslips' && <Payslips onOpenPayslip={setDetail} onNewPayslip={() => setSheet('new')} />}
       {sub === 'calculator' && <Calculator />}
       {sub === 'leave' && <Leave key={params.get('day') ?? ''} asked={params.get('day')} onEditSetup={onEditSetup} />}

@@ -5,16 +5,19 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import type { BillAsk } from '@/lib/finance/month-money';
 import { epochDay, isoOfEpochDay } from '@/lib/finance/dates';
 import { payslipMatchFingerprint } from '@/lib/finance/pay-received';
+import { HOW_OFTEN } from '@/lib/finance/recurring-detection';
 import { formatDayMonth } from '@/lib/format-date';
+import { recall, remember } from '@/lib/remember';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useThings } from '../links/context';
 import { FOCUS, ThingLink } from '../links/pieces';
-import { keyOf, shopKey } from '../links/things';
+import { keyOf, shopKey, splitKey } from '../links/things';
 import { CategorySelect, useCategoryOptions } from '../spending/CategorySelect';
-import { ASK_DAYS, recentQuestions } from '../spending/review-model';
-import { useAnswerTransfer, type ReviewLists } from '../spending/useReviewLists';
+import { ASK_DAYS, choicesFor, likeOf, recentQuestions } from '../spending/review-model';
+import { useAnswerTransfer, useFileShop, type ReviewLists } from '../spending/useReviewLists';
 import { pathForTab } from '../../surfaces';
+import { formatGBP } from '../../utils/calculations';
 import { CARD, LINK } from '../ui';
 import type { NeedsYouItem } from './needs-you';
 import { canTick } from './today-model';
@@ -25,6 +28,17 @@ interface Question {
   body?: ReactNode;
   answers: ReactNode;
 }
+
+/** Payments shown before the rest are asked for. */
+const FEW = 3;
+
+/** Repeats asked about at one time: a new owner can have dozens. */
+const REPEATS = 3;
+
+const ASKED = 'finance:question';
+/** A key can hold a shop's name and an amount, and what is kept on the device may not. */
+const mark = (key: string): string =>
+  [...key].reduce((hash, letter) => Math.imul(hash ^ letter.charCodeAt(0), 16777619), 2166136261).toString(36);
 
 /** Not `disabled` while a save runs: that would drop keyboard focus. */
 const Answer = ({ main, busy, onClick, children }: { main?: boolean; busy: boolean; onClick: () => void; children: string }) => (
@@ -40,11 +54,17 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
   today: string;
   incomplete: boolean;
 }) {
-  const { allRecurrings, saveCategoryRule, dismissSuggestion, payQuestions, mockTransactions, savePayslipReconciliation } = useFinanceData();
-  const { toggleRecurringPaid, billsBusy, links } = useThings();
+  const { allRecurrings, dismissSuggestion, payQuestions, mockTransactions, savePayslipReconciliation } = useFinanceData();
+  const { toggleRecurringPaid, answerRepeat, billsBusy, links, openThing } = useThings();
   const answerTransfer = useAnswerTransfer();
+  const fileShop = useFileShop();
   const categories = useCategoryOptions();
-  const [at, setAt] = useState(0);
+  /** The question on show, by its key: the list changes as answers and payments land. `was` is what headed the list when it was last left. */
+  const [at, setAt] = useState<{ key: string; index: number; was?: string }>(() => {
+    const [key = '', was = ''] = recall(ASKED)?.split(' ') ?? [];
+    return { key, index: 0, was };
+  });
+  const [allOf, setAllOf] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [picked, setPicked] = useState<Record<string, string>>({});
   const title = useRef<HTMLHeadingElement>(null);
@@ -53,75 +73,103 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
   const save = (work: () => Promise<unknown> | void) => {
     if (saving) return;
     setSaving(true);
+    // Once answered it goes, and the one after it takes its place.
+    leaveAt(index, index + 1);
     void Promise.resolve(work()).finally(() => window.setTimeout(() => setSaving(false), 400));
     title.current?.focus({ preventScroll: true });
   };
   const busy = saving || billsBusy;
-  const later = () => { setAt(n => n + 1); title.current?.focus({ preventScroll: true }); };
+  const go = (to: number) => { const next = (to + questions.length) % questions.length; leaveAt(next, next); };
+  const later = () => { go(index + 1); title.current?.focus({ preventScroll: true }); };
 
-  const fromItem = (item: NeedsYouItem): Question => ({
-    title: item.title,
-    detail: item.detail,
-    body: item.goalId && <ThingLink thing={keyOf('goal', item.goalId)} />,
-    answers: (
-      <>
-        {item.dismiss && <Answer busy={busy} onClick={() => save(() => dismissSuggestion(item.dismiss!))}>Dismiss</Answer>}
-        <Link to={item.to} className={cn(buttonVariants(), 'flex-1')}>{item.action}</Link>
-      </>
-    ),
-  });
+  const fromItem = (item: NeedsYouItem): Question => {
+    const things = item.things ?? [];
+    const shown = allOf === item.key ? things : things.slice(0, FEW);
+    const payment = things.find(thing => splitKey(thing)?.kind === 'payment');
+    return {
+      title: item.title,
+      detail: item.detail,
+      body: shown.length > 0 && <div className="grid max-h-80 gap-2 overflow-y-auto">{shown.map(thing => <ThingLink key={thing} thing={thing} />)}</div>,
+      answers: (
+        <>
+          {item.dismiss && <Answer busy={busy} onClick={() => save(() => dismissSuggestion(item.dismiss!))}>Dismiss</Answer>}
+          {/* The payments are what there is to check, so no page is opened for them. */}
+          {!payment ? <Link to={item.to} className={cn(buttonVariants(), 'flex-1')}>{item.action}</Link>
+            : shown.length < things.length ? <Answer main busy={busy} onClick={() => setAllOf(item.key)}>{`Show all ${things.length}`}</Answer>
+            : <Answer main busy={busy} onClick={() => openThing(payment)}>{item.action}</Answer>}
+        </>
+      ),
+    };
+  };
   const { transfers: { rows: transferRows }, unfiled: { shops: unfiledShops } } = review;
   const { rows, shops, older } = useMemo(
     () => recentQuestions(transferRows, unfiledShops, mockTransactions, isoOfEpochDay(epochDay(today)! - ASK_DAYS)),
     [transferRows, unfiledShops, mockTransactions, today],
   );
   const other = items.filter(item => item.severity !== 'critical' && item.key !== 'payslips_to_match' && !(item.key === 'unreviewed_transactions' && review.unfiled.shops.length > 0));
-  const questions: (() => Question)[] = [
-    ...items.filter(item => item.severity === 'critical').map(item => () => fromItem(item)),
-    ...bills.flatMap(({ billId, date, late }) => {
-      const bill = allRecurrings.find(b => b.id === billId);
-      // The bank may already show today's as paid, though nobody has ticked it.
-      return bill && canTick(bill, date, today) && (late || links().due(billId) === date) ? [() => ({
-        title: `${bill.name} ${late ? 'looks late' : 'is due today'}`,
-        body: <ThingLink thing={keyOf('bill', billId)} />,
-        answers: <><Answer busy={busy} onClick={later}>Not yet</Answer><Answer main busy={busy} onClick={() => save(() => toggleRecurringPaid(billId))}>Paid</Answer></>,
-      })] : [];
-    }),
-    ...payQuestions.map(match => () => ({
+  const questions: { key: string; ask: () => Question }[] = [
+    // Pay first, by the owner's choice: above even a critical alert.
+    ...payQuestions.map(match => ({ key: `pay:${match.payslipId}:${match.transactionId}`, ask: () => ({
       title: 'Is this your pay?',
       detail: `The payslip's exact take-home reached the bank on ${formatDayMonth(mockTransactions.find(tx => tx.id === match.transactionId)?.date ?? today)}.`,
       body: <div className="grid gap-2"><ThingLink thing={keyOf('payslip', match.payslipId)} /><ThingLink thing={keyOf('payment', match.transactionId)} /></div>,
       answers: <><Answer busy={busy} onClick={() => save(() => dismissSuggestion(payslipMatchFingerprint(match)))}>No</Answer><Answer main busy={busy} onClick={() => save(() => savePayslipReconciliation(match.payslipId, match.transactionId))}>Yes</Answer></>,
-    })),
-    ...other.map(item => () => fromItem(item)),
-    ...rows.map(row => () => ({
+    }) })),
+    ...items.filter(item => item.severity === 'critical').map(item => ({ key: item.key, ask: () => fromItem(item) })),
+    ...bills.flatMap(({ billId, date, late }) => {
+      const bill = allRecurrings.find(b => b.id === billId);
+      // The bank may already show today's as paid, though nobody has ticked it.
+      return bill && canTick(bill, date, today) && (late || links().due(billId) === date) ? [{ key: `bill:${billId}:${date}`, ask: () => ({
+        title: `${bill.name} ${late ? 'looks late' : 'is due today'}`,
+        body: <ThingLink thing={keyOf('bill', billId)} />,
+        answers: <><Answer busy={busy} onClick={later}>Not yet</Answer><Answer main busy={busy} onClick={() => save(() => toggleRecurringPaid(billId))}>Paid</Answer></>,
+      }) }] : [];
+    }),
+    ...other.map(item => ({ key: item.key, ask: () => fromItem(item) })),
+    ...rows.map(row => ({ key: `move:${row.key}`, ask: () => ({
       title: 'Is this your own money moving?',
       detail: row.why && `${row.why[0]!.toUpperCase()}${row.why.slice(1)}`,
       body: <div className="grid gap-2">{[row.outId, row.inId].map(id => id && <ThingLink key={id} thing={keyOf('payment', id)} />)}</div>,
       answers: <><Answer busy={busy} onClick={() => save(() => answerTransfer(row, false))}>No</Answer><Answer main busy={busy} onClick={() => save(() => answerTransfer(row, true))}>Yes</Answer></>,
-    })),
-    ...shops.map(shop => () => {
+    }) })),
+    ...shops.map(shop => ({ key: shop.key, ask: () => {
       const category = picked[shop.key] ?? shop.guess ?? '';
       return {
         title: `Where does ${shop.label} belong?`,
         body: (
           <div className="grid gap-2">
-            <ThingLink thing={shopKey(shop.example)} />
-            <CategorySelect label={`Category for ${shop.label}`} value={category} onChange={name => setPicked(p => ({ ...p, [shop.key]: name }))} options={categories} />
+            {/* A shop's card is about spending, so money in shows itself. */}
+            <ThingLink thing={shop.direction === 'income' ? keyOf('payment', shop.ids[0]!) : shopKey(shop.example)} />
+            <CategorySelect label={`Category for ${shop.label}`} value={category} onChange={name => setPicked(p => ({ ...p, [shop.key]: name }))} options={choicesFor(shop, categories)} like={likeOf(shop)} />
           </div>
         ),
         answers: (
           <>
             <Answer busy={busy} onClick={later}>Later</Answer>
-            {category && <Answer main busy={busy} onClick={() => save(() => saveCategoryRule({ merchant_pattern: shop.pattern, category, direction: shop.direction }))}>{`File ${shop.count}`}</Answer>}
+            {category && <Answer main busy={busy} onClick={() => save(() => fileShop(shop, category))}>{`File ${shop.count}`}</Answer>}
           </>
         ),
       };
-    }),
+    } })),
+    // Last, as the calendar shows them either way: a yes is what lets the budget and safe to spend count them.
+    ...links().repeats().filter(repeat => !repeat.comesBack && !repeat.cardId).slice(0, REPEATS).map(({ bill, candidate, paymentId }) => ({ key: bill.id, ask: () => ({
+      title: `Is ${bill.name} a ${HOW_OFTEN[bill.frequency]} bill?`,
+      detail: `${formatGBP(bill.amount)}, ${candidate.payments.length} times so far.`,
+      body: <ThingLink thing={keyOf('payment', paymentId)} />,
+      answers: <><Answer busy={busy} onClick={() => save(() => answerRepeat(candidate, false))}>No</Answer><Answer main busy={busy} onClick={() => save(() => answerRepeat(candidate, true))}>Yes</Answer></>,
+    }) })),
   ];
 
-  const index = questions.length ? ((at % questions.length) + questions.length) % questions.length : 0;
-  const question = questions[index]?.();
+  const marks = questions.map(({ key }) => mark(key));
+  const kept = marks.indexOf(at.key);
+  // Pay that came while the page was away is asked about first, wherever it was left.
+  const newPay = at.was !== undefined && at.was !== marks[0] && questions[0]?.key.startsWith('pay:');
+  const index = newPay ? 0 : kept >= 0 ? kept : Math.min(at.index, Math.max(0, questions.length - 1));
+  const leaveAt = (here: number, back: number) => {
+    setAt({ key: marks[here] ?? '', index: here });
+    remember(ASKED, `${marks[back] ?? ''} ${marks[0] ?? ''}`);
+  };
+  const question = questions[index]?.ask();
   const step = 'grid size-11 place-items-center rounded-full text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground';
 
   return (
@@ -133,9 +181,9 @@ export function NeedsYou({ items, bills, review, today, incomplete }: {
         </h2>
         {questions.length > 1 && (
           <div className="-my-3 -mr-3 flex shrink-0 items-center">
-            <button type="button" aria-label="Previous question" onClick={() => setAt(index - 1)} className={cn(step, FOCUS)}><ChevronLeft className="size-4" aria-hidden="true" /></button>
+            <button type="button" aria-label="Previous question" onClick={() => go(index - 1)} className={cn(step, FOCUS)}><ChevronLeft className="size-4" aria-hidden="true" /></button>
             <span className="text-xs tabular-nums text-muted-foreground"><span aria-hidden="true">{index + 1}/{questions.length}</span><span className="sr-only">Question {index + 1} of {questions.length}</span></span>
-            <button type="button" aria-label="Next question" onClick={() => setAt(index + 1)} className={cn(step, FOCUS)}><ChevronRight className="size-4" aria-hidden="true" /></button>
+            <button type="button" aria-label="Next question" onClick={() => go(index + 1)} className={cn(step, FOCUS)}><ChevronRight className="size-4" aria-hidden="true" /></button>
           </div>
         )}
       </div>

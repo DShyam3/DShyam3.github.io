@@ -1,6 +1,7 @@
 import { moneyHubJurisdiction, type MoneyHubCurrency, type MoneyHubJurisdictionId } from './money-hub-catalogue';
 import { convertMoneyHubAmount, type MoneyHubFxSnapshot } from './money-hub-fx';
 import { calculateMoneyHubPay, type MoneyHubPayrollOptions } from './money-hub-payroll';
+import { UK_AUTO_ENROLMENT, UK_TAX_YEAR_LABEL } from './uk-tax-core';
 
 /**
  * Money Hub: how far a salary goes in one city compared with another.
@@ -324,7 +325,7 @@ export const MONEY_HUB_PROVISIONS: readonly MoneyHubProvision[] = [
     title: 'Workplace pension (auto-enrolment)',
     eligibilityState: 'not-assessed',
     statutoryEntitlement:
-      'Eligible employees aged 22 to State Pension age earning over £10,000/year in a job are automatically enrolled with a minimum total contribution of 8% on qualifying earnings (£6,240 to £50,270 in 2026/27), including at least 3% from the employer.',
+      `Eligible employees aged 22 to State Pension age earning over £10,000/year in a job are automatically enrolled with a minimum total contribution of 8% on qualifying earnings (£${UK_AUTO_ENROLMENT.lowerQualifyingEarnings.toLocaleString('en-GB')} to £${UK_AUTO_ENROLMENT.upperQualifyingEarnings.toLocaleString('en-GB')} in ${UK_TAX_YEAR_LABEL}), including at least 3% from the employer.`,
     employerPackageNote:
       'Employers may contribute above 3%, match higher employee contributions, calculate on full salary, or use salary sacrifice. Excluded from cash take-home above so pension saving stays distinct from spendable monthly pay.',
     separateChargesAndLimits:

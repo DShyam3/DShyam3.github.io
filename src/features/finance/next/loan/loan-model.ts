@@ -87,7 +87,7 @@ export const monthName = (date: string): string => {
   return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long' });
 };
 
-export const taxYearLabel = (year: number): string => `${year}/${String(year + 1).slice(2)}`;
+export { ukTaxYearLabel as taxYearLabel } from '@/lib/finance/uk-tax-years';
 
 /** 6 or 4.15: a rate without trailing noughts. */
 export const percent = (rate: number): string => `${Number(rate.toFixed(2))}%`;

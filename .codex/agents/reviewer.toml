@@ -26,7 +26,7 @@ Order, hardest first:
 4. Leanness. A third implementation of an idea that exists twice. An
    abstraction that makes nothing smaller or easier to find. Documentation
    contradicting the tree -- FEATURES.md claiming something unbuilt, or a
-   REHAUL_PLAN.md line left in after the work landed.
+   docs/<app>/PLAN.md line left in after the work landed.
 
 Output: `path:line  severity  problem. fix.` Severity: bug (wrong output,
 hole, data loss) / risk (edge case, missing guard) / nit (only when asked for

@@ -1,7 +1,9 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useMemo, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { putInAddress, useChoice, useSearchText } from '@/hooks/useChoice';
 import { supabaseTableQuery, useSupabaseTable, type TableReadOptions } from '@/hooks/useSupabaseTable';
 import type { CollectionConfig, CollectionRow } from './types';
-import { ALL, countFilters, defaultFor, nextFilters, revealFilters } from './facets';
+import { ALL, countFilters, filtersIn, filtersOut, nextFilters, revealFilters } from './facets';
 
 
 /** The read a collection's page makes. One function, so the warm-up asks for the same key. */
@@ -38,26 +40,26 @@ export function useCollection<T extends CollectionRow, R>(config: CollectionConf
     collectionRead(config),
   );
 
-  // One entry per facet. Most start at ALL (no filter); a facet that opts out
+  // One entry per facet, read from the address. Most start at ALL (no filter); a facet that opts out
   // of the All option starts on its declared default, or its first option.
-  const [filters, setFilters] = useState<Record<string, string>>(() =>
-    Object.fromEntries(config.facets.map((f) => [f.key, defaultFor(f)])),
-  );
-  const [search, setSearch] = useState('');
-  const [sortKey, setSortKey] = useState(() => config.sortOptions?.[0]?.key ?? '');
+  const navigate = useNavigate();
+  const { search: address } = useLocation();
+  const filters = useMemo(() => filtersIn(config.facets, new URLSearchParams(address)), [config.facets, address]);
+  const [search, setSearch] = useSearchText();
+  const [sortKey, setSortKey] = useChoice('sort', config.sortOptions?.map((option) => option.key) ?? [], config.sortOptions?.[0]?.key ?? '');
 
   const setFilter = useCallback(
-    (key: string, value: string) => setFilters((current) => nextFilters(config.facets, current, key, value)),
-    [config.facets],
+    (key: string, value: string) => putInAddress(navigate, filtersOut(config.facets, nextFilters(config.facets, filters, key, value))),
+    [config.facets, filters, navigate],
   );
 
   /** Narrows the page to one row: searches for its title and sets each facet to keep it (see revealFilters). */
   const reveal = useCallback(
     (row: T, title: string) => {
       setSearch(title);
-      setFilters(revealFilters(config.facets, row));
+      putInAddress(navigate, filtersOut(config.facets, revealFilters(config.facets, row)));
     },
-    [config.facets],
+    [config.facets, navigate, setSearch],
   );
 
   /**

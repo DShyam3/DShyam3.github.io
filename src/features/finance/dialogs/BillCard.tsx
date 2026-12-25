@@ -1,14 +1,16 @@
-import type { FormEvent } from 'react';
+import { useEffect, useRef, type FormEvent } from 'react';
 import type { BankAccount, BudgetCategory, RecurringBill, RecurringTemplate } from '@/features/finance/finance-types';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { PillCardContent } from '@/components/ui/pill-card';
 import { Sheet, SheetTitle } from '@/components/ui/sheet';
 import { resolveBudgetItemLink } from '@/features/finance/save-safety';
 import { toISODate } from '@/lib/finance/dates';
-import { detectionKeys, HOW_OFTEN, type BankName } from '@/lib/finance/recurring-detection';
+import { billNameFrom, detectionKeys, HOW_OFTEN, type BankName } from '@/lib/finance/recurring-detection';
 import { cn } from '@/lib/utils';
 import { MerchantAvatar } from '../components/MerchantAvatar';
+import { formatGBP } from '../utils/calculations';
 import { BOX, Choices, FIELD, FormButtons, More, PickField } from '../next/form';
 
 /** A bill being added (no id yet) or changed. */
@@ -19,12 +21,15 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 /**
  * Adds a bill, or changes one. It asks only what nobody else can say: the name,
  * the price, how often and what it is for. A bill found in the bank arrives
- * with its day, account and last payment already filled in, under More.
+ * with its day and account already filled in, under More.
  */
-export function BillCard({ draft, names, templates, budgetCategories, budgetItems, bankAccounts, busy, onChange, onNames, onSave, onClose }: {
+export function BillCard({ draft, names, sameShop, onEdit, templates, budgetCategories, budgetItems, bankAccounts, busy, onChange, onNames, onSave, onClose }: {
   draft: BillDraft;
   /** Every bank name found for it. Shown to tick when there is more than one. */
   names: readonly BankName[];
+  /** Other bills from the same shop, each with a way to edit it. */
+  sameShop: readonly RecurringBill[];
+  onEdit: (bill: RecurringBill) => void;
   templates: readonly RecurringTemplate[];
   budgetCategories: BudgetCategory[];
   budgetItems: readonly { id: string; label: string }[];
@@ -41,6 +46,18 @@ export function BillCard({ draft, names, templates, budgetCategories, budgetItem
   const cards = bankAccounts.filter(account => account.type === 'credit' && !account.closedOn);
   const ready = draft.name.trim() !== '' && draft.amount !== '' && draft.amount > 0 && (draft.frequency === 'weekly' || (draft.dueDate >= 1 && draft.dueDate <= 31));
   const set = (change: Partial<BillDraft>) => onChange({ ...draft, ...change });
+
+  const title = useRef<HTMLHeadingElement>(null);
+  const shown = useRef(draft.id);
+  const pressed = useRef<string>();
+  // Focus follows a change of card, never to a text field: that opens the phone keyboard.
+  useEffect(() => {
+    if (shown.current === draft.id) return;
+    shown.current = draft.id;
+    const edit = pressed.current && pressed.current !== draft.id ? document.getElementById(`same-shop-${pressed.current}`) : null;
+    if (edit) pressed.current = undefined;
+    (edit ?? title.current)?.focus();
+  }, [draft.id]);
 
   const rename = (name: string) => {
     const template = adding && !found ? templates.find(known => known.name.toLowerCase() === name.trim().toLowerCase()) : undefined;
@@ -83,7 +100,7 @@ export function BillCard({ draft, names, templates, budgetCategories, budgetItem
   return (
     <Sheet open onOpenChange={open => { if (!open && !busy) onClose(); }}>
       <PillCardContent aria-describedby={undefined}>
-        <SheetTitle className="text-base font-bold">{adding ? 'Add bill' : 'Edit bill'}</SheetTitle>
+        <SheetTitle ref={title} tabIndex={-1} className="text-base font-bold outline-none">{adding ? 'Add bill' : 'Edit bill'}</SheetTitle>
         <form className="flex flex-col gap-4" onSubmit={submit}>
           <div className="flex items-end gap-3">
             <MerchantAvatar merchant={names[0]?.name ?? draft.name} className="size-11" />
@@ -95,6 +112,10 @@ export function BillCard({ draft, names, templates, budgetCategories, budgetItem
               />
             </label>
           </div>
+
+          {names.length === 1 && names[0]!.name.toLowerCase() !== draft.name.trim().toLowerCase() && (
+            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">The bank calls it {names[0]!.name}</p>
+          )}
 
           {names.length > 1 && (
             <fieldset className="min-w-0">
@@ -117,6 +138,30 @@ export function BillCard({ draft, names, templates, budgetCategories, budgetItem
                 })}
               </div>
             </fieldset>
+          )}
+
+          {sameShop.length > 0 && (
+            <section className="min-w-0">
+              <h3 className="mb-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">Also from {billNameFrom(names[0]?.name ?? draft.name)}</h3>
+              <ul className="rounded-xl bg-well px-3 py-1">
+                {sameShop.map(other => (
+                  <li key={other.id} className="flex min-h-11 min-w-0 items-center gap-3 py-1">
+                    <MerchantAvatar merchant={other.name} />
+                    <div className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
+                      {other.name}
+                      <span className="block text-xs tabular-nums text-muted-foreground">{formatGBP(other.amount)} {HOW_OFTEN[other.frequency]}</span>
+                    </div>
+                    <Button
+                      id={`same-shop-${other.id}`} type="button" variant="ghost" disabled={busy}
+                      aria-label={`Edit ${other.name}`} className="min-h-11 shrink-0 px-3"
+                      onClick={() => { pressed.current = other.id; onEdit(other); }}
+                    >
+                      Edit
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           <div className="grid grid-cols-2 gap-4">

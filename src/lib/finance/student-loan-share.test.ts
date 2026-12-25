@@ -81,6 +81,9 @@ describe('loanPaymentsFromPay in a past tax year', () => {
     const paid = loans.map(l => loanPaymentsFromPay(l.id, loans, [slip], { pensionType: 'salary_sacrifice' })[0]!.amount);
     // 9% of the £5,280 between £22,015 and £27,295 is £39 a month.
     expect(paid).toEqual([39, 110]);
+    // The year before: 9% of the £7,100 between £20,195 and £27,295 is £53 a month.
+    const older = loans.map(l => loanPaymentsFromPay(l.id, loans, [{ ...slip, payDate: '2023-03-28' }], { pensionType: 'salary_sacrifice' })[0]!.amount);
+    expect(older).toEqual([53, 96]);
   });
 });
 

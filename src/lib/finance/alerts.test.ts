@@ -13,6 +13,7 @@ import { creditUse,
   type AlertCreditCard,
   type FinanceAlert,
 } from './alerts';
+import { UK_TAX_YEARS } from './uk-tax-years';
 
 const base: AlertInput = {
   hasBudget: true,
@@ -52,6 +53,17 @@ describe('emergency fund', () => {
     expect(a).toEqual([
       { code: 'emergency_fund_short', severity: 'critical', shortfall: 500, target: 8000 },
     ]);
+  });
+
+  it('speaks for the fund\'s own goal, and says when that will miss its date too', () => {
+    const fund = { id: 'e', name: 'Rainy day', targetAmount: 8000, currentAmount: 5000, monthlyContribution: 500, targetDate: '2026-12-01', isEmergencyFund: true };
+    const other = { ...fund, id: 't', name: 'Trip', isEmergencyFund: false };
+    const alone = { code: 'emergency_fund_short', severity: 'critical', shortfall: 500, target: 8000, goalId: 'e' };
+    expect(deriveAlerts({ ...base, liquidAssets: 7500, goals: [fund] }, '2026-09-15')).toEqual([{ ...alone, late: { monthsNeeded: 6, monthsAvailable: 3 } }]);
+    expect(deriveAlerts({ ...base, liquidAssets: 7500, goals: [{ ...fund, targetDate: '' }] }, '2026-09-15')).toEqual([alone]);
+    expect(codes(deriveAlerts({ ...base, liquidAssets: 7500, goals: [fund, other] }, '2026-09-15'))).toEqual(['emergency_fund_short', 'goal_off_track']);
+    // Enough cash, but the goal is behind: its own alert says so.
+    expect(codes(deriveAlerts({ ...base, liquidAssets: 9000, goals: [fund] }, '2026-09-15'))).toEqual(['goal_off_track']);
   });
 
   it('says nothing when no emergency fund is set', () => {
@@ -546,6 +558,15 @@ describe('payslips to match', () => {
 
   it('stays quiet when no payslips wait to be matched', () => {
     expect(deriveAlerts({ ...base, payslipsToMatch: { count: 0, total: 0 } }, '2026-12-21')).toEqual([]);
+  });
+});
+
+describe('tax rates missing', () => {
+  it('speaks up a month before a tax year the app has no rates for', () => {
+    const last = UK_TAX_YEARS[UK_TAX_YEARS.length - 1]!;
+    expect(deriveAlerts(base, `${last + 1}-03-01`)).toEqual([]);
+    expect(deriveAlerts(base, `${last + 1}-03-06`)).toEqual([{ code: 'tax_rates_missing', severity: 'info', taxYear: last + 1 }]);
+    expect(deriveAlerts(base, `${last + 1}-07-01`)).toEqual([{ code: 'tax_rates_missing', severity: 'info', taxYear: last + 1 }]);
   });
 });
 

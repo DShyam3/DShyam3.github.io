@@ -517,9 +517,37 @@ export const billNameFrom = (raw: string): string => {
   return canonicalMerchantName(plain) || raw.trim();
 };
 
+/** Everything the bank already says about a bill. */
+export const draftFromCandidate = (candidate: RecurringCandidate): Omit<RecurringBill, 'id'> => ({
+  // No paid date: the bank rows say which month each payment settled, and a date alone gives one that slipped past
+  // the month's end to the wrong month.
+  name: billNameFrom(candidate.name),
+  amount: candidate.amount,
+  frequency: candidate.frequency,
+  dueDate: usualDay(candidate),
+  dueMonth: Number(candidate.lastPaidDate.slice(5, 7)),
+  linkedAccountId: candidate.accountId,
+  detectionKey: candidate.key,
+  status: 'active',
+  isPaid: false,
+});
+
 /** The name inside a key, which is in lower case; a key that is not one of ours, as it is. */
 const nameInKey = (key: string): string => {
   try { return String((JSON.parse(key) as unknown[])[0]); } catch { return key; }
+};
+
+/** The owner's other active bills from a shop this one is from, by the same test that joins suggestions. */
+export const billsFromSameShop = (
+  draft: Pick<RecurringBill, 'name' | 'provider' | 'detectionKey'> & { id?: string },
+  bills: readonly RecurringBill[],
+): RecurringBill[] => {
+  const shops = (bill: Pick<RecurringBill, 'name' | 'provider' | 'detectionKey'>) =>
+    [bill.name, bill.provider, ...detectionKeys(bill.detectionKey).map(nameInKey)]
+      .flatMap(name => (name?.trim() ? [shopOf(billNameFrom(name))] : []));
+  const own = new Set(shops(draft));
+  return bills.filter(bill => bill.id !== draft.id && isActiveRecurring(bill) && shops(bill).some(shop => own.has(shop)))
+    .sort((a, b) => a.name.localeCompare(b.name));
 };
 
 export interface BankName { key: string; name: string; count: number }

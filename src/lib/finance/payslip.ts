@@ -102,13 +102,14 @@ export interface PayslipBikTaxEstimate {
  * positive income tax.
  */
 export const estimatePayslipBikTax = (
-  p: Pick<Payslip, 'gross' | 'pensionEmployee' | 'incomeTax' | 'lines'>,
+  p: Pick<Payslip, 'payDate' | 'gross' | 'pensionEmployee' | 'incomeTax' | 'lines'>,
   options: { region?: UkTaxRegion; pensionMethod?: UkPensionMethod } = {},
 ): PayslipBikTaxEstimate | null => {
   const { bikTotal } = groupPayslipLines(p.lines);
   if (!(bikTotal > 0) || !(p.incomeTax > 0) || !(p.gross > 0)) return null;
   const annualTax = ukBenefitInKindTax(
     {
+      taxYear: taxYearOf(p.payDate),
       income: p.gross * 12,
       kind: 'employed',
       region: options.region ?? 'rUK',

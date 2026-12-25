@@ -11,7 +11,7 @@ import type { BankAccount } from '../../finance-types';
 import { pathForTab } from '../../surfaces';
 import { ShareBar } from '../links/pieces';
 import { OpenRow, ROW } from '../ui';
-import { accountTail, linkNote, linkSentence, owedWord, plural, pounds, type BankLink } from './accounts-model';
+import { accountTail, FEED_WORDS, feedOf, linkNote, linkSentence, owedWord, plural, pounds, type BankLink } from './accounts-model';
 
 const LINE = 'border-t border-border first:border-t-0';
 
@@ -31,6 +31,13 @@ export const RenewLine = ({ link, bank, onRenew, busy }: { link: BankLink; bank:
     </Button>
   </div>
 );
+
+/** Who keeps an open account up to date. Says nothing of a bank's account until the connections have been read. */
+export function FeedSign({ account, link, known }: { account: BankAccount; link: BankLink | undefined; known: boolean }) {
+  const feed = feedOf(account, link);
+  if (account.closedOn || (!known && feed !== 'hand')) return null;
+  return <span className={cn('shrink-0 whitespace-nowrap text-xs', feed === 'stopped' ? 'text-chart-4' : 'text-muted-foreground')}>{FEED_WORDS[feed]}</span>;
+}
 
 /** What is in and what is owed, never one taken from the other. */
 function Amounts({ held, owed, word, children }: { held: number; owed: number; word: string; children?: ReactNode }) {
@@ -53,7 +60,7 @@ const UseWords = ({ use }: { use: Use }) => use && <span className="text-xs text
 /** The whole width of its row, under the rest of it. */
 const UseBar = ({ use, className }: { use: Use; className?: string }) => use && <span className={cn('basis-full', className)}><ShareBar value={use.owed} of={use.limit} over={use.percent > 100} thin /></span>;
 
-function AccountRow({ row: { account, held, owed }, note, onOpen }: { row: HeldAccount; note?: string; onOpen: (id: string) => void }) {
+function AccountRow({ row: { account, held, owed }, note, sign, onOpen }: { row: HeldAccount; note?: string; sign?: ReactNode; onOpen: (id: string) => void }) {
   // A closed card has no limit left to use.
   const use = account.closedOn ? null : limitUse(account);
   return (
@@ -61,7 +68,10 @@ function AccountRow({ row: { account, held, owed }, note, onOpen }: { row: HeldA
       <button type="button" onClick={() => onOpen(account.id)} className={cn(ROW, 'flex-wrap gap-y-2')}>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm font-medium">{account.name}</span>
-          <span className="truncate text-xs text-muted-foreground">{note ?? accountTail(account)}</span>
+          <span className="flex min-w-0 flex-wrap gap-x-2 text-xs text-muted-foreground">
+            <span className="max-w-full truncate">{note ?? accountTail(account)}</span>
+            {sign}
+          </span>
         </span>
         {(!account.closedOn || held > 0 || owed > 0) && <Amounts held={held} owed={owed} word={owedWord(account.type)}><UseWords use={use} /></Amounts>}
         <Onward />
@@ -84,12 +94,14 @@ function Fold({ face, above, children }: { face: ReactNode; above?: ReactNode; c
 }
 
 /** Every bank once, with everything it holds under it. */
-export function BankList({ banks, closed, looseShares, links, onOpen, onRenew, renewing }: {
+export function BankList({ banks, closed, looseShares, links, linksKnown, onOpen, onRenew, renewing }: {
   banks: readonly BankGroup[];
   closed: readonly HeldAccount[];
   /** Shares recorded with no account to stand under. */
   looseShares: number;
   links: ReadonlyMap<string, BankLink>;
+  /** False until the bank connections have been read. */
+  linksKnown: boolean;
   onOpen: (id: string) => void;
   onRenew: (connectionId: string) => void;
   renewing: boolean;
@@ -108,6 +120,7 @@ export function BankList({ banks, closed, looseShares, links, onOpen, onRenew, r
               <span className="truncate text-sm font-medium">{bank.name}</span>
               <span className="flex min-w-0 flex-wrap gap-x-2 text-xs text-muted-foreground">
                 <span className="max-w-full truncate">{only ? only.account.name : plural(bank.accounts.length, 'account')}</span>
+                {only && <FeedSign account={only.account} link={link} known={linksKnown} />}
                 {note && <span className="font-medium text-chart-4">{note}</span>}
               </span>
             </span>
@@ -123,7 +136,7 @@ export function BankList({ banks, closed, looseShares, links, onOpen, onRenew, r
         }
         return (
           <Fold key={bank.key} face={face} above={link && link.state !== 'ok' && <RenewLine link={link} bank={bank.name} onRenew={onRenew} busy={renewing} />}>
-            {bank.accounts.map(row => <AccountRow key={row.account.id} row={row} onOpen={onOpen} />)}
+            {bank.accounts.map(row => <AccountRow key={row.account.id} row={row} sign={<FeedSign account={row.account} link={link} known={linksKnown} />} onOpen={onOpen} />)}
           </Fold>
         );
       })}

@@ -6,14 +6,15 @@
 
 import {
   _ukTaxInternals,
-  type _UkTaxBand,
   type _UkTaxMarginalReading,
   type _UkTaxResolved,
   type UkIncomeTaxBandName,
   type UkMarginalRates,
   type UkTaxInput,
-  type UkTaxRegion,
+  UK_ALLOWANCE_TAPER_RATE,
+  UK_ALLOWANCE_TAPER_START,
 } from './uk-tax-core';
+import type { UkTaxBand } from './uk-tax-years';
 
 /** A range of `income` over which every marginal rate is constant. */
 export interface UkMarginalBand extends UkMarginalRates {
@@ -28,7 +29,7 @@ export interface UkMarginalBand extends UkMarginalRates {
 }
 
 /** Taxable income at which `taxOnBands(taxable, bands)` reaches `targetTax`. */
-const taxableAtTax = (targetTax: number, bands: _UkTaxBand[]): number => {
+const taxableAtTax = (targetTax: number, bands: UkTaxBand[]): number => {
   if (targetTax <= 0) return 0;
   let remaining = targetTax;
   let lower = 0;
@@ -46,17 +47,17 @@ const taxableAtTax = (targetTax: number, bands: _UkTaxBand[]): number => {
 
 /**
  * Total-income (`pay + bik`) points where marginal income tax changes, given a
- * fixed `allowance` and fixed `rasGross`.
+ * fixed allowance and fixed `rasGross`.
  */
 const totalIncomeTaxThresholds = (
-  allowance: number,
+  r: _UkTaxResolved,
   rasGross: number,
-  region: UkTaxRegion,
   marriageAllowanceEligible: boolean,
 ): number[] => {
-  const bands = _ukTaxInternals.bandsFor(region, rasGross);
-  const taperStartTotal = _ukTaxInternals.RULES.taperStart + rasGross;
-  const taperEndTotal = taperStartTotal + allowance / _ukTaxInternals.RULES.taperRate;
+  const { allowance } = r;
+  const bands = _ukTaxInternals.bandsFor(r, rasGross);
+  const taperStartTotal = UK_ALLOWANCE_TAPER_START + rasGross;
+  const taperEndTotal = taperStartTotal + allowance / UK_ALLOWANCE_TAPER_RATE;
   const thresholds: number[] = [];
 
   if (allowance > 0) {
@@ -68,7 +69,7 @@ const totalIncomeTaxThresholds = (
     taxableTargets.push(0);
   }
   if (marriageAllowanceEligible) {
-    taxableTargets.push(taxableAtTax(_ukTaxInternals.RULES.marriageAllowanceReduction, bands));
+    taxableTargets.push(taxableAtTax(_ukTaxInternals.marriageReduction(r.rules), bands));
   }
   for (const band of bands) {
     if (Number.isFinite(band.limit)) {
@@ -82,7 +83,7 @@ const totalIncomeTaxThresholds = (
       thresholds.push(preTaper);
     }
     if (allowance > 0) {
-      const inTaper = (target + allowance + _ukTaxInternals.RULES.taperRate * taperStartTotal) / (1 + _ukTaxInternals.RULES.taperRate);
+      const inTaper = (target + allowance + UK_ALLOWANCE_TAPER_RATE * taperStartTotal) / (1 + UK_ALLOWANCE_TAPER_RATE);
       if (inTaper > taperStartTotal && inTaper < taperEndTotal) {
         thresholds.push(inTaper);
       }
@@ -97,12 +98,12 @@ const totalIncomeTaxThresholds = (
 
 /** NI and active student-loan thresholds on `contributionBase`. */
 const niAndLoanThresholds = (r: _UkTaxResolved): number[] => {
-  const out: number[] = [_ukTaxInternals.RULES.niLower, _ukTaxInternals.RULES.niUpper];
+  const out: number[] = [r.rules.ni.from, r.rules.ni.upperFrom];
   if (r.plan !== 'none') {
-    out.push(_ukTaxInternals.RULES.undergradThreshold[r.plan]);
+    out.push(_ukTaxInternals.loanThreshold(r.rules, r.plan));
   }
   if (r.postgrad) {
-    out.push(_ukTaxInternals.RULES.postgradThreshold);
+    out.push(_ukTaxInternals.FIXED.postgradThreshold);
   }
   return out;
 };
@@ -209,7 +210,7 @@ export const ukMarginalBands = (input: UkTaxInput, opts: { maxIncome: number }):
   const rasFixed = ras ? fixed : 0;
 
   const taxThresholds = (gross: number): number[] =>
-    [true, false].flatMap(eligible => totalIncomeTaxThresholds(r.allowance, gross, r.region, eligible));
+    [true, false].flatMap(eligible => totalIncomeTaxThresholds(r, gross, eligible));
 
   // Once the whole contribution is being made. The tax thresholds come back
   // on total income for the fixed sum alone, which under relief at source
@@ -221,13 +222,13 @@ export const ukMarginalBands = (input: UkTaxInput, opts: { maxIncome: number }):
     ...niAndLoanThresholds(r).map(threshold => (r.method === 'salary-sacrifice' ? _ukTaxInternals.incomeLeaving(threshold, r) : threshold)),
   ];
   if (r.children > 0) {
-    for (const adjustedNetIncome of [_ukTaxInternals.RULES.hicbcStart, _ukTaxInternals.RULES.hicbcFullAt]) {
+    for (const adjustedNetIncome of [r.rules.charge.from, r.rules.charge.to]) {
       candidates.push(_ukTaxInternals.incomeLeaving(adjustedNetIncome - r.bik, r));
     }
   }
   if (r.pensionShare > 0) {
     // Where the share's basis bends, the share of each pound changes.
-    candidates.push(..._ukTaxInternals.PENSION_BASIS_PIECES[r.pensionBasis].map(piece => piece.from));
+    candidates.push(..._ukTaxInternals.pensionBasisPieces(r).map(piece => piece.from));
     // Under relief at source the allowance, marriage allowance's reach and
     // Scotland's unstretched starter band are on income itself, which a share
     // separates from income less the pension. Before the taper each is the
@@ -239,15 +240,15 @@ export const ukMarginalBands = (input: UkTaxInput, opts: { maxIncome: number }):
     if (ras) {
       const targets = [
         0,
-        taxableAtTax(_ukTaxInternals.RULES.marriageAllowanceReduction, _ukTaxInternals.bandsFor(r.region, 0)),
-        ..._ukTaxInternals.RULES.bands[r.region].slice(0, _ukTaxInternals.RULES.firstExtendedBand[r.region]).map(band => band.limit),
+        taxableAtTax(_ukTaxInternals.marriageReduction(r.rules), _ukTaxInternals.bandsFor(r, 0)),
+        ...r.rules.bands[r.region].slice(0, _ukTaxInternals.FIXED.firstExtendedBand[r.region]).map(band => band.limit),
       ];
-      const k = _ukTaxInternals.RULES.taperRate / (1 + _ukTaxInternals.RULES.taperRate);
+      const k = UK_ALLOWANCE_TAPER_RATE / (1 + UK_ALLOWANCE_TAPER_RATE);
       const scaled: _UkTaxResolved = { ...r, pensionFixed: r.pensionFixed * k, pensionShare: r.pensionShare * k };
       candidates.push(...targets.map(target => r.allowance + target - r.bik));
       candidates.push(
         ...targets.map(target =>
-          _ukTaxInternals.incomeLeaving((target + r.allowance + _ukTaxInternals.RULES.taperRate * _ukTaxInternals.RULES.taperStart) / (1 + _ukTaxInternals.RULES.taperRate) - r.bik, scaled),
+          _ukTaxInternals.incomeLeaving((target + r.allowance + UK_ALLOWANCE_TAPER_RATE * UK_ALLOWANCE_TAPER_START) / (1 + UK_ALLOWANCE_TAPER_RATE) - r.bik, scaled),
         ),
       );
     }
@@ -262,8 +263,8 @@ export const ukMarginalBands = (input: UkTaxInput, opts: { maxIncome: number }):
       const allowance = _ukTaxInternals.compute({ ...r, income: 0, contribution: 0 }, { smooth: true }).breakdown.personalAllowance;
       const targets = [
         0,
-        taxableAtTax(_ukTaxInternals.RULES.marriageAllowanceReduction, _ukTaxInternals.bandsFor(r.region, 0)),
-        ..._ukTaxInternals.RULES.bands[r.region].map(band => band.limit).filter(Number.isFinite),
+        taxableAtTax(_ukTaxInternals.marriageReduction(r.rules), _ukTaxInternals.bandsFor(r, 0)),
+        ...r.rules.bands[r.region].map(band => band.limit).filter(Number.isFinite),
       ];
       candidates.push(...targets.map(target => allowance + target - r.bik));
     }
@@ -276,7 +277,7 @@ export const ukMarginalBands = (input: UkTaxInput, opts: { maxIncome: number }):
   for (const t of cuts) {
     if (t - points[points.length - 1] > BREAKPOINT_TOLERANCE) points.push(t);
   }
-  points.length = Math.min(points.length, _ukTaxInternals.RULES.maxMarginalBands);
+  points.length = Math.min(points.length, _ukTaxInternals.FIXED.maxMarginalBands);
   points.push(maxIncome);
 
   const bands: UkMarginalBand[] = [];

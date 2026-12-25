@@ -20,6 +20,7 @@ import { useFinanceData } from '../FinanceDataContext';
 import { pounds } from '../next/accounts/accounts-model';
 import { Onward } from '../next/accounts/BankList';
 import { CashStrip } from '../next/accounts/CashStrip';
+import { CreditOverview } from '../next/credit/CreditOverview';
 import { CARD, ROW } from '../next/ui';
 import { pathForTab } from '../surfaces';
 
@@ -40,6 +41,7 @@ export default function AccountsSurface() {
         <More />
       </div>
       <MembershipsSection />
+      <CreditOverview />
       <CreditReportsSection />
     </div>
   );
