@@ -247,26 +247,28 @@ export default function WatchlistFinished() {
   );
 
   const toolbar = (
-    <div className="watchlist-toolbar watchlist-library-toolbar space-y-2 py-2">
+    <div className="watchlist-toolbar watchlist-library-toolbar py-2 [container-type:inline-size] space-y-2">
       <div className="flex min-w-0 flex-wrap items-center justify-start gap-x-3 gap-y-2">
         <WatchlistNav current="library" />
         <LibrarySubNav current="finished" />
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <SegmentedControl
+          className="max-sm:order-3"
           label="Show films, series or both"
           options={LIBRARY_TYPE_OPTIONS}
           value={libraryType}
           onChange={setLibraryType}
         />
-        <div className="relative min-w-[12rem] flex-1">
+        {/* On a phone the search starts a line of its own, with the order beside it. */}
+        <div className={cn('relative flex-1 max-sm:order-5 sm:min-w-[12rem]', sortable ? 'max-sm:basis-[calc(100%-10rem)]' : 'max-sm:basis-full')}>
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label="Search finished"
             placeholder="Search finished…"
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            className={cn('h-11 w-full pl-9', searchQuery && 'pr-10')}
+            className={cn('h-11 w-full text-ellipsis pl-9', searchQuery && 'pr-10')}
           />
           {searchQuery && (
             <Button
@@ -310,7 +312,7 @@ export default function WatchlistFinished() {
         />
         {sortable && (
           <Select value={sortOrder} onValueChange={(value) => setSortOrder(value as LibrarySort)}>
-            <SelectTrigger aria-label="Sort finished" className="h-11 w-[208px] shrink-0">
+            <SelectTrigger aria-label="Sort finished" className="h-11 w-[9.25rem] shrink-0 max-sm:order-6 sm:w-[208px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

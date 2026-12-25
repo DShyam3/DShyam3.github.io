@@ -1,8 +1,12 @@
 # Finance state
-Updated 2026-12-25. Everything below is on `main`.
+Updated 2026-12-25. Everything below is on `main`, except *Last closed*, on `claude/gracious-cori-0jlqmk`.
 
-## Last closed: tidy-up (on `main` with the owner's yes)
-- A payment added or filed while Finance was refreshing could be lost, an old fault: the load now reads payments again if one was saved meanwhile (`readPastSaves`, `profile-load.ts`).
+## Last closed: changes made during a refresh (on `claude/gracious-cori-0jlqmk`, not on `main`)
+- An account balance, goal, category rule, profile edit or debt reading changed while Finance was refreshing showed its old figure until the next load. Now, if anything was saved meanwhile (`savedSince`, `profile-load.ts`; `markSaved` for writes outside the save queue), the load reads again before it shows a row. This replaces `readPastSaves`, which covered payments only.
+- Known: no limit on the re-reads, so saving faster than a load finishes keeps it loading until a pause; the rows on screen stay right.
+- Not checked: against the real database or in a browser with a slow connection. The last line, a profile edit put back after its own save, was suggested by the reviewer and not reviewed again.
+
+## Before that: tidy-up (on `main` with the owner's yes)
 - `FinanceDataContext.tsx` 3,704 to about 2,740 lines: list reads and writes moved to `finance-list-reads.ts` and `finance-list-writes.ts`. The load and save core stays whole on purpose.
 - Not checked: any of this against the real database.
 
@@ -15,16 +19,11 @@ Updated 2026-12-25. Everything below is on `main`.
 ## Before that: the owner's five points from the iPad (on `main` with the owner's yes)
 - Subscriptions the detector missed. A known shop's payments with no rhythm under one name are now sorted by price (`shared-name.ts`), and followed when the name, card or price changes a month later on about the same day. Keys may hold a price, always what the bank took (`bankAmount`); one with `!` before it was unticked by hand. `followBills` adds newer names to a saved bill when it is read, never one another bill has; nothing is written. A lifecycle is now one subscription, not one shop. On the owner's rows, replayed off the site: both missing ones are found, and a payment that went up is followed.
 - Spending: the floating pill is gone, the name sits under the figure with "Show all". Years beside Months: a bar a year, change on the year before, a link to that year on Cash flow.
-- Today: each part of the month's bar has its own ends, so a small one is not a sliver. Net worth: Cash, Owed and Net are in the Accounts card's heading, not a card of their own.
-- Date picker rows are 44px on touch, everywhere it is used: days overlapped by 4px and numbers sat off centre. Cash flow's averages count only months with records, as on Spending.
 
 ## Before that (on `main` with the owner's yes): tax history, calendar, credit, the owner's twelve points
 - Tax rates for 2020/21 to 2027/28 with a history page, and the app moves to the next tax year by itself on 6 April. Rows the owner saved still win. Why: `REHAUL_HISTORY.md`.
 - Calendar: a day opens as a bubble, Back closes it; logos of the first three; the month's bills, repeats, pay and biggest purchases (5, 10, 20 or 50, kept per device) under or beside it. A payment that repeats, and a card's next payment, show as expected and count in no sum but the calendar's.
-- Credit: limits, use, and what helps or hurts, linked or by hand. An estimate, never a score.
-- Today also shows what is left of the month's budget and of all card limits together (`Limits.tsx`), the same sums as Budgets and Your credit (`limitRows`, `cardLimits`). A link to `#your-credit` opens Accounts at that card; the Net worth tab still opens at the top. Reviewed; the fixes after it were tried in Chromium, not reviewed again.
 - Cashback card lists banks, not accounts (`cashbackByBank`), so rewards paid into two accounts of one bank read as one figure. Not seen on the owner's real rows.
-- Today: "Is this your pay?" first, one card for the emergency fund, Check opens the payment, the question keeps its place. Payments: Friends for a person, "Paying my credit card", likeliest categories first. Bill card: "Also from" can be edited.
 
 ## Earlier, on `main`
 - Three Finance bugs: a loan deduction is divided between several student loans, a part refund no longer lowers a subscription's price, an undone payslip match puts its category back. Why: `REHAUL_HISTORY.md`, *One deduction, several student loans*.
@@ -43,7 +42,6 @@ Updated 2026-12-25. Everything below is on `main`.
 - The pictures round on the owner's real payments, a real iPhone or iPad; the bill card inside Safari itself.
 
 ## Still open, carried forward
-- An account balance or a goal changed while Finance is refreshing is saved, but shows its old figure until the next load. Payments no longer do this.
 - Finance cold loading: one `finance_transaction_snapshot` timeout on 2026-12-18, cause untraced.
 - Finance Merchants: "Pays off a card" dialog tested only; buttons not looked at in Safari.
 - Finance people and refunds: Unhide and restoring a dismissed refund not pressed live. Saves: a category set during a real bank sync is tested only; Sync after a profile switch; Cash flow's year review failed once. Saving a change date and confirming a transfer not tried live.

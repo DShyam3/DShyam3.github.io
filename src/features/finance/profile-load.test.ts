@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PROFILE_LOAD_LIMIT_MS, readPastSaves, readProfilesWithDeadline, readProfilesWithRetry } from './profile-load';
+import { PROFILE_LOAD_LIMIT_MS, readProfilesWithDeadline, readProfilesWithRetry, savedSince } from './profile-load';
 
 describe('readProfilesWithDeadline', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -155,35 +155,12 @@ describe('readProfilesWithRetry', () => {
   });
 });
 
-describe('readPastSaves', () => {
-  it('keeps the first rows when nothing was saved since', async () => {
-    const read = vi.fn(async () => ['new']);
-    const save = Promise.resolve(true);
-    expect(await readPastSaves(['old'], save, read, () => save)).toEqual(['old']);
-    expect(read).not.toHaveBeenCalled();
-  });
-
-  it('stops once told to, even while saves keep landing', async () => {
-    const before = Promise.resolve(true);
-    let stop = false;
-    const read = vi.fn(async () => { stop = true; return ['new']; });
-    expect(await readPastSaves(['old'], before, read, () => (stop ? before : Promise.resolve(true)))).toEqual(['new']);
-    expect(read).toHaveBeenCalledTimes(1);
-  });
-
-  it('reads again after each save that lands during a read', async () => {
-    const stored = ['Bakery'];
-    const save = (name: string) => Promise.resolve().then(() => { stored.push(name); return true; });
-    let last = Promise.resolve(true);
-    const before = last;
-    last = save('Cinema');
-    let reads = 0;
-    const read = async () => {
-      const rows = [...stored];
-      if (++reads === 1) last = save('Florist');
-      return rows;
-    };
-    expect(await readPastSaves(['Bakery'], before, read, () => last)).toEqual(['Bakery', 'Cinema', 'Florist']);
-    expect(reads).toBe(2);
+describe('savedSince', () => {
+  it('notices a newer save of any list, and a first one', () => {
+    const [balance, goal, newer] = [Promise.resolve(true), Promise.resolve(true), Promise.resolve(true)];
+    const before = new Map([['accounts', balance], ['goals', goal]]);
+    expect(savedSince(before, new Map(before))).toBe(false);
+    expect(savedSince(before, new Map(before).set('accounts', newer))).toBe(true);
+    expect(savedSince(before, new Map(before).set('settings', newer))).toBe(true);
   });
 });

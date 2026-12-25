@@ -1,7 +1,12 @@
 # Watchlist state
 Updated 2026-12-25.
 
-## Last closed: long files split (on `main` with the owner's yes)
+## Last closed: two lines of filters on a phone (on `claude/gracious-cori-0jlqmk`, not on `main`)
+- Library, Finished and Favourites: films and series beside Filters, search beside the order. Library's shelf shares its line with Add, services and sync. From 640px nothing moved. Filters is its icon alone where the word does not fit.
+- Known: under 640px the eye goes Filters then search and the shelf then Add, a keyboard the other way (`order-*`). Favourites takes three lines at 320px, in the larger size, and with two or more languages.
+- Not checked: a real iPhone, Safari, a keyboard on a phone-width window.
+
+## Before that: long files split (on `main` with the owner's yes)
 - Moves only, nothing behaves differently: `watchlist-types.ts`, `watchlist-additions.ts` and `watchlist-sync.ts` out of `WatchlistContext.tsx`; `useDiscoveryFranchises.ts` out of `useDiscovery.ts`; `components/facts/`, `components/discovery/` and `FranchisesToolbar.tsx` out of the pages. Import types from `watchlist-types.ts`, not the context.
 - Not checked: a live sync, adding a title signed in.
 
@@ -12,9 +17,6 @@ Updated 2026-12-25.
 ## Before that, on `main`: pages stay as they were left
 - Shelf, filters, sort, tab and how far down come back for a day (`src/lib/last-address.ts`, `src/hooks/useScrollPlace.ts`, `useLibraryAddress.ts`). A filter that matches nothing says so. The person card no longer slides sideways on a long title.
 - Not checked: a real iPhone, Safari.
-
-## Last closed: one spacing on every page (on `main` with the owner's yes)
-- Open: the Finished and Library toolbars still take three rows on a phone.
 
 ## Earlier, on `main`
 - Watchlist rating cells no longer overlap on touch screens; with many seasons the grid scrolls sideways and its E labels scroll away with it.

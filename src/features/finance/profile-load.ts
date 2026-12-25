@@ -86,21 +86,6 @@ export async function readProfilesWithRetry<T extends { error: unknown }>(
   }
 }
 
-/**
- * The rows a load read, read again while a save of the same list went out
- * since: rows older than a save would take it off the screen.
- * `lastSave` sends anything held back and gives the newest save, or `savedBefore` to stop.
- */
-export async function readPastSaves<T>(
-  rows: T,
-  savedBefore: Promise<unknown> | undefined,
-  read: () => PromiseLike<T>,
-  lastSave: () => Promise<unknown> | undefined,
-): Promise<T> {
-  for (let before = savedBefore, now = lastSave(); now !== before && now !== savedBefore; now = lastSave()) {
-    before = now;
-    await now;
-    rows = await read();
-  }
-  return rows;
-}
+/** Whether any list has a newer save than it had, going by the last save queued for each. */
+export const savedSince = (before: ReadonlyMap<string, unknown>, now: ReadonlyMap<string, unknown>): boolean =>
+  [...now].some(([list, save]) => before.get(list) !== save);

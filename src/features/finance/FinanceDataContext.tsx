@@ -27,7 +27,7 @@ import { detectRecurringPayments, followBills, isActiveRecurring, isRecurringPai
 import defaultPresets from '@/data/presets.json';
 import { SITE } from '@/config/site';
 import { supabase } from '@/integrations/supabase/client';
-import { readPastSaves, readProfilesWithRetry } from './profile-load';
+import { readProfilesWithRetry, savedSince } from './profile-load';
 import { readProfileTransactions } from './transaction-snapshot';
 import { isRestTimeout } from '@/integrations/supabase/rest-timeout-fetch';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
@@ -201,6 +201,8 @@ const oldestReadingFirst = (a: DebtObservation, b: DebtObservation): number =>
 // The last save or delete queued per collection key; the next one waits for
 // it, so two in flight cannot commit out of order or prune each other's rows.
 const saveChains = new Map<string, Promise<unknown>>();
+/** For a write made outside the queue: a load reading meanwhile then reads again. */
+const markSaved = (list: string) => { saveChains.set(list, Promise.resolve(true)); };
 // Collections whose save timed out: the request may still land, so later
 // saves of that key are refused until it does, rather than raced, and a load
 // waits for it.
@@ -729,7 +731,11 @@ function useProvideFinanceData() {
       });
       // The optimistic patch above is now wrong, so pull the truth back.
       void fetchSupabaseData();
+      return;
     }
+    // A load that read the row before the write may have put the old one back.
+    setProfiles(prev => prev.map(p => (p.id === id ? { ...p, ...patch } : p)));
+    markSaved('profiles');
   };
 
   /* ---- Published student loan interest parameters ----------------------
@@ -839,6 +845,7 @@ function useProvideFinanceData() {
       return;
     }
 
+    markSaved('debt_observations');
     const nextObs = debtObservations.filter(o => o.id !== id);
     setDebtObservations(nextObs);
 
@@ -925,6 +932,7 @@ function useProvideFinanceData() {
     const saved = { ...payload, created_at: existing?.created_at || payload.updated_at };
     const nextRules = existing ? categoryRules.map(r => (r.id === ruleId ? saved : r)) : [...categoryRules, saved];
     setCategoryRules(nextRules);
+    markSaved('category_rules');
 
     const impact = calculateRuleImpact(mockTransactions, payload);
     const updatedTxs = reapplyRules(nextRules, mockTransactions);
@@ -952,6 +960,7 @@ function useProvideFinanceData() {
 
     const nextRules = categoryRules.filter(r => r.id !== id);
     setCategoryRules(nextRules);
+    markSaved('category_rules');
 
     const updatedTxs = reapplyRules(nextRules, mockTransactions);
     setMockTransactions(updatedTxs);
@@ -1081,8 +1090,14 @@ function useProvideFinanceData() {
     }
       setLoadingDb(true);
       try {
-        // A write given up on for time may still land: read before it and a
-        // deleted row comes back. A refresh waits, its rows still on screen.
+        // Saves held back are sent now, and saves already sent land first, so
+        // the read below includes them.
+        for (const flush of beforeLoadFlushesRef.current) flush();
+        const savedBeforeRead = new Map(saveChains);
+        await Promise.all(saveChains.values());
+        // A write given up on for time, one of those included, may still land:
+        // read before it and a deleted row comes back. A refresh waits, its
+        // rows still on screen.
         // After a switch there are none to keep, so this load reads now and
         // another follows once the write can no longer land.
         let lateWriteLanded: Promise<void> | null = null;
@@ -1095,11 +1110,6 @@ function useProvideFinanceData() {
             lateWriteLanded = landed;
           }
         }
-        // Saves held back are sent now, and saves already sent land first, so
-        // the read below includes them.
-        for (const flush of beforeLoadFlushesRef.current) flush();
-        const savedBeforeRead = saveChains.get('transactions');
-        await Promise.all(saveChains.values());
         // Read after the waits: a save among them drops the cache.
         const cachedRef = options?.skipStaticReference ? referenceTablesCacheRef.current : null;
         const transactions = readTransactions();
@@ -1118,7 +1128,7 @@ function useProvideFinanceData() {
           budgetCategoriesRes,
           budgetItemsRes,
           recurringBillsRes,
-          firstTransactionsRes,
+          transactionsRes,
           recurringTemplatesRes,
           creditBureausRes,
           holidayDefaultsRes,
@@ -1172,17 +1182,11 @@ function useProvideFinanceData() {
           // The first rule that matches wins, so the order must hold between loads.
           scopedByProfile(supabase.from('finance_category_rules').select('id, profile_id, merchant_pattern, category, rename_to, account_id, min_amount, max_amount, direction, created_at, updated_at')).order('created_at').order('id')
         ]);
-        // A payment added or filed during the read is not in it, and showing it would drop that edit.
-        const transactionsRes = await readPastSaves(firstTransactionsRes, savedBeforeRead, async () => {
-          await lateWrites.settled(profileId, ABORTED_WRITE_GRACE_MS);
-          return readTransactions();
-        }, () => {
-          // A replaced load shows nothing, so it has nothing to catch up with.
-          if (loadSeq !== loadSeqRef.current) return savedBeforeRead;
-          for (const flush of beforeLoadFlushesRef.current) flush();
-          return saveChains.get('transactions');
-        });
         if (loadSeq !== loadSeqRef.current || profileId !== currentProfileRef.current) return;
+        // A change saved during the read is not in it, and showing these rows
+        // would put the old figure back, or drop a payment just added.
+        for (const flush of beforeLoadFlushesRef.current) flush();
+        if (savedSince(savedBeforeRead, saveChains)) return await fetchSupabaseData(options);
 
         // Refreshes the switcher. The active profile was already resolved by
         // `loadProfiles` before this load ran -- it has to have been, or the
