@@ -4,6 +4,8 @@
  * worked out from the payments each time, so a late or corrected payment moves it.
  */
 
+import { addMonths } from './dates';
+
 /** A monthly budget from one month on, until the next entry. */
 export interface BudgetAmount {
   /** YYYY-MM. The first entry is where carrying over starts. */
@@ -45,11 +47,6 @@ export const categoryName = (name: string | null | undefined): string => (name ?
 /** What a payment counts under. One with no category is Other, as on Cash flow. */
 export const countsUnder = (category: string | null | undefined): string => category?.trim() || 'Other';
 
-const nextMonth = (month: string): string => {
-  const [year, number] = month.split('-').map(Number) as [number, number];
-  return number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, '0')}`;
-};
-
 /** The history with this month's budget in it. An amount already in force adds nothing. */
 export const setBudget = (history: readonly BudgetAmount[], month: string, amount: number): BudgetAmount[] => {
   const earlier = history.filter(entry => entry.from < month);
@@ -73,7 +70,7 @@ export function monthBudget(history: readonly BudgetAmount[], month: string, spe
   const amountIn = (m: string) => pence([...history].reverse().find(entry => entry.from <= m)?.amount ?? first.amount);
   let carried = 0;
   // With no budget there is nothing to be over or under.
-  for (let m = first.from; m < month; m = nextMonth(m)) carried = amountIn(m) > 0 ? carried + amountIn(m) - pence(spentIn(m)) : 0;
+  for (let m = first.from; m < month; m = addMonths(m, 1)) carried = amountIn(m) > 0 ? carried + amountIn(m) - pence(spentIn(m)) : 0;
   const amount = amountIn(month);
   if (amount === 0) carried = 0;
   return { amount: amount / 100, carried: carried / 100, total: (amount + carried) / 100 };
@@ -162,7 +159,7 @@ export function datedBudgets<C extends BudgetedCategory & { budgeted: number }>(
   const old = new Map(before.map(c => [c.id, c]));
   const changedHands = (id: string, from: string): boolean => {
     if (!ledger) return [...was.namesOf(id)].sort().join('\n') !== [...now.namesOf(id)].sort().join('\n');
-    for (let m = from; m < month; m = nextMonth(m)) if (pence(was.spent(id, m)) !== pence(now.spent(id, m))) return true;
+    for (let m = from; m < month; m = addMonths(m, 1)) if (pence(was.spent(id, m)) !== pence(now.spent(id, m))) return true;
     return false;
   };
   return after.map(c => {

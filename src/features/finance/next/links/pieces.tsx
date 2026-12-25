@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import { CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CreditCard, Gauge, Receipt, Tag, Target, Wallet } from 'lucide-react';
+import { addMonths } from '@/lib/finance/dates';
 import { cn } from '@/lib/utils';
 import { BankLogo } from '../../components/BankLogo';
 import { MARK_SHAPE, MerchantAvatar } from '../../components/MerchantAvatar';
 import { axisMoney } from '../income/overview-model';
 import { keptTicks } from '../today/today-model';
 import { useThings } from './context';
-import { addMonths, money, monthName, splitKey, type ThingKey, type ThingKind, type ThingView } from './things';
+import { money, monthName, splitKey, type ThingKey, type ThingKind, type ThingView } from './things';
 
 export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 /** A row or pill that opens something. */

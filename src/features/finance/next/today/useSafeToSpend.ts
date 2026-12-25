@@ -4,7 +4,7 @@ import { safeToSpendUntilPayday } from '@/lib/finance/pacing';
 import { useFinanceData } from '../../FinanceDataContext';
 import { useBalanceForecast } from '../../useBalanceForecast';
 
-/** What is safe to spend until payday, or why there is no figure to trust. One per page: it matches every bill against the ledger. */
+/** What is safe to spend until payday, or why there is no figure to trust. */
 export function useSafeToSpend() {
   const { bankAccounts, unloaded } = useFinanceData();
   const balance = useBalanceForecast();

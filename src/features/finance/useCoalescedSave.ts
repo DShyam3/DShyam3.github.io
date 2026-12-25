@@ -14,12 +14,15 @@
  * lacked the pending edits: the next mark was built on those, the pending
  * list holding the earlier marks was thrown away unsent, and a later edit to
  * a row could send its unmarked copy back.
+ *
+ * Each call answers whether the write that held its edit was saved, for
+ * whoever has to say so. One edit by itself has nothing to wait for: `wait` 0.
  */
 
 import { useCallback, useEffect, useRef } from 'react';
 
 export function useCoalescedSave<T>(
-  save: (value: T) => void,
+  save: (value: T) => Promise<boolean>,
   { delayMs = 800, registerFlush }: { delayMs?: number; registerFlush?: (flush: () => void) => () => void } = {},
 ) {
   // Held in a ref so a caller passing an inline arrow does not restart the
@@ -31,7 +34,7 @@ export function useCoalescedSave<T>(
   // The save is captured with the value. `saveRef` follows the latest render,
   // so flushing through it after a profile switch would write one profile's
   // rows under the other's id.
-  const pending = useRef<{ value: T; save: (value: T) => void } | null>(null);
+  const pending = useRef<{ value: T; save: (value: T) => Promise<boolean>; told: ((saved: boolean) => void)[] } | null>(null);
 
   const flush = useCallback(() => {
     if (timer.current !== null) {
@@ -39,17 +42,18 @@ export function useCoalescedSave<T>(
       timer.current = null;
     }
     if (pending.current) {
-      const { value, save: pendingSave } = pending.current;
+      const { value, save: pendingSave, told } = pending.current;
       pending.current = null;
-      pendingSave(value);
+      const tell = (saved: boolean) => told.forEach(answer => answer(saved));
+      pendingSave(value).then(tell, () => tell(false));
     }
   }, []);
 
-  const schedule = useCallback((value: T) => {
-    pending.current = { value, save: saveRef.current };
+  const schedule = useCallback((value: T, wait = delayMs) => new Promise<boolean>(answer => {
+    pending.current = { value, save: saveRef.current, told: [...(pending.current?.told ?? []), answer] };
     if (timer.current !== null) window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(flush, delayMs);
-  }, [delayMs, flush]);
+    timer.current = window.setTimeout(flush, wait);
+  }), [delayMs, flush]);
 
   useEffect(() => registerFlush?.(flush), [registerFlush, flush]);
 

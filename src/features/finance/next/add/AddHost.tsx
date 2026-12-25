@@ -93,13 +93,13 @@ export function AddHost({ asked, onImportHoldings }: {
 
   const add = (payment: MockTransaction) => {
     if (noPayments()) return;
-    updateTransactions([payment, ...mockTransactions]);
     setOpened(null);
-    toast({
+    // A save that fails says so itself.
+    void updateTransactions([payment, ...mockTransactions], { now: true }).then(saved => saved && toast({
       title: 'Payment added',
       description: `${payment.name}, ${signedGBP(-payment.amount, true)}, ${dayLabel(payment.date, toISODate(new Date()))}`,
       action: { label: 'Open', onClick: () => openLatest.current(keyOf('payment', payment.id)) },
-    });
+    }));
   };
 
   const imported = (count: number) => toast({
@@ -121,7 +121,7 @@ export function AddHost({ asked, onImportHoldings }: {
       <AddPaymentSheet key={`payment-${run}`} day={asked?.day} open={opened?.what === 'payment'} onOpenChange={close} onAdd={add} categories={categories} bankAccounts={bankAccounts} goals={goals} />
       <Suspense fallback={null}>
         {opened?.what === 'statement' && (
-          <StatementImportDialog key={run} open onOpenChange={close} file={opened.file} transactions={mockTransactions} bankAccounts={bankAccounts} formatGBP={formatGBP} onImport={(list, count) => { updateTransactions(list); imported(count); }} />
+          <StatementImportDialog key={run} open onOpenChange={close} file={opened.file} transactions={mockTransactions} bankAccounts={bankAccounts} formatGBP={formatGBP} onImport={(list, count) => { void updateTransactions(list, { now: true }).then(saved => saved && imported(count)); }} />
         )}
         {opened?.what === 'investment' && (
           <InvestmentImportDialog key={run} open onOpenChange={close} file={opened.file} fileProvider={opened.provider} bankAccounts={bankAccounts} formatGBP={formatGBP} onImport={onImportHoldings} />

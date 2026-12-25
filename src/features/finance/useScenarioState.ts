@@ -43,7 +43,7 @@ function useLeftThisMonth(payments: ReadonlyMap<string, readonly MockTransaction
   }, [recurrings, payments, ledger, today, currentMonth, monthlyIncome, spendingBudget]);
 }
 
-/** `payments` are the page's own bill matches, when it has them: finding them reads the whole ledger once per bill. */
+/** `payments` are the page's own bill matches, when it has them. */
 export function useScenarioState(payments?: ReadonlyMap<string, readonly MockTransaction[]>): ScenarioState {
   const { bankAccounts, goals } = useFinanceData();
   const { daysRemainingInMonth, netCashFlow } = useFinanceTotals();

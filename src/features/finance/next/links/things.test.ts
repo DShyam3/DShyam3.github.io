@@ -3,7 +3,7 @@ import { buildBudgets } from '@/lib/finance/budget-carry';
 import { applyTransactionSplits } from '@/lib/finance/tx-splits';
 import type { BankAccount, BudgetCategory, Debt, Goal, MockTransaction, RecurringBill } from '../../finance-types';
 import type { Payslip } from '@/lib/finance/payslip';
-import { addMonths, buildLinks, categoryKey, dayKey, keyOf, shopKey, splitKey, THING_KINDS, type LinkData } from './things';
+import { buildLinks, categoryKey, dayKey, keyOf, shopKey, splitKey, THING_KINDS, type LinkData } from './things';
 
 const tx = (id: string, date: string, name: string, amount: number, category = 'Groceries', more: Partial<MockTransaction> = {}): MockTransaction =>
   ({ id, date, name, amount, category, isReviewed: true, bankAccountId: 'card', ...more });
@@ -60,9 +60,6 @@ describe('keys', () => {
   it('reads back what it writes, and nothing else', () => {
     expect(splitKey(keyOf('category', 'Food: out'))).toEqual({ kind: 'category', id: 'Food: out' });
     for (const bad of [undefined, 7, '', 'shop', 'nonsense:1', '__proto__:x']) expect(splitKey(bad)).toBeNull();
-  });
-  it('counts months across a year end', () => {
-    expect([addMonths('2026-12', 1), addMonths('2026-01', -1), addMonths('2026-03', -14)]).toEqual(['2027-01', '2025-12', '2025-01']);
   });
 });
 

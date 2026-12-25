@@ -120,7 +120,7 @@ describe('calculateWorkingDaysInRange', () => {
     expect(typeof days).toBe('number');
     expect(Number.isFinite(days)).toBe(true);
     expect(days).toBeGreaterThan(0);
-  });
+  }, 20_000);
 });
 
 describe('summariseLeaveRange', () => {

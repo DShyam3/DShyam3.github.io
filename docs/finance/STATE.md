@@ -1,14 +1,17 @@
 # Finance state
 Updated 2026-12-25. Everything below is on `main`.
 
-## Last closed: the owner's five points from the iPad (on `main` with the owner's yes)
+## Last closed: small fixes (on `main` with the owner's yes)
+- "Payment added" and "N payments added" show only once the save is confirmed (`useCoalescedSave` now answers); a failed save shows only its own notice.
+- Bills are matched to payments through one index per ledger (`paymentIndex` in `recurring-detection.ts`), so Safe to spend's second use costs nothing. 30 bills on 8,000 invented rows: 490 ms before, 19 ms the first time, 0.1 ms after; same rows as before in 3,600 random cases.
+- Calendar: a month arrow or Today pressed while a day is still closing is taken; the dimmed page passes the press on, because the bubble keeps the page locked until it has gone. One `addMonths`, in `dates.ts`. Two slow tests have 20 s.
+- Not tried: a statement import's notice in a browser, the site with the owner's rows, a real iPhone or iPad.
+
+## Before that: the owner's five points from the iPad (on `main` with the owner's yes)
 - Subscriptions the detector missed. A known shop's payments with no rhythm under one name are now sorted by price (`shared-name.ts`), and followed when the name, card or price changes a month later on about the same day. Keys may hold a price, always what the bank took (`bankAmount`); one with `!` before it was unticked by hand. `followBills` adds newer names to a saved bill when it is read, never one another bill has; nothing is written. A lifecycle is now one subscription, not one shop. On the owner's rows, replayed off the site: both missing ones are found, and a payment that went up is followed.
 - Spending: the floating pill is gone, the name sits under the figure with "Show all". Years beside Months: a bar a year, change on the year before, a link to that year on Cash flow.
 - Today: each part of the month's bar has its own ends, so a small one is not a sliver. Net worth: Cash, Owed and Net are in the Accounts card's heading, not a card of their own.
 - Date picker rows are 44px on touch, everywhere it is used: days overlapped by 4px and numbers sat off centre. Cash flow's averages count only months with records, as on Spending.
-
-## Before that: Income's People and Budgets names (on `main` with the owner's yes)
-- People: a person's details sit beside the table from 58rem of room (1512px at the standard size). "To match" and "still out" lines are no longer cut short; days drop on the narrowest phones so no figure runs over them. Budgets keeps names whole and puts the figure under them when both do not fit.
 
 ## Before that (on `main` with the owner's yes): tax history, calendar, credit, the owner's twelve points
 - Tax rates for 2020/21 to 2027/28 with a history page, and the app moves to the next tax year by itself on 6 April. Rows the owner saved still win. Why: `REHAUL_HISTORY.md`.
@@ -39,12 +42,11 @@ Updated 2026-12-25. Everything below is on `main`.
 - The pictures round on the owner's real payments, a real iPhone or iPad; the bill card inside Safari itself.
 
 ## Still open, carried forward
-- Finance review points: an added payment says "added" a second before its save is confirmed; Safe to spend is worked out twice while its card is open; one month helper in three files.
 - Finance cold loading: one `finance_transaction_snapshot` timeout on 2026-12-18, cause untraced.
-- Finance Merchants: "Pays off a card" dialog tested only; initials-style shop names can read as people; Safari focus ring on Merchants buttons.
+- Finance Merchants: "Pays off a card" dialog tested only; buttons not looked at in Safari.
 - Finance people and refunds: Unhide and restoring a dismissed refund not pressed live. Saves: a category set during a real bank sync is tested only; Sync after a profile switch; Cash flow's year review failed once. Saving a change date and confirming a transfer not tried live.
 - Income: Re-read PDFs not run; a real rate not saved; iOS Safari and the phone drawer; "Use the PDF's values" for the owner to decide.
-- Migrations: `20261221120000` needs `supabase migration up --local`; `20261221205705` (snapshot holdings, import guards) not run on hosted.
+- Migrations: every one is on hosted (listed 2026-12-25). The import guards of `20261221205705` were not tried there.
 - Owner: verify the real Boosted Savings balance, sort code and last 4 on same-named manual accounts, and the top shops on Shops.
 - Bills: two services of one brand, one ending before the other starts, join as one suggestion (the ticks undo it); the `detection_key` comment in `40_finance.sql` still says one key, so correct it with the next migration.
 - Not yet tried: real payslip and broker files through Add; a half or sick day from the new calendar; a statement import; a transfer on Between profiles.
@@ -56,5 +58,5 @@ b. The money calendar feed (`.ics`): the owner decides whether amounts go in.
 ## Checks
 | Check | Date | Result |
 |---|---|---|
+| The small fixes | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,793 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on `/finance` at 5 widths and both display sizes, through a stand-in for Playwright, 0 faults; adding a payment and the calendar presses tried in Chrome; reviewer (Opus) found no bug and four tidy-ups, done but not reviewed again |
 | The five points | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,790 tests (two slow ones timed out with everything running at once, and pass alone); build; Impeccable 0 issues (3 advisories); `check:layout` on `/finance` and `/travel` at 5 widths and both display sizes, through a stand-in for Playwright, 0 faults after two overlaps were fixed (a long shop name on Spending, "November" against Today on the calendar); reviewer (Opus) found 12 points, 11 fixed, one kept as a known limit above; the fixes were not reviewed again |
-| Tax history, calendar, credit, twelve points, pages remember | 2026-12-25 | Lint 0 errors, 0 warnings; typecheck; typecheck:functions; 4,753 tests; build; Impeccable 0 issues (3 advisories); `check:layout` on 47 pages at 3 widths through a stand-in for Playwright (16 long pages not pressed to the end); reviewer (Opus) on each part, findings fixed, the last five fixes tried in Chrome but not reviewed again |

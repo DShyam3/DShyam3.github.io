@@ -12,6 +12,7 @@
  * Supabase, no React.
  */
 
+import { addMonths } from './dates';
 import { formatPayslipLineLabel, sumPayslips, type Payslip, type PayslipLine, type PayslipTotals } from './payslip';
 
 export interface EmploymentPayItem {
@@ -94,11 +95,6 @@ const weekdaysInMonth = (y: number, m: number): number => {
 const dayNumber = (date: string): number => {
   const [y, m, d] = date.split('-').map(Number);
   return Date.UTC(y, m - 1, d) / 86_400_000;
-};
-const addMonths = (month: string, delta: number): string => {
-  const [y, m] = month.split('-').map(Number);
-  const index = y * 12 + (m - 1) + delta;
-  return `${Math.floor(index / 12)}-${pad((index % 12) + 1)}`;
 };
 
 // --- statistics ---

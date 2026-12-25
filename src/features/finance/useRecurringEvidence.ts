@@ -5,9 +5,6 @@
  * forecast, so the two never disagree about which bills the bank shows as
  * paid. Empty while recurring data loads, and while transfers fail to load: a
  * transfer left in the ledger could otherwise be read as a bill payment.
- *
- * `recurringPayments` scans the whole ledger once per bill, so callers
- * pass `enabled` and it runs only for the view that shows it.
  */
 
 import { useMemo } from 'react';

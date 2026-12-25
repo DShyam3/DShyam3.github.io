@@ -118,6 +118,18 @@ describe('recurringPayments', () => {
     expect(recurringPayments(monthly().slice(2), bill(), '2026-04-06')[0]?.date).toBe('2026-03-31');
     expect(recurringPayments([], bill(), '2026-04-06')).toEqual([]);
   });
+  it('reads a changed list, a later day and a name at one price afresh', () => {
+    const rows = monthly();
+    const before = recurringPayments(rows, bill(), '2026-04-06').length;
+    expect(recurringPayments([...rows, tx('2026-04-05')], bill(), '2026-04-06')).toHaveLength(before + 1);
+    const later = [...rows, tx('2026-04-20')];
+    expect(recurringPayments(later, bill(), '2026-04-06')).toHaveLength(before);
+    expect(recurringPayments(later, bill(), '2026-04-20')).toHaveLength(before + 1);
+    // Known by its name and by its price, a payment still counts once.
+    const key = recurringPaymentKey(rows[0]!.merchant ?? rows[0]!.name, rows[0]!.bankAccountId || rows[0]!.accountId);
+    const priced = JSON.stringify([...(JSON.parse(key) as unknown[]), Math.round(rows[0]!.amount * 100)]);
+    expect(recurringPayments(rows, bill({ detectionKey: JSON.stringify([key, priced]) }), '2026-04-06')).toHaveLength(before);
+  });
   it('does not replace manual confirmation dates with invented bank evidence', () => {
     expect(recurringPayments([], bill({ lastPaidDate: '2026-03-31' }), '2026-04-06')).toEqual([]);
   });

@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode 
 import { Link, Navigate, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { afterTyping } from '@/hooks/useChoice';
-import { toISODate } from '@/lib/finance/dates';
+import { addMonths, toISODate } from '@/lib/finance/dates';
 import { formatDayMonth } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
 import { useFinanceData } from '../../FinanceDataContext';
@@ -11,7 +11,7 @@ import { useSpendingLedger } from '../../useSpendingLedger';
 import { formatGBP } from '../../utils/calculations';
 import { useThings } from '../links/context';
 import { MonthBars, PRESS, ShareBar, ThingFace, ThingName } from '../links/pieces';
-import { addMonths, categoryKey, keyOf, monthName } from '../links/things';
+import { categoryKey, keyOf, monthName } from '../links/things';
 import { PageHead } from '../PageHead';
 import { CARD, FIGURE, LINK, Seg, SEG_BOX, STACK } from '../ui';
 import {

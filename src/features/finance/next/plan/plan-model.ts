@@ -2,7 +2,7 @@
 
 import type { PlannedForecast } from '@/lib/finance/balance-forecast';
 import { addPounds } from '@/lib/finance/budget-plan';
-import { epochDay } from '@/lib/finance/dates';
+import { addMonths, epochDay } from '@/lib/finance/dates';
 import { isSaving, monthsUntil, overByYear, type GoalPlan } from '@/lib/finance/goal-plan';
 import {
   projectPension, ukPrivatePensionAccessAge, ukStatePensionAge, ukStatePensionEstimate, ukTaxFreeLumpSum, UK_STATE_PENSION_FULL_YEARS,
@@ -11,7 +11,6 @@ import {
 import { runSpendScenario, type ScenarioResult, type ScenarioState } from '@/lib/finance/scenario';
 import { formatMonthYear } from '@/lib/format-date';
 import type { Goal } from '../../finance-types';
-import { addMonths } from '../links/things';
 
 /** How far ahead goals are followed. One not reached by then has no date worth giving. */
 export const HORIZON = 600;

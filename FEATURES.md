@@ -769,7 +769,7 @@ Below 1024px the five sections sit in a bar along the bottom of the screen, in t
 
 Finance's header has three buttons on every page: **Add**, **Find or ask** and **Export**. Below 1024px Add is also on the bottom bar.
 
-- **Add** opens one card. Type a payment in one line, such as "12.50 coffee yesterday"; the card shows how the line was read before it is added. Or pick Payment, Bill, Goal, Account, Debt or Day off: Payment and Bill open their forms, and the others open their page. Or choose a file, or drop one anywhere on the page. A bank statement (CSV, OFX or QFX) opens the statement import, payslip PDFs are added as payslips, and Trading 212 or Kraken CSVs open the broker import.
+- **Add** opens one card. Type a payment in one line, such as "12.50 coffee yesterday"; the card shows how the line was read before it is added, and a notice says it was added once it is saved. Or pick Payment, Bill, Goal, Account, Debt or Day off: Payment and Bill open their forms, and the others open their page. Or choose a file, or drop one anywhere on the page. A bank statement (CSV, OFX or QFX) opens the statement import, payslip PDFs are added as payslips, and Trading 212 or Kraken CSVs open the broker import.
 - **Find or ask** opens one box. It finds a shop, a bill, an amount or a page by name, and answers questions on the device without a model.
 - **Export** saves or copies payments, payslips, net worth over time, bills, accounts, goals or debts, for this month, a tax year, this year or everything. Payments, payslips and net worth over time are limited to the period; the others are the whole list.
 
