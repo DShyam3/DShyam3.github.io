@@ -25,7 +25,7 @@ const TABLE_APPS: ReadonlyArray<[RegExp, string]> = [
   [/^recipes$/, 'Recipes'],
   [/^inspirations$/, 'Inspiration'],
   [/^photos$|^photo_/, 'Photos'],
-  [/^beliefs$/, 'Beliefs'],
+  [/^belief(s$|_)/, 'Beliefs'],
   [/^thoughts$/, 'Thoughts'],
   [/^projects$/, 'Projects'],
 ];

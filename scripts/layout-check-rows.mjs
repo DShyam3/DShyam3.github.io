@@ -105,13 +105,15 @@ const travel = {
 const beliefs = times(6, i => ({ id: uuid(), quote: i ? `An invented belief, number ${i}.` : `An invented belief ${LONG}, and Anextremelylongwordthatdoesnotbreakanywhereatall.`, author: i % 2 ? null : 'Ann Example', why: i % 3 ? 'An invented reason, long enough to take more than one line on a phone.' : null, certainty: [null, 'exploring', 'working', 'firm'][i % 4], change_note: null, created_at: new Date(NOW.getTime() - i * 60 * 864e5).toISOString(), worded_at: i ? new Date(NOW.getTime() - i * 60 * 864e5).toISOString() : null, reviewed_at: null }));
 
 const EDC = ['Tech', 'Wardrobe'];
+const inventory = plainRows('inventory_items', 9).map((row, i) => ({ ...row, category: EDC[i % 2], is_edc: true, is_wishlist: false }));
 /** Every table the check answers for. One not named here gets `plainRows`, or none under Finance and settings. */
 const ROWS = {
   ...finance, ...travel, beliefs,
   belief_revisions: beliefs.slice(0, 2).flatMap(({ id }) => times(2, i => ({ id: uuid(), belief_id: id, author: 'Ann Example', quote: `An earlier invented wording ${LONG}.`, why: 'An invented earlier reason.', certainty: 'exploring', worded_at: i ? null : NOW.toISOString(), replaced_at: NOW.toISOString(), change_note: i ? null : 'An invented conversation.' }))),
   movies: times(12, film), tv_shows: shows, tv_show_episodes: episodes,
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
-  inventory_items: plainRows('inventory_items', 9).map((row, i) => ({ ...row, category: EDC[i % 2], is_edc: true, is_wishlist: false, price: 1299.99 })),
+  inventory_items: inventory,
+  inventory_private: inventory.map((row, i) => ({ item_id: row.id, price: 1299.99, purchased_on: day(400), warranty_ends_on: day(-300), bought_from: `Example shop ${LONG}`, notes: `Example note ${LONG}`, specs: i % 2 ? null : 'CPU: Example chip (£372.00)\nRAM: 64GB', description: null })),
   books: plainRows('books').map((row, i) => ({ ...row, category: i ? 'completed' : 'reading', genre: 'Example genre' })),
   site_content: [
     ['experience', { title: 'Example engineer', company: 'Acme Robotics', location: 'London', start_date: 'Jan 2025', end_date: 'Present', employment_type: 'Contract', description: `Built the invented parts of a machine nobody has seen.\nTested ${LONG}.\nWrote it down.` }],

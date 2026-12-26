@@ -533,7 +533,9 @@ export function EntityFormDialog<T extends CollectionRow>({
           <Input
             id={id}
             {...fieldA11y}
-            type={field.type === 'url' ? 'url' : 'text'}
+            type={field.type === 'url' || field.type === 'date' ? field.type : 'text'}
+            // Not type="number": the browser empties one typed with a pound sign or a comma.
+            inputMode={field.type === 'number' ? 'decimal' : undefined}
             value={value}
             onChange={(e) => setValue(field.name, e.target.value)}
             onBlur={() => handleBlur(field)}
@@ -631,7 +633,7 @@ export function EntityFormDialog<T extends CollectionRow>({
           {config.formEnhancement?.({ values, onChange: (picked) => setValues((prev) => ({ ...prev, ...picked })), mode })}
           {config.fields.some((field) => field.advanced) && (
             <div className="space-y-4 border-t pt-4">
-              <p className="text-sm font-medium">Additional details · optional</p>
+              <p className="text-sm font-medium">{config.advancedLabel ?? 'Additional details · optional'}</p>
               {config.fields.filter((field) => field.advanced).map(renderField)}
             </div>
           )}

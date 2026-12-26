@@ -22,10 +22,12 @@ import { collectionQuery, useCollection } from '../useCollection';
 import { FilterBar } from './FilterBar';
 import { EntityCard, CARD_LAYOUT } from './EntityCard';
 import { EntityFormDialog } from './EntityFormDialog';
-import type { CollectionConfig, CollectionRow } from '../types';
+import type { CollectionConfig, CollectionRow, OwnerDetails } from '../types';
 
 interface CollectionPageProps<T extends CollectionRow> {
   config: CollectionConfig<T>;
+  /** What only the owner sees of each row, for an app that keeps some (Inventory). */
+  details?: OwnerDetails<T>;
 }
 
 /**
@@ -40,22 +42,26 @@ interface CollectionPageProps<T extends CollectionRow> {
  */
 export function CollectionPage<T extends CollectionRow>({
   config,
+  details,
 }: CollectionPageProps<T>) {
   const { isAdmin, isAuthLoading } = useAuth();
   if (config.adminOnly && !isAdmin) {
     return isAuthLoading ? null : <NotOwner />;
   }
-  return <CollectionPageView config={config} />;
+  return <CollectionPageView config={config} details={details} />;
 }
 
 function CollectionPageView<T extends CollectionRow>({
   config,
+  details,
 }: CollectionPageProps<T>) {
   const { isAdmin } = useAuth();
+  const canEdit = isAdmin && (details?.ready ?? true);
   const {
     items,
     groups,
     all,
+    stored,
     sortKey,
     setSortKey,
     sortOptions,
@@ -71,7 +77,7 @@ function CollectionPageView<T extends CollectionRow>({
     addItem,
     updateItem,
     removeItem,
-  } = useCollection(config);
+  } = useCollection(config, details);
 
   // A record picked in the command palette arrives as router state. Once its
   // row has loaded the page narrows to it, once per navigation.
@@ -94,7 +100,7 @@ function CollectionPageView<T extends CollectionRow>({
   const imageJobs = useMemo<ImageJob[]>(() => {
     if (!cleanImage || !cardImage || !isAdmin) return [];
     const field: string = cleanImage.field;
-    return all.flatMap((row) => {
+    return stored.flatMap((row) => {
       const source = cardImage(row);
       if (!source) return [];
       const current = (row as Record<string, unknown>)[field] as string | null | undefined;
@@ -121,7 +127,7 @@ function CollectionPageView<T extends CollectionRow>({
         },
       }];
     });
-  }, [all, cleanImage, cardImage, isAdmin, table, queryClient, config]);
+  }, [stored, cleanImage, cardImage, isAdmin, table, queryClient, config]);
 
   const layout = CARD_LAYOUT[config.card.variant];
   const CollectionIcon = config.card.fallbackIcon ?? Library;
@@ -137,7 +143,7 @@ function CollectionPageView<T extends CollectionRow>({
         item={item}
         config={config}
         index={offset + index}
-        onUpdate={isAdmin ? updateItem : undefined}
+        onUpdate={canEdit ? updateItem : undefined}
         onRemove={isAdmin ? removeItem : undefined}
       />
     ));
@@ -203,7 +209,7 @@ function CollectionPageView<T extends CollectionRow>({
             </div>
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {isAdmin && cleanImage && <ImageCacheStatus jobs={imageJobs} />}
-              {config.summary?.(items, isAdmin, all)}
+              {config.summary?.(items, canEdit, all)}
               {customToolbarContent !== undefined ? (
                 customToolbarContent
               ) : (
@@ -250,6 +256,12 @@ function CollectionPageView<T extends CollectionRow>({
         <div role="alert" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 py-4">
           Could not load {config.noun.plural.toLowerCase()}.
           <Button variant="outline" className="min-h-11" onClick={() => void refresh()}>Retry</Button>
+        </div>
+      )}
+      {details?.failed && (
+        <div role="alert" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 py-4">
+          Could not load your private details, so nothing can be edited.
+          <Button variant="outline" className="min-h-11" onClick={details.retry}>Retry</Button>
         </div>
       )}
       {error && !all.length ? null : customViewContent ?? (
