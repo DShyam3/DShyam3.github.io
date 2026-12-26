@@ -55,12 +55,13 @@ Found by reading the code on 2026-12-25. None is fixed.
 
 | ID | Size | What |
 |---|---|---|
-| SIT-C1 | S | Delete what nothing imports: `chart`, `dust-delete`, `morph-island`, `stat-spark-card` and `swipe-deck` in `src/components/ui/`; `externalSearch` in the shared form; `collectionByPath`, `APP_GROUP_LABELS`, `FONT_STACKS` and unused easings. Look at each first: some may be waiting for a page |
+| SIT-C1 | S | Delete what nothing imports: `calendar`, `chart`, `dust-delete`, `morph-island`, `stat-spark-card` and `swipe-deck` in `src/components/ui/`; `externalSearch` in the shared form; `collectionByPath`, `APP_GROUP_LABELS`, `FONT_STACKS` and unused easings. Look at each first: some may be waiting for a page |
 | SIT-C2 | S | `data-inspector="open"` rules in `src/theme/responsive.css` never match |
 | SIT-C3 | S | Four one-off generators nothing refers to: `backfill-books.mjs`, `build-city-map.mjs`, `generate-atlas-labels.mjs`, `generate-dot-map.py`. Owner: keep or delete |
-| SIT-C4 | S | `README.md` lists 5 of the 10 server functions |
+| SIT-C4 | S | `README.md` lists 6 of the 11 server functions |
 | SIT-C5 | S | Run `test:sql`, `check:layout` and the check that hosted matches the schema files in CI; all three are run by hand |
-| SIT-C6 | S | The function files load `supabase-js` 2.39.8, which matches a low-severity notice (GHSA-8r88-6cj9-9fh5). No function calls the part concerned; raise it at the next deploy of all ten |
+| SIT-C6 | S | The function files load `supabase-js` 2.39.8, which matches a low-severity notice (GHSA-8r88-6cj9-9fh5). No function calls the part concerned; raise it at the next deploy of all eleven |
+| SIT-C7 | S | Move what one app alone uses into its folder: from `src/components/ui/`, `checkbox`, `pill-card` and `tracker` (Finance), `hold-button` and `metric-tile` (Watchlist), `breakdown-meter` (Thoughts) |
 
 ## Owner's own steps, outside the code
 

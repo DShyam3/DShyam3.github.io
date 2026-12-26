@@ -56,22 +56,17 @@ interface SuggestionGroup { parentId: string; parentName: string; parentAmount: 
 
 /** One line per spend people paid back, waiting on a yes. */
 function Notices({ groups, open, nameOf }: { groups: SuggestionGroup[]; open: OpenShare[]; nameOf: (key: string) => string }) {
-  const { saveTransactionNetting, dismissSuggestions, dismissSuggestion } = useFinanceData();
-  const { toast } = useToast();
+  const { saveTransactionNettings, dismissSuggestions, dismissSuggestion } = useFinanceData();
   const [busy, setBusy] = useState<string | null>(null);
 
-  const run = async (id: string, work: () => Promise<boolean>, done?: string) => {
+  const run = async (id: string, work: () => Promise<boolean>) => {
     setBusy(id);
-    const ok = await work();
+    await work();
     setBusy(null);
-    if (ok && done) toast({ title: done });
   };
-  const confirm = (g: SuggestionGroup) => run(g.parentId, async () => {
-    for (const m of g.matches) {
-      if (!(await saveTransactionNetting(m.parentId, m.inflowId, 'reimbursement'))) return false;
-    }
-    return true;
-  }, 'Matched');
+  // One save, so everyone who paid back is matched or nobody is.
+  const confirm = (g: SuggestionGroup) => run(g.parentId, () =>
+    saveTransactionNettings(g.matches.map(m => ({ parentTransactionId: m.parentId, inflowTransactionId: m.inflowId })), 'reimbursement'));
   const reject = (g: SuggestionGroup) =>
     run(g.parentId, () => dismissSuggestions(g.matches.map(m => matchFingerprint(m.inflowId, m.parentId))));
 

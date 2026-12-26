@@ -13,7 +13,7 @@ App folder: `src/features/finance/`. Sums: `src/lib/finance/`.
 1. **FIN-B1 to FIN-B6**, the wrong or missing figures. Everything else reads those rows.
 2. **FIN-F1, FIN-F2 and FIN-F3**, three warnings on Today from data already held.
 3. **FIN-F4 and FIN-F5**, a broker import that knows pence, then the debt what-if.
-4. Investment prices, once the owner picks a source.
+4. **FIN-F6**, the rest of the investment prices: Kraken, then EODHD.
 
 The rule behind the order: anything that quietly shows a wrong number goes before anything that shows a
 new one.
@@ -57,8 +57,7 @@ Found by reading the code on 2026-12-25. None is fixed. "Suspected" needs a chec
 | FIN-F3 | P1 | S | Date reminders: membership renewals, fixed and 0% rates ending | owner: days of notice |
 | FIN-F4 | P1 | S | Broker import reads prices in pence and the file's own GBP total, instead of "Cost unknown" | do with FIN-B3 |
 | FIN-F5 | P1 | M | Debt what-if: months and interest saved by an extra £X, highest rate first against smallest first | FIN-B7 first |
-| FIN-F6 | P1 | L | Investment prices, performance against a benchmark, allocation | owner picks the source; see *Prices* |
-| FIN-F7 | P2 | M | The money calendar as a read-only `.ics` feed for Apple and Google Calendar | owner: amounts or names only; see *Calendar feed* |
+| FIN-F6 | P1 | L | Investment prices beyond Trading 212, which has its own update: Kraken next, then EODHD for funds held elsewhere. Then performance against a benchmark, and allocation | check that EODHD's free key covers UK funds; see *Prices* |
 | FIN-F8 | P2 | M | Statement and broker files with any columns: the owner matches them once | covers FIN-B14 for good |
 | FIN-F9 | P2 | S | Edit a payment's date | after FIN-B11 |
 | FIN-F10 | P2 | S | Undo a deleted payment | with FIN-B12 |
@@ -92,8 +91,6 @@ Found by reading the code on 2026-12-25. None is fixed. "Suspected" needs a chec
 
 | Question | Why it waits |
 |---|---|
-| Investment price source | Blocks FIN-F6 and Net worth |
-| Calendar feed: amounts, or names only | Anyone with the link can read it |
 | FCA framing | Recommending a product to UK consumers is a regulated activity. Everything built is information only; this matters for FIN-F24 or a public profile |
 | Shared default rows for transactions and bank accounts | They refuse to write shared rows. Latent: no profile shows any. Read-only in the UI, or copied per profile as the budget does |
 | "View all" on Today | It opens in place. A short preview that links to Activity is a product choice |
@@ -112,16 +109,22 @@ registry stays server-side: a client names an id, never a URL. The gate is *a* k
 
 ## Detail behind the bigger items
 
-**Prices.** Holdings carry import cost only, and the importer never invents a price; that stays. A price
-source sits behind an edge function (key server-side, fixed URLs) writing a dated
-`finance_prices(symbol, date, close, currency, source)` cache, so a missing price shows as missing.
-Kraken's public data covers crypto; shares and funds need a provider whose terms allow personal use.
-Sector allocation needs facts about each holding that nothing supplies today.
+**Prices.** The owner chose the free mix on 2026-12-26: a broker's own prices where it has an API, Kraken for
+crypto, EODHD's free key for funds held elsewhere, and a price typed by hand where none answers (a workplace
+pension has no public price). Trading 212 is built and writes the holding's own price. The rest goes behind an
+edge function (key server-side, fixed URLs) writing a dated `finance_prices(symbol, date, close, currency, source)`
+cache, so a missing price shows as missing. The importer never invents one. Sector allocation needs facts about
+each holding that nothing supplies today.
 
-**Calendar feed.** A read-only feed from an edge function at a secret, replaceable link. Every entry needs a
-fixed id (`bill-<id>-<date>`, `pay-<date>`) so a change moves it rather than doubling it, and links back
-with `?day=YYYY-MM-DD`. The rules in `money-calendar.ts` are pure, so the function can share them.
-Google refreshes a subscribed calendar slowly, up to about a day.
+Compared on 2026-12-26 from search results; the vendors' own pages were not reachable, so confirm first:
+
+| Source | Cost | UK funds | How fresh | Catch |
+|---|---|---|---|---|
+| Kraken's public prices | Free, no key | No, crypto only | When asked | Its terms for the data were not found |
+| EODHD | Free: 20 calls a day. $19.99 a month or $199 a year | Yes, by ISIN (`.EUFUND`) | Once a day | Its pages disagree on whether the free plan reaches beyond the US |
+| Twelve Data | From about $99 a month for fund prices | Yes | Once a day | Dear |
+| Alpha Vantage | Free: 25 calls a day | Not confirmed | Once a day | Covers London shares |
+| Yahoo, FT, a fund company's site | Free | Yes | Once a day | No official API; breaks without notice |
 
 **Next year's rates.** 2027/28 is in and starts by itself on 6 April 2027. Not announced yet: Plan 4's
 threshold. Provisional: Scottish bands, Child Benefit, the State Pension. **Check all four in March 2027**
@@ -212,5 +215,5 @@ are built, so an adapter fits behind the same interface if a contract ever exist
 |---|---|
 | Pages | `src/features/finance/`: `next/` holds the current pages, `surfaces/` and `components/` the older ones |
 | Sums | `src/lib/finance/`, one test file beside each |
-| Functions | `supabase/functions/`: `truelayer-sync`, `merchant-logo-cache`, `sync-bank-holidays` |
-| Tables | `supabase/schemas/40_finance.sql` |
+| Functions | `supabase/functions/`: `truelayer-sync`, `trading212-sync`, `merchant-logo-cache`, `sync-bank-holidays` |
+| Tables | `supabase/schemas/40_finance.sql`; the calendar link's bucket is in `41_finance_calendar_feed.sql` |

@@ -48,7 +48,7 @@ const episodes = shows.flatMap(row => row.tv_show_seasons.flatMap(({ tv_show_epi
 
 const money = () => ({ id: uuid(), ...stamp(), is_default: false, profile_id: PROFILE, emoji: null });
 const account = (name, type, balance) => ({ ...money(), name, type, balance, issuer: 'Example Bank', color: null, credit_limit: type === 'credit' ? 3000 : null, interest_rate: type === 'savings' ? 4.1 : null, annual_fee: 0, account_number_last4: '1234', sort_code: null, closed_on: null, opened_on: '2020-01-01', use_case: null });
-const accounts = [account('Everyday Current', 'checking', 1234.5), account('Rainy Day Savings', 'savings', 8200), account('Travel Card', 'credit', -412.33), account('Stocks ISA', 'investment', 15400)];
+const accounts = [account('Everyday Current', 'checking', 1234.5), account('Rainy Day Savings', 'savings', 8200), account('Travel Card', 'credit', -412.33), { ...account('Stocks ISA', 'investment', 15400), issuer: 'Trading 212' }];
 const categories = [['Housing', 'needs', 1100], ['Groceries', 'needs', 350], ['Eating out', 'wants', 200], ['Transport', 'needs', 160], [`Hobbies ${LONG}`, 'wants', 250], ['Savings', 'savings', 500]].map(([name, group_type, budgeted]) => ({ ...money(), name, group_type, budgeted, budget_history: [], is_template: false }));
 const items = categories.flatMap(c => [1, 2].map(n => ({ ...money(), name: `${c.name} ${n}`, category_id: c.id, budgeted: c.budgeted / 2, spent: c.budgeted / 4, every_weeks: n === 2 ? 4 : null, is_template: false, linked_account_id: null, provider: null })));
 // Money out is positive, as in the app.

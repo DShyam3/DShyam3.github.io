@@ -36,6 +36,7 @@ export type ServiceId =
   | 'wikidata'
   | 'supabase'
   | 'truelayer'
+  | 'trading212'
   | 'brandfetch'
   | 'bank_holidays'
   | 'books'
@@ -129,6 +130,19 @@ export const SERVICES: ServiceDefinition[] = [
     rateLimitPrefix: 'truelayer-sync:',
   },
   {
+    id: 'trading212',
+    name: 'Trading 212',
+    description: 'The shares, prices and cash in your Trading 212 account.',
+    howUsed: 'Called by trading212-sync when you press Update from Trading 212 on Investments.',
+    whyUsed: 'Gives shares and their worth in pounds, with a key that can only view.',
+    providers: ['trading212'],
+    limitLabel: 'A minute between updates',
+    timeoutMs: 20_000,
+    timeoutLabel: '20 s',
+    slowMs: 5_000,
+    rateLimitPrefix: 'trading212-sync:',
+  },
+  {
     id: 'brandfetch',
     name: 'Merchant logos',
     description: 'Brandfetch, then the App Store, then the brand’s own site icon.',
@@ -220,6 +234,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   wikidata: 'Wikidata',
   bank_holidays: 'UK Bank Holidays',
   truelayer: 'TrueLayer',
+  trading212: 'Trading 212',
   brandfetch: 'Brandfetch',
   app_store: 'App Store',
   site_icon: 'Site icons',

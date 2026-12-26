@@ -20,6 +20,7 @@ import { dayKey, keyOf, monthName, splitKey, type ThingKey } from '../links/thin
 import { dayLabel } from '../today/today-model';
 import { CARD, FIGURE, LINK } from '../ui';
 import { cellOf, dayWords, isWeekend, logoOf, monthLists, monthTotal, PAY, shadeDays, stackOf, type ComingRow, type DayCell } from './calendar-model';
+import { CalendarFeed } from './CalendarFeed';
 import { DayBubble, Dim } from './DayBubble';
 import { DayFace, DayMarks, HeadButton, Key, MoneyRow, MonthHead, ROW_NOTE, SQUARE, STEP, Swatch, WeekDays } from './parts';
 
@@ -260,7 +261,12 @@ export function MoneyCalendar({ today, only, unavailable }: {
                 ['sick', own.some(d => shade.get(d.date) === 'sick'), <Swatch look="sick" />],
               ]}
             />
-            {!only && <Link to={pathForTab('forecast')} className={LINK}>60-day forecast →</Link>}
+            {!only && (
+              <span className="flex flex-wrap gap-4">
+                <CalendarFeed />
+                <Link to={pathForTab('forecast')} className={LINK}>60-day forecast →</Link>
+              </span>
+            )}
           </div>
         </div>
 

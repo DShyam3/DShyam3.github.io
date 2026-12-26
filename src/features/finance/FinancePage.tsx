@@ -54,6 +54,7 @@ import { AddHost } from './next/add/AddHost';
 import { ExportCard } from './next/export/ExportCard';
 import { FindCard } from './next/find/FindCard';
 import type { LinkActions } from './next/links/context';
+import { CalendarFeedKeeper } from './next/calendar/useCalendarFeed';
 import { LinksProvider } from './next/links/LinksProvider';
 import { HeadSlotsContext } from './next/PageHead';
 import { LINK } from './next/ui';
@@ -731,6 +732,7 @@ function FinanceView() {
 
   return (
     <LinksProvider actions={linkActions} ready={usable}>
+      {usable && <CalendarFeedKeeper />}
       <AppShell
         title="Finance"
         subtitle="Personal finance"

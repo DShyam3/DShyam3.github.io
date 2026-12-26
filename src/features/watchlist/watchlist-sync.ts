@@ -5,6 +5,7 @@ import { EPISODE_SCORES_PATTERN, mapTitleDetailRow, titleDetailsQuery } from './
 import type { useToast } from '@/hooks/use-toast';
 import type { useCooldown } from '@/hooks/useCooldown';
 import { supabase } from '@/integrations/supabase/client';
+import { readFunctionError } from '@/lib/function-error';
 import type { TMDBDetails } from './tmdb-types';
 import { isSameTitle, titleKey, type TitleRef } from './title-ref';
 import { resolveFavouriteCategory, type TmdbFacts } from './favourite-category';
@@ -14,7 +15,6 @@ import {
   FAVOURITE_FACTS_BATCH,
   fetchTMDBProxy,
   getNextAutoSync,
-  readFunctionError,
   type ServerSyncResult,
 } from './watchlist-sync-helpers';
 import type { QueryClient } from '@tanstack/react-query';

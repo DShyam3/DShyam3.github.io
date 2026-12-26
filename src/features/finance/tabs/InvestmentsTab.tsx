@@ -39,6 +39,7 @@ import {
 import { cn } from '@/lib/utils';
 import { HoldingForm } from '@/features/finance/components/HoldingForm';
 import { InvestmentImportDialog } from '@/features/finance/components/InvestmentImportDialog';
+import { Trading212Update } from '@/features/finance/components/Trading212Update';
 import { Tile } from '../next/ui';
 import type { ImportedInvestmentActivity, ImportedInvestmentHolding, InvestmentImportProvider } from '@/lib/finance';
 
@@ -220,7 +221,8 @@ export const InvestmentsTab: React.FC<InvestmentsTabProps> = ({
         <div className="min-w-0">
           <h2 className="text-lg font-semibold text-foreground">Investments</h2>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-center">
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+          <Trading212Update formatGBP={formatGBP} />
           <Button
             onClick={() => setIsImportOpen(true)}
             variant="outline"

@@ -2165,3 +2165,19 @@ Reason: either sign alone is common for one subscription: a card that lapsed lea
 Decision: a refresh reads everything again when anything was saved while it ran, until nothing was, rather than holding saves back or merging rows.
 
 Reason: the saved row is the truth, and a merge would be a second copy of the rules that decide what a list holds.
+
+### The calendar link is a file the browser writes — 2026-12-25
+
+Decision: the money calendar reaches Apple and Google Calendar as an `.ics` file in a public storage bucket, under a random name. The owner's browser writes it while Finance is open. It holds names and dates only (owner's choice). Every word with a number is taken out of a name, bar ones like O2, and a repeat nobody saved as a bill goes in only if it is a known brand or the owner's card, because the bank's text can be a person or an account number. The plan had an edge function working the days out at each request.
+
+Reason: a calendar app cannot sign in, so whatever answers it is public. A function would have needed the service role and a second copy of how rows become days; a file can only give away what was put in it. The price is that it changes only when Finance is opened, which is enough for a year of bills read by apps that refresh about once a day.
+
+Decision: before each write the browser looks whether the link is still the newest, and after it whether the file is still the same one. Reason: storage's `update` makes a missing file again, so a tab left open would have brought back a link stopped on another device.
+
+### Prices from the broker that holds the shares — 2026-12-26
+
+Decision: Trading 212 holdings come from its own API, not from a price vendor. It gives shares, cost and worth together and in pounds, so nothing is converted here: its price per share is in the instrument's currency, and London quotes in pence. Kraken's public prices and EODHD's free key are the plan for the rest.
+
+Decision: the function reads and answers, and the page saves after the owner has seen the change. Reason: a broker answer that leaves a holding out looks the same as one that was sold, and an update removes what is no longer held. It also keeps one path that writes holdings. The price is that nothing updates by itself.
+
+Decision: the update sets the account's balance to the uninvested cash, and does so before the holdings. Reason: the balance of an investment account means cash alone, so shares saved beside a balance typed in as the full worth would be counted twice.

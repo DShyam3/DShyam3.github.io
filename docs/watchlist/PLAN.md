@@ -45,7 +45,7 @@ Found by reading the code on 2026-12-25. None is fixed. Discover's scoring was r
 | WAT-F7 | P2 | M | Custom lists, such as "Comfort rewatches" | two tables |
 | WAT-F8 | P2 | S | Export the diary and ratings as CSV | nothing |
 | WAT-F9 | P3 | M | Edit several titles at once | nothing |
-| WAT-F10 | P3 | M | Releases as a calendar feed | share the mechanism with FIN-F7 |
+| WAT-F10 | P3 | M | Releases as a calendar feed | share the mechanism with the Finance calendar link |
 | WAT-F11 | P3 | S | A yearly goal | nothing |
 | WAT-F13 | P3 | S | Say when a series has stalled | enough dated watches; see 8.B below |
 | WAT-F12 | P3 | M | Compare taste with a friend's exported file | optional |
@@ -54,7 +54,7 @@ Found by reading the code on 2026-12-25. None is fixed. Discover's scoring was r
 
 | ID | Size | What |
 |---|---|---|
-| WAT-C1 | S | Delete what nothing uses: `WeekStrip` in `components/YourWeek.tsx`, `getScheduleForDay` in `useSchedule.ts`; the test-only `totalWatchedRuntime`, `summarizeExternalScores`, `libraryCollectionsQueryOptions` |
+| WAT-C1 | S | Delete what nothing uses: `components/TitleScores.tsx`; `WeekStrip` in `components/YourWeek.tsx`, `getScheduleForDay` in `useSchedule.ts`; the test-only `totalWatchedRuntime`, `summarizeExternalScores`, `libraryCollectionsQueryOptions` |
 | WAT-C2 | S | One copy of the favourite rules (`WatchlistDetailDialog.tsx`, `watchlist-shelves.ts`) and of "today as a local day" (five copies) |
 | WAT-C3 | M | Split `watchlist-cron-sync/index.ts` (about 2,270 lines) and `WatchlistContext.tsx` (about 1,080) |
 | WAT-C4 | S | Test the sync handler, not only its helpers in `_shared/owner-data.ts` |

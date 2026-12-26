@@ -2642,6 +2642,7 @@ function useProvideFinanceData() {
     splitsAvailable,
     savePaymentSplit,
     saveTransactionNetting,
+    saveTransactionNettings,
     deleteTransactionNetting,
     transactionFixes,
     applyTransactionFix,

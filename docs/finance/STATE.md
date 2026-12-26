@@ -5,11 +5,17 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 - Nothing is half done. Finance's documents are together in this folder. `PLAN.md` lists 23 bugs found by reading the code on 2026-12-25; **none is fixed**.
 - Next: FIN-B1 to FIN-B6.
 
-## Waiting on hosted
-- `20261225120000` drops `finance_settings.tax_year` and `active_savings_types`. **Not on hosted**: the new build has to be live first, and a tab still on the old build cannot save settings until it reloads. Every other migration is on hosted (listed 2026-12-25).
+## Last built (on `main`, 2026-12-26)
+- **Update from Trading 212** on Investments (`Trading212Update.tsx`, `trading212-portfolio.ts`, `_shared/trading212.ts`). The function is on hosted, version 1. **Its two secrets are not set yet**: `TRADING212_API_KEY` and `TRADING212_API_SECRET`, a view-only key the owner makes; until then the button shows how. Tried against a stand-in only, never the real service. One key, so one account; nothing updates by itself.
+- **The calendar link** under the money calendar (`calendar-feed.ts`, `calendar-feed-storage.ts`, `useCalendarFeed.ts`), names and dates only. Its migration `20261226100000` is on hosted. It changes only while Finance is open. A person's name in a saved bill is in the link. Not checked: Apple or Google Calendar reading it.
+- People: everyone who paid back one purchase is matched in one save. Not tried in a browser.
+
+## Hosted
+- Every migration is on hosted (listed 2026-12-25), `20261225120000` included. A tab still on a build from before it cannot save settings until it reloads.
 - The import guards of `20261221205705` were not tried there.
 
 ## Owner to do
+- Set the two Trading 212 secrets.
 - Type in the limits of three cards.
 - Check the Boosted Savings balance, the sort code and last 4 on manual accounts that share a name, and the top shops on Shops.
 - "Use the PDF's values" on Income: decide.
@@ -28,4 +34,9 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 - `FinanceDataContext.tsx` (about 2,740 lines) keeps its load and save core whole on purpose.
 
 ## Checks
-See [docs/site/STATE.md](../site/STATE.md): one set for the whole move.
+The move into this folder: [docs/site/STATE.md](../site/STATE.md).
+
+| Check | Date | Result |
+|---|---|---|
+| Update from Trading 212 | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,840 tests; 110 server tests; `deno check` on the new function alone; build; Impeccable 0 issues (3 advisories); reviewer (Opus) findings fixed, not reviewed again; ship-check 93/100, 0 critical; `check:layout` on `/finance` at 5 widths and both sizes, 0 faults |
+| The calendar link | 2026-12-25 | The same set, 4,832 tests; tried in Chromium on a local stack; typecheck:functions not run, no function changed |
