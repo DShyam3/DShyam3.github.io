@@ -27,18 +27,17 @@ describe('isInEdc', () => {
 describe('inventory form validate', () => {
   const validate = inventoryCollection.validate!;
 
-  it('refuses EDC on a wishlist item being edited', () => {
-    expect(validate({ is_edc: 'true' }, row({ is_wishlist: true }))).toEqual({
+  it('refuses EDC on a wishlist item', () => {
+    expect(validate({ is_edc: 'true', is_wishlist: 'true' })).toEqual({
       is_edc: 'Wishlist items cannot be in your EDC',
     });
   });
 
-  it('allows EDC on an owned item, and allows clearing it on a wishlist item', () => {
-    expect(validate({ is_edc: 'true' }, row({}))).toBeNull();
-    expect(validate({ is_edc: 'false' }, row({ is_wishlist: true }))).toBeNull();
+  it('allows EDC on an owned item, one just marked as bought included', () => {
+    expect(validate({ is_edc: 'true', is_wishlist: 'false' }, row({ is_wishlist: true }))).toBeNull();
   });
 
-  it('allows EDC when adding, since a new item is owned', () => {
-    expect(validate({ is_edc: 'true' })).toBeNull();
+  it('allows clearing EDC on a wishlist item', () => {
+    expect(validate({ is_edc: 'false', is_wishlist: 'true' })).toBeNull();
   });
 });

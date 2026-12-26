@@ -413,6 +413,8 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
       clean: (value, values) =>
         SUBCATEGORIES[values.category]?.some((option) => option.key === value) ? value : '',
     },
+    // Options come from the Ownership facet: Owned, Wishlist.
+    { name: 'is_wishlist', label: 'Ownership', type: 'select', defaultValue: 'false' },
     {
       name: 'is_edc',
       label: 'Include in Everyday Carry (EDC)',
@@ -436,10 +438,9 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     },
   ],
 
-  // The form does not show is_wishlist, so the rule reads it off the row being
-  // edited. The table's check constraint holds the same line.
-  validate: (values, item) =>
-    values.is_edc === 'true' && item?.is_wishlist
+  // The table's check constraint holds the same line.
+  validate: (values) =>
+    values.is_edc === 'true' && values.is_wishlist === 'true'
       ? { is_edc: 'Wishlist items cannot be in your EDC' }
       : null,
 
