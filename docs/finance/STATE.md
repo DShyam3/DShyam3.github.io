@@ -1,9 +1,7 @@
 # Finance state
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
-Branch `claude/fix-finance-bugs`, head `710ed2e6`, pushed to origin. **Not merged** to `main`. Nothing here is live: the migration is not applied to hosted and `truelayer-sync` is not deployed.
-
-The checks below ran on `517e2dc9`. Head `710ed2e6` is one commit past it (FIN-B3: a typed holding matched by name; the import's quantities on a phone) and has not been checked. Uncommitted in the tree: this folder's documents only.
+Branch `claude/fix-finance-bugs`, pushed, with the other apps' fixes (`claude/elegant-mccarthy-x2jil7`) merged in. **Not merged** to `main`. Nothing here is live: the migration is not applied to hosted and `truelayer-sync` is not deployed.
 
 ## Now
 - FIN-B1 to FIN-B24 are fixed on the branch, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried) and FIN-B9 (a typed ISA figure, the owner's choice).
@@ -46,5 +44,5 @@ The checks below ran on `517e2dc9`. Head `710ed2e6` is one commit past it (FIN-B
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| FIN-B1 to FIN-B24 (branch, head `517e2dc9`, before `710ed2e6`) | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,866 tests; 116 server tests; `deno check` of every function, with stand-ins for two hosts this machine cannot reach (run before the review fixes; `truelayer-sync` again after); build; Impeccable 0; SQL tests for the deleted-payments table and followed savings on a throwaway Postgres 16; ship-check 93, 0 blockers; `check:layout` on `/finance` at both sizes, 0 faults before the review fixes, being run again now (result not recorded); reviewer (Opus) 12 findings, all fixed, not reviewed again; graphify and floorplan not run (not installed here) |
-| Followed savings, Trading 212 update, calendar link (on `main`) | 2025-12-25 and 2026-12-26 | Checked in their own sessions: lint, typecheck, tests, build, ship-check 93, `check:layout` 0 faults. Not repeated here |
+| FIN-B1 to FIN-B24, with the other apps' fixes merged in | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,967 tests; 117 server tests; `deno check` of every function, with stand-ins for two hosts this machine cannot reach; build; Impeccable 0; `check:layout` on `/finance` at 5 widths and both sizes, 0 faults. Before that merge: SQL tests for the deleted-payments table and followed savings on a throwaway Postgres 16; ship-check 93, 0 blockers; the broker import opened in Chromium at phone width on invented rows. Reviewer (Opus) 12 findings, all fixed, not reviewed again. graphify and floorplan not run (not installed here) |
+| Followed savings, Trading 212 update, calendar link (on `main`) | 2026-12-25 and 2026-12-26 | Checked in their own sessions: lint, typecheck, tests, build, ship-check 93, `check:layout` 0 faults. Not repeated here |
