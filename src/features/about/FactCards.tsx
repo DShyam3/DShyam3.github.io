@@ -3,10 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   SFArrowRight,
-  SFBookFill,
   SFBriefcaseFill,
   SFCpuFill,
-  SFHammerFill,
   SFMovieclapperFill,
   SFSafariFill,
   SFTvFill,
@@ -23,8 +21,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { FlagStrip } from '@/components/shared/FlagStrip';
 import { collectionQuery } from '@/collections/useCollection';
-import { booksCollection, type BookRow } from '@/features/books/books';
-import { projectsCollection, type ProjectRow } from '@/features/projects/projects';
 import { inventoryCollection } from '@/features/inventory/inventory';
 import { isInEdc } from '@/features/inventory/edc/categories';
 import type { InventoryRow } from '@/features/inventory/types';
@@ -36,7 +32,6 @@ import {
   currentRole,
   dayNumber,
   featuredFavourite,
-  newestOf,
   travelFacts,
   type FavouriteTitle,
 } from './fact-cards';
@@ -72,17 +67,18 @@ interface Fact {
   icon: SFSymbolComponent;
   /**
    * A gradient tint, for at most two cards: DESIGN_SYSTEM allows two gradient
-   * panels a view, and six read as a screensaver. The rest are plain panels.
+   * panels a view, and a row of them reads as a screensaver. The rest are plain panels.
    */
   palette?: string;
   value: ReactNode;
   /** A smaller second figure under the value, before the label. */
   sub?: ReactNode;
   label: ReactNode;
-  more: string;
   media?: ReactNode;
   /** Media under the text rather than beside it, for a strip rather than a poster. */
   stacked?: boolean;
+  /** Where the card goes, for a screen reader: the arrow says it to everyone else. */
+  opens: string;
   onOpen: () => void;
   admin?: ReactNode;
 }
@@ -95,7 +91,7 @@ interface FactCardsProps {
 /**
  * Small, specific facts about the owner, each one a door into the section it
  * comes from: the travel count opens the map, a favourite film opens the
- * favourites, the book being read opens the shelf on that book.
+ * favourites. The book being read and the project being built are in LatelyRow.
  *
  * A card with nothing to say once its rows are in is left out, rather than
  * shown empty.
@@ -112,8 +108,6 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
   const { experience, loading: experienceLoading } = useExperience();
   const { content: picks } = useSiteContent(PICK_KEYS);
   const favourites = useQuery(favouriteTitlesQuery);
-  const books = useQuery(collectionQuery(booksCollection));
-  const projects = useQuery(collectionQuery(projectsCollection));
   const inventory = useQuery(collectionQuery(inventoryCollection));
 
   const travel = useMemo(
@@ -133,22 +127,6 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
   const show = featuredFavourite(series, picks[FAVOURITE_PICK_KEYS.tv], today);
 
   const role = currentRole(experience);
-  const book = useMemo(() => {
-    const rows = (books.data ?? []) as BookRow[];
-    const reading = newestOf(rows, (row) => row.category === 'reading');
-    if (reading) return { row: reading, kicker: 'Reading now' };
-    // The book added last, not the one finished last: books hold no finish date yet (BOO-F2).
-    const finished = newestOf(rows, (row) => row.category === 'completed');
-    return finished ? { row: finished, kicker: 'A book I finished' } : null;
-  }, [books.data]);
-  const project = useMemo(() => {
-    const rows = (projects.data ?? []) as ProjectRow[];
-    const building = newestOf(rows, (row) => row.status === 'in-progress');
-    if (building) return { row: building, kicker: 'Building now' };
-    const done = newestOf(rows, (row) => row.status === 'done');
-    return done ? { row: done, kicker: 'Latest project' } : null;
-  }, [projects.data]);
-
   const carried = ((inventory.data ?? []) as InventoryRow[]).filter(isInEdc).length;
 
   // Only an admin sees the picker, and the database refuses the write to anyone else.
@@ -197,7 +175,7 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
   ): Fact | null => {
     if (!pick) {
       return favourites.isLoading
-        ? { id: kind, kicker: `Favourite ${noun.one}`, icon, palette, value: LOADING, label: '', more: 'See my favourites', onOpen: () => navigate('/watchlist/favourites') }
+        ? { id: kind, kicker: `Favourite ${noun.one}`, icon, palette, value: LOADING, label: '', opens: 'Watchlist favourites', onOpen: () => navigate('/watchlist/favourites') }
         : null;
     }
     return {
@@ -209,9 +187,8 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
       label: pick.chosen
         ? `Top of ${items.length} favourite ${items.length === 1 ? noun.one : noun.many}`
         : `Today's pick from ${items.length} ${items.length === 1 ? 'favourite' : 'favourites'}`,
-      more: 'See my favourites',
       media: pick.item.poster ? <img className="fact-card-poster" src={pick.item.poster} alt="" loading="lazy" decoding="async" /> : undefined,
-      onOpen: () => navigate('/watchlist/favourites'),
+      opens: 'Watchlist favourites', onOpen: () => navigate('/watchlist/favourites'),
       admin: isAdmin ? picker(kind, items, noun) : undefined,
     };
   };
@@ -262,27 +239,12 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
         : travel && !countriesLoading
           ? <span aria-hidden="true">countries & territories</span>
           : 'countries & territories',
-      more: 'Open the map',
       media: recentFlags.length > 0 ? <FlagStrip codes={recentFlags.map((country) => country.country_code)} /> : undefined,
       stacked: true,
-      onOpen: () => navigate('/travel'),
+      opens: 'Travel', onOpen: () => navigate('/travel'),
     },
     favouriteFact('movie', film, films, { one: 'film', many: 'films' }, SFMovieclapperFill, 'peach'),
     favouriteFact('tv', show, series, { one: 'series', many: 'series' }, SFTvFill, undefined),
-    book
-      ? {
-        id: 'book',
-        kicker: book.kicker,
-        icon: SFBookFill,
-        value: book.row.title,
-        label: book.row.author ? `by ${book.row.author}` : '',
-        more: 'See the bookshelf',
-        media: book.row.cover_url ? <img className="fact-card-poster" src={book.row.cover_url} alt="" loading="lazy" decoding="async" /> : undefined,
-        onOpen: () => navigate('/books', { state: { revealId: book.row.id } }),
-      }
-      : books.isLoading
-        ? { id: 'book', kicker: 'Reading now', icon: SFBookFill, value: LOADING, label: '', more: 'See the bookshelf', onOpen: () => navigate('/books') }
-        : null,
     role
       ? {
         id: 'work',
@@ -290,24 +252,11 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
         icon: SFBriefcaseFill,
         value: role.title,
         label: [role.company && `at ${role.company}`, role.start_date && `since ${role.start_date}`].filter(Boolean).join(' · '),
-        more: 'Experience & CV',
-        onOpen: onOpenExperience,
+        opens: 'Experience & CV', onOpen: onOpenExperience,
       }
       : experienceLoading
-        ? { id: 'work', kicker: 'Working as', icon: SFBriefcaseFill, value: LOADING, label: '', more: 'Experience & CV', onOpen: onOpenExperience }
+        ? { id: 'work', kicker: 'Working as', icon: SFBriefcaseFill, value: LOADING, label: '', opens: 'Experience & CV', onOpen: onOpenExperience }
         : null,
-    project
-      ? {
-        id: 'project',
-        kicker: project.kicker,
-        icon: SFHammerFill,
-        value: project.row.title,
-        label: project.row.summary ?? '',
-        more: 'See my projects',
-        media: project.row.image ? <img className="fact-card-poster fact-card-poster--wide" src={project.row.image} alt="" loading="lazy" decoding="async" /> : undefined,
-        onOpen: () => navigate('/projects', { state: { revealId: project.row.id } }),
-      }
-      : null,
     carried > 0
       ? {
         id: 'gear',
@@ -315,8 +264,7 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
         icon: SFCpuFill,
         value: `${carried} ${carried === 1 ? 'thing' : 'things'}`,
         label: 'My everyday carry',
-        more: 'See the inventory',
-        onOpen: () => navigate('/inventory'),
+        opens: 'Inventory', onOpen: () => navigate('/inventory'),
       }
       : null,
   ];
@@ -326,11 +274,12 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
       {facts.filter((fact): fact is Fact => fact !== null).map((fact) => {
         const Icon = fact.icon;
         return (
-          <div key={fact.id} role="listitem" className={`fact-card t-hover-lift ${fact.palette ? 'ambient-card' : 'surface-card'}`} data-palette={fact.palette}>
+          <div key={fact.id} role="listitem" className={`fact-card fact-card--${fact.id} t-hover-lift ${fact.palette ? 'ambient-card' : 'surface-card'}`} data-palette={fact.palette}>
             <button type="button" className="fact-card-open t-press" onClick={fact.onOpen}>
               <span className="fact-card-top">
-                <span className="readout-label">{fact.kicker}</span>
                 <Icon className="h-[1.1rem] w-[1.1rem] shrink-0 text-primary" aria-hidden="true" />
+                <span className="readout-label">{fact.kicker}</span>
+                <SFArrowRight className="ml-auto h-3 w-3 shrink-0 text-primary" aria-hidden="true" />
               </span>
               <span className={`fact-card-body${fact.stacked ? ' fact-card-body--stacked' : ''}`}>
                 {fact.media && <span className="fact-card-media">{fact.media}</span>}
@@ -340,10 +289,7 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
                   {fact.label && <span className="fact-card-label">{fact.label}</span>}
                 </span>
               </span>
-              <span className="fact-card-more">
-                {fact.more}
-                <SFArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
+              <span className="sr-only">, opens {fact.opens}</span>
             </button>
             {fact.admin && <div className="fact-card-admin">{fact.admin}</div>}
           </div>

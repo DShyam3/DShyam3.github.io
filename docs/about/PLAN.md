@@ -8,14 +8,13 @@ App folder: `src/features/about/`.
 
 ## Next, in order
 
-1. **The owner's answers**: words for each role (typed into the role's own form), whether ABO-F8 goes ahead,
-   and what ABO-F5 and F7 need.
-2. **ABO-F8**, show less at once, if the owner agrees.
-3. **ABO-F2** waits for the Today view in [ideas](../ideas/PLAN.md).
+1. **The owner's words and pictures**: a few lines for each role (typed into the role's own form), and what ABO-F5
+   and F7 need.
+2. **ABO-F2** waits for the Today view in [ideas](../ideas/PLAN.md).
 
 ## Bugs
 
-None known. The book card can say "Last finished" once books hold a finish date
+None known. Lately can name the last book finished once books hold a finish date
 (`BOO-F2` in [Books](../books/PLAN.md)).
 
 ## Features
@@ -23,10 +22,8 @@ None known. The book card can say "Last finished" once books hold a finish date
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
 | ABO-F2 | P2 | S | For the owner: the next trip and what needs doing today | the Today view |
-| ABO-F4 | P3 | S | A contact block. **No line about availability**: the owner decided, 2026-12-26 | the owner: is it needed? The header and the menu already hold LinkedIn, GitHub and email |
 | ABO-F7 | P3 | S | A pixel or drawn portrait, and an introduction that types itself, with sound only if asked for | the owner's picture |
 | ABO-F5 | P3 | M | Tiles for sport, cooking, interiors and robots, each opening what the site already holds | the owner's words and pictures |
-| ABO-F8 | P2 | S | **Show less at once.** First: who this is, then Lately. The site index repeats the menu, so it goes below or goes. A book or project shown in Lately is not shown again as a fact card | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
 
 ## Where it is going
 

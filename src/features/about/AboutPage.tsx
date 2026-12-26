@@ -85,6 +85,7 @@ const Index = () => {
   const {
     experience,
     loading: expLoading,
+    error: expError,
     addExperience,
     updateExperience,
     removeExperience,
@@ -92,6 +93,7 @@ const Index = () => {
   const {
     education,
     loading: eduLoading,
+    error: eduError,
     addEducation,
     updateEducation,
     removeEducation,
@@ -294,56 +296,43 @@ const Index = () => {
             role="region"
             aria-label="Personal OS Overview"
           >
-            {/* Top Hero Split Grid */}
-            <div className="home-hero-grid">
-              {/* Left Editorial Hero Card */}
-              <section
-                aria-label="Introduction"
-                className="home-hero-card ambient-card"
-                data-palette="sage"
-              >
-                <div className="home-eyebrow-row">
-                  <span className="home-status-dot" aria-hidden="true" />
-                  <span className="home-eyebrow-text">{SITE.eyebrow}</span>
-                </div>
+            <section
+              aria-label="Introduction"
+              className="home-hero-card ambient-card"
+              data-palette="sage"
+            >
+              <div className="home-eyebrow-row">
+                <span className="home-status-dot" aria-hidden="true" />
+                <span className="home-eyebrow-text">{SITE.eyebrow}</span>
+              </div>
 
-                <div className="overflow-hidden">
-                  <DotMatrixText
-                    text={SITE.name.toUpperCase()}
-                    size="lg"
-                    className="text-foreground tracking-widest"
-                  />
-                </div>
-
-                <p className="home-hero-lead">
-                  {aboutText[0]}
-                </p>
-
-                {/* The mode bar above already has Download CV and the Experience
-                    tab; below 640px it hides its CV button, so this one stands
-                    in there and only there. */}
-                <div className="home-hero-footer">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    className="rounded-full text-xs"
-                    onClick={() => openAndDownload(cvUrl, SITE.cvFileName)}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Download CV
-                  </Button>
-                </div>
-              </section>
-
-              {/* Right Interactive 3D Semantic Constellation */}
-              <section aria-label="Semantic constellation" className="relative">
-                <SemanticConstellation
-                  clusters={clusters}
-                  selectedClusterId={selectedClusterId}
-                  onSelectCluster={handleSelectCluster}
+              <div className="overflow-hidden">
+                <DotMatrixText
+                  text={SITE.name.toUpperCase()}
+                  size="lg"
+                  className="text-foreground tracking-widest"
                 />
-              </section>
-            </div>
+              </div>
+
+              <p className="home-hero-lead">
+                {aboutText[0]}
+              </p>
+
+              {/* The mode bar above already has Download CV and the Experience
+                  tab; below 640px it hides its CV button, so this one stands
+                  in there and only there. */}
+              <div className="home-hero-footer">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="rounded-full text-xs"
+                  onClick={() => openAndDownload(cvUrl, SITE.cvFileName)}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download CV
+                </Button>
+              </div>
+            </section>
 
             <LatelyRow />
 
@@ -351,7 +340,6 @@ const Index = () => {
             <section aria-label="A few facts">
               <div className="home-section-header">
                 <span className="home-section-eyebrow">A FEW FACTS</span>
-                <span className="home-section-sub">Tap a card to see more</span>
               </div>
               <FactCards
                 onOpenExperience={() => {
@@ -360,6 +348,14 @@ const Index = () => {
               />
             </section>
 
+            {/* Last: it goes where the menu goes. */}
+            <section aria-label="Site index">
+              <SemanticConstellation
+                clusters={clusters}
+                selectedClusterId={selectedClusterId}
+                onSelectCluster={handleSelectCluster}
+              />
+            </section>
           </div>
         )}
 
@@ -445,8 +441,10 @@ const Index = () => {
                     <Skeleton key={i} className="h-20 w-full rounded-lg" />
                   ))}
                 </div>
+              ) : timeline.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{expError || eduError ? 'Could not load. Reload to try again.' : 'Nothing here yet.'}</p>
               ) : (
-                <ol className={`about-cv${experience.some((role) => role.description?.trim()) ? ' about-cv--notes' : ''}`}>
+                <ol role="list" className={`about-cv${experience.some((role) => role.description?.trim()) ? ' about-cv--notes' : ''}`}>
                 {timeline.map((entry) => {
                   const org =
                     entry.kind === 'experience' ? entry.item.company : entry.item.school;
@@ -488,14 +486,14 @@ const Index = () => {
                   };
                   return (
                     <li key={`${entry.kind}-${entry.item.id}`} className="about-cv-entry group/item">
-                        <p className="about-cv-dates">
+                        <p id={`dates-${entry.item.id}`} className="about-cv-dates">
                           {[entry.item.start_date, entry.item.end_date].filter(Boolean).join(' – ')}
                         </p>
-                        <button type="button" className="about-cv-role group/btn" onClick={handleInspectEntry}>
+                        <button type="button" className="about-cv-role group/btn" aria-describedby={`dates-${entry.item.id}`} onClick={handleInspectEntry}>
                           <span className="block text-base font-bold leading-snug text-foreground group-hover/btn:text-primary transition-colors">
                             {roleOrDegree}
                           </span>
-                          <span className="mt-1 flex items-center gap-2 text-sm leading-snug text-foreground">
+                          <span className="my-1 flex items-center gap-2 text-sm leading-snug text-foreground">
                             {entry.item.logo_url && (
                               <img
                                 src={entry.item.logo_url}
@@ -510,7 +508,7 @@ const Index = () => {
                             )}
                             <span className="min-w-0">{org}</span>
                           </span>
-                          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                          <span className="block text-xs leading-relaxed text-muted-foreground">
                             {[entry.item.location, entry.kind === 'experience' && entry.item.employment_type]
                               .filter(Boolean)
                               .join(' · ')}
