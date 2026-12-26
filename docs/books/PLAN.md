@@ -11,16 +11,6 @@ App folder: `src/features/books/`.
 2. **BOO-F2**, reading progress and dates. Statistics, Home's "last finished" and the year's summary read it.
 3. **BOO-F3**, a rating and a takeaway.
 
-## Bugs
-
-Found by reading the code on 2026-12-25. None is fixed.
-
-| ID | Pri | Size | What goes wrong | Where and how |
-|---|---|---|---|---|
-| BOO-B1 | P3 | S | A book added from Open Library is saved without its description | `BookSearchDialog.tsx:62` |
-| BOO-B2 | P3 | S | Adding a book by hand that is already there fails without saying why | table's unique key; name the reason |
-| BOO-B3 | P3 | S | An uncategorised book opens with an empty Category | `books.tsx`, `fields` |
-
 ## Features
 
 | ID | Pri | Size | What | Needs |
