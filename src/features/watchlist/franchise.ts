@@ -4,7 +4,7 @@
  */
 
 import type { WatchlistItem } from './watchlist-types';
-import type { FilmUniverseMember, WikidataTvSpinoffLink } from './tmdb-types';
+import type { FilmUniverseMember, TMDBCollection, WikidataTvSpinoffLink } from './tmdb-types';
 import { daysUntil, isSpecialsSeason } from './watchlist-utils';
 
 export interface OrderEntryInput {
@@ -502,6 +502,46 @@ export function collectionsInsideUniverses(
       .filter((c) => c.entries.length > 0 && c.entries.every((e) => covered.has(e.key)))
       .map((c) => c.collectionId),
   );
+}
+
+export interface FilmSeries {
+  collection: CollectionSummary;
+  /** TMDB's answer; undefined until it is known, when only the library's films count. */
+  prefetched: TMDBCollection | undefined;
+  entries: Pick<OrderEntryInput, 'key'>[];
+  watched: number;
+  total: number;
+}
+
+/**
+ * The collections that are a film series: two or more parts by TMDB's answer,
+ * or two or more films in the library while there is none. A collection wholly
+ * inside a shared universe is left to that universe's card.
+ */
+export function multiPartFilmSeries(
+  collections: readonly CollectionSummary[],
+  partsOf: (collectionId: number) => TMDBCollection | undefined,
+  library: LibraryLookup,
+  universes: readonly Pick<FilmUniverseSummary, 'memberKeys'>[],
+  posterBase: string,
+): FilmSeries[] {
+  const candidates = collections.flatMap((collection): FilmSeries[] => {
+    const prefetched = partsOf(collection.collectionId);
+    if (prefetched) {
+      const entries = collectionPartsToEntries(prefetched.parts ?? [], posterBase, library.movies);
+      if (entries.length < 2) return [];
+      const view = buildOrderView(entries, library);
+      return [{ collection, prefetched, entries, watched: view.watched, total: view.total }];
+    }
+    if (collection.films.length < 2) return [];
+    const entries = collection.films.map((film) => ({ key: `movie:${film.tmdbId}` }));
+    return [{ collection, prefetched, entries, watched: collection.watched, total: collection.films.length }];
+  });
+  const covered = collectionsInsideUniverses(
+    candidates.map((c) => ({ collectionId: c.collection.collectionId, entries: c.entries })),
+    [...universes],
+  );
+  return candidates.filter((c) => !covered.has(c.collection.collectionId));
 }
 
 export interface RecognisedFranchise {

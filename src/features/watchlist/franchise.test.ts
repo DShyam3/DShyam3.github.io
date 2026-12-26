@@ -12,6 +12,7 @@ import {
   compareLastTouched,
   lastTouched,
   libraryLookup,
+  multiPartFilmSeries,
   orderByLastTouched,
   recognisedFranchise,
   sortByRelease,
@@ -761,5 +762,23 @@ describe('recognisedFranchise', () => {
   it('gives nothing without a TMDB id or any group', () => {
     expect(recognisedFranchise({ category: 'Movies', tmdb_id: undefined, collection_name: 'X' }, tvGroups, universes)).toBeNull();
     expect(recognisedFranchise({ category: 'Movies', tmdb_id: 5, collection_name: '  ' }, tvGroups, universes)).toBeNull();
+  });
+});
+
+describe('multiPartFilmSeries', () => {
+  const film = (tmdbId: number, collectionId: number, watched: boolean) => ({
+    id: `m${tmdbId}`, tmdbId, title: `Film ${tmdbId}`, watched, releaseDate: '2020-01-01', poster: null, collectionId, collectionName: `Set ${collectionId}`,
+  });
+  const part = (id: number) => ({ id, title: `Film ${id}`, release_date: '2020-01-01' });
+  const collections = collectionsFromLibrary([film(1, 100, true), film(2, 200, false), film(3, 300, true), film(4, 300, true), film(5, 400, true)]);
+  const parts = new Map([[100, { id: 100, parts: [part(1), part(90)] }], [200, { id: 200, parts: [part(2)] }]]);
+  const series = (memberKeys: string[]) => multiPartFilmSeries(collections, (id) => parts.get(id), library, [{ memberKeys }], '')
+    .map((s) => [s.collection.collectionId, s.watched, s.total]).sort();
+
+  it('counts TMDB parts where known and library films where not, and drops single films', () => {
+    expect(series([])).toEqual([[100, 1, 2], [300, 2, 2]]);
+  });
+  it('leaves a collection wholly inside a universe to that universe', () => {
+    expect(series(['movie:1', 'movie:90'])).toEqual([[300, 2, 2]]);
   });
 });
