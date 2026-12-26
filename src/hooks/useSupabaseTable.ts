@@ -2,6 +2,7 @@ import { type QueryClient, type QueryKey, hashKey, queryOptions, useQuery, useMu
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
+import { flushPublicQueryPersistence } from '@/lib/query-cache-persistence';
 import { useToast } from '@/hooks/use-toast';
 
 /** A value a PostgREST `.eq()` filter can be compared against. */
@@ -113,11 +114,14 @@ export function useSupabaseTable<T>(
 
   const read = supabaseTableQuery<T>(tableName, options);
   const query = useQuery(read);
-  const commit = (id: string | number, row?: T) => {
+  const commit = async (id: string | number, row?: T) => {
     if (options?.collection && !options.filter && !options.limit && !options.orderBy) {
-      return patchCollection(queryClient, read.queryKey, String(id), row as CollectionRecord | undefined);
+      await patchCollection(queryClient, read.queryKey, String(id), row as CollectionRecord | undefined);
+    } else {
+      await queryClient.invalidateQueries({ queryKey: options?.filter ? read.queryKey : [tableName] });
     }
-    return queryClient.invalidateQueries({ queryKey: options?.filter ? read.queryKey : [tableName] });
+    // Before the save counts as done: a reload before the next batch would show the old list as fresh.
+    await flushPublicQueryPersistence(queryClient);
   };
 
   const addMutation = useMutation({

@@ -26,10 +26,10 @@ export const remember = (key: string, value: string | null, now = Date.now()): v
 
 /**
  * Everything of the owner's that signing out takes off this device: whole keys, or what they start with.
- * A new one is added here. Left on purpose: how the site looks, which is the device's own, and Watchlist's
- * offline marks and answers, which may not have reached the database yet.
+ * A new one is added here. Left on purpose: how the site looks, which is the device's own, and what has
+ * no other copy: the leave planner's choices, and Watchlist's offline marks and answers.
  */
-const OWNERS = [KEY, 'admin-answer', 'finance:', 'finance-figures', 'truelayer-', 'warm-visits:', 'watchlist-subscriptions:'];
+const OWNERS = [KEY, 'admin-answer', 'finance:biggest-purchases', 'finance-figures', 'truelayer-', 'warm-visits:', 'watchlist-subscriptions:'];
 
 export const forgetAll = (): void => {
   for (const kind of ['localStorage', 'sessionStorage'] as const) {

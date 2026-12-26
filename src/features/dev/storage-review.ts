@@ -1,7 +1,7 @@
 import { FINANCE_BUCKET } from '@/features/finance/finance-storage';
 import { TRAVEL_PHOTO_BUCKET } from '@/features/travel/journal-media';
 import { collections } from '@/collections/registry';
-import { PHOTOS_BUCKET, pictureFields, storedPaths } from '@/collections/stored-files';
+import { PHOTOS_BUCKET, displayPaths, pictureFields, storedPaths } from '@/collections/stored-files';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
@@ -59,7 +59,9 @@ export async function reviewStorage({ signal }: { signal: AbortSignal }) {
       .from(config.table).select(['id', ...fields].join(','), { count: 'exact' }).order('id').range(from, to).abortSignal(signal)
       .overrideTypes<Record<string, string | null>[], { merge: false }>(), row => String(row.id));
     if (error) throw new Error('Incomplete file references');
-    return data.flatMap(row => fields.flatMap(field => storedPaths(row[field])));
+    return data.flatMap(row => fields.flatMap(field => [...storedPaths(row[field]),
+      // Not every photo has this copy, so one that is absent is not missing.
+      ...displayPaths(row[field]).filter(path => pictures.some(file => file.path === path))]));
   }))).flat();
   const [slips, scores, memories, pictureReferences] = await Promise.all([
     financePaths('finance_payslips'), financePaths('finance_credit_scores'),

@@ -35,7 +35,7 @@ export function Header({
   const { setCommandOpen } = useWorkspaceInspector();
   const { railCollapsed, toggleRail } = useDisplayMode();
   const activeApp = useActiveApp();
-  const { isAdmin } = useAuth();
+  const { session } = useAuth();
   const signInHintId = useId();
 
   const socialLinks = useMemo(() => SITE.socials, []);
@@ -197,7 +197,7 @@ export function Header({
                       />
                     </button>
                   </h1>
-                  <span id={signInHintId} hidden>{isAdmin ? 'Opens sign-out' : 'Opens sign-in'}</span>
+                  <span id={signInHintId} hidden>{session ? 'Opens sign-out' : 'Opens sign-in'}</span>
                   <div className="max-[699px]:hidden">
                     <DotMatrixText
                       text={resolvedSubtitle}

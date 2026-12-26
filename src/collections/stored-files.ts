@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { photoPreviewUrl } from '@/lib/storage';
-import { collections } from './registry';
 import type { FieldType } from './types';
 
 export const PHOTOS_BUCKET = 'photos';
@@ -21,8 +20,19 @@ export function storedPaths(url: string | null | undefined): string[] {
   return [...new Set([url, photoPreviewUrl(url)])].map((address) => decodeURI(address.slice(base.length).replace(/[?#].*$/, '')));
 }
 
+/**
+ * Where the mid-size copy of a gallery photo is, if it has one (`photoDisplayUrl` in `lib/storage.ts`): a
+ * JPEG, or the type of its preview. Asking storage to delete a file that is not there does nothing.
+ */
+export function displayPaths(url: string | null | undefined): string[] {
+  const [, ext, id] = /^gallery\/(webp|png)\/([a-f0-9-]{36})\./.exec(storedPaths(url)[0] ?? '') ?? [];
+  return id ? [`display/${id}.jpg`, `display/${id}.${ext}`] : [];
+}
+
 /** Whether any record of any list still names the file. Throws when a list cannot be read. */
 async function stillNamed(id: string): Promise<boolean> {
+  // Loaded here: the registry's own lists import the form, which imports this file.
+  const { collections } = await import('./registry');
   const answers = await Promise.all(collections.map(async (config) => {
     const named = config.fields.filter((field) => canNameFile(field.type)).map((field) => `${field.name}.ilike.*${id}*`);
     if (!named.length) return false;
@@ -45,7 +55,7 @@ export async function removeUnusedFiles(urls: (string | null | undefined)[]): Pr
       const id = paths[0].split('/').pop()!.replace(/\.[^.]*$/, '');
       // Uploads are named by a random id. Any other name was not given by a form, and cannot be looked for safely.
       if (!/^[0-9a-f-]{36}$/.test(id) || await stillNamed(id)) continue;
-      const { error } = await supabase.storage.from(PHOTOS_BUCKET).remove(paths);
+      const { error } = await supabase.storage.from(PHOTOS_BUCKET).remove([...paths, ...displayPaths(url)]);
       if (error) throw error;
     } catch (error) {
       console.error('Could not delete an unused picture:', error);

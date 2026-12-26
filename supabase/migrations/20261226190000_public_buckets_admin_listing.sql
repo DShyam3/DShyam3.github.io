@@ -1,19 +1,9 @@
--- Give the photos, documents and site-assets buckets the read rule merchant-logos
--- has had since 20261024140000: the owner reads the file index, nobody else.
+-- Administrator read rules for the photos, documents and site-assets buckets, as merchant-logos has.
 --
--- What changes: the three SELECT policies on storage.objects that name only a
--- bucket are replaced by policies that also ask for the administrator.
+-- Pictures, the CV and the site's own files are shown by their public addresses, which do not use these
+-- rules. Deleting a file and replacing the CV do. Write rules, buckets and stored files are not touched.
 --
--- What stays:
---   - Every picture, the CV and the site's own files keep loading for everyone.
---     The pages address them with getPublicUrl, and a public bucket serves that
---     address without consulting storage.objects policies.
---   - An administrator read stays, because deleting a file and replacing the CV
---     go through the SELECT policy too.
---   - No write policy, bucket setting, grant or stored file is touched.
---
--- Storage policies are not in supabase/schemas/ (they live in migrations/), so
--- there is no schema-file edit.
+-- Storage policies are not in supabase/schemas/ (they live in migrations/), so there is no schema-file edit.
 
 BEGIN;
 

@@ -30,9 +30,9 @@ describe('remember', () => {
     expect(recall('b', 0)).toBeNull();
   });
 
-  it('takes the owner\'s settings on signing out, and leaves the device\'s own and unsent marks', () => {
-    const owners = ['admin-answer', 'finance:biggest-purchases', 'finance:holiday-maximiser-prefs:2026', 'truelayer-connect-intent', 'warm-visits:u1', 'watchlist-subscriptions:u1'];
-    const left = ['theme', 'display-mode', 'watchlist-offline-edits:u1', 'watchlist-discovery-answers-v2'];
+  it('takes the owner\'s settings on signing out, and leaves the device\'s own and what has no other copy', () => {
+    const owners = ['admin-answer', 'finance:biggest-purchases', 'truelayer-connect-intent', 'warm-visits:u1', 'watchlist-subscriptions:u1'];
+    const left = ['theme', 'display-mode', 'finance:holiday-maximiser-prefs:2026', 'watchlist-offline-edits:u1', 'watchlist-discovery-answers-v2'];
     for (const key of [...owners, ...left]) kept.set(key, 'x');
     forgetAll();
     expect([...kept.keys()]).toEqual(left);

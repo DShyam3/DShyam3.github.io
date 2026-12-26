@@ -57,7 +57,7 @@ export function CommandDock() {
   const navigate = useNavigate();
   const location = useLocation();
   const { pathname } = location;
-  const { isAdmin } = useAuth();
+  const { isAdmin, session } = useAuth();
   const { resolvedTheme, setTheme } = useTheme();
   const { largerDisplay, toggleDisplaySize, railCollapsed, toggleRail } = useDisplayMode();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -168,7 +168,7 @@ export function CommandDock() {
       }] : []),
       {
         key: 'action:auth',
-        label: isAdmin ? 'Sign out' : 'Sign in',
+        label: session ? 'Sign out' : 'Sign in',
         hint: 'Owner',
         keywords: 'sign in out log login logout auth admin owner',
         Icon: SFPersonCropCircleFill,
@@ -181,7 +181,7 @@ export function CommandDock() {
         item.label.toLowerCase().includes(normalizedQuery) ||
         item.keywords.includes(normalizedQuery),
     );
-  }, [resolvedTheme, setTheme, largerDisplay, toggleDisplaySize, railCollapsed, toggleRail, normalizedQuery, isAdmin, navigate, openAuth, returnFocus]);
+  }, [resolvedTheme, setTheme, largerDisplay, toggleDisplaySize, railCollapsed, toggleRail, normalizedQuery, isAdmin, session, navigate, openAuth, returnFocus]);
 
   const handleSelectRoute = (to: string) => {
     returnFocus.forget();

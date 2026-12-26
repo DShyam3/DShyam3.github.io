@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { removeUnusedFiles, storedPaths } from './stored-files';
+import { displayPaths, removeUnusedFiles, storedPaths } from './stored-files';
 
 const BASE = 'https://example.org/storage/v1/object/public/photos/';
 const ID = '11111111-2222-4333-8444-555555555555';
@@ -29,6 +29,8 @@ beforeEach(() => {
 it('knows its own files, with the smaller copy of a gallery photo', () => {
   expect(storedPaths(`${BASE}${ID}.webp`)).toEqual([`${ID}.webp`]);
   expect(storedPaths(`${BASE}gallery/webp/${ID}.jpg`)).toEqual([`gallery/webp/${ID}.jpg`, `previews/${ID}.webp`]);
+  expect(displayPaths(`${BASE}gallery/webp/${ID}.jpg`)).toEqual([`display/${ID}.jpg`, `display/${ID}.webp`]);
+  expect(displayPaths(`${BASE}${ID}.webp`)).toEqual([]);
   expect(storedPaths('https://elsewhere.example/a.png')).toEqual([]);
   expect(storedPaths(null)).toEqual([]);
 });
@@ -36,7 +38,7 @@ it('knows its own files, with the smaller copy of a gallery photo', () => {
 it('deletes a file no record names', async () => {
   await removeUnusedFiles([`${BASE}gallery/webp/${ID}.jpg`, 'https://elsewhere.example/a.png', null]);
   expect(db.or.mock.calls).toEqual([['photos', `image_url.ilike.*${ID}*`], ['links', `icon.ilike.*${ID}*,url.ilike.*${ID}*`]]);
-  expect(db.remove.mock.calls).toEqual([[[`gallery/webp/${ID}.jpg`, `previews/${ID}.webp`]]]);
+  expect(db.remove.mock.calls).toEqual([[[`gallery/webp/${ID}.jpg`, `previews/${ID}.webp`, `display/${ID}.jpg`, `display/${ID}.webp`]]]);
 });
 
 it('keeps a file another record names, one whose use cannot be checked, and one no form uploaded', async () => {

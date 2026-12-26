@@ -24,10 +24,8 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { safeHref, safeImageSrc } from '@/lib/safe-url';
-import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { ALL } from '../facets';
-import { removeUnusedFiles } from '../stored-files';
-import { formChanged, mergeFill } from '../form-fill';
+import { mergeFill } from '../form-fill';
 import { BackgroundChoice } from './BackgroundChoice';
 import type {
   CollectionConfig,
@@ -35,6 +33,9 @@ import type {
   FieldDef,
   FormValues,
 } from '../types';
+import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
+import { formChanged } from '../form-changed';
+import { removeUnusedFiles } from '../stored-files';
 
 /** Where a `fillFrom` read stands; each but idle names the config's line for it. */
 type FillStatus = 'idle' | 'pending' | 'failed' | 'filled' | 'nothing';
