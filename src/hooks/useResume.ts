@@ -75,7 +75,9 @@ export function useExperience() {
     updateExperience: (key: string, updates: Partial<Experience>) => {
       const existing = data.find(r => r.key === key)?.metadata;
       const { order, ...metadataUpdates } = updates;
-      return updateItem({ id: key, updates: { ...(order !== undefined ? { order } : {}), metadata: { ...existing, ...metadataUpdates } } });
+      // A cached row can still hold payroll names, which the public table refuses (finance_payroll_names).
+      const { aliases, ...metadata } = { ...existing, ...metadataUpdates } as Partial<ExperienceMetadata> & { aliases?: unknown };
+      return updateItem({ id: key, updates: { ...(order !== undefined ? { order } : {}), metadata } });
     },
   };
 }
