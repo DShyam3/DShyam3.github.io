@@ -56,16 +56,16 @@ describe('nextFilters', () => {
 describe('countFilters', () => {
   const resetting: FacetDef<Item> = { ...category, resetsOthers: true };
   const ownedByDefault: FacetDef<Item> = { ...owned, defaultValue: 'false' };
-  // What a palette reveal of a wishlist row in an unlisted category leaves.
-  const revealed = { category: ALL, owned: ALL };
+  // Only an address can ask for this.
+  const everything = { category: ALL, owned: ALL };
 
   it('counts the selected option under the filters on screen', () => {
-    // Resetting Ownership to Owned here would count the revealed wishlist row out: "All (0)".
-    expect(countFilters([resetting, ownedByDefault], revealed, 'category', ALL)).toBe(revealed);
+    // Resetting Ownership to Owned here would count a wishlist row out: "All (0)".
+    expect(countFilters([resetting, ownedByDefault], everything, 'category', ALL)).toBe(everything);
   });
 
   it('counts any other option under what picking it would give', () => {
-    expect(countFilters([resetting, ownedByDefault], revealed, 'category', 'tech'))
+    expect(countFilters([resetting, ownedByDefault], everything, 'category', 'tech'))
       .toEqual({ category: 'tech', owned: 'false' });
   });
 });

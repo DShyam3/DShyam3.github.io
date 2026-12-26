@@ -51,8 +51,8 @@ export function nextFilters<T extends CollectionRow>(
 /**
  * The filters an option's count is taken under: what picking it would give,
  * except for the option already selected, which counts what is on screen.
- * Picking it again changes nothing, and after a palette reveal the other
- * facets can sit off their defaults (Inventory's category on All with
+ * Picking it again changes nothing, and an address can put the other
+ * facets off their defaults (Inventory's category on All with
  * Ownership on All), so resetting them would count a different list.
  */
 export function countFilters<T extends CollectionRow>(

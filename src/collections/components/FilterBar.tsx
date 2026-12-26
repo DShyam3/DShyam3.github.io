@@ -37,8 +37,8 @@ export function FilterBar<T extends CollectionRow>({
 
   const facetSelect = (facet: FacetDef<T>, primary = false) => {
     const all = { key: ALL, label: 'All' };
-    // A facet without All still lists it while a palette reveal has set it
-    // (useCollection's reveal), or the trigger would show a blank value.
+    // A facet without All still lists it while an address asks for it, or the
+    // trigger would show a blank value.
     const options = facet.includeAll === false
       ? filters[facet.key] === ALL ? [...facet.options, all] : facet.options
       : facet.allLast ? [...facet.options, all] : [all, ...facet.options];

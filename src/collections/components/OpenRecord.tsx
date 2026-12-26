@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { useIsFetching } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Pencil } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { CardDetailDialog } from '@/components/cards/CardDetailDialog';
@@ -27,9 +27,8 @@ export function OpenRecord<T extends CollectionRow>({ config, rows, ready, onUpd
   const navigate = useNavigate();
   const id = recordIn(useLocation().search);
   const record = id ? rows.find((row) => row.id === id) : undefined;
-  // Rows kept from the last visit may be older than the record a link names.
-  const reading = useIsFetching({ queryKey: collectionQuery(config).queryKey }) > 0;
-  const missing = !!id && !record && ready && !reading;
+  const missing = !!id && !record && ready;
+  const queryClient = useQueryClient();
   const shown = useRef<string | null>(null);
   const noun = config.noun.singular.toLowerCase();
 
@@ -37,9 +36,20 @@ export function OpenRecord<T extends CollectionRow>({ config, rows, ready, onUpd
     if (record) shown.current = record.id;
     if (!missing) return;
     // One that was open and has just been deleted needs no telling.
-    if (shown.current !== id) toast({ title: `That ${noun} is not here any more` });
-    closeRecord(navigate, id);
-  }, [record, missing, id, noun, navigate]);
+    if (shown.current === id) return closeRecord(navigate, id);
+    let left = false;
+    // The rows here may be a copy older than the record a link names, so the server is asked before it is called gone.
+    queryClient.fetchQuery({ ...collectionQuery(config), staleTime: 0 }).then(
+      (fresh) => {
+        if (left || fresh.some((row) => row.id === id)) return;
+        toast({ title: `That ${noun} is not here any more` });
+        closeRecord(navigate, id);
+      },
+      // Offline or refused: not known, so nothing is said and the link is kept.
+      () => {},
+    );
+    return () => { left = true; };
+  }, [record, missing, id, noun, navigate, queryClient, config]);
 
   return record ? <Detail key={record.id} record={record} config={config} onUpdate={onUpdate} onRemove={onRemove} /> : null;
 }
@@ -57,8 +67,12 @@ function Detail<T extends CollectionRow>({ record, config, onUpdate, onRemove }:
         onOpenChange={() => closeRecord(navigate, record.id)}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          const face = document.querySelector<HTMLElement>(`[data-record="${CSS.escape(record.id)}"] [role="button"]`);
-          (face ?? document.getElementById('main'))?.focus();
+          // After the dialog has let go of the focus, and only if nothing else took it.
+          window.setTimeout(() => {
+            if (document.activeElement && document.activeElement !== document.body) return;
+            const face = document.querySelector<HTMLElement>(`[data-record="${CSS.escape(record.id)}"] [role="button"]`);
+            (face ?? document.getElementById('content'))?.focus({ preventScroll: true });
+          }, 50);
         }}
         title={title}
         subtitle={card.subtitle?.(record)}
