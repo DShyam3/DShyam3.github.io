@@ -45,7 +45,7 @@ None is open.
 | SIT-F6 | P2 | S | Choose the order of a list | nothing |
 | SIT-F7 | P2 | M | Copy a pasted picture into the site's own storage in every list, as Inventory and Links do, with the same choice to clear its background. Never for photos or recipes. One list of the records with a missing or dead picture; a dead one is marked on its card today | nothing |
 | SIT-F8 | P2 | M | One countdown and one list of changes, shared | when a second app needs each: TRA-F6 and INV-F2 are the first |
-| SIT-F9 | P3 | L | **Links between records**, confirmed by hand: `entity_links`, taking the stricter privacy of its two sides | the first real pair |
+| SIT-F9 | P2 | L | **Links between records**, confirmed by hand: `entity_links`, taking the stricter privacy of its two sides. The owner wants the site to feel connected, 2026-12-26 | the first real pair: a recipe and its cookbook, REC-F10 |
 | SIT-F10 | P3 | S | "Last updated" when shown from the saved copy | nothing |
 | SIT-F11 | P2 | M | Sign in with a passkey: Face ID or Touch ID, no password | Supabase has it in beta since May 2026, so its calls may change. Keep the password until it is settled. Check that it counts as the second step (`aal2`); never loosen `is_admin()` for it |
 | SIT-F12 | P3 | S | When a dead picture's page refuses to be read, find another | owner: a search provider and key |
@@ -88,15 +88,15 @@ None is open.
 ## A look for each app
 
 For SIT-F26. The owner asked for looks to learn from, 2026-12-26. Type, colours and controls stay shared
-([DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md)); each app gets one object of its own. Travel's and Books' are the owner's
-choice. The rest are suggestions, not agreed.
+([DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md)); each app gets one object of its own. Travel's, Books' and
+Recipes' are the owner's choice. The rest are suggestions, not agreed.
 
 | App | The one idea | Learn from |
 |---|---|---|
 | Books | A shelf of real spines (BOO-F10) | Stripe Press, Verso |
 | Travel | A passport of stickers (TRA-F26) | Airported |
 | Watchlist | A wall of posters, and a ticket stub for each film seen | Letterboxd, Mubi |
-| Recipes | An index card or cookbook page: one large picture, wide margins | Mela, printed cookbooks |
+| Recipes | A map with a pin for each dish where it is from (REC-F9), and a wall of cookbooks (REC-F10) | the owner's ideas; Mela and printed cookbooks for the card |
 | Inventory | A product catalogue: each thing cut out on plain ground with its specification | Teenage Engineering, Braun catalogues |
 | Photos | A contact sheet, then one picture alone on the page | Glass, printed contact sheets |
 | Finance | A paper statement: large quiet figures, ruled lines | Copilot Money, Mercury |

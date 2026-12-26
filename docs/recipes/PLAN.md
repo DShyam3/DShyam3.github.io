@@ -22,7 +22,35 @@ App folder: `src/features/recipes/`.
 | REC-F4 | P2 | M | "Made it": date, rating, and a "next time" note | a table, one row per cook |
 | REC-F5 | P2 | S | Copy the shopping list | nothing |
 | REC-F6 | P2 | S | More meals to choose from, plus style, where it is cooked (oven, hob, grill) and tags | a column |
-| REC-F7 | P3 | S | Where a dish is from (Travel) and the kit used (Inventory) | the shared links table |
+| REC-F7 | P3 | S | The kit used, from Inventory | the shared links table |
+| REC-F8 | P2 | S | **Where a dish is from**: a country, and a region or city when known. Typed or picked by hand, never guessed from the name | columns for the country, the region and the pin's place |
+| REC-F9 | P2 | L | **The recipe map**: a pin for each recipe where it is from; pressing one opens the recipe. The owner's idea for this app's look, 2026-12-26; see *How the map looks* | REC-F8; a map shared with Travel |
+| REC-F10 | P2 | L | **The cookbook wall**: recipes sorted into books, stood on a shelf by their spines. Opening one shows its recipes as pages. The owner's idea, 2026-12-26; see *How the cookbook wall looks* | BOO-F10, whose shelf it shares; SIT-F9 for a real book's link |
+
+## How the map looks
+
+For REC-F9. What the owner asked for: recipes by region, a map with a pin for each, and pressing a pin shows the recipe.
+The rest is suggested, not agreed.
+
+- **The pin is the dish**: a small round picture of the food. One with no picture is a plain dot.
+- **Pressing a pin** opens a recipe card from it, with the picture, title, time and region. Pressing the card opens the recipe.
+- **Close pins gather** into one with a number, and spread apart when the map moves in. Several from one place open as a small stack.
+- **Regions sit above the map**, such as Italy or South India. Choosing one moves the map there and lists only its recipes.
+- **The same recipes as a list**, one press away, for finding by name or meal. It is also what a keyboard and a screen reader use.
+- **A recipe with no place** stays in the list under "No place yet", never on a made-up pin.
+
+Travel already draws a world map. What both use moves out of `src/features/travel/` to shared code once this starts.
+
+## How the cookbook wall looks
+
+For REC-F10. What the owner asked for: a wall of cookbooks, recipes sorted into them, and a link to Books so the site
+feels connected. The rest is suggested, not agreed.
+
+- **Two kinds of book on one wall.** A real cookbook, which is the same record as in Books and keeps its cover there. And
+  a book the owner makes, such as "Weeknights", with a name and a colour.
+- **A recipe can be in several books**, and one in none stands in a book called "Loose pages".
+- **It works both ways.** A cookbook opened in Books lists the recipes saved from it; a recipe names its book and opens it.
+- **The wall and the map are two ways into the same recipes**, switched above the list. Neither hides a recipe the other shows.
 
 ## Decisions that bind
 

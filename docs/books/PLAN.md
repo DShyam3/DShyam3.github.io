@@ -30,7 +30,8 @@ App folder: `src/features/books/`.
 
 ## How the shelf looks
 
-For BOO-F10. The owner's references: [Stripe Press](https://stripe.press), seen 2026-12-26 at laptop and phone size,
+For BOO-F10. The Recipes cookbook wall (REC-F10) uses the same shelf, so build it to hold any book, and move it to shared
+code when Recipes starts. The owner's references: [Stripe Press](https://stripe.press), seen 2026-12-26 at laptop and phone size,
 and Verso by Elizabeth Ma ([video](https://youtu.be/_h4xPzU_dAQ)), a home-made reading library, from the owner's screenshots.
 
 What to take from Verso, the main page:
