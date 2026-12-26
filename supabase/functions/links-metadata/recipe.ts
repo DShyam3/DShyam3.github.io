@@ -90,7 +90,7 @@ type Step = { text: string; heading: boolean }
 
 /**
  * recipeInstructions in any of the shapes sites use: one string (one step per
- * line), a list of strings, HowToStep objects, or HowToSection objects whose
+ * line, or per sentence when it is all on one), a list of strings, HowToStep objects, or HowToSection objects whose
  * name becomes an unnumbered heading over their steps.
  */
 function steps(value: unknown, depth: number): Step[] {
@@ -98,7 +98,9 @@ function steps(value: unknown, depth: number): Step[] {
   if (typeof value === 'string') {
     const found = lines(value)
     // A list item is one step even when the page broke it over lines.
-    return depth === 0 ? found.map((text) => ({ text, heading: false })) : step(found.join(' '))
+    if (depth > 0) return step(found.join(' '))
+    // A whole method on one line is split at its sentences.
+    return (found.length === 1 ? sentences(found[0]) : found).flatMap(step)
   }
   if (Array.isArray(value)) return value.flatMap((item) => steps(item, depth + 1))
   if (typeof value !== 'object') return []
@@ -116,6 +118,22 @@ function steps(value: unknown, depth: number): Step[] {
 }
 
 const step = (text: string): Step[] => (text ? [{ text, heading: false }] : [])
+
+const SENTENCES = new Intl.Segmenter('en', { granularity: 'sentence' })
+
+/** A line's sentences; a page's own "2." stays with the sentence it numbers. */
+function sentences(line: string): string[] {
+  const found: string[] = []
+  let number = ''
+  for (const { segment } of SENTENCES.segment(line)) {
+    if (/^(step\s*)?\d+\s*[.):]\s*$/i.test(segment)) number += segment
+    else {
+      found.push((number + segment).trim())
+      number = ''
+    }
+  }
+  return found
+}
 
 /** Strings in a value that should hold one or a list of them. */
 function strings(value: unknown): string[] {

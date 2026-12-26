@@ -19,7 +19,6 @@ Found by reading the code on 2026-12-25. None is fixed.
 
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
-| REC-B2 | P3 | S | Instructions given as one line become one step | `links-metadata/recipe.ts:95` |
 
 ## Features
 

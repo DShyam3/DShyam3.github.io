@@ -151,3 +151,24 @@ Deno.test('a step with directions and tips inside a section is one numbered step
   }))
   assertJsonEquals(recipe.instructions, ['For the dough', '1. Knead for ten minutes. It should feel smooth.', '2. Leave to rise.'])
 })
+
+Deno.test('instructions on a single line are split at sentences, not at decimals or abbreviations', () => {
+  const read = (recipeInstructions: string) => parse(ld({ '@type': 'Recipe', name: 'X', recipeInstructions })).instructions
+  assertJsonEquals(read('Heat the oven. Mix 1.5 cups of flour. Bake for approx. 20 minutes.'), [
+    '1. Heat the oven.',
+    '2. Mix 1.5 cups of flour.',
+    '3. Bake for approx. 20 minutes.',
+  ])
+  assertJsonEquals(read('<p>1. Rinse the rice. 2. Boil it. Step 3. Drain.</p>'), ['1. Rinse the rice.', '2. Boil it.', '3. Drain.'])
+})
+
+Deno.test('a step of several sentences in a sectioned recipe stays one step', () => {
+  const recipe = parse(ld({
+    '@type': 'Recipe',
+    name: 'Pie',
+    recipeInstructions: [
+      { '@type': 'HowToSection', name: 'For the filling', itemListElement: [{ '@type': 'HowToStep', text: 'Slice the apples. Add sugar.' }] },
+    ],
+  }))
+  assertJsonEquals(recipe.instructions, ['For the filling', '1. Slice the apples. Add sugar.'])
+})
