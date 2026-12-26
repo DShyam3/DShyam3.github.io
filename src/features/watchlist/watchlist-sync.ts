@@ -9,6 +9,7 @@ import { readFunctionError } from '@/lib/function-error';
 import type { TMDBDetails } from './tmdb-types';
 import { isSameTitle, titleKey, type TitleRef } from './title-ref';
 import { resolveFavouriteCategory, type TmdbFacts } from './favourite-category';
+import { librarySaves } from './library-saves';
 import { releaseYear } from './watchlist-utils';
 import type { LibraryState } from './library-state';
 import {
@@ -173,11 +174,11 @@ export function createSync({
         const targetId = Number(target.id);
         const refreshOne = async () => {
           if (target.category === 'Movies') {
-            const { data: movie } = await supabase
+            const { data: movie } = await librarySaves.readAlone(() => supabase
               .from('movies')
               .select('id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, release_year, poster, release_date, tmdb_id, runtime, watched, watched_at, library_state, collection_id, collection_name, announced, cinema_facts, overview, trailer_key, directors, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id')
               .eq('id', targetId)
-              .maybeSingle();
+              .maybeSingle());
             if (!movie) return;
             loadedDescriptionsRef.current.add(titleKey(target));
             setWatchlist((prev) =>
@@ -225,7 +226,7 @@ export function createSync({
           } else {
             const baseShowColumns = `id, title, platform, platforms, watch_links, genre, genre_ids, original_language, origin_country, status, poster, release_date, tmdb_id, library_state,
               announced, cinema_facts, overview, trailer_key, creators, top_cast, imdb_id, imdb_rating, imdb_votes, rt_score, metascore, tmdb_rating, tmdb_votes, rt_id, metacritic_id`;
-            const [showResult, { data: lastWatched }] = await Promise.all([
+            const [showResult, { data: lastWatched }] = await librarySaves.readAlone(() => Promise.all([
               (async () => {
                 const withEpScores = await supabase
                   .from('tv_shows')
@@ -250,7 +251,7 @@ export function createSync({
                 .select('last_watched_at')
                 .eq('tv_show_id', targetId)
                 .maybeSingle(),
-            ]);
+            ]));
             const show = showResult.data;
             if (!show) return;
             loadedDescriptionsRef.current.add(titleKey(target));
@@ -301,6 +302,8 @@ export function createSync({
           }
         };
         await Promise.all([refreshOne(), fetchSyncLog()]);
+        // A library read already under way predates this sync.
+        librarySaves.outdate();
         // The kept details hold this title's old synopsis and scores.
         void queryClient.invalidateQueries({ queryKey: titleDetailsQuery.queryKey, refetchType: 'none' });
       } else {

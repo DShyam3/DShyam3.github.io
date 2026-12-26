@@ -59,6 +59,18 @@ describe('createSaveGate', () => {
     expect(await Promise.all([early, joined])).toEqual(['fresh', 'fresh']);
   });
 
+  it('repeats a single-title read that an edit overlapped', async () => {
+    const gate = createSaveGate();
+    const first = later<string>();
+    let reads = 0;
+    const row = gate.readAlone(() => (reads++ === 0 ? first.promise : Promise.resolve('after the edit')));
+    await settle();
+    await gate.save(async () => undefined);
+    first.resolve('before the edit');
+    expect(await row).toBe('after the edit');
+    expect(reads).toBe(2);
+  });
+
   it('passes a failed read on and can read again', async () => {
     const gate = createSaveGate();
     await expect(gate.read(() => Promise.reject(new Error('offline')))).rejects.toThrow('offline');

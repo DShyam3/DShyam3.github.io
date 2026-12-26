@@ -22,6 +22,16 @@ export function createSaveGate() {
       }
     },
 
+    /** A read of part of the library, on its own: repeated until no edit overlapped it. */
+    async readAlone<T>(read: () => PromiseLike<T>): Promise<T> {
+      for (;;) {
+        await Promise.allSettled(saving);
+        const before = changes;
+        const rows = await read();
+        if (before === changes) return rows;
+      }
+    },
+
     /** Marks every read already under way as out of date. */
     outdate() {
       changes += 1;

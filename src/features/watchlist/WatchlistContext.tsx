@@ -75,10 +75,6 @@ export {
 export type * from './watchlist-types';
 export type { FavouriteCategory } from './favourite-category';
 
-/** An edit run through the save gate: see library-saves.ts. */
-const saving = <A extends unknown[], T>(edit: (...args: A) => Promise<T>) =>
-  (...args: A) => librarySaves.save(() => edit(...args));
-
 const WatchlistContext = createContext<WatchlistContextType | undefined>(
   undefined,
 );
@@ -117,6 +113,11 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   // effect after the current one finishes. A library sync runs server-side
   // and cannot be stopped from here.
   const syncCancelRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   /** Shows whose full episode rows have been fetched, so we fetch once each. */
   const loadedShowsRef = useRef<Set<string>>(new Set());
   /** Same, for plot summaries. */
@@ -941,6 +942,18 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
 
   // Every edit to the library's own rows goes through the gate, so a refresh
   // that overlaps it cannot take it off the screen. Ratings have their own query.
+  // One that ends after the page was left can no longer reach this state or the
+  // cache, so the cache is marked old and the next visit reads the database.
+  const saving = <A extends unknown[], T>(edit: (...args: A) => Promise<T>) => (...args: A) =>
+    librarySaves.save(async () => {
+      try {
+        return await edit(...args);
+      } finally {
+        if (!mountedRef.current) {
+          void queryClient.invalidateQueries({ queryKey: watchlistLibraryQuery.queryKey, refetchType: 'none' });
+        }
+      }
+    });
   const stableSyncWatchlist = useStableCallback(syncWatchlist);
   const stableSyncSingleItem = useStableCallback(syncSingleItem);
   const stableSyncFavouriteFacts = useStableCallback(syncFavouriteFacts);
