@@ -32,7 +32,7 @@ trigger; three functions differ only in their comments.
 | `10_books` … `18_site_content` | one file per content collection |
 | `20_watchlist.sql` | movies, shows, seasons, episodes, schedule, favourites, sync_log, dismissed suggestions, ratings (`watchlist_ratings`, public read, admin write), viewing orders (`viewing_orders`, `viewing_order_entries`), triggers, and the three RPCs `set_watched`, `import_watch_history` (ratings go to `watchlist_ratings`), `reorder_viewing_order` |
 | `30_travel.sql` | visited countries + cities |
-| `40_finance.sql` | the 37 `finance_*` tables |
+| `40_finance.sql` | the 40 `finance_*` tables |
 | `90_privileges.sql` | schema-level grants and default privileges only |
 | `91_realtime.sql` | the `supabase_realtime` publication |
 

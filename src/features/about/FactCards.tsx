@@ -26,6 +26,8 @@ import { collectionQuery } from '@/collections/useCollection';
 import { booksCollection, type BookRow } from '@/features/books/books';
 import { projectsCollection, type ProjectRow } from '@/features/projects/projects';
 import { inventoryCollection } from '@/features/inventory/inventory';
+import { isInEdc } from '@/features/inventory/edc/categories';
+import type { InventoryRow } from '@/features/inventory/types';
 import { useVisitedCountries } from '@/features/travel/useVisitedCountries';
 import { useVisitedCities } from '@/features/travel/useVisitedCities';
 import { useContinentMap } from '@/features/travel/useContinentMap';
@@ -137,8 +139,9 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
       .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     const reading = newest('reading');
     if (reading) return { row: reading, kicker: 'Reading now' };
+    // The book added last, not the one finished last: books hold no finish date yet (BOO-F2).
     const finished = newest('completed');
-    return finished ? { row: finished, kicker: 'Last finished' } : null;
+    return finished ? { row: finished, kicker: 'A book I finished' } : null;
   }, [books.data]);
   const project = useMemo(() => {
     const rows = [...((projects.data ?? []) as ProjectRow[])].sort((a, b) => b.created_at.localeCompare(a.created_at));
@@ -147,6 +150,8 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
     const done = rows.find((row) => row.status === 'done');
     return done ? { row: done, kicker: 'Latest project' } : null;
   }, [projects.data]);
+
+  const carried = ((inventory.data ?? []) as InventoryRow[]).filter(isInEdc).length;
 
   // Only an admin sees the picker, and the database refuses the write to anyone else.
   const savePick = useMutation({
@@ -305,13 +310,13 @@ export function FactCards({ onOpenExperience }: FactCardsProps) {
         onOpen: () => navigate('/projects', { state: { revealId: project.row.id } }),
       }
       : null,
-    inventory.data && inventory.data.length > 0
+    carried > 0
       ? {
         id: 'gear',
         kicker: 'Carrying',
         icon: SFCpuFill,
-        value: `${inventory.data.length} ${inventory.data.length === 1 ? 'thing' : 'things'}`,
-        label: 'Everyday carry, desk and camera gear',
+        value: `${carried} ${carried === 1 ? 'thing' : 'things'}`,
+        label: 'My everyday carry',
         more: 'See the inventory',
         onOpen: () => navigate('/inventory'),
       }

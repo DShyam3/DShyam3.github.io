@@ -13,3 +13,14 @@ reading space instead of shrinking every pane. At heights of 600px or less,
 the selected card scrolls as a whole so its heading and controls cannot crowd
 out its content. This closes the responsive composition decision for About;
 Library remains planned.
+
+### Private facts about a role live in Finance — 2026-12-26
+
+Decision: the names a role's payslips carry, where they differ from the employer
+on the timeline, are in `finance_payroll_names`, one row per role, for the admin
+only. A role's own row is public, whole: the page shows some of its fields, but
+anyone can read all of them. A check on `site_content` refuses the old field, so
+a page left open from before cannot write it back.
+
+The table has no profile: the roles are one set for the site. A role that is
+deleted takes its names with it.

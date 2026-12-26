@@ -1319,6 +1319,30 @@ export type Database = {
           },
         ]
       }
+      finance_payroll_names: {
+        Row: {
+          names: string[]
+          role_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          names: string[]
+          role_key: string
+        }
+        Update: {
+          names?: string[]
+          role_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_payroll_names_role_key_fkey"
+            columns: ["role_key"]
+            isOneToOne: true
+            referencedRelation: "site_content"
+            referencedColumns: ["key"]
+          },
+        ]
+      }
       finance_payslip_reimbursement_links: {
         Row: {
           confirmed_at: string
