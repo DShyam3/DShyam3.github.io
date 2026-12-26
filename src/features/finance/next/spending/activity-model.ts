@@ -78,7 +78,7 @@ export function filterPayments(
     const day = tx.date.slice(0, 10);
     if (filter.from && day < filter.from) return false;
     if (filter.to && day > filter.to) return false;
-    if (filter.account && tx.bankAccountId !== filter.account && tx.accountId !== filter.account) return false;
+    if (filter.account && (tx.bankAccountId || tx.accountId) !== filter.account) return false;
     if (names) {
       const parts = splits.get(tx.id);
       if (parts ? !parts.some(part => names.has(categoryName(part.category))) : !names.has(categoryName(countedAs(tx, guesses)))) return false;

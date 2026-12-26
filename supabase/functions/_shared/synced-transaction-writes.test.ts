@@ -4,20 +4,25 @@ import { assertEquals, assertJsonEquals } from './test-assert.ts'
 const tx = (category: string) => ({ name: 'Corner Shop', category, amount: 5, is_reviewed: true })
 
 Deno.test('a new row carries its category and review mark', () => {
-  const { upserts, fills } = planSyncedTransactions([{ id: 'new', tx: tx('Shopping') }])
-  assertJsonEquals(upserts, [{ ...tx('Shopping'), id: 'new' }])
+  const { inserts, fills } = planSyncedTransactions([{ id: 'new', tx: tx('Shopping') }])
+  assertJsonEquals(inserts, [{ ...tx('Shopping'), id: 'new' }])
   assertEquals(fills.size, 0)
 })
 
-Deno.test('a stored row never sends the category or review mark in its upsert', () => {
-  const { upserts } = planSyncedTransactions([
+Deno.test('a stored row is not written again, so the owner\'s edits stay', () => {
+  const { inserts } = planSyncedTransactions([
     { id: 'set', tx: tx('Shopping'), stored: { category: 'Gifts' } },
     { id: 'none', tx: tx('Shopping'), stored: { category: null } },
   ])
-  assertJsonEquals(upserts, [
-    { name: 'Corner Shop', amount: 5, id: 'set' },
-    { name: 'Corner Shop', amount: 5, id: 'none' },
+  assertEquals(inserts.length, 0)
+})
+
+Deno.test('a payment the owner deleted is not added again', () => {
+  const { inserts } = planSyncedTransactions([
+    { id: 'gone', tx: tx('Shopping'), deleted: true },
+    { id: 'new', tx: tx('Shopping'), deleted: false },
   ])
+  assertJsonEquals(inserts.map(row => row.id), ['new'])
 })
 
 Deno.test('only stored rows without a category are listed to fill, grouped by category', () => {

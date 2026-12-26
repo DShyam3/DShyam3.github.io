@@ -56,3 +56,51 @@ export function isHistoryBoundary(
 export function cursorToStore(frontier: Date, now: Date, stored: string | null): string | null {
   return frontier.getTime() === now.getTime() ? stored : formatTrueLayerDate(frontier)
 }
+
+/**
+ * Where a source's recent window starts: `overlapDays` before its own last
+ * success, or before now for one never read. Its history import covers what is
+ * older than that the first time.
+ */
+export function recentWindowStart(lastSyncedAt: string | null, now: Date, overlapDays: number): Date {
+  const last = lastSyncedAt ? new Date(lastSyncedAt).getTime() : NaN
+  return new Date((last < now.getTime() ? last : now.getTime()) - overlapDays * DAY_MS)
+}
+
+const LONDON_DAY = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit',
+})
+
+/**
+ * The UK calendar day of a payment. In summer UTC runs an hour behind, so its
+ * date is the day before for a payment just after midnight. A time that names
+ * no zone is already the bank's own, so its date is kept as written.
+ */
+export function londonDate(timestamp: string): string {
+  const instant = new Date(timestamp)
+  if (!/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(timestamp) || Number.isNaN(instant.getTime())) return timestamp.split('T')[0]
+  const part = Object.fromEntries(LONDON_DAY.formatToParts(instant).map(({ type, value }) => [type, value]))
+  return `${part.year}-${part.month}-${part.day}`
+}
+
+/**
+ * A card's balance as the ledger keeps it: owed is negative, in credit positive.
+ *
+ * Providers do not agree on the sign of `current`, so it is not used. More left
+ * to spend than the limit can only mean the card has been overpaid.
+ */
+export function cardBalance(current: number, available: unknown, limit: number): number {
+  const size = Math.abs(current)
+  const spare = typeof available === 'number' ? available : NaN
+  return size > 0 && spare - limit >= 0.005 ? size : -size
+}
+
+/**
+ * Whether a refused accounts or cards list is a fault to report. 501 is how a
+ * bank says it has no such list (a card issuer has no accounts). A 403 or 404
+ * can mean the same, unless that list has been read before.
+ */
+export function isListFailure(status: number, readBefore: boolean): boolean {
+  if (status < 400 || status === 501) return false
+  return readBefore || (status !== 403 && status !== 404)
+}

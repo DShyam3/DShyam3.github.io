@@ -930,6 +930,36 @@ export type Database = {
           },
         ]
       }
+      finance_deleted_bank_payments: {
+        Row: {
+          account_id: string
+          deleted_at: string
+          profile_id: string
+          provider_transaction_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          deleted_at?: string
+          profile_id: string
+          provider_transaction_id: string
+        }
+        Update: {
+          account_id?: string
+          deleted_at?: string
+          profile_id?: string
+          provider_transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_deleted_bank_payments_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "finance_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       finance_goal_contributions: {
         Row: {
           amount: number

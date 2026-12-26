@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.8'
-import { buildTrueLayerTransactionQuery, cursorToStore, isHistoryBoundary, isHistoryBoundaryStatus } from '../_shared/truelayer-transaction-query.ts'
+import { buildTrueLayerTransactionQuery, cardBalance, cursorToStore, isHistoryBoundary, isHistoryBoundaryStatus, isListFailure, londonDate, recentWindowStart } from '../_shared/truelayer-transaction-query.ts'
 import { requireAdmin } from '../_shared/require-admin.ts'
 import { isServiceRoleRequest } from '../_shared/service-role.ts'
 import { claimCooldown, cooldownResponse, releaseCooldown } from '../_shared/cooldown.ts'
@@ -990,7 +990,7 @@ serve(async (req) => {
             const isCard = kind === 'cards'
             // Card balances carry the limit; account balances do not. Kept
             // only when it is a real, non-negative number.
-            const rawLimit = isCard ? Number(balanceData.results?.[0]?.credit_limit) : NaN
+            const rawLimit = isCard ? Number(balanceData.results?.[0]?.credit_limit ?? NaN) : NaN
             const creditLimit = Number.isFinite(rawLimit) && rawLimit >= 0 ? { credit_limit: rawLimit } : {}
 
             return {
@@ -1002,7 +1002,9 @@ serve(async (req) => {
               name: importedAccountName(raw, isCard),
               type: importedAccountType((raw as TlAccount).account_type, isCard),
               issuer: raw.provider?.display_name || connection.provider_name,
-              balance: isCard ? -Math.abs(Number(balanceVal)) : Number(balanceVal),
+              balance: isCard
+                ? cardBalance(Number(balanceVal), balanceData.results?.[0]?.available, rawLimit)
+                : Number(balanceVal),
               emoji: styling.emoji,
               color: styling.color,
               updated_at: new Date().toISOString(),
@@ -1022,10 +1024,11 @@ serve(async (req) => {
             provider_account_id: string
             backfilled_from: string | null
             backfill_complete: boolean
+            last_synced_at: string | null
           }
           const { data: storedSourceStates, error: storedSourceStatesError } = await supabaseAdmin
             .from('finance_truelayer_source_sync')
-            .select('id, source_kind, provider_account_id, backfilled_from, backfill_complete')
+            .select('id, source_kind, provider_account_id, backfilled_from, backfill_complete, last_synced_at')
             .eq('connection_id', connection.id)
           if (storedSourceStatesError) throw storedSourceStatesError
 
@@ -1034,6 +1037,14 @@ serve(async (req) => {
               sourceKey(state.source_kind, state.provider_account_id), state,
             ]),
           )
+          // The other list still syncs, but the bank is not called synced while
+          // one it should have answered is missing.
+          for (const [kind, response] of [['accounts', accountsRes], ['cards', cardsRes]] as const) {
+            const known = [...statesBySource.values()].some(state => state.source_kind === kind)
+            if (isListFailure(response.status, known)) {
+              connectionErrors.push({ provider: connection.provider_name, error: connectionErrorMessage(kind, response.status) })
+            }
+          }
           const unseenSources = sources.filter(source =>
             !statesBySource.has(sourceKey(source.kind, source.raw.account_id)),
           )
@@ -1048,7 +1059,7 @@ serve(async (req) => {
                 })),
                 { onConflict: 'connection_id,source_kind,provider_account_id', ignoreDuplicates: true },
               )
-              .select('id, source_kind, provider_account_id, backfilled_from, backfill_complete')
+              .select('id, source_kind, provider_account_id, backfilled_from, backfill_complete, last_synced_at')
             if (insertStatesError) throw insertStatesError
             for (const state of (insertedStates || []) as SourceState[]) {
               statesBySource.set(sourceKey(state.source_kind, state.provider_account_id), state)
@@ -1056,7 +1067,7 @@ serve(async (req) => {
             if (unseenSources.some(source => !statesBySource.has(sourceKey(source.kind, source.raw.account_id)))) {
               const { data: refreshedStates, error: refreshedStatesError } = await supabaseAdmin
                 .from('finance_truelayer_source_sync')
-                .select('id, source_kind, provider_account_id, backfilled_from, backfill_complete')
+                .select('id, source_kind, provider_account_id, backfilled_from, backfill_complete, last_synced_at')
                 .eq('connection_id', connection.id)
               if (refreshedStatesError) throw refreshedStatesError
               for (const state of (refreshedStates || []) as SourceState[]) {
@@ -1117,7 +1128,7 @@ serve(async (req) => {
                 // cards report purchases positive and repayments/refunds negative.
                 // Our ledger stores spending (money out) positive and inflows negative.
                 amount: kind === 'cards' ? Number(tx.amount) : -Number(tx.amount),
-                date: tx.timestamp.split('T')[0],
+                date: londonDate(tx.timestamp),
                 is_reviewed: true,
                 account_id: accountRowId(kind, raw.account_id),
                 provider_transaction_id: tx.transaction_id,
@@ -1126,11 +1137,13 @@ serve(async (req) => {
             return { transactionCount: rows.length, failed: false }
           }
 
-          // Keep recent changes covered for every source. Its independent
+          // Keep recent changes covered for every source, from before its own
+          // last success: after a gap, a fixed week would leave a hole that no
+          // later run asks for again. Its independent
           // history cursor then walks backward from today without assuming a
           // fixed age for a newly authorised account or card.
           const recentResults = await Promise.all(sourceStates.map(source =>
-            fetchSourceRange(source, new Date(now.getTime() - OVERLAP_DAYS * DAY_MS), now, 'current transactions'),
+            fetchSourceRange(source, recentWindowStart(source.state.last_synced_at, now, OVERLAP_DAYS), now, 'current transactions'),
           ))
           if (recentResults.some(result => result.failed)) {
             const status = recentResults.find(result => result.failed)?.status
@@ -1356,10 +1369,31 @@ serve(async (req) => {
         }
       }
 
-      // The owner's columns on a row that already exists are never in its
-      // upsert (planSyncedTransactions). Rows are batched by the columns they
-      // send (groupRowsByColumns).
-      const { upserts: txRows, fills: categoryFills } = planSyncedTransactions(
+      // Payments the owner deleted. The bank still lists them, so without this
+      // the next run would add them again.
+      const deletedSources = new Set<string>()
+      for (const batch of chunk(providerTransactionIds, 100)) {
+        const { data, error } = await supabaseAdmin
+          .from('finance_deleted_bank_payments')
+          .select('account_id, provider_transaction_id')
+          .eq('profile_id', selfProfileId)
+          .in('account_id', syncedAccountIds)
+          .in('provider_transaction_id', batch)
+        if (error) {
+          console.error('Failed to look up deleted bank payments:', error)
+          await failRun('Could not prepare bank transactions')
+          return new Response(JSON.stringify({ error: 'Could not prepare bank transactions' }), {
+            status: 500,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          })
+        }
+        for (const row of data ?? []) {
+          deletedSources.add(transactionSourceKey(row.account_id, row.provider_transaction_id))
+        }
+      }
+
+      // A stored row is the owner's and is never rewritten (planSyncedTransactions).
+      const { inserts, fills: categoryFills } = planSyncedTransactions(
         await Promise.all(deduped.map(async tx => {
           const source = transactionSourceKey(tx.account_id, tx.provider_transaction_id)
           const stored = existingBySource.get(source)
@@ -1367,27 +1401,52 @@ serve(async (req) => {
             id: stored?.id ?? `tl_tx_${await sha256Hex(source)}`,
             tx: { ...tx, profile_id: selfProfileId },
             stored,
+            deleted: deletedSources.has(source),
           }
         })),
       )
 
-      for (const group of groupRowsByColumns(txRows)) {
-        for (const batch of chunk(group)) {
-          const { error } = await supabaseAdmin
-            .from('finance_transactions')
-            .upsert(batch, { onConflict: 'id' })
-          if (error) {
-            console.error('Failed to write synced transactions:', error)
-            await failRun('Could not write synced transactions')
-            return new Response(JSON.stringify({ error: 'Could not write synced transactions' }), {
-              status: 500,
-              headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-            })
+      let insertedCount = 0
+      for (const batch of chunk(inserts)) {
+        const { data: inserted, error } = await supabaseAdmin
+          .from('finance_transactions')
+          .upsert(batch, { onConflict: 'id', ignoreDuplicates: true })
+          .select('id')
+        // The id is stored but not under this account: the account was removed,
+        // which empties the link, and has come back.
+        const insertedIds = new Set((inserted ?? []).map(row => row.id))
+        insertedCount += insertedIds.size
+        const relink = new Map<string, string[]>()
+        for (const row of error ? [] : batch) {
+          if (!insertedIds.has(row.id)) relink.set(row.account_id, [...(relink.get(row.account_id) ?? []), row.id])
+        }
+        let relinkError: unknown = null
+        for (const [accountId, ids] of relink) {
+          for (const part of chunk(ids, 50)) {
+            const result = await supabaseAdmin
+              .from('finance_transactions')
+              .update({ account_id: accountId })
+              .eq('profile_id', selfProfileId)
+              .is('account_id', null)
+              .in('id', part)
+            relinkError ??= result.error
           }
+        }
+        if (error || relinkError) {
+          console.error('Failed to write synced transactions:', error ?? relinkError)
+          await failRun('Could not write synced transactions')
+          return new Response(JSON.stringify({ error: 'Could not write synced transactions' }), {
+            status: 500,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          })
         }
       }
 
-      written.transactions = txRows.length
+      const transactionCount = deduped.filter(tx => {
+        const source = transactionSourceKey(tx.account_id, tx.provider_transaction_id)
+        return existingBySource.has(source) || !deletedSources.has(source)
+      }).length
+      written.transactions = transactionCount
 
       // Only where the row still has none: see planSyncedTransactions. Small
       // chunks because PostgREST carries the ids in the URL.
@@ -1472,17 +1531,15 @@ serve(async (req) => {
         errorMessage: everyBankFailed ? 'Every bank failed to sync' : undefined,
         connectionsSynced: connections.length,
         accountsSynced: syncedAccounts.length,
-        transactionsSynced: txRows.length,
-        transactionsNew: deduped.filter(tx => !existingBySource.has(
-          transactionSourceKey(tx.account_id, tx.provider_transaction_id),
-        )).length,
+        transactionsSynced: transactionCount,
+        transactionsNew: insertedCount,
         banks: bankResults,
       })
 
       return new Response(JSON.stringify({
         success: true,
         synced_accounts: syncedAccounts.length,
-        synced_transactions: txRows.length,
+        synced_transactions: transactionCount,
         connections_synced: connections.length,
         errors: connectionErrors.length > 0 ? connectionErrors : undefined,
         retry_after: cooldownClaimedAt === null

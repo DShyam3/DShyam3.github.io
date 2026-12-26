@@ -50,7 +50,7 @@ export function PaymentPanel({ payment, guess, reimbursed, categories, onChange,
   };
 
   const { id } = payment;
-  const fromBank = id.startsWith('tl_') || id.startsWith('stmt_');
+  const fromBank = id.startsWith('tl_') || id.startsWith('statement_');
   const bankText = payment.merchant || payment.name;
   const ownMoney = transferExcludedIds.has(id);
   const parts = paymentSplits.get(id);
@@ -236,6 +236,7 @@ const field = 'flex min-w-0 flex-col gap-1 text-xs text-muted-foreground';
 /** Saved as each field is left, so a half-typed amount is never stored. */
 function EditDetails({ payment, onChange }: { payment: MockTransaction; onChange: (change: Partial<MockTransaction>) => void }) {
   const { bankAccounts, goals } = useFinanceData();
+  const synced = payment.id.startsWith('tl_');
   return (
     <details className="border-t border-border pt-2">
       <summary className="inline-flex min-h-11 cursor-pointer items-center rounded-lg text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Edit details</summary>
@@ -273,8 +274,9 @@ function EditDetails({ payment, onChange }: { payment: MockTransaction; onChange
         <PlainSelect
           label="Account"
           value={payment.bankAccountId || payment.accountId || 'none'}
-          onChange={next => { const accountId = next === 'none' ? undefined : next; onChange({ bankAccountId: accountId, accountId }); }}
-          none="No account"
+          // A synced payment keeps the account its bank sent it from: that is how the next sync knows it.
+          onChange={next => { const accountId = next === 'none' ? undefined : next; onChange(synced ? { bankAccountId: accountId ?? payment.accountId } : { bankAccountId: accountId, accountId }); }}
+          none={synced ? 'The account it came from' : 'No account'}
           options={bankAccounts}
         />
         <PlainSelect label="Goal" value={payment.goalId || 'none'} onChange={next => onChange({ goalId: next === 'none' ? undefined : next })} none="No goal" options={goals} />
