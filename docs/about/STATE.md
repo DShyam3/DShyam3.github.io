@@ -11,4 +11,4 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 | Check | Date | Result |
 |---|---|---|
-| The five rows above | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,969 tests; build; Impeccable 0 issues (3 advisories); the row, the text editor and the role lines tried in Chromium at 320, 402 and 1512px on invented rows; reviewer (Opus) findings fixed, not reviewed again. `check:layout`: running on Home, Books, Travel and Income. Not run: ship-check, graphify, floorplan. Not seen: Building and Latest essay with a row in them |
+| The five rows above | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,969 tests; build; Impeccable 0 issues (3 advisories); the row, the text editor and the role lines tried in Chromium at 320, 402 and 1512px on invented rows; reviewer (Opus) findings fixed, not reviewed again. `check:layout` on Home, Books, Travel and the Income pages at 5 widths and both sizes, 0 faults; the other pages not run. Not run: ship-check, graphify, floorplan. Not seen: Building and Latest essay with a row in them |
