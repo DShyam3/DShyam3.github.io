@@ -1,8 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchErrorLogRows, fetchRecentLogRows } from './usage-log';
+import { USAGE_ROW_LIMIT, fetchErrorLogRows, fetchRecentLogRows, fetchUsageRows } from './usage-log';
 
+let total = 0;
 const calls: Array<[string, ...unknown[]]> = [];
 const query = {
+  gte: (...args: unknown[]) => record('gte', args),
+  in: (...args: unknown[]) => record('in', args),
+  // `total` rows behind a server that answers 1,000 at a time.
+  range: (first: number, last: number) => {
+    record('range', [first, last]);
+    const length = Math.max(0, Math.min(last + 1, total) - first);
+    return Promise.resolve({ data: Array.from({ length }, (_, i) => ({ id: first + i })), error: null });
+  },
   select: (...args: unknown[]) => record('select', args),
   neq: (...args: unknown[]) => record('neq', args),
   order: (...args: unknown[]) => record('order', args),
@@ -37,5 +46,19 @@ describe('log reads', () => {
     await fetchErrorLogRows();
     expect(calls).toContainEqual(['neq', 'outcome', 'ok']);
     expect(calls).toContainEqual(['limit', 40]);
+  });
+});
+
+describe('fetchUsageRows', () => {
+  it('reads past the 1,000 one response holds', async () => {
+    total = 2500;
+    expect(await fetchUsageRows('2026-01-01T00:00:00Z', null)).toHaveLength(2500);
+    expect(calls.filter(([name]) => name === 'range')).toHaveLength(3);
+  });
+
+  it('stops at the limit, so a view can say it was reached', async () => {
+    total = 12_000;
+    expect(await fetchUsageRows('2026-01-01T00:00:00Z', ['tmdb'])).toHaveLength(USAGE_ROW_LIMIT);
+    expect(calls).toContainEqual(['in', 'provider', ['tmdb']]);
   });
 });

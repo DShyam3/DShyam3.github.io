@@ -19,9 +19,11 @@ interface TrafficChartSectionProps {
   inlineTrafficQuery: { isPending: boolean; isError: boolean };
   inlineSummary: ReturnType<typeof summarise>;
   inlineChartPoints: ChartPoint[];
+  /** Set when the range holds more rows than were read. */
+  cappedAt: number | null;
 }
 
-export function TrafficChartSection({ inlineRange, setInlineRange, inlineTrafficQuery, inlineSummary, inlineChartPoints }: TrafficChartSectionProps) {
+export function TrafficChartSection({ inlineRange, setInlineRange, inlineTrafficQuery, inlineSummary, inlineChartPoints, cappedAt }: TrafficChartSectionProps) {
   return (
     <section
       aria-labelledby="dev-traffic-heading"
@@ -46,6 +48,12 @@ export function TrafficChartSection({ inlineRange, setInlineRange, inlineTraffic
           onChange={setInlineRange}
         />
       </div>
+
+      {cappedAt != null && (
+        <p className="text-xs text-muted-foreground">
+          Only the newest {cappedAt.toLocaleString()} records are counted, so these figures leave out older calls.
+        </p>
+      )}
 
       {inlineTrafficQuery.isPending ? (
         <Skeleton className="h-56 w-full rounded-xl" />

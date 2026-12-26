@@ -39,11 +39,10 @@ import { CallLogTable, SessionCallsTable } from './HistoryCallTables';
 import { ServiceCard, type ServiceCardProps } from './ServiceCard';
 import { TrafficChartSection } from './TrafficChartSection';
 import { bucketLabel, bucketSpan, type ChartPoint, type InlineRange } from './usage-chart';
-import { BASE_USAGE_COLUMNS, fetchErrorLogRows, fetchRecentLogRows } from './usage-log';
+import { BASE_USAGE_COLUMNS, USAGE_ROW_LIMIT, fetchErrorLogRows, fetchRecentLogRows, fetchUsageRows } from './usage-log';
 
 /** Newest rows read per API for its current status. Enough to cover a burst, small enough to poll. */
 const STATUS_ROWS = 50;
-const HISTORY_ROW_LIMIT = 5000;
 
 const TONE_ORDER = {
   problem: 0,
@@ -162,15 +161,7 @@ export default function Dev() {
         if (result.error) throw new Error(result.error.message);
         return result.data.map(usageRowFromDay);
       }
-      const sinceIso = new Date(Date.now() - RANGE_MS[inlineRange]).toISOString();
-      const { data, error } = await supabase
-        .from('api_usage_events')
-        .select(BASE_USAGE_COLUMNS)
-        .gte('occurred_at', sinceIso)
-        .order('occurred_at', { ascending: false })
-        .limit(1000);
-      if (error) throw error;
-      return (data ?? []) as UsageRow[];
+      return fetchUsageRows(new Date(Date.now() - RANGE_MS[inlineRange]).toISOString(), null);
     },
   });
 
@@ -215,31 +206,7 @@ export default function Dev() {
         if (result.error) throw new Error(result.error.message);
         return result.data.map(usageRowFromDay);
       }
-      const PAGE_SIZE = 1000;
-      const sinceIso = new Date(Date.now() - RANGE_MS[historyRange]).toISOString();
-      const seen = new Set<number>();
-      const collected: UsageRow[] = [];
-      for (let offset = 0; offset < HISTORY_ROW_LIMIT; offset += PAGE_SIZE) {
-        let query = supabase
-          .from('api_usage_events')
-          .select(BASE_USAGE_COLUMNS)
-          .gte('occurred_at', sinceIso);
-        if (historyProviders) query = query.in('provider', historyProviders);
-        const { data, error } = await query
-          .order('occurred_at', { ascending: false })
-          .order('id', { ascending: false })
-          .range(offset, Math.min(offset + PAGE_SIZE - 1, HISTORY_ROW_LIMIT - 1));
-        if (error) throw error;
-        const page = (data ?? []) as UsageRow[];
-        for (const row of page) {
-          if (!seen.has(row.id)) {
-            seen.add(row.id);
-            collected.push(row);
-          }
-        }
-        if (page.length < PAGE_SIZE) break;
-      }
-      return collected;
+      return fetchUsageRows(new Date(Date.now() - RANGE_MS[historyRange]).toISOString(), historyProviders);
     },
   });
 
@@ -297,6 +264,7 @@ export default function Dev() {
     [inlineRows, inlineRange, inlineReadAt],
   );
   const inlineSummary = useMemo(() => summarise(inlineRows), [inlineRows]);
+  const inlineCapped = inlineRange !== '7d' && inlineRows.length >= USAGE_ROW_LIMIT;
   const errorRatePct = inlineSummary.calls > 0
     ? ((inlineSummary.errors + inlineSummary.rateLimited) / inlineSummary.calls) * 100
     : 0;
@@ -436,7 +404,7 @@ export default function Dev() {
                 <div>
                   <dt className="text-xs text-muted-foreground">{inlineRange} calls</dt>
                   <dd className="mt-1 text-base font-semibold tabular-nums text-foreground">
-                    {inlineTrafficQuery.isPending ? '…' : inlineSummary.calls.toLocaleString()}
+                    {inlineTrafficQuery.isPending ? '…' : `${inlineSummary.calls.toLocaleString()}${inlineCapped ? '+' : ''}`}
                   </dd>
                 </div>
                 <div>
@@ -508,6 +476,7 @@ export default function Dev() {
           inlineTrafficQuery={inlineTrafficQuery}
           inlineSummary={inlineSummary}
           inlineChartPoints={inlineChartPoints}
+          cappedAt={inlineCapped ? USAGE_ROW_LIMIT : null}
         />
 
         {/* Full-width Expandable Logs & Debugger */}
@@ -622,9 +591,9 @@ export default function Dev() {
             {historyTab !== 'session' && historyQuery.isError && (
               <p role="alert" className="text-sm text-destructive">Could not load history.</p>
             )}
-            {historyTab !== 'session' && !(historyTab === 'overview' && (historyRange === '7d' || historyRange === '30d')) && historyRows.length >= HISTORY_ROW_LIMIT && (
+            {historyTab !== 'session' && !(historyTab === 'overview' && (historyRange === '7d' || historyRange === '30d')) && historyRows.length >= USAGE_ROW_LIMIT && (
               <p className="text-xs text-muted-foreground">
-                Showing the newest {HISTORY_ROW_LIMIT.toLocaleString()} records; pick one API or a shorter range to see all of it.
+                Showing the newest {USAGE_ROW_LIMIT.toLocaleString()} records; pick one API or a shorter range to see all of it.
               </p>
             )}
 
