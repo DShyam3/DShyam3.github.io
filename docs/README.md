@@ -11,7 +11,7 @@ different apps can be worked on at the same time.
 | # | Do | Why first |
 |---|---|---|
 | 1 | **FIN-B1 to FIN-B6** in [Finance](finance/PLAN.md) | Payments lost after a week without a sync, imports counted twice, balances cut at the comma. Every total reads these |
-| 2 | **PHO-B1** in [Photos](photos/PLAN.md), **ABO-B4** in [About](about/PLAN.md), **TRA-B6** in [Travel](travel/PLAN.md) | Privacy. Photos before the next phone photo is uploaded, Travel before anything is published |
+| 2 | **PHO-B1** in [Photos](photos/PLAN.md), **ABO-B4** in [About](about/PLAN.md), **INV-F1** in [Inventory](inventory/PLAN.md), **TRA-B6** in [Travel](travel/PLAN.md) | Privacy. Photos before the next phone photo is uploaded, Travel before anything is published |
 | 3 | **SIT-B1 to SIT-B3** in [Site](site/PLAN.md) | Typed text lost in every form; files that outlive their record; the owner treated as a visitor |
 | 4 | **TRA-B1 to TRA-B4** in [Travel](travel/PLAN.md), then **SIT-F1**, one copy of everything | A backup that loses tracks is not a backup |
 | 5 | **NEW-B1, NEW-B2** in [News](news/PLAN.md) and **WAT-B1 to WAT-B4** in [Watchlist](watchlist/PLAN.md) | Wrong prices, old scores shown as new, episodes ticked that have not aired |
@@ -22,10 +22,10 @@ Then the features, in the order they pay back:
 | Size | Do |
 |---|---|
 | Small | **BOO-F1** ISBN autofill, **REC-F1** servings and times, **ART-F1** paste a link and **ART-F2** unread and read, **LIN-F1** duplicate warning, **FIN-F1 to FIN-F3** three warnings on Today, **WAT-F1** mark the next episode |
-| Medium | **BOO-F2** reading progress, **REC-F2** cook mode, **INV-F1** private item details, which opens **INV-F2** warranty dates and **INV-F3** cost per use |
+| Medium | **BOO-F2** reading progress, **REC-F2** cook mode, then, once **INV-F1** is in, **INV-F2** warranty dates and **INV-F3** cost per use |
 | Large | **WAT-F3** rewatches, **FIN-F6** investment prices, then a new app from [ideas](ideas/PLAN.md) |
 
-**Waiting on the owner:** INV-D1 (are prices public?), REC-D1 (how amounts are kept), INS-D1 (people, or a
+**Waiting on the owner:** REC-D1 (how amounts are kept), INS-D1 (people, or a
 picture board?), and the questions under *Owner decides* in [Finance](finance/PLAN.md) and
 [Watchlist](watchlist/PLAN.md).
 
