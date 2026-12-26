@@ -32,6 +32,7 @@ Found by reading the code on 2026-12-25. None is fixed.
 | BOO-F5 | P2 | S | Series and number in it, "book 3 of 5" | two columns |
 | BOO-F6 | P2 | M | Quotes with a page number | a table |
 | BOO-F7 | P3 | M | Given up, read again, and a Goodreads import | BOO-F2 |
+| BOO-F9 | P3 | S | Magazines, typed in by hand; the book search does not find them | nothing |
 | BOO-F8 | P3 | S | Scan the barcode with the phone's camera | BOO-F1 |
 
 ## Cleanups

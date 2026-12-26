@@ -32,6 +32,8 @@ Found by reading the code on 2026-12-25. None is fixed.
 | ABO-F2 | P2 | S | For the owner: the next trip and what needs doing today | the Today view |
 | ABO-F3 | P3 | S | Edit the About text on the page; it is read-only today | nothing |
 | ABO-F4 | P3 | S | A contact and availability block | the owner's words |
+| ABO-F6 | P2 | S | **What I did**: two or three lines beside each role in Experience, as a third column where it fits | the owner's words. The edit form already saves a description; the page never shows it |
+| ABO-F7 | P3 | S | A pixel or drawn portrait, and an introduction that types itself, with sound only if asked for | the owner's picture |
 | ABO-F5 | P3 | M | Tiles for sport, cooking, interiors and robots, each opening what the site already holds | the owner's words and pictures |
 
 ## Cleanups

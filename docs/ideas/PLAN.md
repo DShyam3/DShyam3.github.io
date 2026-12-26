@@ -15,13 +15,20 @@ exists before adding one. Private by default; anything public is a choice.
 | IDE-3 | P2 | L | **Wardrobe** | Most of it is in Inventory already |
 | IDE-4 | P3 | M | **Life Admin** | Moves up if forgotten dates are the bigger problem |
 | IDE-5 | P3 | M | **Goals & Habits** | Needs a small model that does not repeat Finance's goals |
-| IDE-6 | P3 | – | Journal, Learning, Experiences, People & Occasions | See the end |
+| IDE-7 | P2 | M | **Calendar** | One calendar over every app; also reads what is there already |
+| IDE-6 | P3 | – | Journal, Learning, Experiences, People & Occasions, Listening, Home & Car, Homelab | See the end |
 
 ## Today / This week
 
 One private page: the next trip, bills and pay, tonight's episode, the book being read, warranties and
 renewals ending, and what each app says needs doing. It reads each app's own rows and keeps no copy. It works
 with no model. Open: where it sits, and what earns a place.
+
+## Calendar
+
+Every dated thing on one private calendar, each app switched on or off: trips and days travelled, leave and bank
+holidays, bills and pay, releases, warranties, events. Finance keeps its own calendar; this one reads it. Holidays for
+other countries are fetched when a trip needs them, not kept for the whole world. May be a view of Today, not an app.
 
 ## Health & Fitness
 
@@ -30,7 +37,10 @@ with no model. Open: where it sits, and what earns a place.
 - Progress and bests for the exercises chosen; sessions this week against a target.
 - Body measurements, sleep and energy only if they are worth keeping up, and never needed to log a workout.
 
-Not in the first version: food logging, devices, imports. Apple Health needs a native app.
+- Goals, plans and achievements for sport: running, padel, cricket.
+- Next: past runs from Strava's or Apple Health's files, also drawn on Travel's map (TRA-F24).
+
+Not in the first version: food logging, devices. Steps that arrive by themselves need a real iPhone app (SIT-F17).
 
 ## Wardrobe
 
@@ -45,7 +55,7 @@ pieces.
 - **Wear log**: "wore this today" adds to every piece, giving cost per wear.
 
 Tables: `wardrobe_looks`, `wardrobe_look_items` and, later, `wardrobe_wear_logs`. Clothes stay in
-`inventory_items`. Needs INV-F1 and INV-F3 first. For taste: LOOKS NOTE, tandpfun/wardrobe.
+`inventory_items`. Needs INV-F1 and INV-F3 first. For taste: LOOKS NOTE, tandpfun/wardrobe, Essembl.
 
 ## Life Admin
 
@@ -63,5 +73,8 @@ typed twice. Decide the smallest useful goal, and how something repeats, before 
 |---|---|---|
 | Journal & Weekly Review | A short daily note, what worked, next week | Private, beside Thoughts and Today |
 | Learning & Skills | Courses, practice, qualifications | Books, Projects, the CV |
-| Experiences & Bucket List | Gigs, theatre, restaurants, hikes, things to try | Travel, but close to home |
+| Experiences & Bucket List | Gigs, matches, theatre, restaurants, hikes, things to try. Each event joins a place, a date, the people and a trip | Travel, the Calendar, links between records (SIT-F9) |
+| Listening | Songs, albums, podcasts and gigs, and the year in music | Experiences, the Calendar |
+| Home & Car | Services, repairs, meter readings, mileage | Life Admin, Inventory, Finance |
+| Homelab & Tools | The machines and services at home, and what each is for. Never an address or a way in | Inventory, Links, Projects |
 | People & Occasions | Birthdays, gift ideas, catch-ups | Finance, so a birthday coming up can be saved for. Private. Other people's names never reach a model |

@@ -31,7 +31,7 @@ Found by reading the code on 2026-12-25. None is fixed.
 | REC-F3 | P2 | M | Serving scaler: half, double, or a number of people. Reads the amount out of each typed line; a line with no number stays as written | REC-F1; a tested reader of amounts |
 | REC-F4 | P2 | M | "Made it": date, rating, and a "next time" note | a table, one row per cook |
 | REC-F5 | P2 | S | Copy the shopping list | nothing |
-| REC-F6 | P2 | S | Categories by meal, and tags | a column |
+| REC-F6 | P2 | S | More meals to choose from, plus style, where it is cooked (oven, hob, grill) and tags | a column |
 | REC-F7 | P3 | S | Where a dish is from (Travel) and the kit used (Inventory) | the shared links table |
 
 ## Decisions that bind

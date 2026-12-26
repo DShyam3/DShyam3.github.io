@@ -23,6 +23,7 @@ None of its own found on 2026-12-25.
 | PRO-F3 | P2 | S | Start and finish dates, and an order set by hand | three columns |
 | PRO-F4 | P2 | S | Filter by skill; skills as logos | nothing |
 | PRO-F5 | P2 | M | A dated log of progress | a table |
+| PRO-F7 | P3 | L | A viewer for what a project is made of: drawings, 3D models, point clouds | PRO-F1, and one real file of each |
 | PRO-F6 | P3 | M | Last commit and main language from GitHub | a nightly function |
 
 ## Where it is going

@@ -13,15 +13,15 @@ Anything about the whole site, or that two apps share. An idea for one app goes 
 
 | Area | How it is done today | Open items |
 |---|---|---|
-| Look and theme: colours, fonts, cards, light and dark | `DESIGN_SYSTEM.md`, `src/theme/README.md`, `src/theme/`, `src/index.css` | SIT-B4, SIT-B7, SIT-F14, SIT-C2 |
-| Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-B8, SIT-B11, SIT-F3, SIT-F4, SIT-F8 |
-| Movement and touch | `src/theme/motion.css`, `src/lib/motion/` | none |
-| Lists and forms | `src/collections/` | SIT-B1, SIT-B12, SIT-F5 to SIT-F7, SIT-F12 |
+| Look and theme: colours, fonts, cards, light and dark | `DESIGN_SYSTEM.md`, `src/theme/README.md`, `src/theme/`, `src/index.css` | SIT-B4, SIT-B7, SIT-F14, SIT-F20, SIT-F21, SIT-C2, SIT-C9 |
+| Layout and navigation: sidebar, header, ⌘K, phone and tablet | `src/components/layout/`, `src/apps/` | SIT-B8, SIT-B11, SIT-F3, SIT-F4, SIT-F8, SIT-F19 |
+| Movement and touch | `src/theme/motion.css`, `src/lib/motion/` | SIT-F18 |
+| Lists and forms | `src/collections/` | SIT-B1, SIT-B12, SIT-F5 to SIT-F7, SIT-F12, SIT-F22, SIT-F25 |
 | Search and links between apps | `src/collections/record-search.ts` | SIT-F2, SIT-F9, SIT-F13 |
 | Sign-in, privacy, safety | `SECURITY.md`, `security/` | SIT-B2, SIT-B3, SIT-B9, SIT-F11, SIT-C6 |
-| Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-F15, SIT-C5, and *Not checked* below |
+| Tests and checks | *Checks before shipping* in `AGENTS.md`, `.github/workflows/`, `scripts/layout-check.mjs` | SIT-F15, SIT-F23, SIT-C5, and *Not checked* below |
 | Housekeeping: scripts, README | `scripts/`, `README.md` | SIT-C3, SIT-C4, SIT-C8 |
-| Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-B5, SIT-B6, SIT-B10, SIT-F1, SIT-F10 |
+| Speed, offline, backups, hosting | `performance/`, `src/lib/service-worker.ts`, *Hosting portability* below | SIT-B5, SIT-B6, SIT-B10, SIT-F1, SIT-F10, SIT-F16, SIT-F17, SIT-F24 |
 
 ## Next, in order
 
@@ -60,14 +60,24 @@ Found by reading the code on 2026-12-25. None is fixed.
 | SIT-F4 | P2 | M | An address for each record, to share or come back to | SIT-B5 for a good preview |
 | SIT-F5 | P2 | M | Draft or private, per record | an access rule on each table; owner: which lists |
 | SIT-F6 | P2 | S | Choose the order of a list | nothing |
-| SIT-F7 | P2 | M | Copy a pasted picture into the site's own storage in every list, as Inventory and Links do | nothing |
+| SIT-F7 | P2 | M | Copy a pasted picture into the site's own storage in every list, as Inventory and Links do, with the same choice to clear its background. Never for photos or recipes. One list of the records with a missing or dead picture; a dead one is marked on its card today | nothing |
 | SIT-F8 | P2 | M | One countdown and one list of changes, shared | when a second app needs each: TRA-F6 and INV-F2 are the first |
 | SIT-F9 | P3 | L | **Links between records**, confirmed by hand: `entity_links`, taking the stricter privacy of its two sides | the first real pair |
 | SIT-F10 | P3 | S | "Last updated" when shown from the saved copy | nothing |
-| SIT-F11 | P3 | M | Sign in with a passkey | what Supabase supports; check first |
+| SIT-F11 | P2 | M | Sign in with a passkey: Face ID or Touch ID, no password | Supabase has it in beta since May 2026, so its calls may change. Keep the password until it is settled. Check that it counts as the second step (`aal2`); never loosen `is_admin()` for it |
 | SIT-F12 | P3 | S | When a dead picture's page refuses to be read, find another | owner: a search provider and key |
 | SIT-F14 | P2 | M | **Solid colours in place of washes and glass**, so the site looks less machine-made. Plain fills for pages, cards, tiles, navigation and dialogs. Kept: the shade behind words on a picture, and the map looks' colour chips, which show real map colours | change *Glassmorphism*, *Ambient gradients* and *Gradient metric cards* in `DESIGN_SYSTEM.md` first, because they ask for the opposite. Then `ambient-card` and `data-palette` (`src/theme/surfaces.css`), `gradient-metric-tile` (`motion.css:229`) and each `backdrop-blur`. One app first, for the owner to look at |
 | SIT-F15 | P1 | L | **Every app tried on iPhone screens, start to finish**: see *Trying the site on iPhones* | stage 1 needs nothing; stage 2 needs a trial run |
+| SIT-F16 | P2 | L | **Every app opens with no connection** from its last copy, as Watchlist does, and says how old it is (SIT-F10). Changes made offline are sent later, first where two devices cannot disagree | owner: may Finance and Beliefs be kept on the device. Finance is held in memory only today. Signing out clears any copy |
+| SIT-F17 | P3 | L | **A real iPhone app** around the same site: see *An app on the phone* | SIT-F16; an Apple developer account |
+| SIT-F18 | P2 | M | **The dot sphere comes alive**: dots that flow into a marbled, liquid ball while something is working, and settle when done | `src/components/ui/thinking-sphere.tsx`. Still for reduced motion; stops off screen; no new library if a canvas will do |
+| SIT-F19 | P3 | M | An opened card fits the screen, with the page behind held still. A long one is split into steps or tabs | check each at 320px and in the larger size; words never shrink to fit |
+| SIT-F20 | P3 | S | Try the owner's font list on one page: Space Mono titles, Doto figures, Departure Mono tables, Space Grotesk for reading | owner looks first: `DESIGN_SYSTEM.md` keeps Doto and Space Mono on every page, and Thoughts waits for real essays before a reading face. Departure Mono comes in steps of 11px, so 22px is its smallest here |
+| SIT-F21 | P3 | M | One set of dot-matrix icons, drawn for the site | after SIT-F14 |
+| SIT-F22 | P3 | S | A date field starts on today where today is the likely answer | never a finish or watch date by itself |
+| SIT-F25 | P3 | S | Upvotes on Links and Recipes | suggested: only the owner's, as a star. Votes from visitors would be the first public write, against *Not built on purpose* and the `is_admin()` rule |
+| SIT-F23 | P2 | S | **The pretend account, for every app.** A local copy of the database already has one, with an invented Finance profile (`npm run dev:test`, `supabase/README.md`). Add invented rows for the other apps | never on the live database. SIT-F15 uses it to add, change and delete |
+| SIT-F24 | P3 | M | A nightly job that uses a model's free tier for small jobs, such as sorting links | a key. A short list of allowed fields from public rows, with no person's name: free tiers may keep what they are sent. The site works the same without it |
 | SIT-F13 | P3 | L | Search by meaning | last, and only if plain search measurably fails; see below |
 
 ## Cleanups
@@ -79,6 +89,7 @@ Found by reading the code on 2026-12-25. None is fixed.
 | SIT-C3 | S | Four one-off generators nothing refers to: `backfill-books.mjs`, `build-city-map.mjs`, `generate-atlas-labels.mjs`, `generate-dot-map.py`. Owner: keep or delete |
 | SIT-C4 | S | `README.md` lists 6 of the 11 server functions |
 | SIT-C5 | S | Run `test:sql`, `check:layout` and the check that hosted matches the schema files in CI; all three are run by hand |
+| SIT-C9 | M | Is there too much of our own? List each control built here beside what the browser or an installed part already gives, and drop what earns nothing |
 | SIT-C6 | S | The function files load `supabase-js` 2.39.8, which matches a low-severity notice (GHSA-8r88-6cj9-9fh5). No function calls the part concerned; raise it at the next deploy of all eleven |
 
 ## Owner's own steps, outside the code
@@ -177,6 +188,19 @@ the owner's own device.
 
 Friends, public lists, comments, follows and leaderboards: this site has one user. Two-way sync with SQLite:
 SIT-F1 gives the copy without the conflicts. Google or Apple sign-in: it makes that account the key to Finance.
+The owner raised both again on 2026-12-26. SIT-F16 answers the first and SIT-F11 the second.
+
+### An app on the phone
+
+1. **Now:** Add to Home Screen gives an icon and a full-screen window.
+2. **SIT-F16:** it opens with no connection.
+3. **SIT-F17:** a real app around the same site, iPhone first. Only this can read Apple Health and the photo library or
+   put a widget on the Home Screen. It needs Apple's yearly fee and a Mac to build on. Start it when Health is wanted.
+
+### Places to look for ideas
+
+Named by the owner: chartosaur.com (graphs), designbookmark.com/motion (movement), Paper (`paper.design`, a drawing
+board an agent can use), pixel-me.tokyo (a pixel portrait). A reference, never a rule: `DESIGN_SYSTEM.md` decides.
 
 ## Not checked
 

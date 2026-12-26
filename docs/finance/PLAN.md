@@ -82,12 +82,16 @@ Found by reading the code on 2026-12-25 and 26. None is fixed. "Suspected" needs
 | FIN-F34 | P2 | M | **Help to set a budget** from take-home pay: start from what was spent lately or a plain split of needs, wants and savings, then adjust | with FIN-B24. Rules only, no model |
 | FIN-F35 | P2 | S | Banks refreshed when Finance opens and the last sync is hours old | how often each bank allows it; see *Knowing sooner* |
 | FIN-F36 | P2 | M | **Payslips from any employer**: when a figure is read wrong, point at the right one and it is remembered for that layout | made-up payslips from several payroll systems as tests |
+| FIN-F46 | P2 | S | The date of each account's last payment, and "from a file" told apart from "by hand" | nothing: accounts already say Linked, Not updating or By hand. Pairs with FIN-F1 |
+| FIN-F47 | P2 | M | **What happens as you earn more**: one graph of take-home against pay, with tax, National Insurance, student loan and pension, and your own pay marked | the owner asked again on 2026-12-26 for a graph dropped on 2026-12-13. Start from `keptBands` (`calculator-model.ts`). The Calculator already has "What each extra £10k is worth" (`KeptChart.tsx`): the new graph takes its place, not a third view. Two drawings for the owner first |
+| FIN-F48 | P2 | M | **How you compare**: pay beside the UK middle for your age, savings and wealth beside households of your age, and pay beside the world. The middle person first, the average second | official tables kept in the code with their year, compared in the browser, nothing sent. Year of birth is in Plan's settings. ONS has pay by age; the wealth by age found is for whole households, 2020 to 2022. A world source is still to be chosen |
+| FIN-F49 | P2 | M | **Payslip beside the calculator**: for each payslip, what the sums expect for tax, National Insurance and pension, and the difference | a tested month-by-month PAYE sum: today's works on a whole year, so a bonus or a new job would show false differences. Checked today: the student loan as one total for the year, and the latest ordinary payslip's tax against a twelfth of the year's |
 | FIN-F19 | P3 | L | Pending payments | see the pending rule below |
 | FIN-F20 | P3 | S | Tag or file to a goal in bulk; trial-end date; own-money column in exports | nothing |
 | FIN-F21 | P3 | M | Pension carry-forward from the last three years | past pension inputs |
 | FIN-F22 | P3 | S | Payslips page says when a month is missing | nothing |
 | FIN-F23 | P3 | M | A public demo with an invented profile, with example budgets for a few salaries | an access-rule decision as much as a page |
-| FIN-F24 | P3 | M | A catalogue of UK cards and accounts, filled by hand, beside your own: fee, rewards, what each is best used for, offers and when they end, and one marked as wanted next. Facts side by side, never a recommendation | the FCA line below |
+| FIN-F24 | P2 | M | A catalogue of UK cards and accounts, filled by hand, beside your own: **whether the app can follow it, shown first**, then fee, rewards, what each is best used for, offers and when they end, and one marked as wanted next. Facts side by side, never a recommendation | the FCA line below |
 | FIN-F25 | P2 | S | Long-term wealth beside net worth: savings, investments, pension and assets, less loans. Current accounts and cards left out | nothing |
 | FIN-F37 | P3 | L | A message when pay lands or a subscription is taken | FIN-F35, and a record of what was sent; see *Knowing sooner* |
 | FIN-F38 | P3 | M | An Amazon order file matched to its payments, so each shows what was bought | the file Amazon sends on request; check its columns with a real one |
@@ -176,6 +180,9 @@ needs decoding, no amount broken across lines. Payments, Bills, Cash flow and In
 **Pure sums (7.I).** `src/lib/finance/` imports no React, no Supabase, no `import.meta.env` and no browser
 API, so the same code runs in the browser today and on a server later. Hosting itself is in
 [docs/site/PLAN.md](../site/PLAN.md#hosting-portability-7i).
+
+**Being able to follow an account comes before its rate** (the owner, 2026-12-26). When accounts are compared, one
+the app can update by itself is listed ahead of one that pays a little more. Facts only: the FCA line still holds.
 
 **The model boundary (7.P, 7.Q, 7.F).** The rules are in `AGENTS.md`, *How AI is used in this project*; the
 reasoning is in [HISTORY.md](HISTORY.md). Three consequences bind new work:

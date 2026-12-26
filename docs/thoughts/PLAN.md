@@ -32,6 +32,7 @@ Found by reading the code on 2026-12-25. None is fixed.
 | THO-F5 | P3 | M | Contents beside a long piece; an RSS feed | THO-F1; the feed is made at build time |
 | THO-F6 | P3 | M | Links to books, films and projects, and "mentioned in" back on them | the shared links table |
 | THO-F7 | P3 | M | More pages to use: compounding, commute trade-offs, attention | nothing |
+| THO-F12 | P3 | S | Quotes and short thoughts beside the long pieces. A belief becomes public only by being written again here | nothing |
 | THO-F8 | P2 | M | Money Hub: keep a scenario | owner: what is stored, and for whom |
 | THO-F9 | P3 | L | Money Hub: tax for countries beyond the UK, Germany and the Netherlands, and services and protections for the 25 places the visitor fills in | official worked examples for each |
 | THO-F10 | P3 | L | Money Hub: sourced city budgets | a licence, and someone to keep them current |

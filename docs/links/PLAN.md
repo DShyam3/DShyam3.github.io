@@ -32,6 +32,7 @@ Found by reading the code on 2026-12-25. None is fixed.
 | LIN-F5 | P3 | S | Free, paid, open source, self-hosted | a column |
 | LIN-F6 | P3 | S | The page's preview picture | a column, and a place on the card |
 | LIN-F7 | P3 | L | Keep the page's text, so it outlives the page. Private | storage; shared with ART-F6 |
+| LIN-F9 | P3 | S | Subcategories with one more level under them | owner: an example that needs it |
 | LIN-F8 | P3 | M | Import browser bookmarks | LIN-F1 |
 
 ## Cleanups
