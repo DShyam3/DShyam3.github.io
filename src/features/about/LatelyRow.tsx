@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { recordAddress } from '@/collections/record-address';
 import { collectionQuery } from '@/collections/useCollection';
 import { Skeleton } from '@/components/ui/skeleton';
 import { booksCollection, type BookRow } from '@/features/books/books';
@@ -53,11 +54,11 @@ export function LatelyRow() {
   const city = latestCity(visitedCities, new Date());
 
   const items = [
-    book && { label: 'Reading', value: book.title, to: '/books', state: { revealId: book.id } },
+    book && { label: 'Reading', value: book.title, to: recordAddress('/books', book.id) },
     series.data && { label: 'Last series watched', value: series.data, to: '/watchlist/diary' },
-    project && { label: 'Building', value: project.title, to: '/projects', state: { revealId: project.id } },
+    project && { label: 'Building', value: project.title, to: recordAddress('/projects', project.id) },
     city && { label: 'Latest city on my map', value: city.city_name, to: '/travel' },
-    essay.data && { label: 'Latest essay', value: essay.data.title, to: '/thoughts', state: { revealId: essay.data.id } },
+    essay.data && { label: 'Latest essay', value: essay.data.title, to: recordAddress('/thoughts', essay.data.id) },
   ].filter((item) => !!item);
 
   // All at once: parts arriving one by one would push the page down each time.
@@ -73,7 +74,7 @@ export function LatelyRow() {
         <ul role="list" className="lately-row surface-card">
           {items.map((item) => (
             <li key={item.label}>
-              <Link to={item.to} state={item.state} className="lately-item">
+              <Link to={item.to} className="lately-item">
                 <span className="lately-label">{item.label}</span>
                 <span className="lately-value">{item.value}</span>
               </Link>

@@ -18,6 +18,7 @@ import {
   SFWaveformPathEcg,
   SFXmark,
 } from '@/components/ui/sf-symbols';
+import { recordAddress } from '@/collections/record-address';
 import { collections } from '@/collections/registry';
 import { collectionQuery } from '@/collections/useCollection';
 import {
@@ -194,7 +195,7 @@ export function CommandDock() {
   const handleSelectRecord = (hit: RecordHit) => {
     returnFocus.forget();
     setCommandOpen(false);
-    navigate(hit.path, { state: { revealId: hit.id } });
+    navigate(recordAddress(hit.path, hit.id));
   };
 
   const handleSelectAction = (run: () => void) => {

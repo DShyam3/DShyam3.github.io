@@ -65,6 +65,8 @@ describe('what is kept', () => {
     expect(asksForMore('/finance/wealth/accounts', '?log=scores')).toBe(true);
     expect(asksForMore('/finance/spending/transactions', '?kind=out&from=2026-12-01&to=2026-12-31')).toBe(false);
     expect(asksForMore('/watchlist/library', '?shelf=watching&title=movie-7&q=words&in=shelf')).toBe(false);
+    expect(asksForMore('/books', '?category=reading&open=one')).toBe(false);
+    expect(viewOf('/books', '?category=reading&open=one')).toBe('?category=reading');
   });
 
   it('never stores typed words, a name or an amount', () => {

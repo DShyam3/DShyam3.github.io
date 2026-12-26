@@ -5,7 +5,7 @@ import { supabaseTableQuery, useSupabaseTable, type TableReadOptions } from '@/h
 import type { CollectionConfig, CollectionRow, OwnerDetails } from './types';
 import { pictureFields, removeUnusedFiles } from './stored-files';
 import { matchesWords } from './record-search';
-import { ALL, countFilters, filtersIn, filtersOut, nextFilters, revealFilters } from './facets';
+import { ALL, countFilters, filtersIn, filtersOut, nextFilters } from './facets';
 import { groupRows } from './group-rows';
 
 
@@ -61,15 +61,6 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
   const setFilter = useCallback(
     (key: string, value: string) => putInAddress(navigate, filtersOut(config.facets, nextFilters(config.facets, filters, key, value))),
     [config.facets, filters, navigate],
-  );
-
-  /** Narrows the page to one row: searches for its title and sets each facet to keep it (see revealFilters). */
-  const reveal = useCallback(
-    (row: T, title: string) => {
-      setSearch(title);
-      putInAddress(navigate, filtersOut(config.facets, revealFilters(config.facets, row)));
-    },
-    [config.facets, navigate, setSearch],
   );
 
   /**
@@ -158,7 +149,6 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
     setFilter,
     search,
     setSearch,
-    reveal,
     countFor,
     addItem: details?.add ?? addItem,
     updateItem: async (id: string, updates: Partial<T>) => {

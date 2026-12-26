@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, countFilters, defaultFor, filtersIn, filtersOut, nextFilters, revealFilters } from './facets';
+import { ALL, countFilters, defaultFor, filtersIn, filtersOut, nextFilters } from './facets';
 import type { CollectionRow, FacetDef } from './types';
 
 interface Item extends CollectionRow {
@@ -37,29 +37,6 @@ const owned: FacetDef<Item> = {
     { key: 'true', label: 'Wishlist' },
   ],
 };
-
-describe('revealFilters', () => {
-  it('puts a facet with an All option on All', () => {
-    expect(revealFilters([owned], row({ is_wishlist: true }))).toEqual({ owned: ALL });
-  });
-
-  it('puts a facet without All on the option the row belongs to', () => {
-    expect(revealFilters([category, owned], row({ category: 'tech' }))).toEqual({
-      category: 'tech',
-      owned: ALL,
-    });
-  });
-
-  it('uses the facet match, so an EDC row lands on EDC', () => {
-    expect(revealFilters([category], row({ category: 'tech', is_edc: true }))).toEqual({ category: 'edc' });
-  });
-
-  it('puts a facet without All on All when no option claims the row', () => {
-    // Under the default (EDC) or any other real option this row is filtered out.
-    expect(defaultFor(category)).toBe('edc');
-    expect(revealFilters([category], row({ category: 'garden' }))).toEqual({ category: ALL });
-  });
-});
 
 describe('nextFilters', () => {
   const resetting: FacetDef<Item> = { ...category, resetsOthers: true };

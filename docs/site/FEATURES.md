@@ -57,6 +57,11 @@ through the apps and then the records, wrapping at either end. Enter opens
 the highlighted result and Escape closes the palette. Closing the palette or the
 inspector sheet returns focus to whatever opened it.
 
+A record in a list app has an address of its own. Opening a book, a recipe, an
+item or a photo puts it there, so the link can be shared or saved, Back closes
+it, and the palette and Home's *Lately* row open the record itself. A link to one
+that has gone says so and shows the list. Beliefs is private and keeps none.
+
 **Where you were.** Leaving an app or a page and coming back, by the menu, the
 app's own tabs or a reload, shows it as it was left: the page, its view, filters
 and sort, and how far down it was read. Pressing the app or the tab that is

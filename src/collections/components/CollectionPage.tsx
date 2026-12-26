@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { useLocation } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { NotOwner } from '@/components/layout/NotOwner';
 import { Library, Plus } from 'lucide-react';
@@ -22,6 +21,7 @@ import { collectionQuery, useCollection } from '../useCollection';
 import { FilterBar } from './FilterBar';
 import { EntityCard, CARD_LAYOUT } from './EntityCard';
 import { EntityFormDialog } from './EntityFormDialog';
+import { OpenRecord } from './OpenRecord';
 import type { CollectionConfig, CollectionRow, OwnerDetails } from '../types';
 
 interface CollectionPageProps<T extends CollectionRow> {
@@ -72,24 +72,11 @@ function CollectionPageView<T extends CollectionRow>({
     setFilter,
     search,
     setSearch,
-    reveal,
     countFor,
     addItem,
     updateItem,
     removeItem,
   } = useCollection(config, details);
-
-  // A record picked in the command palette arrives as router state. Once its
-  // row has loaded the page narrows to it, once per navigation.
-  const location = useLocation();
-  const revealId = (location.state as { revealId?: unknown } | null)?.revealId;
-  const revealRow = typeof revealId === 'string' ? all.find((row) => row.id === revealId) : undefined;
-  const revealedKey = useRef<string | null>(null);
-  useEffect(() => {
-    if (!revealRow || revealedKey.current === location.key) return;
-    revealedKey.current = location.key;
-    reveal(revealRow, config.card.title(revealRow));
-  }, [revealRow, location.key, reveal, config.card]);
 
   // The owner's browser copies each card image into our bucket, background
   // removed, and swaps a broken one for the item's current picture.
@@ -321,6 +308,10 @@ function CollectionPageView<T extends CollectionRow>({
             </Button>
           )}
         </div>
+      )}
+      {/* A private list opens its own, so far: nothing links to one. */}
+      {!config.adminOnly && (
+        <OpenRecord config={config} rows={all} ready={!loading && !error} onUpdate={canEdit ? updateItem : undefined} onRemove={isAdmin ? removeItem : undefined} />
       )}
       {!loading && all.length > 0 && config.footer?.(all, canEdit)}
     </AppShell>

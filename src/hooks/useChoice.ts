@@ -10,10 +10,8 @@ export const putInAddress = (navigate: NavigateFunction, changes: Record<string,
     if (value === null) params.delete(key);
     else params.set(key, value);
   }
-  // The record a link named has been shown by now: kept, it would be shown again over this choice.
-  const { revealId, ...state } = (window.history.state?.usr ?? {}) as Record<string, unknown>;
-  if (params.toString() === before && !revealId) return;
-  navigate({ search: params.toString() }, { replace: true, state });
+  if (params.toString() === before) return;
+  navigate({ search: params.toString() }, { replace: true, state: window.history.state?.usr });
 };
 
 /**
