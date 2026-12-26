@@ -111,7 +111,8 @@ export async function completeBookMetadata(result: BookMetadataResult, signal?: 
 /** The blurb to save with a result. Open Library search results carry none, so read the work. */
 export async function bookDescription(result: BookMetadataResult): Promise<string> {
   try {
-    return (await completeBookMetadata(result)).volumeInfo.description ?? '';
+    // Short: the book is not saved until this settles.
+    return (await completeBookMetadata(result, AbortSignal.timeout(5000))).volumeInfo.description ?? '';
   } catch {
     return ''; // A missing blurb must not stop the book being added.
   }

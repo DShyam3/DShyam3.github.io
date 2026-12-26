@@ -135,7 +135,8 @@ export function BookSearchDialog({ config, books, onAdd }: BookSearchDialogProps
               );
             }) : <p className="p-12 text-center text-sm text-muted-foreground">{query.trim().length < 2 ? 'Enter at least two characters to search.' : 'No books found. Try another title or use Manual entry.'}</p>}
         </div>
-        <EntityFormDialog mode="add" config={{ ...config, validate: (values) => duplicateBookError(values, books) }} onSubmit={save} trigger={<Button type="button" variant="outline">Manual entry</Button>} />
+        <EntityFormDialog mode="add" config={{ ...config, validate: (values) => duplicateBookError(values, books)
+          ?? (pendingRef.current.has(bookKey(values.title, values.author)) ? { title: 'This book is already being added.' } : null) }} onSubmit={save} trigger={<Button type="button" variant="outline">Manual entry</Button>} />
       </DialogContent>
     </Dialog>
   );

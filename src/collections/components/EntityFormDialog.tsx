@@ -329,6 +329,7 @@ export function EntityFormDialog<T extends CollectionRow>({
     const invalid = config.validate?.(values, item);
     if (invalid) {
       setErrors(invalid);
+      document.getElementById(`${mode}-${config.table}-${Object.keys(invalid)[0]}`)?.focus();
       return;
     }
 
