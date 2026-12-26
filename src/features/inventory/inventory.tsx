@@ -456,7 +456,8 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     if (values.is_edc === 'true' && values.is_wishlist === 'true') {
       errors.is_edc = 'Wishlist items cannot be in your EDC';
     }
-    if (priceOf(values.price ?? '') === undefined) {
+    // A lone "£" reads as blank, and would clear the stored price.
+    if (values.price?.trim() && priceOf(values.price) == null) {
       errors.price = 'Enter a price in pounds, such as 1,299.00';
     }
     return Object.keys(errors).length ? errors : null;

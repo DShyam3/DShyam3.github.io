@@ -17,7 +17,9 @@ describe('inventory form', () => {
     const clean = field('price').clean!;
     expect(['1,299', '£20', '£1,299.50', '0', ''].map((price) => clean(price, {}))).toEqual(['1299', '20', '1299.5', '0', '']);
     expect(inventoryCollection.validate!({ price: '£20' })).toBeNull();
+    expect(inventoryCollection.validate!({ price: '' })).toBeNull();
     expect(inventoryCollection.validate!({ price: 'about 20' })).toHaveProperty('price');
+    expect(inventoryCollection.validate!({ price: '£' })).toHaveProperty('price');
   });
 
   it('keeps a subcategory only under its own category', () => {
