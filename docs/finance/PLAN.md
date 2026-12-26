@@ -19,7 +19,7 @@ The six pages (Budgets, Plan, Accounts, Credit reports, Memberships, Student loa
 **Rules that stay for any Finance page.** Every list opens through `OpenRow` (*Rows that open* in `DESIGN_SYSTEM.md`). "It should also look good on other screens not just phone": look at 320, 440, 820, 1280, 1440 and 1920px, use the width with columns, and keep a figure at the right edge of its row. No wasted space, no picture that needs decoding, no amount broken across lines.
 
 **Next, in order.**
-a. **Investment prices** (8.H). The owner picks the price source.
+a. **Investment prices** (8.H). The owner chose the free mix on 2026-12-26. Trading 212 is built. Next Kraken, then EODHD's free key for funds held elsewhere once it is known to cover UK funds.
 
 **Known limits.** With two student loans, the projection takes the other loan to run to its write-off, so clearing it early does not speed this one up; a Plan 1 with Plan 2 forecast swings on the assumed threshold growth, because the plan whose threshold ends up higher takes most of the money; and saving one loan does not refresh the other's stored monthly payment, which only the export shows. A logo for a company the site does not know yet needs a line in the logo function and a deploy, which needs the owner's yes; until then it shows initials. `useFinanceToolContext.ts` has no caller until the chat box is back. A line that comes round has no reminder on the calendar; its next payment is filed under it only if the owner makes a shop rule or files it. Money moved between the owner's own accounts is still not counted as put away.
 
@@ -146,7 +146,8 @@ products' feature sets. It needs a table and a data source.
   source behind an Edge Function (key server-side, fixed URLs, never one the
   client names) writing a dated `finance_prices(symbol, date, close, currency,
   source)` cache, so a missing price shows as missing rather than guessed.
-  The choice of source is open; see the table below. Performance against a
+  Trading 212 needs none of this: its update writes the holding's own price.
+  Performance against a
   benchmark and allocation by account and holding are then arithmetic over
   holdings × prices, converted to GBP. Allocation by asset class or sector
   needs per-holding metadata nothing supplies today
@@ -156,14 +157,13 @@ products' feature sets. It needs a table and a data source.
 
   | Source | Cost | UK funds | How fresh | Catch |
   |---|---|---|---|---|
-  | Trading 212's own API | Free | Only what is held there | When asked | Beta. Gives the shares as well as the price. Read-only key |
   | Kraken's public prices | Free, no key | No, crypto only | When asked | Its terms for the data were not found |
   | EODHD | Free: 20 calls a day. $19.99 a month or $199 a year | Yes, by ISIN (`.EUFUND`) | Once a day | Its pages disagree on whether the free plan reaches beyond the US |
   | Twelve Data | From about $99 a month for fund prices | Yes | Once a day | Dear |
   | Alpha Vantage | Free: 25 calls a day | Not confirmed | Once a day | Covers London shares |
   | Yahoo, FT, a fund company's site | Free | Yes | Once a day | No official API; breaks without notice |
 
-  Recommended: a broker's own prices where it has an API, Kraken for crypto,
+  Chosen: a broker's own prices where it has an API, Kraken for crypto,
   EODHD's free key for funds held elsewhere, and a price typed by hand where
   none answers (a workplace pension has no public price).
 

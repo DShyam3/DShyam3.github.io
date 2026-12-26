@@ -1,5 +1,4 @@
 import { useCallback, useRef } from 'react';
-import { FunctionsHttpError } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import type { TMDBEpisode } from './tmdb-types';
 import { NIGHTLY_SYNC_HOUR_UTC } from './sync-logic';
@@ -53,24 +52,6 @@ export interface ServerSyncResult {
   truncated: boolean;
   /** Seconds left on the full-sync cooldown; only a manual full sync sets it. */
   retry_after?: number;
-}
-
-/**
- * The status and JSON body of a non-2xx edge function response. invoke()
- * reports one as a FunctionsHttpError whose `context` is the raw Response,
- * so the server's own message has to be read out of it.
- */
-export async function readFunctionError(
-  error: unknown,
-): Promise<{ status?: number; error?: string; retry_after?: number }> {
-  if (!(error instanceof FunctionsHttpError)) return {};
-  const response = error.context as Response;
-  try {
-    const body = (await response.json()) as { error?: string; retry_after?: number };
-    return { status: response.status, ...body };
-  } catch {
-    return { status: response.status };
-  }
 }
 
 // 'auto'   = the pg_cron edge function fired on schedule, no browser involved

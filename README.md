@@ -99,14 +99,16 @@ Server-side Deno functions, deployed independently of the frontend — **pushing
 | `truelayer-sync` | Finance page's bank connection: OAuth exchange, balance/transaction sync via TrueLayer, using the service role key to write `finance_*` tables directly (bypasses RLS, which is fine since the function itself checks the caller is the admin). OAuth state is generated server-side, hash-stored against the profile with a 10-minute expiry, exact-redirect allow-listed and consumed before token exchange; the browser keeps its own copy per state in localStorage, so a callback that returns in a fresh tab (a bank's app on a phone) still matches. A manual sync is refused (429) within 15 minutes of the last one; linking a bank clears that. | `TRUELAYER_CLIENT_ID`, `TRUELAYER_CLIENT_SECRET`, `SITE_ORIGIN` (+ auto-injected `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY`/`SUPABASE_ANON_KEY`) | Admin session (`is_admin()`) or the service role for the scheduled sync |
 | `watchlist-cron-sync` | The watchlist sync (see below). Refreshes status, episodes, seasons, streaming platform from TMDB for every watchlist item, or for one title when the body names `{ category, id }`, and asks OMDb for IMDb, Rotten Tomatoes and Metacritic scores in the nightly parts and one-title resyncs. A manual full sync is refused (429) within 10 minutes of the last; single-title resyncs are capped at 20 a minute. | `TMDB_API_KEY`, `SITE_ORIGIN`, `OMDB_API_KEY` (optional: without it no scores) (+ auto-injected Supabase vars) | Service role key (pg_cron) or an admin session (the Sync buttons) |
 | `merchant-logo-cache` | Finance transaction logos. Resolves a merchant the directory in source already names, sending Brandfetch only its normalised slug, and caches the mark under a random name in a public bucket, so the browser never asks a logo host about the user's spending. | `BRANDFETCH_CLIENT_ID`, `SITE_ORIGIN` (+ auto-injected Supabase vars) | Admin session (`is_admin()`) |
+| `trading212-sync` | Reads the owner's Trading 212 account for Investments: names, shares, cost and worth in pounds, and cash. Stores nothing; the page shows the change and saves it. Refused (429) within a minute of the last read. | `TRADING212_API_KEY`, `TRADING212_API_SECRET` (a view-only key), `SITE_ORIGIN` (+ auto-injected Supabase vars) | Admin session (`is_admin()`) |
 | `travel-photo` | Travel journal photo upload. Accepts one JPEG up to 8 MB (checked by magic bytes), strips EXIF, GPS and other metadata, and stores it under a UUID name in the private `travel-photos` bucket, which browsers cannot write to directly. | `SITE_ORIGIN` (+ auto-injected Supabase vars) | Admin session (`is_admin()`), origin-restricted CORS |
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are injected automatically into every edge function's environment by the platform — never set those manually. `SITE_ORIGIN` is the deployed site's https origin, with no path or trailing slash; it builds the CORS allow-list (and, for `truelayer-sync`, the OAuth redirect allow-list). When it is unset or not a valid origin the functions fail closed to localhost only, so the deployed site is refused, and an invalid value logs a warning. Everything else needs:
 
 ```sh
-supabase secrets set TMDB_API_KEY=... TRUELAYER_CLIENT_ID=... TRUELAYER_CLIENT_SECRET=... BRANDFETCH_CLIENT_ID=... SITE_ORIGIN=https://<your-site-origin>
+supabase secrets set TMDB_API_KEY=... TRUELAYER_CLIENT_ID=... TRUELAYER_CLIENT_SECRET=... BRANDFETCH_CLIENT_ID=... TRADING212_API_KEY=... TRADING212_API_SECRET=... SITE_ORIGIN=https://<your-site-origin>
 supabase functions deploy tmdb-proxy
 supabase functions deploy truelayer-sync
+supabase functions deploy trading212-sync
 supabase functions deploy watchlist-cron-sync
 supabase functions deploy travel-photo
 supabase functions deploy merchant-logo-cache
@@ -128,6 +130,7 @@ A disabled button stops a double click, not a second tab, a reload or a script, 
 | `watchlist-cron-sync` full sync | one per 10 minutes | sliding cooldown, `_shared/cooldown.ts` |
 | `watchlist-cron-sync` single title | 20 a minute | `check_rate_limit` fixed window |
 | `truelayer-sync` `sync_transactions` | one per 15 minutes | sliding cooldown; cleared by `exchange_code` |
+| `trading212-sync` | one a minute | sliding cooldown; cleared when the key is refused |
 | `merchant-logo-cache` | two runs per 5 minutes | `check_rate_limit` fixed window |
 
 The service-role callers (pg_cron) are exempt. A refused call answers 429 with `retry_after` in seconds, and the Sync buttons show when the next run is allowed.

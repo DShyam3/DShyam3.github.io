@@ -94,7 +94,7 @@ attack surface of this site is Supabase, and it was audited separately
   tables and `20261024130000` for storage, applied to hosted 2026-10-24).
   `src/integrations/supabase/rls-admin-check.test.ts` replays every migration
   and fails on any policy, public or storage, that calls it bare.
-- **Edge functions**: browser calls to `truelayer-sync`,
+- **Edge functions**: browser calls to `truelayer-sync`, `trading212-sync`,
   `merchant-logo-cache` and `watchlist-cron-sync` verify the JWT and then call
   `public.is_admin()` through the caller's own token
   (`_shared/require-admin.ts`), so a function and an RLS policy cannot
@@ -107,6 +107,12 @@ attack surface of this site is Supabase, and it was audited separately
   prefix, and `truelayer-sync` and `watchlist-cron-sync` refuse a service-role
   request when the key is missing (`_shared/service-role.ts`). A real
   authenticated run of the two syncs on this code is not yet checked.
+- **Trading 212** (`trading212-sync`): the key and its secret are Edge Function
+  secrets and should be made view-only, so a leak could show holdings but not
+  trade. The function calls three fixed addresses on `live.trading212.com`,
+  answers only the administrator, stores nothing, and returns names, tickers,
+  shares, cost, worth and cash, never the account number
+  (`_shared/trading212.ts`).
 - **Rate limits**: every function that spends a third-party call limits it
   server-side in the service-role-only `rate_limits` table -- `tmdb-proxy`
   per visitor, the admin-triggered syncs by a cooldown between runs

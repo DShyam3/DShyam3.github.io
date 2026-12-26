@@ -983,7 +983,11 @@ Budget and recurring defaults are generic UK: Home section covers Rent, Council 
   importer never invents a price: a missing or non-GBP cost stays explicitly
   unknown and is excluded from returns until reviewed. Adding a holding asks its
   name, kind, shares, what was paid and the price now; a price left blank is kept
-  as not known. The account and ticker are under More
+  as not known. The account and ticker are under More.
+  **Update from Trading 212** reads the shares, prices and cash in that account,
+  in pounds, and lists what would change, what is new and what is no longer held
+  there before anything is saved. It shows on your own profile when it has a
+  Trading 212 account
 
 ### Income
 

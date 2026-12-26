@@ -61,9 +61,10 @@ export const autoCategorizeRecurring = (name: string, recurringTemplates: Recurr
   return match || null;
 };
 
+/** The importer guesses the category from the name, so it tells two holdings apart only when neither has a ticker. */
 export const holdingKey = (holding: Pick<InvestmentHolding, 'accountId' | 'name' | 'ticker' | 'category'>) => {
   const asset = (holding.ticker || holding.name).trim().toUpperCase().replace(/[^A-Z0-9.-]/g, '');
-  return `${holding.accountId ?? ''}:${asset}:${holding.category}`;
+  return `${holding.accountId ?? ''}:${asset}:${holding.ticker?.trim() ? '' : holding.category}`;
 };
 
 export function mergeImportedHoldingsAndActivities(
@@ -83,7 +84,7 @@ export function mergeImportedHoldingsAndActivities(
     const nextHolding = { ...holding, accountId };
     const existing = positionsByKey.get(holdingKey(nextHolding));
     if (existing) {
-      const replacement: InvestmentHolding = { ...existing, ...nextHolding };
+      const replacement: InvestmentHolding = { ...existing, ...nextHolding, category: existing.category };
       updated[updated.findIndex(current => current.id === existing.id)] = replacement;
       positionsByKey.set(holdingKey(replacement), replacement);
       refreshed += 1;
