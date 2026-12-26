@@ -208,6 +208,9 @@ export function EntityFormDialog<T extends CollectionRow>({
     latestValues.current = values;
   }, [values]);
 
+  // `onFieldBlur`: the value it last ran for, per field.
+  const blurred = useRef<FormValues>({});
+
   const wasOpen = useRef(false);
   // What the form opened with, to tell whether closing it would lose anything.
   const opened = useRef(values);
@@ -222,6 +225,7 @@ export function EntityFormDialog<T extends CollectionRow>({
       const initial = initialValues(config.fields, item);
       setValues(initial);
       opened.current = initial;
+      blurred.current = { ...initial };
       // An edit dialog has its row's value already; only a new one is read.
       fillSource.current = config.fillFrom ? initial[config.fillFrom.field]?.trim() || null : null;
       fillRun.current += 1;
@@ -281,7 +285,8 @@ export function EntityFormDialog<T extends CollectionRow>({
   };
 
   const handleBlur = (field: FieldDef<T>) => {
-    const merged = config.onFieldBlur?.(field.name, values);
+    const merged = config.onFieldBlur?.(field.name, values, blurred.current[field.name] ?? '', item);
+    blurred.current[field.name] = values[field.name] ?? '';
     if (merged) setValues((prev) => ({ ...prev, ...merged }));
     if (field.name === config.fillFrom?.field) runFill(values[field.name] ?? '');
   };
@@ -373,6 +378,14 @@ export function EntityFormDialog<T extends CollectionRow>({
       }
     }
 
+    // Return submits without leaving the address field, so a changed one runs its hook here.
+    const settled = { ...values };
+    for (const f of config.fields) {
+      const previous = blurred.current[f.name] ?? '';
+      if (f.type !== 'url' || (settled[f.name] ?? '') === previous) continue;
+      Object.assign(settled, config.onFieldBlur?.(f.name, settled, previous, item));
+    }
+
     // An empty optional field never stores ''. On add it is left out, so the
     // column takes its default. On edit it is sent as null: left out, the
     // update would keep the old value and a field could never be cleared.
@@ -382,8 +395,8 @@ export function EntityFormDialog<T extends CollectionRow>({
       await onSubmit({
         ...(Object.fromEntries(
           config.fields.map((f) => {
-            const value = values[f.name]?.trim() ?? '';
-            return [f.name, toSavedValue(f.clean ? f.clean(value, values) : value, f.emptyOption, empty)];
+            const value = settled[f.name]?.trim() ?? '';
+            return [f.name, toSavedValue(f.clean ? f.clean(value, settled) : value, f.emptyOption, empty)];
           }),
         ) as FormValues),
         ...uploaded,

@@ -289,6 +289,13 @@ export interface CollectionConfig<T extends CollectionRow> {
   onFieldBlur?: (
     field: keyof T & string,
     values: FormValues,
+    /**
+     * The field's value when this last ran for it, or when the form opened.
+     * A 'url' field still changed from that on submit runs it once more.
+     */
+    previous: string,
+    /** The row being edited; undefined when adding. */
+    item?: T,
   ) => Partial<FormValues> | null;
 
   /**

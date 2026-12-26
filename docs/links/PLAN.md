@@ -9,17 +9,7 @@ App folder: `src/features/links/`.
 ## Next, in order
 
 1. **LIN-F1**, warn about an address already saved.
-2. **LIN-B1 and LIN-B2**.
-3. **LIN-F2**, a line on why it is worth using.
-
-## Bugs
-
-Found by reading the code on 2026-12-25. None is fixed.
-
-| ID | Pri | Size | What goes wrong | Where and how |
-|---|---|---|---|---|
-| LIN-B1 | P3 | S | Changing a link's address to another site keeps the old site's logo | `links.tsx:94` |
-| LIN-B2 | P3 | S | A `mailto:` link is reported as failing | `supabase/functions/links-check/check.ts`. Skip what is not a web address |
+2. **LIN-F2**, a line on why it is worth using.
 
 ## Features
 
