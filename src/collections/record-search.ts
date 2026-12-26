@@ -33,7 +33,8 @@ export function matchesWords(row: CollectionRow, fields: readonly string[], quer
  *
  * It matches the columns the collection's own search box matches, read from
  * the row, so a display fallback such as "Untitled" is never searched. A
- * collection with no search fields is skipped.
+ * collection with no search fields is skipped, and so is a private one: it is
+ * searched on its own page only.
  *
  * Titles that start with the query come first, then titles that contain it,
  * then matches found in another field. Order within each group follows the
@@ -50,7 +51,7 @@ export function searchRecords(
   const ranked: { rank: number; hit: RecordHit }[] = [];
   for (const { config, rows } of sources) {
     const fields = config.searchFields;
-    if (!fields?.length) continue;
+    if (config.adminOnly || !fields?.length) continue;
     for (const row of rows ?? []) {
       if (!matchesWords(row, fields, normalized)) continue;
 

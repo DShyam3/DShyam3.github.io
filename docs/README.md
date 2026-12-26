@@ -43,7 +43,7 @@ Then the features, in the order they pay back:
 | Inspiration | [features](inspiration/FEATURES.md) | [plan](inspiration/PLAN.md) | | `src/features/inspiration/` |
 | Photos | [features](photos/FEATURES.md) | [plan](photos/PLAN.md) | | `src/features/photos/` |
 | Recipes | [features](recipes/FEATURES.md) | [plan](recipes/PLAN.md) | [history](recipes/HISTORY.md) | `src/features/recipes/` |
-| Beliefs (private) | [features](beliefs/FEATURES.md) | [plan](beliefs/PLAN.md) | | `src/features/beliefs/` |
+| Beliefs (private) | [features](beliefs/FEATURES.md) | [plan](beliefs/PLAN.md) | [state](beliefs/STATE.md), [history](beliefs/HISTORY.md) | `src/features/beliefs/` |
 | Thoughts, with Money Hub and A year in hours | [features](thoughts/FEATURES.md) | [plan](thoughts/PLAN.md) | [history](thoughts/HISTORY.md), [Money Hub](thoughts/MONEY_HUB.md) | `src/features/thoughts/` |
 | Watchlist | [features](watchlist/FEATURES.md) | [plan](watchlist/PLAN.md) | [state](watchlist/STATE.md), [history](watchlist/HISTORY.md) | `src/features/watchlist/` |
 | Dev Status (private) | [features](dev/FEATURES.md) | [plan](dev/PLAN.md) | [history](dev/HISTORY.md), [log export](dev/OBSERVABILITY.md) | `src/features/dev/` |

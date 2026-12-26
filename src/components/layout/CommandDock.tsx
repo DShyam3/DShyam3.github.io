@@ -88,13 +88,14 @@ export function CommandDock() {
   const normalizedQuery = query.trim().toLowerCase();
   const searching = commandOpen && normalizedQuery.length >= MIN_RECORD_QUERY_LENGTH;
 
-  // Only collections this visitor can open and that have a search box, since
+  // Never a private collection, not even for its owner. Otherwise
+  // only collections this visitor can open and that have a search box, since
   // the palette matches the same fields that box does.
   const searchable = useMemo(
     () =>
       collections.filter(
         (config) =>
-          config.searchFields?.length && links.some((link) => link.to === config.path),
+          !config.adminOnly && config.searchFields?.length && links.some((link) => link.to === config.path),
       ),
     [links],
   );

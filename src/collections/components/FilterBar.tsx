@@ -74,6 +74,7 @@ export function FilterBar<T extends CollectionRow>({
             placeholder={`Search ${config.noun.plural.toLowerCase()}…`}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            autoComplete={config.adminOnly ? 'off' : undefined}
             className="h-11 w-full pl-9 pr-10"
           />
           {search && (

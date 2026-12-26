@@ -1,0 +1,102 @@
+-- Beliefs: why, how sure, and every earlier wording (BEL-F1, F2, F3, F5).
+--
+-- Adds only; no row already saved is changed. The site reads the new columns,
+-- so this goes to hosted before the site that needs it is published.
+--
+-- Mirrors supabase/schemas/16_beliefs.sql.
+
+BEGIN;
+
+-- Why it is believed, and how sure. Both empty until the owner says: a belief
+-- saved before these existed has said neither.
+ALTER TABLE "public"."beliefs"
+    ADD COLUMN "why" "text",
+    ADD COLUMN "certainty" "text",
+    -- When the wording in "quote" was written. NULL is a belief saved before
+    -- earlier wordings were kept: when it was last reworded is not known.
+    ADD COLUMN "worded_at" timestamp with time zone,
+    -- When the owner last looked at it again and answered.
+    ADD COLUMN "reviewed_at" timestamp with time zone,
+    -- Only ever passes through: what changed the wording arrives with the new
+    -- wording, in one statement, and the trigger below files it. Always NULL
+    -- once saved.
+    ADD COLUMN "change_note" "text",
+    ADD CONSTRAINT "beliefs_certainty_check" CHECK (("certainty" = ANY (ARRAY['exploring'::"text", 'working'::"text", 'firm'::"text"]))),
+    ADD CONSTRAINT "beliefs_change_note_check" CHECK (("change_note" IS NULL));
+
+-- After the column, so the rows already here stay NULL.
+ALTER TABLE "public"."beliefs" ALTER COLUMN "worded_at" SET DEFAULT "now"();
+
+-- Each earlier wording, with its source, reason and certainty when it was replaced.
+CREATE TABLE IF NOT EXISTS "public"."belief_revisions" (
+    "id" "uuid" DEFAULT "gen_random_uuid"() NOT NULL,
+    "belief_id" "uuid" NOT NULL,
+    "quote" "text" NOT NULL,
+    "author" "text",
+    "why" "text",
+    "certainty" "text",
+    -- NULL when it is not known; see beliefs.worded_at.
+    "worded_at" timestamp with time zone,
+    "replaced_at" timestamp with time zone DEFAULT "now"() NOT NULL,
+    -- What made the owner replace this wording.
+    "change_note" "text"
+);
+
+ALTER TABLE "public"."belief_revisions" OWNER TO "postgres";
+
+ALTER TABLE ONLY "public"."belief_revisions"
+    ADD CONSTRAINT "belief_revisions_pkey" PRIMARY KEY ("id");
+
+ALTER TABLE ONLY "public"."belief_revisions"
+    ADD CONSTRAINT "belief_revisions_belief_id_fkey" FOREIGN KEY ("belief_id") REFERENCES "public"."beliefs"("id") ON DELETE CASCADE;
+
+CREATE INDEX "belief_revisions_belief_id_idx" ON "public"."belief_revisions" USING "btree" ("belief_id", "replaced_at" DESC);
+
+-- No update or delete, as a policy or as a grant: an earlier wording is kept as
+-- it was, and goes only with its belief.
+CREATE POLICY "Admin insert" ON "public"."belief_revisions" FOR INSERT TO "authenticated" WITH CHECK ((SELECT "public"."is_admin"()));
+
+CREATE POLICY "Admin read" ON "public"."belief_revisions" FOR SELECT TO "authenticated" USING ((SELECT "public"."is_admin"()));
+
+ALTER TABLE "public"."belief_revisions" ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE "public"."belief_revisions" FROM "anon";
+
+REVOKE ALL ON TABLE "public"."belief_revisions" FROM "authenticated";
+
+GRANT SELECT, INSERT ON TABLE "public"."belief_revisions" TO "authenticated";
+
+GRANT ALL ON TABLE "public"."belief_revisions" TO "service_role";
+
+-- Files the old wording in the same statement that replaces it, so neither is
+-- saved without the other. Runs as whoever changed the belief, so the policies
+-- above still decide.
+CREATE OR REPLACE FUNCTION "public"."beliefs_keep_wording"() RETURNS "trigger"
+    LANGUAGE "plpgsql"
+    SET "search_path" TO ''
+    AS $$
+BEGIN
+  IF NEW.quote IS DISTINCT FROM OLD.quote THEN
+    INSERT INTO public.belief_revisions (belief_id, quote, author, why, certainty, worded_at, change_note)
+    VALUES (OLD.id, OLD.quote, OLD.author, OLD.why, OLD.certainty, OLD.worded_at, NEW.change_note);
+    NEW.worded_at := now();
+  ELSIF NEW.change_note IS NOT NULL THEN
+    -- Another tab saved this wording first. Refused, so the note is not lost unsaid.
+    RAISE EXCEPTION 'A note on what changed needs a new wording.' USING ERRCODE = 'check_violation';
+  END IF;
+  NEW.change_note := NULL;
+  RETURN NEW;
+END;
+$$;
+
+ALTER FUNCTION "public"."beliefs_keep_wording"() OWNER TO "postgres";
+
+REVOKE ALL ON FUNCTION "public"."beliefs_keep_wording"() FROM PUBLIC;
+REVOKE ALL ON FUNCTION "public"."beliefs_keep_wording"() FROM "anon";
+REVOKE ALL ON FUNCTION "public"."beliefs_keep_wording"() FROM "authenticated";
+
+CREATE OR REPLACE TRIGGER "beliefs_keep_wording"
+    BEFORE UPDATE ON "public"."beliefs"
+    FOR EACH ROW EXECUTE FUNCTION "public"."beliefs_keep_wording"();
+
+COMMIT;

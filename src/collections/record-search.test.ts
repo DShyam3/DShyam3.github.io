@@ -39,6 +39,12 @@ const articles = source('/articles', [{ id: '1', title: 'Meditations at dawn' }]
 const photos = source('/photos', [{ id: '1', title: 'Untitled' }]);
 
 describe('searchRecords', () => {
+  it('never searches a private collection', () => {
+    const open = source('/beliefs', [{ id: '1', title: 'Example belief' }], ['title']);
+    expect(searchRecords([open], 'example')).toHaveLength(1);
+    expect(searchRecords([{ ...open, config: { ...open.config, adminOnly: true } }], 'example')).toEqual([]);
+  });
+
   it('returns nothing for a query shorter than two characters', () => {
     expect(searchRecords([books], '')).toEqual([]);
     expect(searchRecords([books], ' m ')).toEqual([]);

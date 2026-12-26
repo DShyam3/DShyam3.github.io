@@ -1,4 +1,4 @@
-import { useMemo, useCallback } from 'react';
+import { useMemo, useCallback, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { putInAddress, useChoice, useSearchText } from '@/hooks/useChoice';
 import { supabaseTableQuery, useSupabaseTable, type TableReadOptions } from '@/hooks/useSupabaseTable';
@@ -48,7 +48,11 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
   const navigate = useNavigate();
   const { search: address } = useLocation();
   const filters = useMemo(() => filtersIn(config.facets, new URLSearchParams(address)), [config.facets, address]);
-  const [search, setSearch] = useSearchText();
+  // A private page's search words stay out of the address: the browser's history keeps it past sign-out, and
+  // the visit counter reads it.
+  const inAddress = useSearchText();
+  const onPage = useState('');
+  const [search, setSearch] = config.adminOnly ? onPage : inAddress;
   const [sortKey, setSortKey] = useChoice('sort', config.sortOptions?.map((option) => option.key) ?? [], config.sortOptions?.[0]?.key ?? '');
 
   const setFilter = useCallback(

@@ -42,8 +42,8 @@ page, as tall as its content. On a phone it opens as a drawer from the bottom.
 Light and Dark themes, switch between Standard and Larger reading sizes,
 show or hide the apps sidebar (standalone mode), and sign in or out. Dev Status is listed for the owner. From two characters it also
 lists records, matched on the fields that each collection's own search box uses,
-and only in collections the visitor can open. Photos and Beliefs have no search
-box, so they are not searched. Picking a record opens its collection with the
+and only in collections the visitor can open. Photos has no search
+box, so it is not searched. Beliefs is private and is searched only on its own page. Picking a record opens its collection with the
 search and filters set so the record is on screen. A filter that offers no
 option for the record's category goes to All, so the record still shows. Search
 reads stored rows only and answers no questions.
