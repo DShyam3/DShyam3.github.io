@@ -98,6 +98,7 @@ export function DebtFormDialog({
   const { toast } = useToast();
   const { settings, debts } = useFinanceData();
   const { saveDebt } = useDebtMutations();
+  const [saving, setSaving] = useState(false);
   const { today, planRules, rateNow } = useStudentLoanRules();
 
   const defaultPlan: StudentLoanPlanKey =
@@ -176,10 +177,10 @@ export function DebtFormDialog({
     addDraw();
   };
 
-  const submit = (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { balance } = typed;
-    if (wrong || wrongInMore || balance == null) return;
+    if (wrong || wrongInMore || balance == null || saving) return;
     // A student loan's "You borrowed" shows this figure as entered, so a blank
     // field stays blank rather than borrowing today's balance.
     const original = isStudent
@@ -212,7 +213,10 @@ export function DebtFormDialog({
       ratePeriods: debt?.ratePeriods ?? [],
       notes: form.notes.trim() || undefined,
     };
-    saveDebt(saved);
+    setSaving(true);
+    const ok = await saveDebt(saved);
+    setSaving(false);
+    if (!ok) return;
     onOpenChange(false);
     onSaved?.(saved);
     toast({ title: debt ? 'Debt updated' : 'Debt added', description: saved.name });
@@ -316,7 +320,7 @@ export function DebtFormDialog({
             <Field label="Notes"><Textarea value={form.notes} onChange={e => set('notes', e.target.value)} rows={2} className="text-foreground" /></Field>
           </More>
 
-          <FormButtons save={debt ? 'Save' : 'Add'} disabled={wrong || wrongInMore} onCancel={() => onOpenChange(false)} />
+          <FormButtons save={debt ? 'Save' : 'Add'} disabled={wrong || wrongInMore || saving} onCancel={() => onOpenChange(false)} />
         </form>
       </PillCardContent>
     </Sheet>

@@ -21,7 +21,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import type { Debt, DebtDraw } from '@/features/finance/finance-types';
-import { formatGBP } from '@/features/finance/utils/calculations';
+import { formatGBP, priceOf } from '@/features/finance/utils/calculations';
 import { toISODate } from '@/lib/finance';
 import { formatDayMonth } from '@/lib/format-date';
 import { isBorrowing } from '@/lib/finance/student-loan';
@@ -57,12 +57,12 @@ export function LoanMovements({ loan }: { loan: Debt }) {
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();
-    const value = Math.abs(parseFloat(amount));
-    if (!Number.isFinite(value) || value <= 0 || !date) {
-      toast({ title: 'Needs an amount and a date', variant: 'destructive' });
+    const value = priceOf(amount);
+    if (!value || !date) {
+      toast({ title: 'Needs an amount and a date', description: 'Type the amount as a number, such as 1,250.50.', variant: 'destructive' });
       return;
     }
-    save([...draws, { id: `dw_${Date.now()}`, date, amount: value, kind, label: KIND_LABEL[kind] }]);
+    void save([...draws, { id: `dw_${Date.now()}`, date, amount: value, kind, label: KIND_LABEL[kind] }]);
     setAmount('');
     close();
   };
@@ -93,7 +93,7 @@ export function LoanMovements({ loan }: { loan: Debt }) {
                   size="icon"
                   aria-label={`Remove the ${formatGBP(m.amount)} ${m.kind} from ${formatDayMonth(m.date, { withYear: true })}`}
                   className="text-muted-foreground hover:text-destructive"
-                  onClick={() => save(draws.filter(d => d.id !== m.id))}
+                  onClick={() => void save(draws.filter(d => d.id !== m.id))}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />
                 </Button>

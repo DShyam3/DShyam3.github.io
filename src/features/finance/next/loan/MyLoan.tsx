@@ -103,7 +103,7 @@ export function MyLoan({ loan, guesses, real, onReal, onEdit, simulatorRef }: {
 
   // The notice goes once saved, and its button with it.
   const saveRate = () => {
-    saveDebt({ ...loan, interestRate: mine.roundedRate, minPayment: mine.monthly });
+    void saveDebt({ ...loan, interestRate: mine.roundedRate, minPayment: mine.monthly });
     cardRef.current?.focus({ preventScroll: true });
   };
 
