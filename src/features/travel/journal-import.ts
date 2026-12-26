@@ -1,4 +1,5 @@
 import { parseDelimitedRows } from '@/lib/csv';
+import { FLIGHTY_NOTES } from './journal-flights';
 import { isRecordedTrack } from './travel-routes';
 import { isMemoryLink, MAX_SORT_ORDER, MIN_SORT_ORDER, type JournalDraft, type TravelItinerary, type TravelJournal, type TravelMemory, type TravelTrip, type TravelVisit } from './journal-types';
 
@@ -107,7 +108,7 @@ export function parseTravelCsv(text: string, mapping?: TravelColumnMapping, sour
         if (diffMin >= -1440 && diffMin <= 10080) row.delay_minutes = diffMin;
       }
       // Scheduled airport-local times remain local. Missing actuals never establish whether a flight occurred.
-      row.notes = 'Scheduled local airport times from Flighty. Time zones were not included in the export.';
+      row.notes = FLIGHTY_NOTES;
     }
     if ([row.start_time, row.end_time].some(value => value && !validTime(value))) { issue('Times must be HH:MM; timestamps need separate date/time columns.'); return; }
     row.time_zone = get('timeZone') || null; row.arrival_time_zone = get('arrivalTimeZone') || null;

@@ -4,6 +4,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database, Json } from '@/integrations/supabase/types';
 import { selectAllPages } from '@/integrations/supabase/select-all-pages';
+import { SHAREABLE_NOTES } from './journal-flights';
 import { EMPTY_JOURNAL, type JournalDraft, type JournalRows, type JournalTable, type TravelItinerary, type TravelJournal, type TravelMemory } from './journal-types';
 
 type PublicTables = Database['public']['Tables'];
@@ -122,10 +123,12 @@ export function useTravelJournal() {
         }
         return { ...prev, [table]: nextList };
       });
+      // The trigger also touched the previous cover, whose old timestamp would refuse its next edit.
+      if ('is_cover' in saved && saved.is_cover) await refresh();
       return false;
     });
     return savedId;
-  }, [mutateAsync, patchCache, userId]);
+  }, [mutateAsync, patchCache, refresh, userId]);
 
   const remove = useCallback(async <K extends JournalTable>(table: K, row: JournalRows[K]) => {
     await mutateAsync(async () => {
@@ -238,25 +241,55 @@ export function useTravelJournal() {
     });
   }, [mutateAsync, patchCache, userId]);
 
-  const setCompletedFlightsPublic = useCallback(async (isPublic: boolean) => {
+  /** Publishes these completed flights; one whose notes changed meanwhile is left private. */
+  const publishFlights = useCallback(async (flights: TravelItinerary[]) => {
     await mutateAsync(async () => {
       if (!userId) throw new Error('Sign in as the owner to edit travel.');
-      const { error } = await supabase
-        .from('travel_itinerary')
-        .update({ is_public: isPublic })
-        .eq('owner_id', userId)
-        .eq('kind', 'flight')
-        .eq('status', 'completed');
-      if (error) throw new Error('Could not update flight visibility.');
-      patchCache((prev) => ({
-        ...prev,
-        itinerary: prev.itinerary.map((item) =>
-          item.kind === 'flight' && item.status === 'completed' ? { ...item, is_public: isPublic } : item,
-        ),
-      }));
+      try {
+        for (const notes of SHAREABLE_NOTES) {
+          const ids = flights.filter(flight => flight.notes === notes).map(flight => flight.id);
+          // A hundred at a time: the ids travel in the address, which has a length limit.
+          for (let at = 0; at < ids.length; at += 100) {
+            const { error } = await supabase
+              .from('travel_itinerary')
+              .update({ is_public: true })
+              .eq('owner_id', userId)
+              .eq('kind', 'flight')
+              .eq('status', 'completed')
+              .eq('notes', notes)
+              .in('id', ids.slice(at, at + 100));
+            if (error) throw new Error('Could not publish every flight. Check which are public, then try again.');
+          }
+        }
+      } finally {
+        // Each row has a new timestamp, and the old one would refuse its next edit.
+        await refresh();
+      }
       return false;
     });
-  }, [mutateAsync, patchCache, userId]);
+  }, [mutateAsync, refresh, userId]);
+
+  /** Makes completed flights private: all of them, or only those in `ids`. */
+  const unpublishFlights = useCallback(async (ids?: string[]) => {
+    await mutateAsync(async () => {
+      if (!userId) throw new Error('Sign in as the owner to edit travel.');
+      try {
+        for (let at = 0; at < (ids?.length ?? 1); at += 100) {
+          const update = supabase
+            .from('travel_itinerary')
+            .update({ is_public: false })
+            .eq('owner_id', userId)
+            .eq('kind', 'flight')
+            .eq('is_public', true);
+          const { error } = await (ids ? update.in('id', ids.slice(at, at + 100)) : update);
+          if (error) throw new Error('Could not make every flight private. Try again.');
+        }
+      } finally {
+        await refresh();
+      }
+      return false;
+    });
+  }, [mutateAsync, refresh, userId]);
 
   const restore = useCallback(async (backup: TravelJournal & { version: 1 }) => {
     await mutateAsync(async () => {
@@ -266,8 +299,8 @@ export function useTravelJournal() {
   }, [mutateAsync]);
 
   return useMemo(() => ({ data: isAuthLoading ? EMPTY_JOURNAL : query.data ?? EMPTY_JOURNAL, loading: isAuthLoading || query.isLoading,
-    error: query.error, busy: mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, saveTrack, setCompletedFlightsPublic, restore }),
-  [isAuthLoading, query.data, query.isLoading, query.error, mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, saveTrack, setCompletedFlightsPublic, restore]);
+    error: query.error, busy: mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, saveTrack, publishFlights, unpublishFlights, restore }),
+  [isAuthLoading, query.data, query.isLoading, query.error, mutation.isPending, refresh, save, remove, importItinerary, enrichItinerary, saveTrack, publishFlights, unpublishFlights, restore]);
 }
 
 export type JournalController = ReturnType<typeof useTravelJournal>;

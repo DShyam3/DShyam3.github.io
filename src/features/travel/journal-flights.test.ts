@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AIRPORT_CODES_BY_COUNTRY } from './airport-countries.data';
-import { airportCountry, airportLookup, countryFlightRows, countryFlightSummary, groupByYear } from './journal-flights';
-import type { TravelItinerary } from './journal-types';
+import { airportCountry, airportLookup, countryFlightRows, countryFlightSummary, FLIGHTY_NOTES, flightsToPublish, groupByYear } from './journal-flights';
+import type { TravelItinerary, TravelTrip } from './journal-types';
 
 // Synthetic codes only; the table under test is a made-up two-country one.
 const airports = airportLookup({ AA: 'AAAAAB', BB: 'BBB' });
@@ -10,6 +10,19 @@ const flight = (id: string, changes: Partial<TravelItinerary> = {}): TravelItine
   title: id, start_date: '2026-01-01', end_date: null, start_time: null, end_time: null, time_zone: null,
   arrival_time_zone: null, origin: 'AAA', destination: 'BBB', notes: '', source_key: null, source_name: null,
   status: 'completed', ...changes,
+});
+
+describe('publishing flights together', () => {
+  it('holds back own notes and private trips, and leaves out what is not a completed private flight', () => {
+    const trips = [{ id: 'open', is_public: true }, { id: 'closed', is_public: false }] as TravelTrip[];
+    const { ready, held } = flightsToPublish([
+      flight('plain'), flight('imported', { notes: FLIGHTY_NOTES }), flight('on public trip', { trip_id: 'open' }),
+      flight('own notes', { notes: 'Sat next to an old friend' }), flight('on private trip', { trip_id: 'closed' }), flight('trip unknown', { trip_id: 'gone' }),
+      flight('planned', { status: 'planned' }), flight('cancelled', { status: 'cancelled' }), flight('already public', { is_public: true }), flight('train', { kind: 'train' }),
+    ], trips);
+    expect(ready.map(row => row.id)).toEqual(['plain', 'imported', 'on public trip']);
+    expect(held.map(row => row.id)).toEqual(['own notes', 'on private trip', 'trip unknown']);
+  });
 });
 
 describe('airport lookup', () => {

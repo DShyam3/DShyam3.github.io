@@ -4,8 +4,9 @@ import { vehicleMarker } from '@/features/travel/globe/vehicleMarker';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useChoice } from '@/hooks/useChoice';
-import type { TravelItinerary, TravelTransportKind } from './journal-types';
-import { countryName } from './journal-flights';
+import type { TravelItinerary, TravelTransportKind, TravelTrip } from './journal-types';
+import { toast } from '@/hooks/use-toast';
+import { countryName, flightsToPublish } from './journal-flights';
 import {
   availableModes,
   availablePeriods,
@@ -20,11 +21,13 @@ import { TravelWrappedDeck } from './TravelWrappedDeck';
 
 interface TravelWrappedViewProps {
   itinerary: TravelItinerary[];
+  trips: TravelTrip[];
   airports: AirportCoordsMap | null;
   isAdmin: boolean;
   busy?: boolean;
   onOpenImport?: () => void;
-  onSetCompletedFlightsPublic?: (isPublic: boolean) => Promise<void>;
+  onPublishFlights: (flights: TravelItinerary[]) => Promise<void>;
+  onUnpublishFlights: (ids?: string[]) => Promise<void>;
 }
 
 function formatDuration(minutes: number): string {
@@ -33,6 +36,8 @@ function formatDuration(minutes: number): string {
   if (h === 0) return `${m}m`;
   return m > 0 ? `${h.toLocaleString('en-GB')}h ${m}m` : `${h.toLocaleString('en-GB')}h`;
 }
+
+const count = (flights: number) => `${flights.toLocaleString('en-GB')} ${flights === 1 ? 'flight' : 'flights'}`;
 
 function encodePeriod(period: TravelPeriod): string {
   if (period.kind === 'all') return 'all';
@@ -48,11 +53,13 @@ function decodePeriod(value: string): TravelPeriod {
 
 export function TravelWrappedView({
   itinerary,
+  trips,
   airports,
   isAdmin,
   busy,
   onOpenImport,
-  onSetCompletedFlightsPublic,
+  onPublishFlights,
+  onUnpublishFlights,
 }: TravelWrappedViewProps) {
   const periods = useMemo(() => availablePeriods(itinerary), [itinerary]);
   const modes = useMemo(() => availableModes(itinerary.filter(item => item.status === 'completed')), [itinerary]);
@@ -71,11 +78,20 @@ export function TravelWrappedView({
     [itinerary, airports, period, mode],
   );
 
-  const completedFlights = useMemo(
-    () => itinerary.filter(i => i.kind === 'flight' && i.status === 'completed'),
-    [itinerary],
-  );
-  const allCompletedPublic = completedFlights.length > 0 && completedFlights.every(f => f.is_public);
+  const { ready, held } = useMemo(() => flightsToPublish(itinerary, trips), [itinerary, trips]);
+  const publicFlights = useMemo(() => itinerary.filter(item => item.kind === 'flight' && item.is_public).length, [itinerary]);
+  const heldNote = held.length === 0 ? '' : `${count(held.length)} with your own notes or on a private trip ${held.length === 1 ? 'stays' : 'stay'} private. Publish ${held.length === 1 ? 'it' : 'them'} from ${held.length === 1 ? 'its' : 'their'} own details.`;
+  const run = async (change: () => Promise<void>, done: () => void) => {
+    try { await change(); done(); }
+    catch (failure) { toast({ title: failure instanceof Error ? failure.message : 'Could not change who sees your flights.', variant: 'destructive' }); }
+  };
+  const unpublish = (ids?: string[]) => run(() => onUnpublishFlights(ids), () => { toast({ title: ids ? `${count(ids.length)} private again.` : 'All flights are private.' }); });
+  const publish = () => {
+    const ids = ready.map(flight => flight.id);
+    return run(() => onPublishFlights(ready), () => {
+      toast({ title: `${count(ids.length)} published.`, description: heldNote || undefined, action: { label: 'Undo', onClick: () => { void unpublish(ids); } } });
+    });
+  };
   const { longestLeg, shortestLeg, delays, extremes } = summary;
   const flightsOnly = summary.modeCounts.flight === summary.totalLegs;
 
@@ -137,20 +153,21 @@ export function TravelWrappedView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isAdmin && (mode === 'all' || mode === 'flight') && completedFlights.length > 0 && onSetCompletedFlightsPublic && (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => { void onSetCompletedFlightsPublic(!allCompletedPublic); }}
-              className="[@media(pointer:coarse)]:min-h-11"
-              title={allCompletedPublic ? 'Completed flights are visible to visitors (planned flights stay private)' : 'Publish all completed flights so visitors can see the route map and Wrapped'}
-            >
-              {allCompletedPublic ? <Eye className="text-chart-1" aria-hidden="true" /> : <EyeOff className="text-muted-foreground" aria-hidden="true" />}
-              {allCompletedPublic ? 'Unpublish all completed flights' : 'Publish all completed flights'}
-            </Button>
-          )}
+          {isAdmin && (mode === 'all' || mode === 'flight') && <>
+            {ready.length > 0 && (
+              <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { void publish(); }} className="[@media(pointer:coarse)]:min-h-11">
+                <Eye className="text-muted-foreground" aria-hidden="true" />
+                Publish {count(ready.length)}
+              </Button>
+            )}
+            {publicFlights > 0 && (
+              <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { void unpublish(); }} className="[@media(pointer:coarse)]:min-h-11">
+                <EyeOff className="text-muted-foreground" aria-hidden="true" />
+                Unpublish all flights
+              </Button>
+            )}
+            {!ready.length && !publicFlights && heldNote && <p className="text-xs text-muted-foreground">{heldNote}</p>}
+          </>}
 
           {summary.totalLegs > 0 && (
             <Button
