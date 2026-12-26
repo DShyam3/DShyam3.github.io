@@ -108,8 +108,9 @@ export function ExperienceDialog({ open, onOpenChange, onSave, initialData }: Ex
             <Input value={formData.logo_url} onChange={e => setFormData({ ...formData, logo_url: e.target.value })} placeholder="https://..." />
           </div>
           <div className="space-y-2">
-            <label className="text-sm font-medium">Description (Optional)</label>
-            <Textarea value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} className="min-h-[100px]" />
+            <label htmlFor="experience-description" className="text-sm font-medium">What I did (optional)</label>
+            <p id="experience-description-note" className="text-xs text-muted-foreground">Two or three lines. Everyone who visits the site can read them.</p>
+            <Textarea id="experience-description" aria-describedby="experience-description-note" value={formData.description ?? ''} onChange={e => setFormData({ ...formData, description: e.target.value })} className="min-h-[100px]" />
           </div>
           <div className="space-y-2">
             <label className="text-sm font-medium">Display Order</label>

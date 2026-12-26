@@ -97,7 +97,7 @@ const travel = {
   travel_spots: [`Example Bakery ${LONG}`, 'Demo Museum'].map((name, i) => ({ ...own(), name, category: i ? 'sight' : 'food', city: 'Lisbon', lat: 38.7 + i / 100, lon: -9.14, link_url: null, planned_date: null, trip_id: i ? null : trips[0].id, visited: false })),
   travel_packing: ['Passport', `Shoes ${LONG}`].map((label, i) => ({ ...own(), label, trip_id: trips[0].id, inventory_id: null, packed: i === 0 })),
   travel_import_declined: [],
-  visited_cities: [['Lisbon', 'PT', 38.72, -9.14], ['Paris', 'FR', 48.86, 2.35], ['Geneva', 'CH', 46.2, 6.14]].map(([city_name, country_code, lat, lon], i) => ({ id: i + 1, city_name, country_code, lat, lon, dot_col: 60 + i, dot_row: 20 + i, created_at: NOW.toISOString() })),
+  visited_cities: [['Lisbon', 'PT', 38.72, -9.14], ['Paris', 'FR', 48.86, 2.35], ['Geneva', 'CH', 46.2, 6.14]].map(([city_name, country_code, lat, lon], i) => ({ id: i + 1, city_name, country_code, lat, lon, dot_col: 60 + i, dot_row: 20 + i, created_at: new Date(NOW.getTime() - 40 * 864e5).toISOString() })),
   visited_countries: [['PT', 'Portugal'], ['FR', 'France'], ['CH', 'Switzerland']].map(([country_code, country_name], i) => ({ id: i + 1, country_code, country_name, flag_url: null, created_at: NOW.toISOString() })),
 };
 
@@ -108,7 +108,12 @@ const ROWS = {
   movies: times(12, film), tv_shows: shows, tv_show_episodes: episodes,
   tv_show_seasons: shows.flatMap(row => row.tv_show_seasons.map(season => ({ ...season, tv_shows: row }))),
   inventory_items: plainRows('inventory_items', 9).map((row, i) => ({ ...row, category: EDC[i % 2], is_edc: true, is_wishlist: false, price: 1299.99 })),
-  books: plainRows('books').map(row => ({ ...row, category: 'completed', genre: 'Example genre' })),
+  books: plainRows('books').map((row, i) => ({ ...row, category: i ? 'completed' : 'reading', genre: 'Example genre' })),
+  site_content: [
+    ['experience', { title: 'Example engineer', company: 'Acme Robotics', location: 'London', start_date: 'Jan 2025', end_date: 'Present', employment_type: 'Contract', description: `Built the invented parts of a machine nobody has seen.\nTested ${LONG}.\nWrote it down.` }],
+    ['experience', { title: 'Sample analyst', company: 'Apex Aerospace', location: 'Leeds', start_date: 'Mar 2023', end_date: 'Dec 2024', employment_type: 'Full-time' }],
+    ['education', { degree: `Example degree in ${LONG}`, school: 'Sample University', location: 'York', start_date: 'Sep 2019', end_date: 'Jun 2022' }],
+  ].map(([section, metadata], order) => ({ key: `${section}_${order}`, section, metadata: { logo_url: '', ...metadata }, content: '', order, updated_at: NOW.toISOString() })),
   links: plainRows('links').map(row => ({ ...row, category: 'Websites' })),
 };
 export const rowsFor = table => ROWS[table] ?? (/^(finance_|admin_|site_|sync_|rate_|image_|link_checks|uk_|weekly_|watchlist_|viewing_|favourites|api_)/.test(table) ? [] : plainRows(table));

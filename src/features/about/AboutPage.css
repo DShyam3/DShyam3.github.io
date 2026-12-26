@@ -310,6 +310,60 @@
   color: hsl(var(--muted-foreground));
 }
 
+/* Lately: a list on a phone, one row where it fits. */
+.lately-row {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.5rem;
+  border-radius: var(--radius-2xl);
+  list-style: none;
+}
+
+.lately-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  height: 100%;
+  min-height: 2.75rem;
+  padding: 0.75rem;
+  border-radius: calc(var(--radius-2xl) - 0.5rem);
+}
+
+.lately-item:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lately-item:hover { background: hsl(var(--primary) / 0.08); }
+}
+
+.lately-label {
+  flex-shrink: 0;
+  max-width: 50%;
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+}
+
+.lately-value {
+  min-width: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: right;
+  color: hsl(var(--foreground));
+  overflow-wrap: anywhere;
+}
+
+@container (min-width: 40rem) {
+  .lately-row { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+  .lately-item { flex-direction: column; justify-content: flex-start; gap: 0.25rem; }
+  .lately-label { max-width: none; }
+  .lately-value { text-align: left; }
+}
+
 /* Fact cards: a short fact each, and a door into the section it comes from.
    A row to swipe on a phone, so six cards cost one card's height; a grid
    from 640px. */
@@ -575,6 +629,17 @@
   .about-timeline-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
   .about-pane .about-timeline-row { display: grid; grid-template-columns: 4rem minmax(0, 1fr); }
   .about-timeline-row .card-actions { grid-column: 2; margin-left: 0; }
+}
+
+/* What I did: under a role's details, or a third column beside them once a role has the whole width. */
+.about-timeline-row { flex-wrap: wrap; }
+.about-pane .about-role-notes { grid-column: 2; flex-basis: 100%; }
+
+@container (min-width: 52rem) {
+  .about-timeline-grid--notes { grid-template-columns: minmax(0, 1fr); }
+  .about-pane .about-timeline-grid--notes .about-timeline-row { grid-template-columns: 4rem minmax(0, 2fr) minmax(0, 3fr) auto; }
+  .about-pane .about-timeline-grid--notes .about-role-notes { grid-column: 3; }
+  .about-timeline-grid--notes .card-actions { grid-column: 4; }
 }
 
 /* Between cards once there is room, as `lg:gap-6` does elsewhere. Last, so it wins over the phone's 16px above. */

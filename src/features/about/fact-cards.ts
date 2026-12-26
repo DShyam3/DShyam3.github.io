@@ -102,3 +102,18 @@ export function currentRole<T extends RoleLike>(roles: T[]): T | null {
     .sort((a, b) => a.order - b.order)
     .find((role) => /^\s*(present|current|now)\s*$/i.test(role.end_date ?? '')) ?? null;
 }
+
+/** The row added last among those that match, or null. */
+export function newestOf<T extends { created_at: string }>(rows: readonly T[], match: (row: T) => boolean): T | null {
+  return rows.filter(match).reduce<T | null>((newest, row) => (newest && newest.created_at >= row.created_at ? newest : row), null);
+}
+
+/** How long a city is on the map before Home names it: a city added during a trip should not say where the owner is. */
+const CITY_WAIT_MS = 30 * 86_400_000;
+
+/** The city added to the map last, once it has been there 30 days. The map keeps no visit dates, so a longer stay is not caught. */
+export function latestCity<T extends { created_at: string | null }>(cities: readonly T[], now: Date): T | null {
+  const before = now.getTime() - CITY_WAIT_MS;
+  const settled = cities.filter((city): city is T & { created_at: string } => !!city.created_at && Date.parse(city.created_at) <= before);
+  return newestOf(settled, () => true);
+}

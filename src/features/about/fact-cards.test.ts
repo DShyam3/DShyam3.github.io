@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PLACES_FALLBACK_TOTAL } from '@/features/travel/memberships';
-import { currentRole, dayNumber, featuredFavourite, travelFacts, type FavouriteTitle } from './fact-cards';
+import { currentRole, dayNumber, featuredFavourite, latestCity, newestOf, travelFacts, type FavouriteTitle } from './fact-cards';
 
 const fav = (id: number, title: string, tmdb_id: number | null): FavouriteTitle => ({
   id, title, tmdb_id, poster: null, media_type: 'movie',
@@ -90,5 +90,29 @@ describe('currentRole', () => {
 
   it('is null when every role has ended or has no end date', () => {
     expect(currentRole([role(0, 'June 2026'), role(1, '')])).toBeNull();
+  });
+});
+
+describe('newestOf', () => {
+  it('takes the row added last among those that match', () => {
+    const rows = [
+      { id: 'a', kind: 'essay', created_at: '2026-01-02T00:00:00Z' },
+      { id: 'b', kind: 'essay', created_at: '2026-01-03T00:00:00Z' },
+      { id: 'c', kind: 'note', created_at: '2026-01-04T00:00:00Z' },
+    ];
+    expect(newestOf(rows, (row) => row.kind === 'essay')?.id).toBe('b');
+    expect(newestOf(rows, () => false)).toBeNull();
+  });
+});
+
+describe('latestCity', () => {
+  const now = new Date('2026-03-31T12:00:00Z');
+  const city = (name: string, created_at: string | null) => ({ name, created_at });
+
+  it('leaves out a city added in the last 30 days', () => {
+    const cities = [city('Exampleton', '2026-02-01T12:00:00Z'), city('Sampleville', '2026-03-01T12:00:01Z'), city('Testford', null)];
+    expect(latestCity(cities, now)?.name).toBe('Exampleton');
+    expect(latestCity(cities, new Date('2026-03-31T12:00:01Z'))?.name).toBe('Sampleville');
+    expect(latestCity(cities.slice(1), now)).toBeNull();
   });
 });
