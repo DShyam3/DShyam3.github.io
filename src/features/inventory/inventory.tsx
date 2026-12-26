@@ -6,6 +6,7 @@ import { uploadPhoto } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { EdcToolbarButton, EdcShowcase } from '@/features/inventory/edc/EdcShowcase';
 import { isInEdc } from '@/features/inventory/edc/categories';
+import { priceOf } from '@/lib/price';
 import { safeHref } from '@/lib/safe-url';
 import type { InventoryRow } from './types';
 import type { CollectionConfig } from '@/collections/types';
@@ -425,7 +426,13 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
       ],
       defaultValue: 'false',
     },
-    { name: 'price', label: 'Price', type: 'text', placeholder: '0.00' },
+    {
+      name: 'price',
+      label: 'Price',
+      type: 'text',
+      placeholder: '0.00',
+      clean: (value) => String(priceOf(value) ?? ''),
+    },
     { name: 'image', label: 'Image URL', type: 'image' },
     { name: 'link', label: 'Link', type: 'url' },
     { name: 'description', label: 'Description', type: 'textarea' },
@@ -438,11 +445,17 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     },
   ],
 
-  // The table's check constraint holds the same line.
-  validate: (values) =>
-    values.is_edc === 'true' && values.is_wishlist === 'true'
-      ? { is_edc: 'Wishlist items cannot be in your EDC' }
-      : null,
+  validate: (values) => {
+    const errors: Record<string, string> = {};
+    // The table's check constraint holds the same line.
+    if (values.is_edc === 'true' && values.is_wishlist === 'true') {
+      errors.is_edc = 'Wishlist items cannot be in your EDC';
+    }
+    if (priceOf(values.price ?? '') === undefined) {
+      errors.price = 'Enter a price in pounds, such as 1,299.00';
+    }
+    return Object.keys(errors).length ? errors : null;
+  },
 
   customToolbarActions: ({ allItems, filters, isAdmin, updateItem }) => {
     if (filters.category === 'edc') {

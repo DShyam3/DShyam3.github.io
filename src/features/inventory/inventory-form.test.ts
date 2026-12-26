@@ -12,6 +12,13 @@ describe('inventory form', () => {
     expect(keys).not.toContain('edc');
   });
 
+  it('saves a price typed with a pound sign or commas, and refuses what is not a price', () => {
+    const clean = field('price').clean!;
+    expect(['1,299', '£20', '£1,299.50', '0', ''].map((price) => clean(price, {}))).toEqual(['1299', '20', '1299.5', '0', '']);
+    expect(inventoryCollection.validate!({ price: '£20' })).toBeNull();
+    expect(inventoryCollection.validate!({ price: 'about 20' })).toHaveProperty('price');
+  });
+
   it('keeps a subcategory only under its own category', () => {
     const clean = field('subcategory').clean!;
     expect(clean('shoes', { category: 'wardrobe' })).toBe('shoes');
