@@ -2,7 +2,7 @@
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
-- Branch `claude/fix-watchlist-bugs`: WAT-F20 and WAT-F22 are built, committed and pushed there. Not merged, not live.
+- WAT-F20 and WAT-F22 are built and joined on `claude/elegant-mccarthy-x2jil7`. Not on `main`, not live.
 - WAT-B1 to WAT-B11 are fixed, on `main` and live since 2026-12-26, with `watchlist-cron-sync` deployed.
   **Its first nightly run on the new code is 06:00 to 06:20 UTC on 2026-12-27.**
 - WAT-F20 ships in this order, because the function and the site both read the new column:

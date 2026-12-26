@@ -3,11 +3,11 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 On `main` and live since 2026-12-26, with its migrations on hosted and `truelayer-sync` deployed. **No bank sync has run on the new code yet:** the first is the daily one at 05:00 UTC on 2026-12-27.
 
-FIN-F53 is on `claude/fix-finance-bugs`, pushed, **not merged to `main` and not live**. It has no migration and no function change.
+FIN-F53 is joined on `claude/elegant-mccarthy-x2jil7`, **not merged to `main` and not live**. It has no migration and no function change.
 
 ## Now
 - FIN-B1 to FIN-B24 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried) and FIN-B9 (a typed ISA figure, the owner's choice).
-- FIN-F53 (everything named opens) is built and committed on the branch, not merged. Its row is gone from PLAN; FEATURES and HISTORY hold the result.
+- FIN-F53 (everything named opens) is built, not on `main`. Its row is gone from PLAN; FEATURES and HISTORY hold the result.
 - Next: read that first sync's result, then FIN-F1, FIN-F2 and FIN-F3. FIN-F52 waits for the owner to agree it.
 
 ## Known limits
