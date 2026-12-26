@@ -50,18 +50,19 @@ export function DisplayModeProvider({ children }: { children: ReactNode }) {
     try { return localStorage.getItem(WIDE_STORAGE_KEY) === 'centered' ? 'centered' : 'auto'; } catch { return 'auto'; }
   });
   const [railCollapsed, setRailCollapsed] = useState(() => {
-    const fromUrl = parseStandaloneParam(search);
-    if (fromUrl !== null) return fromUrl;
+    const asked = parseStandaloneParam(search);
+    if (asked !== null) return asked;
     try { return localStorage.getItem(RAIL_STORAGE_KEY) === 'true'; } catch { return false; }
   });
   const [railCompact, setRailCompact] = useState(() => {
     try { return localStorage.getItem(RAIL_COMPACT_STORAGE_KEY) === 'true'; } catch { return false; }
   });
 
+  // On what the address asks for, not on every change to it: a filter must not hide a rail shown since.
+  const fromUrl = parseStandaloneParam(search);
   useEffect(() => {
-    const fromUrl = parseStandaloneParam(search);
     if (fromUrl !== null) setRailCollapsed(fromUrl);
-  }, [search]);
+  }, [fromUrl]);
 
   useEffect(() => {
     document.documentElement.dataset.display = largerDisplay ? 'larger' : 'standard';
