@@ -426,6 +426,11 @@ export default function Dev() {
                   </dd>
                 </div>
               </dl>
+              {inlineCapped && (
+                <p className="text-xs text-muted-foreground lg:col-span-12">
+                  Only the newest {USAGE_ROW_LIMIT.toLocaleString()} records are counted, so these figures and the chart leave out older calls.
+                </p>
+              )}
             </div>
           </section>
         )}
@@ -476,7 +481,6 @@ export default function Dev() {
           inlineTrafficQuery={inlineTrafficQuery}
           inlineSummary={inlineSummary}
           inlineChartPoints={inlineChartPoints}
-          cappedAt={inlineCapped ? USAGE_ROW_LIMIT : null}
         />
 
         {/* Full-width Expandable Logs & Debugger */}

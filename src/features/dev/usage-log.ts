@@ -37,7 +37,8 @@ export const fetchRecentLogRows = () => fetchLogRows(RECENT_LOG_LIMIT, false);
 export async function fetchUsageRows(sinceIso: string, providers: readonly string[] | null): Promise<UsageRow[]> {
   // Rows arriving mid-read push older ones into the next page, so drop repeats.
   const rows = new Map<number, UsageRow>();
-  for (let offset = 0; offset < USAGE_ROW_LIMIT; offset += PAGE_SIZE) {
+  // Count rows kept, not rows asked for: a repeat must not leave a cut-off read one short of the limit.
+  for (let offset = 0; rows.size < USAGE_ROW_LIMIT; offset += PAGE_SIZE) {
     let query = supabase.from('api_usage_events').select(BASE_USAGE_COLUMNS).gte('occurred_at', sinceIso);
     if (providers) query = query.in('provider', providers);
     const { data, error } = await query
@@ -49,5 +50,5 @@ export async function fetchUsageRows(sinceIso: string, providers: readonly strin
     for (const row of page) rows.set(row.id, row);
     if (page.length < PAGE_SIZE) break;
   }
-  return [...rows.values()];
+  return [...rows.values()].slice(0, USAGE_ROW_LIMIT);
 }

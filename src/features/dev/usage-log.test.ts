@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { USAGE_ROW_LIMIT, fetchErrorLogRows, fetchRecentLogRows, fetchUsageRows } from './usage-log';
 
 let total = 0;
+/** Rows each later page repeats, as when calls arrive mid-read. */
+let overlap = 0;
 const calls: Array<[string, ...unknown[]]> = [];
 const query = {
   gte: (...args: unknown[]) => record('gte', args),
@@ -9,8 +11,9 @@ const query = {
   // `total` rows behind a server that answers 1,000 at a time.
   range: (first: number, last: number) => {
     record('range', [first, last]);
-    const length = Math.max(0, Math.min(last + 1, total) - first);
-    return Promise.resolve({ data: Array.from({ length }, (_, i) => ({ id: first + i })), error: null });
+    const start = Math.max(0, first - overlap);
+    const length = Math.max(0, Math.min(start + (last - first) + 1, total) - start);
+    return Promise.resolve({ data: Array.from({ length }, (_, i) => ({ id: start + i })), error: null });
   },
   select: (...args: unknown[]) => record('select', args),
   neq: (...args: unknown[]) => record('neq', args),
@@ -30,6 +33,7 @@ vi.mock('@/integrations/supabase/client', () => ({ supabase: { from } }));
 
 beforeEach(() => {
   calls.length = 0;
+  overlap = 0;
   from.mockReset().mockReturnValue(query);
 });
 
@@ -60,5 +64,11 @@ describe('fetchUsageRows', () => {
     total = 12_000;
     expect(await fetchUsageRows('2026-01-01T00:00:00Z', ['tmdb'])).toHaveLength(USAGE_ROW_LIMIT);
     expect(calls).toContainEqual(['in', 'provider', ['tmdb']]);
+  });
+
+  it('still reaches the limit when pages repeat rows', async () => {
+    total = 12_000;
+    overlap = 3;
+    expect(await fetchUsageRows('2026-01-01T00:00:00Z', null)).toHaveLength(USAGE_ROW_LIMIT);
   });
 });

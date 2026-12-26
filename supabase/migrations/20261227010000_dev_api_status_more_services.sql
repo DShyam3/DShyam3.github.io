@@ -15,7 +15,7 @@ BEGIN
     IF (SELECT public.is_admin()) IS NOT TRUE THEN
         RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
     END IF;
-    IF jsonb_typeof(p_groups) IS DISTINCT FROM 'array' OR jsonb_array_length(p_groups) > 32
+    IF jsonb_typeof(p_groups) IS DISTINCT FROM 'array' OR jsonb_array_length(p_groups) > 20
         OR EXISTS (
             SELECT 1 FROM jsonb_array_elements(p_groups) AS g(providers)
             WHERE jsonb_typeof(g.providers) <> 'array' OR jsonb_array_length(g.providers) > 12

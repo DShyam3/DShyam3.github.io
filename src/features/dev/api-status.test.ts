@@ -232,6 +232,8 @@ describe('get_api_status', () => {
     const maxCards = Number(sql.match(/jsonb_array_length\(p_groups\) > (\d+)/)?.[1]);
     const maxProviders = Number(sql.match(/jsonb_array_length\(g\.providers\) > (\d+)/)?.[1]);
     expect(SERVICES.length).toBeLessThanOrEqual(maxCards);
+    // Each card can return 50 rows, and one response holds 1,000.
+    expect(maxCards * 50).toBeLessThanOrEqual(1000);
     expect(Math.max(...SERVICES.map((svc) => svc.providers.length))).toBeLessThanOrEqual(maxProviders);
   });
 });
