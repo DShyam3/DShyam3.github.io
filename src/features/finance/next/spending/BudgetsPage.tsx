@@ -234,7 +234,7 @@ export default function BudgetsPage() {
             state: { words: { query: '', category: groupPick(key, budgetCategories, budgets), shop: null, profile: profileId } satisfies PaymentWords },
           })}
         >{label}</TitleLink><span className="text-sm font-normal tabular-nums text-muted-foreground">{groupNote(key, group)}</span></h2>
-        <ul className="-mb-3 mt-1">
+        <ul className="-mb-3 mt-4">
           {withGoals && <GoalsRow goals={goals} total={goalsBudget} unknown={noGoals} open={open.has(GOALS)} onToggle={() => show(GOALS, !open.has(GOALS))} />}
           {group.map(row => {
             const { category } = row;

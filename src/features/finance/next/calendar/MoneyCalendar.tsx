@@ -185,7 +185,7 @@ export function MoneyCalendar({ today, only, unavailable }: {
             </MonthHead>
             {/* On a phone the words have a line of their own, one long, so longer ones do not push the month down. */}
             <p className="flex flex-col items-start [@container(min-width:40rem)]:flex-row [@container(min-width:40rem)]:items-baseline [@container(min-width:40rem)]:gap-2">
-              <Press to={totalTo} className={cn(LINK, 'gap-1 text-foreground')}>
+              <Press to={totalTo} className={cn(LINK, 'mt-0 gap-1 text-foreground')}>
                 <AnimatedNumber value={total.amount} format={GBP} className={cn(FIGURE, 'text-2xl')} />
                 {totalTo && <><span className="sr-only">, open {month < thisMonth ? 'its payments' : 'Bills'}</span><Leading /></>}
               </Press>
