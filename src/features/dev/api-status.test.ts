@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   RANGE_MS,
+  SERVICES,
   callBuckets,
   debugHint,
   describeResult,
@@ -221,5 +223,15 @@ describe('debugHint', () => {
       .toContain('Rate limit');
     expect(debugHint({ outcome: 'error', status_code: null, duration_ms: 15_000, source: 'edge', provider: 'omdb' }, 15_000))
       .toContain('timeout');
+  });
+});
+
+describe('get_api_status', () => {
+  it('takes every card and its providers', () => {
+    const sql = readFileSync('supabase/schemas/03_api_usage.sql', 'utf8');
+    const maxCards = Number(sql.match(/jsonb_array_length\(p_groups\) > (\d+)/)?.[1]);
+    const maxProviders = Number(sql.match(/jsonb_array_length\(g\.providers\) > (\d+)/)?.[1]);
+    expect(SERVICES.length).toBeLessThanOrEqual(maxCards);
+    expect(Math.max(...SERVICES.map((svc) => svc.providers.length))).toBeLessThanOrEqual(maxProviders);
   });
 });
