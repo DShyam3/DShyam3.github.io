@@ -8,8 +8,8 @@ App folder: `src/features/dev/`.
 
 ## Next, in order
 
-1. **DEV-B3**, apply its migration to the live database. Until then the live status cards all fail. No site deploy is needed.
-2. **DEV-F1**, scheduled jobs. A sync that quietly stops is found by luck today.
+1. **DEV-F1**, scheduled jobs. A sync that quietly stops is found by luck today.
+2. **DEV-F2** to **DEV-F4**.
 
 ## Bugs
 
