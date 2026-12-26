@@ -29,8 +29,19 @@ App folder: `src/features/books/`.
 
 ## How the shelf looks
 
-For BOO-F10. The owner's references are [Stripe Press](https://stripe.press) and [this video](https://youtu.be/_h4xPzU_dAQ).
-No agent has seen either yet: look at both before drawing.
+For BOO-F10. The owner's references: [Stripe Press](https://stripe.press), seen 2026-12-26 at laptop and phone size,
+and Verso by Elizabeth Ma ([video](https://youtu.be/_h4xPzU_dAQ)), known only from its page: a home-made reading library
+where a book is pulled off the shelf by its spine. Ask the owner for screenshots of Verso before drawing.
+
+What to take from Stripe Press:
+
+- **The book being read** floats large and tilted, spine and page edges showing, over a quiet painted scene.
+- **The rest** stand as a row of spines on plain paper with soft shadows. The nearest one rises above its neighbours.
+- **Titles** run along the top in large serif letters: the chosen one upright, its neighbours slanted and fading out.
+- **Small labels** in typewriter letters and square brackets, "[ FULL CATALOGUE ]". The site's Space Mono does this already.
+- On a phone the same thing works with one book filling the screen.
+
+How ours works:
 
 - Spines stacked or standing, in the cover's own colours, with title and author set along them. Thickness follows the
   pages; a book with no page count gets a middling one.

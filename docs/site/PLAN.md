@@ -93,7 +93,7 @@ choice. The rest are suggestions, not agreed.
 
 | App | The one idea | Learn from |
 |---|---|---|
-| Books | A shelf of real spines (BOO-F10) | Stripe Press |
+| Books | A shelf of real spines (BOO-F10) | Stripe Press, Verso |
 | Travel | A passport of stickers (TRA-F26) | Airported |
 | Watchlist | A wall of posters, and a ticket stub for each film seen | Letterboxd, Mubi |
 | Recipes | An index card or cookbook page: one large picture, wide margins | Mela, printed cookbooks |
