@@ -106,8 +106,8 @@ export function LogStreamPanel({
   sessionSamples,
   selectedService,
   onSelectService,
-  loading,
-  error,
+  errorsQuery,
+  recentQuery,
   nowMs,
 }: {
   errorRows: readonly UsageRow[];
@@ -115,8 +115,8 @@ export function LogStreamPanel({
   sessionSamples: readonly ClientUsageSample[];
   selectedService: ServiceId | 'all';
   onSelectService: (id: ServiceId | 'all') => void;
-  loading: boolean;
-  error: boolean;
+  errorsQuery: { isPending: boolean; isError: boolean };
+  recentQuery: { isPending: boolean; isError: boolean };
   nowMs: number;
 }) {
   const [mode, setMode] = useChoice<LogMode>('calls', ['all', 'session'], 'errors');
@@ -126,9 +126,12 @@ export function LogStreamPanel({
 
   const rawRows = useMemo<UnifiedLogRow[]>(() => {
     if (mode === 'errors') return errorRows.map(toUnifiedFromUsage);
-    if (mode === 'all') return recentRows.slice(0, 60).map(toUnifiedFromUsage);
+    if (mode === 'all') return recentRows.map(toUnifiedFromUsage);
     return sessionSamples.map(toUnifiedFromSession);
   }, [mode, errorRows, recentRows, sessionSamples]);
+
+  // "This tab" is held in memory, so it has nothing to wait for.
+  const modeQuery = mode === 'errors' ? errorsQuery : mode === 'all' ? recentQuery : null;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -227,13 +230,13 @@ export function LogStreamPanel({
       </div>
 
       {/* Log stream */}
-      {loading && mode !== 'session' ? (
+      {modeQuery?.isPending ? (
         <div className="space-y-2" aria-hidden="true">
           <Skeleton className="h-12 w-full rounded-xl" />
           <Skeleton className="h-12 w-full rounded-xl" />
           <Skeleton className="h-12 w-full rounded-xl" />
         </div>
-      ) : error && mode !== 'session' ? (
+      ) : modeQuery?.isError ? (
         <p role="alert" className="rounded-xl bg-destructive/10 p-4 text-xs text-destructive">
           Could not load log stream.
         </p>

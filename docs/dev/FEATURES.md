@@ -33,6 +33,14 @@ and Call log lists recorded calls. The API and range filters apply to Overview a
 Call log. The This tab view lists the latest 30 calls this browser tab made, with no
 filter.
 
+The Logs & debugger panel on the main page has an All calls view. It lists the
+newest 60 recorded events, one call or batch each, whatever range the chart is
+on, so it does not show daily totals.
+
+The main page's 1h and 24h figures and chart read at most the newest 5,000
+records. When there are more, the calls figure shows a "+" and a note says older
+calls are left out.
+
 Every external call the site makes is counted. The page has cards for Book
 Catalogues, Streaming Availability (RapidAPI), News sources (LMArena, OpenRouter,
 Hugging Face, Epoch AI and the RSS feeds), Saved links and images, and Images and

@@ -98,6 +98,8 @@ GRANT EXECUTE ON FUNCTION "public"."get_active_rate_limits"() TO "service_role";
 
 -- Each Dev card supplies its providers. Take the newest 50 per provider
 -- using the provider/time index, then the newest 50 across each card.
+-- The bounds stop a runaway request: 20 cards of 50 rows is the 1,000 one response
+-- holds. api-status.test.ts fails if the cards outgrow them.
 CREATE OR REPLACE FUNCTION "public"."get_api_status"("p_groups" jsonb)
     RETURNS TABLE (
         id bigint, occurred_at timestamptz, provider text, endpoint text, source text,
@@ -110,7 +112,7 @@ BEGIN
     IF (SELECT public.is_admin()) IS NOT TRUE THEN
         RAISE EXCEPTION 'Forbidden' USING ERRCODE = '42501';
     END IF;
-    IF jsonb_typeof(p_groups) IS DISTINCT FROM 'array' OR jsonb_array_length(p_groups) > 12
+    IF jsonb_typeof(p_groups) IS DISTINCT FROM 'array' OR jsonb_array_length(p_groups) > 20
         OR EXISTS (
             SELECT 1 FROM jsonb_array_elements(p_groups) AS g(providers)
             WHERE jsonb_typeof(g.providers) <> 'array' OR jsonb_array_length(g.providers) > 12
