@@ -1,7 +1,7 @@
 /**
  * Marginal bands: the ranges of income across which every marginal rate is constant.
  *
- * Pure; see REHAUL_PLAN.md 7.I. Re-exported from `./uk-tax-calculator`.
+ * Pure; see docs/finance/PLAN.md 7.I. Re-exported from `./uk-tax-calculator`.
  */
 
 import {

@@ -12,7 +12,7 @@ For the design direction, component recipes and future page work, see
 | Colour tokens, shadows, radii (light + dark) | `src/index.css`, the `:root` and `.dark` blocks |
 | Tailwind's view of those tokens | `tailwind.config.ts` |
 | The card look: rounder corners and softer shadows on cards, dialogs and tooltips | `src/theme/cards.css` |
-| The dot-matrix look itself | `src/components/dot-matrix/` |
+| The dot-matrix look itself | `src/components/dot-matrix/`; the globe is `src/features/travel/globe/` |
 
 ## Fonts
 

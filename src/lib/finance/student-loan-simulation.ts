@@ -2,7 +2,7 @@
  * Month-by-month UK student loan simulator: draws down during study, then
  * repays (or doesn't) against salary, to clearance or write-off.
  *
- * Pure; see REHAUL_PLAN.md 7.I. No `new Date()` — every date, including
+ * Pure; see docs/finance/PLAN.md 7.I. No `new Date()` — every date, including
  * "today" for the today's-money figures, is an argument. All dates are
  * `YYYY-MM-DD` strings parsed from their parts (`new Date(y, m - 1, d)`),
  * never `new Date('YYYY-MM-DD')`, which parses as UTC and drifts a day either

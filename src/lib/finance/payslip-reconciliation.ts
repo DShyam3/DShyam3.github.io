@@ -3,7 +3,7 @@
  *
  * This deliberately does not create links. A bank's payment reference is not
  * reliable enough to be proof of employment, so the caller presents these
- * candidates for a person to confirm (REHAUL_PLAN.md 7.8).
+ * candidates for a person to confirm (docs/finance/HISTORY.md 7.8).
  */
 
 import type { Payslip } from './payslip';

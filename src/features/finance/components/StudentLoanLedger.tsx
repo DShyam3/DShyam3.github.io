@@ -13,7 +13,7 @@ import { formatWholeGBP } from '@/features/finance/utils/calculations';
 import { studentLoanLedger, type StudentLoanSimResult } from '@/lib/finance';
 import { QUIET } from '../next/loan/bits';
 import { signed, taxYearLabel } from '../next/loan/loan-model';
-import { PillSwitch } from './PillSwitch';
+import { PillSwitch } from '@/components/shared/PillSwitch';
 
 const VIEWS = [
   { key: 'month', label: 'By month' },

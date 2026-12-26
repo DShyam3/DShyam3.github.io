@@ -26,7 +26,7 @@ import {
   type YearSliceKey,
   type YearTimeUnit,
   type YearTotal,
-} from '@/lib/year-hours';
+} from './year-hours';
 
 /** Whole hours with a thousands separator: 8,760. */
 const wholeHours = (hours: number) => Math.round(hours).toLocaleString('en-GB');

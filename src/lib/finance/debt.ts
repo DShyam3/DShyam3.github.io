@@ -1,5 +1,5 @@
 /**
- * Debt labels and balance projection. Pure; see REHAUL_PLAN.md 7.I and 7.N.
+ * Debt labels and balance projection. Pure; see docs/finance/PLAN.md 7.I and 7.N.
  *
  * `projectDebtBalance` used to read `new Date()` internally, which made it
  * untestable and its output dependent on when it ran. The current year is now
@@ -49,7 +49,7 @@ export const STUDENT_LOAN_WRITE_OFF_YEARS: Record<StudentLoanPlanKey, number> = 
  *
  * A single `interestRate` cannot describe a two-year fix reverting to a
  * standard variable rate, a tracker following base rate, or Plan 2's
- * income-linked scale (REHAUL_PLAN.md 7.N). A list of these can.
+ * income-linked scale (docs/finance/HISTORY.md 7.N). A list of these can.
  */
 export interface RatePeriod {
   /** ISO date the rate takes effect. */
@@ -59,7 +59,7 @@ export interface RatePeriod {
 }
 
 /**
- * A real observed balance for a debt on a known date (REHAUL_PLAN.md 7.N).
+ * A real observed balance for a debt on a known date (docs/finance/HISTORY.md 7.N).
  *
  * Each row is an anchor. Projection runs forward from the latest anchor
  * rather than from a floating, mutable `balance`.

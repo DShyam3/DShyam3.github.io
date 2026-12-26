@@ -4,7 +4,7 @@ import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { Button } from '@/components/ui/button';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PillSwitch } from '@/features/finance/components/PillSwitch';
+import { PillSwitch } from '@/components/shared/PillSwitch';
 import type { ClientUsageSample } from '@/integrations/supabase/api-usage-fetch';
 import { useChoice } from '@/hooks/useChoice';
 import { formatRelativeTime } from '@/lib/format-date';

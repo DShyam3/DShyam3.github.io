@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Pencil, Route, Trash2, Upload } from 'lucide-react';
-import { BoardingPass } from '@/components/ui/boarding-pass';
+import { BoardingPass } from './boarding-pass';
 import { Button } from '@/components/ui/button';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
 import { formatDate } from '@/lib/format-date';

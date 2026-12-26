@@ -10,7 +10,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
+import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { useTMDB } from '@/features/watchlist/useTMDB';
 import type { RecentDiscoverAnswer } from '@/features/watchlist/useDiscovery';
 

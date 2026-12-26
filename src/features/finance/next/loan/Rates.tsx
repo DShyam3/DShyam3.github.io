@@ -4,7 +4,7 @@ import { formatGBP, formatWholeGBP } from '@/features/finance/utils/calculations
 import type { StudentLoanPlanKey } from '@/lib/finance';
 import { UK_TAX_YEAR_LABEL } from '@/lib/finance/uk-tax-core';
 import { cn } from '@/lib/utils';
-import { PillSwitch } from '../../components/PillSwitch';
+import { PillSwitch } from '@/components/shared/PillSwitch';
 import { PublishedRates } from '../../components/PublishedRates';
 import { useStudentLoanRules } from '../../useStudentLoanRules';
 import { pathForIncome } from '../income/paths';

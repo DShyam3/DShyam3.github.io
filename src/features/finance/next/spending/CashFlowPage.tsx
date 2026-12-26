@@ -12,7 +12,8 @@ import { pathForTab } from '../../surfaces';
 import { useSpendingLedger } from '../../useSpendingLedger';
 import { PageHead } from '../PageHead';
 import { paymentMonths } from './activity-model';
-import { CARD, Seg, SEG_BAR, SEG_BOX, SEG_ON, Tile } from '../ui';
+import { CARD, Seg, Tile } from '../ui';
+import { SEG_BAR, SEG_BOX, SEG_ON } from '@/components/shared/segments';
 import {
   cashRange, changePercent, chartColumns, foldPayers, monthCauses, ownMoneyMoved, payerShares,
   spendBetween, spendRows, toCashRows, yearBefore, type RangeMode, type SpendRow,

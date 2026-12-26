@@ -14,7 +14,8 @@ import {
   type BookingKind,
 } from './leave-model';
 import { useBookLeave, type LeaveLock } from './useBookLeave';
-import { Label, SEG_OFF, SEG_ON } from '../ui';
+import { Label } from '../ui';
+import { SEG_OFF, SEG_ON } from '@/components/shared/segments';
 
 const KINDS: { key: BookingKind; label: string }[] = [
   { key: 'holiday', label: 'Leave' },

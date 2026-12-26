@@ -14,30 +14,32 @@ import type { AppManifest, AppRouteBinding } from './types';
  * cost a network round trip each on first visit, so keeping them in the entry
  * chunk makes switching between collections instantaneous).
  */
-import Index from '@/pages/Index';
-import Inventory from '@/pages/Inventory';
-import Links from '@/pages/Links';
-import Projects from '@/pages/Projects';
-import Books from '@/pages/Books';
-import Beliefs from '@/pages/Beliefs';
-import Thoughts from '@/pages/Thoughts';
-import Inspiration from '@/pages/Inspiration';
-import Photos from '@/pages/Photos';
-import Articles from '@/pages/Articles';
-import Recipes from '@/pages/Recipes';
-import WatchlistNews from '@/pages/WatchlistNews';
-const WatchlistFacts = lazy(() => import('@/pages/WatchlistFacts'));
+import Index from '@/features/about/AboutPage';
+// Travel's styles load here, not with its page: the shared theme must come after them, or ties go the other way.
+import '@/features/travel/TravelPage.css';
+import Inventory from '@/features/inventory/InventoryPage';
+import Links from '@/features/links/LinksPage';
+import Projects from '@/features/projects/ProjectsPage';
+import Books from '@/features/books/BooksPage';
+import Beliefs from '@/features/beliefs/BeliefsPage';
+import Thoughts from '@/features/thoughts/ThoughtsPage';
+import Inspiration from '@/features/inspiration/InspirationPage';
+import Photos from '@/features/photos/PhotosPage';
+import Articles from '@/features/articles/ArticlesPage';
+import Recipes from '@/features/recipes/RecipesPage';
+import WatchlistNews from '@/features/watchlist/pages/WatchlistNews';
+const WatchlistFacts = lazy(() => import('@/features/watchlist/pages/WatchlistFacts'));
 
 /** Heavy feature apps stay code-split and are prefetched on idle by `useSiteWarmup`. */
 const Travel = lazy(() => import('@/features/travel/TravelPage'));
-const YearInHours = lazy(() => import('@/pages/YearInHours'));
-const MoneyHub = lazy(() => import('@/pages/MoneyHub'));
+const YearInHours = lazy(() => import('@/features/thoughts/YearInHoursPage'));
+const MoneyHub = lazy(() => import('@/features/thoughts/MoneyHubPage'));
 const Watchlist = lazy(() => import('@/features/watchlist/WatchlistPage'));
-const WatchlistFavourites = lazy(() => import('@/pages/WatchlistFavourites'));
-const WatchlistFinished = lazy(() => import('@/pages/WatchlistFinished'));
-const WatchlistDiary = lazy(() => import('@/pages/WatchlistDiary'));
-const WatchlistFranchises = lazy(() => import('@/pages/WatchlistFranchises'));
-const Dev = lazy(() => import('@/pages/Dev'));
+const WatchlistFavourites = lazy(() => import('@/features/watchlist/pages/WatchlistFavourites'));
+const WatchlistFinished = lazy(() => import('@/features/watchlist/pages/WatchlistFinished'));
+const WatchlistDiary = lazy(() => import('@/features/watchlist/pages/WatchlistDiary'));
+const WatchlistFranchises = lazy(() => import('@/features/watchlist/pages/WatchlistFranchises'));
+const Dev = lazy(() => import('@/features/dev/DevPage'));
 const News = lazy(() => import('@/features/news/NewsPage'));
 
 /**

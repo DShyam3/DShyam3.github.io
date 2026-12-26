@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils';
 import { useFinanceData } from '../FinanceDataContext';
 import { BEFORE_FROM, datedPoints, milestoneLabel, monthYear, plural, pounds, spacedMilestones, splitWords } from '../next/accounts/accounts-model';
 import { ShareBar } from '../next/links/pieces';
-import { CARD, FIGURE, Seg, SEG_BOX } from '../next/ui';
+import { CARD, FIGURE, Seg } from '../next/ui';
+import { SEG_BOX } from '@/components/shared/segments';
 import { formatWholeGBP } from '../utils/calculations';
 
 /** How many monthly points each range shows: the month or year before, and now. */

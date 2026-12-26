@@ -2,7 +2,7 @@
  * The only path to the finance-documents bucket.
  *
  * One module rather than scattered `supabase.storage.from(...)` calls, so the
- * transport can move if Supabase is ever self-hosted (REHAUL_PLAN.md 7.I), and
+ * transport can move if Supabase is ever self-hosted (docs/finance/PLAN.md 7.I), and
  * so the rules below are applied everywhere rather than at each call site.
  *
  * The bucket is private. Nothing here produces a public URL — reads go through

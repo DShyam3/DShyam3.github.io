@@ -54,7 +54,7 @@ import { WatchlistCard } from '@/features/watchlist/components/WatchlistCard';
 import { CardGrid } from '@/components/shared/CardGrid';
 import { useDockedDetailOpen } from '@/contexts/WorkspaceInspectorContext';
 import { TmdbSearchDialog } from '@/features/watchlist/components/TmdbSearchDialog';
-import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
+import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   LIBRARY_TYPE_OPTIONS,

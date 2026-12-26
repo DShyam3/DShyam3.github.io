@@ -3,7 +3,7 @@
  *
  * A payslip from a payroll system carries a text layer, so this is extraction
  * rather than recognition — no OCR, no model, no upload. The file is read in
- * the tab it was chosen in and never leaves it (REHAUL_PLAN.md 7.P).
+ * the tab it was chosen in and never leaves it (docs/finance/HISTORY.md 7.P).
  *
  * pdf.js is imported lazily: it is the largest dependency in the project and
  * nobody opening the Income surface should pay for it until they pick a file.

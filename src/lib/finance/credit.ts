@@ -1,7 +1,7 @@
 /**
  * UK credit-bureau score bands.
  *
- * Pure; see REHAUL_PLAN.md 7.I. No colours here: those are the page's business.
+ * Pure; see docs/finance/PLAN.md 7.I. No colours here: those are the page's business.
  * Each list runs worst to best, and bureaus do not all use five bands.
  */
 

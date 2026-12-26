@@ -1,7 +1,7 @@
 /**
  * Pure domain logic for category rules.
  *
- * Rules over rows (REHAUL_PLAN.md 7.P, 7.I):
+ * Rules over rows (docs/finance/HISTORY.md 7.P, 7.I):
  * - No model output in arithmetic or categorization paths.
  * - Rules are applied at read time; user-modified transactions are never overridden.
  * - First matching rule wins.

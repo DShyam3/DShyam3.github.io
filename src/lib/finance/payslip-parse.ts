@@ -4,7 +4,7 @@
  * A payslip from a payroll system is a digital PDF with a text layer already
  * in it, so this is parsing rather than recognition: `pdf.js` hands over the
  * text, and what is left is finding the labels. No model, no network, no OCR
- * (REHAUL_PLAN.md 7.P).
+ * (docs/finance/HISTORY.md 7.P).
  *
  * Pure and line-oriented. Payslip layouts differ wildly in *arrangement* but
  * agree closely on *wording*, because the labels are largely dictated by what

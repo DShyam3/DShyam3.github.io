@@ -2,7 +2,7 @@
 // node --experimental-strip-types scripts/backfill-books.mjs input.json output.json
 import { readFile, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
-import { bookshopLinks, completeBookMetadata, isConfidentBookMatch, searchOpenLibrary } from '../src/lib/book-metadata.ts';
+import { bookshopLinks, completeBookMetadata, isConfidentBookMatch, searchOpenLibrary } from '../src/features/books/book-metadata.ts';
 
 const [inputPath, outputPath, mode] = process.argv.slice(2);
 if (mode && mode !== '--title-only') throw new Error('Unknown lookup mode.');

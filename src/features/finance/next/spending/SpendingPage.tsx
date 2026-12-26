@@ -13,7 +13,8 @@ import { useThings } from '../links/context';
 import { MonthBars, PRESS, ShareBar, ThingFace, ThingName } from '../links/pieces';
 import { categoryKey, keyOf, monthName } from '../links/things';
 import { PageHead } from '../PageHead';
-import { CARD, FIGURE, LINK, Seg, SEG_BOX, STACK } from '../ui';
+import { CARD, FIGURE, LINK, Seg, STACK } from '../ui';
+import { SEG_BOX } from '@/components/shared/segments';
 import {
   ADDRESS_PARTS, filterAddress, filterPayments, guessedCategories, monthRange, paymentMonths, wholeMonth, wholeYear, yearRange,
   type PaymentFilter,

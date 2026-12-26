@@ -3,7 +3,7 @@ import { Check, Search, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
-import { PillSwitch } from '@/features/finance/components/PillSwitch';
+import { PillSwitch } from '@/components/shared/PillSwitch';
 import { cn } from '@/lib/utils';
 import { loadCountriesJson, type CountryEntry } from './useContinentMap';
 

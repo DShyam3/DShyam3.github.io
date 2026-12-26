@@ -1,16 +1,17 @@
 # Portable App Starter Template
 
-Develop any standalone page and drop it into the suite in two steps:
+Develop any standalone page and drop it into the suite in three steps:
 
-1. **Copy this template** to `src/apps/<your-app>/<YourApp>.tsx` (or anywhere under `src/pages/` or `src/features/`).
-2. **Register it once** in `src/apps/portable.tsx`:
+1. **Copy this template** to `src/features/<your-app>/<YourApp>Page.tsx`.
+2. **Write what it does and what is next** in `docs/<your-app>/FEATURES.md` and `PLAN.md`, and add it to the table in `docs/README.md`. Use the app's `id` as both folder names.
+3. **Register it once** in `src/apps/portable.tsx`:
 
 ```tsx
 import { lazy } from 'react';
 import { SFSparkles } from '@/components/ui/sf-symbols';
 import { definePortableApp } from './types';
 
-const MyApp = lazy(() => import('./my-app/MyApp'));
+const MyApp = lazy(() => import('@/features/my-app/MyAppPage'));
 
 export const PORTABLE_APPS = [
   definePortableApp({

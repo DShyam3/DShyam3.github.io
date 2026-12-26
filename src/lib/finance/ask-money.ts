@@ -4,7 +4,7 @@
  * Answers common plain-English questions directly from local rows with zero
  * AI API key and zero hallucinated arithmetic. Designed so an optional LLM
  * layer (llm.ts) can sit on top later for open-ended phrasing without ever
- * computing numbers itself (REHAUL_PLAN.md 7.P).
+ * computing numbers itself (docs/finance/HISTORY.md 7.P).
  */
 
 import { merchantSpendByYear, type MerchantSpendRow } from './merchant-spend';

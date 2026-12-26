@@ -18,7 +18,8 @@ import { removeHolidayWithBirthdayRestoration, type UserHoliday } from '@/lib/fi
 import { createBuyLeaveCostModel, getNormalizedHolidays } from '../../finance-calcs';
 import { useFinanceData } from '../../FinanceDataContext';
 import { buildHolidayEntriesForBridge, workingDaysIn } from '../../surfaces/tax-income-helpers';
-import { CARD, Label, SEG_BOX, SEG_OFF, SEG_ON } from '../ui';
+import { CARD, Label } from '../ui';
+import { SEG_BOX, SEG_OFF, SEG_ON } from '@/components/shared/segments';
 import { BookLeaveSheet } from './BookLeaveSheet';
 import { useAskedToAdd } from '../add/useAskedToAdd';
 import { LeaveYear } from './LeaveYear';

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { supabaseTableQuery } from '@/hooks/useSupabaseTable';
 import { collectionQuery } from '@/collections/useCollection';
-import { inventoryCollection } from '@/collections/inventory';
+import { inventoryCollection } from '@/features/inventory/inventory';
 import { BENCHMARK_IDS, type AiModelRow, type ArenaScoreRow, type BenchmarkId } from './ai-catalogue';
 
 export interface HeadlineRow {

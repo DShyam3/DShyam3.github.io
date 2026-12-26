@@ -163,7 +163,7 @@ const sitePlugin = (): Plugin => {
 };
 
 /** Chunks of the Watchlist's pages, which reopen offline. */
-const OFFLINE_MODULES = /\/src\/(features\/watchlist\/|pages\/Watchlist)/;
+const OFFLINE_MODULES = /\/src\/features\/watchlist\//;
 /** Small public files a Watchlist page draws: platform logos and the app icons. */
 const FONT_FILE = /\.(woff2?|ttf|otf)$/;
 const OFFLINE_PUBLIC = ["platform-logos", "manifest.webmanifest", "favicon.ico", "icon-192.png", "apple-touch-icon.png"];

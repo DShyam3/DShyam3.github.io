@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Cpu } from 'lucide-react';
-import { PillSwitch } from '@/features/finance/components/PillSwitch';
+import { PillSwitch } from '@/components/shared/PillSwitch';
 import { useChoice, useShown } from '@/hooks/useChoice';
 import { cn } from '@/lib/utils';
 import {

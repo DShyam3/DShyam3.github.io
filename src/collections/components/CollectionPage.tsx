@@ -29,7 +29,7 @@ interface CollectionPageProps<T extends CollectionRow, R> {
 
 /**
  * The whole page for any collection: header, filter bar, count, add button,
- * grid, footer. Pages in src/pages/ become a one-line render of this.
+ * grid, footer. Each list app's page (src/features/<app>/) is a one-line render of this.
  *
  * An admin-only collection (Beliefs) is gated here, before the page and its
  * query mount: the database refuses that read to anyone else, so a visitor

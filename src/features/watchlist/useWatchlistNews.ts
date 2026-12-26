@@ -53,7 +53,7 @@ export interface PinnedTitle {
 }
 
 /**
- * The pinned title for the countdown widget (REHAUL_PLAN.md 8.C). Nothing in
+ * The pinned title for the countdown widget (docs/watchlist/HISTORY.md 8.A-C). Nothing in
  * the app sets `pinned` yet and nothing enforces a single one, so this takes
  * one row from each table and prefers the show.
  */
@@ -411,7 +411,7 @@ export const watchlistEventsQuery = (windowDays = WATCHLIST_EVENTS_WINDOW_DAYS) 
 
 /**
  * Platform and status changes from `public.watchlist_events`
- * (REHAUL_PLAN.md 8.C-bis), newest first, over the last `windowDays` days.
+ * (docs/watchlist/HISTORY.md 8.A-C), newest first, over the last `windowDays` days.
  * Fetched over the widest window the Updates control offers (30 days) and
  * filtered client-side by `filterUpdatesByWindow`, so switching "This
  * week"/"Past month" never refetches. The table is written by a trigger on

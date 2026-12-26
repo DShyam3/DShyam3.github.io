@@ -1,7 +1,7 @@
 /**
  * Pure finance domain logic: no React, no Supabase, no DOM.
  *
- * This boundary is location-independent by design (REHAUL_PLAN.md 7.I) — the
+ * This boundary is location-independent by design (docs/finance/PLAN.md 7.I) — the
  * same modules run in the browser today and in a server process if the site
  * ever moves off GitHub Pages. Nothing here may import from `features/`.
  */

@@ -2,7 +2,7 @@ import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAx
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { InfoTip } from '@/components/ui/info-tip';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PillSwitch } from '@/features/finance/components/PillSwitch';
+import { PillSwitch } from '@/components/shared/PillSwitch';
 import type { summarise } from '@/features/dev/api-status';
 import { BucketTooltip } from '@/features/dev/BucketTooltip';
 import { OUTCOME_SERIES, type ChartPoint, type InlineRange } from '@/features/dev/usage-chart';

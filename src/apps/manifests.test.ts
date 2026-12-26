@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { SFSparkles } from '@/components/ui/sf-symbols';
 import {
@@ -6,6 +7,7 @@ import {
   resolveAppByPath,
 } from './manifests';
 import { definePortableApp } from './types';
+import { ALL_APP_MANIFESTS } from './useActiveApp';
 
 describe('app manifests registry', () => {
   it('declares unique ids, basePaths, names, and brand-agnostic descriptions', () => {
@@ -28,6 +30,12 @@ describe('app manifests registry', () => {
         expect(app.description.toLowerCase()).not.toContain('dhyan');
       }
     }
+  });
+
+  it('gives every app its own code folder, feature list and plan', () => {
+    const missing = ALL_APP_MANIFESTS.flatMap(({ id }) =>
+      [`src/features/${id}`, `docs/${id}/FEATURES.md`, `docs/${id}/PLAN.md`]).filter((path) => !existsSync(path));
+    expect(missing).toEqual([]);
   });
 
   it('resolves exact, nested, trailing-slash, and mixed-case paths', () => {

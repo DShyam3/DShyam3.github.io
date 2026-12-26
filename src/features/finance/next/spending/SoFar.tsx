@@ -14,7 +14,8 @@ import { axisMoney, moneyTicks } from '../income/overview-model';
 import { ThingName } from '../links/pieces';
 import { categoryKey } from '../links/things';
 import { dayLabel, signedGBP } from '../today/today-model';
-import { CARD, Seg, SEG_BOX } from '../ui';
+import { CARD, Seg } from '../ui';
+import { SEG_BOX } from '@/components/shared/segments';
 
 /** This month as it goes: the pace of spending against the usual one, and which categories moved. */
 export function SoFar({ today }: { today: string }) {

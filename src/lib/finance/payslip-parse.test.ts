@@ -467,7 +467,7 @@ describe('parsePayslipText — salary sacrifice into a scheme other than pension
 // Invented figures. Other deductions are never derived: a gap between gross,
 // net and the named deductions is left for checkPayslip to report, because
 // the parser cannot tell a genuinely "other" deduction from a named one it
-// failed to label (REHAUL_PLAN.md 7.P; see the note in payslip-parse.ts).
+// failed to label (docs/finance/HISTORY.md 7.P; see the note in payslip-parse.ts).
 describe('parsePayslipText — no other-deductions plug', () => {
   const unlabelled = (label: string, amount: string) => `
 Pay Day 10/03/2026

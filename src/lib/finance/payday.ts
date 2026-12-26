@@ -1,5 +1,5 @@
 /**
- * When pay actually lands. Pure; see REHAUL_PLAN.md 7.I.
+ * When pay actually lands. Pure; see docs/finance/PLAN.md 7.I.
  *
  * UK employers pay on the last working day on or before the scheduled date, so
  * a payday falling on a weekend or bank holiday moves *backwards*.

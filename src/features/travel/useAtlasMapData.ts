@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { MapWorldHub } from '@/components/dot-matrix/routeOverlay';
+import type { MapWorldHub } from '@/features/travel/globe/routeOverlay';
 import type { JourneyLeg } from './JourneyMap';
 import type { useTravelJournal } from './useTravelJournal';
 import {

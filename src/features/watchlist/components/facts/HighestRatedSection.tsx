@@ -2,7 +2,7 @@ import { Film, Star, Tv } from 'lucide-react';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { PosterCarousel } from '@/features/watchlist/components/PosterCarousel';
 import { ImdbLogo, MetacriticLogo, RottenTomatoesLogo, TmdbLogo } from '@/features/watchlist/components/ScoreLogos';
-import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
+import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { type CoolFactsRatingSource, type RatedHighlight } from '@/features/watchlist/cool-facts';
 import { useChoice } from '@/hooks/useChoice';
 import { cn } from '@/lib/utils';

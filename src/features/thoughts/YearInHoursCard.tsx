@@ -4,7 +4,7 @@ import {
   HOURS_IN_YEAR,
   yearHours,
   type YearSliceKey,
-} from '@/lib/year-hours';
+} from './year-hours';
 
 export const YEAR_IN_HOURS_PATH = '/thoughts/year-in-hours';
 

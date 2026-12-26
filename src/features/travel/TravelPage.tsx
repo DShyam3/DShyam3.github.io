@@ -44,10 +44,9 @@ import {
     TRANSPORT_LABELS,
     useAirportCoords,
 } from './travel-routes';
-import type { RouteHit } from '@/components/dot-matrix/routeOverlay';
+import type { RouteHit } from '@/features/travel/globe/routeOverlay';
 import { useWorldPorts } from './world-hubs';
 import { cityIdentity, cityKeyPoint, type CityIdentity, type TravelItinerary, type TravelTransportKind } from './journal-types';
-import '@/pages/Index.css';
 
 /** The slice of restcountries.com's shape that `public/countries.json` is read for. */
 interface RestCountry {
@@ -198,7 +197,7 @@ const TravelContent = ({ owner }: { owner: string | null }) => {
         return point && { ...point, countryCode: selectedCity.country_code };
     }, [selectedCity, visitedCities]);
 
-    // Keep a usable map when the shell is wide but short. Matches Index.css.
+    // Keep a usable map when the shell is wide but short. Matches TravelPage.css.
     const stacked = !useMediaQuery('(min-width: 1024px) and (min-height: 720px)');
     const [mapSize, setMapSize] = useChoice('map', ['wide'], '');
     const wideMap = mapSize === 'wide';

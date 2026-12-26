@@ -2,7 +2,7 @@
  * Student loan simulation ledger, anchor-to-date balance walk, and payslip
  * deduction helpers.
  *
- * Pure; see REHAUL_PLAN.md 7.I. Re-exported from `./student-loan`.
+ * Pure; see docs/finance/PLAN.md 7.I. Re-exported from `./student-loan`.
  */
 
 import { epochDay, toISODate } from './dates';

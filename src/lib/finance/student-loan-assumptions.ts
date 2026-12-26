@@ -2,7 +2,7 @@
  * UK student loan assumptions, published rate schedules, interest rate
  * calculation, and tax-year income helpers.
  *
- * Pure; see REHAUL_PLAN.md 7.I. Re-exported from `./student-loan`.
+ * Pure; see docs/finance/PLAN.md 7.I. Re-exported from `./student-loan`.
  */
 
 import type { StudentLoanPlanKey } from './debt';

@@ -4,7 +4,7 @@
  *
  * Both were closures inside FinancePage over `settings` and the bank-holiday
  * list, which is why Home and Income could not be pulled apart
- * (REHAUL_PLAN.md 7.2c-i). Taking their inputs as arguments makes them
+ * (docs/finance/HISTORY.md 7.2c-i). Taking their inputs as arguments makes them
  * ordinary functions any surface can call.
  *
  * They live beside the feature rather than in `lib/finance` because they read

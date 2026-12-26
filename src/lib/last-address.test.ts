@@ -80,7 +80,7 @@ describe('what is kept', () => {
   });
 
   it('knows every view choice a page keeps in the address', () => {
-    const files = import.meta.glob<string>('/src/{pages,features,collections}/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
+    const files = import.meta.glob<string>('/src/{features,collections}/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
     const keys = Object.values(files).flatMap((file) => [...file.matchAll(/use(?:Choice|Shown)(?:<[^(]*>)?\(\s*'([^']+)'/g)].map((found) => found[1]));
     expect(keys.length).toBeGreaterThan(30);
     expect(keys.filter((key) => !viewOf('/', `?${key}=x`))).toEqual([]);

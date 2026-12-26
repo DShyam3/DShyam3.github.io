@@ -2,7 +2,7 @@
  * In-browser personal transaction classifier.
  *
  * Learns locally from the profile's already-categorised rows -- zero external
- * APIs, zero network calls, zero PII leaving the browser (REHAUL_PLAN.md 7.I,
+ * APIs, zero network calls, zero PII leaving the browser (docs/finance/PLAN.md 7.I,
  * 7.P). It guesses from two kinds of evidence only:
  *
  *  1. The merchant's own history, when its rows agree.

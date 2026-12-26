@@ -4,7 +4,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { DotMatrixText } from '@/components/dot-matrix/DotMatrixText';
 import { CategoryBar } from '@/components/ui/bar-list';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PillSwitch } from '@/features/finance/components/PillSwitch';
+import { PillSwitch } from '@/components/shared/PillSwitch';
 import { useChoice, useShown } from '@/hooks/useChoice';
 import { formatRelativeTime } from '@/lib/format-date';
 import { safeHref } from '@/lib/safe-url';

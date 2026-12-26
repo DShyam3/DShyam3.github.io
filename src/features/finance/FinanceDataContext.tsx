@@ -2,7 +2,7 @@
  * The finance data layer: everything loaded from Supabase, and the two
  * functions that load and save it.
  *
- * Split out of FinancePage (REHAUL_PLAN.md 7.2b) so the five surfaces can
+ * Split out of FinancePage (docs/finance/HISTORY.md 7.2b) so the five surfaces can
  * become separate components without passing two dozen props through each
  * one. Only *data* lives here -- dialog flags, filters and hover state stay
  * with whichever surface owns them.
@@ -592,7 +592,7 @@ function useProvideFinanceData() {
    *
    * A figure that is wrong for a few hundred milliseconds is still a figure
    * someone can read, and a wrong number looks exactly like a right one
-   * (REHAUL_PLAN.md Part 0.5). Nothing should query these tables before the
+   * (AGENTS.md, How AI is used in this project). Nothing should query these tables before the
    * profile is known, so this is an invariant rather than a condition: the
    * effect below waits for `profileId`, and a future caller that forgets gets
    * a loud failure instead of quietly mixing two ledgers.

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 import { franchiseStarted, type EntryState, type OrderEntryView, type OrderView } from '@/features/watchlist/franchise';
-import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
+import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { WatchedWhenMenu } from '@/features/watchlist/components/WatchedWhenMenu';
 import { useDismissedKeys } from '@/features/watchlist/useDismissedSuggestions';
 import type { WatchedWhen } from '@/features/watchlist/watched-when';

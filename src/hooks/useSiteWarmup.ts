@@ -3,7 +3,7 @@ import { useIsRestoring, useQueryClient, type FetchQueryOptions } from '@tanstac
 import { useAuth } from '@/contexts/AuthContext';
 import { collections } from '@/collections/registry';
 import { collectionQuery } from '@/collections/useCollection';
-import { favouriteTitlesQuery } from '@/components/home/FactCards';
+import { favouriteTitlesQuery } from '@/features/about/FactCards';
 import { sectionChunks } from '@/features/finance/section-chunks';
 import { tabFromPath } from '@/features/finance/surfaces';
 import { bankSyncLogQuery } from '@/features/finance/useBankSyncLog';
@@ -39,9 +39,9 @@ import { supabaseTableQuery } from './useSupabaseTable';
 
 import { hasRoute } from '@/apps/manifests';
 import { useActiveApp } from '@/apps/useActiveApp';
-import { inventoryCollection } from '@/collections/inventory';
+import { inventoryCollection } from '@/features/inventory/inventory';
 import type { InventoryRow } from '@/features/inventory/types';
-import { linkChecksQuery } from '@/collections/components/LinkCheckStatus';
+import { linkChecksQuery } from '@/features/links/LinkCheckStatus';
 import { newsQueries } from '@/features/news/useNewsData';
 import { isInEdc } from '@/features/inventory/edc/categories';
 import { siteQueue, type Task } from './site-queue';
@@ -94,13 +94,13 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
     const read = (options: FetchQueryOptions): Task => () => client.prefetchQuery({ ...options, meta: { ...options.meta, warm: true } });
     const chunks: Record<string, Task[]> = {
       '/watchlist/library': [() => import('@/features/watchlist/WatchlistPage')],
-      '/watchlist/favourites': [() => import('@/pages/WatchlistFavourites')],
-      '/watchlist/finished': [() => import('@/pages/WatchlistFinished')],
-      '/watchlist/diary': [() => import('@/pages/WatchlistDiary')],
-      '/watchlist/franchises': [() => import('@/pages/WatchlistFranchises')],
-      '/watchlist/facts': [() => import('@/pages/WatchlistFacts')],
-      '/thoughts/year-in-hours': [() => import('@/pages/YearInHours'), () => import('@/features/thoughts/YearInHours')],
-      '/thoughts/money-hub': [() => import('@/pages/MoneyHub'), () => import('@/features/thoughts/MoneyHub')],
+      '/watchlist/favourites': [() => import('@/features/watchlist/pages/WatchlistFavourites')],
+      '/watchlist/finished': [() => import('@/features/watchlist/pages/WatchlistFinished')],
+      '/watchlist/diary': [() => import('@/features/watchlist/pages/WatchlistDiary')],
+      '/watchlist/franchises': [() => import('@/features/watchlist/pages/WatchlistFranchises')],
+      '/watchlist/facts': [() => import('@/features/watchlist/pages/WatchlistFacts')],
+      '/thoughts/year-in-hours': [() => import('@/features/thoughts/YearInHoursPage'), () => import('@/features/thoughts/YearInHours')],
+      '/thoughts/money-hub': [() => import('@/features/thoughts/MoneyHubPage'), () => import('@/features/thoughts/MoneyHub')],
     };
     const library = [read(watchlistLibraryQuery), read(watchlistRatingsQuery)];
     const parts = read(collectionPartsQuery);
@@ -117,7 +117,7 @@ export function useSiteWarmup(requestFinance: (requested: boolean) => void) {
         () => import('@/features/travel/TravelPage'),
         read(visitedCountriesQuery), read(visitedCitiesQuery),
         read(travelJournalQuery(userId, owner)),
-        () => import('@/components/dot-matrix/DotMatrixGlobe').then(m => m.warmGlobeData()),
+        () => import('@/features/travel/globe/DotMatrixGlobe').then(m => m.warmGlobeData()),
       ],
       '/watchlist': [
         ...library,

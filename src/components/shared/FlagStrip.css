@@ -1,0 +1,19 @@
+/* FlagStrip: a row of small overlapping flags (About's travel card, folded continents). */
+.flag-strip {
+  display: flex;
+  align-items: center;
+}
+
+.flag-strip img {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 0.85rem;
+  object-fit: cover;
+  border-radius: calc(var(--radius) * 0.25);
+  background: hsl(var(--muted));
+  box-shadow: 0 0 0 1.5px hsl(var(--card));
+}
+
+.flag-strip img + img {
+  margin-left: -0.25rem;
+}

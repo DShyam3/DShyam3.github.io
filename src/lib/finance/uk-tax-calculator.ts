@@ -2,7 +2,7 @@
  * Public facade for the UK income tax, National Insurance, student loan,
  * pension, and child-benefit calculator.
  *
- * Pure; see REHAUL_PLAN.md 7.I.
+ * Pure; see docs/finance/PLAN.md 7.I.
  */
 
 export {

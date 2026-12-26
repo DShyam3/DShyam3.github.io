@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { MerchantAvatar } from '../../components/MerchantAvatar';
 import { ShowFiguresButton } from '../../components/ShowFiguresButton';
 import { poundsOf } from '../../utils/calculations';
-import { SEG_BOX, SEG_OFF, SEG_ON } from '../ui';
+import { SEG_BOX, SEG_OFF, SEG_ON } from '@/components/shared/segments';
 
 export const KINDS: Record<Membership['type'], string> = { points: 'Points', miles: 'Miles', cashback: 'Cashback', perks: 'Perks' };
 

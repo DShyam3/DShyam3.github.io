@@ -19,7 +19,8 @@ import { addOwnLogo, MERCHANT_LOGOS_QUERY_KEY, ownLogoKeys, removeOwnLogo, useMe
 import { useReviewShortcuts } from '../../useReviewShortcuts';
 import { formatGBP } from '../../utils/calculations';
 import { PageHead } from '../PageHead';
-import { CARD, LINK, Seg, SEG_BAR } from '../ui';
+import { CARD, LINK, Seg } from '../ui';
+import { SEG_BAR } from '@/components/shared/segments';
 import { OWN_MONEY } from './categories';
 import { CategorySelect, useCategoryOptions } from './CategorySelect';
 import { choicesFor, likeOf, logoPrompt, rulesByUse, shopOfKey, shopsWithoutLogo, type ShopWithoutLogo, type UnfiledShop } from './review-model';

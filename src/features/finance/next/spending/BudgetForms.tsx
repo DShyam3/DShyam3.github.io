@@ -14,7 +14,8 @@ import type { BudgetCategory, BudgetItem } from '../../finance-types';
 import { useFinanceData } from '../../FinanceDataContext';
 import { formatGBP, getCategoryDefaultEmoji } from '../../utils/calculations';
 import { BOX, Field, More } from '../form';
-import { Seg, SEG_BOX } from '../ui';
+import { Seg } from '../ui';
+import { SEG_BOX } from '@/components/shared/segments';
 import { amountIn, asTyped, effectOf, EVERY_WEEKS, everyText, lineAmount, pounds, withCategory, withLine, type CategoryEdit, type LineEdit } from './budgets-model';
 
 export const GROUPS = [['needs', 'Needs'], ['wants', 'Wants'], ['savings', 'Put away']] as const;

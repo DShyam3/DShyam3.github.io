@@ -3,7 +3,7 @@
  * finance feature shares.
  *
  * Pulled out of FinancePage so the data provider and the surfaces can both
- * reach them without importing the page (REHAUL_PLAN.md 7.2b). Unlike
+ * reach them without importing the page (docs/finance/HISTORY.md 7.2b). Unlike
  * `lib/finance`, this module is finance-feature-specific and knows about the
  * seeded category presets, so it lives beside the feature rather than in lib.
  */
@@ -480,7 +480,7 @@ const SHIPPED_SAVINGS = new Set(DEFAULT_BUDGET_CATEGORIES.filter(cat => cat.grou
  *
  * These used to be closures inside FinancePage over `settings`, `bankAccounts`
  * and `recurrings`, which is why Budget and the dashboard could not be pulled
- * apart (REHAUL_PLAN.md 7.2c-i). A factory keeps the call sites reading exactly
+ * apart (docs/finance/HISTORY.md 7.2c-i). A factory keeps the call sites reading exactly
  * as they did while letting any surface build its own from the provider.
  */
 export const makeBudgetMath = (

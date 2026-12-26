@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowRight, Crosshair, Pause, Play, SkipBack, SkipForward, Square } from 'lucide-react';
-import { DotMatrixGlobe, type DotMatrixGlobeProps } from '@/components/dot-matrix/DotMatrixGlobe';
-import type { MapReplayLeg } from '@/components/dot-matrix/routeOverlay';
+import { DotMatrixGlobe, type DotMatrixGlobeProps } from '@/features/travel/globe/DotMatrixGlobe';
+import type { MapReplayLeg } from '@/features/travel/globe/routeOverlay';
 import { Button } from '@/components/ui/button';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { formatDate } from '@/lib/format-date';

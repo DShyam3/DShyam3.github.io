@@ -6,7 +6,7 @@
  * tax bands, and `projectDebtBalance` estimates the student loan repayment a
  * second time from the same inputs. Neither reads what was actually taken.
  * These are the real numbers, so they win wherever they exist
- * (REHAUL_PLAN.md 7.N, 7.P).
+ * (docs/finance/HISTORY.md 7.N, 7.P).
  *
  * Pure, like the rest of this directory. No clock, no Supabase, no React.
  */

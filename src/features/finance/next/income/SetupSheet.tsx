@@ -21,7 +21,8 @@ import type { FinanceSettings } from '../../finance-types';
 import { MINIMUM_LEAVE_BEFORE_BANK_HOLIDAYS, USUAL_BANK_HOLIDAYS } from './minimums-model';
 import { RateTables } from './RateTables';
 import { More } from '../form';
-import { Label, SEG_OFF, SEG_ON } from '../ui';
+import { Label } from '../ui';
+import { SEG_OFF, SEG_ON } from '@/components/shared/segments';
 
 const CHOICE = 'inline-flex min-h-11 flex-auto items-center justify-center whitespace-nowrap rounded-full px-1 text-sm sm:px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const SELECT = 'min-h-11 w-auto gap-2 rounded-lg text-sm text-foreground';

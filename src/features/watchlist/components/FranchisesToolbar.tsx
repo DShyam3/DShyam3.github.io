@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { NewOrderForm } from '@/features/watchlist/components/franchise/NewOrderForm';
-import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
+import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { LibrarySubNav, WatchlistNav } from '@/features/watchlist/components/WatchlistNav';
 import { createOrder } from '@/features/watchlist/viewing-orders-query';
 import { cn } from '@/lib/utils';

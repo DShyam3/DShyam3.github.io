@@ -1,13 +1,13 @@
-import { articlesCollection } from './articles';
-import { beliefsCollection } from './beliefs';
-import { booksCollection } from './books';
-import { inspirationsCollection } from './inspirations';
-import { inventoryCollection } from './inventory';
-import { linksCollection } from './links';
-import { photosCollection } from './photos';
-import { projectsCollection } from './projects';
-import { recipesCollection } from './recipes';
-import { thoughtsCollection } from './thoughts';
+import { articlesCollection } from '@/features/articles/articles';
+import { beliefsCollection } from '@/features/beliefs/beliefs';
+import { booksCollection } from '@/features/books/books';
+import { inspirationsCollection } from '@/features/inspiration/inspirations';
+import { inventoryCollection } from '@/features/inventory/inventory';
+import { linksCollection } from '@/features/links/links';
+import { photosCollection } from '@/features/photos/photos';
+import { projectsCollection } from '@/features/projects/projects';
+import { recipesCollection } from '@/features/recipes/recipes';
+import { thoughtsCollection } from '@/features/thoughts/thoughts';
 import type { CollectionConfig, CollectionRow } from './types';
 
 /**
@@ -17,8 +17,8 @@ import type { CollectionConfig, CollectionRow } from './types';
  * site list?" without opening the router or the nav component, and each entry
  * points at the single file that defines that collection end to end.
  *
- * Adding a collection: write `src/collections/<name>.tsx`, add it here, add a
- * route in App.tsx, and add the schema file in `supabase/schemas/`.
+ * Adding a collection: write `src/features/<app>/<name>.tsx`, add it here, add a
+ * manifest and route in `src/apps/`, and add the schema file in `supabase/schemas/`.
  *
  * The pages import their own config directly. The registry is read by Home,
  * the command palette and `useSiteWarmup`, which prefetches every collection listed here -- so a

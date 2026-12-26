@@ -1039,7 +1039,7 @@ REVOKE ALL ON TABLE "public"."finance_debts" FROM "anon";
 
 REVOKE ALL ON TABLE "public"."finance_truelayer_oauth_states" FROM "anon";
 
--- Phase 7.1 -- profiles. See REHAUL_PLAN.md 7.B.
+-- Phase 7.1 -- profiles. See docs/finance/HISTORY.md 7.B.
 
 ALTER TABLE ONLY "public"."finance_profiles"
     ADD CONSTRAINT "finance_profiles_pkey" PRIMARY KEY ("id");
@@ -1268,7 +1268,7 @@ REVOKE ALL ON TABLE "public"."finance_profile_transfers" FROM "authenticated";
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE "public"."finance_profile_transfers" TO "authenticated";
 
--- Phase 7.4 -- snapshots. See REHAUL_PLAN.md 7.D.
+-- Phase 7.4 -- snapshots. See docs/finance/HISTORY.md 7.D.
 --
 -- The pg_cron schedule that calls capture_finance_snapshots() lives in the
 -- migration, not here: cron jobs do not round-trip through the schema differ

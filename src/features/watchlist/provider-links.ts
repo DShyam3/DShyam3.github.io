@@ -8,7 +8,7 @@
  * site, built from the platform `sync-logic.ts` already resolves and the
  * title already stored. It lands a viewer one click from playing, but it
  * does not open the title itself -- do not describe it as doing so anywhere
- * this is surfaced (see REHAUL_PLAN.md 8.C).
+ * this is surfaced (see docs/watchlist/HISTORY.md 8.A-C).
  *
  * Keyed off the exact display names `PLATFORM_ALLOWLIST` in `sync-logic.ts`
  * produces. `'Online'` and anything not on that allowlist have no known

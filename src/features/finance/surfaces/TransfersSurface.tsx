@@ -1,5 +1,5 @@
 /**
- * Money moved between the people you track (REHAUL_PLAN.md 7.13).
+ * Money moved between the people you track (docs/finance/HISTORY.md 7.13).
  *
  * Sending £300 to a profile you also track has not left the household, so
  * counting it as spending on one side and income on the other overstates both.

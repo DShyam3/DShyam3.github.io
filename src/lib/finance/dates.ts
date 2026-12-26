@@ -2,7 +2,7 @@
  * Calendar arithmetic shared across the finance feature.
  *
  * Everything here is pure and framework-free: no React, no Supabase, no DOM.
- * That is deliberate — see REHAUL_PLAN.md 7.I. These modules run in the
+ * That is deliberate — see docs/finance/PLAN.md 7.I. These modules run in the
  * browser today and could run in a server process unchanged.
  */
 

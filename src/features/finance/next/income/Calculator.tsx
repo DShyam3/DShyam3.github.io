@@ -17,7 +17,8 @@ import {
 } from '@/lib/finance/uk-tax-calculator';
 import { cn } from '@/lib/utils';
 import { pathForIncome } from './paths';
-import { CARD, Label as Heading, LINK, Seg, SEG_BOX } from '../ui';
+import { CARD, Label as Heading, LINK, Seg } from '../ui';
+import { SEG_BOX } from '@/components/shared/segments';
 import { KeptChart } from './KeptChart';
 import {
   applyChange,

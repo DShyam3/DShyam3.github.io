@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
 import { AnimatedNumber } from '@/components/ui/animated-number';
-import { PillSwitch } from '@/features/finance/components/PillSwitch';
+import { PillSwitch } from '@/components/shared/PillSwitch';
 import {
   createSpring,
   isSpringSettled,

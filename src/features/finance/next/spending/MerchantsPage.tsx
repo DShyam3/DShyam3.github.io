@@ -21,7 +21,8 @@ import { pathForIncome } from '../income/paths';
 import { useThings } from '../links/context';
 import { keyOf } from '../links/things';
 import { PageHead } from '../PageHead';
-import { CARD, LINK, Seg, SEG_BOX } from '../ui';
+import { CARD, LINK, Seg } from '../ui';
+import { SEG_BOX } from '@/components/shared/segments';
 
 const FIRST_ROWS = 10;
 const MORE_ROWS = 50;

@@ -4,7 +4,7 @@ import { Briefcase, Landmark, LayoutDashboard, Plus, Receipt, Target } from 'luc
 import { tabLink } from '@/hooks/useScrollPlace';
 import { useStretchyIndicator } from '@/lib/motion/useStretchyIndicator';
 import { cn } from '@/lib/utils';
-import { SEG_BAR, SEG_OFF } from '../next/ui';
+import { SEG_BAR, SEG_OFF } from '@/components/shared/segments';
 import { sectionChunks } from '../section-chunks';
 import { pathForSurface, pathForTab, SURFACES, type SurfaceKey } from '../surfaces';
 

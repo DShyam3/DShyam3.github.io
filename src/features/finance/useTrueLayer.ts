@@ -2,7 +2,7 @@
  * The TrueLayer connection: status, connect, disconnect and sync.
  *
  * Both the Home and Wealth surfaces offer a "Sync Bank" control, so this was
- * the last thing keeping them tied to FinancePage (REHAUL_PLAN.md 7.2c-i). As
+ * the last thing keeping them tied to FinancePage (docs/finance/HISTORY.md 7.2c-i). As
  * a hook backed by a shared React Query entry, every mounted surface reads the
  * same cached connection status without firing duplicate `check_connection`
  * Edge Function calls on route or tab switches.

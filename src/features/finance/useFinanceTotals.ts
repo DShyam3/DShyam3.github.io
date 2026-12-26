@@ -2,7 +2,7 @@
  * Every derived figure the finance surfaces share.
  *
  * These were plain consts in FinancePage, which is why Home and Income could
- * not be split out (REHAUL_PLAN.md 7.2c-i): each read a handful, so each would
+ * not be split out (docs/finance/HISTORY.md 7.2c-i): each read a handful, so each would
  * have needed them as props. As a hook, every surface builds its own from the
  * provider and none takes a prop for a number it can derive.
  *

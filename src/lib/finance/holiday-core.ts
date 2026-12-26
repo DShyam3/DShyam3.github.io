@@ -1,7 +1,7 @@
 /**
  * Annual-leave arithmetic and the shorthand used to enter it.
  *
- * Pure; see REHAUL_PLAN.md 7.I. Leave is entered as day shorthand — "3", or
+ * Pure; see docs/finance/PLAN.md 7.I. Leave is entered as day shorthand — "3", or
  * "12-16", or "3 + 12-16" — which these functions parse, count and format.
  */
 

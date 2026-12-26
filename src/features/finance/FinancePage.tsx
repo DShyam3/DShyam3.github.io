@@ -131,7 +131,7 @@ function FinanceView() {
   } = useFinanceData();
 
   // The visible section comes from the URL, not from state: a surface is a
-  // route (REHAUL_PLAN.md 7.C), so a view is linkable and the back button
+  // route (docs/finance/HISTORY.md 7.C), so a view is linkable and the back button
   // works.
   const navigate = useNavigate();
   const { pathname } = useLocation();

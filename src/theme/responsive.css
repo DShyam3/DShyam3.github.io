@@ -100,7 +100,7 @@
    columns fit with a useful height. The height floor is what keeps a short
    laptop window from pinning a map with no room left for the list; below it,
    or narrower, the page stacks in the card's scroll like any other.
-   Index.css uses the same query for Travel's own columns -- keep them equal. */
+   TravelPage.css uses the same query for Travel's own columns -- keep them equal. */
 @media (min-width: 1024px) and (min-height: 600px) {
   .app-frame[data-layout="workspace"] { overflow: hidden; display: flex; flex-direction: column; }
 }
@@ -437,7 +437,7 @@ html[data-wide-mode="centered"] {
 
 /* Travel: the list keeps a fixed track and the map takes the rest. Capping the
    list item instead left its 30% track full width, an empty band beside it.
-   The height guard keeps the stacked layout Index.css gives short windows. */
+   The height guard keeps the stacked layout TravelPage.css gives short windows. */
 @media (min-width: 2200px) and (min-height: 720px) {
   html:not([data-wide-mode="centered"]) .travel-layout {
     grid-template-columns: 26rem minmax(0, 1fr);

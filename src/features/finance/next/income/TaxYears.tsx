@@ -10,7 +10,8 @@ import { formatGBP, formatWholeGBP } from '../../utils/calculations';
 import { pathForIncome } from './paths';
 import { RateTables } from './RateTables';
 import { cellText, paidYears, rateYears, sameSalaryYears, type TakeYear } from './tax-years-model';
-import { CARD, LINK, Seg, SEG_BOX, STACK } from '../ui';
+import { CARD, LINK, Seg, STACK } from '../ui';
+import { SEG_BOX } from '@/components/shared/segments';
 
 const WIDE = 'hidden [@container(min-width:38rem)]:table-cell';
 /** Read again in the opened year, so a phone leaves them out of the row. */

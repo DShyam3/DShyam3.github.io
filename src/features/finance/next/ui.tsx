@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SEG_OFF, SEG_ON } from '@/components/shared/segments';
 
 /** The pieces the finance pages share. */
 
@@ -14,10 +15,6 @@ export const STACK = 'flex min-w-0 flex-col gap-4 [container-type:inline-size] l
 export const LINK = '-my-2 inline-flex min-h-11 items-center rounded-full text-sm font-medium text-muted-foreground underline-offset-4 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 /** The headline figure of a card. */
 export const FIGURE = 'break-words font-medium tracking-tight tabular-nums';
-
-/** A row of choices: in a card, and straight on the page. */
-export const SEG_BOX = 'flex gap-1 rounded-full bg-muted p-1';
-export const SEG_BAR = 'flex gap-1 rounded-full bg-card p-1 shadow-card';
 
 export function Label({ children }: { children: string }) {
   return <span className="text-sm text-muted-foreground">{children}</span>;
@@ -34,10 +31,6 @@ export function Tile({ label, value, detail, positive, tone }: { label: string; 
     </div>
   );
 }
-
-/** The chosen and the other choices in a row of them. */
-export const SEG_ON = 'bg-primary text-primary-foreground';
-export const SEG_OFF = 'text-muted-foreground [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground';
 
 /** One choice in a row of them; wrap the row in SEG_BOX or SEG_BAR. */
 export const Seg = ({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) => (

@@ -10,7 +10,7 @@ import { payslipMatchFingerprint } from '@/lib/finance/pay-received';
 import { pensionTypeOn } from '@/lib/finance/student-loan';
 import { cn } from '@/lib/utils';
 import { CARD, FIGURE, STACK, Tile } from '../ui';
-import { SegmentedControl } from '@/features/watchlist/components/SegmentedControl';
+import { SegmentedControl } from '@/components/shared/SegmentedControl';
 import { CareerGapRow, JobDialog, useCareer } from '../../components/EmploymentHistory';
 import { PayslipImportDialog } from '../../components/PayslipImportDialog';
 import { PayslipRescanDialog } from '../../components/PayslipRescanDialog';

@@ -2,7 +2,7 @@
  * Public facade for annual-leave arithmetic, UK bank holidays, and the
  * optimal annual-leave bridge planner.
  *
- * Pure; see REHAUL_PLAN.md 7.I.
+ * Pure; see docs/finance/PLAN.md 7.I.
  */
 
 export * from './holiday-core';

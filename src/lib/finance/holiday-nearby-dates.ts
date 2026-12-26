@@ -1,7 +1,7 @@
 /**
  * Suggests nearby dates that make a booked or planned holiday a better deal.
  *
- * Pure; see REHAUL_PLAN.md 7.I.
+ * Pure; see docs/finance/PLAN.md 7.I.
  */
 
 import { calendarParts, isoOfEpochDay } from './dates';

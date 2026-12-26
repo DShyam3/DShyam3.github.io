@@ -2,7 +2,7 @@
  * Public facade for the UK student loan simulator, assumptions, ledger, and
  * payslip deduction helpers.
  *
- * Pure; see REHAUL_PLAN.md 7.I.
+ * Pure; see docs/finance/PLAN.md 7.I.
  */
 
 export {

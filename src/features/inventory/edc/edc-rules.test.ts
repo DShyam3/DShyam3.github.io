@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { inventoryCollection } from '@/collections/inventory';
+import { inventoryCollection } from '@/features/inventory/inventory';
 import type { InventoryRow } from '@/features/inventory/types';
 import { isInEdc } from './categories';
 

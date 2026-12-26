@@ -132,7 +132,7 @@ export const totalWatchedRuntime = (
         );
     }, 0);
 
-// ─── The News page (REHAUL_PLAN.md 8.C-bis) ────────────────────────────────
+// ─── The News page (docs/watchlist/HISTORY.md 8.A-C) ────────────────────────────────
 //
 // Grouping, premiere detection, sentence building and day-count formatting
 // for the News page. All pure and dependent only on their arguments -- "now"
@@ -333,7 +333,7 @@ const GENERIC_EPISODE_TITLE = /^Episode \d+$/i;
  * The line for one released episode in an Updates row: `S1E6 · Episode
  * title`, or just `S1E6` when the title is missing or generic. The date is
  * deliberately not part of this sentence -- the row's own date column
- * already shows it (REHAUL_PLAN.md 8.C-bis).
+ * already shows it (docs/watchlist/HISTORY.md 8.A-C).
  */
 export const releasedEpisodeSentence = (
     ep: Pick<RecentEpisodeCandidate, 'season_number' | 'episode_number' | 'episode_title'>,
@@ -346,7 +346,7 @@ export const releasedEpisodeSentence = (
 };
 
 /**
- * Groups recently-released episodes by show (REHAUL_PLAN.md 8.C-bis): the
+ * Groups recently-released episodes by show (docs/watchlist/HISTORY.md 8.A-C): the
  * unit of the Released Recently section is the show, never the episode, so a
  * show with three new episodes is one card, not three near-identical rows.
  * The card names only the latest episode -- no count -- and groups are
@@ -509,7 +509,7 @@ const announcementSentence = (batch: AnnouncementCandidate[], today: Date): stri
 };
 
 /**
- * Groups announced seasons/episodes by show (REHAUL_PLAN.md 8.C-bis): one
+ * Groups announced seasons/episodes by show (docs/watchlist/HISTORY.md 8.A-C): one
  * card per show, not one per row, built from the show's latest announcement
  * batch rather than a count -- see `isAnnouncement` and `announcementSentence`.
  * Season 0 (specials) is excluded here rather than upstream, so a show whose
@@ -613,7 +613,7 @@ const sortableInstant = (occurredAt: string): string =>
 /**
  * Merges the News page's three update sources -- recently released
  * episodes, platform/status changes and announcements -- into one feed,
- * newest first (REHAUL_PLAN.md 8.C-bis). Consumes each source's own grouped
+ * newest first (docs/watchlist/HISTORY.md 8.A-C). Consumes each source's own grouped
  * shape rather than re-deriving anything: `released` is
  * `groupRecentEpisodesByShow`'s output and `announcements` is
  * `groupAnnouncementsByShow`'s; only the platform/status events are raw,
@@ -704,7 +704,7 @@ const UPDATES_WINDOW_DAYS: Record<UpdatesWindow, number> = {
 /**
  * Keeps only the feed rows within the selected window, applied client-side to
  * a feed already fetched once over the widest window (30 days) so switching
- * "This week"/"This month" never refetches (REHAUL_PLAN.md 8.C-bis).
+ * "This week"/"This month" never refetches (docs/watchlist/HISTORY.md 8.A-C).
  * `occurredAt` may be a bare `YYYY-MM-DD` (a released episode's date) or a
  * full timestamp (an event's or an announcement's) -- only the calendar-day
  * prefix is compared, same as `relativeDay`.

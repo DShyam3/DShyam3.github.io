@@ -33,7 +33,7 @@ function parseAnimatedFigure(raw: string): {
  * The one number a surface exists to answer, above whatever it renders.
  *
  * Copilot and Treasury both open on a single figure with its evidence beneath,
- * rather than on a title and a table (REHAUL_PLAN.md 7.C). This is that.
+ * rather than on a title and a table (docs/finance/HISTORY.md 7.C). This is that.
  *
  * `tone` is deliberately not derived from the sign of the number. A negative
  * net worth is bad, a negative spend is good, and only the caller knows which.

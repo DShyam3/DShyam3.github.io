@@ -1,7 +1,7 @@
 /**
  * Types and label constants of the optimal annual-leave bridge planner.
  *
- * Pure; see REHAUL_PLAN.md 7.I.
+ * Pure; see docs/finance/PLAN.md 7.I.
  */
 
 import type { UkHolidayRegion } from './holiday-bank';

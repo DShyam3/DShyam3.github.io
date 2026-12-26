@@ -2,7 +2,7 @@
  * Optimal annual-leave bridge planner around UK bank holidays, weekends, and
  * birthday days off.
  *
- * Pure; see REHAUL_PLAN.md 7.I.
+ * Pure; see docs/finance/PLAN.md 7.I.
  */
 
 import { calendarParts, isoOfEpochDay } from './dates';

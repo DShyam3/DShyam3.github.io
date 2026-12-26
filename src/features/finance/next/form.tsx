@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import { SEG_BOX, SEG_OFF, SEG_ON } from './ui';
+import { SEG_BOX, SEG_OFF, SEG_ON } from '@/components/shared/segments';
 
 /**
  * The pieces of a card that adds or changes something. It asks only what

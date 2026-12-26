@@ -1,5 +1,5 @@
 /**
- * The five finance surfaces (REHAUL_PLAN.md 7.C), in menu order.
+ * The five finance surfaces (docs/finance/HISTORY.md 7.C), in menu order.
  *
  * Each surface is one item in the finance menu and each tab inside it a sub
  * tab. Spending has no row of them: its first tab is the page, and the others

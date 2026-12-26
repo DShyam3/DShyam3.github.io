@@ -3,7 +3,7 @@ import { InfoTip } from '@/components/ui/info-tip';
  * Import a folder of payslips at once.
  *
  * Every file is read in this tab: parsed by pdf.js, checked, and shown before
- * anything is written (REHAUL_PLAN.md 7.P). Nothing is sent to a model, and
+ * anything is written (docs/finance/HISTORY.md 7.P). Nothing is sent to a model, and
  * the PDFs are uploaded only as archives, only when you press import.
  *
  * The review step is the point. A parser that quietly wrote twenty rows would

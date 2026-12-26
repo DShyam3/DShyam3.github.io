@@ -1,7 +1,7 @@
 /**
  * Deterministic UK bank holiday computation and GOV.UK resolution helpers.
  *
- * Pure; see REHAUL_PLAN.md 7.I.
+ * Pure; see docs/finance/PLAN.md 7.I.
  */
 
 import { calendarParts, getDaysInMonth, isoOfEpochDay } from './dates';
