@@ -9,27 +9,14 @@ App folder: `src/features/travel/`.
 
 ## Next, in order
 
-1. **TRA-B1 to TRA-B4**: a backup that loses tracks, and cities left behind when a country goes.
-2. **TRA-B6** before anything is published: the bulk publish button shares notes.
-3. **TRA-F1 and TRA-F2**, which turn flights already imported into dated visits.
-4. **TRA-F3**, one backup for all of Travel.
+1. **TRA-F1 and TRA-F2**, which turn flights already imported into dated visits.
+2. **TRA-F3**, one backup for all of Travel.
 
 ## Bugs
 
-Found by reading the code on 2026-12-25. None is fixed. On that day no live row was affected by TRA-B2.
-
 | ID | Pri | Size | What goes wrong | Where and how |
 |---|---|---|---|---|
-| TRA-B1 | P1 | S | **A backup drops recorded GPS tracks.** The archive reads them, the restore does not | `journal-import.ts:292`. Add `track_points`, checked for count and range |
-| TRA-B2 | P1 | S | **Removing a country leaves its cities behind,** though the dialog says they go too | `TravelPage.tsx:167`, `useVisitedCountries.ts:63`. Delete the cities as well, or add a foreign key that does |
-| TRA-B3 | P1 | S | **A KML file with both points and a line adds the airports to the route**, so the distance is too long | `travel-tracks.ts:111`. Prefer `LineString` where there is one |
-| TRA-B4 | P1 | S | **"Clear track" keeps the track's distance** | `TravelItineraryDetail.tsx:150`, `useTravelJournal.ts:215` |
-| TRA-B5 | P2 | S | After publishing or changing a cover, further edits fail until a reload | `useTravelJournal.ts:109,240` |
-| TRA-B6 | P2 | S | **Privacy.** "Publish all completed flights" publishes their notes too, includes flights of private trips, has no undo, and hides errors | `TravelWrappedView.tsx:146` |
-| TRA-B7 | P2 | S | Trains and buses in a CSV are imported as flights | `journal-import.ts:78` |
-| TRA-B8 | P2 | M | The same flight from Flighty and from an `.ics` file is saved twice | `journal-import.ts:124,217` |
-| TRA-B9 | P3 | S | Adding or removing a place that fails says nothing | `TravelPage.tsx:410,603` |
-| TRA-B10 | P3 | S | A stay shows Departs and Arrives; "Goa" can be captioned Genova | `TravelItineraryDetail.tsx:60,84` |
+| TRA-B11 | P3 | S | A CSV with no Type column whose From and To are both three capital letters is still read as flights, so trains listed by station code need a Type column | `journal-import.ts`, `parseTravelCsv`. Compare the codes with the airport table |
 
 ## Features
 
@@ -37,7 +24,7 @@ Found by reading the code on 2026-12-25. None is fixed. On that day no live row 
 |---|---|---|---|---|
 | TRA-F1 | P1 | S | "Did this happen?" on a planned trip or flight whose date has passed | nothing |
 | TRA-F2 | P1 | M | Suggest dated city visits from flights, each confirmed by hand | the rule below: a night there makes it a visit |
-| TRA-F3 | P1 | M | One backup for all of Travel, with saved places and packing lists | TRA-B1 first |
+| TRA-F3 | P1 | M | One backup for all of Travel, with saved places and packing lists | nothing |
 | TRA-F18 | P2 | S | **"How I count"**: the owner's rules in a few words beside the country count, for visitors too. First rule: "Only if I slept there" | nothing |
 | TRA-F19 | P2 | S | For the owner, a list of counted countries whose dated visits show no night there, to keep or remove | a visit's dates; an undated one is never listed |
 | TRA-F20 | P2 | S | **Favourite places in one list**, food first, across every city, by kind and by city. Each city's journal has its own today | nothing |
@@ -88,7 +75,8 @@ Found by reading the code on 2026-12-25. None is fixed. On that day no live row 
 - One signed-in photo upload on the live site, checking the stored file has no location.
 - A published trip seen by a signed-out visitor: nothing is published yet.
 - Wheel and Safari trackpad pinch, hex zoom, names and globe on Safari and phones; signed-in import and saves;
-  the photo heatmap.
+  the photo heatmap; a real backup restore with a track against the real database; a real Flightradar24 or
+  FlightAware KML; a real Flighty file beside a real calendar; changing a cover photo then editing the old one.
 
 ## Where it is going
 
