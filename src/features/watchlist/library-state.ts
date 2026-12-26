@@ -1,4 +1,4 @@
-import type { WatchlistItem } from './watchlist-types';
+import type { Episode, WatchlistItem } from './watchlist-types';
 
 /**
  * Active is the default. Paused (series only) is a break: the show leaves
@@ -67,6 +67,7 @@ export function libraryStatus(item: WatchlistItem, today = new Date()): string {
 
 /** How far ahead a next episode counts as keeping up, rather than a break. */
 const KEEPING_UP_DAYS = 14;
+const keepingUpLimit = (today: Date) => isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + KEEPING_UP_DAYS));
 
 /** True when a TMDB date has come out by the local calendar day `date`. */
 const airedBy = (releaseDate: string | null | undefined, date: string) => !!releaseDate && releaseDate.slice(0, 10) <= date;
@@ -81,7 +82,7 @@ const airedBy = (releaseDate: string | null | undefined, date: string) => !!rele
  */
 function currentSeasons(item: WatchlistItem, today: Date): { midSeason: boolean; keptUp: NextRelease | null } {
   const date = isoDay(today);
-  const limit = isoDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() + KEEPING_UP_DAYS));
+  const limit = keepingUpLimit(today);
   let midSeason = false;
   let keptUp: NextRelease | null = null;
   for (const season of item.seasons ?? []) {
@@ -99,19 +100,49 @@ function currentSeasons(item: WatchlistItem, today: Date): { midSeason: boolean;
   return { midSeason, keptUp };
 }
 
-/**
- * Where a series between seasons picks up: the first season after the last
- * one with a watched episode that has an aired episode left, or failing that
- * the first season with one left. Null when nothing aired is left.
- */
-export function nextSeasonToWatch(item: WatchlistItem, today = new Date()): number | null {
-  const date = isoDay(today);
-  const seasons = (item.seasons ?? []).filter((season) => season.season_number > 0).sort((a, b) => a.season_number - b.season_number);
-  const left = seasons.filter((season) => season.episodes.some((episode) => !episode.watched && airedBy(episode.release_date, date)));
-  const lastWatched = Math.max(0, ...seasons.filter((season) => season.episodes.some((episode) => episode.watched)).map((season) => season.season_number));
-  return (left.find((season) => season.season_number > lastWatched) ?? left[0])?.season_number ?? null;
+type IsWatched = (season: number, episode: Episode) => boolean;
+const watchedFlag: IsWatched = (_season, episode) => !!episode.watched;
+
+/** The highest numbered season with a watched episode; 0 when none has one. */
+export function lastWatchedSeason(item: WatchlistItem, isWatched: IsWatched = watchedFlag): number {
+  return Math.max(0, ...(item.seasons ?? [])
+    .filter((season) => season.episodes.some((episode) => isWatched(season.season_number, episode)))
+    .map((season) => season.season_number));
 }
 
+/**
+ * The aired episode to watch next. A season under way comes first, going by the
+ * last season with a watched episode; then the first later season with an aired
+ * episode left; and only then a season skipped on the way, unless the season
+ * under way is being kept up with week by week. Null when there is nothing to
+ * watch now. Watch tonight, Your Week and the status pill all read this.
+ */
+export function nextEpisodeToWatch(
+  item: WatchlistItem,
+  today = new Date(),
+  isWatched: IsWatched = watchedFlag,
+): { season: number; episode: Episode } | null {
+  const date = isoDay(today);
+  const seasons = (item.seasons ?? []).filter((season) => season.season_number > 0).sort((a, b) => a.season_number - b.season_number);
+  const left = seasons.flatMap((season) => {
+    const [episode] = season.episodes
+      .filter((candidate) => !isWatched(season.season_number, candidate) && airedBy(candidate.release_date, date))
+      .sort((a, b) => a.episode_number - b.episode_number);
+    return episode ? [{ season: season.season_number, episode }] : [];
+  });
+  const last = lastWatchedSeason(item, isWatched);
+  const onward = left.find(({ season }) => season >= last);
+  if (onward) return onward;
+  const keepingUp = seasons.some((season) => season.season_number === last && season.episodes.some((episode) =>
+    !isWatched(last, episode) && !!episode.release_date && !airedBy(episode.release_date, date)
+    && episode.release_date.slice(0, 10) <= keepingUpLimit(today)));
+  return keepingUp ? null : left[0] ?? null;
+}
+
+/** The season `nextEpisodeToWatch` is in. */
+export function nextSeasonToWatch(item: WatchlistItem, today = new Date()): number | null {
+  return nextEpisodeToWatch(item, today)?.season ?? null;
+}
 
 /**
  * The one shelf a title sits on. Status is the primary axis; films and

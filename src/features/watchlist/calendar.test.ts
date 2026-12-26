@@ -52,6 +52,15 @@ describe('calendar episode plans', () => {
       { date: '2026-09-27', label: 'S1E1 · release date TBC' },
     ]);
   });
+  it('plans from the season under way, not one skipped before it', () => {
+    const run = show.seasons![0].episodes;
+    const skipped: WatchlistItem = { ...show, seasons: [{ season_number: 1, episodes: run }, { season_number: 2, episodes: run }] };
+    const plan = (watched: number) => buildCalendarEvents([weekly], [skipped], (_id, season, episode) => season === 2 && episode <= watched, today)
+      .map((event) => event.label.slice(0, 4));
+    expect(plan(3)).toEqual(['S2E4', 'S2E5', 'S2E6', 'S2E7', 'S2E8']);
+    // Up to date with it, and the next one airs on Sunday.
+    expect(plan(6)).toEqual(['S2E7', 'S2E8']);
+  });
   it('retains an explicit one-off date', () => {
     const events = buildCalendarEvents([{ ...weekly, mode: 'date', scheduledDate: '2027-03-02' }], [show], watchedThrough(8), today);
     expect(events).toMatchObject([{ date: '2027-03-02', label: 'One-off plan' }]);
@@ -87,6 +96,13 @@ describe('calendar release suggestions', () => {
     const events = buildCalendarEvents([weekly], [show, movie], watchedThrough(8), today);
     expect(events).toHaveLength(1);
     expect(events[0].item.category).toBe('Movies');
+  });
+  it('suggests a premiere once a one-off plan is in the past, and not before', () => {
+    const returning: WatchlistItem = { ...show, seasons: [{ season_number: 2, release_date: '2027-01-07', episodes: [] }] };
+    const suggested = (scheduledDate: string) => buildCalendarEvents([{ ...weekly, mode: 'date', scheduledDate }], [returning], watchedThrough(0), today)
+      .filter((event) => event.kind === 'suggestion').map((event) => event.label);
+    expect(suggested('2026-09-23')).toEqual(['Season 2 premiere']);
+    expect(suggested('2026-09-24')).toEqual([]);
   });
   it('omits unknown, invalid, past and already-watched premieres', () => {
     const invalid: WatchlistItem = { ...show, category: 'Movies', release_date: '2027-02-30' };
