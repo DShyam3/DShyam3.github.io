@@ -102,16 +102,24 @@ export function licenceName(licence: string | null, kind: LicenceKind): string {
   return LICENCE_NAMES[licence.toLowerCase()] ?? licence;
 }
 
+/** How a model was run (effort, thinking budget, precision, harness) or when it was cut: the same model at the same price. */
+const RUN_SUFFIX =
+  /^(?:(?:non-)?(?:thinking|reasoning)(?: \d+k)?|instant|minimal|low|medium|x?high|max|\d+k|preview|codex harness|nvfp4|bf16|fp\d+)$/;
+const DATE_SUFFIX = /^(?:[a-z]+ )?[\d-]{3,}$/;
+
 /**
  * A name reduced so the two sources agree: "Claude Opus 5.5 (High)" and
- * "Claude Opus 5.5" both become "claude opus 5 5". Reasoning-effort and date
- * suffixes in brackets, and "preview", are dropped.
+ * "Claude Opus 5.5" both become "claude opus 5 5". Only effort and date
+ * suffixes in brackets, and "preview", are dropped: anything else in brackets,
+ * such as "(Fast)", and a trailing "+", is a different model with its own price.
  */
 export function modelKey(name: string): string {
   return name
     .toLowerCase()
-    .replace(/\([^)]*\)/g, ' ')
+    .replace(/\(([^)]*)\)/g, (_, inside: string) =>
+      ` ${inside.split(',').map((part) => part.trim()).filter((part) => !RUN_SUFFIX.test(part) && !DATE_SUFFIX.test(part)).join(' ')} `)
     .replace(/\bpreview\b/g, ' ')
+    .replace(/\+/g, ' plus ')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
@@ -181,12 +189,13 @@ export function unifiedBenchmarkRows(
   });
 }
 
-/** Each model key's catalogue row, for pricing a leaderboard row. */
+/** Each model key's catalogue row, for pricing a leaderboard row: the plain listing before a dated one. */
 export function catalogueByKey(models: readonly AiModelRow[]): Map<string, AiModelRow> {
   const byKey = new Map<string, AiModelRow>();
   for (const model of models) {
     const key = modelKey(model.name);
-    if (!byKey.has(key)) byKey.set(key, model);
+    const held = byKey.get(key);
+    if (!held || model.name.length < held.name.length) byKey.set(key, model);
   }
   return byKey;
 }

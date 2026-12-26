@@ -59,6 +59,16 @@ describe('modelKey and bestArenaByKey', () => {
     expect(modelKey('Qwen3.8-Max')).toBe(modelKey('Qwen3.8 Max'));
   });
 
+  it('drops only effort and date suffixes, so another listing keeps its own key', () => {
+    expect(modelKey('Claude Opus 4.5 (High, 32K, 20251101)')).toBe('claude opus 4 5');
+    expect(modelKey('Gemini 2.5 Flash-Lite Preview (Non-Thinking, 09-2025)')).toBe('gemini 2 5 flash lite');
+    expect(modelKey('GPT-5.5 (xHigh, Codex Harness)')).toBe('gpt 5 5');
+    expect(modelKey('Gemini 2.5 Pro (Jun 2025)')).toBe('gemini 2 5 pro');
+    expect(modelKey('Alpha Pro (Fast)')).not.toBe(modelKey('Alpha Pro'));
+    expect(modelKey('Alpha Coder (7B)')).not.toBe(modelKey('Alpha Coder (1.5B)'));
+    expect(modelKey('Command R+ (08-2024)')).not.toBe(modelKey('Command R (08-2024)'));
+  });
+
   it('keeps the best-rated variant per model', () => {
     const best = bestArenaByKey([arena('Claude Opus 5 (High)', 1490), arena('Claude Opus 5 (Max)', 1489), arena('Claude Opus 5', 1480)]);
     expect(best.size).toBe(1);
@@ -143,6 +153,15 @@ describe('blendedPerMillion and valueScatterPoints', () => {
     expect(blendedPerMillion(0, 0)).toBe(0);
     expect(blendedPerMillion(null, 5)).toBeNull();
     expect(blendedPerMillion(-1, 5)).toBeNull();
+  });
+
+  it('prices a model from its own plain listing, whatever the order', () => {
+    const priced = catalogueByKey([
+      model('Alpha Pro (Fast)', 12, 60),
+      model('Alpha Pro (2026-11-20)', 5, 20),
+      model('Alpha Pro', 2, 10),
+    ]);
+    expect(priced.get(modelKey('Alpha Pro (High)'))?.input_usd_per_mtok).toBe(2);
   });
 
   it('joins benchmark rows with positive priced models sorted by score', () => {
