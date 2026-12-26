@@ -43,13 +43,7 @@ export const poundsOf = (text: string): number | null => {
   return /^\d+(\.\d{0,2})?$|^\.\d{1,2}$/.test(clean) ? Math.round(Number(clean) * 100) / 100 : null;
 };
 
-/** A price as typed. Blank is not known, null; undefined is something that is not a price. A share can cost part of a penny. */
-export const priceOf = (text: string): number | null | undefined => {
-  const clean = text.replace(/[£,\s]/g, '');
-  if (clean === '') return null;
-  const price = Number(clean);
-  return Number.isFinite(price) && price >= 0 ? price : undefined;
-};
+export { priceOf } from '@/lib/price';
 
 export const formatGBP = (num: number) => {
   return new Intl.NumberFormat('en-GB', {

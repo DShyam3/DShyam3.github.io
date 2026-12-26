@@ -6,6 +6,7 @@ import { uploadPhoto } from '@/lib/storage';
 import { cn } from '@/lib/utils';
 import { EdcToolbarButton, EdcShowcase } from '@/features/inventory/edc/EdcShowcase';
 import { isInEdc } from '@/features/inventory/edc/categories';
+import { priceOf } from '@/lib/price';
 import { safeHref } from '@/lib/safe-url';
 import type { InventoryRow } from './types';
 import type { CollectionConfig } from '@/collections/types';
@@ -167,6 +168,10 @@ const specsTotal = (lines: SpecLine[]) => {
   })}`;
 };
 
+/** What the sum under a parts table is: a total only when every line has a price. */
+export const specsTotalLabel = (lines: Pick<SpecLine, 'price'>[]) =>
+  lines.some((line) => line.price) && lines.some((line) => !line.price) ? 'Priced parts only' : 'Total';
+
 const SpecTable = ({
   lines,
   fallbackPrice,
@@ -242,7 +247,7 @@ const SpecTable = ({
               priceColumn ? 'col-span-2' : 'col-span-1',
             )}
           >
-            Total
+            {specsTotalLabel(lines)}
           </dt>
           <dd className="mt-2 pt-2 border-t border-border/60 tabular-nums text-right whitespace-nowrap font-medium">
             {total}
@@ -252,6 +257,10 @@ const SpecTable = ({
     </dl>
   );
 };
+
+/** Everything owned, whatever category, search or filter is on screen. */
+export const ownedValue = (all: InventoryRow[]) =>
+  all.reduce((sum, item) => (item.is_wishlist ? sum : sum + Number(item.price ?? 0)), 0);
 
 export const inventoryCollection: CollectionConfig<InventoryRow> = {
   table: 'inventory_items',
@@ -322,12 +331,9 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     },
   ],
 
-  summary: (items, isAdmin) => {
+  summary: (_items, isAdmin, all) => {
     if (!isAdmin) return null;
-    const total = items.reduce(
-      (sum, item) => (item.is_wishlist ? sum : sum + Number(item.price ?? 0)),
-      0,
-    );
+    const total = ownedValue(all);
     return (
       // Dot matrix, like the item count beside the collection title, so the
       // figures the toolbar reports share one face.
@@ -395,13 +401,26 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
   fields: [
     { name: 'name', label: 'Name', type: 'text', required: true },
     { name: 'brand', label: 'Brand', type: 'text' },
-    { name: 'category', label: 'Category', type: 'select', defaultValue: 'tech' },
+    {
+      name: 'category',
+      label: 'Category',
+      type: 'select',
+      // EDC is a view of flagged items, not a place to keep one: an item filed
+      // under it with the flag off would show nowhere.
+      options: CATEGORIES.filter((category) => category.key !== 'edc'),
+      defaultValue: 'tech',
+    },
     {
       name: 'subcategory',
       label: 'Subcategory (wardrobe and homelab only)',
       type: 'select',
       options: [...WARDROBE_SUBCATEGORIES, ...HOMELAB_SUBCATEGORIES],
+      // One left over from another category is dropped when the item is saved.
+      clean: (value, values) =>
+        SUBCATEGORIES[values.category]?.some((option) => option.key === value) ? value : '',
     },
+    // Options come from the Ownership facet: Owned, Wishlist.
+    { name: 'is_wishlist', label: 'Ownership', type: 'select', defaultValue: 'false' },
     {
       name: 'is_edc',
       label: 'Include in Everyday Carry (EDC)',
@@ -412,7 +431,13 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
       ],
       defaultValue: 'false',
     },
-    { name: 'price', label: 'Price', type: 'text', placeholder: '0.00' },
+    {
+      name: 'price',
+      label: 'Price',
+      type: 'text',
+      placeholder: '0.00',
+      clean: (value) => String(priceOf(value) ?? ''),
+    },
     { name: 'image', label: 'Image URL', type: 'image' },
     { name: 'link', label: 'Link', type: 'url' },
     { name: 'description', label: 'Description', type: 'textarea' },
@@ -425,12 +450,18 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     },
   ],
 
-  // The form does not show is_wishlist, so the rule reads it off the row being
-  // edited. The table's check constraint holds the same line.
-  validate: (values, item) =>
-    values.is_edc === 'true' && item?.is_wishlist
-      ? { is_edc: 'Wishlist items cannot be in your EDC' }
-      : null,
+  validate: (values) => {
+    const errors: Record<string, string> = {};
+    // The table's check constraint holds the same line.
+    if (values.is_edc === 'true' && values.is_wishlist === 'true') {
+      errors.is_edc = 'Wishlist items cannot be in your EDC';
+    }
+    // A lone "£" reads as blank, and would clear the stored price.
+    if (values.price?.trim() && priceOf(values.price) == null) {
+      errors.price = 'Enter a price in pounds, such as 1,299.00';
+    }
+    return Object.keys(errors).length ? errors : null;
+  },
 
   customToolbarActions: ({ allItems, filters, isAdmin, updateItem }) => {
     if (filters.category === 'edc') {
@@ -445,7 +476,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
     return undefined;
   },
 
-  customView: ({ items, allItems, filters, isAdmin }) => {
+  customView: ({ items, allItems, filters, isAdmin, loading }) => {
     if (filters.category === 'edc') {
       return (
         <EdcShowcase
@@ -453,6 +484,7 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
           allItems={allItems as InventoryRow[]}
           config={inventoryCollection}
           isAdmin={isAdmin}
+          loading={loading}
         />
       );
     }

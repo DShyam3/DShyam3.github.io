@@ -75,7 +75,7 @@ export interface GroupByDef<T> {
   groupsFor: (
     filters: Record<string, string>,
   ) => { key: string; label: string }[] | undefined;
-  /** Heading for items whose group field is empty. */
+  /** Heading for items no group claims. */
   ungroupedLabel?: string;
 }
 
@@ -125,6 +125,8 @@ export interface FieldDef<T> {
   options?: { key: string; label: string }[];
   /** Value used when the add form is opened. */
   defaultValue?: string;
+  /** What to store for what was typed, given the rest of the form. '' stores nothing. Runs after `validate`. */
+  clean?: (value: string, values: FormValues) => string;
   /** `file` only: accepted MIME types, and the size cap in bytes. */
   accept?: string;
   maxBytes?: number;
