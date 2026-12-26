@@ -8,8 +8,11 @@ App folder: `src/features/about/`.
 
 ## Next, in order
 
-1. **ABO-F1**, the row of what is active now. Most of its data is already on the page.
-2. **ABO-F2** waits for the Today view in [ideas](../ideas/PLAN.md).
+1. **The owner's answers**: words for each role (typed into the role's own form), and what ABO-F4, F5 and F7 need.
+2. **The look** (SIT-F26 in [the site's plan](../site/PLAN.md#a-look-for-each-app)): suggestions are with the
+   owner. The Lately row and the fact cards both show the book being read and the project being built until
+   the owner says which keeps them.
+3. **ABO-F2** waits for the Today view in [ideas](../ideas/PLAN.md).
 
 ## Bugs
 
@@ -20,20 +23,10 @@ None known. The book card can say "Last finished" once books hold a finish date
 
 | ID | Pri | Size | What | Needs |
 |---|---|---|---|---|
-| ABO-F1 | P2 | S | One row of now: reading, watching, building, latest city, latest essay | nothing |
 | ABO-F2 | P2 | S | For the owner: the next trip and what needs doing today | the Today view |
-| ABO-F3 | P3 | S | Edit the About text on the page; it is read-only today | nothing |
 | ABO-F4 | P3 | S | A contact and availability block | the owner's words |
-| ABO-F6 | P2 | S | **What I did**: two or three lines beside each role in Experience, as a third column where it fits | the owner's words. The edit form already saves a description; the page never shows it |
 | ABO-F7 | P3 | S | A pixel or drawn portrait, and an introduction that types itself, with sound only if asked for | the owner's picture |
 | ABO-F5 | P3 | M | Tiles for sport, cooking, interiors and robots, each opening what the site already holds | the owner's words and pictures |
-
-## Cleanups
-
-| ID | Size | What |
-|---|---|---|
-| ABO-C1 | S | The owner's name and "Personal Index" line are written in `AboutPage.tsx` and `public/manifest.webmanifest`; they belong in `src/config/site.json` |
-| ABO-C2 | S | `updateExperience` merges stored details and `updateEducation` replaces them. Make both merge |
 
 ## Where it is going
 
@@ -49,5 +42,6 @@ None known. The book card can say "Last finished" once books hold a finish date
 ## Not checked
 
 - Real payslips against the private table of names, and a real phone.
+- The Lately row waits 30 days before it names a city, counted from the day it went on the map: a longer stay is not caught.
 - A save whose answer is lost after it landed can still be added twice when Save is pressed again.
 - If the names fail to load, a payslip imported then keeps the employer name printed on it.

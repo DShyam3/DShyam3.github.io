@@ -24,3 +24,9 @@ a page left open from before cannot write it back.
 
 The table has no profile: the roles are one set for the site. A role that is
 deleted takes its names with it.
+
+### The Lately row names only what is over — 2026-12-26
+
+Decision: the row reads public rows, signed in or not, and says "last" and "latest" where the rows do not prove
+"now". The city is the one added to the map last, not one from a trip: trips are private, and a planned one would
+say where the owner will be. It waits 30 days, because a city is often added while still there.
