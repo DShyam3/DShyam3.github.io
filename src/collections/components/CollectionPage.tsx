@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
+import { NotOwner } from '@/components/layout/NotOwner';
 import { Library, Plus } from 'lucide-react';
 import { ActionButton } from '@/components/shared/ActionButton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -42,7 +43,7 @@ export function CollectionPage<T extends CollectionRow>({
 }: CollectionPageProps<T>) {
   const { isAdmin, isAuthLoading } = useAuth();
   if (config.adminOnly && !isAdmin) {
-    return isAuthLoading ? null : <Navigate to="/" replace />;
+    return isAuthLoading ? null : <NotOwner />;
   }
   return <CollectionPageView config={config} />;
 }
