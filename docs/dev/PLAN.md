@@ -26,6 +26,7 @@ Known limit, not yet a row: the Watchlist Sync button can start a full sync whil
 | DEV-F2 | P2 | S | Built, migration not applied. Run a job now, with each job's cooldown | DEV-F1; the migration above |
 | DEV-F4 | P3 | S | Built, migration not applied. Rows per app, storage used, room left on the free plan | the migration above |
 | DEV-F6 | P2 | M | **Show less at once.** First: what is wrong, or one line saying all is well. A healthy service or job is folded into that line. Today each failing service is listed twice, and the logs, traffic and storage are always open | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
+| DEV-F7 | P3 | S | A service's name in a job or a call opens that service, and the bank sync row opens Finance | the rule *What stands for something opens it* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction); `?service=` exists |
 
 ## Where it is going
 

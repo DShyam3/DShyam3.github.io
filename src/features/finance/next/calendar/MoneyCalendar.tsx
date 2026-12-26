@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
-import { Check } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 import { AnimatedNumber } from '@/components/ui/animated-number';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { addMonths, epochDay, isoOfEpochDay } from '@/lib/finance/dates';
@@ -270,7 +270,7 @@ export function MoneyCalendar({ today, only, unavailable }: {
           </div>
         </div>
 
-        {(!only || month !== thisMonth) && <Lists rows={monthLists(own, month, today, { ...everyday, only })} month={month} today={today} />}
+        {(!only || month !== thisMonth) && <Lists rows={monthLists(own, month, today, { ...everyday, only })} month={month} today={today} bills={!only} />}
       </div>
 
       <AnimatePresence
@@ -289,7 +289,7 @@ export function MoneyCalendar({ today, only, unavailable }: {
 const SCROLLS = 'app-scroll min-w-0 [@container(min-width:56rem)]:-mx-2 [@container(min-width:56rem)]:overflow-y-auto [@container(min-width:56rem)]:px-2';
 
 /** The month's bills, pay and subscriptions, and the largest payments that are none of them. */
-function Lists({ rows: { coming, been, largest }, month, today }: { rows: ReturnType<typeof monthLists>; month: string; today: string }) {
+function Lists({ rows: { coming, been, largest }, month, today, bills }: { rows: ReturnType<typeof monthLists>; month: string; today: string; bills: boolean }) {
   const { links } = useThings();
   const [top, setTop] = useState(storedTop);
   const chooseTop = (next: string) => {
@@ -300,6 +300,8 @@ function Lists({ rows: { coming, been, largest }, month, today }: { rows: Return
   const long = purchases.length > Number(TOPS[0]);
   const over = month < today.slice(0, 7);
   const all = links().view(keyOf('month', month))?.page.to;
+  // Bills shows this month and the ones ahead, so a month gone by has nothing to open there.
+  const billsPath = bills && !over ? pathForTab('recurrings') : undefined;
   const nothing = coming.length + been.length + largest.length === 0;
   return (
     <div className="relative min-w-0 border-t border-border pt-4 [@container(min-width:56rem)]:border-l [@container(min-width:56rem)]:border-t-0">
@@ -308,8 +310,8 @@ function Lists({ rows: { coming, been, largest }, month, today }: { rows: Return
         {nothing && <p className="text-sm text-muted-foreground">{over ? 'No bills or pay seen.' : 'Nothing left to pay or land.'}</p>}
         {coming.length + been.length > 0 && (
           <div className={cn(SCROLLS, 'flex flex-col gap-4')}>
-            <List title="Coming up" rows={coming} today={today} />
-            <List title={over ? 'Bills and pay' : 'Paid so far'} rows={been} today={today} />
+            <List title="Coming up" to={billsPath} rows={coming} today={today} />
+            <List title={over ? 'Bills and pay' : 'Paid so far'} to={billsPath} rows={been} today={today} />
           </div>
         )}
         {purchases.length > 0 && (
@@ -330,11 +332,11 @@ function Lists({ rows: { coming, been, largest }, month, today }: { rows: Return
   );
 }
 
-function List({ title, rows, today, children }: { title: string; rows: readonly ComingRow[]; today: string; children?: ReactNode }) {
+function List({ title, to, rows, today, children }: { title: string; to?: string; rows: readonly ComingRow[]; today: string; children?: ReactNode }) {
   if (rows.length === 0) return null;
   return (
     <section aria-label={title} className="flex min-w-0 flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-4"><h3 className="text-base font-bold">{title}</h3>{children}</div>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-4"><h3 className="text-base font-bold">{to ? <Link to={to} className={cn(LINK, 'gap-1 text-base font-bold text-foreground')}>{title}<span className="sr-only">, open Bills</span><ChevronRight className="size-4 text-muted-foreground" aria-hidden /></Link> : title}</h3>{children}</div>
       <ul className="-mx-2">
         {rows.map(row => (
           <li key={row.key}><MoneyRow row={row} line={[row.date === today ? 'Today' : dayLabel(row.date), ROW_NOTE[row.look]].filter(Boolean).join(', ')} /></li>

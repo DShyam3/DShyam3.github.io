@@ -73,6 +73,23 @@ app, page, card and form, those not built yet included:
 - **Hidden is not lost.** What is folded away has a named, visible way in, works by keyboard, and stays open or
   closed as it was left. A warning, an error, an amount owed or old data is never folded away.
 
+**Say it with the interface before saying it in words.** The owner, 26 December 2026: "I don't like adding too much
+text when something can be also said with ui / ux". Before writing a sentence, try these in order:
+
+1. **Place and grouping.** What sits together belongs together; the biggest figure is the answer.
+2. **State.** A tick, a fill, a bar, a faded row or a disabled button says done, how much, later or not yet.
+3. **A picture or a mark** the owner knows: a logo, a flag, a cover, an icon with a one-word label.
+4. **Motion** that shows where a thing went.
+5. **One or two words.** Then a fragment. A sentence is the last choice, and goes behind an `InfoTip`.
+
+An icon alone still needs its accessible name, colour is never the only sign, and money owed, errors and anything that
+cannot be undone keep their words.
+
+**What stands for something opens it.** The owner, the same day: a connected site "is what makes the difference in
+UX". A name, a total, a chip or a section heading that has a page, a card or a list of its own is pressable wherever it
+appears, and lands on that exact thing, not on the front page of its app. Back returns to the same place. In Finance
+use `useThings()`; elsewhere, the record's own address. A private thing is never named on a page a visitor can read.
+
 **Keep the original fonts, on every page.** Doto and Space Mono are part of the
 site's identity, and a refresh must not swap either for a general sans-serif.
 
@@ -957,7 +974,8 @@ Suggested brief for a combined pass, once a first panel exists:
    At phone width, confirm nothing — close button, clear button, card
    action — covers text, including long titles and headers with a right-hand
    date or badge. Then ask of each part: is it needed now, or only sometimes? See
-   *Show what is needed now* under [Direction](#direction).
+   *Show what is needed now* under [Direction](#direction). Which words could the interface say instead? And does
+   everything that stands for something open it?
 4. Check text over the strongest gradients, selected controls and chart legends.
 5. Check reduced motion and reduced transparency, including the fallback when
    backdrop blur is unavailable.
