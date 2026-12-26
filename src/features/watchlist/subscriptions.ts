@@ -34,9 +34,14 @@ export const TRACKED_PLATFORMS = [
 
 export type TrackedPlatform = (typeof TRACKED_PLATFORMS)[number];
 
-/** Special filter keys used in LibraryFiltersPopover for signed-in owners. */
-export const FILTER_MY_SUBSCRIPTIONS = '__subscribed__' as const;
-export const FILTER_WATCH_ONLINE = '__watch_online__' as const;
+/** A title on none of the tracked services: a switch of its own in the filter. */
+export const NO_SERVICE = 'Online';
+/** Every switch in the platform filter, in the order it shows them. */
+export const PLATFORM_SWITCHES: readonly string[] = [...TRACKED_PLATFORMS, NO_SERVICE];
+
+/** Two choices older links can hold. Both now set the switches. */
+const OLD_MY_SUBSCRIPTIONS = '__subscribed__';
+const OLD_WATCH_ONLINE = '__watch_online__';
 
 export interface PlatformAwareItem {
   streaming_platform?: string;
@@ -108,31 +113,48 @@ export function resolveWatchAvailability(
   };
 }
 
+const allBut = (on: Iterable<string>): Set<string> => {
+  const kept = new Set(on);
+  return new Set(PLATFORM_SWITCHES.filter((platform) => !kept.has(platform)));
+};
+
 /**
- * Whether an item matches the active Library platform filter, including the
- * owner-only `My subscriptions` and `Watch online` smart filters.
+ * The services an address turns off. `-Netflix,ITVX` names them, `Netflix`
+ * alone leaves only that one on, and nothing leaves every service on. Nothing
+ * known, or everything off, counts as nothing off.
  */
-export function matchesPlatformFilter(
-  item: PlatformAwareItem,
-  selectedPlatform: string | null,
-  subscribed: ReadonlySet<string> | null | undefined,
-): boolean {
-  if (!selectedPlatform) return true;
+export function platformsOff(value: string | null, subscribed: ReadonlySet<string> | null | undefined): ReadonlySet<string> {
+  const mine = subscribed && subscribed.size > 0 ? subscribed : null;
+  let off = new Set<string>();
+  if (value?.startsWith('-')) {
+    const named = value.slice(1).split(',');
+    off = new Set(PLATFORM_SWITCHES.filter((platform) => named.includes(platform)));
+  } else if (value === OLD_MY_SUBSCRIPTIONS) off = mine ? allBut(mine) : off;
+  else if (value === OLD_WATCH_ONLINE) off = new Set(mine);
+  else if (value && PLATFORM_SWITCHES.includes(value)) off = allBut([value]);
+  return off.size < PLATFORM_SWITCHES.length ? off : new Set();
+}
 
-  if (selectedPlatform === FILTER_MY_SUBSCRIPTIONS) {
-    if (!subscribed || subscribed.size === 0) return true;
-    return resolveWatchAvailability(item, subscribed).mode === 'subscribed';
-  }
+/** The address for a set of services turned off; null when every one is on. */
+export function platformsOffParam(off: ReadonlySet<string>): string | null {
+  const on = PLATFORM_SWITCHES.filter((platform) => !off.has(platform));
+  if (on.length === PLATFORM_SWITCHES.length || on.length === 0) return null;
+  return on.length === 1 ? on[0] : `-${PLATFORM_SWITCHES.filter((platform) => off.has(platform)).join(',')}`;
+}
 
-  if (selectedPlatform === FILTER_WATCH_ONLINE) {
-    if (!subscribed || subscribed.size === 0) return true;
-    const availability = resolveWatchAvailability(item, subscribed);
-    return availability.mode === 'online-only' || availability.mode === 'online-unsubscribed';
-  }
+/** The services to turn off so that only the owner's own stay on. */
+export const allButMine = (subscribed: ReadonlySet<string>): ReadonlySet<string> => allBut(subscribed);
 
-  if (selectedPlatform === 'Online') {
-    return itemPlatforms(item).length === 0;
-  }
+/**
+ * How many services are off among those with a title in `counts`. One with
+ * nothing on the shelf has no switch there and hides nothing.
+ */
+export const countPlatformsOff = (off: ReadonlySet<string>, counts: Record<string, number>): number =>
+  [...off].filter((platform) => counts[platform] > 0).length;
 
-  return itemPlatforms(item).includes(selectedPlatform);
+/** Whether a title shows with these services off: it does if any service it is on is still on. */
+export function matchesPlatformFilter(item: PlatformAwareItem, off: ReadonlySet<string>): boolean {
+  if (off.size === 0) return true;
+  const platforms = itemPlatforms(item);
+  return platforms.length > 0 ? platforms.some((platform) => !off.has(platform)) : !off.has(NO_SERVICE);
 }

@@ -3,6 +3,7 @@ import { normaliseTitle, type LetterboxdFilm } from './letterboxd-import';
 import type { TraktParseResult, TraktTitleRef } from './trakt-import';
 import { localNoonIso } from './watched-when';
 import { inChunks } from '@/lib/in-chunks';
+import { inPart, seriesParts } from '../../../supabase/functions/_shared/series-parts';
 
 /** The RPC takes at most 5000 elements an array; stay well inside it. */
 export const IMPORT_BATCH_SIZE = 1000;
@@ -99,6 +100,21 @@ export function buildLibraryIndex(watchlist: WatchlistItem[]): LibraryIndex {
         if (season.id !== undefined) seasons.set(`${item.id}|${season.season_number}`, season.id);
         for (const ep of season.episodes) {
           if (ep.id !== undefined) episodes.set(`${item.id}|${season.season_number}|${ep.episode_number}`, ep.id);
+        }
+      }
+      // A show joined as later seasons, under its own id and season numbers,
+      // which is how the other service lists it.
+      for (const part of item.tmdb_id ? seriesParts(item.tmdb_id, item.joined_shows ?? []).slice(1) : []) {
+        const partId = `${item.id}+${part.tmdbId}`;
+        setFirst(showByTmdb, part.tmdbId, partId);
+        rowById.set(partId, { title: item.title, tmdbId: part.tmdbId });
+        for (const season of item.seasons ?? []) {
+          if (!inPart(part, season.season_number)) continue;
+          const own = season.season_number - part.offset;
+          if (season.id !== undefined) seasons.set(`${partId}|${own}`, season.id);
+          for (const ep of season.episodes) {
+            if (ep.id !== undefined) episodes.set(`${partId}|${own}|${ep.episode_number}`, ep.id);
+          }
         }
       }
     }
@@ -326,8 +342,11 @@ export function buildImportPayload(plan: ImportPlan, freshLibrary: WatchlistItem
     const showId = showIds.get(showKey(entry.show));
     if (!showId) continue;
     const rated = entry.ratedAt !== undefined ? { rated_at: entry.ratedAt } : {};
-    if (entry.kind === 'show') { shows.set(Number(showId), { id: Number(showId), rating: entry.rating, ...rated }); continue; }
-    const id = index.seasonId(showId, entry.season ?? -1);
+    // A joined show has no score of its own here: with one season, it is that season's.
+    const joined = !Number.isInteger(Number(showId));
+    if (entry.kind === 'show' && !joined) { shows.set(Number(showId), { id: Number(showId), rating: entry.rating, ...rated }); continue; }
+    const id = entry.kind !== 'show' ? index.seasonId(showId, entry.season ?? -1)
+      : index.seasonId(showId, 2) === undefined ? index.seasonId(showId, 1) : undefined;
     if (id === undefined) notFound.ratings += 1;
     else seasons.set(id, { id, rating: entry.rating, ...rated });
   }

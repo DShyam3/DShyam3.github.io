@@ -4,6 +4,7 @@ import type { WatchedWhen } from './watched-when';
 import type { FavouriteCategory, TmdbFacts } from './favourite-category';
 import type { TrackedPlatform } from './subscriptions';
 import type { LibraryState } from './library-state';
+import type { JoinedShow } from '../../../supabase/functions/_shared/series-parts';
 import type { SyncLogEntry } from './watchlist-sync-helpers';
 
 export interface Episode {
@@ -108,6 +109,8 @@ export interface WatchlistItem {
   franchise?: string | null;
   /** Extra custom groups; a title can appear in several Library Franchises. */
   additional_franchises?: string[];
+  /** Shows only: other TMDB shows that are this title's later seasons. */
+  joined_shows?: JoinedShow[];
   /**
    * When the owner last added, watched or re-filed this title, stamped by a
    * database trigger (never by the sync). Null for a title untouched since
@@ -204,6 +207,10 @@ export interface WatchlistContextType {
   setLibraryState: (item: WatchlistItem, state: LibraryState) => Promise<void>;
   setFranchise: (item: WatchlistItem, franchise: string | null) => Promise<void>;
   editAdditionalFranchise: (item: WatchlistItem, name: string, add: boolean) => Promise<void>;
+  /** Makes another TMDB show this series' next seasons, taking the library's own copy of it in. */
+  joinShow: (item: WatchlistItem, show: { tmdb_id: number; title: string }) => Promise<void>;
+  /** Undoes joinShow: the show is its own title again if anything in it is ticked or scored. */
+  partShow: (item: WatchlistItem, tmdbId: number) => Promise<void>;
   setSeriesStatus: (item: WatchlistItem, status: NonNullable<WatchlistItem['series_status']>) => Promise<void>;
   setPersonalRating: (item: WatchlistItem, rating: number | null, seasonNumber?: number, episodeNumber?: number) => Promise<void>;
   /**

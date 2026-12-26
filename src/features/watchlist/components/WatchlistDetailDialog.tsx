@@ -20,6 +20,8 @@ import {
 } from '@/features/watchlist/watchlist-utils';
 import { detailTrailer } from '@/features/watchlist/trailer';
 import { ratingLinks } from '@/features/watchlist/rating-links';
+import { JoinShowDialog } from './JoinShowDialog';
+import { seasonSource } from '../../../../supabase/functions/_shared/series-parts';
 import { countdownRelease, libraryStatus, nextSeasonToWatch, releaseDay } from '@/features/watchlist/library-state';
 import { PlatformBadge, PlatformLogo } from './PlatformLogo';
 import { providerWatchUrl } from '@/features/watchlist/provider-links';
@@ -259,15 +261,19 @@ export function WatchlistDetailDialog({
       ? pickedSeason
       : (libraryStatus(item) === 'Between seasons' ? nextSeasonToWatch(item) : null) ??
         currentSeasonNumber(seasons, (season) => isSeasonWatched(item.id, season));
+  // A season joined from another TMDB show is looked up there.
+  const seasonAt = isTVShow && item.tmdb_id && selectedSeason !== undefined
+    ? seasonSource(item.tmdb_id, item.joined_shows ?? [], selectedSeason)
+    : null;
   const { data: seasonDetail } = useQuery({
-    queryKey: ['watchlist', 'detail-dialog-season', item.tmdb_id, selectedSeason],
-    enabled: open && isTVShow && !!item.tmdb_id && selectedSeason !== undefined,
+    queryKey: ['watchlist', 'detail-dialog-season', seasonAt?.tmdbId, seasonAt?.seasonNumber],
+    enabled: open && seasonAt !== null,
     staleTime: 30 * 60 * 1000,
     retry: false,
     refetchOnWindowFocus: false,
     // Episode-group shows (e.g. JJK S2/S3) have seasons TMDB's default
     // `/tv/{id}/season/{n}` endpoint does not list; cache `null` cleanly.
-    queryFn: () => getSeasonDetails(item.tmdb_id!, selectedSeason!),
+    queryFn: () => getSeasonDetails(seasonAt!.tmdbId, seasonAt!.seasonNumber),
   });
   const trailer = detailTrailer(
     item,
@@ -705,7 +711,7 @@ export function WatchlistDetailDialog({
 
           {/* Quiet 1-line Utility Footer */}
           {(onResync || handleDelete) ? (
-            <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-4 text-xs">
               {onResync ? (
                 <button
                   type="button"
@@ -719,6 +725,8 @@ export function WatchlistDetailDialog({
                   <span>{syncing ? 'Resyncing…' : 'Resync from TMDB'}</span>
                 </button>
               ) : <span />}
+
+              {isAdmin && hasSeasons && item.tmdb_id ? <JoinShowDialog key={itemKey} item={item} /> : null}
 
               {handleDelete ? (
                 <button

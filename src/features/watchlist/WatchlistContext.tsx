@@ -42,6 +42,7 @@ import {
 } from './favourite-category';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { scheduleQuery } from './useSchedule';
 import { useWatchlistSubscriptions } from './useWatchlistSubscriptions';
 import { isLibraryState, isValidPersonalRating, type LibraryState, statusLabel } from './library-state';
 import {
@@ -689,6 +690,38 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
     } catch (error) { reportPersonalUpdateError(error); }
   };
 
+  /**
+   * Joins or parts a show in the database, has the sync fill in what moved,
+   * and reads the library again. Only the database step is an edit to guard:
+   * the read below would wait for ever for a save it was part of.
+   */
+  const changeParts = async (item: WatchlistItem, change: () => PromiseLike<{ data: number | null | undefined; error: unknown }>) => {
+    let partedId: number | null | undefined;
+    try {
+      if (!isAdmin || item.category !== 'TV Shows') throw new Error('Library update unavailable');
+      const { data, error } = await librarySaves.save(async () => change());
+      if (error) throw error;
+      partedId = data;
+    } catch (error) { reportPersonalUpdateError(error); }
+    const synced = await Promise.all([Number(item.id), partedId].filter((id): id is number => !!id).map((id) =>
+      supabase.functions.invoke('watchlist-cron-sync', { body: { category: 'TV Shows', id } })));
+    if (synced.some(({ error }) => error)) {
+      toast({ title: 'Episodes still to come', description: 'The next sync brings them.' });
+    }
+    await Promise.all([
+      fetchData(),
+      invalidateWatchDerived(queryClient),
+      queryClient.invalidateQueries({ queryKey: watchlistRatingsQuery.queryKey }, { throwOnError: false }),
+      queryClient.invalidateQueries({ queryKey: scheduleQuery.queryKey }, { throwOnError: false }),
+    ]);
+  };
+
+  const joinShow = (item: WatchlistItem, show: { tmdb_id: number; title: string }) =>
+    changeParts(item, () => supabase.rpc('join_tv_show', { p_id: Number(item.id), p_tmdb_id: show.tmdb_id, p_title: show.title }));
+
+  const partShow = (item: WatchlistItem, tmdbId: number) =>
+    changeParts(item, () => supabase.rpc('part_tv_show', { p_id: Number(item.id), p_tmdb_id: tmdbId }));
+
   const setSeriesStatus = async (item: WatchlistItem, status: NonNullable<WatchlistItem['series_status']>) => {
     try {
       if (!isAdmin || item.category !== 'TV Shows') throw new Error('Status update unavailable');
@@ -964,6 +997,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
   const stableSetLibraryState = useStableCallback(saving(setLibraryState));
   const stableSetFranchise = useStableCallback(saving(setFranchise));
   const stableEditAdditionalFranchise = useStableCallback(saving(editAdditionalFranchise));
+  const stableJoinShow = useStableCallback(joinShow);
+  const stablePartShow = useStableCallback(partShow);
   const stableSetSeriesStatus = useStableCallback(saving(setSeriesStatus));
   const stableSetPersonalRating = useStableCallback(setPersonalRating);
   const stableRemoveWatchlistItem = useStableCallback(saving(removeWatchlistItem));
@@ -1016,6 +1051,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       setFranchise: stableSetFranchise,
       editAdditionalFranchise: stableEditAdditionalFranchise,
       setSeriesStatus: stableSetSeriesStatus,
+      joinShow: stableJoinShow,
+      partShow: stablePartShow,
       setPersonalRating: stableSetPersonalRating,
       ratingsStatus,
       addFavourite: stableAddFavourite,
@@ -1057,6 +1094,8 @@ export const WatchlistProvider = ({ children }: { children: ReactNode }) => {
       stableSetFranchise,
       stableEditAdditionalFranchise,
       stableSetSeriesStatus,
+      stableJoinShow,
+      stablePartShow,
       stableSetPersonalRating,
       ratingsStatus,
       stableAddFavourite,

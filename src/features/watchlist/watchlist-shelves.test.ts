@@ -46,7 +46,7 @@ describe('library view in the address', () => {
   });
 
   it('ignores what the page cannot show', () => {
-    expect(libraryViewFromParams(params('shelf=nowhere&type=books&kind=Opera&sort=rating&platform=' + 'x'.repeat(81)), 'all'))
-      .toMatchObject({ shelf: 'Watching', type: 'all', autoCategory: null, sort: 'alphabetical', platform: null });
+    expect(libraryViewFromParams(params('shelf=nowhere&type=books&kind=Opera&sort=rating&genre=' + 'x'.repeat(81)), 'all'))
+      .toMatchObject({ shelf: 'Watching', type: 'all', autoCategory: null, sort: 'alphabetical', genre: null });
   });
 });

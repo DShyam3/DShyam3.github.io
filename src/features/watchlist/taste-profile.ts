@@ -11,6 +11,7 @@
 import { discoveryKey, mediaOf, type DiscoveryMedia } from './discovery-key';
 import { parseKey, yearOf, type DismissalAnswers } from './discovery-answers';
 import { libraryStatus, visibleLibraryFor } from './library-state';
+import { tmdbIdsOf } from './title-ref';
 import type { FavouriteItem, WatchlistItem } from './watchlist-types';
 
 /** TMDB's genre names, films' ids. Series ids are mapped onto these first. */
@@ -183,7 +184,7 @@ export function tasteTitles(
   today = new Date(),
 ): TasteTitle[] {
   const inLibrary = new Set<string>();
-  for (const item of watchlist) if (item.tmdb_id) inLibrary.add(discoveryKey(mediaOf(item), item.tmdb_id));
+  for (const item of watchlist) for (const id of tmdbIdsOf(item)) inLibrary.add(discoveryKey(mediaOf(item), id));
   for (const item of favourites) if (item.tmdb_id) inLibrary.add(discoveryKey(item.media_type, item.tmdb_id));
   return [...libraryTasteTitles(watchlist, favourites, isAdmin, today), ...answerTasteTitles(answers, inLibrary, today)];
 }

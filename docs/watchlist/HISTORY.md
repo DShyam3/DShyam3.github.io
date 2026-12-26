@@ -809,3 +809,17 @@ Closes WAT-B3, WAT-B4, WAT-B1 and WAT-B2. Four decisions:
    owner cannot see.
 4. **A library read that overlaps an edit is taken again.** Without this, the edit vanished until the next reload.
    Finance's `savedSince` in `profile-load.ts` already does this; the Watchlist now does the same.
+
+### A season TMDB lists as its own show — 2026-12-26
+
+Why: *Jury Duty* read Ended with one season, because its second season is a separate show on TMDB. A title is one show, so the later season could not be reached, and the sync read only the first show.
+
+Decision:
+
+1. **One column, `tv_shows.joined_shows`, and none on the season.** The joined show's season numbers run from its `first_season` up to the next part, and they belong to that show. Nothing is ever renumbered, so the season needs no column of its own.
+2. **Rows are moved, never copied.** A joined show's season rows go to the title with their ticks, dates and scores, and go back when it is parted. Its own row is deleted; `joined_shows` keeps what only that row held. A copy could go out of step with the original.
+3. **A season number that clashes is left out.** If the first show later gets a season that TMDB numbers the same as one of a joined show's, the first show's season is skipped, and the Resync message says so. Parting and rejoining fixes it.
+4. **A join is refused** while the title or the last joined show has no seasons yet, and for a show split by an episode group.
+5. **A joined title is not split by an episode group afterwards.**
+
+Closure: migration `20261227170000_watchlist_joined_shows.sql`, `supabase/functions/watchlist-cron-sync`, `supabase/functions/_shared/series-parts.ts`, `src/features/watchlist/components/JoinShowDialog.tsx`. Not yet applied to hosted, deployed or live; the order is in `STATE.md`.

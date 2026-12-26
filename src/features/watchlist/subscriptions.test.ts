@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FILTER_MY_SUBSCRIPTIONS,
-  FILTER_WATCH_ONLINE,
+  allButMine,
+  countPlatformsOff,
   itemPlatforms,
   matchesPlatformFilter,
+  PLATFORM_SWITCHES,
+  platformsOff,
+  platformsOffParam,
   resolveWatchAvailability,
 } from './subscriptions';
 
@@ -83,29 +86,45 @@ describe('resolveWatchAvailability', () => {
   });
 });
 
-describe('matchesPlatformFilter', () => {
-  const subs = new Set(['Netflix', 'Prime Video']);
-  const tulsaKing = { streaming_platform: 'Paramount+', streaming_platforms: ['Paramount+'] };
-  const multi = { streaming_platform: 'Disney+', streaming_platforms: ['Disney+', 'Prime Video'] };
-  const onlineOnly = { streaming_platform: 'Online', streaming_platforms: [] };
+describe('platform switches', () => {
+  const both = { streaming_platforms: ['Netflix', 'Prime Video'] };
+  const paramount = { streaming_platforms: ['Paramount+'] };
+  const none = { streaming_platform: 'Online', streaming_platforms: [] };
+  const mine = new Set(['Netflix', 'BBC iPlayer']);
+  /** What shows, of the three above, for an address. */
+  const shows = (value: string | null, subscribed: ReadonlySet<string> | null = null) =>
+    [both, paramount, none].map((item) => matchesPlatformFilter(item, platformsOff(value, subscribed)));
 
-  it('matches My subscriptions against all stored platforms', () => {
-    expect(matchesPlatformFilter(multi, FILTER_MY_SUBSCRIPTIONS, subs)).toBe(true);
-    expect(matchesPlatformFilter(tulsaKing, FILTER_MY_SUBSCRIPTIONS, subs)).toBe(false);
-    expect(matchesPlatformFilter(onlineOnly, FILTER_MY_SUBSCRIPTIONS, subs)).toBe(false);
+  it('shows everything with none off', () => {
+    expect(shows(null)).toEqual([true, true, true]);
   });
-
-  it('matches Watch online for both unsubscribed services and online-only titles', () => {
-    expect(matchesPlatformFilter(tulsaKing, FILTER_WATCH_ONLINE, subs)).toBe(true);
-    expect(matchesPlatformFilter(onlineOnly, FILTER_WATCH_ONLINE, subs)).toBe(true);
-    expect(matchesPlatformFilter(multi, FILTER_WATCH_ONLINE, subs)).toBe(false);
+  it('leaves one out, keeping a title that is on another service too', () => {
+    expect(shows('-Netflix')).toEqual([true, true, true]);
+    expect(shows('-Netflix,Prime Video')).toEqual([false, true, true]);
+    expect(shows('-Paramount+')).toEqual([true, false, true]);
   });
-
-  it('matches specific platform filters across multi-platform titles', () => {
-    expect(matchesPlatformFilter(multi, 'Prime Video', subs)).toBe(true);
-    expect(matchesPlatformFilter(multi, 'Disney+', subs)).toBe(true);
-    expect(matchesPlatformFilter(tulsaKing, 'Paramount+', subs)).toBe(true);
-    expect(matchesPlatformFilter(onlineOnly, 'Online', subs)).toBe(true);
-    expect(matchesPlatformFilter(tulsaKing, 'Online', subs)).toBe(false);
+  it('has a switch of its own for titles on no service', () => {
+    expect(shows('-Online')).toEqual([true, true, false]);
+    expect(shows('Online')).toEqual([false, false, true]);
+  });
+  it('still opens old links: one service, my subscriptions, watch online', () => {
+    expect(shows('Prime Video')).toEqual([true, false, false]);
+    expect(shows('__subscribed__', mine)).toEqual([true, false, false]);
+    expect(shows('__watch_online__', mine)).toEqual([true, true, true]);
+    expect(shows('__subscribed__')).toEqual([true, true, true]);
+  });
+  it('never hides everything for an address it cannot read or one that turns all off', () => {
+    expect(shows('Betamax')).toEqual([true, true, true]);
+    expect(shows(`-${PLATFORM_SWITCHES.join(',')}`)).toEqual([true, true, true]);
+  });
+  it('counts only the services off that have something on the shelf', () => {
+    expect(countPlatformsOff(new Set(['Netflix', 'NOW']), { Netflix: 3, NOW: 0, ITVX: 2 })).toBe(1);
+  });
+  it('writes an address that reads back the same', () => {
+    expect(platformsOffParam(new Set())).toBeNull();
+    for (const off of [new Set(['ITVX']), new Set(['Netflix', 'Disney+']), allButMine(mine), allButMine(new Set(['NOW']))]) {
+      expect(platformsOff(platformsOffParam(off), null)).toEqual(off);
+    }
+    expect(platformsOffParam(allButMine(new Set(['NOW'])))).toBe('NOW');
   });
 });

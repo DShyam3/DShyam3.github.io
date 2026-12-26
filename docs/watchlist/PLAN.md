@@ -41,16 +41,14 @@ Discover's scoring was read but not hunted for bugs.
 | WAT-F13 | P3 | S | Say when a series has stalled | enough dated watches; see 8.B below |
 | WAT-F12 | P3 | M | Compare taste with a friend's exported file | optional |
 | WAT-F19 | P1 | M | **Show less at once.** **Today:** one thing to watch now, then only the sections that have something. Out now, Upcoming, Updates and the calendar each show a heading today when empty. The calendar folds to this week. **Library:** one row for the list and search, with type and sort inside Filters. **Diary:** "Edit date" moves inside the opened entry, and older weeks fold | the owner agrees; built with this app's look. The rule is *Show what is needed now* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction) |
-| WAT-F20 | P1 | M | **A later season that TMDB lists as a show of its own** joins the first one. The owner asked why *Jury Duty* has one season and reads Ended, 2026-12-26: its second is a separate show on TMDB, [Jury Duty Presents: Company Retreat](https://www.themoviedb.org/tv/312697-jury-duty-presents-company-retreat). A title can name the other show, and the sync then reads that show's episodes as this one's next season. Status and what is next come from the newest part | a column on the series and one on the season for where it comes from; `watchlist-cron-sync`; watched ticks and ratings kept if a title is joined or parted. Offer it from the title's own menu, by search |
 | WAT-F21 | P2 | M | **Everything named opens.** Genre, status, shelf and service on a title open the Library filtered to them; a title in Stats, Year in review or a person's list opens that title; a series name opens that franchise, not the list of all; a person gets an address, so Back returns to them | the rule *What stands for something opens it* in [DESIGN_SYSTEM.md](../../DESIGN_SYSTEM.md#direction). The Library filters and `?title=` exist; a person and a franchise need an address |
-| WAT-F22 | P1 | S | **Choose several platforms, or leave one out.** The owner, 2026-12-26: "choose multiple platforms or all at once and also just leave out one". Every service starts on, so All platforms is no longer a choice. A press on a service's logo turns it off or on; "Only" beside it turns the others off; Reset shows once something is off. My services stays as a shortcut that sets the same switches. In Library and Finished, on every shelf | `matchesPlatformFilter` in `subscriptions.ts` takes a set. A title shows if it is on any service left on, so one on both Netflix and Prime Video still shows with Netflix off. Titles on no service are a switch of their own. The last one cannot be turned off. Kept in the address, where an old `?platform=` link still works, and the filter button says how many are off |
 
 ## Cleanups
 
 | ID | Size | What |
 |---|---|---|
 | WAT-C2 | S | One copy of the favourite rules (`WatchlistDetailDialog.tsx`, `watchlist-shelves.ts`) and of "today as a local day" (five copies) |
-| WAT-C3 | M | Split `watchlist-cron-sync/index.ts` (about 2,270 lines) and `WatchlistContext.tsx` (about 1,090) |
+| WAT-C3 | M | Split `watchlist-cron-sync/index.ts` (2,323 lines) and `WatchlistContext.tsx` (1,131) |
 | WAT-C4 | S | Test the sync handler, not only its helpers in `_shared/owner-data.ts` |
 
 ## Owner decides
@@ -104,6 +102,10 @@ Simkl's Netflix coverage needs an extension holding a logged-in session. File im
 - **The eleven fixes, signed in on a phone:** an edit made during a library refresh, marking a season still
   airing "watched so far", a date changed in the Diary, and watch dates after Resync. Also a real failed
   episode-group call from TMDB.
+- **Joining and parting a real show, signed in.** Built and tested with invented data. The first real join is
+  Jury Duty, once the migration, the function and the site are live (see `STATE.md`).
+- **The sync against real TMDB with a joined show.** The seven sync cases ran against an invented TMDB and database.
+- **The platform switches on a real phone.**
 - `npm run test:functions` in the deploy workflow has not been seen to run in CI.
 
 ## Where it is going

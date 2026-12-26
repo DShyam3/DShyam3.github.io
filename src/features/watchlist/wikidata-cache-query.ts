@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { FilmUniverseMember, WikidataTvSpinoffLink } from './tmdb-types';
+import { tmdbIdsOf } from './title-ref';
 import type { WatchlistItem } from './watchlist-types';
 
 /**
@@ -27,11 +28,11 @@ export interface WikidataCacheRow {
   synced_at: string;
 }
 
-/** The TV seeds a library sends for spin-offs: every TV show's TMDB id, smallest first. */
-export function tvSeedIdsOf(library: readonly Pick<WatchlistItem, 'category' | 'tmdb_id'>[]): number[] {
+/** The TV seeds a library sends for spin-offs: every TV show's TMDB ids, joined shows' included, smallest first. */
+export function tvSeedIdsOf(library: readonly Pick<WatchlistItem, 'category' | 'tmdb_id' | 'joined_shows'>[]): number[] {
   return library
-    .filter((item) => item.category === 'TV Shows' && item.tmdb_id)
-    .map((item) => item.tmdb_id!)
+    .filter((item) => item.category === 'TV Shows')
+    .flatMap(tmdbIdsOf)
     .sort((a, b) => a - b);
 }
 

@@ -2,8 +2,16 @@
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 ## Now
+- Branch `claude/fix-watchlist-bugs`: WAT-F20 and WAT-F22 are built, committed and pushed there. Not merged, not live.
 - WAT-B1 to WAT-B11 are fixed, on `main` and live since 2026-12-26, with `watchlist-cron-sync` deployed.
-  **Its nightly run on the new code has not happened yet:** the first is 06:00 to 06:20 UTC on 2026-12-27.
+  **Its first nightly run on the new code is 06:00 to 06:20 UTC on 2026-12-27.**
+- WAT-F20 ships in this order, because the function and the site both read the new column:
+  1. Migration `20261227170000_watchlist_joined_shows.sql`: not applied to hosted. Use `supabase db push --remote`, dry run first.
+  2. Deploy `watchlist-cron-sync`.
+  3. The site: merge and Pages deploy.
+  4. The owner, or the main chat after their yes, joins Jury Duty: open it, press "+ Season", pick
+     "Jury Duty Presents: Company Retreat" (TMDB 312697).
+- WAT-F22 needs only the site.
 - Next: WAT-F1 with WAT-F2 (mark the next episode from Today; undo for "Season complete"), then WAT-F3.
 
 ## Not checked
@@ -15,6 +23,9 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 - A keyboard on a phone-width window; a live sync; adding a title signed in.
 - The add dialog's status live; Discover's Revert, batch skip and a second device; which streaming service leads
   on a phone.
+- Joining and parting a real show, signed in. Nothing is joined yet.
+- The sync against real TMDB with a joined show. The seven sync cases ran against an invented TMDB and database.
+- The platform switches on a real phone.
 - The longer list is in `PLAN.md`, *Not checked*.
 
 ## Known
@@ -22,16 +33,18 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
   Favourites takes three lines at 320px, in the larger size, and with two or more languages.
 - Discover's Series can reach twelve before later pages load.
 
-## Checks (2026-12-26, before publishing)
+## Checks (2026-12-26)
 | Check | Result |
 |---|---|
 | `npm run lint` | 0 errors, 0 warnings |
 | `npm run typecheck` | pass |
-| tests (vitest) | 4,855 pass |
+| tests (vitest) | all pass |
 | `npm run build` | pass |
 | `impeccable detect src/` | 0 anti-patterns |
 | `npm run check:layout` | pass at both sizes |
-| `npm run typecheck:functions` and function tests | pass in CI only; not run here, as this container cannot reach deno.land or esm.sh |
+| watchlist sql-tests (six) | pass on plain Postgres 16, with stand-ins for Supabase's auth; the schema file and the migration give the same database |
+| `watchlist-cron-sync` | run in seven cases against an invented TMDB and database, all as intended |
+| `npm run typecheck:functions` and function tests | pass in CI; not run here |
 
 Not refreshed here: graphify and floorplan are not installed in this container.
 

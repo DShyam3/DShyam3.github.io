@@ -6,6 +6,7 @@
 import type { WatchlistItem } from './watchlist-types';
 import type { FilmUniverseMember, TMDBCollection, WikidataTvSpinoffLink } from './tmdb-types';
 import { daysUntil, isSpecialsSeason } from './watchlist-utils';
+import { inPart, seriesParts } from '../../../supabase/functions/_shared/series-parts';
 
 export interface OrderEntryInput {
   key: string;
@@ -43,24 +44,28 @@ export function libraryLookup(watchlist: WatchlistItem[], today: Date): LibraryL
         lastActivityAt: item.last_activity_at ?? null,
       });
     } else if (item.category === 'TV Shows') {
-      let airedEpisodes = 0;
-      let watchedEpisodes = 0;
-      for (const season of item.seasons ?? []) {
-        if (isSpecialsSeason(season.season_number)) continue;
-        for (const ep of season.episodes) {
-          const age = daysUntil(ep.release_date, today);
-          if (age === null || age > 0) continue;
-          airedEpisodes++;
-          if (ep.watched) watchedEpisodes++;
+      // A show joined as later seasons still has an entry of its own in a
+      // viewing order, with the progress of those seasons.
+      for (const part of seriesParts(item.tmdb_id, item.joined_shows ?? [])) {
+        let airedEpisodes = 0;
+        let watchedEpisodes = 0;
+        for (const season of item.seasons ?? []) {
+          if (isSpecialsSeason(season.season_number) || !inPart(part, season.season_number)) continue;
+          for (const ep of season.episodes) {
+            const age = daysUntil(ep.release_date, today);
+            if (age === null || age > 0) continue;
+            airedEpisodes++;
+            if (ep.watched) watchedEpisodes++;
+          }
         }
+        shows.set(part.tmdbId, {
+          id: item.id,
+          airedEpisodes,
+          watchedEpisodes,
+          ...(item.library_state === 'stopped' ? { stopped: true } : {}),
+          lastActivityAt: item.last_activity_at ?? null,
+        });
       }
-      shows.set(item.tmdb_id, {
-        id: item.id,
-        airedEpisodes,
-        watchedEpisodes,
-        ...(item.library_state === 'stopped' ? { stopped: true } : {}),
-        lastActivityAt: item.last_activity_at ?? null,
-      });
     }
   }
   return { movies, shows };
@@ -252,6 +257,9 @@ export function tvFranchisesFromLinks(
     });
   }
 
+  // A joined show is part of its title, not a spin-off beside it.
+  const titleOf = new Map(watchlist.flatMap((item) =>
+    item.tmdb_id == null ? [] : (item.joined_shows ?? []).map((show) => [show.tmdb_id, item.tmdb_id!] as const)));
   const nodes = new Map<string, OrderEntryInput>();
   const adjacency = new Map<string, Set<string>>();
   const franchiseNames = new Map<string, string>();
@@ -283,7 +291,12 @@ export function tvFranchisesFromLinks(
     return key;
   };
 
-  for (const link of links) {
+  for (const found of links) {
+    const link = {
+      ...found,
+      seedTmdbId: titleOf.get(found.seedTmdbId) ?? found.seedTmdbId,
+      relatedTmdbId: (found.relatedMediaType === 'tv' ? titleOf.get(found.relatedTmdbId) : undefined) ?? found.relatedTmdbId,
+    };
     if (!Number.isInteger(link.seedTmdbId) || link.seedTmdbId <= 0) continue;
     if (!Number.isInteger(link.relatedTmdbId) || link.relatedTmdbId <= 0) continue;
     const relatedCandidateKey = `${link.relatedMediaType}:${link.relatedTmdbId}`;

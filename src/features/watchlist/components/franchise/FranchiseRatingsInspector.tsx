@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef } from 'react';
 import { useWorkspaceInspector } from '@/contexts/WorkspaceInspectorContext';
 import type { OrderEntryView, OrderView } from '@/features/watchlist/franchise';
+import { tmdbIdsOf } from '@/features/watchlist/title-ref';
 import type { WatchlistItem } from '@/features/watchlist/watchlist-types';
 import type { FranchiseRatingInput } from '@/features/watchlist/rating-heatmap';
 import { FranchiseRatingHeatmap } from '../RatingHeatmap';
@@ -35,9 +36,8 @@ export function FranchiseRatingsInspector({
     if (!target) return [];
     const byKey = new Map<string, WatchlistItem>();
     for (const item of watchlist) {
-      if (!item.tmdb_id) continue;
       const media = item.category === 'Movies' ? 'movie' : 'tv';
-      byKey.set(`${media}:${item.tmdb_id}`, item);
+      for (const id of tmdbIdsOf(item)) byKey.set(`${media}:${id}`, item);
     }
     return target.view.entries.map((entry, idx) => {
       const lib = byKey.get(entry.key);

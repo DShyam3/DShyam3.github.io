@@ -6,6 +6,7 @@ import { CountLabel } from '@/components/shared/CountLabel';
 import { CardGrid } from '@/components/shared/CardGrid';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { countPlatformsOff, platformsOff } from '@/features/watchlist/subscriptions';
 import {
   Select,
   SelectContent,
@@ -156,8 +157,8 @@ export default function WatchlistFinished() {
   );
 
   const platformCounts = useMemo(
-    () => computePlatformCounts(finishedItems, subscribedPlatforms),
-    [finishedItems, subscribedPlatforms],
+    () => computePlatformCounts(finishedItems),
+    [finishedItems],
   );
   const genreCounts = useMemo(() => computeGenreCounts(finishedItems), [finishedItems]);
   const autoCategoryCounts = useMemo(() => computeAutoCategoryCounts(finishedItems), [finishedItems]);
@@ -219,12 +220,8 @@ export default function WatchlistFinished() {
     [filteredFinished],
   );
 
-  const activeFilterCount = [
-    selectedPlatform,
-    selectedGenre,
-    selectedAutoCategory,
-    selectedStatus,
-  ].filter(Boolean).length;
+  const filtering = countPlatformsOff(platformsOff(selectedPlatform, subscribedPlatforms), platformCounts) > 0
+    || Boolean(selectedGenre || selectedAutoCategory || selectedStatus);
 
   const renderCard = (item: WatchlistItem) => (
     <WatchlistCard
@@ -361,14 +358,14 @@ export default function WatchlistFinished() {
             <p className="text-center py-16 text-muted-foreground">
               {searching
                 ? `Nothing finished matches “${searchQuery.trim()}”`
-                : activeFilterCount > 0
+                : filtering
                   ? 'Nothing finished matches these filters'
                   : 'Nothing finished yet'}
             </p>
           ) : (
             <LanguageGroupedSections
               groups={finishedGroups}
-              forceExpand={searching || activeFilterCount > 0}
+              forceExpand={searching || filtering}
               renderGrid={(items) => <CardGrid>{items.map(renderCard)}</CardGrid>}
             />
           )}

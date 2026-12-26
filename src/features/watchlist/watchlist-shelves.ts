@@ -23,11 +23,11 @@ import { titleKey } from '@/features/watchlist/title-ref';
 import type { FavouriteItem, NewFavourite, WatchlistItem } from '@/features/watchlist/useWatchlist';
 import type { DisplaySyncLogEntry } from '@/features/watchlist/sync-logic';
 import {
-  FILTER_MY_SUBSCRIPTIONS,
-  FILTER_WATCH_ONLINE,
   itemPlatforms,
   matchesPlatformFilter,
-  resolveWatchAvailability,
+  NO_SERVICE,
+  PLATFORM_SWITCHES,
+  platformsOff,
 } from '@/features/watchlist/subscriptions';
 
 /**
@@ -97,6 +97,7 @@ export interface LibraryView {
   type: LibraryType;
   query: string;
   searchAllShelves: boolean;
+  /** Which services are off, as the address writes it: see platformsOff. */
   platform: string | null;
   genre: string | null;
   autoCategory: LibraryCategory | null;
@@ -132,7 +133,8 @@ export function libraryViewFromParams(params: URLSearchParams, storedType: Libra
     type,
     query,
     searchAllShelves: !(query && params.get('in') === 'shelf'),
-    platform: filterParam(params.get('platform')),
+    // Longer than the others: it can name every service.
+    platform: params.get('platform')?.slice(0, 200) || null,
     genre: filterParam(params.get('genre')),
     autoCategory: kind && LIBRARY_CATEGORIES.includes(kind) ? kind : null,
     status: filterParam(params.get('status')),
@@ -160,20 +162,6 @@ export function withLibraryView(params: URLSearchParams, view: LibraryView): URL
   return next;
 }
 
-export const ALL_PLATFORMS = [
-  'Netflix',
-  'Prime Video',
-  'Disney+',
-  'Apple TV+',
-  'BBC iPlayer',
-  'ITVX',
-  'NOW',
-  'Paramount+',
-  'Channel 4',
-  'Crunchyroll',
-  'Online',
-];
-
 export const ALL_GENRES = [
   'Action',
   'Adventure',
@@ -197,37 +185,14 @@ export const ALL_GENRES = [
   'Western',
 ];
 
-export function computePlatformCounts(
-  items: WatchlistItem[],
-  subscribedPlatforms?: ReadonlySet<string> | null,
-): Record<string, number> {
-  const counts: Record<string, number> = {};
-  ALL_PLATFORMS.forEach((p) => (counts[p] = 0));
-  const hasSubscriptions = Boolean(subscribedPlatforms && subscribedPlatforms.size > 0);
-  if (hasSubscriptions) {
-    counts[FILTER_MY_SUBSCRIPTIONS] = 0;
-    counts[FILTER_WATCH_ONLINE] = 0;
-  }
-
-  items.forEach((item) => {
+export function computePlatformCounts(items: WatchlistItem[]): Record<string, number> {
+  const counts: Record<string, number> = Object.fromEntries(PLATFORM_SWITCHES.map((platform) => [platform, 0]));
+  for (const item of items) {
     const platforms = itemPlatforms(item);
-    if (platforms.length === 0) {
-      if (counts.Online !== undefined) counts.Online++;
-    } else {
-      platforms.forEach((p) => {
-        if (counts[p] !== undefined) counts[p]++;
-      });
+    for (const platform of platforms.length > 0 ? platforms : [NO_SERVICE]) {
+      if (counts[platform] !== undefined) counts[platform]++;
     }
-
-    if (hasSubscriptions) {
-      const availability = resolveWatchAvailability(item, subscribedPlatforms);
-      if (availability.mode === 'subscribed') {
-        counts[FILTER_MY_SUBSCRIPTIONS]++;
-      } else if (availability.mode === 'online-unsubscribed' || availability.mode === 'online-only') {
-        counts[FILTER_WATCH_ONLINE]++;
-      }
-    }
-  });
+  }
   return counts;
 }
 
@@ -330,11 +295,8 @@ export function filterAndSortWatchlist({
   heldKeys,
 }: FilterAndSortOptions): WatchlistItem[] {
   let result = items;
-  if (selectedPlatform) {
-    result = result.filter((item) =>
-      matchesPlatformFilter(item, selectedPlatform, subscribedPlatforms),
-    );
-  }
+  const off = platformsOff(selectedPlatform, subscribedPlatforms);
+  if (off.size > 0) result = result.filter((item) => matchesPlatformFilter(item, off));
   if (selectedGenre) {
     result = result.filter((item) => item.genres?.includes(selectedGenre));
   }

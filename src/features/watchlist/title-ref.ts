@@ -11,6 +11,12 @@ export const isSameTitle = (a: TitleRef, b: TitleRef) => a.id === b.id && a.cate
 export const isShowWithId = (item: TitleRef, showId: string) =>
   item.category === 'TV Shows' && item.id === showId;
 
+/** Every TMDB id a library title stands for: its own, then the shows joined to it as later seasons. */
+export const tmdbIdsOf = (item: Pick<WatchlistItem, 'tmdb_id' | 'joined_shows'>): number[] => [
+  ...(item.tmdb_id ? [item.tmdb_id] : []),
+  ...(item.joined_shows ?? []).map((show) => show.tmdb_id),
+];
+
 /** A schedule entry points at a title the same way: its id and its category. */
 export const isScheduleFor = (
   entry: { watchlistItemId: string; category: TitleRef['category'] },
