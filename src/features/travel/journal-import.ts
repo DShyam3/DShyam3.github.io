@@ -320,9 +320,10 @@ export function validateTravelBackup(text: string): TravelBackup {
       source_name: stringField(row, 'source_name', 200, true),
     };
     // Absent from archives made before tracks were kept; a damaged one is refused by name, never dropped unsaid.
-    const track = row.track_points ?? null;
-    if (track !== null && !isRecordedTrack(track)) throw new Error(`The recorded track of "${record.title}" is damaged. Replace or clear it, then make the backup again.`);
-    record.track_points = track;
+    const track: unknown = row.track_points;
+    if (isRecordedTrack(track)) record.track_points = track;
+    else if (track === undefined || track === null) record.track_points = null;
+    else throw new Error(`The recorded track of "${record.title}" is damaged. Replace or clear it, then make the backup again.`);
     if ([record.start_time, record.end_time].some(value => value && !validTime(value)) || [record.time_zone, record.arrival_time_zone].some(value => value && !validZone(value))) throw new Error('Invalid itinerary time or zone.');
     if (record.kind === 'flight' && record.status !== 'completed' && record.is_public) throw new Error('Planned or cancelled flight records must remain private.');
     return record;
