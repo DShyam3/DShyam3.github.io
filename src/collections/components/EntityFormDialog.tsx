@@ -198,6 +198,9 @@ export function EntityFormDialog<T extends CollectionRow>({
     latestValues.current = values;
   }, [values]);
 
+  // `onFieldBlur`: the value it last ran for, per field.
+  const blurred = useRef<FormValues>({});
+
   const wasOpen = useRef(false);
   // Re-seed on open so an edit dialog never shows a stale row, and an add
   // dialog starts clean after a previous submit.
@@ -207,6 +210,7 @@ export function EntityFormDialog<T extends CollectionRow>({
     if (opening) {
       const initial = initialValues(config.fields, item);
       setValues(initial);
+      blurred.current = { ...initial };
       // An edit dialog has its row's value already; only a new one is read.
       fillSource.current = config.fillFrom ? initial[config.fillFrom.field]?.trim() || null : null;
       fillRun.current += 1;
@@ -266,7 +270,8 @@ export function EntityFormDialog<T extends CollectionRow>({
   };
 
   const handleBlur = (field: FieldDef<T>) => {
-    const merged = config.onFieldBlur?.(field.name, values, item);
+    const merged = config.onFieldBlur?.(field.name, values, blurred.current[field.name] ?? '', item);
+    blurred.current[field.name] = values[field.name] ?? '';
     if (merged) setValues((prev) => ({ ...prev, ...merged }));
     if (field.name === config.fillFrom?.field) runFill(values[field.name] ?? '');
   };
@@ -355,11 +360,13 @@ export function EntityFormDialog<T extends CollectionRow>({
       }
     }
 
-    // Return submits without leaving the address field, so its hook runs here too.
-    const settled = config.fields.reduce<FormValues>(
-      (all, f) => (f.type === 'url' ? ({ ...all, ...config.onFieldBlur?.(f.name, all, item) } as FormValues) : all),
-      values,
-    );
+    // Return submits without leaving the address field, so a changed one runs its hook here.
+    const settled = { ...values };
+    for (const f of config.fields) {
+      const previous = blurred.current[f.name] ?? '';
+      if (f.type !== 'url' || (settled[f.name] ?? '') === previous) continue;
+      Object.assign(settled, config.onFieldBlur?.(f.name, settled, previous, item));
+    }
 
     // An empty optional field never stores ''. On add it is left out, so the
     // column takes its default. On edit it is sent as null: left out, the

@@ -92,7 +92,8 @@ export const linksCollection: CollectionConfig<LinkRow> = {
   ],
 
   // The favicon follows the address, unless the owner chose the icon.
-  onFieldBlur: (field, values, item) => (field === 'url' ? iconForAddress(values, item) : null),
+  onFieldBlur: (field, values, previous, item) =>
+    field === 'url' ? iconForAddress(values, previous, item) : null,
 
   // Once a URL is pasted or entered, the page's own name and description fill
   // whichever of those fields are still empty. Read by the links-metadata
