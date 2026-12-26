@@ -42,6 +42,23 @@ describe('answerFinanceQuestion', () => {
     expect(nw.headline).toContain('Safe to spend is not available yet.');
   });
 
+  it('finds a name whatever its punctuation', () => {
+    const spendingLedger = [{ id: 'p', name: "McDonald's", category: 'Eating out', amount: 7, date: '2026-05-10' }, { id: 'q', name: 'M&S', category: 'Groceries', amount: 9, date: '2026-05-11' }];
+    const ask = (q: string) => answerFinanceQuestion(q, { ...ctx, spendingLedger }).headline;
+    expect(ask("How much at McDonald's?")).toContain('£7.00');
+    expect(ask('mcdonalds')).toContain('£7.00');
+    expect(ask('M&S')).toContain('£9.00');
+  });
+
+  it('answers for a month, with or without its year, and on its own', () => {
+    const ask = (q: string) => answerFinanceQuestion(q, ctx).headline;
+    expect(ask('Tesco in June')).toBe('£55.00 on "tesco" in June 2026');
+    expect(ask('Tesco in May 2025')).toBe('£45.00 on "tesco" in May 2025');
+    expect(ask('How much did I spend in July?')).toBe('£20.00 spent in July 2026');
+    expect(ask('Uber jul')).toContain('in July 2026');
+    expect(ask('Tesco last month')).toBe('Nothing in November 2026');
+  });
+
   it('asks a split payment by its parts for a category, and once and whole for the shop', () => {
     const categoryLedger = [
       ledger[0]!,

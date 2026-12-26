@@ -200,6 +200,15 @@ export const applyChange = (input: UkTaxInput, change: ChangeKey | null): UkTaxI
   return input;
 };
 
+/** Whether a change tried still stands after an edit: setting what it changed by hand replaces it. */
+export const changeAfterEdit = (change: ChangeKey | null, edit: Partial<UkTaxInput>): ChangeKey | null => {
+  if (!change) return null;
+  const sets: Record<ChangeKey, (keyof UkTaxInput)[]> = {
+    pension10: ['pensionShare'], sacrifice: ['pensionMethod', 'kind'], noLoan: ['undergradPlan', 'postgradLoan'],
+  };
+  return sets[change].some(key => key in edit) ? null : change;
+};
+
 /** Take-home a month the change adds (negative when it costs) against the same input without it. */
 export const changeDelta = (input: UkTaxInput, change: ChangeKey): number =>
   (calculateUkTax(applyChange(input, change)).takeHome - calculateUkTax(input).takeHome) / 12;

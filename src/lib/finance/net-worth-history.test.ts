@@ -61,6 +61,20 @@ describe('computeUkTaxWrappers', () => {
     expect(res.pensionRemaining).toBe(59300);
   });
 
+  it('counts only new money paid into an ISA', () => {
+    const accounts = [{ id: 'now', name: 'Current', type: 'checking' as const }, { id: 'isa1', name: 'Cash ISA', type: 'savings' as const }, { id: 'isa2', name: 'Trading 212 ISA', type: 'investment' as const }];
+    const tx = (name: string, amount: number, day: string, accountId: string) => ({ name, amount, date: `2026-06-${day}`, accountId });
+    const used = (allTransactions: ReturnType<typeof tx>[]) => computeUkTaxWrappers({ accounts, allTransactions, payslips: [], pensionType: 'net_pay', today: '2026-12-09' }).isaUsed;
+
+    // Seen leaving and arriving: once.
+    expect(used([tx('Cash ISA', 500, '01', 'now'), tx('From Current', -500, '02', 'isa1')])).toBe(500);
+    expect(used([tx('Gross interest', -12.34, '03', 'isa1'), tx('LISA bonus', -250, '03', 'isa1')])).toBe(0);
+    // From one ISA to another.
+    expect(used([tx('Withdrawal', 900, '04', 'isa1'), tx('Deposit', -900, '06', 'isa2')])).toBe(0);
+    // To an ISA with no feed, though another ISA is named.
+    expect(used([tx('MONEYBOX LISA', 100, '07', 'now'), tx('TRADING 212', 50, '07', 'now'), tx('VANGUARD', 70, '07', 'now')])).toBe(150);
+  });
+
   it('adds employee and employer pension from 6 April to 5 April only', () => {
     const slip = (payDate: string, pensionEmployee: number, pensionEmployer: number) =>
       ({ payDate, pensionEmployee, pensionEmployer });

@@ -23,6 +23,7 @@ import { KeptChart } from './KeptChart';
 import {
   applyChange,
   availableChanges,
+  changeAfterEdit,
   changeDelta,
   poundSplit,
   raiseOf,
@@ -145,7 +146,10 @@ export function Calculator() {
   }, [settings, figuresHidden]);
   const salary = salaries[profile] ?? (profile === 'yours' ? yoursInput.income : STANDARD_SALARY);
   const setSalary = (n: number) => setSalaries(prev => ({ ...prev, [profile]: Math.max(0, Math.round(n)) }));
-  const patch = (p: Edits) => setEdits(prev => ({ ...prev, [profile]: { ...prev[profile], ...p } }));
+  const patch = (p: Edits) => {
+    setEdits(prev => ({ ...prev, [profile]: { ...prev[profile], ...p } }));
+    setChange(now => changeAfterEdit(now, p));
+  };
 
   // Everything but the salary.
   const start = useMemo<UkTaxInput>(

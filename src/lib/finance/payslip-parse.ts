@@ -40,6 +40,10 @@ export interface ParsedPayslip {
   payrolledBenefits?: { label: string; monthlyAmount: number }[];
 }
 
+/** Which student loan a label names. A payslip can repay one of each, and the total is what is stored. */
+const loanKind = (label: string): 'postgraduate' | 'undergraduate' =>
+  /post\s*-?\s*grad|\bpgl?\b/i.test(label) ? 'postgraduate' : 'undergraduate';
+
 type Field = Exclude<keyof ParsedPayslip, 'payDate' | 'employer' | 'lines' | 'payrolledBenefits'>;
 
 /**
@@ -312,6 +316,7 @@ export function parsePayslipText(text: string): ParsedPayslip {
   // Lower is better; nothing found yet is worse than any match.
   let dateRank = Number.POSITIVE_INFINITY;
   let payrolledBik = 0;
+  const loansRead = new Set<string>();
 
   for (const rawLine of rawLines) {
     if (!result.employer) {
@@ -355,7 +360,7 @@ export function parsePayslipText(text: string): ParsedPayslip {
       let chosen: { field: Field | null; end: number; at: number; text: string; sacrifice: boolean } | null = null;
       for (const rule of WALK_RULES) {
         const { field, pattern } = rule;
-        if (field !== null && field !== 'otherDeductions' && result[field] !== undefined) continue;
+        if (field !== null && field !== 'otherDeductions' && field !== 'studentLoan' && result[field] !== undefined) continue;
         const match = pattern.exec(line.slice(cursor));
         pattern.lastIndex = 0;
         if (!match) continue;
@@ -378,6 +383,12 @@ export function parsePayslipText(text: string): ParsedPayslip {
           const value = MAGNITUDE_FIELDS.has(chosen.field) ? Math.abs(amount) : amount;
           if (chosen.field === 'otherDeductions') {
             if (value > 0) lineBenefits.push({ label: chosen.text.trim(), amount: value });
+          } else if (chosen.field === 'studentLoan') {
+            const loan = loanKind(`${contextLabel} ${labelTail}`);
+            if (!loansRead.has(loan)) {
+              loansRead.add(loan);
+              result.studentLoan = Math.round(((result.studentLoan ?? 0) + value) * 100) / 100;
+            }
           } else {
             result[chosen.field] = value;
           }
@@ -554,6 +565,8 @@ export function parsePositionedPayslip(lines: PositionedLine[]): ParsedPayslip {
     .map(l => l.runs.slice().sort((a, b) => a.x - b.x).map(r => r.text).join(' ').replace(/\s+/g, ' ').trim())
     .join('\n');
   const result = parsePayslipText(asText);
+  // Beside its label is the more reliable reading, so the grid adds a loan only when no line had one.
+  const loansRead = new Set(result.studentLoan === undefined ? [] : ['undergraduate', 'postgraduate']);
 
   for (let i = 0; i < ordered.length; i++) {
     const labelLine = ordered[i];
@@ -578,7 +591,7 @@ export function parsePositionedPayslip(lines: PositionedLine[]): ParsedPayslip {
       // it is recognised only so the employee's rule cannot claim it either.
       const rule = WALK_RULES.find(r => r.pattern.test(run.text));
       if (!rule || rule.field === null) continue;
-      if (rule.field !== 'otherDeductions' && result[rule.field] !== undefined) continue;
+      if (rule.field === 'studentLoan' ? loansRead.has(loanKind(run.text)) : rule.field !== 'otherDeductions' && result[rule.field] !== undefined) continue;
       if (rule === SACRIFICE_RULE && namesOtherSacrificeScheme(run.text)) continue;
       if (rule.field === 'otherDeductions' && !isBenefitDeductionLabel(run.text)) continue;
       const field = rule.field;
@@ -599,6 +612,9 @@ export function parsePositionedPayslip(lines: PositionedLine[]): ParsedPayslip {
               result.otherDeductions = Math.round(((result.otherDeductions ?? 0) + value) * 100) / 100;
               result.lines = [...(result.lines ?? []), { label: run.text.trim(), amount: value, kind: 'benefit' }];
             }
+          } else if (field === 'studentLoan') {
+            loansRead.add(loanKind(run.text));
+            result.studentLoan = Math.round(((result.studentLoan ?? 0) + value) * 100) / 100;
           } else {
             result[field] = value;
           }

@@ -94,3 +94,17 @@ describe('calculateFinance figures for the £55,000 fixture', () => {
     expect(55000 - results.totalDeductions).toBeCloseTo(results.netTakeHome, 6);
   });
 });
+
+describe('tax on a benefit in kind', () => {
+  const tax = (taxCode: string, personalAllowance: number) => calculateFinance({
+    ...sampleSettings, taxCode, personalAllowance, packageBenefits: [{ id: 'b', name: 'Medical', amount: 1000, type: 'monetary' }],
+  }).breakdown.standard.benefitTax.annual;
+  it('is still owed on an N code, whose allowance is lower for another reason', () => {
+    expect(tax('1131N', 11310)).toBeGreaterThan(0);
+    expect(tax('1257L', 12570)).toBeGreaterThan(0);
+  });
+  it('is not counted twice when the code already collects it', () => {
+    expect(tax('1031N', 10310)).toBe(0);
+    expect(tax('1157L', 11570)).toBe(0);
+  });
+});

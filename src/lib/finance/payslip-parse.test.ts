@@ -684,3 +684,18 @@ describe('parsePayslipText — benefit deductions', () => {
     ]);
   });
 });
+
+describe('two student loans on one payslip', () => {
+  it('adds a postgraduate loan to the plan loan, and counts each once', () => {
+    expect(parsePayslipText('Student Loan Plan 2 90.00\nPostgraduate Loan 45.50').studentLoan).toBe(135.5);
+    expect(parsePayslipText('Student Loan 90.00\nStudent Loan PG 45.50\nTotal Student Loan 90.00').studentLoan).toBe(135.5);
+    expect(parsePayslipText('Student Loan 90.00\nStudent Loan 90.00').studentLoan).toBe(90);
+  });
+  it('does the same where the figures stand under their headings', () => {
+    const run = (x: number, text: string) => ({ x, text });
+    expect(parsePositionedPayslip([
+      { y: 100, runs: [run(0, 'Student Loan'), run(300, 'Postgraduate Loan')] },
+      { y: 90, runs: [run(0, '90.00'), run(300, '45.50')] },
+    ]).studentLoan).toBe(135.5);
+  });
+});

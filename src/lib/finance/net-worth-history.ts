@@ -8,6 +8,7 @@
  * ISA & £60k Pension allowances.
  */
 
+import { epochDay } from './dates';
 import type { BankAccount, MockTransaction } from './types';
 import type { NetWorthPoint } from './history';
 import type { Payslip } from './payslip';
@@ -209,9 +210,22 @@ export const missingEmployerPensionNote = (payslips: number): string | null =>
     ? `${payslips === 1 ? '1 payslip has' : `${payslips} payslips have`} no employer pension, so this may read low. Edit a payslip to add it.`
     : null;
 
+interface IsaMove { day: number; pence: number; name: string }
+
+/** Days between money leaving one account and arriving in another. */
+const ISA_MOVE_DAYS = 5;
+
+/** Money that reaches an ISA without being paid in. */
+const NOT_PAID_IN = /\b(interest|dividends?|bonus|cashback|tax relief|isa transfer|transfer(?:red)? (?:in )?from .*\bl?isa)\b/i;
+
 /**
  * Current UK tax year (6 April -> 5 April) ISA (£20,000) & Pension (£60,000)
  * allowance progress derived from ISA transfers/contributions and payslips.
+ *
+ * Paid into an ISA is new money only. Interest, dividends and a Lifetime ISA's
+ * bonus are not, nor is money moved from another ISA. A payment towards an ISA
+ * counts where it leaves, unless it is seen arriving in an ISA with a feed,
+ * where it counts once.
  */
 export function computeUkTaxWrappers(params: {
   accounts: readonly Pick<BankAccount, 'id' | 'name' | 'type'>[];
@@ -233,16 +247,43 @@ export function computeUkTaxWrappers(params: {
       .map(a => a.id),
   );
 
-  let isaUsed = 0;
+  // A broker's name alone says ISA only where an ISA there is named, or none is.
+  const isaNames = accounts.filter(a => isaAccountIds.has(a.id)).map(a => a.name.toLowerCase());
+  const towardsIsa = (name: string) => {
+    if (/\b(isa|lisa)\b/i.test(name)) return true;
+    const broker = /\b(trading\s*212|vanguard|moneybox)\b/i.exec(name)?.[1]?.toLowerCase().replace(/\s+/g, ' ');
+    return broker !== undefined && (isaNames.length === 0 || isaNames.some(n => n.replace(/\s+/g, ' ').includes(broker)));
+  };
+  const arrivals: IsaMove[] = [];
+  const leavingIsa: IsaMove[] = [];
+  const leavingElsewhere: IsaMove[] = [];
   for (const tx of allTransactions) {
-    if (tx.date < taxYearStart || tx.date > taxYearEnd) continue;
+    const day = epochDay(tx.date.slice(0, 10));
+    if (day === undefined || tx.date < taxYearStart || tx.date > taxYearEnd) continue;
     const accId = tx.bankAccountId || tx.accountId;
-    const isIsaAccountInflow = Boolean(accId && isaAccountIds.has(accId) && tx.amount < 0);
-    const isIsaNamedOutflow = Boolean(!accId || !isaAccountIds.has(accId))
-      && tx.amount > 0
-      && /\b(isa|trading\s*212|vanguard|moneybox)\b/i.test(tx.name);
-    if (isIsaAccountInflow) isaUsed += Math.abs(tx.amount);
-    else if (isIsaNamedOutflow && isaAccountIds.size === 0) isaUsed += tx.amount;
+    const move = { day, pence: Math.round(Math.abs(tx.amount) * 100), name: tx.name };
+    if (accId && isaAccountIds.has(accId)) (tx.amount < 0 ? arrivals : leavingIsa).push(move);
+    else if (tx.amount > 0) leavingElsewhere.push(move);
+  }
+  // The nearest movement of the same amount within a few days, taken so it answers once.
+  const take = (from: IsaMove[], move: IsaMove): boolean => {
+    let best = -1;
+    from.forEach((other, i) => {
+      const apart = Math.abs(other.day - move.day);
+      if (other.pence === move.pence && apart <= ISA_MOVE_DAYS && (best < 0 || apart < Math.abs(from[best]!.day - move.day))) best = i;
+    });
+    if (best < 0) return false;
+    from.splice(best, 1);
+    return true;
+  };
+  let isaUsed = 0;
+  for (const arrival of arrivals) {
+    if (NOT_PAID_IN.test(arrival.name) || take(leavingIsa, arrival)) continue;
+    take(leavingElsewhere, arrival);
+    isaUsed += arrival.pence / 100;
+  }
+  for (const payment of leavingElsewhere) {
+    if (towardsIsa(payment.name)) isaUsed += payment.pence / 100;
   }
 
   let pensionUsed = 0;

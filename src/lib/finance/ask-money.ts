@@ -37,6 +37,40 @@ const gbp = (n: number): string =>
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
+/** Words as they are compared: McDonald's, MCDONALDS and McDonald’s are one, and M&S is "m s". */
+const plain = (text: string): string =>
+  text.toLowerCase().replace(/['\u2019`]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** The month a question names, and the question without it. With no year it is the latest one that has begun. */
+const monthAsked = (lower: string, today: string): { key: string; label: string; rest: string } | null => {
+  const relative = /\b(this|last) month\b/.exec(lower);
+  const named = /\b(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)(uary|ruary|ch|il|e|y|ust|tember|ober|ember)?\b(?:\s+(20\d{2})\b)?/.exec(lower);
+  let year = Number(today.slice(0, 4));
+  let index = Number(today.slice(5, 7)) - 1;
+  let words: string;
+  if (relative) {
+    words = relative[0];
+    if (relative[1] === 'last') index -= 1;
+    if (index < 0) { index = 11; year -= 1; }
+  } else if (named) {
+    const at = MONTHS.findIndex(name => name.toLowerCase().startsWith(named[1]!.slice(0, 3)));
+    const word = named[1]! + (named[2] ?? '');
+    if (word !== MONTHS[at]!.toLowerCase() && word !== 'sept' && word.length > 3) return null;
+    words = named[0];
+    const stated = named[3] ?? /\b(20\d{2})\b/.exec(lower)?.[1];
+    if (stated) year = Number(stated);
+    else if (at > index) year -= 1;
+    index = at;
+  } else return null;
+  return {
+    key: `${year}-${String(index + 1).padStart(2, '0')}`,
+    label: `${MONTHS[index]} ${year}`,
+    rest: lower.replace(words, ' '),
+  };
+};
+
 export function answerFinanceQuestion(rawQuery: string, ctx: AskMoneyContext): AskMoneyAnswer {
   const q = rawQuery.trim();
   const lower = q.toLowerCase();
@@ -138,35 +172,45 @@ export function answerFinanceQuestion(rawQuery: string, ctx: AskMoneyContext): A
     };
   }
 
-  // 6. Fallback: search by merchant or category keyword (optional year filter)
-  const keyword = lower
-    .replace(/\b(how much|did i|spend|spent|on|in|for|at|total|my|show|me|all time|this year|20\d{2})\b/g, ' ')
-    .replace(/[^a-z0-9\s]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (keyword.length >= 2) {
+  // 6. Fallback: search by merchant or category keyword, with a year or a month if one is named
+  const month = monthAsked(lower, ctx.today);
+  const search = (text: string, within: string | null, scope: string): AskMoneyAnswer | null => {
+    const keyword = plain(text)
+      .replace(/\b(how much|did i|spend|spent|on|in|for|at|total|my|show|me|all time|this year|20\d{2})\b/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    // A month and nothing else asks for everything spent in it.
+    if (keyword.length < 2 && !(keyword === '' && within?.length === 7)) return null;
     let spend = 0;
     const payments = new Set<string>();
     const rows: readonly (MerchantSpendRow & { partOf?: string })[] = ctx.categoryLedger ?? ctx.spendingLedger;
     for (const tx of rows) {
       if (tx.amount <= 0) continue;
-      if (yearFilter && !tx.date.startsWith(`${yearFilter}-`)) continue;
-      const hay = `${tx.merchant ?? ''} ${tx.name} ${tx.category ?? ''}`.toLowerCase();
-      if (hay.includes(keyword)) {
+      if (within && !tx.date.startsWith(`${within}-`)) continue;
+      if (plain(`${tx.merchant ?? ''} ${tx.name} ${tx.category ?? ''}`).includes(keyword)) {
         spend += tx.amount;
         payments.add(tx.partOf ?? tx.id);
       }
     }
     const count = payments.size;
-    const scope = yearFilter ? `in ${yearFilter}` : 'across your ledger';
-    if (count > 0) {
-      return {
-        headline: `${gbp(round2(spend))} on "${keyword}" ${scope}`,
-        detail: `${count} ${count === 1 ? 'transaction' : 'transactions'} · average ${gbp(round2(spend / count))}.`,
-      };
-    }
+    if (count === 0) return null;
+    return {
+      headline: keyword ? `${gbp(round2(spend))} on "${keyword}" ${scope}` : `${gbp(round2(spend))} spent ${scope}`,
+      detail: `${count} ${count === 1 ? 'transaction' : 'transactions'} · average ${gbp(round2(spend / count))}.`,
+    };
+  };
+  const everything = () => search(lower, yearFilter, yearFilter ? `in ${yearFilter}` : 'across your ledger');
+  let found: AskMoneyAnswer | null;
+  if (month) {
+    const named = search(month.rest, null, '');
+    // A shop can have a month in its name, so its whole name is tried first.
+    found = (named && everything()) ?? search(month.rest, month.key, `in ${month.label}`)
+      ?? (named ? { headline: `Nothing in ${month.label}`, detail: 'It does appear in other months.' } : null)
+      ?? everything();
+  } else {
+    found = everything();
   }
+  if (found) return found;
 
   return {
     headline: `No direct match for "${q}"`,
