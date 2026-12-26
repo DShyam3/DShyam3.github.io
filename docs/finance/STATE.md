@@ -3,11 +3,7 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md).
 
 On `main` and live since 2026-12-26, with its migrations on hosted and `truelayer-sync` deployed. **No bank sync has run on the new code yet:** the first is the daily one at 05:00 UTC on 2026-12-27.
 
-FIN-F53 is on `main` and live since the same day. It has no migration and no function change.
-
-## Built, not live: FIN-B9, the ISA figure by hand
-- On `claude/elegant-mccarthy-x2jil7`. The owner asked for it on 2026-12-26; publishing needs their yes.
-- `20261227173000_finance_isa_paid_in` goes to hosted **before** the site: without its columns the settings do not load.
+FIN-F53, and the ISA figure by hand (FIN-B9, with `20261227173000_finance_isa_paid_in` on hosted), are on `main` and live since the same day.
 
 ## Now
 - FIN-B1 to FIN-B24 are fixed, except what PLAN keeps: FIN-B5 (one real Trading 212 export not tried).
@@ -42,7 +38,7 @@ FIN-F53 is on `main` and live since the same day. It has no migration and no fun
 ## Checks
 | Check | Date | Result |
 |---|---|---|
-| FIN-B9, on the branch, not live | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 5,009 tests; build; Impeccable 0; `check:layout` on `/finance` at 5 widths and both sizes, 0 faults; the form pressed in Chromium at 402 and 1280px on invented rows, a refused amount and a failed save included. Migration run twice, and its rule tried, on a throwaway Postgres 16. Reviewer (Opus) 4 findings: 3 fixed, 1 under Known limits. Not checked: signed in, hosted, a real phone, a real ISA's payments; ship-check, graphify and floorplan not run |
+| FIN-B9, live | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 5,009 tests; build; Impeccable 0; `check:layout` on `/finance` at 5 widths and both sizes, 0 faults; the form pressed in Chromium at 402 and 1280px on invented rows, a refused amount and a failed save included. Migration run twice, and its rule tried, on a throwaway Postgres 16. Reviewer (Opus) 4 findings: 3 fixed, 1 under Known limits. Not checked: signed in, hosted, a real phone, a real ISA's payments; ship-check, graphify and floorplan not run |
 | FIN-F53, on its own branch before the join | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,995 tests; build; ship-check 93, 0 blockers; Impeccable 0; most new links pressed in Chromium at 402px on invented rows, with Back tried (not a Needs you title, a refund in Review, or a past month's calendar total). Reviewer (Opus) 12 findings: 11 fixed, 1 left as Known, not reviewed again. `check:layout` on `/finance` at 5 widths and both sizes, 0 faults. Functions and SQL not run; nothing changed there. graphify and floorplan not installed here |
 | FIN-B1 to FIN-B24, with the other apps' fixes merged in | 2026-12-26 | Lint 0 errors, 0 warnings; typecheck; 4,967 tests; 117 server tests; `deno check` of every function, with stand-ins for two hosts this machine cannot reach; build; Impeccable 0; `check:layout` on `/finance` at 5 widths and both sizes, 0 faults. Before that merge: SQL tests for the deleted-payments table and followed savings on a throwaway Postgres 16; ship-check 93, 0 blockers; the broker import opened in Chromium at phone width on invented rows. Reviewer (Opus) 12 findings, all fixed, not reviewed again. graphify and floorplan not run (not installed here) |
 | Followed savings, Trading 212 update, calendar link (on `main`) | 2026-12-25 and 2026-12-26 | Checked in their own sessions: lint, typecheck, tests, build, ship-check 93, `check:layout` 0 faults. Not repeated here |

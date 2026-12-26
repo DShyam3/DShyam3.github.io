@@ -2,8 +2,8 @@
 Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every app is [docs/README.md](../README.md).
 
 ## Last closed: Dev, Beliefs, About, Inventory, Watchlist, Finance and record links, published 2026-12-26
-- `main` at `3aa3442` is live on GitHub Pages: prices private, a public switch on each belief, joined seasons, several platforms, the printed CV, Dev's jobs and storage, everything named in Finance opens, and an address for every record.
-- Hosted has the six migrations `20261227100000` to `20261227170000`, each run with `execute_sql` and recorded at its file's version. Both advisors show only notices of the kinds already accepted.
+- `main` at `8ea8cd1` is live on GitHub Pages: prices private, a public switch on each belief, joined seasons, several platforms, the printed CV, Dev's jobs and storage, everything named in Finance opens, the ISA figure by hand, and an address for every record.
+- Hosted has the seven migrations `20261227100000` to `20261227173000`, each run with `execute_sql` and recorded at its file's version. Both advisors show only notices of the kinds already accepted.
 - `watchlist-cron-sync` (version 62) is deployed from that commit. It starts, and refuses a caller with no sign-in.
 - Asked signed out on the live database: a belief's date, earlier versions, Inventory's private details and the owner's functions are refused.
 - The five functions deployed on 2026-12-26 are each one line importing the function from this repository at a fixed commit, so the dashboard shows only that line. `supabase functions deploy <name>` puts the full files back; do it at the next change.
@@ -12,7 +12,7 @@ Updated 2026-12-26. What is left is in [PLAN.md](PLAN.md); the index of every ap
 - **Not seen running yet:** the bank sync, the Watchlist sync and `links-check` on the new code. First runs: 04:40 to 06:20 UTC on 2026-12-27.
 - **The live pages were not opened from here** (the address is blocked in the container), and nothing was tried signed in.
 - The owner joins Jury Duty: open it, "+ Season", "Jury Duty Presents: Company Retreat" (TMDB 312697).
-- A bug left on a list: FIN-B5, FIN-B9 (built, not live), NEW-B9, TRA-B11. None loses data.
+- A bug left on a list: FIN-B5, NEW-B9, TRA-B11. None loses data.
 
 ## Next
 1. Read the results of the first nightly runs.
