@@ -79,7 +79,6 @@ function NewsPosterCard({
   sub: string;
   platform: string | null;
   pill?: ReactNode;
-  srLabel?: string;
   onClick: () => void;
   schedule?: {
     scheduled: boolean;
@@ -131,7 +130,7 @@ function NewsPosterCard({
  *  dated status pill. Just "3d", not "Out in 3d": at a narrow card
  *  width, the longer text pushed the pill onto its own line
  *  beside a text platform badge, and those cards stood taller than their
- *  row. The card's accessible name carries the full sentence. */
+ *  row. Hidden from screen readers: the card's subtitle has the date. */
 function CountdownPill({ days }: { days: number }) {
   return (
     <span
@@ -372,6 +371,8 @@ interface UpcomingRow extends EntityRef {
   date: string;
   days: number;
   sentence: string;
+  /** Set for a season premiere. */
+  seasonNumber?: number;
 }
 
 /** From `WatchlistNewsEpisode`/`WatchlistNewsMovie`, only the ones that count as a premiere. */
@@ -419,9 +420,8 @@ function UpcomingGrid({
               title={item.title}
               poster={item.poster}
               platform={item.platform || null}
-              sub={formatDate(item.date)}
+              sub={`${item.seasonNumber ? `Season ${item.seasonNumber} · ` : ''}${formatDate(item.date)}`}
               pill={<CountdownPill days={item.days} />}
-              srLabel={`${item.title} -- ${item.sentence}`}
               onClick={() => onSelect(item)}
               schedule={scheduleFor?.(item)}
             />
@@ -659,6 +659,7 @@ function TodayPanel({ newsType, newsWindow }: { newsType: LibraryType; newsWindo
         date: ep.release_date,
         days,
         sentence: seasonPremiereSentence(ep.season_number, days),
+        seasonNumber: ep.season_number,
         entityType: 'tv_show',
         entityId: ep.tv_show_id,
       };
