@@ -14,14 +14,12 @@ import { assignPaidPeriod, isRecurringPaidForPeriod } from '@/lib/finance/recurr
 import {
   investmentActivityId,
   type ImportedInvestmentActivity,
-  type ImportedInvestmentHolding,
   type InvestmentImportProvider,
 } from '@/lib/finance';
 import type {
   BudgetCategory,
   BudgetItem,
   InvestmentActivity,
-  InvestmentHolding,
   RecurringBill,
   RecurringTemplate,
 } from '@/features/finance/finance-types';
@@ -61,60 +59,17 @@ export const autoCategorizeRecurring = (name: string, recurringTemplates: Recurr
   return match || null;
 };
 
-/** The importer guesses the category from the name, so it tells two holdings apart only when neither has a ticker. */
-export const holdingKey = (holding: Pick<InvestmentHolding, 'accountId' | 'name' | 'ticker' | 'category'>) => {
-  const asset = (holding.ticker || holding.name).trim().toUpperCase().replace(/[^A-Z0-9.-]/g, '');
-  return `${holding.accountId ?? ''}:${asset}:${holding.ticker?.trim() ? '' : holding.category}`;
-};
-
-export function mergeImportedHoldingsAndActivities(
-  investmentHoldings: InvestmentHolding[],
-  investmentActivities: InvestmentActivity[],
-  imported: ImportedInvestmentHolding[],
-  importedActivities: ImportedInvestmentActivity[],
+/** A broker file's trades as they are saved: the id makes importing an overlapping period safe. */
+export const importedTrades = (
+  trades: readonly ImportedInvestmentActivity[],
   accountId: string,
   provider: InvestmentImportProvider,
-) {
-  const positionsByKey = new Map(investmentHoldings.map(holding => [holdingKey(holding), holding]));
-  const updated = [...investmentHoldings];
-  let created = 0;
-  let refreshed = 0;
-
-  imported.forEach(({ sourceRows: _sourceRows, ...holding }, index) => {
-    const nextHolding = { ...holding, accountId };
-    const existing = positionsByKey.get(holdingKey(nextHolding));
-    if (existing) {
-      const replacement: InvestmentHolding = { ...existing, ...nextHolding, category: existing.category };
-      updated[updated.findIndex(current => current.id === existing.id)] = replacement;
-      positionsByKey.set(holdingKey(replacement), replacement);
-      refreshed += 1;
-    } else {
-      const id = `h_import_${Date.now()}_${index}`;
-      const createdHolding: InvestmentHolding = { ...nextHolding, id };
-      updated.push(createdHolding);
-      positionsByKey.set(holdingKey(createdHolding), createdHolding);
-      created += 1;
-    }
-  });
-
-  const importedHistory: InvestmentActivity[] = importedActivities.map(activity => ({
-    id: investmentActivityId(provider, accountId, activity),
-    accountId,
-    provider,
-    activityType: activity.activityType,
-    occurredOn: activity.occurredOn,
-    name: activity.name,
-    ticker: activity.ticker,
-    quantity: activity.quantity,
-    unitPriceGbp: activity.unitPriceGbp,
-    sourceReference: activity.sourceReference,
-  }));
-  const nextActivitiesById = new Map(investmentActivities.map(activity => [activity.id, activity]));
-  importedHistory.forEach(activity => nextActivitiesById.set(activity.id, activity));
-  const nextActivities = [...nextActivitiesById.values()].sort((left, right) => right.occurredOn.localeCompare(left.occurredOn));
-
-  return { updated, importedHistory, nextActivities, created, refreshed };
-}
+): InvestmentActivity[] => trades.map(({ sourceRow: _row, ...trade }) => ({
+  ...trade,
+  provider,
+  accountId,
+  id: investmentActivityId(provider, accountId, trade),
+}));
 
 export function buildAddedRecurringBill(
   newRecurring: Omit<RecurringBill, 'id' | 'amount'> & { amount: number },

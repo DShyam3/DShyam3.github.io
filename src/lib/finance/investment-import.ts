@@ -144,11 +144,16 @@ const KRAKEN_ASSET_NAMES: Record<string, string> = {
   USDT: 'USDT', USDC: 'USDC',
 };
 
+/** The old four-letter codes, whose first letter is not part of the name. A newer X or Z coin (XION, ZETA) is spelled out. */
+const KRAKEN_PREFIXED = new Set([
+  'XETC', 'XICN', 'XLTC', 'XMLN', 'XNMC', 'XREP', 'XXDG', 'XXLM', 'XXMR', 'XXRP', 'XXVN', 'XZEC',
+  'ZAUD', 'ZCAD', 'ZJPY', 'ZKRW',
+]);
+
 const normaliseKrakenAsset = (value: string) => {
   const compact = cleanCell(value).toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (KRAKEN_ASSET_NAMES[compact]) return KRAKEN_ASSET_NAMES[compact];
-  if (/^X[A-Z0-9]{3,}$/.test(compact)) return compact.slice(1);
-  if (/^Z[A-Z0-9]{3,}$/.test(compact)) return compact.slice(1);
+  if (KRAKEN_PREFIXED.has(compact)) return compact.slice(1);
   return compact || 'Unknown asset';
 };
 
@@ -158,7 +163,11 @@ const splitKrakenPair = (value: string) => {
   if (separated.length >= 2) return { base: separated[0], quote: separated[1] };
 
   const quotes = ['ZUSDT', 'USDT', 'ZUSDC', 'USDC', 'ZUSD', 'USD', 'ZGBP', 'GBP', 'ZEUR', 'EUR', 'ZAUD', 'AUD', 'ZCAD', 'CAD', 'ZJPY', 'JPY'];
-  const quote = quotes.find(candidate => pair.endsWith(candidate));
+  // The Z belongs to the currency only after one of the old codes: XXBTZGBP is
+  // XXBT and ZGBP, while XTZGBP is XTZ and GBP.
+  const quote = quotes.find(candidate => pair.endsWith(candidate) && (
+    !candidate.startsWith('Z') || pair.slice(0, -candidate.length) in KRAKEN_ASSET_NAMES || KRAKEN_PREFIXED.has(pair.slice(0, -candidate.length))
+  ));
   return quote && pair.length > quote.length
     ? { base: pair.slice(0, -quote.length), quote }
     : { base: pair, quote: undefined };
@@ -282,7 +291,9 @@ const aggregateActivity = (
 const parseTrading212Activity = (table: CsvTable, issues: InvestmentImportIssue[]): InvestmentImportResult => {
   const actionIndex = findColumn(table.headers, ['action', 'type', 'transactiontype']);
   const nameIndex = findColumn(table.headers, ['name', 'instrument', 'instrumentname']);
-  const tickerIndex = findColumn(table.headers, ['ticker', 'symbol', 'epic', 'isin']);
+  const tickerIndex = findColumn(table.headers, ['ticker', 'symbol', 'epic']);
+  // Newer exports put ISIN first; it names the holding only when nothing else does.
+  const isinIndex = findColumn(table.headers, ['isin']);
   const sharesIndex = findColumn(table.headers, ['noofshares', 'shares', 'quantity', 'units']);
   const priceIndex = findColumn(table.headers, ['pricepershare', 'priceshare', 'price', 'averageprice', 'averagebuyprice']);
   const priceCurrencyIndex = findColumnContaining(table.headers, header => header.includes('currency') && (header.includes('price') || header.includes('share')));
@@ -301,7 +312,7 @@ const parseTrading212Activity = (table: CsvTable, issues: InvestmentImportIssue[
       return;
     }
     const shares = parseNonNegative(cellAt(row, sharesIndex));
-    const ticker = normalizeTicker(cellAt(row, tickerIndex));
+    const ticker = normalizeTicker(cellAt(row, tickerIndex) || cellAt(row, isinIndex));
     const name = cleanName(cellAt(row, nameIndex) || ticker || 'Trading 212 position');
     if (!shares || !name) {
       issues.push({ sourceRow, message: 'Skipped: buy/sell row has no usable instrument or quantity.' });

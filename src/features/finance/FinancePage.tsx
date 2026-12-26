@@ -24,7 +24,7 @@ import {
   ReviewPage,
   PlanPage,
   InvestmentsTab,
-  mergeImportedHoldingsAndActivities,
+  importedTrades,
   pathForTab,
   sectionChunks,
   StudentLoanSurface,
@@ -75,9 +75,10 @@ import { BillCard, type BillDraft } from '@/features/finance/dialogs/BillCard';
 import { formatGBP } from '@/features/finance/utils/calculations';
 import { BankSyncStatus } from '@/features/finance/components/BankSyncStatus';
 import { useDeleteConfirm } from '@/hooks/useDeleteConfirm';
+import { applyHoldingChanges } from '@/lib/finance/investment-merge';
 import type {
+  HoldingChange,
   ImportedInvestmentActivity,
-  ImportedInvestmentHolding,
   InvestmentImportProvider,
 } from '@/lib/finance';
 
@@ -501,19 +502,19 @@ function FinanceView() {
     });
 
   const handleImportHoldings = async (
-    imported: ImportedInvestmentHolding[],
+    changes: HoldingChange[],
     importedActivities: ImportedInvestmentActivity[],
     accountId: string,
     provider: InvestmentImportProvider,
   ) => {
-    const { updated, importedHistory, nextActivities, created, refreshed } = mergeImportedHoldingsAndActivities(
-      investmentHoldings,
-      investmentActivities,
-      imported,
-      importedActivities,
-      accountId,
-      provider,
-    );
+    const updated = applyHoldingChanges(investmentHoldings, changes);
+    const importedHistory = importedTrades(importedActivities, accountId, provider);
+    const byId = new Map([...investmentActivities, ...importedHistory].map(trade => [trade.id, trade]));
+    const nextActivities = [...byId.values()].sort((left, right) => right.occurredOn.localeCompare(left.occurredOn));
+    const count = (of: (change: HoldingChange) => boolean) => changes.filter(of).length;
+    const created = count(change => !change.before);
+    const removed = count(change => !change.after);
+    const refreshed = changes.length - created - removed;
 
     setInvestmentHoldings(updated);
     if (await saveDataToSupabase('investments', updated)) {
@@ -522,10 +523,10 @@ function FinanceView() {
         return false;
       }
       if (importedHistory.length > 0) setInvestmentActivities(nextActivities);
-      const action = [created ? `${created} added` : '', refreshed ? `${refreshed} updated` : ''].filter(Boolean).join(', ');
+      const action = [created ? `${created} added` : '', refreshed ? `${refreshed} updated` : '', removed ? `${removed} sold and removed` : ''].filter(Boolean).join(', ');
       toast({
         title: 'Investment CSV imported',
-        description: `${action || `${imported.length} saved`} from ${provider === 'kraken' ? 'Kraken' : 'Trading 212'}${importedHistory.length ? `; ${importedHistory.length} trade record${importedHistory.length === 1 ? '' : 's'} saved` : ''}. Review any unknown price facts.`,
+        description: `${action || 'No positions changed'} from ${provider === 'kraken' ? 'Kraken' : 'Trading 212'}${importedHistory.length ? `; ${importedHistory.length} trade record${importedHistory.length === 1 ? '' : 's'} saved` : ''}. Review any unknown price facts.`,
       });
       return true;
     }

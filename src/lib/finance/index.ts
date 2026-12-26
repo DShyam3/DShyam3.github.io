@@ -20,6 +20,7 @@ export * from './history';
 export * from './holidays';
 export * from './insights';
 export * from './investment-import';
+export * from './investment-merge';
 export * from './llm';
 export * from './merchant';
 export * from './merchant-category';
