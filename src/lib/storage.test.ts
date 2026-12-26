@@ -14,6 +14,7 @@ vi.mock('@/lib/images/raster', () => ({
     return { blob: new Blob(['preview'], { type: 'image/webp' }), ext: 'webp' };
   },
 }));
+vi.mock('@/lib/images/strip-metadata', () => ({ stripMetadata: () => new TextEncoder().encode('stripped') }));
 
 it('uploads only a display copy for a cover and preserves old paths', async () => {
   upload.mockResolvedValue({ error: null });
@@ -30,6 +31,7 @@ it('reuses a gallery preview after the original fails to upload', async () => {
   const url = await uploadPhoto(file, true);
   expect(upload).toHaveBeenCalledTimes(3);
   expect(upload.mock.calls[2][1].type).toBe('image/jpeg');
+  expect(await upload.mock.calls[2][1].text()).toBe('stripped');
   expect(photoPreviewUrl(url)).toBe('https://example.org/photos/' + upload.mock.calls[0][0]);
 });
 
@@ -39,5 +41,6 @@ it('archives a verified HEIC original even if this browser cannot generate a pre
   const url = await uploadPhoto(file, true);
   expect(upload).toHaveBeenCalledOnce();
   expect(upload.mock.calls[0][1].type).toBe('image/heic');
+  expect(await upload.mock.calls[0][1].text()).toBe('stripped');
   expect(photoPreviewUrl(url)).toBe(url);
 });

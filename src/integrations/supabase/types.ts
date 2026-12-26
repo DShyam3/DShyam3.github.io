@@ -2901,6 +2901,25 @@ export type Database = {
         }
         Relationships: []
       }
+      photo_camera_details: {
+        Row: {
+          camera: string | null
+          image_url: string
+          taken_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          camera?: string | null
+          image_url: string
+          taken_at?: string | null
+        }
+        Update: {
+          camera?: string | null
+          image_url?: string
+          taken_at?: string | null
+        }
+        Relationships: []
+      }
       photos: {
         Row: {
           caption: string | null
