@@ -149,7 +149,6 @@ export const CORE_APP_MANIFESTS: readonly AppManifest[] = [
     description: 'Core principles, ideas, and mental models.',
     icon: SFCompassDrawing,
     group: 'collection',
-    requiresAuth: true,
     noindex: true,
   }),
   defineApp({

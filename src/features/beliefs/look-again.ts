@@ -3,7 +3,7 @@ import type { BeliefRow } from './belief';
 const ROUND = 3;
 const EVERY_MS = 90 * 24 * 60 * 60 * 1000;
 
-type Dates = Pick<BeliefRow, 'created_at' | 'worded_at' | 'reviewed_at'>;
+type Dates = Pick<BeliefRow, 'created_at' | 'worded_at' | 'reviewed_at' | 'retired_at'>;
 
 /** When it was last written, reworded or looked at. */
 const lastLook = (belief: Dates) =>
@@ -23,7 +23,7 @@ export function lookAgain<T extends Dates>(beliefs: T[], now = Date.now()): T[] 
       (worded_at && Date.parse(worded_at) > since && Date.parse(created_at) <= since),
   ).length;
   return beliefs
-    .filter((belief) => lastLook(belief) <= since)
+    .filter((belief) => !belief.retired_at && lastLook(belief) <= since)
     .sort((a, b) => lastLook(a) - lastLook(b))
     .slice(0, Math.max(0, ROUND - answered));
 }

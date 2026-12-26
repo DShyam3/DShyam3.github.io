@@ -26,14 +26,30 @@ INSERT INTO public.beliefs (id, quote, author, why, certainty) VALUES ('00000000
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000b1","role":"authenticated","aal":"aal2"}', true);
 SET LOCAL ROLE authenticated;
 
-UPDATE public.beliefs SET why = 'Second reason', certainty = 'firm', reviewed_at = now() WHERE id = '00000000-0000-4000-8000-0000000000c2';
-SELECT pg_temp.assert_true(NOT EXISTS (SELECT 1 FROM public.belief_revisions), 'only a new wording makes an earlier one');
+UPDATE public.beliefs SET author = NULL, reviewed_at = now() WHERE id = '00000000-0000-4000-8000-0000000000c2';
+UPDATE public.beliefs SET why = 'First answer' WHERE id = '00000000-0000-4000-8000-0000000000c1';
+SELECT pg_temp.assert_true(NOT EXISTS (SELECT 1 FROM public.belief_revisions), 'a first answer or a look files nothing');
 
-UPDATE public.beliefs SET quote = 'Second wording', author = NULL, change_note = 'A long walk' WHERE id = '00000000-0000-4000-8000-0000000000c2';
+UPDATE public.beliefs SET quote = 'Second wording', change_note = 'A long walk' WHERE id = '00000000-0000-4000-8000-0000000000c2';
 SELECT pg_temp.assert_true(
-  (SELECT count(*) = 1 AND bool_and(quote = 'First wording' AND author = 'Ann Example' AND why = 'Second reason' AND certainty = 'firm'
-     AND change_note = 'A long walk' AND worded_at IS NOT NULL AND replaced_at IS NOT NULL)
+  (SELECT count(*) = 1 AND bool_and(quote = 'First wording' AND why = 'First reason' AND certainty = 'working'
+     AND change_note = 'A long walk' AND worded_at IS NOT NULL AND replaced_at IS NOT NULL AND retired_at IS NULL)
    FROM public.belief_revisions WHERE belief_id = '00000000-0000-4000-8000-0000000000c2'), 'the earlier wording is kept with what changed it');
+
+UPDATE public.beliefs SET why = 'Second reason' WHERE id = '00000000-0000-4000-8000-0000000000c2';
+UPDATE public.beliefs SET certainty = 'firm' WHERE id = '00000000-0000-4000-8000-0000000000c2';
+SELECT pg_temp.assert_true(
+  (SELECT count(*) FILTER (WHERE why = 'First reason') = 2 AND count(*) FILTER (WHERE why = 'Second reason' AND certainty = 'working') = 1
+   FROM public.belief_revisions WHERE belief_id = '00000000-0000-4000-8000-0000000000c2'), 'an earlier reason and certainty are kept too');
+
+UPDATE public.beliefs SET is_public = true WHERE id = '00000000-0000-4000-8000-0000000000c2';
+SELECT pg_temp.assert_true(pg_temp.is_refused(
+  'UPDATE public.beliefs SET retired_at = now() WHERE id = ''00000000-0000-4000-8000-0000000000c2'''), 'one given up cannot stay public');
+UPDATE public.beliefs SET retired_at = now(), is_public = false, change_note = 'New facts' WHERE id = '00000000-0000-4000-8000-0000000000c2';
+UPDATE public.beliefs SET retired_at = NULL WHERE id = '00000000-0000-4000-8000-0000000000c2';
+SELECT pg_temp.assert_true(
+  (SELECT count(*) FILTER (WHERE change_note = 'New facts' AND retired_at IS NULL) = 1 AND count(*) FILTER (WHERE retired_at IS NOT NULL) = 1
+   FROM public.belief_revisions WHERE belief_id = '00000000-0000-4000-8000-0000000000c2'), 'giving it up and taking it up again are both kept');
 SELECT pg_temp.assert_true(
   (SELECT change_note IS NULL FROM public.beliefs WHERE id = '00000000-0000-4000-8000-0000000000c2'), 'what changed it does not stay on the belief');
 
@@ -45,7 +61,7 @@ SELECT pg_temp.assert_true(
 
 SELECT pg_temp.assert_true(pg_temp.is_refused('UPDATE public.belief_revisions SET quote = ''x'''), 'an earlier wording cannot be changed');
 SELECT pg_temp.assert_true(pg_temp.is_refused('DELETE FROM public.belief_revisions'), 'an earlier wording cannot be deleted by itself');
-SELECT pg_temp.assert_true(pg_temp.is_refused('UPDATE public.beliefs SET change_note = ''x'''), 'a note without a new wording is refused, not dropped');
+SELECT pg_temp.assert_true(pg_temp.is_refused('UPDATE public.beliefs SET change_note = ''x'''), 'a note without a change is refused, not dropped');
 SELECT pg_temp.assert_true(pg_temp.is_refused('INSERT INTO public.beliefs (quote, change_note) VALUES (''x'', ''x'')'), 'nor kept on a new belief');
 SELECT pg_temp.assert_true(pg_temp.is_refused('UPDATE public.beliefs SET certainty = ''maybe'''), 'only the three answers are taken');
 
@@ -66,8 +82,18 @@ SELECT pg_temp.assert_true(pg_temp.is_refused(
   'INSERT INTO public.belief_revisions (belief_id, quote) VALUES (''00000000-0000-4000-8000-0000000000c1'', ''x'')'), 'another account writes nothing');
 RESET ROLE;
 
+UPDATE public.beliefs SET is_public = true WHERE id = '00000000-0000-4000-8000-0000000000c2';
+SELECT set_config('request.jwt.claims', '', true);
 SET LOCAL ROLE anon;
-SELECT pg_temp.assert_true(pg_temp.is_refused('SELECT 1 FROM public.beliefs') AND pg_temp.is_refused('SELECT 1 FROM public.belief_revisions'), 'a visitor is refused');
+SELECT pg_temp.assert_true(
+  (SELECT count(*) = 1 AND bool_and(quote = 'Second wording' AND why = 'Second reason' AND certainty = 'firm') FROM public.beliefs), 'a visitor reads the public one only');
+SELECT pg_temp.assert_true(
+  (SELECT bool_and(pg_temp.is_refused(format('SELECT %I FROM public.beliefs', attname))) AND count(*) = 5 FROM pg_attribute
+   WHERE attrelid = 'public.beliefs'::regclass AND attnum > 0 AND NOT attisdropped
+     AND attname NOT IN ('id', 'quote', 'author', 'why', 'certainty', 'is_public')), 'and none of its dates');
+SELECT pg_temp.assert_true(pg_temp.is_refused('SELECT 1 FROM public.belief_revisions'), 'nor any earlier version');
+SELECT pg_temp.assert_true(pg_temp.is_refused('UPDATE public.beliefs SET quote = ''x''') AND pg_temp.is_refused('DELETE FROM public.beliefs')
+  AND pg_temp.is_refused('INSERT INTO public.beliefs (quote) VALUES (''x'')'), 'and changes nothing');
 RESET ROLE;
 
 DELETE FROM public.beliefs WHERE id = '00000000-0000-4000-8000-0000000000c2';

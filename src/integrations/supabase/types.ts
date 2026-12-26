@@ -287,6 +287,7 @@ export type Database = {
           id: string
           quote: string
           replaced_at: string
+          retired_at: string | null
           why: string | null
           worded_at: string | null
         }
@@ -299,6 +300,7 @@ export type Database = {
           id?: string
           quote: string
           replaced_at?: string
+          retired_at?: string | null
           why?: string | null
           worded_at?: string | null
         }
@@ -310,6 +312,7 @@ export type Database = {
           id?: string
           quote?: string
           replaced_at?: string
+          retired_at?: string | null
           why?: string | null
           worded_at?: string | null
         }
@@ -330,7 +333,9 @@ export type Database = {
           change_note: string | null
           created_at: string
           id: string
+          is_public: boolean
           quote: string
+          retired_at: string | null
           reviewed_at: string | null
           why: string | null
           worded_at: string | null
@@ -342,7 +347,9 @@ export type Database = {
           change_note?: string | null
           created_at?: string
           id?: string
+          is_public?: boolean
           quote: string
+          retired_at?: string | null
           reviewed_at?: string | null
           why?: string | null
           worded_at?: string | null
@@ -353,7 +360,9 @@ export type Database = {
           change_note?: string | null
           created_at?: string
           id?: string
+          is_public?: boolean
           quote?: string
+          retired_at?: string | null
           reviewed_at?: string | null
           why?: string | null
           worded_at?: string | null

@@ -107,6 +107,7 @@ Recipes' are the owner's choice. The rest are suggestions, not agreed.
 | News | A newspaper front page: one lead, columns, no cards | Techmeme, printed papers |
 | Thoughts, Articles | A well-set page with notes in the margin | Maggie Appleton, Gwern |
 | Inspiration, Links | A pinboard that fills the screen | Cosmos, Are.na |
+| Beliefs | A commonplace book: one ruled page with notes in the margin. Built, 2026-12-26 | the owner's choice |
 | Dev | A departure board of services | airport split-flap boards |
 | About | A printed CV with a timeline | Read.cv |
 
@@ -117,7 +118,7 @@ size with invented rows, 2026-12-26, so real pages may differ; not agreed yet. I
 
 [WAT-F19](../watchlist/PLAN.md), [FIN-F52](../finance/PLAN.md), [NEW-F10](../news/PLAN.md), [DEV-F6](../dev/PLAN.md),
 [THO-F13](../thoughts/PLAN.md), [BOO-F12](../books/PLAN.md), [REC-F11](../recipes/PLAN.md), [INV-F16](../inventory/PLAN.md), [ABO-F8](../about/PLAN.md), [TRA-F28](../travel/PLAN.md),
-[PHO-F7](../photos/PLAN.md), [PRO-F8](../projects/PLAN.md), [ART-F8](../articles/PLAN.md), [LIN-F10](../links/PLAN.md), [INS-F6](../inspiration/PLAN.md), [BEL-F7](../beliefs/PLAN.md).
+[PHO-F7](../photos/PLAN.md), [PRO-F8](../projects/PLAN.md), [ART-F8](../articles/PLAN.md), [LIN-F10](../links/PLAN.md), [INS-F6](../inspiration/PLAN.md).
 
 What every list app shares is done once, here: edit and delete move off each card into the opened card on a phone, a
 long list starts short with "Show all" and the count, and an empty section is left out.
