@@ -409,6 +409,9 @@ export const inventoryCollection: CollectionConfig<InventoryRow> = {
       label: 'Subcategory (wardrobe and homelab only)',
       type: 'select',
       options: [...WARDROBE_SUBCATEGORIES, ...HOMELAB_SUBCATEGORIES],
+      // One left over from another category is dropped when the item is saved.
+      clean: (value, values) =>
+        SUBCATEGORIES[values.category]?.some((option) => option.key === value) ? value : '',
     },
     {
       name: 'is_edc',

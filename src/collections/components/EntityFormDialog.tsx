@@ -363,7 +363,10 @@ export function EntityFormDialog<T extends CollectionRow>({
     try {
       await onSubmit({
         ...(Object.fromEntries(
-          config.fields.map((f) => [f.name, values[f.name]?.trim() || empty]),
+          config.fields.map((f) => {
+            const value = values[f.name]?.trim() ?? '';
+            return [f.name, (f.clean ? f.clean(value, values) : value) || empty];
+          }),
         ) as FormValues),
         ...uploaded,
       });

@@ -11,4 +11,11 @@ describe('inventory form', () => {
     expect(keys).toContain('tech');
     expect(keys).not.toContain('edc');
   });
+
+  it('keeps a subcategory only under its own category', () => {
+    const clean = field('subcategory').clean!;
+    expect(clean('shoes', { category: 'wardrobe' })).toBe('shoes');
+    expect(clean('shoes', { category: 'homelab' })).toBe('');
+    expect(clean('shoes', { category: 'tech' })).toBe('');
+  });
 });

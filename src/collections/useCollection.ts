@@ -4,6 +4,7 @@ import { putInAddress, useChoice, useSearchText } from '@/hooks/useChoice';
 import { supabaseTableQuery, useSupabaseTable, type TableReadOptions } from '@/hooks/useSupabaseTable';
 import type { CollectionConfig, CollectionRow } from './types';
 import { ALL, countFilters, filtersIn, filtersOut, nextFilters, revealFilters } from './facets';
+import { groupRows } from './group-rows';
 
 
 /** The read a collection's page makes. One function, so the warm-up asks for the same key. */
@@ -108,22 +109,7 @@ export function useCollection<T extends CollectionRow>(config: CollectionConfig<
     const defined = spec?.groupsFor(filters);
     if (!spec || !defined) return null;
 
-    const sections = defined
-      .map((group) => ({
-        ...group,
-        items: items.filter((item) => item[spec.field] === group.key),
-      }))
-      .filter((group) => group.items.length > 0);
-
-    const ungrouped = items.filter((item) => !item[spec.field]);
-    if (ungrouped.length) {
-      sections.push({
-        key: '__ungrouped',
-        label: spec.ungroupedLabel ?? 'Uncategorized',
-        items: ungrouped,
-      });
-    }
-    return sections;
+    return groupRows(items, spec.field, defined, spec.ungroupedLabel);
   }, [items, config.groupBy, filters]);
 
   /**
