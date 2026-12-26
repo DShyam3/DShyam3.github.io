@@ -12,7 +12,7 @@ import { syncedSeriesStatus } from '../_shared/series-status.ts'
 import { collectionPartRows, type CollectionPartRow } from '../_shared/collection-parts.ts'
 import {
   isValidEpisodeGroupId,
-  normalizeEpisodeGroup,
+  readGroupedSeasons,
   pickSeasonEpisodeGroup,
   shouldProbeEpisodeGroups,
   type TmdbEpisodeGroupDetail,
@@ -921,11 +921,11 @@ serve(async (req) => {
               let syncedViaEpisodeGroup = false
               if (effectiveGroupId) {
                 try {
-                  const groupDetail = await fetchTMDB<TmdbEpisodeGroupDetail>(
-                    `tv/episode_group/${effectiveGroupId}`,
-                    usage,
+                  const groupedSeasons = await readGroupedSeasons(
+                    () => fetchTMDB<TmdbEpisodeGroupDetail>(`tv/episode_group/${effectiveGroupId}`, usage),
+                    item.tmdb_episode_group_id === effectiveGroupId,
+                    data.episode_run_time?.[0] ?? null,
                   )
-                  const groupedSeasons = normalizeEpisodeGroup(groupDetail, data.episode_run_time?.[0] ?? null)
                   if (groupedSeasons) {
                     syncedViaEpisodeGroup = true
                     if (item.tmdb_episode_group_id !== effectiveGroupId) {
@@ -1147,7 +1147,10 @@ serve(async (req) => {
                     item.seasons = nextSeasons
                   }
                 } catch (e) {
+                  // Fails the title. Going on to TMDB's default seasons would
+                  // add a second copy of episodes already split by the group.
                   console.error(`Episode group sync failed for "${item.title}" (${effectiveGroupId}):`, e)
+                  throw e
                 }
               }
 
